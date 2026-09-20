@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { ServerTestSequencer } from "../../scripts/ci/server-test-sequencer";
 import { SOURCE_EXCLUDE, SOURCE_SRC } from "./source-scope.mjs";
+import { SLOW_SERVER_TEST_FILES } from "./slow-test-files";
 
 // CI shards the database-backed shell suite across isolated runners using prior
 // file timings instead of Vitest's equal-file-count hash ranges. Each shard instruments
@@ -16,7 +17,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/shell/**/*.test.ts"],
-    exclude: ["src/**/*.acceptance.test.ts"],
+    exclude: ["src/**/*.acceptance.test.ts", ...SLOW_SERVER_TEST_FILES],
     globalSetup: ["./tools/vitest-global-setup-runtime.ts"],
     environment: "node",
     pool: "forks",

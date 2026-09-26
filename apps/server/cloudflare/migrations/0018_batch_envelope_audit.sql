@@ -5,7 +5,7 @@ DROP TRIGGER transaction_audit_daily_budget;
 DROP TRIGGER pat_canonical_daily_budget;
 DROP TRIGGER category_canonical_daily_budget;
 DROP TRIGGER memory_canonical_daily_budget;
-DROP TRIGGER statement_review_audit_daily_budget;
+DROP TRIGGER IF EXISTS statement_review_audit_daily_budget;
 DROP TRIGGER transaction_audit_no_update;
 DROP TRIGGER transaction_audit_no_delete;
 -- 0017's obsolete shared projection references this table; dispatch replaced its consumers

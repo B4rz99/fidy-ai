@@ -212,6 +212,24 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* routes).toEqual([{ n: 0 }]);
       })
   );
+  test.effect.each([
+    "Vincular Google: persona@example.com [24000000-0000-4000-8000-000000000123]",
+    "No vincular Microsoft: persona@example.com [24000000-0000-4000-8000-000000000123]",
+    "Confirmo asociación 24000000-0000-4000-8000-000000000123",
+  ])(
+    "answers the retired association message %s with the invitation, never a browser link",
+    (body) =>
+      Effect.gen(function* () {
+        const { send, outbound, routes } = yield* setup;
+
+        expect(yield* send(text(body))).toBe(200);
+        expect((yield* outbound(caller)).map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+        expect(whatsappSignupDisclosure().text).not.toContain("/login");
+        expect(yield* routes).toEqual([{ n: 0 }]);
+      })
+  );
   test.effect(
     "creates the User, ConsentRecord, TrialPeriod and WhatsAppIdentity from the Acepto button and invites a first expense",
     () =>

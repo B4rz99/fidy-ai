@@ -36,7 +36,6 @@ import {
   mediaCapacityUrl,
   patRouteUrl,
   registerSessionUrl,
-  rejectInvitationSendUrl,
   releaseSessionUrl,
   replaceIdentityUrl,
   reserveRecoveryUrl,
@@ -64,7 +63,7 @@ import { unavailable } from "../browser-login/operations";
 import { channelApprovalEvidence } from "./internal/channel";
 
 import { externalEventRequest } from "./internal/external-events";
-import { rejectInvitationSend, whatsappBootstrap, whatsappOwner } from "./internal/whatsapp";
+import { whatsappBootstrap, whatsappOwner } from "./internal/whatsapp";
 import { recordSignupSend } from "./internal/whatsapp-signup";
 
 import { admitBootstrap } from "./internal/admission";
@@ -476,13 +475,11 @@ const routingCommands = new Map<
   | typeof releaseBrowserSession
   | typeof externalEventRequest
   | typeof credentialLookup
-  | typeof rejectInvitationSend
   | typeof recordSignupSend
   | typeof whatsappOwner
 >([
   [releaseSessionUrl, releaseBrowserSession],
   [whatsappOwnerUrl, whatsappOwner],
-  [rejectInvitationSendUrl, rejectInvitationSend],
   [whatsappSignupSentUrl, recordSignupSend],
   [sessionRouteUrl, credentialLookup],
   [patRouteUrl, credentialLookup],

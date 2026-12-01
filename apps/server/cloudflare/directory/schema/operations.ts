@@ -243,5 +243,13 @@ export const directoryHistory: StoreHistory = {
         }),
       ],
     },
+    {
+      version: 16,
+      id: "retire-whatsapp-browser-handoff",
+      statements: [
+        "DROP TABLE whatsapp_invitations",
+        "ALTER TABLE provider_attempts DROP COLUMN invitation",
+      ],
+    },
   ],
 };

@@ -101,6 +101,8 @@ const openExchange = Effect.fn(function* (message: SignupMessage, now: number) {
   return draft.id;
 });
 
+const ReplayedSend = Schema.Struct({ rejected: Schema.Literals([0, 1]) });
+
 const replayed = Effect.fn(function* (message: SignupMessage) {
   const sql = yield* SqliteClient;
 
@@ -108,8 +110,9 @@ const replayed = Effect.fn(function* (message: SignupMessage) {
     yield* sql`SELECT rejected FROM whatsapp_consent_sends WHERE inbound=${message.message} UNION ALL SELECT 0 FROM whatsapp_consent_exchanges WHERE decision_message=${message.message} LIMIT 1`;
 
   if (send === undefined) return Option.none<Response>();
+  const { rejected } = yield* Schema.decodeUnknownEffect(ReplayedSend)(send);
 
-  return Option.some(send.rejected === 1 ? conflict() : noAction());
+  return Option.some(rejected === 1 ? conflict() : noAction());
 });
 
 const answerCaller = Effect.fn(function* (message: SignupMessage) {

@@ -270,18 +270,21 @@ const nextDaytime = (start: number): number =>
   );
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect("asks for email capture once, right after the User's first Transaction", () =>
-    Effect.gen(function* () {
-      const { turn, start } = yield* activatedUser();
+  test.effect(
+    "asks for email capture once, right after the User's first Transaction, and not again after a decline",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start } = yield* activatedUser();
 
-      const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
-      expect(first).toContain("Registré un gasto de");
-      expect(first).toContain(emailOffer);
+        const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        expect(first).toContain("Registré un gasto de");
+        expect(first).toContain(emailOffer);
+        expect(yield* turn("no, gracias", [])).not.toContain(emailOffer);
 
-      const second = yield* turn("taxi 10 mil", [expense("Taxi", "10000", start)]);
-      expect(second).toContain("Registré un gasto de");
-      expect(second).not.toContain(emailOffer);
-    })
+        const second = yield* turn("taxi 10 mil", [expense("Taxi", "10000", start)]);
+        expect(second).toContain("Registré un gasto de");
+        expect(second).not.toContain(emailOffer);
+      })
   );
   test.effect(
     "sends the Forwarding address alone and asks for a Manual forward when the User accepts",

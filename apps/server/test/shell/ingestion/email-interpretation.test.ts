@@ -158,80 +158,91 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
   })
 );
 
-it.effect("fails closed for unknown, image-only, ambiguous, and complete-number material", () =>
-  Effect.gen(function* () {
-    const make = (
-      html: string,
-      inlineImages: ReadonlyArray<never> = []
-    ): ReturnType<typeof interpretNotificationEmail> =>
-      interpretNotificationEmail({
+it.effect(
+  "redacts unknown material for the model and fails closed for image-only, ambiguous, and complete-number material",
+  () =>
+    Effect.gen(function* () {
+      const make = (
+        html: string,
+        inlineImages: ReadonlyArray<never> = []
+      ): ReturnType<typeof interpretNotificationEmail> =>
+        interpretNotificationEmail({
+          content: {
+            receivedEmailId: ReceivedEmailId.make("received-unsafe"),
+            from: "untrusted@example.test",
+            to: ["private@ingest.fidyapp.com"],
+            subject: "Untrusted subject",
+            html,
+            inlineImages,
+            createdAt: "2026-01-18T12:00:00Z",
+          },
+          context,
+        });
+
+      const unknown = yield* make(
+        "<p>Compra con tarjeta 4111 1111 1111 1111 de la cuenta 0012345678901 en TIENDA FICTICIA</p>"
+      );
+
+      assert(Predicate.isTagged(unknown, "Unrecognized"));
+      expect(unknown.modelInput.text).toBe(
+        "Untrusted subject\nCompra con tarjeta [número retirado] de la cuenta [número retirado] en TIENDA FICTICIA"
+      );
+
+      const davibank = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("davibank-card")).text()
+      ).pipe(Effect.orDie);
+
+      const rappicard = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("rappicard-purchase")).text()
+      ).pipe(Effect.orDie);
+
+      expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
+        NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
+      );
+      expect(yield* make(`${rappicard}<p>4111111111111111</p>`)).toMatchObject(
+        NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
+      );
+
+      const imageOnly = yield* interpretNotificationEmail({
         content: {
-          receivedEmailId: ReceivedEmailId.make("received-unsafe"),
+          receivedEmailId: ReceivedEmailId.make("received-image"),
           from: "untrusted@example.test",
           to: ["private@ingest.fidyapp.com"],
           subject: "Untrusted subject",
-          html,
-          inlineImages,
+          inlineImages: [
+            { contentId: "one", mediaType: "image/png", content: new Uint8Array([1]) },
+          ],
           createdAt: "2026-01-18T12:00:00Z",
         },
         context,
       });
 
-    expect((yield* make("<p>Compra desconocida</p>"))._tag).toBe("NeedsReview");
+      expect(imageOnly).toMatchObject(
+        NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+      );
 
-    const davibank = yield* Effect.tryPromise(() =>
-      Bun.file(fixtureUrl("davibank-card")).text()
-    ).pipe(Effect.orDie);
+      const deeplyNested = `<table><tr><td>${"<div>".repeat(20_000)}x${"</div>".repeat(
+        20_000
+      )}</td><td>value</td></tr></table>`;
 
-    const rappicard = yield* Effect.tryPromise(() =>
-      Bun.file(fixtureUrl("rappicard-purchase")).text()
-    ).pipe(Effect.orDie);
+      expect(yield* make(deeplyNested)).toMatchObject(
+        NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+      );
 
-    expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
-    );
-    expect((yield* make("<p>rappicard pago pse davibank 4111111111111111</p>"))._tag).toBe(
-      "NeedsReview"
-    );
-
-    const imageOnly = yield* interpretNotificationEmail({
-      content: {
-        receivedEmailId: ReceivedEmailId.make("received-image"),
-        from: "untrusted@example.test",
-        to: ["private@ingest.fidyapp.com"],
-        subject: "Untrusted subject",
-        inlineImages: [{ contentId: "one", mediaType: "image/png", content: new Uint8Array([1]) }],
-        createdAt: "2026-01-18T12:00:00Z",
-      },
-      context,
-    });
-
-    expect(imageOnly).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-    );
-
-    const deeplyNested = `<table><tr><td>${"<div>".repeat(20_000)}x${"</div>".repeat(
-      20_000
-    )}</td><td>value</td></tr></table>`;
-
-    expect(yield* make(deeplyNested)).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-    );
-
-    yield* Effect.forEach(
-      [
-        rappicard.replace("<body>", "<body hidden>"),
-        rappicard.replace("<body>", '<body style="display: none">'),
-        rappicard.replace("<body>", '<body aria-hidden="true">'),
-        rappicard.replace("<body>", "<body><style>table { display: none }</style>"),
-      ],
-      (hidden) =>
-        Effect.gen(function* () {
-          expect(yield* make(hidden)).toMatchObject(
-            NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-          );
-        }),
-      { discard: true }
-    );
-  })
+      yield* Effect.forEach(
+        [
+          rappicard.replace("<body>", "<body hidden>"),
+          rappicard.replace("<body>", '<body style="display: none">'),
+          rappicard.replace("<body>", '<body aria-hidden="true">'),
+          rappicard.replace("<body>", "<body><style>table { display: none }</style>"),
+        ],
+        (hidden) =>
+          Effect.gen(function* () {
+            expect(yield* make(hidden)).toMatchObject(
+              NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+            );
+          }),
+        { discard: true }
+      );
+    })
 );

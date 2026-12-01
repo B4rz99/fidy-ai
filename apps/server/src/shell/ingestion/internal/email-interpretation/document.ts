@@ -46,15 +46,18 @@ const hasUnsafeVisibility = (element: Element): boolean => {
 
 export type EmailDocument = Readonly<{
   text: string;
+  readableText: string;
   rows: ReadonlyArray<ReadonlyArray<string>>;
 }>;
 
-export const normalizeDocumentText = (text: string): string =>
+const readableDocumentText = (text: string): string =>
   text
     .normalize("NFKC")
     .replaceAll(/\p{White_Space}+/gu, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
+
+export const normalizeDocumentText = (text: string): string =>
+  readableDocumentText(text).toLowerCase();
 
 const requiredNode = (node: Option.Option<Node>): Node => {
   if (Option.isNone(node)) throw new Error("Expected an email document node");
@@ -207,10 +210,11 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     visit(child, 1);
   }
 
-  const normalized = normalizeDocumentText(text.join(" "));
+  const readableText = readableDocumentText(text.join(" "));
+  const normalized = readableText.toLowerCase();
 
   const unsafe =
     traversal.overflow || traversal.unsafeVisibility || normalized.length > maximumNormalizedText;
 
-  return unsafe ? Option.none() : Option.some({ text: normalized, rows });
+  return unsafe ? Option.none() : Option.some({ text: normalized, readableText, rows });
 };

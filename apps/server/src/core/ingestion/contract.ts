@@ -386,6 +386,12 @@ export const NotificationEmailInterpretationReviewReason = Schema.Literals([
 export type NotificationEmailInterpretationReviewReason =
   typeof NotificationEmailInterpretationReviewReason.Type;
 
+export const RedactedEmailText = Schema.String.pipe(Schema.brand("RedactedEmailText")).annotate({
+  description: "Email text from which every complete account and card number was removed",
+});
+
+export type RedactedEmailText = typeof RedactedEmailText.Type;
+
 export const EmailRawSampleReviewReason = Schema.Union([
   Schema.Literal("canonical-validation-failed"),
   NotificationEmailInterpretationReviewReason,

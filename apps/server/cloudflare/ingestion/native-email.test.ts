@@ -17,6 +17,7 @@ import {
 import { expect } from "vitest";
 import { allowancePeriod } from "../../src/core/quotas/operations";
 import { freeForwardedEmailCap } from "../../src/core/ingestion/contract";
+import type { NotificationEmailModelOutput } from "../../src/shell/ingestion/contract";
 import {
   type EmailCapacityCommand,
   directoryName,
@@ -137,6 +138,55 @@ const manualForward = ({
 
 const emailJourney = Effect.fn(function* () {
   return yield* emailRecipient(yield* (yield* nativeBillingPlatform)(), alice);
+});
+
+const unformattedPurchase = {
+  quotedSender: "noreply@rappicard.co",
+  html: "<p>Registramos un consumo con la tarjeta 4111 1111 1111 1111 de la cuenta 0012345678901 por $45.900 en TIENDA FICTICIA el 15/01/2026 a las 10:15.</p>",
+};
+
+const modelJourney = Effect.fn(function* (reply: typeof NotificationEmailModelOutput.Encoded) {
+  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
+    OPENAI_API_KEY: "fixture-openai",
+    HOSTED_AI_MODEL: "gpt-6-luna",
+  });
+
+  const provider = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
+  );
+
+  yield* native(() =>
+    provider.exec(
+      "CREATE TABLE email_model_requests(body TEXT NOT NULL); CREATE TABLE email_model_replies(content TEXT NOT NULL)"
+    )
+  );
+  yield* native(() =>
+    provider.exec("INSERT INTO email_model_replies VALUES(?)", JSON.stringify(reply))
+  );
+
+  const journey = yield* emailRecipient(runtime, alice);
+
+  const settled = Effect.fn(function* (material: string) {
+    expect((yield* journey.send(material)).status).toBe(204);
+
+    return yield* journey.owner
+      .exec(
+        "SELECT r.outcome,c.id IS NOT NULL AS sampled,c.expires_at_ms=r.expires_at_ms AS retained FROM forwarded_email_receipts r LEFT JOIN ingest_sample_candidates c ON c.receipt_id=r.id"
+      )
+      .pipe(
+        Effect.filterOrFail(
+          (rows) => rows.length === 1 && rows[0]?.outcome !== null,
+          () => "pending" as const
+        ),
+        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+      );
+  });
+
+  const modelRequests = native(() => provider.exec("SELECT body FROM email_model_requests")).pipe(
+    Effect.map((cursor) => Array.from(cursor, (row) => storedText(row.body)))
+  );
+
+  return { ...journey, settled, modelRequests };
 });
 
 const fixtureControl = Effect.fn(function* (
@@ -644,5 +694,120 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* owner.exec("SELECT id FROM ingest_sample_candidates")).toEqual([]);
         expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 1 }]);
       })
+  );
+  test.effect(
+    "a supported email without a format becomes a Transaction extracted by the model without complete card or account numbers, attested as model extraction and retained as an IngestSample",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+          confidence: "confident",
+          amount: "45900",
+          currency: "COP",
+          direction: "outflow",
+          occurredAt: "2026-01-15T10:15:00-05:00",
+          counterparty: "TIENDA FICTICIA",
+        });
+
+        expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(
+          yield* owner.exec(
+            "SELECT amount,currency,direction,counterparty,occurred_at_ms FROM transactions WHERE user_id=?",
+            alice.user
+          )
+        ).toEqual([
+          {
+            amount: "45900",
+            currency: "COP",
+            direction: "outflow",
+            counterparty: "TIENDA FICTICIA",
+            occurred_at_ms: Date.parse("2026-01-15T15:15:00Z"),
+          },
+        ]);
+
+        const [attestation] = yield* owner.exec(
+          "SELECT kind,interpretation_revision,interpretation_json FROM source_attestations WHERE user_id=?",
+          alice.user
+        );
+
+        expect(attestation).toMatchObject({
+          kind: "notification-email",
+          interpretation_revision: "hosted-model-email-v1",
+        });
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
+            attestation?.interpretation_json
+          )
+        ).toMatchObject({
+          extractor: "hosted-model",
+          model: "gpt-6-luna",
+        });
+
+        const requests = yield* modelRequests;
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toContain("TIENDA FICTICIA");
+        expect(requests[0]).not.toMatch(/4111|0012345678901/u);
+      })
+  );
+
+  const reviewedModelOutput = Effect.fn(function* (
+    reply: typeof NotificationEmailModelOutput.Encoded
+  ) {
+    const { owner, recipient, settled } = yield* modelJourney(reply);
+
+    expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+      { outcome: "needs-review", sampled: 1, retained: 1 },
+    ]);
+    expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+      { reason: "unknown-format" },
+    ]);
+    expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
+  });
+
+  test.effect(
+    "an uncertain model result leaves a supported email without a format for review and retains its IngestSample",
+    () =>
+      reviewedModelOutput({
+        confidence: "uncertain",
+        amount: null,
+        currency: null,
+        direction: null,
+        occurredAt: null,
+        counterparty: null,
+      })
+  );
+  test.effect(
+    "model output the canonical extraction schema refuses leaves the email for review without a Transaction",
+    () =>
+      reviewedModelOutput({
+        confidence: "confident",
+        amount: "-45900",
+        currency: "COP",
+        direction: "outflow",
+        occurredAt: "2026-01-15T10:15:00-05:00",
+        counterparty: null,
+      })
+  );
+  test.effect("a deterministic format captures its email without consulting the model", () =>
+    Effect.gen(function* () {
+      const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+        confidence: "confident",
+        amount: "99999",
+        currency: "COP",
+        direction: "outflow",
+        occurredAt: "2026-01-15T10:15:00-05:00",
+        counterparty: "OTRO",
+      });
+
+      expect(yield* settled(manualForward({ to: recipient, ...davibankPurchase }))).toEqual([
+        { outcome: "accepted", sampled: 1, retained: 1 },
+      ]);
+      expect(yield* owner.exec("SELECT amount FROM transactions")).toEqual([{ amount: "12500" }]);
+      expect(yield* owner.exec("SELECT interpretation_revision FROM source_attestations")).toEqual([
+        { interpretation_revision: "davibank-card-v1" },
+      ]);
+      expect(yield* modelRequests).toEqual([]);
+    })
   );
 });

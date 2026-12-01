@@ -23,6 +23,7 @@ export type NotificationEmailFormat = Readonly<{
   id: NotificationFormatId;
   revision: InterpretationRevision;
   routingAnchors: readonly [string, ...ReadonlyArray<string>];
+  recognize: (document: EmailDocument) => boolean;
   interpret: (
     document: EmailDocument,
     context: CapturedInterpretationContext

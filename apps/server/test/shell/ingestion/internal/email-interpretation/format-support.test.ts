@@ -32,7 +32,11 @@ const defaultRule = {
   basis: "format-cop-default-v1",
 } as const;
 
-const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({ rows, text });
+const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({
+  rows,
+  text,
+  readableText: text,
+});
 
 it("exercises strict shared field, Currency, amount, date, and privacy rejection seams", () => {
   expect(findField(document([]), ["monto"])).toEqual(Option.none());

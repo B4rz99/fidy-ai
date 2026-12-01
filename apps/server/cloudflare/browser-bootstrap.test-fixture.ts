@@ -76,11 +76,12 @@ const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login" | "lin
   const begin = Effect.fn(function* (provider: AuthenticationProvider) {
     const proof = yield* pair;
 
-    const started = yield* post(`/web/providers/${provider}/start`, {
-      ...proof,
-      intent,
-      consentRevision: webSignupDisclosure().revision,
-    });
+    const started = yield* post(
+      `/web/providers/${provider}/start`,
+      intent === "signup"
+        ? { ...proof, intent, consentRevision: webSignupDisclosure().revision }
+        : { ...proof, intent }
+    );
 
     expect(started.status).toBe(okStatus);
     const cookie = started.headers.get("set-cookie")?.split(";")[0] ?? "";

@@ -69,10 +69,12 @@ const start = Effect.fn(function* (
   });
 
   if (Option.isNone(input)) return invalidProvider();
-  const { pairingId, privateVerifier, intent, consentRevision } = input.value;
+  const { pairingId, privateVerifier, intent } = input.value;
   const disclosure = webSignupDisclosure();
 
-  if (intent === "signup" && consentRevision !== disclosure.revision) return invalidProvider();
+  if (input.value.intent === "signup" && input.value.consentRevision !== disclosure.revision) {
+    return invalidProvider();
+  }
 
   const prepared = yield* prepareAttempt(disclosure);
   const sql = yield* SqliteClient;

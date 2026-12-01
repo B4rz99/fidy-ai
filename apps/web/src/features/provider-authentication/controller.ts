@@ -287,11 +287,10 @@ const executeStart = (
     active.pairing = Option.some(started);
 
     const authorization = yield* providerClient(client, staged.value.provider).start({
-      payload: {
-        ...proof(started),
-        intent: staged.value.intent,
-        consentRevision: staged.value.revision,
-      },
+      payload:
+        staged.value.intent === "signup"
+          ? { ...proof(started), intent: "signup", consentRevision: staged.value.revision }
+          : { ...proof(started), intent: "login" },
     });
 
     yield* requireCurrentAttempt(active, current);

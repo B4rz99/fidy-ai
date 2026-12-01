@@ -47,11 +47,17 @@ export const ProviderAuthenticationStatus = Schema.Struct({
   status: Schema.Literals(["pending", "verified", "rejected"]),
 });
 
-export const StartProviderAuthentication = Schema.Struct({
-  ...ProviderBrowserProof.fields,
-  intent: Schema.Literals(["signup", "login", "link"]),
-  consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
-});
+export const StartProviderAuthentication = Schema.Union([
+  Schema.Struct({
+    ...ProviderBrowserProof.fields,
+    intent: Schema.Literal("signup"),
+    consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
+  }),
+  Schema.Struct({
+    ...ProviderBrowserProof.fields,
+    intent: Schema.Literals(["login", "link"]),
+  }),
+]);
 
 export const ProviderCompletion = Schema.Union([
   Schema.Struct({

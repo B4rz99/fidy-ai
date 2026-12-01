@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Predicate, Redacted, Schema } from "effect";
+import { Clock, DateTime, Effect, Redacted, Schema } from "effect";
 import type {
   AuthenticationProvider,
   BackupRecoveryCode,
@@ -80,17 +80,14 @@ const awaitVerification = (
     return "rejected";
   });
 
-const refusal = (error: unknown): LinkOutcome => {
-  if (Predicate.hasProperty(error, "status")) {
-    if (error.status === "owned") return { status: "owned" };
+type LinkRefusal = Readonly<{
+  status: "invalid" | "unavailable" | "stale" | "owned" | "linked";
+}>;
 
-    if (error.status === "linked") return { status: "linked" };
-
-    if (error.status === "stale") return { status: "stale" };
-  }
-
-  return { status: "refused" };
-};
+const refusal = (error: LinkRefusal): LinkOutcome =>
+  error.status === "invalid" || error.status === "unavailable"
+    ? { status: "refused" }
+    : { status: error.status };
 
 const linkVerified = (
   api: ReturnType<typeof endpoints>,
@@ -98,6 +95,7 @@ const linkVerified = (
 ): Effect.Effect<LinkOutcome> =>
   api.link({ payload: proof(pairing) }).pipe(
     Effect.map((linked): LinkOutcome => ({ status: "disclosed", code: linked.backupRecoveryCode })),
+    Effect.tapError(Effect.logDebug),
     Effect.catchTags({
       HttpClientError: () => Effect.succeed<LinkOutcome>({ status: "uncertain" }),
       SchemaError: () => Effect.succeed<LinkOutcome>({ status: "uncertain" }),
@@ -115,7 +113,7 @@ export const linkProvider = Effect.fn("linkProvider")(
     const pairing = yield* client.browserLogin.startPairing();
 
     const started = yield* api.start({
-      payload: { ...proof(pairing), intent: "link", consentRevision: "" },
+      payload: { ...proof(pairing), intent: "link" },
     });
 
     if (popup.closed) return { status: "cancelled" } satisfies LinkOutcome;

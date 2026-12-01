@@ -2,6 +2,7 @@ import { auditRetentionSchema } from "../audit/contract";
 import { sampleSchema } from "./internal/sample-schema";
 import { hostedSchema } from "./internal/hosted-schema";
 import { ingestionSchema } from "./internal/ingestion-schema";
+import { onboardingSequenceSchema } from "./internal/onboarding-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1316,6 +1317,11 @@ export const userStoreHistory: StoreHistory = {
         "CREATE TABLE gmail_forwarding_confirmations(user_id TEXT NOT NULL REFERENCES users(id),digest TEXT NOT NULL,claimed_ms INTEGER NOT NULL,PRIMARY KEY(user_id,digest)) STRICT",
         "CREATE INDEX gmail_forwarding_confirmation_expiry ON gmail_forwarding_confirmations(claimed_ms)",
       ],
+    },
+    {
+      version: 44,
+      id: "onboarding-sequence",
+      statements: onboardingSequenceSchema(),
     },
   ],
 };

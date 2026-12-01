@@ -9,6 +9,7 @@ import {
 } from "~/shell/ingestion/internal/email-interpretation/document";
 import {
   decodeAccountHints,
+  findCounterparty,
   findField,
   makeInterpretation,
   parseAmount,
@@ -34,12 +35,23 @@ const defaultRule = {
 
 const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({
   rows,
+  readableRows: rows,
   text,
   readableText: text,
 });
 
 it("exercises strict shared field, Currency, amount, date, and privacy rejection seams", () => {
   expect(findField(document([]), ["monto"])).toEqual(Option.none());
+  expect(
+    findCounterparty(
+      {
+        ...document([["comercio", "tienda ficticia"]]),
+        readableRows: [["Comercio", "Tienda Ficticia"]],
+      },
+      ["comercio"]
+    )
+  ).toEqual(Option.some("Tienda Ficticia"));
+  expect(findCounterparty(document([["comercio", " "]]), ["comercio"])).toEqual(Option.none());
   expect(findField(document([["monto", ""]]), ["monto"])).toEqual(Option.none());
   expect(
     findField(
@@ -101,6 +113,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
     dateStyle: "slash",
     context,
     accountHints: hints,
+    counterparty: Option.none(),
     currencyDefault: defaultRule,
   });
 
@@ -115,6 +128,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
       dateStyle: "dash",
       context,
       accountHints: hints,
+      counterparty: Option.none(),
       currencyDefault: defaultRule,
     })
   ).toEqual(Option.none());
@@ -128,6 +142,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
       dateStyle: "dash",
       context,
       accountHints: hints,
+      counterparty: Option.none(),
       currencyDefault: defaultRule,
     })
   ).toEqual(Option.none());

@@ -6,6 +6,7 @@ import type {
 import type { Currency } from "~/core/_shared/money";
 import type {
   AccountHints,
+  Counterparty,
   NotificationCurrencyBasis,
   NotificationFormatId,
 } from "~/core/transactions/contract";
@@ -17,6 +18,7 @@ export type FormatInterpretation = Readonly<{
   currencyBasis: NotificationCurrencyBasis;
   occurredAt: DateTime.Utc;
   accountHints: AccountHints;
+  counterparty: Option.Option<Counterparty>;
 }>;
 
 export type NotificationEmailFormat = Readonly<{

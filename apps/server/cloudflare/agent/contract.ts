@@ -13,4 +13,7 @@ export const hostedTurnInput = HostedTurnRequest;
 
 export class AgentUnavailable extends Data.TaggedError("AgentUnavailable")<{}> {}
 
+export type WhatsAppNoticeEnvironment = Readonly<{ KAPSO_API_KEY: string }> &
+  Partial<Readonly<{ WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string }>>;
+
 export const pendingExecutionRecoveryMs = 135_000;

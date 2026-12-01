@@ -5,13 +5,14 @@ import { NotificationFormatId } from "~/core/transactions/contract";
 import type { NotificationEmailFormat } from "~/shell/ingestion/internal/email-interpretation/format-definition";
 import {
   decodeAccountHints,
+  findCounterparty,
   findField,
   makeInterpretation,
 } from "~/shell/ingestion/internal/email-interpretation/format-support";
 
 export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("davibank-card"),
-  revision: InterpretationRevision.make("davibank-card-v1"),
+  revision: InterpretationRevision.make("davibank-card-v2"),
   routingAnchors: ["davibank"],
   recognize: (document) => document.text.includes("con tu tarjeta visa oro"),
   interpret: (document, context) => {
@@ -20,12 +21,13 @@ export const format: NotificationEmailFormat = {
     const amountText = findField(document, ["monto"]);
     const dateText = findField(document, ["fecha"]);
     const timeText = findField(document, ["hora"]);
-    const counterparty = findField(document, ["comercio"]);
+    const counterparty = findCounterparty(document, ["comercio"]);
 
     return Option.all({ accountHints, amountText, dateText, timeText, counterparty }).pipe(
       Option.flatMap((evidence) =>
         makeInterpretation({
           ...evidence,
+          counterparty: Option.some(evidence.counterparty),
           document,
           amountStyle: "comma-grouped",
           dateStyle: "slash",

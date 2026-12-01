@@ -123,6 +123,16 @@ the Directory, commits the ProviderCredential and BackupRecoveryCode in one User
 establishes the routes; a failed commit releases the reservation. While the User has no
 ProviderCredential, the application session context reports it and the last three days of the
 TrialPeriod add one linking request to a WhatsApp answer.
+The User's first Transaction records Activation in the same SQLite transaction. While
+`EMAIL_INTAKE` is enabled, the first committed WhatsApp answer after Activation asks once about
+email capture, and enabling forwarding from WhatsApp sends the Forwarding address as its own
+message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
+forwarding; only a Manual forward gets a WhatsApp reply with its capture or NeedsReview outcome. A
+Manual forward from an unsupported sender is refused unretained; its explanation is claimed once
+per email digest, at most three times a day, and the digest expires after a day. A day after
+Activation, inside the delivery window and while no other disclosure is unanswered, the User
+enqueues the existing proactivity disclosure for the weekly summary when Automatic forwarding is
+active, otherwise for the daily reminder; each keeps its own Consent decision.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

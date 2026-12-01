@@ -50,6 +50,7 @@ export type EmailDocument = Readonly<{
   text: string;
   readableText: string;
   rows: ReadonlyArray<ReadonlyArray<string>>;
+  readableRows: ReadonlyArray<ReadonlyArray<string>>;
 }>;
 
 const readableDocumentText = (text: string): string =>
@@ -141,7 +142,7 @@ const directCells = (
     .filter((child) => child.tagName === "td" || child.tagName === "th");
 
   return cells.length === 2
-    ? cells.map((cell) => normalizeDocumentText(boundedNodeText(cell, depth + 1, traversal)))
+    ? cells.map((cell) => readableDocumentText(boundedNodeText(cell, depth + 1, traversal)))
     : [];
 };
 
@@ -155,7 +156,7 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
   };
 
   const text: Array<string> = [];
-  const rows: Array<ReadonlyArray<string>> = [];
+  const readableRows: Array<ReadonlyArray<string>> = [];
 
   const visitElement = (element: Element, depth: number): void => {
     if (isHidden(element) || ignoredElements.has(element.tagName)) {
@@ -166,7 +167,7 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
       const cells = directCells(element, depth, traversal);
 
       if (cells.length > 0) {
-        rows.push(cells);
+        readableRows.push(cells);
       }
     }
 
@@ -204,5 +205,9 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
 
   const unsafe = traversal.overflow || normalized.length > maximumNormalizedText;
 
-  return unsafe ? Option.none() : Option.some({ text: normalized, readableText, rows });
+  const rows = readableRows.map((row) => row.map((cell) => cell.toLowerCase()));
+
+  return unsafe
+    ? Option.none()
+    : Option.some({ text: normalized, readableText, rows, readableRows });
 };

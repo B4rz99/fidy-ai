@@ -1,21 +1,16 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schedule } from "effect";
 import { expect } from "vitest";
-import { alice, seed } from "../financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "../user-store.test-fixture";
-import { type DkimKey, generateDkimKey, signDkim } from "./dkim-signing.test-fixture";
-
-const emailProviderControl = "https://email-provider.invalid";
-
-const ProviderRequests = Schema.Array(
-  Schema.Struct({ kind: Schema.String, detail: Schema.String })
-);
-
-const ForwardingAddress = Schema.Struct({
-  data: Schema.Struct({ address: Schema.Struct({ address: Schema.String }) }),
-});
+import { native } from "../user-store.test-fixture";
+import { generateDkimKey, signDkim } from "./dkim-signing.test-fixture";
+import {
+  forwardingJourney,
+  providerRequests,
+  publishKey,
+  whatsAppContact,
+} from "./forwarding-journey.test-fixture";
 
 const davibankHtml = `<p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
 <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`;
@@ -93,59 +88,6 @@ const gmailVerification = (to: string): string =>
     "",
   ].join("\r\n");
 
-const whatsAppContact = Effect.fn(function* (owner: Effect.Success<ReturnType<typeof seed>>) {
-  yield* owner.exec(
-    "UPDATE users SET whatsapp_portfolio_id='123456789012345',whatsapp_bsuid='CO.alice',whatsapp_verified_at_ms=? WHERE id=?",
-    owner.now,
-    alice.user
-  );
-  yield* owner.exec(
-    "INSERT INTO hosted_agent_sessions(id,user_id,basis_json,start_ms,active_ms) VALUES('session',?,'{}',?,?)",
-    alice.user,
-    owner.now,
-    owner.now
-  );
-  yield* owner.exec(
-    "INSERT INTO hosted_turns(id,user_id,session_id,start_ms,deadline_ms,request_text,state) VALUES('turn',?,'session',?,?,'hola','completed')",
-    alice.user,
-    owner.now,
-    owner.now
-  );
-  yield* owner.exec(
-    "INSERT INTO hosted_whatsapp_inbound(turn_id,user_id,portfolio,bsuid,message,endpoint,occurred_ms,correlation) VALUES('turn',?,'123456789012345','CO.alice','wamid.hola','123456789012345',?,'correlation')",
-    alice.user,
-    owner.now
-  );
-});
-
-const providerState = Effect.fn(function* (runtime: Miniflare) {
-  const namespace = yield* native(() =>
-    runtime.getDurableObjectNamespace("PROVIDER_STATE", "wompi-fixture")
-  );
-
-  return namespace.getByName("provider");
-});
-
-const publishKey = Effect.fn(function* (runtime: Miniflare, name: string, key: DkimKey) {
-  const provider = yield* providerState(runtime);
-
-  const response = yield* native(() =>
-    provider.fetch(emailProviderControl + "/dkim", {
-      method: "PUT",
-      body: JSON.stringify({ name, txt: key.record }),
-    })
-  );
-
-  expect(response.status).toBe(204);
-});
-
-const providerRequests = Effect.fn(function* (runtime: Miniflare) {
-  const provider = yield* providerState(runtime);
-  const response = yield* native(() => provider.fetch(emailProviderControl + "/requests"));
-
-  return yield* Schema.decodeUnknownEffect(ProviderRequests)(yield* native(() => response.json()));
-});
-
 const googleSigner = Effect.fn(function* (runtime: Miniflare) {
   const key = yield* generateDkimKey();
   yield* publishKey(runtime, "20230601._domainkey.google.com", key);
@@ -159,67 +101,13 @@ const googleSigner = Effect.fn(function* (runtime: Miniflare) {
     });
 });
 
-const forwardingJourney = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
-    OPENAI_API_KEY: "fixture-openai",
-    HOSTED_AI_MODEL: "gpt-6-luna",
-  });
-
-  const provider = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
-  );
-
-  yield* native(() => provider.exec("CREATE TABLE category_model_replies(content TEXT NOT NULL)"));
-  yield* native(() =>
-    provider.exec(
-      "INSERT INTO category_model_replies VALUES(?)",
-      JSON.stringify({ confidence: "confident", category: "Compras" })
-    )
-  );
-
-  const owner = yield* seed(runtime, alice, false);
-  yield* owner.exec(
-    "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",
-    alice.user,
-    owner.now
-  );
-
-  const disclosed = yield* native(() =>
-    runtime.dispatchFetch("https://api.fidyapp.com/ingestion/email-forwarding", {
-      headers: {
-        origin: "https://app.fidyapp.com",
-        cookie: "__Host-fidy_session=" + alice.bearer,
-        "Fidy-Session-Binding": alice.session,
-      },
-    })
-  );
-
-  const recipient = (yield* Schema.decodeUnknownEffect(ForwardingAddress)(
-    yield* native(() => disclosed.json())
-  )).data.address.address;
-
-  const { PRIVATE_EMAIL: worker } = yield* native(() =>
-    runtime.getBindings<{ PRIVATE_EMAIL: Pick<Fetcher, "fetch"> }>("core")
-  );
-
-  const send = (material: string): Effect.Effect<number> =>
-    native(() =>
-      worker.fetch("https://fixture.invalid/production", {
-        method: "POST",
-        headers: { "fidy-fixture-to": recipient },
-        body: material,
-      })
-    ).pipe(Effect.map((response) => response.status));
-
-  return { runtime, owner, recipient, send };
-});
-
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "records an automatically forwarded bank email whose own DKIM signature verifies, without a WhatsApp message",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner);
         const key = yield* generateDkimKey();
         yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
 

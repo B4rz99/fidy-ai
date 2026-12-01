@@ -951,7 +951,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ]);
         expect(
           yield* owner.exec("SELECT interpretation_revision FROM source_attestations")
-        ).toEqual([{ interpretation_revision: "davibank-card-v1" }]);
+        ).toEqual([{ interpretation_revision: "davibank-card-v2" }]);
         expect(yield* modelRequests).toEqual([]);
 
         const requests = yield* categoryRequests;
@@ -986,7 +986,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ]);
         expect(
           yield* owner.exec("SELECT interpretation_revision FROM source_attestations")
-        ).toEqual([{ interpretation_revision: "bbva-card-purchase-v1" }]);
+        ).toEqual([{ interpretation_revision: "bbva-card-purchase-v2" }]);
         expect(yield* modelRequests).toEqual([]);
       })
   );

@@ -1,6 +1,8 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { readEmailIntake, reserveBatchForwarding } from "../../ingestion/operations";
-import type { EmailIntakeEnvironment } from "../../ingestion/contract";
+import { withEmailCaptureOffer } from "../../identity/operations";
+import { sendWhatsAppNotice } from "./whatsapp-notice";
+import type { EmailIntake, EmailIntakeEnvironment } from "../../ingestion/contract";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
@@ -33,7 +35,7 @@ import {
   reserveSharedProviderSpend,
 } from "../../resource-admission/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { AgentUnavailable } from "../contract";
+import { AgentUnavailable, type WhatsAppNoticeEnvironment } from "../contract";
 import { assembleWorkingContext } from "./working-context";
 import { type HostedCatalog, type LocalTurn, hostedCatalog } from "./local-turn";
 import {
@@ -49,13 +51,17 @@ import { applyTool } from "./local-tool";
 const FailureReason = Data.taggedEnum<HostedInferenceFailureReason>();
 
 type Environment = OpenAiEnvironment &
-  EmailIntakeEnvironment & {
+  EmailIntakeEnvironment &
+  WhatsAppNoticeEnvironment & {
     DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
     PRICING: Pick<DurableObjectNamespace, "getByName">;
     BROWSER_ORIGIN: string;
   };
 
-const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running" = "running") {
+const contextFor = Effect.fn(function* (
+  turn: LocalTurn,
+  { state, emailIntake }: Readonly<{ state: "queued" | "running"; emailIntake: EmailIntake }>
+) {
   const sql = yield* SqliteClient;
   const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis, state);
 
@@ -82,6 +88,7 @@ const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "runn
     activeTurnId: turn.id,
     user,
     channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
+    emailIntake,
     startedAt: DateTime.makeUnsafe(turn.start_ms),
     memories,
     compactedConversation: Option.map(Option.fromNullishOr(summary.text), (text) => ({
@@ -110,13 +117,13 @@ export const validateAdmission = Effect.fn(function* (
       admit: () => Effect.succeed(false),
     });
 
+    const intake = yield* readEmailIntake(environment);
+
     yield* inference.validateText({
-      context: yield* contextFor(turn, "queued"),
+      context: yield* contextFor(turn, { state: "queued", emailIntake: intake }),
       toolChoice: "auto",
       maximumToolCalls: HostedToolCallMaximum.make(maximumToolCallsPerTurn),
-      availableOperations: hostedCatalog({ turn, intake: yield* readEmailIntake(environment) }).map(
-        (operation) => operation.id
-      ),
+      availableOperations: hostedCatalog({ turn, intake }).map((operation) => operation.id),
     });
   }
 
@@ -202,17 +209,30 @@ type ToolRound = {
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
+const offersEmailCapture = (turn: LocalTurn, catalog: HostedCatalog): boolean =>
+  Option.isNone(turn.browser_id) &&
+  catalog.some((operation) => operation.id === "ingestion.enableEmailForwarding");
+
 const finishActions = Effect.fn(function* (
   actions: ReadonlyArray<ToolResult>,
-  { turn, iteration, storage }: ToolRound
+  { turn, iteration, storage, catalog }: ToolRound
 ) {
   if (actions.some((action) => action.mutationSucceeded)) {
     yield* Effect.gen(function* () {
       const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis);
+
+      const text = committedAnswer({
+        actions: Option.some(actions),
+        timeZone: user.timeZone,
+        channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
+      });
+
       yield* present(
         turn,
         {
-          text: committedAnswer({ actions: Option.some(actions), timeZone: user.timeZone }),
+          text: offersEmailCapture(turn, catalog)
+            ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: text })
+            : text,
           iteration,
         },
         storage
@@ -272,6 +292,30 @@ const reserveToolRoutes = Effect.fn(function* (
   }
 });
 
+const EnabledForwarding = Schema.Struct({ data: Schema.Struct({ address: TranscriptText }) });
+
+const sendForwardingAddress = Effect.fn(function* (
+  event: ToolResult["event"],
+  { turn, env }: Readonly<{ turn: LocalTurn; env: Environment }>
+) {
+  if (
+    Option.isSome(turn.browser_id) ||
+    event.operation !== "ingestion.enableEmailForwarding" ||
+    !Predicate.isTagged(event.outcome, "Succeeded")
+  ) {
+    return;
+  }
+
+  const enabled = yield* Schema.decodeUnknownEffect(EnabledForwarding)(event.outcome.output);
+
+  yield* sendWhatsAppNotice({
+    user: turn.user_id,
+    text: enabled.data.address,
+    env,
+    component: "agent",
+  });
+});
+
 const applyToolCall = Effect.fn(function* (
   tool: HostedTextToolCall,
   round: ToolRound,
@@ -304,6 +348,7 @@ const applyToolCall = Effect.fn(function* (
   }).pipe(withStoreCapacity("growth"));
 
   if (applied.presented) return Option.none<ToolResult>();
+  yield* sendForwardingAddress(applied.event, { turn, env });
 
   return Option.some(
     HostedToolAction.Result({
@@ -507,7 +552,10 @@ const runRounds = Effect.fn(function* (
     catalog,
   }: { storage: DurableObjectStorage; env: Environment; catalog: HostedCatalog }
 ) {
-  const context = yield* contextFor(turn).pipe(withStoreCapacity("required"));
+  const context = yield* contextFor(turn, {
+    state: "running",
+    emailIntake: yield* readEmailIntake(env),
+  }).pipe(withStoreCapacity("required"));
 
   const prepared = yield* inference.prepareText({
     context,

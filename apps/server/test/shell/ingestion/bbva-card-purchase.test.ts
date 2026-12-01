@@ -42,7 +42,7 @@ it.effect("interprets a BBVA card purchase as an expense without retaining card 
 
     assert(Predicate.isTagged(purchase, "Interpreted"));
     expect(purchase.evidence.formatId).toBe("bbva-card-purchase");
-    expect(purchase.evidence.revision).toBe("bbva-card-purchase-v1");
+    expect(purchase.evidence.revision).toBe("bbva-card-purchase-v2");
     expect(purchase.evidence.currencyBasis).toBe("format-cop-default-v1");
     expect(purchase.evidence.accountHints).toEqual({
       cardLastFour: Option.none(),
@@ -52,7 +52,7 @@ it.effect("interprets a BBVA card purchase as an expense without retaining card 
     expect(encodeMoneyAmount(purchase.extraction.money.amount)).toBe("36900");
     expect(purchase.extraction.money.currency).toBe("COP");
     expect(purchase.extraction.direction).toBe("outflow");
-    expect(purchase.extraction.counterparty).toEqual(Option.none());
+    expect(purchase.extraction.counterparty).toEqual(Option.some("Comercio ficticio*dl"));
     expect(DateTime.formatIso(purchase.extraction.occurredAt)).toBe("2026-01-19T23:45:00.000Z");
   })
 );

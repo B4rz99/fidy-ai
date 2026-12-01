@@ -177,21 +177,21 @@ export const onboardingReplySender = (
     });
 };
 
-const gmailForwardingConfirmedText =
-  "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail";
+export type WhatsAppNoticeContact = Readonly<{
+  recipient: WhatsAppBusinessScopedUserId;
+  sandboxPhone: Option.Option<E164PhoneNumber>;
+  businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+}>;
 
-export const gmailForwardingConfirmedSender = (
+export const whatsAppNoticeSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;
     httpClient: HttpClient.HttpClient;
     sandboxPhoneNumberId: Option.Option<string>;
   }>
 ): ((
-  contact: Readonly<{
-    recipient: WhatsAppBusinessScopedUserId;
-    sandboxPhone: Option.Option<E164PhoneNumber>;
-    businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
-  }>
+  contact: WhatsAppNoticeContact,
+  text: TranscriptText
 ) => ReturnType<WhatsAppDelivery["sendText"]>) => {
   const client = buildDelivery({
     deliveryMode: "bsuid",
@@ -199,11 +199,11 @@ export const gmailForwardingConfirmedSender = (
     outboundHttp: makeKapsoOutboundHttp(input),
   });
 
-  return (contact) =>
+  return (contact, text) =>
     client.sendText({
       businessPhoneNumberId: contact.businessPhoneNumberId,
       destination: { recipient: contact.recipient, sandboxPhone: contact.sandboxPhone },
-      text: TranscriptText.make(gmailForwardingConfirmedText),
+      text,
       confirmation: Option.none(),
       opaqueCallbackData: Option.none(),
     });

@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import type { Miniflare } from "miniflare";
+import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { BackupRecoveryCode } from "../../src/core/recovery/contract";
 import { browserSessionBindingHeader } from "../../src/shell/browser-transport/contract";
@@ -14,6 +14,7 @@ import {
 } from "../browser-bootstrap.test-fixture";
 import { inboundWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
+import { browserOrigins } from "../runtime/contract";
 
 const Pairing = Schema.Struct({
   publicCode: Schema.String,
@@ -77,25 +78,124 @@ const signInFromWhatsApp = Effect.fn(function* (runtime: Miniflare, caller: stri
   return { cookie, binding } satisfies WebSession;
 });
 
-const linkProvider = Effect.fn(function* (
+const origin = browserOrigins.production;
+
+type LinkRequest = Readonly<{
+  provider: AuthenticationProvider;
+  body: unknown;
+  origin: string;
+}>;
+
+const postLink = (
   runtime: Miniflare,
   session: WebSession,
-  { provider, subject }: Readonly<{ provider: AuthenticationProvider; subject: string }>
-) {
+  request: LinkRequest
+): Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>> => {
   const web = linkingBrowser(runtime);
-  const { proof } = yield* web.login(subject, { provider, scenario: "valid" });
 
-  return yield* native(() =>
-    runtime.dispatchFetch(web.api + `/web/providers/${provider}/link`, {
+  return native(() =>
+    runtime.dispatchFetch(web.api + `/web/providers/${request.provider}/link`, {
       method: "POST",
       headers: {
         ...web.headers,
+        origin: request.origin,
         cookie: session.cookie,
         [browserSessionBindingHeader]: session.binding,
       },
-      body: JSON.stringify(proof),
+      body: JSON.stringify(request.body),
     })
   );
+};
+
+const verifiedLinkProof = Effect.fn(function* (
+  runtime: Miniflare,
+  { provider, subject }: Readonly<{ provider: AuthenticationProvider; subject: string }>
+) {
+  const { proof } = yield* linkingBrowser(runtime).login(subject, { provider, scenario: "valid" });
+
+  return proof;
+});
+
+const linkProvider = Effect.fn(function* (
+  runtime: Miniflare,
+  session: WebSession,
+  target: Readonly<{ provider: AuthenticationProvider; subject: string }>
+) {
+  const proof = yield* verifiedLinkProof(runtime, target);
+
+  return yield* postLink(runtime, session, { provider: target.provider, body: proof, origin });
+});
+
+const Count = Schema.Array(Schema.Struct({ count: Schema.Int }));
+
+const countRows = Effect.fn(function* (storage: DurableObjectStorageHandle, query: string) {
+  const [row] = yield* Schema.decodeUnknownEffect(Count)(yield* native(() => storage.exec(query)));
+
+  if (row === undefined) return yield* Effect.die("Missing count row");
+
+  return row.count;
+});
+
+const storages = Effect.fn(function* (runtime: Miniflare) {
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const [route] = yield* Schema.decodeUnknownEffect(
+    Schema.Array(Schema.Struct({ user_id: Schema.String }))
+  )(yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes")));
+
+  if (route === undefined) return yield* Effect.die("Missing WhatsApp-created User");
+
+  const store = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
+  );
+
+  return { directory, store };
+});
+
+const linkEvidence = Effect.fn(function* (runtime: Miniflare) {
+  const { directory, store } = yield* storages(runtime);
+
+  return {
+    credentials: yield* countRows(store, "SELECT count(*) AS count FROM provider_credentials"),
+    recoveryCodes: yield* countRows(
+      store,
+      "SELECT count(*) AS count FROM backup_recovery_credentials"
+    ),
+    providerRoutes: yield* countRows(directory, "SELECT count(*) AS count FROM provider_routes"),
+    recoveryRoutes: yield* countRows(directory, "SELECT count(*) AS count FROM recovery_routes"),
+  };
+});
+
+const ageWebSessions = Effect.fn(function* (runtime: Miniflare) {
+  const { store } = yield* storages(runtime);
+
+  yield* native(() =>
+    store.exec(
+      "UPDATE web_sessions SET created_at_ms=created_at_ms-610000,fresh_until_ms=fresh_until_ms-610000,hard_expires_at_ms=hard_expires_at_ms-610000"
+    )
+  );
+});
+
+const nothingLinked = { credentials: 0, recoveryCodes: 0, providerRoutes: 0, recoveryRoutes: 0 };
+
+const attemptStates = Effect.fn(function* (runtime: Miniflare) {
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const rows = yield* Schema.decodeUnknownEffect(
+    Schema.Array(Schema.Struct({ state: Schema.String, bound: Schema.Int }))
+  )(
+    yield* native(() =>
+      directory.exec(
+        "SELECT a.state,p.user_id IS NOT NULL AS bound FROM provider_attempts a JOIN browser_pairings p ON p.id=a.pairing_id ORDER BY a.rowid"
+      )
+    )
+  );
+
+  return rows.map(({ state, bound }) => ({ state, bound: bound === 1 }));
 });
 
 const ApplicationContext = Schema.Struct({
@@ -230,5 +330,126 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(linked.status).toBe(200);
         yield* Schema.decodeUnknownEffect(Linked)(yield* native(() => linked.json()));
       })
+  );
+  test.effect("refuses a link from a session past its freshness window and links nothing", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+      yield* signupOnWhatsApp(runtime, "CO.Stale");
+      const session = yield* signInFromWhatsApp(runtime, "CO.Stale");
+      const proof = yield* verifiedLinkProof(runtime, { provider: "google", subject: "stale" });
+      yield* ageWebSessions(runtime);
+
+      const refused = yield* postLink(runtime, session, {
+        provider: "google",
+        body: proof,
+        origin,
+      });
+
+      expect(refused.status).toBe(403);
+      expect(yield* native(() => refused.json())).toEqual({ status: "stale" });
+      expect(yield* linkEvidence(runtime)).toEqual(nothingLinked);
+      expect(yield* attemptStates(runtime)).toContainEqual({ state: "verified", bound: false });
+    })
+  );
+  test.effect("refuses a link whose pairing verifier is wrong or absent and links nothing", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+      yield* signupOnWhatsApp(runtime, "CO.Verifier");
+      const session = yield* signInFromWhatsApp(runtime, "CO.Verifier");
+      const proof = yield* verifiedLinkProof(runtime, { provider: "google", subject: "verifier" });
+
+      const wrong = yield* postLink(runtime, session, {
+        provider: "google",
+        body: { ...proof, privateVerifier: "A".repeat(proof.privateVerifier.length) },
+        origin,
+      });
+
+      const absent = yield* postLink(runtime, session, {
+        provider: "google",
+        body: { pairingId: proof.pairingId },
+        origin,
+      });
+
+      expect([wrong.status, absent.status]).toEqual([400, 400]);
+      yield* native(() => Promise.all([wrong.arrayBuffer(), absent.arrayBuffer()]));
+      expect(yield* linkEvidence(runtime)).toEqual(nothingLinked);
+      expect(yield* attemptStates(runtime)).toContainEqual({ state: "verified", bound: false });
+    })
+  );
+  test.effect(
+    "refuses to sign in or create a User from a link attempt at the completion endpoint",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+        yield* signupOnWhatsApp(runtime, "CO.Complete");
+
+        const proof = yield* verifiedLinkProof(runtime, {
+          provider: "google",
+          subject: "complete",
+        });
+
+        const before = yield* attemptStates(runtime);
+
+        const refused = yield* browser(runtime).post("/web/providers/google/complete", proof);
+
+        expect(refused.status).toBe(400);
+        expect(refused.headers.get("set-cookie")).toBeNull();
+        yield* native(() => refused.arrayBuffer());
+        expect(yield* linkEvidence(runtime)).toEqual(nothingLinked);
+        expect(yield* attemptStates(runtime)).toEqual(before);
+      })
+  );
+  test.effect("refuses a cross-origin link request and links nothing", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+      yield* signupOnWhatsApp(runtime, "CO.Origin");
+      const session = yield* signInFromWhatsApp(runtime, "CO.Origin");
+      const proof = yield* verifiedLinkProof(runtime, { provider: "google", subject: "origin" });
+
+      const refused = yield* postLink(runtime, session, {
+        provider: "google",
+        body: proof,
+        origin: "https://attacker.example",
+      });
+
+      expect(refused.status).toBe(403);
+      yield* native(() => refused.arrayBuffer());
+      expect(yield* linkEvidence(runtime)).toEqual(nothingLinked);
+      expect(yield* attemptStates(runtime)).toContainEqual({ state: "verified", bound: false });
+    })
+  );
+  test.effect("links exactly one provider when two link requests for one User race", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+      yield* signupOnWhatsApp(runtime, "CO.Race");
+      const session = yield* signInFromWhatsApp(runtime, "CO.Race");
+      const google = yield* verifiedLinkProof(runtime, { provider: "google", subject: "race-g" });
+
+      const microsoft = yield* verifiedLinkProof(runtime, {
+        provider: "microsoft",
+        subject: "race-m",
+      });
+
+      const responses = yield* Effect.all(
+        [
+          postLink(runtime, session, { provider: "google", body: google, origin }),
+          postLink(runtime, session, { provider: "microsoft", body: microsoft, origin }),
+        ],
+        { concurrency: 2 }
+      );
+
+      const statuses = responses.map((response) => response.status).toSorted();
+      const drained = responses.map((response) => response.arrayBuffer());
+      yield* native(() => Promise.all(drained));
+
+      expect(statuses).toEqual([200, 409]);
+
+      expect(yield* linkEvidence(runtime)).toEqual({
+        credentials: 1,
+        recoveryCodes: 1,
+        providerRoutes: 1,
+        recoveryRoutes: 1,
+      });
+    })
   );
 });

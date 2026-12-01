@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
+import { forwardingDomain } from "~/core/ingestion/contract";
 import {
   EmailAdmission,
   claimEmailAuthentication,
@@ -61,7 +62,7 @@ const googleSigned = (from: string): Uint8Array =>
     [
       "DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; h=from:to:subject; bh=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=; b=AAAA",
       "From: " + from,
-      "To: persona@in.fidyapp.com",
+      `To: persona@${forwardingDomain}`,
       "Subject: Confirmación",
       "",
       "Cuerpo",

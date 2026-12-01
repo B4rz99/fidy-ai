@@ -10,35 +10,38 @@ import {
   settleConnection as settle,
 } from "./internal/connection-directory";
 import {
-  connectLocalWhatsApp as connectWhatsApp,
+  decideConnection as decide,
+  issueConnectCode as issueCode,
   offerWhatsAppConnection as offerConnection,
   ownsWhatsAppConnectionPath as ownsConnectionPath,
-  readWhatsAppStanding as whatsappStanding,
+  recordConnectionSetback as recordSetback,
+  connectionStanding as standing,
 } from "./internal/connection";
 import {
   isCurrentSignup as currentSignup,
-  enrolWebUser as enrolWeb,
-  enrolWhatsAppUser as enrolWhatsApp,
-} from "./internal/enrol";
+  registerWebUser as registerWeb,
+  registerWhatsAppUser as registerWhatsApp,
+} from "./internal/registration";
 import {
   recordActivation as activation,
   amendOnboardingAnswer as amendAnswer,
   isLinkReminderWanted as linkReminderWanted,
-  repairOnboardingAlarm as repairAlarm,
+  onboardingStanding as standingOf,
+  onboardingWake as wake,
 } from "./internal/progress";
 
 export const recordActivation: typeof activation = (...args) => activation(...args);
 
 export const amendOnboardingAnswer: typeof amendAnswer = (input) => amendAnswer(input);
 
-export const repairOnboardingAlarm: typeof repairAlarm = (...args) => repairAlarm(...args);
+export const onboardingWake: typeof wake = (...args) => wake(...args);
 
 export const isLinkReminderWanted: typeof linkReminderWanted = (...args) =>
   linkReminderWanted(...args);
 
-export const enrolWebUser: typeof enrolWeb = (...args) => enrolWeb(...args);
+export const registerWebUser: typeof registerWeb = (...args) => registerWeb(...args);
 
-export const enrolWhatsAppUser: typeof enrolWhatsApp = (...args) => enrolWhatsApp(...args);
+export const registerWhatsAppUser: typeof registerWhatsApp = (...args) => registerWhatsApp(...args);
 
 export const isCurrentSignup: typeof currentSignup = (reservation) => currentSignup(reservation);
 
@@ -59,9 +62,15 @@ export const forgetCallers: typeof forget = (user) => forget(user);
 export const ownsWhatsAppConnectionPath: typeof ownsConnectionPath = (path) =>
   ownsConnectionPath(path);
 
-export const connectLocalWhatsApp: typeof connectWhatsApp = (input) => connectWhatsApp(input);
+export const issueConnectCode: typeof issueCode = (input) => issueCode(input);
+
+export const connectionStanding: typeof standing = (input) => standing(input);
+
+export const decideConnection: typeof decide = (input) => decide(input);
+
+export const recordConnectionSetback: typeof recordSetback = (...args) => recordSetback(...args);
 
 export const offerWhatsAppConnection: typeof offerConnection = (...args) =>
   offerConnection(...args);
 
-export const readWhatsAppStanding: typeof whatsappStanding = (user) => whatsappStanding(user);
+export const onboardingStanding: typeof standingOf = (...args) => standingOf(...args);

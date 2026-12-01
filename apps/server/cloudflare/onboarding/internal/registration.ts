@@ -1,24 +1,32 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice } from "../../../src/core/notices/contract";
 import { startTrialPeriod } from "../../../src/core/onboarding/operations";
+import {
+  recordWhatsAppGrant,
+  whatsappSignupDisclosure,
+} from "../../../src/shell/consent/operations";
+import { registerUser } from "../../identity/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { stageNotice } from "../../whatsapp/operations";
 import type { SignupReservation } from "../contract";
-import { SignupDisclosure } from "./disclosure";
 
-export class EnrolmentRefused extends Data.TaggedError("EnrolmentRefused") {}
+export class RegistrationRefused extends Data.TaggedError("RegistrationRefused") {}
 
-const requireWrite = (rows: ReadonlyArray<unknown>): Effect.Effect<void, EnrolmentRefused> =>
-  rows.length === 1 ? Effect.void : Effect.fail(new EnrolmentRefused());
+const requireWrite = (written: boolean): Effect.Effect<void, RegistrationRefused> =>
+  written ? Effect.void : Effect.fail(new RegistrationRefused());
 
-export const enrolWebUser = Effect.fn(function* (user: UserId, now: number) {
-  const sql = yield* SqliteClient;
-  const trial = startTrialPeriod(now);
+export const registerWebUser = Effect.fn(function* (user: UserId, now: number) {
+  const registered = yield* registerUser({
+    user,
+    now,
+    trial: startTrialPeriod(now),
+    whatsapp: Option.none(),
+  });
 
-  return yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${trial.startsAt},${trial.endsAt},1) RETURNING 1`;
+  return registered ? ("created" as const) : ("refused" as const);
 });
 
 export const isCurrentSignup = Effect.fn(function* (reservation: typeof SignupReservation.Type) {
@@ -26,7 +34,7 @@ export const isCurrentSignup = Effect.fn(function* (reservation: typeof SignupRe
     reservation.consent.disclosure
   );
 
-  return disclosure.revision === (yield* SignupDisclosure).revision;
+  return disclosure.revision === whatsappSignupDisclosure().revision;
 });
 
 const createUser = Effect.fn(function* (
@@ -46,12 +54,19 @@ const createUser = Effect.fn(function* (
   if (occupied !== undefined) return "refused" as const;
   const now = yield* Clock.currentTimeMillis;
   const trial = startTrialPeriod(now);
+
   yield* requireWrite(
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${trial.startsAt},${trial.endsAt},${caller.portfolio},${caller.bsuid},${caller.endpoint},${consent.receivedAt},1) RETURNING 1`
+    yield* registerUser({
+      user,
+      now,
+      trial,
+      whatsapp: Option.some({ ...caller, verifiedAt: consent.receivedAt }),
+    })
   );
-  yield* requireWrite(
-    yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${consent.exchange},${user},'processing_grant',${consent.decidedAt},${consent.disclosure},${consent.disclosureMessage},${consent.decisionMessage},${consent.receivedAt}) RETURNING 1`
-  );
+
+  const grant = recordWhatsAppGrant({ ...consent, record: "processing_grant", user });
+
+  yield* requireWrite((yield* sql.unsafe(grant.sql, grant.params)).length === 1);
   yield* stageNotice(user, Notice.cases.Welcome.make({}), storage);
   yield* stageNotice(
     user,
@@ -62,7 +77,7 @@ const createUser = Effect.fn(function* (
   return "created" as const;
 });
 
-export const enrolWhatsAppUser = Effect.fn(function* (
+export const registerWhatsAppUser = Effect.fn(function* (
   reservation: typeof SignupReservation.Type,
   storage: DurableObjectStorage
 ) {

@@ -2,12 +2,13 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import { TranscriptText, type TranscriptTurnId } from "../../../src/core/agent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
+import { nextDayDue } from "../../../src/core/onboarding/operations";
+import type { WebSessionId } from "../../../src/core/web-session/contract";
 import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
 import { forwardingStandingQuery } from "../../ingestion/contract";
 import { providerCredentialQuery } from "../../provider-authentication/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
-
-const dayMs = 86_400_000;
+import { getWhatsAppStanding } from "./connection";
 
 const emailCaptureOffer =
   "¿Quieres que se registren automáticamente los gastos que llegan a tu correo?";
@@ -16,7 +17,7 @@ const ForwardingStanding = Schema.Tuple([
   Schema.Struct({ registered: Schema.Literals([0, 1]), automatic: Schema.Literals([0, 1]) }),
 ]);
 
-export const readForwardingStanding = Effect.fn(function* (user: UserId) {
+export const getForwardingStanding = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
   const query = forwardingStandingQuery(user);
 
@@ -29,7 +30,7 @@ export const readForwardingStanding = Effect.fn(function* (user: UserId) {
 
 const CredentialStanding = Schema.Tuple([Schema.Struct({ established: Schema.Literals([0, 1]) })]);
 
-export const readProviderCredential = Effect.fn(function* (user: UserId) {
+export const getProviderCredential = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
   const query = providerCredentialQuery(user);
 
@@ -42,7 +43,7 @@ export const readProviderCredential = Effect.fn(function* (user: UserId) {
 
 export const recordActivation = Effect.fn(function* (user: UserId, at: number) {
   const sql = yield* SqliteClient;
-  yield* sql`INSERT INTO onboarding_progress(user_id,activated_ms,next_offer_ms) VALUES(${user},${at},${at + dayMs}) ON CONFLICT DO NOTHING`;
+  yield* sql`INSERT INTO onboarding_progress(user_id,activated_ms,next_offer_ms) VALUES(${user},${at},${nextDayDue(at)}) ON CONFLICT DO NOTHING`;
 });
 
 export const amendOnboardingAnswer = Effect.fn(function* (
@@ -60,7 +61,7 @@ export const amendOnboardingAnswer = Effect.fn(function* (
     return input.answer;
   }
 
-  if ((yield* readForwardingStanding(input.user)).registered) return input.answer;
+  if ((yield* getForwardingStanding(input.user)).registered) return input.answer;
   const sql = yield* SqliteClient;
 
   const offered =
@@ -71,10 +72,7 @@ export const amendOnboardingAnswer = Effect.fn(function* (
 
 const NextOffer = Schema.Tuple([Schema.Struct({ due: Schema.OptionFromNullOr(Schema.Int) })]);
 
-export const repairOnboardingAlarm = Effect.fn(function* (
-  current: number,
-  storage: DurableObjectStorage
-) {
+export const onboardingWake = Effect.fn(function* (current: number, storage: DurableObjectStorage) {
   const sql = yield* SqliteClient;
 
   const [next] = yield* Schema.decodeUnknownEffect(NextOffer)(
@@ -92,7 +90,7 @@ export const isLinkReminderWanted = Effect.fn(function* (
   trialEndsAt: number,
   now: number
 ) {
-  if ((yield* readProviderCredential(user)) === "established") return false;
+  if ((yield* getProviderCredential(user)) === "established") return false;
   const sql = yield* SqliteClient;
   const paying = activePaidSubscriptionCondition({ userId: user, nowEpochMs: now });
 
@@ -103,4 +101,11 @@ export const isLinkReminderWanted = Effect.fn(function* (
   );
 
   return wanted.length === 1;
+});
+
+export const onboardingStanding = Effect.fn(function* (user: UserId, session: WebSessionId) {
+  return {
+    providerCredential: yield* getProviderCredential(user),
+    whatsapp: yield* getWhatsAppStanding(user, session),
+  };
 });

@@ -7,7 +7,7 @@ import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { enrolWebUser } from "../../onboarding/operations";
+import { registerWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,
@@ -65,6 +65,11 @@ const checkHandoff = Effect.fn(function* (handoff: Handoff, digest: string, now:
 
 class BootstrapCommitUnavailable extends Data.TaggedError("BootstrapCommitUnavailable") {}
 
+const requireCreated = (
+  outcome: "created" | "refused"
+): Effect.Effect<void, BootstrapCommitUnavailable> =>
+  outcome === "created" ? Effect.void : Effect.fail(new BootstrapCommitUnavailable());
+
 const requireWrite = (
   rows: ReadonlyArray<unknown>
 ): Effect.Effect<void, BootstrapCommitUnavailable> =>
@@ -108,7 +113,7 @@ const establishUser = Effect.fn(function* (
   );
 
   if (disclosure.revision !== webSignupDisclosure().revision) return false;
-  yield* requireWrite(yield* enrolWebUser(handoff.user_id, now));
+  yield* requireCreated(yield* registerWebUser(handoff.user_id, now));
   yield* requireWrite(
     yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`
   );

@@ -142,6 +142,7 @@ const voiceNote: InboundContent = {
 };
 
 const firstMessages: ReadonlyArray<readonly [string, InboundContent]> = [
+  ["typed refusal", { type: "text", text: { body: "no" } }],
   ["photo", photo],
   ["voice note", voiceNote],
   ["unusable voice note", { type: "audio", audio: { id: "media.silent" } }],

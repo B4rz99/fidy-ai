@@ -1,4 +1,5 @@
 import { DateTime, Match, Option } from "effect";
+import { dayMs } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
 import { decideInsightDelivery } from "~/core/insights/operations";
 import {
@@ -10,8 +11,6 @@ import {
   NoticeMessage,
   type NoticeSchedule,
 } from "./contract";
-
-const dayMs = 86_400_000;
 
 const daysPerWeek = 7;
 

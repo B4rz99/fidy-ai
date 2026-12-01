@@ -13,6 +13,7 @@ type ChatOptions = Partial<
     occurredMs: number;
     secret: string;
     phone: string;
+    withheldPhone: boolean;
     message: string;
     reply: string;
   }>
@@ -37,7 +38,7 @@ export const inboundWith = Effect.fn(function* (
         context: options.reply === undefined ? undefined : { id: options.reply },
         timestamp: String(Math.floor((options.occurredMs ?? now) / millisecondsPerSecond)),
         from_user_id: caller,
-        from: options.phone ?? "573001234567",
+        from: options.withheldPhone === true ? undefined : (options.phone ?? "573001234567"),
         ...content,
       },
       conversation: { business_scoped_user_id: caller },

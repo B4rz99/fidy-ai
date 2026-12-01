@@ -1,4 +1,5 @@
 import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
+import { WhatsAppStanding } from "~/shell/onboarding/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
 import { TransactionListResponse } from "~/shell/transactions/contract";
 import { CurrentUserMetadata } from "~/shell/identity/contract";
@@ -39,7 +40,7 @@ export const BrowserSessionInitialContext = Schema.Union([
     ...GrantedProcessingConsent.fields,
     profile: CurrentUserMetadata,
     providerCredential: Schema.Literals(["established", "missing"]),
-    whatsapp: Schema.Literals(["connected", "missing"]),
+    whatsapp: WhatsAppStanding,
     transactions: Schema.OptionFromOptionalKey(InitialTransactionPage),
   }),
   MissingProcessingConsent,

@@ -23,18 +23,35 @@ import {
   callerAdmissionUrl,
   callerReplySentUrl,
 } from "../contract";
-import { SignupDisclosure } from "./disclosure";
+import {
+  whatsappConnectDisclosure,
+  whatsappSignupDisclosure,
+} from "../../../src/shell/consent/operations";
 
 type Directory = Pick<Fetcher, "fetch">;
 
 const maskedDigits = 4;
 
-const replyTexts: Readonly<Record<Exclude<CallerReplyKind, "invitation">, TranscriptText>> = {
+const invitations: Readonly<Record<"invitation" | "connection_invitation", TranscriptText>> = {
+  invitation: TranscriptText.make(whatsappSignupDisclosure().text),
+  connection_invitation: TranscriptText.make(whatsappConnectDisclosure().text),
+};
+
+const replyTexts: Readonly<
+  Record<Exclude<CallerReplyKind, keyof typeof invitations>, TranscriptText>
+> = {
   declined: TranscriptText.make(
     "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras."
   ),
+  connection_declined: TranscriptText.make("Entendido, no conecté este WhatsApp."),
   code_refused: TranscriptText.make(
     "Ese código no sirve: ya se usó o venció. Crea uno nuevo en la web de Fidy con «Conectar WhatsApp»."
+  ),
+  phone_missing: TranscriptText.make(
+    "No pude conectar este WhatsApp porque WhatsApp no me compartió su número, y lo necesito para que confirmes en la web de Fidy que es el tuyo."
+  ),
+  connection_expired: TranscriptText.make(
+    "Tu código para conectar WhatsApp venció, así que no lo conecté. Crea uno nuevo en la web de Fidy con «Conectar WhatsApp»."
   ),
   already_connected: TranscriptText.make(
     "Este WhatsApp ya está conectado a una cuenta de Fidy, así que no lo conecté a otra."
@@ -44,11 +61,19 @@ const replyTexts: Readonly<Record<Exclude<CallerReplyKind, "invitation">, Transc
   ),
 };
 
+const other = (): typeof CallerInboundContent.Type => CallerInboundContent.cases.Other.make({});
+
 const inboundContent = (content: WhatsAppInboundContent): typeof CallerInboundContent.Type =>
   Match.value(content).pipe(
-    Match.tag("Text", ({ text }) => CallerInboundContent.cases.Text.make({ text })),
-    Match.tag("ConsentChoice", () => CallerInboundContent.cases.Accept.make({})),
-    Match.orElse(() => CallerInboundContent.cases.Other.make({}))
+    Match.tagsExhaustive({
+      Text: ({ text }) => CallerInboundContent.cases.Text.make({ text }),
+      ConsentChoice: () => CallerInboundContent.cases.Accept.make({}),
+      Document: other,
+      VoiceTranscript: other,
+      UnusableVoiceTranscript: other,
+      Image: other,
+      Other: other,
+    })
   );
 
 const phoneSuffix = (
@@ -90,9 +115,9 @@ const sendReply = Effect.fn(function* (
   });
 
   const reply =
-    kind === "invitation"
+    kind === "invitation" || kind === "connection_invitation"
       ? {
-          text: TranscriptText.make((yield* SignupDisclosure).text),
+          text: invitations[kind],
           confirmation: Option.some(WhatsAppConsentAcceptance.make({})),
         }
       : { text: replyTexts[kind], confirmation: Option.none() };

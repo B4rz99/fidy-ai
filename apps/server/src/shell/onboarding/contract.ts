@@ -1,6 +1,8 @@
 import { Option, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 
+const invalidStatus = 400;
+
 const staleStatus = 403;
 
 const refusedStatus = 409;
@@ -40,24 +42,40 @@ export const WhatsAppConnectionIssued = Schema.Struct({
   expiresAt: Schema.Int,
 });
 
+export const WhatsAppConnectionSetback = Schema.Literals([
+  "declined",
+  "already_connected",
+  "phone_missing",
+]);
+
+export type WhatsAppConnectionSetback = typeof WhatsAppConnectionSetback.Type;
+
+export const WhatsAppStanding = Schema.Union([
+  Schema.Struct({ status: Schema.Literals(["connected", "missing"]) }),
+  Schema.Struct({ status: Schema.Literal("confirming"), phoneSuffix: PhoneSuffix }),
+]);
+
+export type WhatsAppStanding = typeof WhatsAppStanding.Type;
+
 export const WhatsAppConnectionStanding = Schema.Union([
   Schema.Struct({ status: Schema.Literal("waiting"), expiresAt: Schema.Int }),
+  Schema.Struct({ status: Schema.Literal("confirming"), phoneSuffix: PhoneSuffix }),
   Schema.Struct({
-    status: Schema.Literal("confirming"),
-    phoneSuffix: Schema.OptionFromNullOr(PhoneSuffix),
+    status: Schema.Literals(["connected", "expired", ...WhatsAppConnectionSetback.literals]),
   }),
-  Schema.Struct({ status: Schema.Literals(["connected", "expired"]) }),
 ]);
 
 export type WhatsAppConnectionStanding = typeof WhatsAppConnectionStanding.Type;
 
 export const WhatsAppConnectionDecision = Schema.Struct({
-  decision: Schema.Literals(["confirm", "reject"]),
+  decision: Schema.Literals(["confirm", "reject", "withdraw"]),
 });
 
 export const WhatsAppConnectionDecided = Schema.Struct({
-  status: Schema.Literals(["connected", "cancelled"]),
+  status: Schema.Literals(["connected", "cancelled", "withdrawn"]),
 });
+
+export const WhatsAppConnectionInvalid = Schema.Struct({ status: Schema.Literal("invalid") });
 
 export const WhatsAppConnectionRefused = Schema.Struct({
   status: Schema.Literals(["connected", "expired"]),
@@ -91,16 +109,20 @@ export const WhatsAppConnectionGroup = HttpApiGroup.make("whatsappConnection")
       error: unavailable,
     }).annotate(
       OpenApi.Description,
-      "Read whether this session's WhatsApp connection waits for the code, waits for confirmation of the masked number, is connected or expired."
+      "Read whether this session's WhatsApp connection waits for the code, waits for confirmation of the masked number, is connected, expired, or was declined or refused on the WhatsApp side."
     )
   )
   .add(
     HttpApiEndpoint.post("decide", whatsappConnectionPaths.decision, {
       payload: WhatsAppConnectionDecision,
       success: WhatsAppConnectionDecided,
-      error: [HttpApiSchema.status(refusedStatus)(WhatsAppConnectionRefused), unavailable],
+      error: [
+        HttpApiSchema.status(invalidStatus)(WhatsAppConnectionInvalid),
+        HttpApiSchema.status(refusedStatus)(WhatsAppConnectionRefused),
+        unavailable,
+      ],
     }).annotate(
       OpenApi.Description,
-      "Confirm or reject the WhatsApp caller that accepted the WhatsApp Consent with this session's code."
+      "Confirm or reject the WhatsApp caller that accepted the WhatsApp Consent with this session's code, or withdraw a code nobody has accepted yet."
     )
   );

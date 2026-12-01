@@ -1,12 +1,15 @@
-import { Data, type Option } from "effect";
+import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
 import type { PendingConsentExchangeId, Sha256Digest } from "~/core/consent/contract";
 import type { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
 import type { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
 
+export type ConnectionRef = Readonly<{ user: UserId; code: Sha256Digest }>;
+
 export type ConnectCodeLookup = Data.TaggedEnum<{
-  Live: { readonly user: UserId; readonly code: Sha256Digest };
+  Live: ConnectionRef & { readonly expiresAt: number };
   Unusable: {};
+  Unverified: ConnectionRef;
 }>;
 
 export const ConnectCodeLookup = Data.taggedEnum<ConnectCodeLookup>();
@@ -30,7 +33,7 @@ export type CallerMessage = Readonly<{
 
 export type ExchangePurpose = Data.TaggedEnum<{
   Signup: {};
-  Connect: { readonly user: UserId; readonly code: Sha256Digest };
+  Connect: { readonly user: UserId; readonly code: Sha256Digest; readonly expiresAt: number };
 }>;
 
 export const ExchangePurpose = Data.taggedEnum<ExchangePurpose>();
@@ -55,11 +58,20 @@ export type CallerState = Data.TaggedEnum<{
 
 export const CallerState = Data.taggedEnum<CallerState>();
 
-export type CallerContext = Readonly<{ now: number; revision: string }>;
+export type DisclosureRevisions = Readonly<{ signup: string; connect: string }>;
+
+export type CallerContext = Readonly<{ now: number; revisions: DisclosureRevisions }>;
 
 export type CallerFacts = CallerContext & Readonly<{ state: CallerState; message: CallerMessage }>;
 
-export type CallerRefusal = "code_refused" | "already_connected";
+export const CallerRefusal = Schema.Literals([
+  "code_refused",
+  "phone_missing",
+  "connection_expired",
+  "already_connected",
+]);
+
+export type CallerRefusal = typeof CallerRefusal.Type;
 
 export type CallerStep = Data.TaggedEnum<{
   Route: { readonly user: UserId };
@@ -69,8 +81,8 @@ export type CallerStep = Data.TaggedEnum<{
     readonly purpose: ExchangePurpose;
     readonly reuse: Option.Option<PendingConsentExchangeId>;
   };
-  Decline: { readonly close: Option.Option<PendingConsentExchangeId> };
-  Refuse: { readonly reply: CallerRefusal };
+  Decline: { readonly close: PendingConsentExchangeId; readonly purpose: ExchangePurpose };
+  Refuse: { readonly reply: CallerRefusal; readonly connection: Option.Option<ConnectionRef> };
   AwaitConfirmation: {};
   Accept: { readonly exchange: PendingConsentExchangeId; readonly purpose: ExchangePurpose };
   Resume: { readonly user: UserId; readonly purpose: ExchangePurpose };

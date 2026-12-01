@@ -25,17 +25,17 @@ const message = (overrides: Partial<CallerMessage> = {}): CallerMessage => ({
   ...overrides,
 });
 
-const context = { now, revision: "whatsapp-signup-2026-11-30" };
+const revisions = { signup: "whatsapp-signup-2026-11-30", connect: "whatsapp-connect-2026-12-01" };
 
-const decide = (
-  state: CallerState,
-  arriving: CallerMessage,
-  at: Readonly<{ now: number; revision: string }>
-): CallerStep => decideCaller({ state, message: arriving, ...at });
+const context = { now, revisions };
+
+const decide = (state: CallerState, arriving: CallerMessage, at: typeof context): CallerStep =>
+  decideCaller({ state, message: arriving, ...at });
 
 it.each([
   ["text", CallerContent.Text()],
   ["an «Acepto» with no invitation", CallerContent.Accept()],
+  ["a typed refusal", CallerContent.Decline()],
   ["a sticker, video, location, contact card or reaction", CallerContent.Other()],
 ])("invites an unknown caller whose first message is %s to sign up", (_, content) => {
   expect(decide(CallerState.Stranger(), message({ content }), context)).toEqual(
@@ -55,11 +55,20 @@ const other = UserId.make("7a3c2d1e-5b4f-4a6e-8d9c-0e1f2a3b4c5d");
 
 const code = Sha256Digest.make("a".repeat(64));
 
-const live = CallerContent.Connect({ lookup: ConnectCodeLookup.Live({ user: other, code }) });
+const codeExpiresAt = now + 600_000;
+
+const live = CallerContent.Connect({
+  lookup: ConnectCodeLookup.Live({ user: other, code, expiresAt: codeExpiresAt }),
+});
+
+const connection = ExchangePurpose.Connect({ user: other, code, expiresAt: codeExpiresAt });
 
 it("refuses a known caller's connection code instead of moving their WhatsApp to another User", () => {
   expect(decide(CallerState.Member({ user }), message({ content: live }), context)).toEqual(
-    CallerStep.Refuse({ reply: "already_connected" })
+    CallerStep.Refuse({
+      reply: "already_connected",
+      connection: Option.some({ user: other, code }),
+    })
   );
 });
 
@@ -71,7 +80,7 @@ const invited = (overrides: Partial<Parameters<typeof CallerState.Invited>[0]> =
   CallerState.Invited({
     exchange,
     purpose: ExchangePurpose.Signup(),
-    revision: context.revision,
+    revision: revisions.signup,
     endpoint,
     expiresAt: now + 3_600_000,
     invitation: Option.some({ outbound, sentAt: now - 60_000 }),
@@ -83,6 +92,14 @@ const acepto = message({ content: CallerContent.Accept(), replyTo: Option.some(o
 it("accepts an «Acepto» that replies to the caller's delivered invitation from its endpoint", () => {
   expect(decide(invited(), acepto, context)).toEqual(
     CallerStep.Accept({ exchange, purpose: ExchangePurpose.Signup() })
+  );
+});
+
+it("accepts an «Acepto» on a live connection invitation that showed the connection disclosure", () => {
+  const invitation = invited({ purpose: connection, revision: revisions.connect });
+
+  expect(decide(invitation, acepto, context)).toEqual(
+    CallerStep.Accept({ exchange, purpose: connection })
   );
 });
 
@@ -120,11 +137,12 @@ it("resends the live invitation for each new message before acceptance", () => {
 });
 
 it.each([
-  ["closes the live exchange", invited(), Option.some(exchange)],
-  ["opens nothing for an unknown caller", CallerState.Stranger(), Option.none()],
-])("acknowledges a typed refusal and %s", (_, state, close) => {
+  ["a live signup", invited(), ExchangePurpose.Signup()],
+  ["an expired signup", invited({ expiresAt: now }), ExchangePurpose.Signup()],
+  ["a live connection", invited({ purpose: connection, revision: revisions.connect }), connection],
+])("acknowledges a typed refusal and closes %s exchange", (_, state, purpose) => {
   expect(decide(state, message({ content: CallerContent.Decline() }), context)).toEqual(
-    CallerStep.Decline({ close })
+    CallerStep.Decline({ close: exchange, purpose })
   );
 });
 
@@ -135,20 +153,27 @@ it.each([
   "answers a live connection code from %s with an invitation bound to the code's User",
   (_, state) => {
     expect(decide(state, message({ content: live }), context)).toEqual(
-      CallerStep.Invite({
-        purpose: ExchangePurpose.Connect({ user: other, code }),
-        reuse: Option.none(),
-      })
+      CallerStep.Invite({ purpose: connection, reuse: Option.none() })
     );
   }
 );
 
-it("refuses an unknown, expired or used connection code", () => {
-  const unusable = CallerContent.Connect({ lookup: ConnectCodeLookup.Unusable() });
+it.each([
+  [
+    "an unknown, expired or used code",
+    ConnectCodeLookup.Unusable(),
+    CallerStep.Refuse({ reply: "code_refused", connection: Option.none() }),
+  ],
+  [
+    "a code from a caller whose phone number WhatsApp withheld",
+    ConnectCodeLookup.Unverified({ user: other, code }),
+    CallerStep.Refuse({ reply: "phone_missing", connection: Option.some({ user: other, code }) }),
+  ],
+])("refuses %s without inviting the caller to sign up", (_, lookup, refused) => {
+  const content = CallerContent.Connect({ lookup });
 
-  expect(decide(CallerState.Stranger(), message({ content: unusable }), context)).toEqual(
-    CallerStep.Refuse({ reply: "code_refused" })
-  );
+  expect(decide(CallerState.Stranger(), message({ content }), context)).toEqual(refused);
+  expect(decide(invited({ expiresAt: now }), message({ content }), context)).toEqual(refused);
 });
 
 it("asks a caller who accepted a connection to confirm it on the web until it expires", () => {
@@ -159,6 +184,22 @@ it("asks a caller who accepted a connection to confirm it on the web until it ex
     CallerStep.Invite({ purpose: ExchangePurpose.Signup(), reuse: Option.none() })
   );
 });
+
+it.each([
+  [
+    "the code expired",
+    invited({ purpose: { ...connection, expiresAt: now }, revision: revisions.connect }),
+  ],
+  ["the disclosure revision changed", invited({ purpose: connection, revision: "older" })],
+  ["the confirmation window closed", CallerState.Confirming({ user: other, expiresAt: now })],
+])(
+  "answers an «Acepto» on a connection invitation whose %s with an expiry reply, never a signup invitation",
+  (_, stale) => {
+    expect(decide(stale, acepto, context)).toEqual(
+      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none() })
+    );
+  }
+);
 
 it("resumes the User commit for a caller whose route is reserved", () => {
   const purpose = ExchangePurpose.Signup();

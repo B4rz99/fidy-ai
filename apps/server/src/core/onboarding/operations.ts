@@ -1,5 +1,7 @@
 import { DateTime, Option, Predicate, type Types } from "effect";
+import { dayMs } from "~/core/_shared/time";
 import type { IanaTimeZone } from "~/core/_shared/context";
+import { followsDisclosure } from "~/core/consent/operations";
 import type { UserId } from "~/core/identity/contract";
 import { decideInsightDelivery } from "~/core/insights/operations";
 import {
@@ -10,6 +12,7 @@ import {
   CallerState,
   CallerStep,
   ConnectCodeLookup,
+  type ConnectionRef,
   ExchangePurpose,
   type NextDayFacts,
   NextDayStep,
@@ -24,22 +27,32 @@ const invite = (purpose: ExchangePurpose): CallerStep =>
 
 const connect = (lookup: ConnectCodeLookup): CallerStep =>
   ConnectCodeLookup.$match(lookup, {
-    Live: ({ user, code }) => invite(ExchangePurpose.Connect({ user, code })),
-    Unusable: () => CallerStep.Refuse({ reply: "code_refused" }),
+    Live: (live) => invite(ExchangePurpose.Connect(live)),
+    Unusable: () => CallerStep.Refuse({ reply: "code_refused", connection: Option.none() }),
+    Unverified: ({ user, code }) =>
+      CallerStep.Refuse({ reply: "phone_missing", connection: Option.some({ user, code }) }),
   });
 
 const stranger = (message: CallerMessage): CallerStep =>
   CallerContent.$match(message.content, {
-    Decline: () => CallerStep.Decline({ close: Option.none() }),
+    Decline: () => invite(ExchangePurpose.Signup()),
     Connect: ({ lookup }) => connect(lookup),
     Accept: () => invite(ExchangePurpose.Signup()),
     Text: () => invite(ExchangePurpose.Signup()),
     Other: () => invite(ExchangePurpose.Signup()),
   });
 
+const connectionOf = (lookup: ConnectCodeLookup): Option.Option<ConnectionRef> =>
+  ConnectCodeLookup.$match(lookup, {
+    Live: ({ user, code }) => Option.some({ user, code }),
+    Unverified: ({ user, code }) => Option.some({ user, code }),
+    Unusable: () => Option.none(),
+  });
+
 const member = (user: UserId, message: CallerMessage): CallerStep =>
   CallerContent.$match(message.content, {
-    Connect: () => CallerStep.Refuse({ reply: "already_connected" }),
+    Connect: ({ lookup }) =>
+      CallerStep.Refuse({ reply: "already_connected", connection: connectionOf(lookup) }),
     Accept: () => CallerStep.Ignore(),
     Text: () => CallerStep.Route({ user }),
     Decline: () => CallerStep.Route({ user }),
@@ -59,7 +72,10 @@ const accepted = (invited: Invited, message: CallerMessage): CallerStep =>
   Option.match(repliesTo(invited, message), {
     onNone: () => resend(invited),
     onSome: (invitation) =>
-      message.endpoint === invited.endpoint && message.occurredAt > invitation.sentAt
+      followsDisclosure({
+        disclosure: { endpoint: invited.endpoint, at: invitation.sentAt },
+        decision: { endpoint: message.endpoint, at: message.occurredAt },
+      })
         ? CallerStep.Accept({ exchange: invited.exchange, purpose: invited.purpose })
         : CallerStep.Conflict(),
   });
@@ -67,28 +83,44 @@ const accepted = (invited: Invited, message: CallerMessage): CallerStep =>
 const invitedCaller = (invited: Invited, message: CallerMessage): CallerStep =>
   CallerContent.$match(message.content, {
     Accept: () => accepted(invited, message),
-    Decline: () => CallerStep.Decline({ close: Option.some(invited.exchange) }),
+    Decline: () => CallerStep.Decline({ close: invited.exchange, purpose: invited.purpose }),
     Connect: () => stranger(message),
     Text: () => resend(invited),
     Other: () => resend(invited),
   });
 
 const isLive = (invited: Invited, context: CallerContext): boolean =>
-  invited.expiresAt > context.now && invited.revision === context.revision;
+  invited.expiresAt > context.now &&
+  ExchangePurpose.$match(invited.purpose, {
+    Signup: () => invited.revision === context.revisions.signup,
+    Connect: ({ expiresAt }) =>
+      invited.revision === context.revisions.connect && expiresAt > context.now,
+  });
+
+const expiredConnection = (message: CallerMessage): CallerStep =>
+  CallerContent.$is("Accept")(message.content)
+    ? CallerStep.Refuse({ reply: "connection_expired", connection: Option.none() })
+    : stranger(message);
+
+const staleCaller = (invited: Invited, message: CallerMessage): CallerStep =>
+  CallerContent.$is("Decline")(message.content)
+    ? CallerStep.Decline({ close: invited.exchange, purpose: invited.purpose })
+    : ExchangePurpose.$match(invited.purpose, {
+        Signup: () => stranger(message),
+        Connect: () => expiredConnection(message),
+      });
 
 export const decideCaller = ({ state, message, ...context }: CallerFacts): CallerStep =>
   CallerState.$match(state, {
     Stranger: () => stranger(message),
     Fenced: () => CallerStep.Ignore(),
     Invited: (invited) =>
-      isLive(invited, context) ? invitedCaller(invited, message) : stranger(message),
+      isLive(invited, context) ? invitedCaller(invited, message) : staleCaller(invited, message),
     Confirming: ({ expiresAt }) =>
-      expiresAt > context.now ? CallerStep.AwaitConfirmation() : stranger(message),
+      expiresAt > context.now ? CallerStep.AwaitConfirmation() : expiredConnection(message),
     Reserved: ({ user, purpose }) => CallerStep.Resume({ user, purpose }),
     Member: ({ user }) => member(user, message),
   });
-
-const dayMs = 86_400_000;
 
 const trialDays = 7;
 
@@ -108,7 +140,9 @@ const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): number => {
   return Predicate.isTagged(decision, "Deferred") ? decision.nextEligibleAt.epochMilliseconds : at;
 };
 
-export const nextDeliveryWindow = (facts: Pick<NextDayFacts, "now" | "timeZone">): number =>
+export const nextDayDue = (activatedAt: number): number => activatedAt + dayMs;
+
+export const scheduleRetry = (facts: Pick<NextDayFacts, "now" | "timeZone">): number =>
   deliveryWindowAt(facts.now + dayMs, facts.timeZone);
 
 export const decideNextDay = (facts: NextDayFacts): NextDayStep => {

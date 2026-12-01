@@ -3,14 +3,14 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { UserId } from "../../../src/core/identity/contract";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
-import { decideNextDay, nextDeliveryWindow } from "../../../src/core/onboarding/operations";
+import { decideNextDay, scheduleRetry } from "../../../src/core/onboarding/operations";
 import type { ConsentSubject as Subject } from "../../../src/shell/consent/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { findWhatsAppContact } from "../../agent/operations";
 import type { ProactivityOffer, ProactivityOfferOutcome } from "../../insights/contract";
 import { findUnansweredDisclosure } from "../../insights/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
-import { readForwardingStanding } from "./progress";
+import { getForwardingStanding } from "./progress";
 
 const ConsentSubject = Data.taggedEnum<Subject>();
 
@@ -73,14 +73,14 @@ const offerDue = Effect.fn(function* <E, R>(
   const step = decideNextDay({
     now,
     due: due.next_offer_ms,
-    automaticForwarding: (yield* readForwardingStanding(user)).automatic,
+    automaticForwarding: (yield* getForwardingStanding(user)).automatic,
     unansweredSince: yield* findUnansweredDisclosure(user, now),
     timeZone,
   });
 
   if (NextDayStep.$is("Sleep")(step)) return yield* postpone(due, { storage, at: step.until });
   const contact = yield* findWhatsAppContact(user);
-  const retry = nextDeliveryWindow({ now, timeZone });
+  const retry = scheduleRetry({ now, timeZone });
 
   if (Option.isNone(contact)) return yield* postpone(due, { storage, at: retry });
   const outcome = yield* offer({ user, kind: step.kind, contact: contact.value, now });

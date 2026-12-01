@@ -27,12 +27,20 @@ import {
 import type { NativeReminderEnvironment } from "../insights/contract";
 import { advanceOnboarding } from "../onboarding/runtime";
 import {
-  connectLocalWhatsApp,
+  connectionStanding,
+  decideConnection,
+  issueConnectCode,
   offerWhatsAppConnection,
+  onboardingWake,
   ownsWhatsAppConnectionPath,
-  repairOnboardingAlarm,
+  recordConnectionSetback,
 } from "../onboarding/operations";
-import { localConnectionOfferUrl, localSignupUrl } from "../onboarding/contract";
+import {
+  localConnectionOfferUrl,
+  localConnectionSetbackUrl,
+  localSignupUrl,
+} from "../onboarding/contract";
+import { whatsappConnectionPaths } from "../../src/shell/onboarding/contract";
 import {
   acceptLocalHostedText,
   admitLocalHostedDocument,
@@ -878,7 +886,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
             repairLocalNoticeAlarm(current, storage),
-            repairOnboardingAlarm(current, storage),
+            onboardingWake(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),
             repairReceiptAlarm(current, storage),
@@ -1232,22 +1240,16 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     }
 
     if (ownsWhatsAppConnectionPath(path)) {
-      return Option.some(
-        this.runtime.runPromise(
-          connectLocalWhatsApp({
-            request,
-            directory: this.env.DIRECTORY,
-            owns,
-            storage: this.ctx.storage,
-          })
-        )
-      );
+      return Option.some(this.whatsappConnectionRequest(request, path, owns));
     }
 
-    if (request.url === localConnectionOfferUrl) {
+    if (request.url === localConnectionOfferUrl || request.url === localConnectionSetbackUrl) {
+      const handle =
+        request.url === localConnectionOfferUrl ? offerWhatsAppConnection : recordConnectionSetback;
+
       return Option.some(
         this.runtime.runPromise(
-          offerWhatsAppConnection(request, owns).pipe(
+          handle(request, owns).pipe(
             Effect.tapCause(Effect.logDebug),
             Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
           )
@@ -1269,6 +1271,23 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     }
 
     return Option.none();
+  }
+  private whatsappConnectionRequest(
+    request: Request,
+    path: string,
+    owns: (id: string) => boolean
+  ): Promise<Response> {
+    const connection = { request, directory: this.env.DIRECTORY, owns, storage: this.ctx.storage };
+
+    if (path === whatsappConnectionPaths.issue) {
+      return this.runtime.runPromise(issueConnectCode(connection));
+    }
+
+    if (path === whatsappConnectionPaths.standing) {
+      return this.runtime.runPromise(connectionStanding(connection));
+    }
+
+    return this.runtime.runPromise(decideConnection(connection));
   }
   private registeredRequest(request: Request, registered: boolean): Promise<Response> {
     const owns = (userId: string): boolean => registered && this.owns(userId);

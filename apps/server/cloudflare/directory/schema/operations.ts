@@ -224,9 +224,9 @@ export const directoryHistory: StoreHistory = {
       id: "whatsapp-consent-exchanges",
       statements: [
         `CREATE TABLE whatsapp_consent_exchanges(id TEXT PRIMARY KEY,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,endpoint TEXT NOT NULL,
-        initiating_message TEXT NOT NULL,disclosure_json TEXT NOT NULL,created_at_ms INTEGER NOT NULL,expires_at_ms INTEGER NOT NULL,connect_user TEXT,connect_code TEXT,
+        initiating_message TEXT NOT NULL,disclosure_json TEXT NOT NULL,created_at_ms INTEGER NOT NULL,expires_at_ms INTEGER NOT NULL,connect_user TEXT,connect_code TEXT,connect_expires_at_ms INTEGER,
         decision TEXT CHECK(decision='accepted'),decision_message TEXT,disclosure_message TEXT,decided_at_ms INTEGER,decision_received_at_ms INTEGER,user_id TEXT,
-        CHECK((connect_user IS NULL)=(connect_code IS NULL)),
+        CHECK((connect_user IS NULL)=(connect_code IS NULL) AND (connect_user IS NULL)=(connect_expires_at_ms IS NULL)),
         CHECK((decision IS NULL AND decision_message IS NULL AND user_id IS NULL)
           OR (decision='accepted' AND decision_message IS NOT NULL AND disclosure_message IS NOT NULL AND decided_at_ms IS NOT NULL AND decision_received_at_ms IS NOT NULL AND user_id IS NOT NULL AND (connect_user IS NULL OR connect_user=user_id)))) STRICT`,
         "CREATE UNIQUE INDEX whatsapp_consent_open ON whatsapp_consent_exchanges(portfolio,bsuid) WHERE decision IS NULL",
@@ -235,7 +235,7 @@ export const directoryHistory: StoreHistory = {
         "CREATE INDEX whatsapp_consent_user ON whatsapp_consent_exchanges(user_id) WHERE user_id IS NOT NULL",
         "CREATE INDEX whatsapp_consent_connect_user ON whatsapp_consent_exchanges(connect_user) WHERE connect_user IS NOT NULL",
         `CREATE TABLE whatsapp_consent_sends(inbound TEXT PRIMARY KEY,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,exchange_id TEXT REFERENCES whatsapp_consent_exchanges(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL CHECK(kind IN('invitation','declined','code_refused','already_connected','confirm_on_web')),outbound TEXT,sent_at_ms INTEGER,rejected INTEGER NOT NULL DEFAULT 0 CHECK(rejected IN(0,1)),expires_at_ms INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN('invitation','connection_invitation','declined','connection_declined','confirm_on_web','code_refused','phone_missing','connection_expired','already_connected')),outbound TEXT,sent_at_ms INTEGER,rejected INTEGER NOT NULL DEFAULT 0 CHECK(rejected IN(0,1)),expires_at_ms INTEGER NOT NULL,
         CHECK((outbound IS NULL)=(sent_at_ms IS NULL) AND NOT (rejected=1 AND outbound IS NOT NULL))) STRICT`,
         "CREATE INDEX whatsapp_consent_send_exchange ON whatsapp_consent_sends(exchange_id,outbound)",
         "CREATE INDEX whatsapp_consent_send_caller ON whatsapp_consent_sends(portfolio,bsuid)",

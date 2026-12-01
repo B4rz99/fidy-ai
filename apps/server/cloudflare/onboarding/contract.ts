@@ -1,6 +1,6 @@
 import { Data, Schema, type Types } from "effect";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
-import { PhoneSuffix } from "../../src/shell/onboarding/contract";
+import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboarding/contract";
 import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
 import {
   UserId,
@@ -8,7 +8,9 @@ import {
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
+import { CallerRefusal } from "../../src/core/onboarding/contract";
 import { WhatsAppProviderMessageId } from "../../src/core/provider-evidence/contract";
+import { reservedAttempt } from "../directory/contract";
 
 export const onboardingSchema = (): ReadonlyArray<string> => [
   "CREATE TABLE onboarding_progress(user_id TEXT PRIMARY KEY REFERENCES users(id),activated_ms INTEGER NOT NULL,email_offer_turn TEXT,next_offer_ms INTEGER NOT NULL,next_offer TEXT CHECK(next_offer IN('weekly-summary','manual-entry-reminder','none'))) STRICT",
@@ -16,13 +18,15 @@ export const onboardingSchema = (): ReadonlyArray<string> => [
 ];
 
 export const whatsappConnectionSchema = (): ReadonlyArray<string> => [
-  `CREATE TABLE whatsapp_connections(user_id TEXT PRIMARY KEY REFERENCES users(id),session_id TEXT NOT NULL,code_digest TEXT NOT NULL,expires_at_ms INTEGER NOT NULL,
+  `CREATE TABLE whatsapp_connections(user_id TEXT PRIMARY KEY REFERENCES users(id),session_id TEXT NOT NULL,code_digest TEXT NOT NULL CHECK(length(code_digest)=64),expires_at_ms INTEGER NOT NULL,
+  setback TEXT CHECK(setback IN('declined','already_connected','phone_missing')),
   exchange_id TEXT,portfolio TEXT,bsuid TEXT,endpoint TEXT,phone_suffix TEXT,disclosure_json TEXT,disclosure_message TEXT,decision_message TEXT,decided_at_ms INTEGER,decision_received_at_ms INTEGER,
-  CHECK((exchange_id IS NULL)=(decision_message IS NULL) AND (exchange_id IS NULL)=(portfolio IS NULL) AND (exchange_id IS NULL)=(disclosure_json IS NULL))) STRICT`,
+  CHECK((exchange_id IS NULL)=(decision_message IS NULL) AND (exchange_id IS NULL)=(portfolio IS NULL) AND (exchange_id IS NULL)=(disclosure_json IS NULL) AND (exchange_id IS NULL)=(phone_suffix IS NULL) AND (setback IS NULL OR exchange_id IS NULL))) STRICT`,
 ];
 
 export const callerExpiryDeadlines = (): ReadonlyArray<string> => [
-  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e WHERE NOT EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=e.id AND w.established=0)",
+  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e WHERE NOT " +
+    reservedAttempt("e.id").sql,
   "SELECT min(expires_at_ms) FROM whatsapp_consent_sends",
   "SELECT min(expires_at_ms) FROM whatsapp_connect_codes",
 ];
@@ -40,6 +44,8 @@ export const settleConnectionUrl = "https://directory.invalid/onboarding/connect
 export const localSignupUrl = "https://user.invalid/onboarding/signup";
 
 export const localConnectionOfferUrl = "https://user.invalid/onboarding/connection/offer";
+
+export const localConnectionSetbackUrl = "https://user.invalid/onboarding/connection/setback";
 
 export const WhatsAppCaller = Schema.Struct({
   portfolio: WhatsAppBusinessPortfolioId,
@@ -70,18 +76,23 @@ export type CallerInbound = typeof CallerInbound.Type;
 
 export const CallerReplyKind = Schema.Literals([
   "invitation",
+  "connection_invitation",
   "declined",
-  "code_refused",
-  "already_connected",
+  "connection_declined",
   "confirm_on_web",
+  ...CallerRefusal.literals,
 ]);
 
 export type CallerReplyKind = typeof CallerReplyKind.Type;
 
+export const CallerOutcome = Schema.Literals(["settled", "conflict", "limited"]);
+
+export type CallerOutcome = typeof CallerOutcome.Type;
+
 export const CallerAnswer = Schema.TaggedUnion({
   Routed: { user: UserId },
   Reply: { kind: CallerReplyKind },
-  Answered: { outcome: Schema.Literals(["settled", "conflict", "limited"]) },
+  Answered: { outcome: CallerOutcome },
 });
 
 export type CallerAnswer = typeof CallerAnswer.Type;
@@ -90,7 +101,7 @@ export type MemberContent = Types.ExcludeTag<WhatsAppInboundContent, "ConsentCho
 
 export type CallerAdmission = Data.TaggedEnum<{
   Member: { readonly user: UserId; readonly content: MemberContent };
-  Answered: { readonly outcome: "settled" | "conflict" | "limited" | "retry" };
+  Answered: { readonly outcome: CallerOutcome | "retry" };
 }>;
 
 export const CallerAdmission = Data.taggedEnum<CallerAdmission>();
@@ -119,8 +130,14 @@ export const ConnectionOffer = Schema.Struct({
   user: UserId,
   code: Sha256Digest,
   caller: WhatsAppCaller,
-  phoneSuffix: Schema.OptionFromNullOr(PhoneSuffix),
+  phoneSuffix: PhoneSuffix,
   consent: ConsentEvidence,
+});
+
+export const ConnectionSetback = Schema.Struct({
+  user: UserId,
+  code: Sha256Digest,
+  setback: WhatsAppConnectionSetback,
 });
 
 export const ConnectCodeRegistration = Schema.Struct({
@@ -135,8 +152,7 @@ export const ConnectionReservation = Schema.Struct({
   caller: WhatsAppCaller,
 });
 
-export const ConnectionSettlement = Schema.Struct({
-  user: UserId,
-  exchange: PendingConsentExchangeId,
-  decision: Schema.Literals(["committed", "cancelled"]),
+export const ConnectionSettlement = Schema.TaggedUnion({
+  Committed: { user: UserId, exchange: PendingConsentExchangeId },
+  Cancelled: { user: UserId, exchange: Schema.OptionFromNullOr(PendingConsentExchangeId) },
 });

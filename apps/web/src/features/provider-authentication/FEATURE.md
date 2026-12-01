@@ -12,7 +12,7 @@ Production Google continuation passed again on 2026-10-12, release `9aafe8db54`:
 
 Current local audit, 2026-10-12, trunk baseline `9aafe8db54`: all 24 selected Google/Microsoft authentication, OAuth review and native Transaction-pagination browser checks passed in 1.9 minutes. Provider checks exercised signup, session persistence, recovery disclosure, denial/cancellation and WhatsApp handoff; the shared Google checks also exercised unavailable and stalled pairing, late responses, blocked popups and uncertain completion. Native providers use isolated test identities and controlled provider callbacks, so this does not establish live Microsoft-provider completion.
 
-Google and Microsoft sign-in use the React route and its mounted private controller. The generated authentication client owns transport; the controller owns pairing proof, provider popup and one-time recovery disclosure. Disposal clears private state and aborts pending work.
+Google and Microsoft sign-in use the React route and its mounted private controller. The generated authentication client owns transport; the controller owns pairing proof and one-time recovery disclosure, and opens the provider through the shared `@/browser` provider popup that provider linking also uses. Disposal clears private state and aborts pending work.
 
 Current UI coverage runs through built-browser provider/pairing journeys. The former component and application authentication suites are historical evidence. The Foldkit implementation was replaced with the preceding React implementation on 2026-10-11.
 

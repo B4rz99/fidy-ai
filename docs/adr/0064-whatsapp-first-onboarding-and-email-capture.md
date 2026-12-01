@@ -42,20 +42,28 @@ after.
   evaluated. Complete financial identifiers are removed from that text before any format or the
   model reads it; a format whose field loses its value sends the email to review.
 
-- **Notices.** Every proactive message to a User is a Notice: the owner stages it in the same
-  transaction as the fact it announces, and the User's alarm delivers it through the retained
+- **Notices.** Onboarding, WhatsApp connection and email-capture announcements are Notices: the
+  owner stages it in the same transaction as the fact it announces, and the User's alarm delivers it through the retained
   WhatsApp send path (Directory route, spend, delivery evidence). Notice kinds form one closed set;
   a kind is either window text or an approved template. A Notice is never resent once its send has
   started. The Gmail forwarding verification Notice is a template so it arrives outside the 24-hour
   window; Manual forward and unsupported-sender Notices are window text, dropped and logged when the
-  window is closed.
+  window is closed. The next-day onboarding offer, the weekly summary and the reminders are
+  proactive messages outside the Notice set: Insights delivers them with their own Consent
+  decision, caps and retries.
 - **WhatsApp connection.** A web-created User connects WhatsApp with a one-time code shown in the
-  web app, valid for 10 minutes. Sending the code from WhatsApp shows the WhatsApp Consent
-  disclosure; after «Acepto», the web app asks the User to confirm the masked number before the
-  WhatsAppIdentity is attached. Fidy never merges two Users.
+  web app, valid for 10 minutes. Sending the code from WhatsApp shows the WhatsApp connection
+  disclosure, its own Consent revision; after «Acepto», the web app asks the User to confirm the
+  masked number before the WhatsAppIdentity is attached. A caller whose phone number WhatsApp
+  withholds is refused, and an expired or stale connection attempt is answered as expired, never
+  with the signup invitation. Fidy never merges two Users.
 - **One onboarding owner.** Activation, the email offer, the next-day offer, the welcome and the
-  trial-end linking reminder belong to one onboarding owner that reads other owners' facts only
-  through their published operations.
+  trial-end linking reminder belong to one onboarding owner. It changes other owners' data only
+  through their published operations: Directory WhatsApp routes, Users and WhatsAppIdentities
+  through Identity, ConsentRecords through Consent and WebSessions through the web-session owner.
+  It reads Directory routes, forwarding standing, ProviderCredentials and paid Subscriptions through
+  their owners' published readings; like other User Store owners, it reads the User row and the
+  erasure request directly.
 - **Model-safe text.** Only one function produces the text a model may read from an email. It
   removes every letter-free run of text holding 10 or more digits, unless the run is exactly one
   date or date-time or a `$` amount of at most 9 digits.

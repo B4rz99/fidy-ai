@@ -474,12 +474,13 @@ _Avoid_: Tier override, fake Subscription, extended trial.
 **Notice**:
 A message Fidy sends a User on its own initiative rather than as the answer to their message, such
 as the welcome, a Manual forward result or the trial-end linking reminder. It is staged with the
-fact it announces and delivered once.
+fact it announces and delivered once. The next-day onboarding offer, the weekly summary and the
+reminders are proactive messages outside the Notice set; they keep their own Consent decision.
 _Avoid_: Notification, push, alert.
 
 **WhatsApp connection**:
 How a web-created User attaches a WhatsAppIdentity: a one-time code sent from WhatsApp, the
-WhatsApp Consent «Acepto», and confirmation of the masked number in the web app.
+WhatsApp connection disclosure's «Acepto», and confirmation of the masked number in the web app.
 _Avoid_: WhatsApp link, pairing, merge.
 
 **WhatsApp-only User**:

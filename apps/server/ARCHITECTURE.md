@@ -121,13 +121,16 @@ the Directory, commits the ProviderCredential and BackupRecoveryCode in one User
 establishes the routes; a failed commit releases the reservation. While the User has no
 ProviderCredential, the application session context reports it.
 
-Every proactive WhatsApp message to a User is a Notice from one closed set: the welcome, the
-WhatsApp connection, the Forwarding address, a Manual forward outcome, an unsupported-sender
-explanation, the Gmail forwarding verification and the trial-end linking reminder. The owner of the
+Onboarding, WhatsApp connection and email-capture announcements are Notices from one closed set:
+the welcome, the WhatsApp connection, the Forwarding address, a Manual forward outcome, an
+unsupported-sender explanation, the Gmail forwarding verification and the trial-end linking
+reminder. The next-day onboarding offer, the weekly summary and the reminders are proactive
+messages outside that set; Insights delivers them with their own Consent decision, caps and
+retries. The owner of the
 fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`;
 staging is idempotent per User, kind and natural key and enforces the daily caps (three
 unsupported-sender explanations, five Gmail verifications). The User's alarm delivers due Notices
-before it offers a Turn answer, so the Forwarding address precedes the answer that announces it.
+before it offers a Turn answer; answers that mention a Notice do not depend on that order.
 Delivery waits for the User's established WhatsApp route in the Directory, charges shared and
 User spend, records delivery evidence and starts the send in one transaction that rechecks
 Consent, erasure and the 24-hour window. A failure before the start is logged and retried until the
@@ -139,19 +142,26 @@ withdrawn when a ProviderCredential was linked or a paid Subscription is active,
 web-only and that User already saw the linking prompt. Signup replies to an unknown caller are not
 Notices; they answer that caller's message directly.
 One onboarding owner answers every WhatsApp caller and decides the welcome, Activation, the email
-offer, the next-day offer and the trial-end reminder; it reads other owners' facts only through
-their published operations. An «Acepto» for an exchange whose disclosure revision changed or that
-expired gets a fresh invitation, and a definitive User refusal releases the reserved route. A
-web-created User connects WhatsApp with a one-time code: the Directory holds the code's digest for
-10 minutes, the caller who sends it gets the WhatsApp disclosure, and after «Acepto» the issuing web
-session confirms the masked number. The Directory then reserves the route, the User attaches the
+offer, the next-day offer and the trial-end reminder. It changes other owners' data only through
+their published operations (Directory routes, Identity's User and WhatsAppIdentity writes, Consent's
+grant statement, the web-session lookup) and reads routes, forwarding standing, ProviderCredentials
+and paid Subscriptions through owner-published readings; it reads the User row and erasure requests
+directly, as other User Store owners do. An «Acepto» for a signup exchange whose disclosure revision
+changed or that expired gets a fresh invitation, and a definitive User refusal releases the reserved
+route. A web-created User connects WhatsApp with a one-time code: the Directory holds the code's
+digest for 10 minutes, the caller who sends it gets the WhatsApp connection disclosure, and after
+«Acepto» the issuing web session confirms the masked number. A caller whose phone number WhatsApp
+withholds is refused; an «Acepto» on an expired or revised connection exchange gets an expiry reply,
+never a signup invitation; a decline, an already-routed caller and a withheld number reach the web
+standing. The Directory then reserves the route, the User attaches the
 WhatsAppIdentity, its ConsentRecord and the WhatsApp connection Notice in one transaction, and the
 Directory establishes the route; "No soy yo", expiry or a failed commit release the reservation. A
 caller that already has a route is refused, never merged.
 The Transaction writer records Activation through the onboarding owner in the same SQLite
 transaction as the User's first Transaction. The first
-committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
-from WhatsApp stages the Forwarding address as its own Notice. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
+committed WhatsApp answer after Activation asks once about email capture, and every forwarding
+enablement, direct, single or in a batch, stages the Forwarding address as its own Notice inside the
+ingestion commit. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
 forwarding; only a Manual forward gets a Notice with its capture or NeedsReview outcome.
 Email capture is one ingestion module entered only through the Email Worker's reception, the User's
 private arrival and work hops, and the User alarm. A capture whose direction, Money, minute and
@@ -160,10 +170,12 @@ duplicate before any categorization, instead of creating another. A signed bank 
 read becomes a NeedsReviewItem. A
 Manual forward from an unsupported sender is refused unretained; its explanation is one Notice per
 email digest, at most three a day, and the digest expires after a day. A Gmail forwarding
-verification is confirmed with Google only while the User has a Notice slot left for that day. A day after
+verification is confirmed with Google only while the User has a Notice slot left for that day, and
+one of five daily confirmation requests is reserved atomically before Google is asked. A day after
 Activation, inside the delivery window and while no other disclosure is unanswered, the User
 enqueues the existing proactivity disclosure for the weekly summary once an Automatic forwarding
-receipt exists, otherwise for the daily reminder; each keeps its own Consent decision.
+receipt exists, otherwise for the daily reminder; each keeps its own Consent decision. An offer the
+disclosure limit refuses waits for the next delivery window.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

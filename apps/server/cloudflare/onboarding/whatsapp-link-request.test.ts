@@ -139,4 +139,34 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* templates()).toEqual([]);
     })
   );
+  test.effect("skips a WhatsApp-only User who already pays for a Subscription", () =>
+    Effect.gen(function* () {
+      const { start, store, alarmAt, templates } = yield* signedUpUser();
+
+      yield* native(() =>
+        store.exec("INSERT INTO subscriptions(id,user_id) SELECT 'subscription',id FROM users")
+      );
+      yield* native(() =>
+        store.exec(
+          "INSERT INTO payment_sources(id,subscription_id,method,wompi_environment,wompi_source_id) VALUES ('source','subscription','card','sandbox',78001)"
+        )
+      );
+      yield* native(() =>
+        store.exec(
+          "INSERT INTO billing_attempts(id,subscription_id,payment_source_id,paid_starts_at_ms,paid_ends_at_ms,wompi_environment) VALUES ('settled','subscription','source',?,?,'sandbox')",
+          start + 1000,
+          start + 30 * dayMs
+        )
+      );
+      yield* native(() =>
+        store.exec(
+          "UPDATE subscriptions SET current_paid_attempt_id='settled' WHERE id='subscription'"
+        )
+      );
+
+      yield* alarmAt(dayAt(start, 5, "15:00:00"));
+      yield* alarmAt(dayAt(start, 6, "15:00:00"));
+      expect(yield* templates()).toEqual([]);
+    })
+  );
 });

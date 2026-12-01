@@ -6,6 +6,7 @@ import { prepareCurrentUser } from "../../src/shell/identity/operations";
 import { IdentityUnavailable } from "./contract";
 import { Effect, Schema } from "effect";
 import { withProviderLinkRequest as nativeLinkRequest } from "./internal/link-request";
+import { withEmailCaptureOffer as nativeEmailOffer } from "./internal/onboarding-offer";
 import { User, type UserId, type UserPreferences } from "../../src/core/identity/contract";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
@@ -49,3 +50,5 @@ export const activateWhatsAppIdentity = Effect.fn(function* (change: typeof Rese
 
 export const withProviderLinkRequest: typeof nativeLinkRequest = (input) =>
   nativeLinkRequest(input);
+
+export const withEmailCaptureOffer: typeof nativeEmailOffer = (input) => nativeEmailOffer(input);

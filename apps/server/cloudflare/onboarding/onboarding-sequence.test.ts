@@ -1,0 +1,235 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Clock, DateTime, Effect, Schema } from "effect";
+import { expect } from "vitest";
+import { type InboundContent, inboundWith, signedWebhook } from "../signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "../user-store.test-fixture";
+
+const secret = "callback-fixture-secret";
+
+const caller = "CO.Activated";
+
+const emailOffer = "¿Quieres que se registren automáticamente los gastos que llegan a tu correo?";
+
+const text = (body: string): InboundContent => ({ type: "text", text: { body } });
+
+const acepto: InboundContent = {
+  type: "interactive",
+  interactive: {
+    type: "button_reply",
+    button_reply: { id: "fidy-consent-accept", title: "Acepto" },
+  },
+};
+
+const Recorded = Schema.Array(Schema.Struct({ id: Schema.String }));
+
+const Answers = Schema.Array(Schema.Struct({ answer: Schema.String }));
+
+const Routes = Schema.Array(Schema.Struct({ user_id: Schema.String }));
+
+const Correlations = Schema.Array(Schema.Struct({ correlation: Schema.String }));
+
+type Tool = Readonly<{ name: string; arguments: unknown }>;
+
+const expense = (notes: string, amount: string, occurredMs: number): Tool => ({
+  name: "transactions__createTransaction",
+  arguments: {
+    payload: {
+      direction: "outflow",
+      money: { amount, currency: "COP" },
+      occurredAt: DateTime.formatIso(DateTime.makeUnsafe(occurredMs)),
+      notes,
+    },
+  },
+});
+
+const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
+  const runtime = yield* (yield* nativeHostedPlatform)(undefined, [], deployment);
+
+  const provider = (yield* native(() =>
+    runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
+  )).getByName("provider");
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const start = yield* Clock.currentTimeMillis;
+  let sent = 0;
+
+  const send = Effect.fn(function* (
+    content: InboundContent,
+    options: Partial<Readonly<{ reply: string }>> = {}
+  ) {
+    sent += 1;
+
+    const response = yield* inboundWith(runtime, {
+      ...options,
+      caller,
+      secret,
+      content,
+      occurredMs: start + sent * 1000,
+    });
+
+    yield* native(() => response.arrayBuffer());
+
+    return response.status;
+  });
+
+  expect(yield* send(text("Hola"))).toBe(200);
+
+  const [invitation] = yield* Schema.decodeUnknownEffect(Recorded)(
+    yield* native(() =>
+      provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
+    )
+  );
+
+  if (invitation === undefined) return yield* Effect.die("Missing invitation");
+  expect(yield* send(acepto, { reply: invitation.id })).toBe(200);
+
+  const [route] = yield* Schema.decodeUnknownEffect(Routes)(
+    yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
+  );
+
+  if (route === undefined) return yield* Effect.die("Missing WhatsApp-created User");
+
+  const store = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
+  );
+
+  yield* native(() => provider.fetch("https://fixture.invalid/release"));
+
+  const query = (): ReturnType<typeof store.exec> =>
+    store.exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL ORDER BY start_ms");
+
+  const answers = Effect.fn(function* (count: number) {
+    yield* native(() => expect.poll(query, { timeout: 10000 }).toHaveLength(count));
+
+    const rows = yield* native(() => Promise.resolve().then(query));
+
+    return (yield* Schema.decodeUnknownEffect(Answers)(rows)).map(({ answer }) => answer);
+  });
+
+  const pending = (): ReturnType<typeof store.exec> =>
+    store.exec(
+      "SELECT correlation FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous' AND provider_message_id IS NULL"
+    );
+
+  const delivered = Effect.fn(function* (message: string) {
+    yield* native(() => expect.poll(pending, { timeout: 10000 }).toHaveLength(1));
+
+    const [held] = yield* Schema.decodeUnknownEffect(Correlations)(
+      yield* native(() => Promise.resolve().then(pending))
+    );
+
+    if (held === undefined) return yield* Effect.die("Missing hosted delivery");
+    const now = yield* Clock.currentTimeMillis;
+
+    const status = yield* signedWebhook(
+      runtime,
+      new TextEncoder().encode(
+        yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
+          phone_number_id: "123456789012345",
+          conversation: { business_scoped_user_id: caller },
+          message: {
+            id: message,
+            kapso: {
+              direction: "outbound",
+              status: "delivered",
+              statuses: [
+                {
+                  id: message,
+                  status: "delivered",
+                  timestamp: String(Math.floor(now / 1000)),
+                  recipient_user_id: caller,
+                  biz_opaque_callback_data: held.correlation,
+                },
+              ],
+            },
+          },
+        })
+      ),
+      { secret, event: "whatsapp.message.delivered" }
+    );
+
+    expect(status.status).toBe(200);
+    yield* native(() =>
+      expect
+        .poll(() => store.exec("SELECT id FROM hosted_turns WHERE state='proposed'"), {
+          timeout: 10000,
+        })
+        .toHaveLength(0)
+    );
+  });
+
+  let answered = 0;
+
+  const turn = Effect.fn(function* (request: string, tools: ReadonlyArray<Tool>) {
+    yield* native(() =>
+      provider.fetch("https://fixture.invalid/tools", {
+        method: "POST",
+        body: JSON.stringify(
+          tools.map((tool) => ({ name: tool.name, arguments: JSON.stringify(tool.arguments) }))
+        ),
+      })
+    );
+    expect(yield* send(text(request))).toBe(202);
+    answered += 1;
+    const all = yield* answers(answered);
+    yield* delivered("wamid.answer-" + answered);
+
+    return all[answered - 1] ?? "";
+  });
+
+  const systemPrompt = Effect.fn(function* () {
+    const prompts = yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
+      yield* native(() =>
+        provider.fetch("https://fixture.invalid/system-prompt").then((reply) => reply.json())
+      )
+    );
+
+    return prompts.join("\n");
+  });
+
+  return { runtime, provider, store, start, turn, send, systemPrompt };
+});
+
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect("asks for email capture once, right after the User's first Transaction", () =>
+    Effect.gen(function* () {
+      const { turn, start } = yield* activatedUser();
+
+      const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      expect(first).toContain("Registré un gasto de");
+      expect(first).toContain(emailOffer);
+
+      const second = yield* turn("taxi 10 mil", [expense("Taxi", "10000", start)]);
+      expect(second).toContain("Registré un gasto de");
+      expect(second).not.toContain(emailOffer);
+    })
+  );
+  test.effect("describes the onboarding offers to the agent while email intake is enabled", () =>
+    Effect.gen(function* () {
+      const { turn, start, systemPrompt } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+      const prompt = yield* systemPrompt();
+      expect(prompt).toContain("registren automáticamente los gastos que llegan a su correo");
+      expect(prompt).toContain("resumen semanal");
+      expect(prompt).toContain("recordatorio diario");
+    })
+  );
+  test.effect("neither offers nor describes a Forwarding address while intake is disabled", () =>
+    Effect.gen(function* () {
+      const { turn, start, systemPrompt } = yield* activatedUser({ EMAIL_INTAKE: "disabled" });
+
+      const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      expect(first).toContain("Registré un gasto de");
+      expect(first).not.toContain(emailOffer);
+
+      const prompt = yield* systemPrompt();
+      expect(prompt).not.toContain("registren automáticamente");
+      expect(prompt).toContain("no ofrezcas ni menciones una dirección de correo de Fidy");
+    })
+  );
+});

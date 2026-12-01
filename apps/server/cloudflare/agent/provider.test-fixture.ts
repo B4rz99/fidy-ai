@@ -130,6 +130,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private mode = "/recall";
   private requested: ReadonlyArray<{ name: string; arguments: string }> = [];
   private available: ReadonlyArray<string> = [];
+  private system: ReadonlyArray<unknown> = [];
   private sends = 0;
   private readonly templates: string[] = [];
   private correlation = "";
@@ -137,6 +138,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     const input = yield* Schema.decodeUnknownEffect(
       Schema.Struct({
         response_format: Schema.optionalKey(Schema.Unknown),
+        messages: Schema.Array(Schema.Struct({ role: Schema.String, content: Schema.Unknown })),
         tools: Schema.optionalKey(
           Schema.Array(Schema.Struct({ function: Schema.Struct({ name: Schema.String }) }))
         ),
@@ -147,6 +149,9 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return yield* this.structured();
     }
 
+    this.system = input.messages
+      .filter((message) => message.role === "system" || message.role === "developer")
+      .map((message) => message.content);
     this.available = input.tools?.map((tool) => tool.function.name) ?? [];
     this.rounds += 1;
 
@@ -292,6 +297,10 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private recordedSends(url: string): Option.Option<Response> {
     if (url === "https://fixture.invalid/templates") {
       return Option.some(Response.json(this.templates));
+    }
+
+    if (url === "https://fixture.invalid/system-prompt") {
+      return Option.some(Response.json(this.system));
     }
 
     return url === "https://fixture.invalid/kapso"

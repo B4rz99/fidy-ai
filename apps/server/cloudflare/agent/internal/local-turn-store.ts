@@ -351,7 +351,12 @@ export const propose = Effect.fn(function* (
   const noticed = yield* (yield* HostedPauseNotice).include(turn.id, text);
 
   const answer = Option.isNone(turn.browser_id)
-    ? yield* withProviderLinkRequest({ user: turn.user_id, answer: noticed, now: current })
+    ? yield* withProviderLinkRequest({
+        user: turn.user_id,
+        turn: turn.id,
+        answer: noticed,
+        now: current,
+      })
     : noticed;
 
   const until = current + deliveryAcknowledgmentWindowMs;

@@ -1,8 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
-import { Effect, Redacted } from "effect";
+import { Effect, Option, Redacted } from "effect";
 import type { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
+import { openProviderPopup } from "@/browser/provider-popup";
 import type { AuthenticationProvider, WebAuthClient } from "@/transport/client";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
@@ -137,19 +138,18 @@ export const ProviderLinkPrompt = (): JSX.Element => {
 
   const start = (provider: AuthenticationProvider): void => {
     if (state.status === "waiting") return;
-    const popup = window.open("about:blank", "_blank", "popup,width=500,height=700");
+    const popup = openProviderPopup();
 
-    if (popup === null) {
+    if (Option.isNone(popup)) {
       setState({ status: "popupBlocked" });
 
       return;
     }
 
-    popup.opener = null;
     setState({ status: "waiting" });
     run({
       provider,
-      popup,
+      popup: popup.value,
       onOutcome: (outcome) => {
         if (outcome.status === "linked") setStanding("established");
         setState(outcome);

@@ -2,19 +2,23 @@ import { browserRuntime } from "@/transport/browser-runtime";
 import { destinationAfterLogin } from "@/session/login-destination";
 import { useAtomSet } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
-import { Cause, Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { Cause, Clock, DateTime, Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type RefCallback, useCallback, useState } from "react";
 import { useSession } from "@/session/session-context";
+import { type AuthenticationProvider, type WebAuthClient } from "@/transport/client";
 import {
-  type AuthenticationProvider,
-  type WebAuthClient,
-  type WebAuthSuccess,
-} from "@/transport/client";
+  type ProviderPairing,
+  type ProviderPoll,
+  awaitProviderVerification,
+  closeProviderPopup,
+  makeProviderPoller,
+  openProviderPopup,
+  pairingProof,
+  providerEndpoints,
+} from "@/browser/provider-popup";
 
 type Client = WebAuthClient["Service"];
-
-type Pairing = WebAuthSuccess<"browserLogin", "startPairing">;
 
 type CommandError =
   | Effect.Error<ReturnType<Client["browserLogin"]["startPairing"]>>
@@ -40,131 +44,15 @@ type Submission = Readonly<{
 
 type RetryInput = Pick<Submission, "provider" | "intent" | "revision">;
 
-const providerClient = (
-  client: Client,
-  provider: AuthenticationProvider
-): Pick<Client["providerAuthentication"], "start" | "status" | "complete"> => {
-  const api = client.providerAuthentication;
-
-  return provider === "google"
-    ? api
-    : { start: api.startMicrosoft, status: api.statusMicrosoft, complete: api.completeMicrosoft };
-};
-
-type ProviderPoll = (
-  client: Client,
-  input: Readonly<{
-    provider: AuthenticationProvider;
-    pairing: Pairing;
-    beforeRequest: Option.Option<() => void>;
-  }>
-) => Effect.Effect<
-  WebAuthSuccess<"providerAuthentication", "status">,
-  Effect.Error<ReturnType<Client["providerAuthentication"]["status"]>>
->;
-
-const makeProviderPoller = (): ProviderPoll => {
-  const intervalMilliseconds = 1_000;
-  let readyAt = 0;
-
-  return (client, { provider, pairing, beforeRequest }): ReturnType<ProviderPoll> =>
-    Effect.gen(function* () {
-      const current = yield* Clock.currentTimeMillis;
-
-      if (readyAt > current) yield* Effect.sleep(readyAt - current);
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
-
-      if (Option.isSome(beforeRequest)) beforeRequest.value();
-      const result = yield* providerClient(client, provider).status({ payload: proof(pairing) });
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
-
-      return result;
-    });
-};
-
-const withinPairingLifetime = <Value, Error>(
-  pairing: Pairing,
-  work: Effect.Effect<Value, Error>
-): Effect.Effect<Value, Error | "rejected"> =>
-  Effect.gen(function* () {
-    const remaining = DateTime.toEpochMillis(pairing.expiresAt) - (yield* Clock.currentTimeMillis);
-
-    if (remaining <= 0) return yield* Effect.fail("rejected" as const);
-
-    return yield* work.pipe(
-      Effect.timeoutOrElse({ duration: remaining, orElse: () => Effect.fail("rejected" as const) })
-    );
-  });
-
-type ProviderVerificationInput = Pick<ControllerInput, "setState"> &
-  Readonly<{
-    popup: Window;
-    provider: AuthenticationProvider;
-    poll: ProviderPoll;
-  }>;
-
-const pollProviderVerification = (
-  client: Client,
-  pairing: Pairing,
-  input: ProviderVerificationInput
-): Effect.Effect<void, Effect.Error<ReturnType<ProviderPoll>> | "rejected" | "cancelled"> =>
-  Effect.gen(function* () {
-    let popupClosed = input.popup.closed;
-
-    const observePopup = (): void => {
-      popupClosed = input.popup.closed;
-    };
-
-    const result = yield* input
-      .poll(client, {
-        provider: input.provider,
-        pairing,
-        beforeRequest: Option.some(observePopup),
-      })
-      .pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          () => Effect.fail(input.popup.closed ? ("cancelled" as const) : ("rejected" as const))
-        )
-      );
-
-    if (result.status === "verified") return;
-
-    if (result.status === "rejected") return yield* Effect.fail("rejected" as const);
-
-    if (result.status === "pending" && popupClosed) return yield* Effect.fail("cancelled" as const);
-
-    return yield* pollProviderVerification(client, pairing, input);
-  });
-
-const awaitProviderVerification = (
-  client: Client,
-  pairing: Pairing,
-  input: ProviderVerificationInput
-): Effect.Effect<void, "rejected" | "cancelled"> =>
-  withinPairingLifetime(pairing, pollProviderVerification(client, pairing, input)).pipe(
-    Effect.mapError((error) => (error === "cancelled" ? error : ("rejected" as const)))
-  );
-
-type PairingProof = Readonly<{
-  pairingId: Pairing["pairingId"];
-  privateVerifier: Redacted.Redacted.Value<Pairing["privateVerifier"]>;
-}>;
-
-const proof = (pairing: Pairing): PairingProof => ({
-  pairingId: pairing.pairingId,
-  privateVerifier: Redacted.value(pairing.privateVerifier),
-});
-
 const redeem = (
   input: Readonly<{
     client: Client;
-    pairing: Pairing;
+    pairing: ProviderPairing;
     authenticated: () => void;
     isCurrent: () => boolean;
   }>
 ): Effect.Effect<void, "rejected"> =>
-  input.client.browserLogin.redeemPairing({ payload: proof(input.pairing) }).pipe(
+  input.client.browserLogin.redeemPairing({ payload: pairingProof(input.pairing) }).pipe(
     Effect.mapError(() => "rejected" as const),
     Effect.flatMap((result) =>
       result.status === "authenticated"
@@ -202,7 +90,7 @@ type ControllerInput = Readonly<{
 type ActiveAttempt = {
   phase: ProviderViewState["status"] | "starting" | "disposed";
   submission: Option.Option<Submission>;
-  pairing: Option.Option<Pairing>;
+  pairing: Option.Option<ProviderPairing>;
   popup: Option.Option<Window>;
   generation: number;
   completionRequested: boolean;
@@ -212,24 +100,6 @@ type ActiveAttempt = {
 
 const canRetryProvider = (phase: ActiveAttempt["phase"]): boolean =>
   phase === "popupBlocked" || phase === "refused" || phase === "cancelled";
-
-const isDOMException = Schema.is(Schema.instanceOf(DOMException));
-
-const closeProviderPopup = (popup: Window): void => {
-  if (popup.closed) return;
-  let location: string;
-
-  try {
-    location = popup.location.href;
-  } catch (cause) {
-    if (isDOMException(cause) && cause.name === "SecurityError") return;
-    throw cause;
-  }
-
-  if (location === "about:blank" || new URL(location).origin === window.location.origin) {
-    popup.close();
-  }
-};
 
 const clearAttempt = (active: ActiveAttempt): void => {
   active.generation += 1;
@@ -286,22 +156,21 @@ const executeStart = (
     yield* requireCurrentAttempt(active, current);
     active.pairing = Option.some(started);
 
-    const authorization = yield* providerClient(client, staged.value.provider).start({
+    const endpoints = providerEndpoints({ client, provider: staged.value.provider });
+
+    const authorization = yield* endpoints.start({
       payload:
         staged.value.intent === "signup"
-          ? { ...proof(started), intent: "signup", consentRevision: staged.value.revision }
-          : { ...proof(started), intent: "login" },
+          ? { ...pairingProof(started), intent: "signup", consentRevision: staged.value.revision }
+          : { ...pairingProof(started), intent: "login" },
     });
 
     yield* requireCurrentAttempt(active, current);
     yield* navigateProviderPopup(staged.value.popup, authorization.authorizationUrl);
 
-    yield* awaitProviderVerification(client, started, {
-      ...input,
-      setState: (state) => {
-        if (active.generation === current) input.setState(state);
-      },
-      provider: staged.value.provider,
+    yield* awaitProviderVerification({
+      status: endpoints.status,
+      pairing: started,
       popup: staged.value.popup,
       poll: active.poll,
     });
@@ -335,8 +204,8 @@ const executeCompletion = (
     if (!claimCompletion(active)) return;
     const provider = active.provider;
 
-    const result = yield* providerClient(client, provider).complete({
-      payload: proof(pairing.value),
+    const result = yield* providerEndpoints({ client, provider }).complete({
+      payload: pairingProof(pairing.value),
     });
 
     if (active.generation !== current) return;
@@ -534,19 +403,17 @@ const startProvider = ({
   const reservation = controller.reserveStart(binding);
 
   if (Option.isNone(reservation)) return false;
-  const popup = window.open("about:blank", "_blank", "popup,width=500,height=700");
+  const popup = openProviderPopup();
 
-  if (popup === null) {
+  if (Option.isNone(popup)) {
     if (!controller.matches(reservation.value)) return false;
     controller.show({ status: "popupBlocked" });
 
     return true;
   }
 
-  popup.opener = null;
-
-  if (!controller.stage({ provider, intent, revision, popup }, reservation.value)) {
-    closeProviderPopup(popup);
+  if (!controller.stage({ provider, intent, revision, popup: popup.value }, reservation.value)) {
+    closeProviderPopup(popup.value);
 
     return false;
   }

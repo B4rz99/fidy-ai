@@ -17,7 +17,7 @@ const importedKey = (spki: Uint8Array): Effect.Effect<Option.Option<CryptoKey>> 
   Effect.option(
     Effect.tryPromise(() =>
       crypto.subtle.importKey("spki", Uint8Array.from(spki), algorithm, false, ["verify"])
-    )
+    ).pipe(Effect.tapError(Effect.logDebug))
   ).pipe(
     Effect.map(
       Option.filter((key) =>
@@ -47,7 +47,7 @@ const signatureVerifies = (
                 Uint8Array.from(verification.signature),
                 Uint8Array.from(verification.signedData)
               )
-            ).pipe(Effect.orElseSucceed(() => false)),
+            ).pipe(Effect.tapError(Effect.logDebug), Effect.orElseSucceed(constFalse)),
         })
       ),
   });

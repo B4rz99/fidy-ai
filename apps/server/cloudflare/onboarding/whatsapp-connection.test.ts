@@ -662,7 +662,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const established = yield* establishedRoutes(subject.directory);
         const routes = yield* routesOf(subject.directory);
 
-        expect([confirmed.status, rejected.status].sort()).toEqual([200, 409]);
+        expect(
+          [confirmed.status, rejected.status].toSorted((first, second) => first - second)
+        ).toEqual([200, 409]);
         expect([{ identity, established, routes }]).toContainEqual(
           confirmed.status === 200
             ? {
@@ -692,8 +694,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         { concurrency: 2 }
       );
 
-      expect([...(yield* subject.sentAfter(2))].sort()).toEqual(
-        [codeRefused, whatsappConnectDisclosure().text].sort()
+      const replies = yield* subject.sentAfter(2);
+
+      expect(replies).toHaveLength(2);
+      expect(replies).toEqual(
+        expect.arrayContaining([codeRefused, whatsappConnectDisclosure().text])
       );
       expect(
         yield* native(() =>

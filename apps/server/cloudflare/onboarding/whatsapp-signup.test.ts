@@ -418,6 +418,50 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ]);
       })
   );
+  test.effect(
+    "refuses an Acepto from another caller replying to someone else's invitation and still lets its recipient accept",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { send, outbound, directory } = subject;
+        const now = yield* Clock.currentTimeMillis;
+        const intruder = "CO.Intruder";
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        const hijack = {
+          caller: intruder,
+          reply: invitation.id,
+          message: "wamid.hijack",
+          occurredMs: now + 2000,
+        };
+
+        expect(yield* send(acepto, hijack)).toBe(200);
+        expect((yield* outbound(intruder)).map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+        expect(yield* native(() => directory.exec("SELECT bsuid FROM whatsapp_routes"))).toEqual(
+          []
+        );
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 3000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* native(() => directory.exec("SELECT bsuid FROM whatsapp_routes"))).toEqual([
+          { bsuid: caller },
+        ]);
+        const { store } = yield* registered(subject);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT whatsapp_bsuid FROM users) AS identity,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ identity: caller, consents: 1 }]);
+      })
+  );
   test.effect.each([
     ["CO.Uncertain", 503, 200],
     ["CO.Rejected", 200, 409],

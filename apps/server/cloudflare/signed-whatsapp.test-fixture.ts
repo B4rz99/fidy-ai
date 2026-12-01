@@ -18,9 +18,15 @@ type ChatOptions = Partial<
   }>
 >;
 
-export const chatWith = Effect.fn(function* (
+export type InboundContent = Readonly<Record<string, Schema.Json>>;
+
+export const inboundWith = Effect.fn(function* (
   runtime: Miniflare,
-  { text, caller, ...options }: Readonly<{ text: string; caller: string }> & ChatOptions
+  {
+    content,
+    caller,
+    ...options
+  }: Readonly<{ content: InboundContent; caller: string }> & ChatOptions
 ) {
   const now = yield* Clock.currentTimeMillis;
 
@@ -30,10 +36,9 @@ export const chatWith = Effect.fn(function* (
         id: options.message ?? newId(),
         context: options.reply === undefined ? undefined : { id: options.reply },
         timestamp: String(Math.floor((options.occurredMs ?? now) / millisecondsPerSecond)),
-        type: "text",
         from_user_id: caller,
         from: options.phone ?? "573001234567",
-        text: { body: text },
+        ...content,
       },
       conversation: { business_scoped_user_id: caller },
       phone_number_id: options.endpoint ?? "123456789012345",
@@ -41,6 +46,16 @@ export const chatWith = Effect.fn(function* (
   );
 
   return yield* signedWebhook(runtime, bytes, options.secret ?? "test-kapso-secret");
+});
+
+export const chatWith = Effect.fn(function* (
+  runtime: Miniflare,
+  { text, ...options }: Readonly<{ text: string; caller: string }> & ChatOptions
+) {
+  return yield* inboundWith(runtime, {
+    ...options,
+    content: { type: "text", text: { body: text } },
+  });
 });
 
 export const signedWebhook = Effect.fn(function* (
@@ -80,8 +95,4 @@ export const signedWebhook = Effect.fn(function* (
       }
     )
   );
-});
-
-export const signedChat = Effect.fn(function* (runtime: Miniflare, text: string, caller: string) {
-  return yield* chatWith(runtime, { text, caller });
 });

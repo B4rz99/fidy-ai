@@ -1,5 +1,5 @@
 import { handoffCancelUrl } from "./contract";
-import { browser, signedChat } from "../browser-bootstrap.test-fixture";
+import { browser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
@@ -248,62 +248,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const expired = yield* replay(later.proof);
         expect(expired.status).toBe(400);
         yield* native(() => expired.arrayBuffer());
-      })
-  );
-});
-
-it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect(
-    "requires the original authenticated WhatsApp caller and the browser's exact reviewed confirmation before signup",
-    () =>
-      Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBrowserPlatform)();
-        const { verified, post } = browser(runtime);
-        const caller = "CO.Person1";
-        const invitationResponse = yield* signedChat(runtime, "Hola", caller);
-        expect(invitationResponse.status).toBe(200);
-        yield* native(() => invitationResponse.arrayBuffer());
-
-        const directory = yield* native(() =>
-          runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
-        );
-
-        const [invitation] = yield* Schema.decodeUnknownEffect(
-          Schema.Array(Schema.Struct({ id: Schema.String }))
-        )(yield* native(() => directory.exec("SELECT id FROM whatsapp_invitations")));
-
-        if (invitation === undefined) return yield* Effect.die("Missing signed invitation");
-        const flow = yield* verified("chat-user", invitation.id);
-
-        const review = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ associationCode: Schema.String, confirmationText: Schema.String })
-        )(flow.review);
-
-        const submit = (): ReturnType<typeof post> =>
-          post("/web/providers/google/complete", {
-            ...flow.proof,
-            associationCode: review.associationCode,
-          });
-
-        expect((yield* submit()).status).toBe(400);
-        const extraSpace = yield* signedChat(runtime, " " + review.confirmationText, caller);
-        expect(extraSpace.status).toBe(409);
-        yield* native(() => extraSpace.arrayBuffer());
-        const rejected = yield* signedChat(runtime, review.confirmationText, "CO.Foreign1");
-        expect(rejected.status).toBe(409);
-        yield* native(() => rejected.arrayBuffer());
-        yield* Effect.sleep("1100 millis");
-        const accepted = yield* signedChat(runtime, review.confirmationText, caller);
-        expect(accepted.status).toBe(200);
-        yield* native(() => accepted.arrayBuffer());
-        const completed = yield* submit();
-        expect(yield* native(() => completed.json())).toMatchObject({
-          status: "created",
-          whatsappReturnUrl: "https://wa.me/12056871742",
-        });
-        expect(
-          yield* native(() => directory.exec("SELECT established,bsuid FROM whatsapp_routes"))
-        ).toEqual([{ established: 1, bsuid: caller }]);
       })
   );
 });

@@ -139,6 +139,7 @@ import {
   localIdentityCommitUrl,
   localRecoveryCheckUrl,
   localSupportUrl,
+  localWhatsAppSignupUrl,
 } from "../directory/contract";
 import {
   type NativeLoginEmailWork,
@@ -211,6 +212,7 @@ import {
 import { browserSessionRequest } from "./internal/browser-session";
 import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
 import { completeLocalBootstrap } from "./internal/bootstrap";
+import { createWhatsAppUser } from "./internal/whatsapp-signup";
 
 import {
   cancelLocalSubscription,
@@ -257,6 +259,13 @@ import {
 } from "../maintenance/contract";
 
 const uncertainCheckStatus = 503;
+
+const bootstrapUrls = [
+  bootstrapCompleteUrl,
+  bootstrapCancelUrl,
+  "https://user.invalid/bootstrap/status",
+  localWhatsAppSignupUrl,
+];
 
 type UserStoreEnvironment = {
   WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string;
@@ -695,18 +704,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
     }
 
-    if (
-      request.method === "POST" &&
-      [bootstrapCompleteUrl, bootstrapCancelUrl, "https://user.invalid/bootstrap/status"].includes(
-        request.url
-      )
-    ) {
-      return this.runtime.runPromise(
-        completeLocalBootstrap(request, this.env, this.owns).pipe(
-          Effect.tapCause(Effect.logDebug),
-          Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-        )
-      );
+    if (request.method === "POST" && bootstrapUrls.includes(request.url)) {
+      return this.bootstrap(request);
     }
 
     return this.registration().then(
@@ -729,6 +728,23 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
         );
       },
       () => canonicalAdmissionUnavailable()
+    );
+  }
+
+  private bootstrap(request: Request): Promise<Response> {
+    const unavailable = (): Effect.Effect<Response> =>
+      Effect.succeed(canonicalAdmissionUnavailable());
+
+    return this.runtime.runPromise(
+      request.url === localWhatsAppSignupUrl
+        ? createWhatsAppUser(request, this.env.MAINTENANCE, this.owns).pipe(
+            Effect.tapCause(Effect.logDebug),
+            Effect.catchCause(unavailable)
+          )
+        : completeLocalBootstrap(request, this.env, this.owns).pipe(
+            Effect.tapCause(Effect.logDebug),
+            Effect.catchCause(unavailable)
+          )
     );
   }
 

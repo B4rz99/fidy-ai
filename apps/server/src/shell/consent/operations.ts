@@ -1,4 +1,5 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
+import { whatsappDisclosureFacts } from "~/shell/consent/internal/whatsapp-disclosure";
 import { Config, Schema } from "effect";
 import { PATScopes } from "~/core/tokens/contract";
 import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
@@ -219,3 +220,6 @@ export const expiredPairingConsentIdentities = (current: number): OwnedStatement
 
 export const webSignupDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)(webDisclosureFacts);
+
+export const whatsappSignupDisclosure = (): DisclosureSnapshot =>
+  Schema.decodeSync(DisclosureSnapshot)(whatsappDisclosureFacts);

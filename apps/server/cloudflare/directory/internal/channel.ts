@@ -2,7 +2,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   FrozenChannelApproval,
-  type WhatsAppBootstrapText,
+  type WhatsAppBootstrapMessage,
   localChannelApprovalUrl,
 } from "../contract";
 import { newId } from "../../secret-material/operations";
@@ -22,7 +22,7 @@ export const channelApprovalEvidence = Effect.fn(function* (id: string) {
 });
 
 export const approveChannelPairing = Effect.fn(function* (
-  event: typeof WhatsAppBootstrapText.Type,
+  event: typeof WhatsAppBootstrapMessage.Type,
   code: string,
   users: Pick<DurableObjectNamespace, "getByName">
 ) {

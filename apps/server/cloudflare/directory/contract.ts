@@ -71,16 +71,54 @@ export const whatsappBootstrapUrl = "https://directory.invalid/bootstrap/whatsap
 
 export const rejectInvitationSendUrl = "https://directory.invalid/bootstrap/whatsapp/rejected";
 
-export const WhatsAppBootstrapText = Schema.Struct({
+export const WhatsAppBootstrapMessage = Schema.Struct({
   portfolio: Schema.String,
   bsuid: Schema.String,
   endpoint: Schema.String,
   message: Schema.String,
-  phone: Schema.NullOr(Schema.String),
-  text: Schema.String,
+  digest: Schema.String,
+  replyTo: Schema.NullOr(Schema.String),
+  content: Schema.Union([
+    Schema.TaggedStruct("Text", { text: Schema.String }),
+    Schema.TaggedStruct("ConsentChoice", { choice: Schema.Literal("accept") }),
+    Schema.TaggedStruct("Media", {}),
+  ]),
   occurredAt: Schema.Int,
   receivedAt: Schema.Int,
 });
+
+export const WhatsAppSignupReply = Schema.Union([
+  Schema.Struct({ userId: UserId }),
+  Schema.Struct({ created: UserId }),
+  Schema.Struct({
+    send: Schema.Struct({
+      exchange: Schema.String,
+      kind: Schema.Literals(["invitation", "declined"]),
+    }),
+  }),
+]);
+
+export const WhatsAppSignupSent = Schema.Struct({
+  exchange: Schema.String,
+  inbound: Schema.String,
+  outbound: Schema.NullOr(Schema.String),
+});
+
+export const WhatsAppSignupReservation = Schema.Struct({
+  exchange: Schema.String,
+  userId: UserId,
+  portfolio: Schema.String,
+  bsuid: Schema.String,
+  disclosure: Schema.String,
+  disclosureMessage: Schema.String,
+  decisionMessage: Schema.String,
+  decidedAt: Schema.Int,
+  receivedAt: Schema.Int,
+});
+
+export const whatsappSignupSentUrl = "https://directory.invalid/bootstrap/whatsapp/sent";
+
+export const localWhatsAppSignupUrl = "https://user.invalid/bootstrap/whatsapp";
 
 export const channelInspectUrl = "https://directory.invalid/bootstrap/channel";
 

@@ -1,5 +1,5 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Data, Deferred, Effect, Schema } from "effect";
+import { Data, Deferred, Effect, Option, Schema } from "effect";
 
 type Environment = { CONTROL: DurableObjectNamespace; INGRESS: Fetcher };
 
@@ -263,13 +263,25 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return { kind: "other" };
   }
+  private readonly kapsoMessages: Array<unknown> = [];
   private readonly templateSend = Effect.fn({ self: this }, function* (request: Request) {
+    const raw: unknown = yield* Effect.tryPromise(() => request.json());
+
+    const uncorrelated = Schema.decodeUnknownOption(
+      Schema.Struct({
+        recipient: Schema.String,
+        biz_opaque_callback_data: Schema.optionalKey(Schema.Never),
+      })
+    )(raw);
+
+    if (Option.isSome(uncorrelated)) return this.directSend(raw, uncorrelated.value.recipient);
+
     const body = yield* Schema.decodeUnknownEffect(
       Schema.Struct({
         biz_opaque_callback_data: Schema.String,
         template: Schema.optionalKey(Schema.Struct({ name: Schema.String })),
       })
-    )(yield* Effect.tryPromise(() => request.json()));
+    )(raw);
 
     if (body.template !== undefined) this.templates.push(body.template.name);
     this.sends += 1;
@@ -277,10 +289,31 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return new Response(null, { status: 503 });
   });
-  override fetch(request: Request): Promise<Response> {
-    if (request.url === "https://fixture.invalid/templates") {
-      return Promise.resolve(Response.json(this.templates));
+  private recordedSends(url: string): Option.Option<Response> {
+    if (url === "https://fixture.invalid/templates") {
+      return Option.some(Response.json(this.templates));
     }
+
+    return url === "https://fixture.invalid/kapso"
+      ? Option.some(Response.json(this.kapsoMessages))
+      : Option.none();
+  }
+  private directSend(body: unknown, recipient: string): Response {
+    if (recipient.includes("Uncertain")) return new Response(null, { status: 503 });
+
+    if (recipient.includes("Rejected")) {
+      return Response.json({ error: "invalid recipient" }, { status: 403 });
+    }
+
+    const id = "wamid.outbound-" + (this.kapsoMessages.length + 1);
+    this.kapsoMessages.push({ id, body });
+
+    return Response.json({ messaging_product: "whatsapp", messages: [{ id }] });
+  }
+  override fetch(request: Request): Promise<Response> {
+    const recorded = this.recordedSends(request.url);
+
+    if (Option.isSome(recorded)) return Promise.resolve(recorded.value);
 
     if (request.url === "https://fixture.invalid/compaction") {
       return Effect.runPromise(this.configureCompaction(request));

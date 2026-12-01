@@ -1,19 +1,17 @@
 import { drainBootstrapExpiry } from "./expiry";
 import { approveChannelPairing } from "./channel";
-import { WhatsAppBootstrapText, localCallerUrl } from "../contract";
-import { Clock, Effect, Option, Schema } from "effect";
+import { whatsappSignup } from "./whatsapp-signup";
+import { WhatsAppBootstrapMessage, localCallerUrl } from "../contract";
+import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-
+import { UserId } from "../../../src/core/identity/contract";
 import { newId } from "../../secret-material/operations";
-import { chargeBootstrapWindows } from "./admission";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { invalidProvider } from "../../browser-login/operations";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
 const maximumAccountLabelLength = 254;
-
-const pairingLifetimeMs = 600000;
 
 const noAction = (): Response => new Response(null, { status: 204 });
 
@@ -98,48 +96,24 @@ export const invitationStatus = Effect.fn(function* (
   );
 });
 
-const prepareInvitation = Effect.fn(function* (event: typeof WhatsAppBootstrapText.Type) {
+const knownCaller = Effect.fn(function* (event: typeof WhatsAppBootstrapMessage.Type) {
   const sql = yield* SqliteClient;
 
   return yield* Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    yield* drainBootstrapExpiry(now);
+    yield* drainBootstrapExpiry(yield* Clock.currentTimeMillis);
 
     const held =
       yield* sql`SELECT 1 FROM whatsapp_routes w JOIN erasure_barriers b ON b.user_id=w.user_id WHERE w.portfolio=${event.portfolio} AND w.bsuid=${event.bsuid}`;
 
     if (held.length !== 0) return noAction();
 
-    const [duplicate] =
-      yield* sql`SELECT send_rejected FROM whatsapp_invitations WHERE portfolio=${event.portfolio} AND message=${event.message}`;
-
-    if (duplicate !== undefined) return duplicate.send_rejected === 1 ? conflict() : noAction();
-
     const [known] =
       yield* sql`SELECT user_id FROM whatsapp_routes WHERE portfolio=${event.portfolio} AND bsuid=${event.bsuid} AND established=1`;
 
-    if (known !== undefined) return yield* Schema.decodeUnknownEffect(Schema.String)(known.user_id);
-
-    const [existing] =
-      yield* sql`SELECT id FROM whatsapp_invitations WHERE portfolio=${event.portfolio} AND bsuid=${event.bsuid} AND expires_at_ms>${now} LIMIT 1`;
-
-    if (existing !== undefined) return noAction();
-
-    const refusal = yield* chargeBootstrapWindows([
-      { scope: "whatsapp-sends", limit: 1000, duration: 3600000 },
-      {
-        scope: "wa:" + event.portfolio.length + ":" + event.portfolio + event.bsuid,
-        limit: 6,
-        duration: 86400000,
-      },
-    ]);
-
-    if (Option.isSome(refusal)) return refusal.value;
-    const id = newId();
-    yield* sql`INSERT INTO whatsapp_invitations(id,portfolio,bsuid,endpoint,message,phone,expires_at_ms) VALUES(${id},${event.portfolio},${event.bsuid},${event.endpoint},${event.message},${event.phone},${now + pairingLifetimeMs})`;
-
-    return Response.json({ invitation: id });
-  }).pipe(withStoreCapacity("growth"));
+    return known === undefined
+      ? Option.none<UserId>()
+      : Option.some(yield* Schema.decodeUnknownEffect(UserId)(known.user_id));
+  }).pipe(withStoreCapacity("required"));
 });
 
 export const rejectInvitationSend = Effect.fn(function* (request: Request) {
@@ -156,7 +130,10 @@ export const rejectInvitationSend = Effect.fn(function* (request: Request) {
   return changed.length === 1 ? noAction() : conflict();
 });
 
-const confirmReview = Effect.fn(function* (event: typeof WhatsAppBootstrapText.Type, text: string) {
+const confirmReview = Effect.fn(function* (
+  event: typeof WhatsAppBootstrapMessage.Type,
+  text: string
+) {
   const sql = yield* SqliteClient;
   const code = reviewPattern.exec(text)?.[1];
 
@@ -173,33 +150,48 @@ const confirmReview = Effect.fn(function* (event: typeof WhatsAppBootstrapText.T
   return changed.length === 1 ? noAction() : conflict();
 });
 
+const textCommand = Effect.fn(function* (
+  event: typeof WhatsAppBootstrapMessage.Type,
+  text: string,
+  users: Pick<DurableObjectNamespace, "getByName">
+) {
+  const command = text.trim();
+
+  if (/^(Confirmo|Rechazo) asociación /u.test(command)) return Option.some(conflict());
+
+  const approval =
+    /^Aprueba el código de inicio de sesión ([BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4})$/u.exec(
+      command
+    );
+
+  if (approval?.[1] !== undefined) {
+    return Option.some(yield* approveChannelPairing(event, approval[1], users));
+  }
+
+  return /^(?:Vincular|No vincular) (?:Google|Microsoft): /u.test(command)
+    ? Option.some(yield* confirmReview(event, text))
+    : Option.none<Response>();
+});
+
 export const whatsappBootstrap = Effect.fn(function* (
   request: Request,
   users: Pick<DurableObjectNamespace, "getByName">
 ) {
-  const event = yield* Schema.decodeUnknownEffect(WhatsAppBootstrapText)(
+  const event = yield* Schema.decodeUnknownEffect(WhatsAppBootstrapMessage)(
     yield* Effect.tryPromise(() => request.json())
   );
 
-  const text = event.text.trim();
+  if (Predicate.isTagged(event.content, "Text")) {
+    const command = yield* textCommand(event, event.content.text, users);
 
-  if (/^(Confirmo|Rechazo) asociación /u.test(text)) return conflict();
-
-  const approval =
-    /^Aprueba el código de inicio de sesión ([BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4})$/u.exec(
-      text
-    );
-
-  if (approval?.[1] !== undefined) return yield* approveChannelPairing(event, approval[1], users);
-  const confirmation = /^(?:Vincular|No vincular) (?:Google|Microsoft): /u.test(text);
-
-  if (confirmation) {
-    return yield* confirmReview(event, event.text);
+    if (Option.isSome(command)) return command.value;
   }
 
-  const route = yield* prepareInvitation(event);
+  const route = yield* knownCaller(event);
 
   if (isResponse(route)) return route;
+
+  if (Option.isNone(route)) return yield* whatsappSignup(event, users);
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
     portfolio: event.portfolio,
@@ -207,10 +199,10 @@ export const whatsappBootstrap = Effect.fn(function* (
   });
 
   const check = yield* Effect.tryPromise((signal) =>
-    users.getByName(route).fetch(localCallerUrl, { method: "POST", body, signal })
+    users.getByName(route.value).fetch(localCallerUrl, { method: "POST", body, signal })
   );
 
-  return check.ok ? Response.json({ userId: route }) : check;
+  return check.ok ? Response.json({ userId: route.value }) : check;
 });
 
 export const whatsappOwner = Effect.fn(function* (request: Request) {

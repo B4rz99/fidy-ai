@@ -1,0 +1,65 @@
+import { Option } from "effect";
+import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
+import { Currency } from "~/core/_shared/money";
+import { NotificationFormatId } from "~/core/transactions/contract";
+import type { NotificationEmailFormat } from "~/shell/ingestion/internal/email-interpretation/format-definition";
+import {
+  decodeAccountHints,
+  makeInterpretation,
+} from "~/shell/ingestion/internal/email-interpretation/format-support";
+
+const labels = [
+  "detalles de la operación:",
+  "tarjeta terminada en:",
+  "fecha de la operación:",
+  "establecimiento:",
+  "valor:",
+  "hora:",
+];
+
+const detailsPattern =
+  /(?:^| )detalles de la operación: tarjeta terminada en: \*[0-9]{4} fecha de la operación: (.+?) establecimiento: .+? valor: (.+?) hora: (\S+)(?: |$)/u;
+
+const occurrences = (text: string, label: string): number =>
+  ` ${text}`.split(` ${label}`).length - 1;
+
+type Details = Readonly<{ dateText: string; amountText: string; timeText: string }>;
+
+const readDetails = (text: string): Option.Option<Details> => {
+  if (!text.includes("comprobante de la transacción que realizaste")) return Option.none();
+
+  if (labels.some((label) => occurrences(text, label) !== 1)) return Option.none();
+  const match = detailsPattern.exec(text);
+
+  if (match === null) return Option.none();
+  const [, dateText, amountText, timeText] = match;
+
+  if (dateText === undefined || amountText === undefined || timeText === undefined) {
+    throw new Error("BBVA card purchase pattern captures every field");
+  }
+
+  return Option.some({ dateText, amountText, timeText });
+};
+
+export const format: NotificationEmailFormat = {
+  id: NotificationFormatId.make("bbva-card-purchase"),
+  revision: InterpretationRevision.make("bbva-card-purchase-v1"),
+  routingAnchors: ["tarjeta terminada en"],
+  interpret: (document, context) =>
+    Option.all({ details: readDetails(document.text), accountHints: decodeAccountHints({}) }).pipe(
+      Option.flatMap(({ details, accountHints }) =>
+        makeInterpretation({
+          ...details,
+          document,
+          accountHints,
+          amountStyle: "comma-grouped-decimal",
+          dateStyle: "dash",
+          context,
+          currencyDefault: {
+            currency: Currency.make("COP"),
+            basis: "format-cop-default-v1",
+          },
+        })
+      )
+    ),
+};

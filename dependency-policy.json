@@ -22,6 +22,24 @@
   ],
   "deferredUpdates": [
     {
+      "name": "oxlint",
+      "manifest": "package.json",
+      "reason": "1.95.0 reports explicit-function-return-type on contextually typed callbacks and object-literal members that 1.94.0 accepts, adding 131 errors across unchanged server and web code (for example `update: (draft) => {` in apps/web/src/features/pats/issuance.ts). Reproduced on 2026-11-30 with oxlint-tsgolint 7.0.2008. Revisit when oxlint restores the typed-function-expression exemption or the repo decides to annotate those callbacks, then rerun lint:type-aware before updating.",
+      "until": "2026-12-20T00:00:00Z"
+    },
+    {
+      "name": "@oxlint/plugins",
+      "manifest": "package.json",
+      "reason": "Released in lockstep with oxlint; stays on 1.94.0 until the oxlint 1.95 deferral above is resolved.",
+      "until": "2026-12-20T00:00:00Z"
+    },
+    {
+      "name": "@effect/tsgo",
+      "manifest": "package.json",
+      "reason": "0.73.4 reports the effect(missedPipeableOpportunity) diagnostic as an error, failing the project-reference build with 303 findings across unchanged CLI, server, web and script code. Reproduced on 2026-11-30. Decide whether to adopt the pipeable style or set the diagnostic's severity, apply it, then rerun typecheck before updating.",
+      "until": "2026-12-20T00:00:00Z"
+    },
+    {
       "name": "@interfere/landmines",
       "manifest": "package.json",
       "reason": "0.1.1 fails lint on existing Vitest project timeouts. The Cloudflare workerd suites use explicit deadlines for process startup and native integration. Move startup into owned fixtures or adopt a rule that distinguishes project deadlines from per-test overrides, then rerun lint and the Cloudflare suites before updating.",

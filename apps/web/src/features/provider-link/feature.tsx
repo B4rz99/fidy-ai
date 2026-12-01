@@ -66,6 +66,22 @@ const RecoveryCodeDisclosure = ({
   </Alert>
 );
 
+const AlreadyLinked = ({
+  onAcknowledged,
+}: Readonly<{ onAcknowledged: () => void }>): JSX.Element => (
+  <Alert>
+    <AlertTitle>Cuenta vinculada</AlertTitle>
+    <AlertDescription className="flex flex-col gap-3">
+      <output>{feedback.linked}</output>
+      <div>
+        <Button contentLayout="wrap" onClick={onAcknowledged} type="button">
+          Entendido
+        </Button>
+      </div>
+    </AlertDescription>
+  </Alert>
+);
+
 const LinkOffer = ({
   state,
   onStart,
@@ -132,6 +148,10 @@ export const ProviderLinkPrompt = (): JSX.Element => {
     };
 
     return <RecoveryCodeDisclosure disclosed={state} onSaved={saved} />;
+  }
+
+  if (state.status === "linked") {
+    return <AlreadyLinked onAcknowledged={() => setState({ status: "idle" })} />;
   }
 
   if (standing !== "missing" || dismissed) return <></>;

@@ -1,12 +1,11 @@
-import { Clock, Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import { whatsappSignupDisclosure } from "../../../src/shell/consent/operations";
 import { WhatsAppSignupReservation } from "../../directory/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { insertRegisteredUser } from "./new-user";
 import { registerUserLifetime } from "./registration";
-
-const trialLengthMs = 604800000;
 
 const created = (): Response =>
   Response.json({ status: "created" }, { headers: { "cache-control": "no-store" } });
@@ -35,7 +34,16 @@ const createUser = Effect.fn(function* (reservation: Reservation) {
   if (occupied !== undefined) return refused();
   const now = yield* Clock.currentTimeMillis;
   yield* requireWrite(
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${reservation.userId},'CO','es-CO','America/Bogota',${now},${now},${now + trialLengthMs},${reservation.portfolio},${reservation.bsuid},${reservation.endpoint},${reservation.receivedAt},1) RETURNING 1`
+    yield* insertRegisteredUser({
+      id: reservation.userId,
+      now,
+      whatsapp: Option.some({
+        portfolio: reservation.portfolio,
+        bsuid: reservation.bsuid,
+        endpoint: reservation.endpoint,
+        verifiedAt: reservation.receivedAt,
+      }),
+    })
   );
   yield* requireWrite(
     yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${reservation.exchange},${reservation.userId},'processing_grant',${reservation.decidedAt},${reservation.disclosure},${reservation.disclosureMessage},${reservation.decisionMessage},${reservation.receivedAt}) RETURNING 1`

@@ -7,6 +7,7 @@ import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { insertRegisteredUser } from "./new-user";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,
@@ -19,8 +20,6 @@ import {
 import { boundedJsonBody } from "../../http/operations";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
 import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
-
-const trialLengthMs = 604800000;
 
 const missingStatus = 404;
 
@@ -110,7 +109,7 @@ const establishUser = Effect.fn(function* (
 
   if (disclosure.revision !== webSignupDisclosure().revision) return false;
   yield* requireWrite(
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,lifetime_registered) VALUES(${handoff.user_id},'CO','es-CO','America/Bogota',${now},${now},${now + trialLengthMs},1) RETURNING 1`
+    yield* insertRegisteredUser({ id: handoff.user_id, now, whatsapp: Option.none() })
   );
   yield* requireWrite(
     yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`

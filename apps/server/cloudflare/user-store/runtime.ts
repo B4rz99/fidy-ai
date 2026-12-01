@@ -733,19 +733,18 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
   }
 
   private bootstrap(request: Request): Promise<Response> {
-    const unavailable = (): Effect.Effect<Response> =>
-      Effect.succeed(canonicalAdmissionUnavailable());
+    const contained = <E, R>(
+      effect: Effect.Effect<Response, E, R>
+    ): Effect.Effect<Response, never, R> =>
+      effect.pipe(
+        Effect.tapCause(Effect.logDebug),
+        Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
+      );
 
     return this.runtime.runPromise(
       request.url === localWhatsAppSignupUrl
-        ? createWhatsAppUser(request, this.env.MAINTENANCE, this.owns).pipe(
-            Effect.tapCause(Effect.logDebug),
-            Effect.catchCause(unavailable)
-          )
-        : completeLocalBootstrap(request, this.env, this.owns).pipe(
-            Effect.tapCause(Effect.logDebug),
-            Effect.catchCause(unavailable)
-          )
+        ? contained(createWhatsAppUser(request, this.env.MAINTENANCE, this.owns))
+        : contained(completeLocalBootstrap(request, this.env, this.owns))
     );
   }
 

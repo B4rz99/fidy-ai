@@ -23,6 +23,10 @@ const limits = {
     user: { count: 64, units: 64 },
     shared: { count: 100_000, units: 100_000 },
   },
+  gmailConfirmation: {
+    user: { count: 5, units: 5 },
+    shared: { count: 100_000, units: 100_000 },
+  },
 } as const;
 
 export const chargeProvider = Effect.fn(function* (

@@ -25,6 +25,7 @@ import {
 } from "../email-envelope";
 import { settleObservedOriginal, trackOriginalPut } from "../original-writers";
 import { emailStageRetryMs, isResponse, nothing, parseReadableEmail, refused } from "./hops";
+import { Sha256Digest } from "../../../../src/core/consent/contract";
 import { confirmGmailForwarding, explainUnsupportedSender } from "./notices";
 import { Receipt } from "./reading";
 import { activateEmail, findForwardingAddress } from "./receipts";
@@ -262,9 +263,11 @@ export const admitEmail = Effect.fn(
     if (Option.isNone(material)) return refused();
     const { bytes, admission } = material.value;
 
-    const digest = Hex.encode(
-      new Uint8Array(
-        yield* Effect.tryPromise(() => crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)))
+    const digest = Sha256Digest.make(
+      Hex.encode(
+        new Uint8Array(
+          yield* Effect.tryPromise(() => crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)))
+        )
       )
     );
 

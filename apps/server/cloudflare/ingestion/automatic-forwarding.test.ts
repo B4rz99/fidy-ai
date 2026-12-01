@@ -302,6 +302,25 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "never asks Google more than five times a day even when distinct Gmail verifications arrive at once",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+        const signByGoogle = yield* googleSigner(runtime);
+
+        const verifications = yield* Effect.forEach([1, 2, 3, 4, 5, 6, 7, 8], (attempt) =>
+          signByGoogle(gmailVerification(recipient).replace("123456789", "12345678" + attempt))
+        );
+
+        const statuses = yield* Effect.forEach(verifications, send, { concurrency: 8 });
+        expect(statuses.filter((status) => status === 204)).toHaveLength(5);
+
+        const requests = yield* outboundAfter(runtime, 10);
+        expect(requests.filter(({ kind }) => kind === "gmail-confirmation")).toHaveLength(5);
+      })
+  );
+  test.effect(
     "records a signed multipart bank email from its HTML part, ignoring inline images and attachments",
     () =>
       Effect.gen(function* () {

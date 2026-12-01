@@ -1,6 +1,6 @@
-import { Brand, Effect, Option, Result, Schema } from "effect";
+import { Brand, Clock, Effect, Option, Result } from "effect";
 import { TranscriptText } from "../../../../src/core/agent/contract";
-import { Sha256Digest } from "../../../../src/core/consent/contract";
+import type { Sha256Digest } from "../../../../src/core/consent/contract";
 import type { UserId } from "../../../../src/core/identity/contract";
 import { readModelSafeText, toModelSafeText } from "../../../../src/core/ingestion/contract";
 import { Notice } from "../../../../src/core/notices/contract";
@@ -10,6 +10,8 @@ import {
   formatWhatsAppMoney,
 } from "../../../../src/shell/channels/whatsapp/operations";
 import { GmailForwardingHttp } from "../../../../src/shell/outbound-http/operations";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import { chargeLocalProvider } from "../../../resource-admission/operations";
 import { withStoreCapacity } from "../../../runtime/sqlite/operations";
 import { admitNotice, stageNotice } from "../../../whatsapp/operations";
 import { EmailOutcome } from "./reading";
@@ -75,16 +77,20 @@ export const stageManualForwardOutcome = (
     input.storage
   );
 
-export const explainUnsupportedSender = Effect.fn(function* (
-  input: Readonly<{ user: UserId; digest: string; storage: DurableObjectStorage }>
-) {
-  const digest = yield* Schema.decodeEffect(Sha256Digest)(input.digest);
-
+export const explainUnsupportedSender = Effect.fn(function* ({
+  user,
+  digest,
+  storage,
+}: Readonly<{
+  user: UserId;
+  digest: Sha256Digest;
+  storage: DurableObjectStorage;
+}>) {
   yield* withStoreCapacity("growth")(
     stageNotice(
-      input.user,
+      user,
       Notice.cases.UnsupportedSender.make({ digest, text: unsupportedSender }),
-      input.storage
+      storage
     )
   );
 });
@@ -94,14 +100,27 @@ export const confirmGmailForwarding = Effect.fn(function* ({
   digest,
   confirmation,
   storage,
-}: Readonly<{ user: UserId; digest: string; confirmation: URL; storage: DurableObjectStorage }>) {
+}: Readonly<{
+  user: UserId;
+  digest: Sha256Digest;
+  confirmation: URL;
+  storage: DurableObjectStorage;
+}>) {
   const notice = Notice.cases.GmailForwardingVerified.make({
-    digest: yield* Schema.decodeEffect(Sha256Digest)(digest),
+    digest,
   });
 
   const admitted = yield* admitNotice(user, notice);
 
   if (admitted !== "staged") return admitted === "repeated" ? "accepted" : "refused";
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const reserved = yield* sql
+    .withTransaction(chargeLocalProvider({ phase: "gmailConfirmation", units: 1 }, "user", now))
+    .pipe(withStoreCapacity("growth"));
+
+  if (!reserved) return "refused";
   const gmail = yield* GmailForwardingHttp;
   const confirmed = yield* Effect.result(gmail.confirm(confirmation));
 

@@ -6,8 +6,7 @@ import {
   formatWhatsAppMoney,
 } from "../../../src/shell/channels/whatsapp/operations";
 import type { RecordedEmailOutcome } from "./forwarded-email-processing";
-
-const gmailGuide = "https://docs.fidyapp.com/correo/gmail";
+import { gmailForwardingGuide } from "./notice-claims";
 
 const reviewReply = TranscriptText.make(
   "Recibí tu correo, pero no pude leerlo con seguridad, así que lo dejé pendiente de revisión. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."
@@ -57,6 +56,6 @@ export const manualForwardReply = (outcome: RecordedEmailOutcome): TranscriptTex
 
   return TranscriptText.make(
     `Registré ${formatWhatsAppMoney(extraction.money)}${counterparty}${category}. ` +
-      `Para que los próximos correos de tu banco se registren solos, configura el reenvío automático en Gmail desde un computador con esta guía: ${gmailGuide}`
+      `Para que los próximos correos de tu banco se registren solos, configura el reenvío automático en Gmail desde un computador con esta guía: ${gmailForwardingGuide}`
   );
 };

@@ -5,6 +5,7 @@ import {
   type GmailForwardingHttpService,
   OutboundHttpFailure,
 } from "~/shell/outbound-http/contract";
+import { gmailConfirmationHosts } from "~/core/ingestion/contract";
 import { providerTransport } from "./transport";
 
 const dnsQueryUrl = "https://cloudflare-dns.com/dns-query";
@@ -59,19 +60,21 @@ const unavailableDestination = (): OutboundHttpFailure =>
     responseHeaders: {},
   });
 
-const confirmationHosts = new Set(["mail-settings.google.com", "mail.google.com"]);
-
 const unescapeCharacters = (value: string): string =>
   value.replaceAll(escaped, (_, escape: string) =>
     /^[0-9]{3}$/u.test(escape) ? String.fromCharCode(Number(escape)) : escape
   );
 
 const txtValue = (data: string): Option.Option<string> => {
-  const strings = [...data.matchAll(characterString)].map((match) => match[1]);
+  const matches = [...data.matchAll(characterString)];
 
-  return strings.length === 0 || strings.some((part) => part === undefined)
+  const strings = matches.flatMap((match) =>
+    match[1] === undefined ? [] : [unescapeCharacters(match[1])]
+  );
+
+  return strings.length === 0 || strings.length !== matches.length
     ? Option.none()
-    : Option.some(strings.map((part) => unescapeCharacters(String(part))).join(""));
+    : Option.some(strings.join(""));
 };
 
 export const dnsTxtHttp = (client: HttpClient.HttpClient): DkimKeyLookupService => {
@@ -124,7 +127,7 @@ export const gmailForwardingHttp = (client: HttpClient.HttpClient): GmailForward
   return {
     confirm: (confirmation) =>
       confirmation.protocol !== "https:" ||
-      !confirmationHosts.has(confirmation.hostname) ||
+      !gmailConfirmationHosts.has(confirmation.hostname) ||
       confirmation.port.length > 0 ||
       confirmation.username.length > 0 ||
       confirmation.password.length > 0

@@ -91,7 +91,7 @@ export const offerNextDay = Effect.fn(function* (
     subject: ConsentSubject.Owner({ column: "u.id" }),
     requirement: "active",
     statement: {
-      sql: "SELECT o.user_id,(EXISTS(SELECT 1 FROM gmail_forwarding_confirmations g WHERE g.user_id=o.user_id) OR EXISTS(SELECT 1 FROM forwarded_email_receipts r WHERE r.user_id=o.user_id AND r.admission='automatic')) AS automatic FROM onboarding_activations o JOIN users u ON u.id=o.user_id WHERE o.next_offer IS NULL AND o.next_offer_ms<=? AND NOT EXISTS(SELECT 1 FROM erasure_requests) ",
+      sql: "SELECT o.user_id,EXISTS(SELECT 1 FROM forwarded_email_receipts r WHERE r.user_id=o.user_id AND r.admission='automatic') AS automatic FROM onboarding_activations o JOIN users u ON u.id=o.user_id WHERE o.next_offer IS NULL AND o.next_offer_ms<=? AND NOT EXISTS(SELECT 1 FROM erasure_requests) ",
       params: [now],
     },
   });

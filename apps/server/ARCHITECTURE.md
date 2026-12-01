@@ -128,8 +128,8 @@ forwarding; only a Manual forward gets a WhatsApp reply with its capture or Need
 Manual forward from an unsupported sender is refused unretained; its explanation is claimed once
 per email digest, at most three times a day, and the digest expires after a day. A day after
 Activation, inside the delivery window and while no other disclosure is unanswered, the User
-enqueues the existing proactivity disclosure for the weekly summary when Automatic forwarding is
-active, otherwise for the daily reminder; each keeps its own Consent decision.
+enqueues the existing proactivity disclosure for the weekly summary once an Automatic forwarding
+receipt exists, otherwise for the daily reminder; each keeps its own Consent decision.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

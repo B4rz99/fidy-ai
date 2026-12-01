@@ -262,6 +262,18 @@ const confirmGmailForwarding = (
     )
   );
 
+const receiveAutomaticForward = (
+  store: DurableObjectStorageHandle,
+  at: number
+): Effect.Effect<unknown> =>
+  native(() =>
+    store.exec(
+      "INSERT INTO forwarded_email_receipts(id,user_id,received_at_ms,expires_at_ms,admission) SELECT 'automatic-forward',id,?,?,'automatic' FROM users",
+      at,
+      at + 90 * dayMs
+    )
+  );
+
 const nextDaytime = (start: number): number =>
   DateTime.toEpochMillis(
     DateTime.makeUnsafe(
@@ -320,7 +332,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "offers the weekly summary the next day instead when Automatic forwarding is active",
+    "offers the daily reminder when Gmail forwarding was confirmed but no Automatic forward has arrived",
     () =>
       Effect.gen(function* () {
         const { turn, start, alarmAt, templates, store } = yield* activatedUser({
@@ -329,6 +341,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
         yield* confirmGmailForwarding(store, start);
+        yield* alarmAt(nextDaytime(start));
+        yield* alarmAt(nextDaytime(start) + 1000);
+
+        expect(yield* templates()).toEqual(["fidy_reminder"]);
+      })
+  );
+  test.effect(
+    "offers the weekly summary the next day instead when Automatic forwarding is active",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser({
+          WEEKLY_SUMMARY_ENABLED: "enabled",
+        });
+
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        yield* receiveAutomaticForward(store, start);
         yield* alarmAt(nextDaytime(start));
         yield* alarmAt(nextDaytime(start) + 1000);
 

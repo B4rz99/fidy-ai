@@ -95,13 +95,13 @@ export const resolveCurrency = (input: {
   });
 };
 
-const numberRuns = /[0-9][0-9 .-]*[0-9]/gu;
+const numberRuns = /[0-9](?:[^\p{L}\p{N}]{0,2}[0-9])*/gu;
 
 const isCompleteFinancialNumber = (run: string): boolean => {
   const candidate = run.trim();
 
   return (
-    !/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}$/u.test(candidate) &&
+    !/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}(?::[0-9]{2}){0,2}$/u.test(candidate) &&
     Array.from(candidate.matchAll(/[0-9]/gu)).length >= minimumCompleteFinancialDigits
   );
 };

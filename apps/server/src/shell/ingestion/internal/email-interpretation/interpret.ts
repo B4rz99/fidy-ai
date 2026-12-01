@@ -9,6 +9,7 @@ import {
   type EmailText,
   normalizeDocumentText,
   parseEmailDocument,
+  readableDocumentText,
 } from "./document";
 import type { NotificationEmailFormat } from "./format-definition";
 import { removeCompleteFinancialNumbers } from "./format-support";
@@ -116,7 +117,9 @@ const redactedDescription = (
   input: InterpretationInput,
   document: EmailDocument
 ): RedactedEmailText =>
-  removeCompleteFinancialNumbers(`${input.content.subject}\n${document.text.readable}`);
+  removeCompleteFinancialNumbers(
+    `${readableDocumentText(input.content.subject)}\n${document.text.readable}`
+  );
 
 const finalizeInterpretation = (
   format: NotificationEmailFormat,

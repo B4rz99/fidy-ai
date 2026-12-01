@@ -52,7 +52,7 @@ export type EmailRow = Readonly<{ label: EmailText; value: EmailText }>;
 
 export type EmailDocument = Readonly<{ text: EmailText; rows: ReadonlyArray<EmailRow> }>;
 
-const readableDocumentText = (text: string): string =>
+export const readableDocumentText = (text: string): string =>
   text
     .normalize("NFKC")
     .replaceAll(/\p{White_Space}+/gu, " ")

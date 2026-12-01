@@ -264,6 +264,53 @@ it.effect(
     })
 );
 
+it.effect(
+  "removes complete numbers split by non-breaking hyphens, dashes, slashes, underscores or NBSP before any model sees them",
+  () =>
+    Effect.gen(function* () {
+      const make = (subject: string, html: string): ReturnType<typeof interpretNotificationEmail> =>
+        interpretNotificationEmail({
+          content: {
+            receivedEmailId: ReceivedEmailId.make("received-separated"),
+            from: "untrusted@example.test",
+            to: ["private@ingest.fidyapp.com"],
+            subject,
+            html,
+            inlineImages: [],
+            createdAt: "2026-01-18T12:00:00Z",
+          },
+          context,
+        });
+
+      const subject = "Cargo 5500 0000 0000 0004";
+
+      const separated =
+        "Tarjeta 4111‑1111‑1111‑1111, cuenta 4000–0000–0000–0002, " +
+        "destino 4242—4242—4242—4242, ref 3782/822463/10005, id 6011_0000_0000_0004";
+
+      const unknown = yield* make(subject, `<p>${separated}</p>`);
+      assert(Predicate.isTagged(unknown, "Unrecognized"));
+      expect(unknown.modelInput.text).toBe(
+        "Cargo [número retirado]\nTarjeta [número retirado], cuenta [número retirado], " +
+          "destino [número retirado], ref [número retirado], id [número retirado]"
+      );
+
+      const rappicard = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("rappicard-purchase")).text()
+      ).pipe(Effect.orDie);
+
+      const known = yield* make(
+        subject,
+        rappicard.replace("</table>", `</table><p>${separated}</p>`)
+      );
+
+      assert(Predicate.isTagged(known, "Interpreted"));
+      expect(known.description).toContain("Cargo [número retirado]\n");
+      expect(known.description).toContain("2026-01-17 14:30:20");
+      expect(known.description).not.toMatch(/4111|4000|4242|3782|6011|5500/u);
+    })
+);
+
 const textOnly = (text: string): ReturnType<typeof interpretNotificationEmail> =>
   interpretNotificationEmail({
     content: {

@@ -1,8 +1,5 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
-import {
-  type WhatsAppGrant,
-  whatsappGrantStatement,
-} from "~/shell/consent/internal/whatsapp-grant";
+import { whatsappGrantStatement } from "~/shell/consent/internal/whatsapp-grant";
 import {
   whatsappConnectDisclosureFacts,
   whatsappDisclosureFacts,
@@ -47,6 +44,7 @@ import {
   type RevokeAllPATConsentsInput,
   type RevokeAllPairingConsentsInput,
   type RevokeOnePATConsentInput,
+  type WhatsAppGrant,
 } from "./contract";
 
 export const proactivityDisclosureFor = (kind: ProactivityOptInKind): DisclosureSnapshot =>

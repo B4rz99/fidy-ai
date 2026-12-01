@@ -105,7 +105,7 @@ export default {
       name: "onboarding-imports-unpublished-native-authority",
       severity: "error",
       comment:
-        "The onboarding owner reads other owners only through their published contract, operations and runtime (ADR 0064, #611).",
+        "The onboarding owner imports only the published contract and operations of the owners it composes; its own runtime composes the Insights runtime (ADR 0064).",
       from: {
         path: "^cloudflare/onboarding/",
         pathNot: "\\.test\\.ts$",
@@ -114,9 +114,22 @@ export default {
         path: "^cloudflare/",
         pathNot: [
           "^cloudflare/onboarding/",
-          "^cloudflare/[^/]+/(contract|operations|runtime)\\.ts$",
+          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
           "^cloudflare/runtime/sqlite/(contract|operations)\\.ts$",
+          "^cloudflare/insights/runtime\\.ts$",
         ],
+      },
+    },
+    {
+      name: "onboarding-runtime-outside-composition",
+      severity: "error",
+      comment: "Only the onboarding runtime composes another owner's runtime (ADR 0031, ADR 0064).",
+      from: {
+        path: "^cloudflare/onboarding/",
+        pathNot: "^cloudflare/onboarding/runtime\\.ts$|\\.test\\.ts$",
+      },
+      to: {
+        path: "^cloudflare/(?!onboarding/)[^/]+/runtime\\.ts$",
       },
     },
     {

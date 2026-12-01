@@ -71,16 +71,25 @@ const emailRecipient = Effect.fn(function* (runtime: Miniflare, subject: typeof 
   const recipient = address.data.address.address;
   const mime = manualForward({ to: recipient, ...unknownFormat });
 
-  const send = (material = mime): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
-    native(() =>
-      worker.fetch("https://fixture.invalid/production", {
-        method: "POST",
-        headers: { "fidy-fixture-to": recipient },
-        body: material,
-      })
-    );
+  const deliver =
+    (intake: "production" | "closed") =>
+    (material = mime): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
+      native(() =>
+        worker.fetch("https://fixture.invalid/" + intake, {
+          method: "POST",
+          headers: { "fidy-fixture-to": recipient },
+          body: material,
+        })
+      );
 
-  return { runtime, owner, send, mime, recipient };
+  return {
+    runtime,
+    owner,
+    send: deliver("production"),
+    closed: deliver("closed"),
+    mime,
+    recipient,
+  };
 });
 
 const davibankPurchase = {
@@ -218,34 +227,39 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* owner.exec("SELECT nonce FROM original_writers")).toEqual([]);
       })
   );
-  test.effect("refuses unsupported and unproven senders without retaining any material", () =>
-    Effect.gen(function* () {
-      const { runtime, owner, send, recipient } = yield* emailJourney();
+  test.effect(
+    "refuses unsupported and unproven senders, and everything while intake is disabled, without retaining any material",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, send, closed, recipient } = yield* emailJourney();
 
-      const direct =
-        "From: DAVIbank <DAVIbankInforma@davibank.com>\r\nTo: " +
-        recipient +
-        "\r\nSubject: Compra\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
-        davibankPurchase.html;
+        const direct =
+          "From: DAVIbank <DAVIbankInforma@davibank.com>\r\nTo: " +
+          recipient +
+          "\r\nSubject: Compra\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+          davibankPurchase.html;
 
-      const unsupported = manualForward({
-        ...unknownFormat,
-        to: recipient,
-        quotedSender: "alertas@banco-ficticio.example",
-      });
+        const unsupported = manualForward({
+          ...unknownFormat,
+          to: recipient,
+          quotedSender: "alertas@banco-ficticio.example",
+        });
 
-      expect((yield* send(unsupported)).status).toBe(422);
-      expect((yield* send(direct)).status).toBe(422);
+        expect((yield* send(unsupported)).status).toBe(422);
+        expect((yield* send(direct)).status).toBe(422);
+        expect((yield* closed(manualForward({ to: recipient, ...davibankPurchase }))).status).toBe(
+          422
+        );
 
-      const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
-      expect((yield* native(() => bucket.list())).objects).toEqual([]);
-      expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
-      expect(
-        yield* native(() =>
-          owner.directory.exec("SELECT slot FROM email_capacity_slots WHERE receipt IS NOT NULL")
-        )
-      ).toEqual([]);
-    })
+        const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
+        expect((yield* native(() => bucket.list())).objects).toEqual([]);
+        expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
+        expect(
+          yield* native(() =>
+            owner.directory.exec("SELECT slot FROM email_capacity_slots WHERE receipt IS NOT NULL")
+          )
+        ).toEqual([]);
+      })
   );
   test.effect(
     "a Manual forward of a supported sender stages exactly once, holds its unknown format for review, enforces its original 90-day deadline and refuses delayed work",

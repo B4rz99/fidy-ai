@@ -550,6 +550,7 @@ const privateEmailWorker = Effect.fnUntraced(function* (withBilling: boolean) {
             compatibilityFlags: ["nodejs_compat"],
             env: {
               ...nativeOwnerBindings,
+              EMAIL_INTAKE: { type: "text" as const, value: "enabled" },
               QUEUE_DIAGNOSTICS: { type: "r2" as const, name: "ingestion-dead-letters" },
             },
             triggers: [

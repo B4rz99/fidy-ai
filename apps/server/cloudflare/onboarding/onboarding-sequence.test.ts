@@ -343,8 +343,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const sent = (yield* texts()).slice(before.length);
         const addresses = sent.filter((body) => forwardingAddress.test(body));
+        const [address] = addresses;
         expect(addresses).toHaveLength(1);
-        expect(sent.indexOf(addresses[0] ?? "")).toBeLessThan(sent.indexOf(accepted));
+
+        if (address === undefined) return yield* Effect.die("Missing Forwarding address");
+        expect(sent.indexOf(address)).toBeLessThan(sent.indexOf(accepted));
       })
   );
   test.effect(

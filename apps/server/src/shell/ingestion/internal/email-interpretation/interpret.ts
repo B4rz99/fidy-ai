@@ -4,7 +4,12 @@ import type { RedactedEmailText } from "~/core/ingestion/contract";
 import type { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
 import { TransactionExtraction } from "~/core/transactions/contract";
 import { generatedFormats } from "./catalog.generated";
-import { type EmailDocument, normalizeDocumentText, parseEmailDocument } from "./document";
+import {
+  type EmailDocument,
+  type EmailText,
+  normalizeDocumentText,
+  parseEmailDocument,
+} from "./document";
 import type { NotificationEmailFormat } from "./format-definition";
 import { removeCompleteFinancialNumbers } from "./format-support";
 import {
@@ -111,7 +116,7 @@ const redactedDescription = (
   input: InterpretationInput,
   document: EmailDocument
 ): RedactedEmailText =>
-  removeCompleteFinancialNumbers(`${input.content.subject}\n${document.readableText}`);
+  removeCompleteFinancialNumbers(`${input.content.subject}\n${document.text.readable}`);
 
 const finalizeInterpretation = (
   format: NotificationEmailFormat,
@@ -150,11 +155,17 @@ const finalizeInterpretation = (
   });
 };
 
+const redactedText = (text: EmailText): EmailText => ({
+  normalized: removeCompleteFinancialNumbers(text.normalized),
+  readable: removeCompleteFinancialNumbers(text.readable),
+});
+
 const withoutCompleteFinancialNumbers = (document: EmailDocument): EmailDocument => ({
-  text: removeCompleteFinancialNumbers(document.text),
-  readableText: removeCompleteFinancialNumbers(document.readableText),
-  rows: document.rows.map((row) => row.map(removeCompleteFinancialNumbers)),
-  readableRows: document.readableRows.map((row) => row.map(removeCompleteFinancialNumbers)),
+  text: redactedText(document.text),
+  rows: document.rows.map((row) => ({
+    label: redactedText(row.label),
+    value: redactedText(row.value),
+  })),
 });
 
 const unrecognized = (
@@ -172,7 +183,7 @@ const interpretDocument = (
   input: InterpretationInput,
   document: EmailDocument
 ): NotificationEmailInterpretation => {
-  const candidates = candidatesFor(document.text);
+  const candidates = candidatesFor(document.text.normalized);
 
   if (!candidates.some((format) => format.recognize(document))) {
     return unrecognized(input, document);
@@ -205,7 +216,7 @@ const interpret = (input: InterpretationInput): NotificationEmailInterpretation 
 
   const document = Option.map(parseEmailDocument(html.value), withoutCompleteFinancialNumbers);
 
-  return Option.isNone(document) || document.value.text === ""
+  return Option.isNone(document) || document.value.text.normalized === ""
     ? needsReview("unsupported-content")
     : interpretDocument(input, document.value);
 };

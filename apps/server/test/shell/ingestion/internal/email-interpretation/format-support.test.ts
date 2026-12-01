@@ -5,6 +5,8 @@ import { Currency } from "~/core/_shared/money";
 import { AccountHints } from "~/core/transactions/contract";
 import {
   type EmailDocument,
+  type EmailRow,
+  type EmailText,
   parseEmailDocument,
 } from "~/shell/ingestion/internal/email-interpretation/document";
 import {
@@ -33,11 +35,19 @@ const defaultRule = {
   basis: "format-cop-default-v1",
 } as const;
 
-const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({
-  rows,
-  readableRows: rows,
-  text,
-  readableText: text,
+const emailText = (value: string): EmailText => ({ normalized: value, readable: value });
+
+const fixtureRow = (cells: ReadonlyArray<string>): EmailRow => {
+  const [label, value] = cells;
+
+  if (label === undefined || value === undefined) throw new Error("Fixture rows have two cells");
+
+  return { label: emailText(label), value: emailText(value) };
+};
+
+const document = (rows: ReadonlyArray<ReadonlyArray<string>>, text = ""): EmailDocument => ({
+  rows: rows.map(fixtureRow),
+  text: emailText(text),
 });
 
 it("exercises strict shared field, Currency, amount, date, and privacy rejection seams", () => {
@@ -45,8 +55,13 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
   expect(
     findCounterparty(
       {
-        ...document([["comercio", "tienda ficticia"]]),
-        readableRows: [["Comercio", "Tienda Ficticia"]],
+        ...document([]),
+        rows: [
+          {
+            label: { normalized: "comercio", readable: "Comercio" },
+            value: { normalized: "tienda ficticia", readable: "Tienda Ficticia" },
+          },
+        ],
       },
       ["comercio"]
     )
@@ -166,7 +181,7 @@ it("projects only visible direct table cells across inert HTML node shapes", () 
       parseEmailDocument(
         '<head><title>T</title><style>p{color:red}</style></head><link rel="stylesheet"><p>visible</p>'
       ),
-      (document) => document.text
+      (document) => document.text.normalized
     )
   ).toEqual(Option.some("visible"));
   expect(
@@ -174,7 +189,7 @@ it("projects only visible direct table cells across inert HTML node shapes", () 
       parseEmailDocument(
         '<table><tr><td><span hidden>x</span>A<i style="display:none">y</i></td><td>B</td></tr></table>'
       ),
-      (document) => document.rows
+      (document) => document.rows.map(({ label, value }) => [label.normalized, value.normalized])
     )
   ).toEqual(Option.some([["a", "b"]]));
 });

@@ -46,12 +46,11 @@ const isHidden = (element: Element): boolean =>
         (name === "style" && hiddenStyle.test(value))
     );
 
-export type EmailDocument = Readonly<{
-  text: string;
-  readableText: string;
-  rows: ReadonlyArray<ReadonlyArray<string>>;
-  readableRows: ReadonlyArray<ReadonlyArray<string>>;
-}>;
+export type EmailText = Readonly<{ normalized: string; readable: string }>;
+
+export type EmailRow = Readonly<{ label: EmailText; value: EmailText }>;
+
+export type EmailDocument = Readonly<{ text: EmailText; rows: ReadonlyArray<EmailRow> }>;
 
 const readableDocumentText = (text: string): string =>
   text
@@ -61,6 +60,12 @@ const readableDocumentText = (text: string): string =>
 
 export const normalizeDocumentText = (text: string): string =>
   readableDocumentText(text).toLowerCase();
+
+const emailText = (text: string): EmailText => {
+  const readable = readableDocumentText(text);
+
+  return { normalized: readable.toLowerCase(), readable };
+};
 
 const requiredNode = (node: Option.Option<Node>): Node => {
   if (Option.isNone(node)) throw new Error("Expected an email document node");
@@ -135,15 +140,20 @@ const directCells = (
   row: Element,
   depth: number,
   traversal: TraversalState
-): ReadonlyArray<string> => {
+): Option.Option<EmailRow> => {
   const cells = defaultTreeAdapter
     .getChildNodes(row)
     .filter((node) => defaultTreeAdapter.isElementNode(node))
     .filter((child) => child.tagName === "td" || child.tagName === "th");
 
-  return cells.length === 2
-    ? cells.map((cell) => readableDocumentText(boundedNodeText(cell, depth + 1, traversal)))
-    : [];
+  const [label, value] = cells;
+
+  return cells.length !== 2 || label === undefined || value === undefined
+    ? Option.none()
+    : Option.some({
+        label: emailText(boundedNodeText(label, depth + 1, traversal)),
+        value: emailText(boundedNodeText(value, depth + 1, traversal)),
+      });
 };
 
 export const parseEmailDocument = (html: string): Option.Option<EmailDocument> => {
@@ -156,7 +166,7 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
   };
 
   const text: Array<string> = [];
-  const readableRows: Array<ReadonlyArray<string>> = [];
+  const rows: Array<EmailRow> = [];
 
   const visitElement = (element: Element, depth: number): void => {
     if (isHidden(element) || ignoredElements.has(element.tagName)) {
@@ -164,11 +174,7 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     }
 
     if (element.tagName === "tr") {
-      const cells = directCells(element, depth, traversal);
-
-      if (cells.length > 0) {
-        readableRows.push(cells);
-      }
+      rows.push(...Option.toArray(directCells(element, depth, traversal)));
     }
 
     for (const child of defaultTreeAdapter.getChildNodes(element)) {
@@ -200,14 +206,8 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     visit(child, 1);
   }
 
-  const readableText = readableDocumentText(text.join(" "));
-  const normalized = readableText.toLowerCase();
+  const documentText = emailText(text.join(" "));
+  const unsafe = traversal.overflow || documentText.normalized.length > maximumNormalizedText;
 
-  const unsafe = traversal.overflow || normalized.length > maximumNormalizedText;
-
-  const rows = readableRows.map((row) => row.map((cell) => cell.toLowerCase()));
-
-  return unsafe
-    ? Option.none()
-    : Option.some({ text: normalized, readableText, rows, readableRows });
+  return unsafe ? Option.none() : Option.some({ text: documentText, rows });
 };

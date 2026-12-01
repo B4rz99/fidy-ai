@@ -32,7 +32,7 @@ type Details = Readonly<{
 }>;
 
 const readDetails = (document: EmailDocument): Option.Option<Details> => {
-  const { text, readableText } = document;
+  const { normalized: text, readable: readableText } = document.text;
 
   if (!text.includes("comprobante de la transacción que realizaste")) return Option.none();
 
@@ -63,7 +63,7 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("bbva-card-purchase"),
   revision: InterpretationRevision.make("bbva-card-purchase-v2"),
   routingAnchors: ["tarjeta terminada en"],
-  recognize: (document) => document.text.includes("tarjeta terminada en:"),
+  recognize: (document) => document.text.normalized.includes("tarjeta terminada en:"),
   interpret: (document, context) =>
     Option.all({ details: readDetails(document), accountHints: decodeAccountHints({}) }).pipe(
       Option.flatMap(({ details, accountHints }) =>

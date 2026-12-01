@@ -14,9 +14,9 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("davibank-card"),
   revision: InterpretationRevision.make("davibank-card-v2"),
   routingAnchors: ["davibank"],
-  recognize: (document) => document.text.includes("con tu tarjeta visa oro"),
+  recognize: (document) => document.text.normalized.includes("con tu tarjeta visa oro"),
   interpret: (document, context) => {
-    if (!document.text.includes("con tu tarjeta visa oro")) return Option.none();
+    if (!document.text.normalized.includes("con tu tarjeta visa oro")) return Option.none();
     const accountHints = decodeAccountHints({ instrumentLabel: "visa oro" });
     const amountText = findField(document, ["monto"]);
     const dateText = findField(document, ["fecha"]);

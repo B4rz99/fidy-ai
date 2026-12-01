@@ -1,4 +1,4 @@
-import { DateTime, Function, Option, Schema } from "effect";
+import { Array as Arr, DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
 import { RedactedEmailText } from "~/core/ingestion/contract";
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
@@ -7,50 +7,36 @@ import {
   Counterparty,
   type NotificationCurrencyBasis,
 } from "~/core/transactions/contract";
-import type { EmailDocument } from "./document";
+import type { EmailDocument, EmailText } from "./document";
 import type { FormatInterpretation } from "./format-definition";
 
-const rowCell = (row: ReadonlyArray<string>, index: number): string => {
-  const cell = row[index];
+const labelledValues = (
+  document: EmailDocument,
+  labels: ReadonlyArray<string>
+): ReadonlyArray<EmailText> =>
+  document.rows.filter((row) => labels.includes(row.label.normalized)).map((row) => row.value);
 
-  if (cell === undefined) throw new Error(`Missing email table cell ${index}`);
-
-  return cell;
-};
+const onlyValue = (values: ReadonlyArray<EmailText>): Option.Option<EmailText> =>
+  Option.filter(Arr.head(values), () => values.length === 1);
 
 export const findField: {
   (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<string>;
   (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<string>;
-} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) => {
-  const values = document.rows
-    .filter((row) => row.length === 2 && labels.includes(rowCell(row, 0)))
-    .map((row) => rowCell(row, 1));
-
-  return values.length === 1 && values[0] !== "" ? Option.some(rowCell(values, 0)) : Option.none();
-});
-
-const readableRow = (document: EmailDocument, index: number): ReadonlyArray<string> => {
-  const row = document.readableRows[index];
-
-  if (row === undefined) throw new Error(`Missing readable email row ${index}`);
-
-  return row;
-};
+} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) =>
+  Option.filter(
+    Option.map(onlyValue(labelledValues(document, labels)), (value) => value.normalized),
+    (value) => value !== ""
+  )
+);
 
 export const findCounterparty: {
   (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<Counterparty>;
   (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<Counterparty>;
-} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) => {
-  const values = document.rows.flatMap((row, index) =>
-    row.length === 2 && labels.includes(rowCell(row, 0))
-      ? [rowCell(readableRow(document, index), 1)]
-      : []
-  );
-
-  return values.length === 1
-    ? Schema.decodeOption(Counterparty)(rowCell(values, 0))
-    : Option.none();
-});
+} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) =>
+  Option.flatMap(onlyValue(labelledValues(document, labels)), (value) =>
+    Schema.decodeOption(Counterparty)(value.readable)
+  )
+);
 
 type CurrencyEvidence = Readonly<{
   currency: Currency;
@@ -72,9 +58,9 @@ export const resolveCurrency = (input: {
   amountText: string;
   defaultRule: FormatCurrencyDefault;
 }): Option.Option<CurrencyEvidence> => {
-  const currencyFields = input.document.rows
-    .filter((row) => currencyFieldLabels.includes(rowCell(row, 0)))
-    .map((row) => rowCell(row, 1));
+  const currencyFields = labelledValues(input.document, currencyFieldLabels).map(
+    (value) => value.normalized
+  );
 
   if (currencyFields.length > 1) return Option.none();
   const localEvidenceText = [input.amountText, ...currencyFields].join(" ");
@@ -89,7 +75,7 @@ export const resolveCurrency = (input: {
   if (distinctCodes.length > 1 || /[€£¥]/u.test(localEvidenceText)) return Option.none();
 
   if (distinctCodes.length === 1) {
-    const decoded = Schema.decodeUnknownOption(Currency)(rowCell(distinctCodes, 0));
+    const decoded = Option.flatMap(Arr.head(distinctCodes), Schema.decodeUnknownOption(Currency));
 
     return Option.map(decoded, (currency) => ({
       currency,

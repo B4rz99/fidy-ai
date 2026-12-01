@@ -14,9 +14,10 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("rappicard-purchase"),
   revision: InterpretationRevision.make("rappicard-purchase-v2"),
   routingAnchors: ["rappicard"],
-  recognize: (document) => document.text.includes("realizaste una compra con tu rappicard"),
+  recognize: (document) =>
+    document.text.normalized.includes("realizaste una compra con tu rappicard"),
   interpret: (document, context) => {
-    if (!document.text.includes("realizaste una compra con tu rappicard")) return Option.none();
+    if (!format.recognize(document)) return Option.none();
     const suffix = findField(document, ["método de pago"]);
 
     if (Option.isNone(suffix)) return Option.none();

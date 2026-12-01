@@ -1,4 +1,4 @@
-import { EmailForwardingLocalPart } from "../../src/core/ingestion/contract";
+import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
 import { Data, Schema } from "effect";
 import { UserId } from "../../src/core/identity/contract";
@@ -260,7 +260,7 @@ const callbackIdentifier = Schema.NonEmptyString.check(
 
 const forwardingKey = Schema.Struct({
   kind: Schema.Literal("forwarding"),
-  endpoint: Schema.Literal("fidyapp.com"),
+  endpoint: Schema.Literal(forwardingDomain),
   lookup: EmailForwardingLocalPart,
 });
 

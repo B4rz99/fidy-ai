@@ -20,6 +20,8 @@ after.
   first web access or before the TrialPeriod ends.
 - **Forwarding, not Gmail read access.** `gmail.readonly` requires a paid annual CASA assessment to
   serve more than 100 users; Fidy pays for no certification before the product is validated.
+- **Forwarding address domain.** Forwarding addresses live on `in.fidyapp.com`; the root
+  `fidyapp.com` MX records stay with Google Workspace.
 - **Supported senders only.** A Forwarding address accepts only emails from supported senders
   (`BBVA@bbvanet.com.co`, `DAVIbankInforma@davibank.com`, `noreply@rappicard.co`). Automatic
   forwarding requires a valid DKIM signature verified by Fidy; a Manual forward, used as the

@@ -161,7 +161,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(offered.filter((name) => name.includes("EmailForwarding"))).toEqual([]);
         expect(
           yield* owner.exec(
-            "SELECT entry_json FROM hosted_transcript WHERE entry_json LIKE '%@fidyapp.com%'"
+            "SELECT entry_json FROM hosted_transcript WHERE entry_json LIKE '%@in.fidyapp.com%'"
           )
         ).toEqual([]);
       })

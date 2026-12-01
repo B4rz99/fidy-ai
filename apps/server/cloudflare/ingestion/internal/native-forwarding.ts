@@ -9,6 +9,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   EmailForwardingAddressId,
   EmailForwardingLocalPart,
+  forwardingDomain,
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
 } from "../../../src/core/ingestion/contract";
@@ -35,6 +36,9 @@ const Address = Schema.Struct({
   local_part: EmailForwardingLocalPart,
   issued_at_ms: Schema.Int,
 });
+
+const forwardingAddress = (localPart: EmailForwardingLocalPart): string =>
+  localPart + "@" + forwardingDomain;
 
 const addressFor = Effect.fn(function* (userId: UserId) {
   const sql = yield* SqliteClient;
@@ -80,7 +84,7 @@ const registerAddress = Effect.fn(function* (
         const address = yield* addressFor(userId);
         yield* reserveExternalEventRoute(directory, {
           kind: "forwarding",
-          endpoint: "fidyapp.com",
+          endpoint: forwardingDomain,
           lookup: address.local_part,
           userId,
           operationId: address.id,
@@ -146,7 +150,7 @@ export const readForwarding = Effect.fnUntraced(function* (userId: UserId, curre
     current,
     data: {
       id: address.id,
-      address: address.local_part + "@fidyapp.com",
+      address: forwardingAddress(address.local_part),
       createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
     },
   });
@@ -176,7 +180,7 @@ export const dispatchLocalForwarding = Effect.fn(
 
           const data = {
             id: address.id,
-            address: address.local_part + "@fidyapp.com",
+            address: forwardingAddress(address.local_part),
             createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
           };
 
@@ -222,7 +226,7 @@ export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId)
       body: {
         data: {
           id: address.id,
-          address: address.local_part + "@fidyapp.com",
+          address: forwardingAddress(address.local_part),
           createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
         },
         next: [],

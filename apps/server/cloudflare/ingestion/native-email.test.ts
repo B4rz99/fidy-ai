@@ -74,11 +74,11 @@ const emailRecipient = Effect.fn(function* (runtime: Miniflare, subject: typeof 
 
   const deliver =
     (intake: "production" | "closed") =>
-    (material = mime): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
+    (material = mime, to = recipient): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
       native(() =>
         worker.fetch("https://fixture.invalid/" + intake, {
           method: "POST",
-          headers: { "fidy-fixture-to": recipient },
+          headers: { "fidy-fixture-to": to },
           body: material,
         })
       );
@@ -300,7 +300,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "refuses unsupported and unproven senders, and everything while intake is disabled, without retaining any material",
+    "refuses unsupported and unproven senders, its local part at the fidyapp.com apex, and everything while intake is disabled, without retaining any material",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, send, closed, recipient } = yield* emailJourney();
@@ -319,6 +319,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect((yield* send(unsupported)).status).toBe(422);
         expect((yield* send(direct)).status).toBe(422);
+        const apex = recipient.replace("@in.fidyapp.com", "@fidyapp.com");
+        expect(apex).toMatch(/@fidyapp\.com$/u);
+        expect((yield* send(manualForward({ ...davibankPurchase, to: apex }), apex)).status).toBe(
+          422
+        );
         expect((yield* closed(manualForward({ to: recipient, ...davibankPurchase }))).status).toBe(
           422
         );

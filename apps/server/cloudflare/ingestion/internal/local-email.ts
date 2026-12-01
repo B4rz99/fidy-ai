@@ -5,6 +5,7 @@ import { Hex } from "effect/encoding";
 import PostalMime from "postal-mime";
 import {
   EmailForwardingLocalPart,
+  forwardingDomain,
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
   maximumEmailAddressCharacters,
@@ -117,7 +118,7 @@ export const receivePrivateEmail = Effect.fn(
 
     const route = yield* lookupExternalEventRoute(env.DIRECTORY, {
       kind: "forwarding",
-      endpoint: "fidyapp.com",
+      endpoint: forwardingDomain,
       lookup,
     });
 

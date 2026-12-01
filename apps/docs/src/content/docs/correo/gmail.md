@@ -8,7 +8,7 @@ Gmail reenvía a tu dirección de reenvío de Fidy los correos nuevos de tus ban
 Antes de empezar:
 
 - Necesitas Gmail en un computador. La app de Gmail para celular no permite configurar el reenvío.
-- Copia tu dirección de reenvío del chat de Fidy en WhatsApp. Es personal: no la publiques.
+- Copia tu dirección de reenvío del chat de Fidy en WhatsApp. Termina en `@in.fidyapp.com` y es personal: no la publiques.
 - Solo se reenvían los correos que lleguen después de configurarlo. Los correos anteriores no se reenvían.
 
 ## 1. Agrega tu dirección de reenvío

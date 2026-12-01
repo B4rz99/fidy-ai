@@ -76,7 +76,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         )(yield* native(() => registered.json()));
 
         expect(result.data.results.map((item) => item.output.data.address)).toHaveLength(1);
-        expect(result.data.results[0]?.output.data.address).toMatch(/@fidyapp\.com$/u);
+        expect(result.data.results[0]?.output.data.address).toMatch(/@in\.fidyapp\.com$/u);
 
         const call = (suffix: number, notes: string): CreationCall => ({
           callId: batchCallId(suffix),

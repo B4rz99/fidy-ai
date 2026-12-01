@@ -307,8 +307,20 @@ export class HostedProviderControl extends DurableObject<Environment> {
       ? Option.some(Response.json(this.kapsoMessages))
       : Option.none();
   }
+  private kapsoOutages = 0;
+  private armKapsoOutage(): Promise<Response> {
+    this.kapsoOutages += 1;
+
+    return Promise.resolve(new Response(null, { status: 204 }));
+  }
   private directSend(body: unknown, recipient: string): Response {
     if (recipient.includes("Uncertain")) return new Response(null, { status: 503 });
+
+    if (this.kapsoOutages > 0) {
+      this.kapsoOutages -= 1;
+
+      return new Response(null, { status: 503 });
+    }
 
     if (recipient.includes("Rejected")) {
       return Response.json({ error: "invalid recipient" }, { status: 403 });
@@ -323,6 +335,8 @@ export class HostedProviderControl extends DurableObject<Environment> {
     const recorded = this.recordedSends(request.url);
 
     if (Option.isSome(recorded)) return Promise.resolve(recorded.value);
+
+    if (request.url === "https://fixture.invalid/kapso-outage") return this.armKapsoOutage();
 
     if (request.url === "https://fixture.invalid/compaction") {
       return Effect.runPromise(this.configureCompaction(request));

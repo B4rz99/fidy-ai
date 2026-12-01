@@ -220,7 +220,10 @@ const resolveCaller = (
   input: WebhookInbound
 ): Effect.Effect<Response | UserId, void, HttpClient.HttpClient> =>
   Effect.gen(function* () {
-    if (!Predicate.isTagged(input.event.content, "Text")) {
+    if (
+      !Predicate.isTagged(input.event.content, "Text") &&
+      !Predicate.isTagged(input.event.content, "ConsentChoice")
+    ) {
       const owner = yield* findOwner(environment, input);
 
       if (isResponse(owner)) return owner;

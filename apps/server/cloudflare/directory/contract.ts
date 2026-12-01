@@ -77,7 +77,7 @@ export const WhatsAppBootstrapMessage = Schema.Struct({
 
 export const WhatsAppSignupReply = Schema.TaggedUnion({
   Routed: { userId: UserId },
-  Created: { userId: UserId },
+  Created: { userId: UserId, exchange: Schema.String },
   Answer: { exchange: Schema.String, kind: Schema.Literals(["invitation", "declined"]) },
 });
 
@@ -101,6 +101,13 @@ export const WhatsAppSignupReservation = Schema.Struct({
 });
 
 export const whatsappSignupSentUrl = "https://directory.invalid/bootstrap/whatsapp/sent";
+
+export const WhatsAppWelcomeSent = Schema.Struct({
+  exchange: Schema.String,
+  outbound: Schema.String,
+});
+
+export const whatsappWelcomeSentUrl = "https://directory.invalid/bootstrap/whatsapp/welcome";
 
 export const localWhatsAppSignupUrl = "https://user.invalid/bootstrap/whatsapp";
 

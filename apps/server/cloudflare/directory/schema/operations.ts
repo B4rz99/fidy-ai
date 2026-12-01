@@ -251,5 +251,13 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE provider_attempts DROP COLUMN invitation",
       ],
     },
+    {
+      version: 17,
+      id: "whatsapp-signup-welcome",
+      statements: [
+        "ALTER TABLE whatsapp_consent_exchanges ADD COLUMN welcome_claimed INTEGER NOT NULL DEFAULT 0 CHECK(welcome_claimed IN(0,1))",
+        "ALTER TABLE whatsapp_consent_exchanges ADD COLUMN welcome_message TEXT",
+      ],
+    },
   ],
 };

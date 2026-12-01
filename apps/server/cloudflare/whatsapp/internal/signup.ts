@@ -15,9 +15,11 @@ import {
   WhatsAppBootstrapMessage,
   WhatsAppSignupReply,
   WhatsAppSignupSent,
+  WhatsAppWelcomeSent,
   directoryName,
   whatsappBootstrapUrl,
   whatsappSignupSentUrl,
+  whatsappWelcomeSentUrl,
 } from "../../directory/contract";
 import type { WhatsAppAuthenticatedInbound, WhatsAppIngressEnvironment } from "../contract";
 
@@ -75,20 +77,24 @@ const makeSender = Effect.fn(function* (environment: WhatsAppIngressEnvironment)
 const signupWarning = (outcome: string, reason: string | number): Effect.Effect<void> =>
   Effect.logWarning({ component: "whatsapp-signup", outcome, reason });
 
+const recorded = Effect.fn(function* (directory: Directory, url: string, body: string) {
+  const response = yield* Effect.tryPromise((signal) =>
+    directory.fetch(url, { method: "POST", body, signal })
+  );
+
+  if (response.ok) return new Response(null, { status: okStatus });
+  yield* signupWarning("send_not_recorded", response.status);
+
+  return new Response(null, { status: unavailableStatus });
+});
+
 const recordSend = Effect.fn(function* (
   directory: Directory,
   sent: typeof WhatsAppSignupSent.Type
 ) {
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppSignupSent))(sent);
 
-  const recorded = yield* Effect.tryPromise((signal) =>
-    directory.fetch(whatsappSignupSentUrl, { method: "POST", body, signal })
-  );
-
-  if (recorded.ok) return new Response(null, { status: okStatus });
-  yield* signupWarning("send_not_recorded", recorded.status);
-
-  return new Response(null, { status: unavailableStatus });
+  return yield* recorded(directory, whatsappSignupSentUrl, body);
 });
 
 const answerCaller = Effect.fn(function* (
@@ -128,7 +134,8 @@ const answerCaller = Effect.fn(function* (
 
 const welcome = Effect.fn(function* (
   environment: WhatsAppIngressEnvironment,
-  event: WhatsAppInboundEvent
+  { event, directory }: Readonly<{ event: WhatsAppInboundEvent; directory: Directory }>,
+  exchange: string
 ) {
   const send = yield* makeSender(environment);
 
@@ -136,9 +143,22 @@ const welcome = Effect.fn(function* (
     send(event, { text: welcomeText, confirmation: Option.none() })
   );
 
-  if (Result.isFailure(sent)) {
-    yield* signupWarning("welcome_not_sent", sent.failure.safeReason);
+  if (Result.isSuccess(sent)) {
+    const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppWelcomeSent))({
+      exchange,
+      outbound: sent.success.messageEvidence.providerMessageId,
+    });
+
+    return yield* recorded(directory, whatsappWelcomeSentUrl, body);
   }
+
+  if (sent.failure.deliveryCertainty !== "rejected") {
+    yield* signupWarning("welcome_uncertain", sent.failure.safeReason);
+
+    return new Response(null, { status: unavailableStatus });
+  }
+
+  yield* signupWarning("welcome_rejected", sent.failure.safeReason);
 
   return new Response(null, { status: okStatus });
 });
@@ -179,7 +199,7 @@ export const routeWhatsAppSignup = Effect.fn(
 
     return yield* WhatsAppSignupReply.match(reply, {
       Routed: ({ userId }) => Effect.succeed(userId),
-      Created: () => welcome(environment, event),
+      Created: ({ exchange }) => welcome(environment, { event, directory }, exchange),
       Answer: (answer) => answerCaller(environment, { event, directory }, answer),
     });
   },

@@ -271,6 +271,56 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "sends the welcome once when a redelivered Acepto finds the first welcome never went out",
+    () =>
+      Effect.gen(function* () {
+        const { directory, send, outbound } = yield* setup;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        yield* native(() =>
+          directory.exec(
+            "CREATE TRIGGER refuse_settled BEFORE UPDATE ON whatsapp_consent_exchanges WHEN OLD.decision='accepted' BEGIN SELECT RAISE(ABORT,'offline'); END"
+          )
+        );
+        expect(yield* send(acepto, accepted)).toBe(503);
+        expect(yield* outbound(caller)).toHaveLength(1);
+
+        yield* native(() => directory.exec("DROP TRIGGER refuse_settled"));
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* send(acepto, accepted)).toBe(200);
+
+        const messages = (yield* outbound(caller)).map(invitationOf);
+        expect(messages).toHaveLength(2);
+        expect(messages[1]?.body).toContain("Prueba: *almuerzo 25 mil*");
+      })
+  );
+  test.effect("never resends a welcome whose delivery is uncertain", () =>
+    Effect.gen(function* () {
+      const { provider, send, outbound } = yield* setup;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+      yield* native(() => provider.fetch("https://fixture.invalid/kapso-outage"));
+      expect(yield* send(acepto, accepted)).toBe(503);
+      expect(yield* send(acepto, accepted)).toBe(200);
+
+      expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+        ["Acepto"],
+      ]);
+    })
+  );
+  test.effect(
     "never starts signup again for a WhatsAppIdentity that already belongs to a User",
     () =>
       Effect.gen(function* () {

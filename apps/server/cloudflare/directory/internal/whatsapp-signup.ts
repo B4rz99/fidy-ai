@@ -5,6 +5,7 @@ import {
   WhatsAppSignupReply,
   WhatsAppSignupReservation,
   WhatsAppSignupSent,
+  WhatsAppWelcomeSent,
   localWhatsAppSignupUrl,
 } from "../contract";
 import { newId } from "../../secret-material/operations";
@@ -25,7 +26,7 @@ import {
 } from "../../../src/core/consent/operations";
 import { whatsappSignupDisclosure } from "../../../src/shell/consent/operations";
 import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
-import { WhatsAppBusinessPhoneNumberId } from "../../../src/core/identity/contract";
+import { type UserId, WhatsAppBusinessPhoneNumberId } from "../../../src/core/identity/contract";
 
 type SignupMessage = typeof WhatsAppBootstrapMessage.Type;
 
@@ -287,13 +288,26 @@ const establishUser = Effect.fn(function* (
 
   if (outcome === "refused") return conflict();
 
-  return Response.json(
-    yield* Schema.encodeEffect(WhatsAppSignupReply)(
-      outcome === "created"
-        ? WhatsAppSignupReply.cases.Created.make({ userId: reservation.userId })
-        : WhatsAppSignupReply.cases.Routed.make({ userId: reservation.userId })
-    )
-  );
+  return yield* welcomeOrRoute(reservation.userId, reservation.decisionMessage);
+});
+
+const ClaimedWelcome = Schema.Struct({ id: Schema.String });
+
+export const welcomeOrRoute = Effect.fn(function* (userId: UserId, decisionMessage: string) {
+  const sql = yield* SqliteClient;
+
+  const [claimed] =
+    yield* sql`UPDATE whatsapp_consent_exchanges SET welcome_claimed=1 WHERE user_id=${userId} AND decision='accepted' AND decision_message=${decisionMessage} AND welcome_claimed=0 RETURNING id`;
+
+  const reply =
+    claimed === undefined
+      ? WhatsAppSignupReply.cases.Routed.make({ userId })
+      : WhatsAppSignupReply.cases.Created.make({
+          userId,
+          exchange: (yield* Schema.decodeUnknownEffect(ClaimedWelcome)(claimed)).id,
+        });
+
+  return Response.json(yield* Schema.encodeEffect(WhatsAppSignupReply)(reply));
 });
 
 export const whatsappSignup = Effect.fn(
@@ -325,6 +339,19 @@ export const recordSignupSend = Effect.fn(function* (request: Request) {
     sent.outbound === null
       ? yield* sql`UPDATE whatsapp_consent_sends SET rejected=1 WHERE inbound=${sent.inbound} AND exchange_id=${sent.exchange} AND outbound IS NULL RETURNING 1`
       : yield* sql`UPDATE whatsapp_consent_sends SET outbound=${sent.outbound},sent_at_ms=${now} WHERE inbound=${sent.inbound} AND exchange_id=${sent.exchange} AND outbound IS NULL AND rejected=0 RETURNING 1`;
+
+  return changed.length === 1 ? noAction() : conflict();
+});
+
+export const recordWelcomeSend = Effect.fn(function* (request: Request) {
+  const sent = yield* Schema.decodeUnknownEffect(WhatsAppWelcomeSent)(
+    yield* Effect.tryPromise(() => request.json())
+  );
+
+  const sql = yield* SqliteClient;
+
+  const changed =
+    yield* sql`UPDATE whatsapp_consent_exchanges SET welcome_message=${sent.outbound} WHERE id=${sent.exchange} AND welcome_claimed=1 AND welcome_message IS NULL RETURNING 1`;
 
   return changed.length === 1 ? noAction() : conflict();
 });

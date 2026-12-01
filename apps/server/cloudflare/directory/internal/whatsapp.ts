@@ -1,6 +1,6 @@
 import { drainBootstrapExpiry } from "./expiry";
 import { approveChannelPairing } from "./channel";
-import { whatsappSignup } from "./whatsapp-signup";
+import { welcomeOrRoute, whatsappSignup } from "./whatsapp-signup";
 import { WhatsAppBootstrapMessage, WhatsAppSignupReply, localCallerUrl } from "../contract";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -76,6 +76,10 @@ export const whatsappBootstrap = Effect.fn(function* (
   );
 
   if (!check.ok) return check;
+
+  if (Predicate.isTagged(event.content, "ConsentChoice")) {
+    return yield* welcomeOrRoute(route.value, event.message);
+  }
 
   return Response.json(
     yield* Schema.encodeEffect(WhatsAppSignupReply)(

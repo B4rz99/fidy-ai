@@ -145,20 +145,26 @@ const priorEmailReasons = "(source_kind='email' AND reason IN ('canonical-valida
 const dependsOnReviewItems = (statement: string): boolean =>
   /^CREATE (VIEW|INDEX) /u.test(statement) && /(FROM|ON) ingestion_review_items\b/u.test(statement);
 
+const widenedEmailReasons = (tables: ReadonlyArray<string>): string => {
+  const [table] = tables;
+
+  if (tables.length !== 1 || table === undefined || !table.includes(priorEmailReasons)) {
+    throw new Error("ingestion_review_items no longer declares the prior email review reasons");
+  }
+
+  return table.replace(
+    priorEmailReasons,
+    "(source_kind='email' AND reason IN ('model-uncertain','category-uncertain','canonical-validation-failed',"
+  );
+};
+
 export const emailModelReviewReasonSchema = (): ReadonlyArray<string> => [
   "DROP VIEW ingestion_review_sources",
   "DROP VIEW statement_review_context",
   "DROP VIEW ingestion_statement_review_decisions",
   "ALTER TABLE ingestion_review_items RENAME TO previous_review_items",
-  ...history.flatMap((statement) =>
-    statement.startsWith("CREATE TABLE ingestion_review_items (")
-      ? [
-          statement.replace(
-            priorEmailReasons,
-            "(source_kind='email' AND reason IN ('model-uncertain','category-uncertain','canonical-validation-failed',"
-          ),
-        ]
-      : []
+  widenedEmailReasons(
+    history.filter((statement) => statement.startsWith("CREATE TABLE ingestion_review_items ("))
   ),
   `INSERT INTO ingestion_review_items(${reviewColumns}) SELECT ${reviewColumns} FROM previous_review_items`,
   "DROP TABLE previous_review_items",

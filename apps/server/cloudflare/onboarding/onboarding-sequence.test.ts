@@ -400,6 +400,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(offered).toEqual(["fidy_weekly_question"]);
       })
   );
+  test.effect(
+    "keeps the next-day offer for a later day while the User has no WhatsApp contact to receive it",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser();
+        yield* activateOutsideWhatsApp(store, start);
+
+        yield* alarmAt(nextDaytime(start));
+        expect(yield* templates()).toEqual([]);
+
+        yield* turn("hola", []);
+        yield* alarmAt(nextDaytime(start) + dayMs);
+        yield* alarmAt(nextDaytime(start) + dayMs + 1000);
+        expect(yield* templates()).toEqual(["fidy_reminder"]);
+      })
+  );
   test.effect("describes the onboarding offers to the agent", () =>
     Effect.gen(function* () {
       const { turn, start, systemPrompt } = yield* activatedUser();

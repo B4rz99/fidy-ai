@@ -14,7 +14,11 @@ import { recordReminderReply } from "./internal/local-reminder-attention";
 import { withStoreCapacity } from "../runtime/sqlite/operations";
 import { activeChoiceText, handleChoice } from "./internal/local-reminder-choice";
 import { dispatchDisclosure } from "./internal/local-disclosure";
-import { offerNextDay, repairNextDayOffer } from "./internal/onboarding-offer";
+import {
+  type OnboardingSenders,
+  offerNextDay,
+  repairNextDayOffer,
+} from "./internal/onboarding-offer";
 import { remindProviderLink, repairProviderLinkReminder } from "./internal/provider-link-reminder";
 import type { WhatsAppTurnAdmission } from "../whatsapp/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -333,6 +337,33 @@ const weeklyQuestionSender = Effect.fn(function* (env: NativeReminderEnvironment
   return (yield* templateSenders(env)).weeklyQuestion(configuration);
 });
 
+const configuredSender = <A, E, R>(
+  enabled: boolean,
+  sender: Effect.Effect<A, E, R>
+): Effect.Effect<Option.Option<A>, E, R> =>
+  enabled
+    ? sender.pipe(
+        Effect.tapError((error) => Effect.logError("Reminder template sender unavailable", error)),
+        Effect.asSome
+      )
+    : Effect.succeedNone;
+
+type SenderConstruction = ReturnType<typeof localSender> | ReturnType<typeof weeklyQuestionSender>;
+
+const offerSenders = (
+  environment: NativeReminderEnvironment,
+  offering: boolean
+): OnboardingSenders<Effect.Error<SenderConstruction>, Effect.Services<SenderConstruction>> => ({
+  category: configuredSender(
+    offering && environment.PROACTIVITY_ENABLED === "enabled",
+    localSender(environment)
+  ),
+  weekly: configuredSender(
+    offering && environment.WEEKLY_SUMMARY_ENABLED === "enabled",
+    weeklyQuestionSender(environment)
+  ),
+});
+
 export const observedReminderChoice = Effect.fn(function* (
   event: WhatsAppTurnAdmission,
   environment: NativeReminderEnvironment,
@@ -359,15 +390,11 @@ export const observedReminderChoice = Effect.fn(function* (
 
   return yield* Effect.scoped(
     Effect.gen(function* () {
+      const { category, weekly } = offerSenders(environment, !negative);
+
       const senders = {
-        category:
-          !negative && environment.PROACTIVITY_ENABLED === "enabled"
-            ? yield* Effect.option(localSender(environment))
-            : Option.none(),
-        weekly:
-          !negative && environment.WEEKLY_SUMMARY_ENABLED === "enabled"
-            ? yield* Effect.option(weeklyQuestionSender(environment))
-            : Option.none(),
+        category: yield* Effect.orElseSucceed(category, () => Option.none()),
+        weekly: yield* Effect.orElseSucceed(weekly, () => Option.none()),
       };
 
       return yield* handleChoice(event, senders, storage).pipe(
@@ -395,20 +422,7 @@ const offerOnboarding = Effect.fn(function* (
   storage: DurableObjectStorage
 ) {
   yield* Effect.scoped(
-    Effect.gen(function* () {
-      const senders = {
-        category:
-          environment.PROACTIVITY_ENABLED === "enabled"
-            ? yield* Effect.option(localSender(environment))
-            : Option.none(),
-        weekly:
-          environment.WEEKLY_SUMMARY_ENABLED === "enabled"
-            ? yield* Effect.option(weeklyQuestionSender(environment))
-            : Option.none(),
-      };
-
-      yield* offerNextDay(senders, storage).pipe(withStoreCapacity("growth"));
-    })
+    offerNextDay(offerSenders(environment, true), storage).pipe(withStoreCapacity("growth"))
   );
 });
 

@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Result, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { latestWhatsAppContact } from "../../agent/operations";
@@ -15,22 +15,52 @@ const Due = Schema.Struct({ user_id: UserId, automatic: Schema.Literals([0, 1]) 
 
 type NextOffer = "weekly-summary" | "manual-entry-reminder";
 
-const offered = Effect.fn(function* (
+export type OnboardingSenders<E, R> = Readonly<{
+  [Kind in keyof ChoiceSenders]: Effect.Effect<ChoiceSenders[Kind], E, R>;
+}>;
+
+const senderFor = <E, R>(
+  kind: NextOffer,
+  senders: OnboardingSenders<E, R>
+): Effect.Effect<Option.Option<ChoiceSenders>, E, R> =>
+  kind === "weekly-summary"
+    ? Effect.map(
+        senders.weekly,
+        Option.map((weekly): ChoiceSenders => ({
+          weekly: Option.some(weekly),
+          category: Option.none(),
+        }))
+      )
+    : Effect.map(
+        senders.category,
+        Option.map((category): ChoiceSenders => ({
+          category: Option.some(category),
+          weekly: Option.none(),
+        }))
+      );
+
+const offered = Effect.fn(function* <E, R>(
   row: typeof Due.Type,
-  { kind, senders, now }: Readonly<{ kind: NextOffer; senders: ChoiceSenders; now: number }>
+  {
+    kind,
+    senders,
+    now,
+  }: Readonly<{ kind: NextOffer; senders: OnboardingSenders<E, R>; now: number }>
 ) {
   const sql = yield* SqliteClient;
-
-  const available =
-    kind === "weekly-summary" ? Option.isSome(senders.weekly) : Option.isSome(senders.category);
 
   const [granted] =
     yield* sql`SELECT 1 FROM proactive_grants WHERE user_id=${row.user_id} AND kind=${kind} AND revoked_at_ms IS NULL`;
 
-  if (!available || granted !== undefined) return false;
+  if (granted !== undefined) return "settled" as const;
+  const built = yield* Effect.result(senderFor(kind, senders));
+
+  if (Result.isFailure(built)) return "deferred" as const;
+
+  if (Option.isNone(built.success)) return "settled" as const;
   const contact = yield* latestWhatsAppContact(row.user_id);
 
-  if (Option.isNone(contact)) return false;
+  if (Option.isNone(contact)) return "deferred" as const;
 
   const id = yield* enqueueDisclosure(
     {
@@ -41,19 +71,28 @@ const offered = Effect.fn(function* (
       occurredAtMs: now,
       messageId: "onboarding:" + newId(),
     },
-    { kind, senders, now }
+    { kind, senders: built.success.value, now }
   );
 
-  return Option.isSome(id);
+  return Option.isSome(id) ? ("sent" as const) : ("settled" as const);
 });
 
-const settle = Effect.fn(function* (
+const postpone = Effect.fn(function* (
+  row: typeof Due.Type,
+  { storage, at }: Readonly<{ storage: DurableObjectStorage; at: number }>
+) {
+  const sql = yield* SqliteClient;
+  yield* sql`UPDATE onboarding_activations SET next_offer_ms=${at} WHERE user_id=${row.user_id} AND next_offer IS NULL`;
+  yield* preserveStoreAlarm(storage, at);
+});
+
+const settle = Effect.fn(function* <E, R>(
   row: typeof Due.Type,
   {
     senders,
     storage,
     now,
-  }: Readonly<{ senders: ChoiceSenders; storage: DurableObjectStorage; now: number }>
+  }: Readonly<{ senders: OnboardingSenders<E, R>; storage: DurableObjectStorage; now: number }>
 ) {
   const sql = yield* SqliteClient;
 
@@ -66,22 +105,22 @@ const settle = Effect.fn(function* (
 
   const window = disclosureWindowAt(pending === null ? now : pending + dayMs);
 
-  if (window !== now) {
-    yield* sql`UPDATE onboarding_activations SET next_offer_ms=${window} WHERE user_id=${row.user_id}`;
-    yield* preserveStoreAlarm(storage, window);
-
-    return;
-  }
+  if (window !== now) return yield* postpone(row, { storage, at: window });
 
   const kind: NextOffer = row.automatic === 1 ? "weekly-summary" : "manual-entry-reminder";
-  const sent = yield* offered(row, { kind, senders, now });
-  yield* sql`UPDATE onboarding_activations SET next_offer=${sent ? kind : "none"} WHERE user_id=${row.user_id} AND next_offer IS NULL`;
+  const attempt = yield* offered(row, { kind, senders, now });
 
-  if (sent) yield* preserveStoreAlarm(storage, now);
+  if (attempt === "deferred") {
+    return yield* postpone(row, { storage, at: disclosureWindowAt(now + dayMs) });
+  }
+
+  yield* sql`UPDATE onboarding_activations SET next_offer=${attempt === "sent" ? kind : "none"} WHERE user_id=${row.user_id} AND next_offer IS NULL`;
+
+  if (attempt === "sent") yield* preserveStoreAlarm(storage, now);
 });
 
-export const offerNextDay = Effect.fn(function* (
-  senders: ChoiceSenders,
+export const offerNextDay = Effect.fn(function* <E, R>(
+  senders: OnboardingSenders<E, R>,
   storage: DurableObjectStorage
 ) {
   const sql = yield* SqliteClient,

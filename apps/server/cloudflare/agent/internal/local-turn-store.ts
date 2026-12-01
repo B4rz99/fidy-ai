@@ -1,4 +1,5 @@
 import { HostedPauseNotice } from "../../insights/contract";
+import { withProviderLinkRequest } from "../../identity/operations";
 import type { LocalTurn } from "./local-turn";
 import { visibleChallenge } from "./local-challenge";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -347,7 +348,12 @@ export const propose = Effect.fn(function* (
   const current = yield* Clock.currentTimeMillis;
   yield* liveTurn(turn, current);
   const sql = yield* SqliteClient;
-  const answer = yield* (yield* HostedPauseNotice).include(turn.id, text);
+  const noticed = yield* (yield* HostedPauseNotice).include(turn.id, text);
+
+  const answer = Option.isNone(turn.browser_id)
+    ? yield* withProviderLinkRequest({ user: turn.user_id, answer: noticed, now: current })
+    : noticed;
+
   const until = current + deliveryAcknowledgmentWindowMs;
 
   if (Option.isNone(turn.browser_id)) {

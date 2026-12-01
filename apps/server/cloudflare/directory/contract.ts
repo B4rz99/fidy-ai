@@ -153,6 +153,32 @@ export const RecoveryRouteDecision = Schema.Struct({
   decision: Schema.Literals(["reserve", "committed", "cancelled"]),
 });
 
+export const reserveProviderLinkUrl = "https://directory.invalid/provider-link/reserve";
+
+export const settleProviderLinkUrl = "https://directory.invalid/provider-link/settle";
+
+export const ProviderLinkReservation = Schema.Struct({
+  user: UserId,
+  provider: Schema.Literals(["google", "microsoft"]),
+  pairingId: Schema.String,
+  privateVerifier: Schema.String,
+  digest: recoveryDigest,
+});
+
+export const ReservedProviderLink = Schema.Struct({
+  issuer: Schema.String,
+  subject: Schema.String,
+  contactEmail: Schema.NullOr(Schema.String),
+});
+
+export const ProviderLinkSettlement = Schema.Struct({
+  user: UserId,
+  issuer: Schema.String,
+  subject: Schema.String,
+  digest: recoveryDigest,
+  decision: Schema.Literals(["committed", "cancelled"]),
+});
+
 export const supportAdmissionUrl = "https://directory.invalid/recovery/operator";
 
 export const supportApprovalUrl = "https://directory.invalid/recovery/approval";

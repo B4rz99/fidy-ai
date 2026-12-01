@@ -10,6 +10,10 @@ const invalidStatus = 400;
 
 const unavailableStatus = 503;
 
+const staleStatus = 403;
+
+const conflictStatus = 409;
+
 export const providerPaths = {
   disclosure: "/web/providers/disclosure",
   start: "/web/providers/google/start",
@@ -23,6 +27,11 @@ export const microsoftProviderPaths = {
   callback: "/providers/microsoft/callback",
   status: "/web/providers/microsoft/status",
   complete: "/web/providers/microsoft/complete",
+} as const;
+
+export const providerLinkPaths = {
+  google: "/web/providers/google/link",
+  microsoft: "/web/providers/microsoft/link",
 } as const;
 
 export type AuthenticationProvider = "google" | "microsoft";
@@ -40,7 +49,7 @@ export const ProviderAuthenticationStatus = Schema.Struct({
 
 export const StartProviderAuthentication = Schema.Struct({
   ...ProviderBrowserProof.fields,
-  intent: Schema.Literals(["signup", "login"]),
+  intent: Schema.Literals(["signup", "login", "link"]),
   consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
 });
 
@@ -51,6 +60,15 @@ export const ProviderCompletion = Schema.Union([
   }),
   Schema.Struct({ status: Schema.Literal("approved") }),
 ]);
+
+export const ProviderLinked = Schema.Struct({
+  status: Schema.Literal("linked"),
+  backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
+});
+
+export const ProviderLinkConflict = Schema.Struct({ status: Schema.Literals(["owned", "linked"]) });
+
+export const ProviderLinkStale = Schema.Struct({ status: Schema.Literal("stale") });
 
 export const WebSignupDisclosure = Schema.Struct({
   revision: Schema.String,
@@ -90,6 +108,30 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       success: ProviderCompletion,
       error: [
         HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(unavailableStatus)(Refusal),
+      ],
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("link", providerLinkPaths.google, {
+      payload: ProviderBrowserProof,
+      success: ProviderLinked,
+      error: [
+        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(staleStatus)(ProviderLinkStale),
+        HttpApiSchema.status(conflictStatus)(ProviderLinkConflict),
+        HttpApiSchema.status(unavailableStatus)(Refusal),
+      ],
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("linkMicrosoft", providerLinkPaths.microsoft, {
+      payload: ProviderBrowserProof,
+      success: ProviderLinked,
+      error: [
+        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(staleStatus)(ProviderLinkStale),
+        HttpApiSchema.status(conflictStatus)(ProviderLinkConflict),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })

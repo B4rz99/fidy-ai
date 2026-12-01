@@ -50,7 +50,7 @@ export default defineConfig({
         },
         {
           label: "Tus transacciones",
-          items: ["transacciones/registrar-corregir", "consultar/finanzas"],
+          items: ["transacciones/registrar-corregir", "consultar/finanzas", "correo/gmail"],
         },
         { label: "Acceso y ayuda", items: ["acceso/permisos", "ayuda/problemas"] },
         { label: "Uso avanzado", items: ["avanzado/api", "referencia/esquemas"] },

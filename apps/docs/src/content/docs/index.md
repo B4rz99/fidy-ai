@@ -13,6 +13,8 @@ Empieza con [MCP](/conectar/mcp): conecta [Claude Code](/conectar/claude-code) o
 
 [Registra una transacción y corrige sus datos](/transacciones/registrar-corregir). Consulta el resultado antes de repetir un cambio si perdiste su respuesta.
 
+Para que tus gastos se registren solos, [reenvía desde Gmail los correos de tus bancos](/correo/gmail).
+
 ## Consultar mis finanzas
 
 [Consulta por fecha, categoría y moneda](/consultar/finanzas). Una consulta describe los registros disponibles; no garantiza que hayas registrado toda tu actividad financiera.

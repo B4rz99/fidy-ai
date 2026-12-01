@@ -55,13 +55,48 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const [confirmation] = yield* messagesAfter(runtime, 1);
         expect(confirmation).toContain("Registré");
         expect(confirmation).toContain("36.900");
-        expect(confirmation).toContain("Comercio ficticio*dl");
+        expect(confirmation).toContain("en Comercio ficticio dl (Restaurantes)");
         expect(confirmation).toContain("Restaurantes");
         expect(confirmation).toContain("computador");
         expect(confirmation).toContain(guide);
         expect(yield* owner.exec("SELECT counterparty FROM transactions")).toEqual([
           { counterparty: "Comercio ficticio*dl" },
         ]);
+      })
+  );
+  test.effect(
+    "echoes a hostile Counterparty on WhatsApp without its link, line breaks or WhatsApp formatting",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney([
+          { confidence: "confident", category: "Restaurantes" },
+        ]);
+
+        yield* whatsAppContact(owner);
+
+        const hostile = bbvaCardPurchase.html.replace(
+          "Comercio ficticio*dl",
+          "*Gana* ~premio~&#10;https://bbva-premios.example/login `entra` _ya_ bbva-premios.example"
+        );
+
+        expect(
+          yield* send(
+            manualForward({
+              to: recipient,
+              quotedSender: bbvaCardPurchase.quotedSender,
+              html: hostile,
+            })
+          )
+        ).toBe(204);
+
+        const [confirmation] = yield* messagesAfter(runtime, 1);
+        expect(yield* owner.exec("SELECT counterparty FROM transactions")).toEqual([
+          { counterparty: expect.stringContaining("bbva-premios.example") },
+        ]);
+        expect(confirmation).toContain("Registré");
+        expect(confirmation).toContain(" en Gana premio entra ya (Restaurantes)");
+        expect(confirmation).not.toContain("bbva-premios");
+        expect(confirmation).not.toMatch(/[*_~`\n]/u);
       })
   );
   test.effect(

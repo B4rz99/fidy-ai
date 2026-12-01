@@ -12,11 +12,29 @@ const reviewReply = TranscriptText.make(
   "Recibí tu correo, pero no pude leerlo con seguridad, así que lo dejé pendiente de revisión. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."
 );
 
+const echoedCounterpartyLength = 40;
+
+const linkLike = /:\/\/|^www\.|@|[\p{L}\p{N}-]\.\p{L}{2,}/iu;
+
+const echoableCounterparty = (name: string): Option.Option<string> => {
+  const words = name
+    .split(/\s+/u)
+    .filter((word) => !linkLike.test(word))
+    .join(" ")
+    .replaceAll(/[*_~`\p{Cc}]/gu, " ")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+
+  const echoed = words.slice(0, echoedCounterpartyLength).trim();
+
+  return /[\p{L}\p{N}]/u.test(echoed) ? Option.some(echoed) : Option.none();
+};
+
 export const manualForwardReply = (outcome: EmailDecision["outcome"]): TranscriptText => {
   if (Predicate.isTagged(outcome, "NeedsReview")) return reviewReply;
   const { extraction, categoryId } = outcome;
 
-  const counterparty = Option.match(extraction.counterparty, {
+  const counterparty = Option.match(Option.flatMap(extraction.counterparty, echoableCounterparty), {
     onNone: () => "",
     onSome: (name) => " en " + name,
   });

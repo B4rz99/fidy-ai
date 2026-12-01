@@ -13,3 +13,8 @@ export const providerLinkReminderSchema = (): ReadonlyArray<string> => [
   "ALTER TABLE users ADD COLUMN whatsapp_endpoint TEXT",
   "CREATE TABLE provider_link_reminders(user_id TEXT PRIMARY KEY REFERENCES users(id),correlation TEXT NOT NULL UNIQUE,attempt_ms INTEGER NOT NULL,claimed_ms INTEGER) STRICT",
 ];
+
+export const emailCaptureFingerprintSchema = (): ReadonlyArray<string> => [
+  "ALTER TABLE forwarded_email_receipts ADD COLUMN capture_fingerprint TEXT",
+  "CREATE UNIQUE INDEX email_capture_fingerprint ON forwarded_email_receipts(user_id,capture_fingerprint)",
+];

@@ -100,6 +100,37 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "records the same bank email forwarded twice as one Transaction and says the second was already recorded",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney([
+          { confidence: "confident", category: "Restaurantes" },
+          { confidence: "confident", category: "Restaurantes" },
+        ]);
+
+        yield* whatsAppContact(owner);
+
+        expect(yield* send(manualForward({ to: recipient, ...bbvaCardPurchase }))).toBe(204);
+        yield* messagesAfter(runtime, 1);
+
+        const again = manualForward({
+          to: recipient,
+          quotedSender: bbvaCardPurchase.quotedSender,
+          html: bbvaCardPurchase.html + "<p>Reenviado otra vez</p>",
+        });
+
+        expect(yield* send(again)).toBe(204);
+
+        const [, duplicate] = yield* messagesAfter(runtime, 2);
+        expect(duplicate).toContain("ya estaba registrado");
+        expect(duplicate).not.toContain("Registré");
+        expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 1 }]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
+          { n: 0 },
+        ]);
+      })
+  );
+  test.effect(
     "tells the User when a supported Manual forward could not be read confidently and went to NeedsReview",
     () =>
       Effect.gen(function* () {

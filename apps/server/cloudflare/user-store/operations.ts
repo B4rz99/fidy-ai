@@ -2,7 +2,11 @@ import { auditRetentionSchema } from "../audit/contract";
 import { sampleSchema } from "./internal/sample-schema";
 import { hostedSchema } from "./internal/hosted-schema";
 import { ingestionSchema } from "./internal/ingestion-schema";
-import { onboardingSequenceSchema, providerLinkReminderSchema } from "./internal/onboarding-schema";
+import {
+  emailCaptureFingerprintSchema,
+  onboardingSequenceSchema,
+  providerLinkReminderSchema,
+} from "./internal/onboarding-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1327,6 +1331,11 @@ export const userStoreHistory: StoreHistory = {
       version: 45,
       id: "provider-link-reminders",
       statements: providerLinkReminderSchema(),
+    },
+    {
+      version: 46,
+      id: "email-capture-fingerprints",
+      statements: emailCaptureFingerprintSchema(),
     },
   ],
 };

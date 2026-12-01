@@ -125,7 +125,9 @@ WhatsApp once; the claim rechecks that no ProviderCredential was linked meanwhil
 The User's first Transaction records Activation in the same SQLite transaction. The first
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
 from WhatsApp sends the Forwarding address as its own message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
-forwarding; only a Manual forward gets a WhatsApp reply with its capture or NeedsReview outcome. A
+forwarding; only a Manual forward gets a WhatsApp reply with its capture or NeedsReview outcome.
+A capture whose direction, Money, minute and Counterparty match an earlier accepted Email capture of
+the User links that Transaction as a duplicate instead of creating another. A
 Manual forward from an unsupported sender is refused unretained; its explanation is claimed once
 per email digest, at most three times a day, and the digest expires after a day. A day after
 Activation, inside the delivery window and while no other disclosure is unanswered, the User

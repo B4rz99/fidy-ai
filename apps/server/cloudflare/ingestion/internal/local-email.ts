@@ -60,7 +60,9 @@ import {
   type CategorizationInput,
   type EmailDecision,
   Receipt,
+  RecordedEmailOutcome,
   anonymizeStructure,
+  captureFingerprint,
   decideEmail,
 } from "./forwarded-email-processing";
 import {
@@ -482,7 +484,22 @@ const recordEmailOutcome = Effect.fn(function* (
     yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,email_receipt_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone) VALUES(${review},${user},'email',${receipt.id},${outcome.reason},${current},${receipt.expires_at_ms},'CO','es-CO',${receipt.time_zone})`;
     yield* sql`UPDATE forwarded_email_receipts SET outcome='needs-review',outcome_review_id=${review} WHERE id=${receipt.id}`;
 
-    return;
+    return RecordedEmailOutcome.NeedsReview({ reason: outcome.reason });
+  }
+
+  const fingerprint = captureFingerprint(outcome.extraction);
+
+  const [original] =
+    yield* sql`SELECT outcome_transaction_id AS id FROM forwarded_email_receipts WHERE user_id=${user} AND capture_fingerprint=${fingerprint}`;
+
+  if (original !== undefined) {
+    const { id } = yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))(
+      original
+    );
+
+    yield* sql`UPDATE forwarded_email_receipts SET outcome='duplicate',outcome_transaction_id=${id} WHERE id=${receipt.id}`;
+
+    return RecordedEmailOutcome.Duplicate({ extraction: outcome.extraction });
   }
 
   const context = yield* Schema.decodeEffect(UserContext)({
@@ -514,7 +531,12 @@ const recordEmailOutcome = Effect.fn(function* (
     Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })
   )(response.body);
 
-  yield* sql`UPDATE forwarded_email_receipts SET outcome='accepted',outcome_transaction_id=${data.id} WHERE id=${receipt.id}`;
+  yield* sql`UPDATE forwarded_email_receipts SET outcome='accepted',outcome_transaction_id=${data.id},capture_fingerprint=${fingerprint} WHERE id=${receipt.id}`;
+
+  return RecordedEmailOutcome.Captured({
+    extraction: outcome.extraction,
+    categoryId: outcome.categoryId,
+  });
 });
 
 const settleEmail = Effect.fn(function* (
@@ -523,11 +545,13 @@ const settleEmail = Effect.fn(function* (
   mime: Awaited<ReturnType<typeof PostalMime.parse>>
 ) {
   const sql = yield* SqliteClient;
-  yield* recordEmailOutcome(owner, outcome);
+  const recorded = yield* recordEmailOutcome(owner, outcome);
 
   if (retainSample && mime.html !== undefined) {
     yield* sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${owner.user},${owner.receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${anonymizeStructure(mime.html)},${owner.receipt.expires_at_ms},'CO')`;
   }
+
+  return recorded;
 });
 
 const admitEmailModel = Effect.fn(
@@ -644,22 +668,20 @@ export const processLocalEmail = Effect.fn(function* (
         exact.value.delivery_digest !== receipt.delivery_digest ||
         exact.value.expires_at_ms !== receipt.expires_at_ms
       ) {
-        return false;
+        return Option.none<RecordedEmailOutcome>();
       }
 
-      yield* settleEmail({ user, receipt, current }, decision, mime);
-
-      return true;
+      return Option.some(yield* settleEmail({ user, receipt, current }, decision, mime));
     })
   );
 
-  if (!committed) return nothing();
+  if (Option.isNone(committed)) return nothing();
   yield* settleSharedEmailCapacity(env.DIRECTORY, receipt.id);
 
   if (receipt.admission === "manual") {
     yield* sendWhatsAppNotice({
       user,
-      text: manualForwardReply(decision.outcome),
+      text: manualForwardReply(committed.value),
       env,
       component: "forwarded-email",
     });

@@ -1,10 +1,11 @@
 import { Option, Predicate } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
+import type { TransactionExtraction } from "../../../src/core/transactions/contract";
 import {
   formatWhatsAppCategory,
   formatWhatsAppMoney,
 } from "../../../src/shell/channels/whatsapp/operations";
-import type { EmailDecision } from "./forwarded-email-processing";
+import type { RecordedEmailOutcome } from "./forwarded-email-processing";
 
 const gmailGuide = "https://docs.fidyapp.com/correo/gmail";
 
@@ -30,14 +31,24 @@ const echoableCounterparty = (name: string): Option.Option<string> => {
   return /[\p{L}\p{N}]/u.test(echoed) ? Option.some(echoed) : Option.none();
 };
 
-export const manualForwardReply = (outcome: EmailDecision["outcome"]): TranscriptText => {
-  if (Predicate.isTagged(outcome, "NeedsReview")) return reviewReply;
-  const { extraction, categoryId } = outcome;
-
-  const counterparty = Option.match(Option.flatMap(extraction.counterparty, echoableCounterparty), {
+const echoedCounterparty = (extraction: TransactionExtraction): string =>
+  Option.match(Option.flatMap(extraction.counterparty, echoableCounterparty), {
     onNone: () => "",
     onSome: (name) => " en " + name,
   });
+
+export const manualForwardReply = (outcome: RecordedEmailOutcome): TranscriptText => {
+  if (Predicate.isTagged(outcome, "NeedsReview")) return reviewReply;
+  const { extraction } = outcome;
+  const counterparty = echoedCounterparty(extraction);
+
+  if (Predicate.isTagged(outcome, "Duplicate")) {
+    return TranscriptText.make(
+      `El gasto de ${formatWhatsAppMoney(extraction.money)}${counterparty} ya estaba registrado, así que no lo registré otra vez.`
+    );
+  }
+
+  const { categoryId } = outcome;
 
   const category = Option.match(formatWhatsAppCategory(categoryId), {
     onNone: () => "",

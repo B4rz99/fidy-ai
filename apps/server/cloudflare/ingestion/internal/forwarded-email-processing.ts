@@ -16,6 +16,7 @@ import {
 import type { CategoryId } from "../../../src/core/categories/contract";
 import type { TransactionExtraction } from "../../../src/core/transactions/contract";
 import { CapturedInterpretationContext } from "../../../src/core/interpretation-evidence/contract";
+import { encodeMoneyAmount } from "../../../src/core/_shared/money";
 import { interpretNotificationEmail } from "../../../src/shell/ingestion/operations";
 
 const maximumTimeZoneCharacters = 128;
@@ -45,6 +46,29 @@ type SettledEmailOutcome = Data.TaggedEnum<{
 const SettledEmailOutcome = Data.taggedEnum<SettledEmailOutcome>();
 
 export type EmailDecision = Readonly<{ outcome: SettledEmailOutcome; retainSample: boolean }>;
+
+export type RecordedEmailOutcome = Data.TaggedEnum<{
+  Captured: { readonly extraction: TransactionExtraction; readonly categoryId: CategoryId };
+  Duplicate: { readonly extraction: TransactionExtraction };
+  NeedsReview: { readonly reason: EmailRawSampleReviewReason };
+}>;
+
+export const RecordedEmailOutcome = Data.taggedEnum<RecordedEmailOutcome>();
+
+const minuteMs = 60_000;
+
+export const captureFingerprint = (extraction: TransactionExtraction): string =>
+  JSON.stringify([
+    extraction.direction,
+    extraction.money.currency,
+    encodeMoneyAmount(extraction.money.amount),
+    Math.floor(DateTime.toEpochMillis(extraction.occurredAt) / minuteMs),
+    Option.getOrNull(
+      Option.map(extraction.counterparty, (name) =>
+        name.toLowerCase().replaceAll(/\s+/gu, " ").trim()
+      )
+    ),
+  ]);
 
 export type ModelExtraction<Requirements> = (
   input: Readonly<{ modelInput: NotificationEmailModelInput; timeZone: string }>

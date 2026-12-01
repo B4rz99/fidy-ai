@@ -44,7 +44,7 @@ export default {
           "^src/shell/api\\.ts$",
           "^src/shell/observability/trace/contract\\.ts$",
           "^src/shell/authorization/runtime\\.ts$",
-          "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
+          "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",
         ],
@@ -105,7 +105,7 @@ export default {
       name: "onboarding-imports-unpublished-native-authority",
       severity: "error",
       comment:
-        "The data-free coordinator invokes published owners; persistence and runtime authority stay private (#611).",
+        "The onboarding owner reads other owners only through their published contract, operations and runtime (ADR 0064, #611).",
       from: {
         path: "^cloudflare/onboarding/",
         pathNot: "\\.test\\.ts$",
@@ -114,7 +114,8 @@ export default {
         path: "^cloudflare/",
         pathNot: [
           "^cloudflare/onboarding/",
-          "^cloudflare/(consent|email-authentication|identity|provider-authentication|recovery|secret-material)/(contract|operations)\\.ts$",
+          "^cloudflare/[^/]+/(contract|operations|runtime)\\.ts$",
+          "^cloudflare/runtime/sqlite/(contract|operations)\\.ts$",
         ],
       },
     },

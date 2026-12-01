@@ -4,10 +4,12 @@ import { freezeDeep } from "./deep-freeze";
 import {
   HostedActiveRequest,
   HostedContextSection,
+  type HostedEmailExtractionContext,
   HostedInferenceError,
   HostedInferenceFailureReason,
   type HostedInferenceService,
   type HostedStructuredContext,
+  type HostedStructuredInput,
   type HostedStructuredPurpose,
   type HostedStructuredRequest,
   type HostedTextContext,
@@ -34,7 +36,11 @@ import type {
   PreparedStructuredExecution,
 } from "./adapter";
 import { maximumActiveRequestTokens, maximumHostedProviderAttempts } from "./limits";
-import { projectHostedStructuredContextInternal, projectHostedTextContextInternal } from "./prompt";
+import {
+  projectHostedEmailExtractionInternal,
+  projectHostedStructuredContextInternal,
+  projectHostedTextContextInternal,
+} from "./prompt";
 
 const copyInstant = (value: DateTime.Utc): DateTime.Utc =>
   DateTime.makeUnsafe(DateTime.toEpochMillis(value));
@@ -69,6 +75,20 @@ const isolateStructuredContext = (context: HostedStructuredContext): HostedStruc
     prior: context.prior,
     entries: context.entries.map(copyTimestampedEntry),
   });
+
+const isolateEmailExtractionContext = (
+  context: HostedEmailExtractionContext
+): HostedEmailExtractionContext =>
+  freezeDeep({
+    email: context.email,
+    receivedAt: copyInstant(context.receivedAt),
+    timeZone: context.timeZone,
+  });
+
+const structuredMessages = (input: HostedStructuredInput): ReadonlyArray<Prompt.MessageEncoded> =>
+  input.purpose === "conversation-compaction"
+    ? projectHostedStructuredContextInternal(isolateStructuredContext(input.context))
+    : projectHostedEmailExtractionInternal(isolateEmailExtractionContext(input.context));
 
 type ContinuationState<Continuation> = {
   guard: OneShotPreparation;
@@ -456,6 +476,7 @@ export const hostedStructuredCompactionObjectName = "compacted_conversation";
 
 const hostedStructuredObjectNames: Readonly<Record<HostedStructuredPurpose, string>> = {
   "conversation-compaction": hostedStructuredCompactionObjectName,
+  "notification-email-extraction": "notification_email_extraction",
 };
 
 const makeHostedStructuredRuntime = <Requirements>(
@@ -464,12 +485,11 @@ const makeHostedStructuredRuntime = <Requirements>(
   prepareStructured: <Output, Encoded extends Readonly<Record<string, unknown>>>(
     request: HostedStructuredRequest<Output, Encoded>
   ) => {
-    const context = isolateStructuredContext(request.context);
     const outputSchema = request.outputSchema;
 
     return adapter
       .prepare({
-        messages: projectHostedStructuredContextInternal(context),
+        messages: structuredMessages(request),
         objectName: hostedStructuredObjectNames[request.purpose],
         outputSchema,
       })

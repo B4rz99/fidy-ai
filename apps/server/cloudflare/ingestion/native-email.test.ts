@@ -17,6 +17,7 @@ import {
 import { expect } from "vitest";
 import { allowancePeriod } from "../../src/core/quotas/operations";
 import { freeForwardedEmailCap } from "../../src/core/ingestion/contract";
+import type { NotificationEmailModelOutput } from "../../src/shell/ingestion/contract";
 import {
   type EmailCapacityCommand,
   directoryName,
@@ -98,6 +99,28 @@ const davibankPurchase = {
       <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`,
 };
 
+const trackedLink = (text: string): string =>
+  `<a href="https://links.correo.example.test/ls/click?upn=u001.9182736450918273645091827364509182736450-2B12345678901234" target="_blank" style="color:#1973b8">${text}</a>`;
+
+const bbvaCardPurchase = {
+  quotedSender: "BBVA@bbvanet.com.co",
+  html: `<html><head><meta name="ROBOTS" content="NOINDEX, NOFOLLOW"><meta name="viewport" content="width=device-width, initial-scale=1"><style type="text/css">.ExternalClass {width: 100%;} table td {border-collapse: collapse;}</style><style type="text/css">@media only screen and (max-width: 480px) { .desktop {display: none !important;} .preheader {display: none;} }</style></head>
+<body><table role="presentation" width="100%"><tr><td class="preheader">Si no puedes ver este correo ${trackedLink("accede a la versi&oacute;n Web")}</td></tr>
+<tr><td><img src="https://links.correo.example.test/img/cn1234567890123456/logo.png" alt=""></td></tr>
+<tr><td><span><b>Hola,</b></span><br><span><b>PERSONA DE EJEMPLO</b></span></td></tr>
+<tr><td><b>Ref:76543210</b><div>En BBVA nos transformamos para poner en tus manos todas las oportunidades del mundo. A continuaci&oacute;n encuentras el comprobante de la transacci&oacute;n que realizaste.</div>
+<div><b>Detalles de la operaci&oacute;n:</b></div><ul>
+<li><b>Tarjeta terminada en:</b>&nbsp;*0056</li>
+<li><b>Fecha de la operaci&oacute;n:</b>&nbsp;2026-01-19</li>
+<li><b>Establecimiento:</b>&nbsp;Comercio ficticio*dl</li>
+<li><b>Valor:</b>&nbsp;$36,900.00</li>
+<li><b>Hora:</b>&nbsp;18:45</li></ul></td></tr>
+<tr><td class="desktop" style="display:none">Valor: $1,000,000.00</td></tr>
+<tr><td>Gracias por utilizar nuestros Canales Transaccionales. Si no eres el destinatario de este mensaje comun&iacute;cate con nosotros en los siguientes tel&eacute;fonos: Bogot&aacute;: 401 00 00 Medell&iacute;n: 493 83 00 L&iacute;nea nacional: 01 8000 912227</td></tr>
+<tr><td>Estemos conectados: ${trackedLink("Facebook")} ${trackedLink("X")} L&iacute;nea BBVA 01 8000 912227 Entra a ${trackedLink("www.bbva.com.co")}</td></tr>
+<tr><td>******************** AVISO LEGAL ************************** Este mensaje es solamente para la persona a la que va dirigido.</td></tr></table></body></html>`,
+};
+
 const forwardBoundary = "fidy-forward";
 
 const unknownFormat = {
@@ -137,6 +160,55 @@ const manualForward = ({
 
 const emailJourney = Effect.fn(function* () {
   return yield* emailRecipient(yield* (yield* nativeBillingPlatform)(), alice);
+});
+
+const unformattedPurchase = {
+  quotedSender: "noreply@rappicard.co",
+  html: "<p>Registramos un consumo con la tarjeta 4111 1111 1111 1111 de la cuenta 0012345678901 por $45.900 en TIENDA FICTICIA el 15/01/2026 a las 10:15.</p>",
+};
+
+const modelJourney = Effect.fn(function* (reply: typeof NotificationEmailModelOutput.Encoded) {
+  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
+    OPENAI_API_KEY: "fixture-openai",
+    HOSTED_AI_MODEL: "gpt-6-luna",
+  });
+
+  const provider = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
+  );
+
+  yield* native(() =>
+    provider.exec(
+      "CREATE TABLE email_model_requests(body TEXT NOT NULL); CREATE TABLE email_model_replies(content TEXT NOT NULL)"
+    )
+  );
+  yield* native(() =>
+    provider.exec("INSERT INTO email_model_replies VALUES(?)", JSON.stringify(reply))
+  );
+
+  const journey = yield* emailRecipient(runtime, alice);
+
+  const settled = Effect.fn(function* (material: string) {
+    expect((yield* journey.send(material)).status).toBe(204);
+
+    return yield* journey.owner
+      .exec(
+        "SELECT r.outcome,c.id IS NOT NULL AS sampled,c.expires_at_ms=r.expires_at_ms AS retained FROM forwarded_email_receipts r LEFT JOIN ingest_sample_candidates c ON c.receipt_id=r.id"
+      )
+      .pipe(
+        Effect.filterOrFail(
+          (rows) => rows.length === 1 && rows[0]?.outcome !== null,
+          () => "pending" as const
+        ),
+        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+      );
+  });
+
+  const modelRequests = native(() => provider.exec("SELECT body FROM email_model_requests")).pipe(
+    Effect.map((cursor) => Array.from(cursor, (row) => storedText(row.body)))
+  );
+
+  return { ...journey, settled, modelRequests };
 });
 
 const fixtureControl = Effect.fn(function* (
@@ -643,6 +715,149 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* native(() => bucket.head(storedText(row.object_key)))).toBeNull();
         expect(yield* owner.exec("SELECT id FROM ingest_sample_candidates")).toEqual([]);
         expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 1 }]);
+      })
+  );
+  test.effect(
+    "a supported email without a format becomes a Transaction extracted by the model without complete card or account numbers, attested as model extraction and retained as an IngestSample",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+          confidence: "confident",
+          amount: "45900",
+          currency: "COP",
+          direction: "outflow",
+          occurredAt: "2026-01-15T10:15:00-05:00",
+          counterparty: "TIENDA FICTICIA",
+        });
+
+        expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(
+          yield* owner.exec(
+            "SELECT amount,currency,direction,counterparty,occurred_at_ms FROM transactions WHERE user_id=?",
+            alice.user
+          )
+        ).toEqual([
+          {
+            amount: "45900",
+            currency: "COP",
+            direction: "outflow",
+            counterparty: "TIENDA FICTICIA",
+            occurred_at_ms: Date.parse("2026-01-15T15:15:00Z"),
+          },
+        ]);
+
+        const [attestation] = yield* owner.exec(
+          "SELECT kind,interpretation_revision,interpretation_json FROM source_attestations WHERE user_id=?",
+          alice.user
+        );
+
+        expect(attestation).toMatchObject({
+          kind: "notification-email",
+          interpretation_revision: "hosted-model-email-v1",
+        });
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
+            attestation?.interpretation_json
+          )
+        ).toMatchObject({
+          extractor: "hosted-model",
+          model: "gpt-6-luna",
+        });
+
+        const requests = yield* modelRequests;
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toContain("TIENDA FICTICIA");
+        expect(requests[0]).not.toMatch(/4111|0012345678901/u);
+      })
+  );
+
+  const reviewedModelOutput = Effect.fn(function* (
+    reply: typeof NotificationEmailModelOutput.Encoded
+  ) {
+    const { owner, recipient, settled } = yield* modelJourney(reply);
+
+    expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+      { outcome: "needs-review", sampled: 1, retained: 1 },
+    ]);
+    expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+      { reason: "unknown-format" },
+    ]);
+    expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
+  });
+
+  test.effect(
+    "an uncertain model result leaves a supported email without a format for review and retains its IngestSample",
+    () =>
+      reviewedModelOutput({
+        confidence: "uncertain",
+        amount: null,
+        currency: null,
+        direction: null,
+        occurredAt: null,
+        counterparty: null,
+      })
+  );
+  test.effect(
+    "model output the canonical extraction schema refuses leaves the email for review without a Transaction",
+    () =>
+      reviewedModelOutput({
+        confidence: "confident",
+        amount: "-45900",
+        currency: "COP",
+        direction: "outflow",
+        occurredAt: "2026-01-15T10:15:00-05:00",
+        counterparty: null,
+      })
+  );
+  test.effect("a deterministic format captures its email without consulting the model", () =>
+    Effect.gen(function* () {
+      const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+        confidence: "confident",
+        amount: "99999",
+        currency: "COP",
+        direction: "outflow",
+        occurredAt: "2026-01-15T10:15:00-05:00",
+        counterparty: "OTRO",
+      });
+
+      expect(yield* settled(manualForward({ to: recipient, ...davibankPurchase }))).toEqual([
+        { outcome: "accepted", sampled: 1, retained: 1 },
+      ]);
+      expect(yield* owner.exec("SELECT amount FROM transactions")).toEqual([{ amount: "12500" }]);
+      expect(yield* owner.exec("SELECT interpretation_revision FROM source_attestations")).toEqual([
+        { interpretation_revision: "davibank-card-v1" },
+      ]);
+      expect(yield* modelRequests).toEqual([]);
+    })
+  );
+
+  test.effect(
+    "a full BBVA card purchase email with styles, tracking links, hidden content and a phone footer becomes a Transaction through its format",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+          confidence: "uncertain",
+          amount: null,
+          currency: null,
+          direction: null,
+          occurredAt: null,
+          counterparty: null,
+        });
+
+        expect(yield* settled(manualForward({ to: recipient, ...bbvaCardPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(
+          yield* owner.exec("SELECT amount,currency,occurred_at_ms FROM transactions")
+        ).toEqual([
+          { amount: "36900", currency: "COP", occurred_at_ms: Date.parse("2026-01-19T23:45:00Z") },
+        ]);
+        expect(
+          yield* owner.exec("SELECT interpretation_revision FROM source_attestations")
+        ).toEqual([{ interpretation_revision: "bbva-card-purchase-v1" }]);
+        expect(yield* modelRequests).toEqual([]);
       })
   );
 });

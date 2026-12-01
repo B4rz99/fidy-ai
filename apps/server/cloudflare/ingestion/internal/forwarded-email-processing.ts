@@ -1,6 +1,10 @@
 import { PrivateObjectKey } from "../../private-objects/contract";
-import type { NotificationEmailOutcome } from "../../../src/shell/ingestion/contract";
-import { type Data, DateTime, Effect, Option, Schema } from "effect";
+import type {
+  NotificationEmailModelInput,
+  NotificationEmailModelOutcome,
+  NotificationEmailOutcome,
+} from "../../../src/shell/ingestion/contract";
+import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import type PostalMime from "postal-mime";
 import { ReceivedEmailId } from "../../../src/core/ingestion/contract";
 import { CapturedInterpretationContext } from "../../../src/core/interpretation-evidence/contract";
@@ -20,9 +24,15 @@ export const Receipt = Schema.Struct({
 
 type Receipt = typeof Receipt.Type;
 
-type EmailOutcome =
-  | NotificationEmailOutcome
-  | Data.TaggedEnum<{ NeedsReview: { readonly reason: "canonical-validation-failed" } }>;
+type SettledEmailOutcome =
+  | Data.TaggedEnum.Value<NotificationEmailOutcome, "Interpreted" | "NeedsReview">
+  | NotificationEmailModelOutcome;
+
+export type EmailDecision = Readonly<{ outcome: SettledEmailOutcome; retainSample: boolean }>;
+
+export type ModelExtraction<Requirements> = (
+  input: Readonly<{ modelInput: NotificationEmailModelInput; timeZone: string }>
+) => Effect.Effect<NotificationEmailModelOutcome, never, Requirements>;
 
 const maximumTagCount = 9999;
 
@@ -49,13 +59,15 @@ export const anonymizeStructure = (html: string): string => {
   return JSON.stringify(counts);
 };
 
-export const decideEmail = ({
+export const decideEmail = <Requirements>({
   parsed,
   receipt,
+  extract,
 }: {
   parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
   receipt: Receipt;
-}): Effect.Effect<EmailOutcome, Schema.SchemaError> =>
+  extract: ModelExtraction<Requirements>;
+}): Effect.Effect<EmailDecision, Schema.SchemaError, Requirements> =>
   Effect.gen(function* () {
     const content = {
       receivedEmailId: ReceivedEmailId.make(receipt.id),
@@ -74,7 +86,7 @@ export const decideEmail = ({
       createdAt: DateTime.formatIso(DateTime.makeUnsafe(receipt.received_at_ms)),
     };
 
-    return yield* interpretNotificationEmail({
+    const outcome = yield* interpretNotificationEmail({
       content,
       context: yield* Schema.decodeEffect(CapturedInterpretationContext)({
         serviceMarket: "CO",
@@ -82,4 +94,13 @@ export const decideEmail = ({
         timeZone: receipt.time_zone,
       }),
     });
+
+    if (!Predicate.isTagged(outcome, "Unrecognized")) {
+      return { outcome, retainSample: Predicate.isTagged(outcome, "Interpreted") };
+    }
+
+    return {
+      outcome: yield* extract({ modelInput: outcome.modelInput, timeZone: receipt.time_zone }),
+      retainSample: true,
+    };
   });

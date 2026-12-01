@@ -1,6 +1,6 @@
 import { UtcTimestamp } from "~/core/_shared/time";
 import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
-import { Data, Schema } from "effect";
+import { Data, type DateTime, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import {
   EmailForwardingAddress,
@@ -10,6 +10,7 @@ import {
   NeedsReviewStatus,
   NotificationEmailInterpretationReviewReason,
   type ParsedStatementRow,
+  type RedactedEmailText,
   ReviewCommand,
   ReviewDetail,
   ReviewEditResult,
@@ -348,9 +349,17 @@ type InterpretedNotificationEmail = {
   readonly evidence: NotificationEmailInterpretationEvidence;
 };
 
+export type NotificationEmailModelInput = Readonly<{
+  text: RedactedEmailText;
+  receivedAt: DateTime.Utc;
+}>;
+
+type UnrecognizedNotificationEmail = { readonly modelInput: NotificationEmailModelInput };
+
 export type NotificationEmailInterpretation = Data.TaggedEnum<{
   Interpreted: InterpretedNotificationEmail;
   NeedsReview: { readonly reason: EmailInterpretationReviewReason };
+  Unrecognized: UnrecognizedNotificationEmail;
 }>;
 
 export const NotificationEmailInterpretation = Data.taggedEnum<NotificationEmailInterpretation>();
@@ -360,9 +369,39 @@ export type NotificationEmailOutcome = Data.TaggedEnum<{
   NeedsReview: {
     readonly reason: EmailInterpretationReviewReason | "canonical-validation-failed";
   };
+  Unrecognized: UnrecognizedNotificationEmail;
 }>;
 
 export const NotificationEmailOutcome = Data.taggedEnum<NotificationEmailOutcome>();
+
+export const notificationEmailModelRevision = InterpretationRevision.make("hosted-model-email-v1");
+
+export const NotificationEmailModelEvidence = Schema.Struct({
+  extractor: Schema.Literal("hosted-model"),
+  model: Schema.NonEmptyString,
+  revision: InterpretationRevision,
+});
+
+export type NotificationEmailModelEvidence = typeof NotificationEmailModelEvidence.Type;
+
+export const NotificationEmailModelOutput = Schema.Struct({
+  confidence: Schema.Literals(["confident", "uncertain"]),
+  amount: Schema.NullOr(Schema.String),
+  currency: Schema.NullOr(Schema.String),
+  direction: Schema.NullOr(Schema.Literals(["inflow", "outflow"])),
+  occurredAt: Schema.NullOr(Schema.String),
+  counterparty: Schema.NullOr(Schema.String),
+});
+
+export type NotificationEmailModelOutcome = Data.TaggedEnum<{
+  ModelExtracted: {
+    readonly extraction: TransactionExtraction;
+    readonly evidence: NotificationEmailModelEvidence;
+  };
+  NeedsReview: { readonly reason: Extract<EmailInterpretationReviewReason, "unknown-format"> };
+}>;
+
+export const NotificationEmailModelOutcome = Data.taggedEnum<NotificationEmailModelOutcome>();
 
 export class EmailCatalogGenerationFailed extends Data.TaggedError("EmailCatalogGenerationFailed")<{
   readonly reason: "missing-formats" | "missing-fixture" | "stale-catalog";

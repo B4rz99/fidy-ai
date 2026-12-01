@@ -13,6 +13,7 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("davibank-card"),
   revision: InterpretationRevision.make("davibank-card-v1"),
   routingAnchors: ["davibank"],
+  recognize: (document) => document.text.includes("con tu tarjeta visa oro"),
   interpret: (document, context) => {
     if (!document.text.includes("con tu tarjeta visa oro")) return Option.none();
     const accountHints = decodeAccountHints({ instrumentLabel: "visa oro" });

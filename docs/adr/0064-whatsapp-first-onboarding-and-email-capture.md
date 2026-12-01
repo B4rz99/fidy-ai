@@ -29,6 +29,10 @@ after.
   after complete financial identifiers are removed, and retained as IngestSamples for a future
   format. Category comes from the User's keyword rules, else from the model without reasoning.
   Confident results become Transactions directly; uncertain ones become NeedsReviewItems.
+- **Rendered text only.** Interpretation reads the rendered text of real bank emails: head, style
+  and hidden elements and every attribute are ignored instead of refused, and stylesheets are not
+  evaluated. Complete financial identifiers are removed from that text before any format or the
+  model reads it; a format whose field loses its value sends the email to review.
 
 ## Consequences
 

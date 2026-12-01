@@ -47,7 +47,23 @@ import {
   retentionMs,
 } from "./email-envelope";
 import { claimIngestionCapacity, settleSharedEmailCapacity } from "./email-capacity";
-import { Receipt, anonymizeStructure, decideEmail } from "./forwarded-email-processing";
+import {
+  type EmailDecision,
+  Receipt,
+  anonymizeStructure,
+  decideEmail,
+} from "./forwarded-email-processing";
+import { extractNotificationEmail } from "../../../src/shell/ingestion/operations";
+import {
+  HostedInferenceError,
+  HostedInferenceFailureReason,
+} from "../../../src/shell/hosted-inference/contract";
+import type { OpenAiEnvironment } from "../../ai/contract";
+import { LocalHostedInference } from "../../ai/runtime";
+import {
+  chargeLocalProvider,
+  reserveSharedProviderSpend,
+} from "../../resource-admission/operations";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
@@ -399,54 +415,98 @@ const liveReceipt = Effect.fn(function* (user: UserId, id: string, current: numb
     : Option.some(yield* Schema.decodeUnknownEffect(Receipt)(raw));
 });
 
-const settleEmail = Effect.fn(function* (
+const recordEmailOutcome = Effect.fn(function* (
   { user, receipt, current }: { user: UserId; receipt: typeof Receipt.Type; current: number },
-  outcome: Effect.Success<ReturnType<typeof decideEmail>>,
-  mime: Awaited<ReturnType<typeof PostalMime.parse>>
+  outcome: EmailDecision["outcome"]
 ) {
   const sql = yield* SqliteClient;
 
-  if (Predicate.isTagged(outcome, "Interpreted")) {
-    const context = yield* Schema.decodeEffect(UserContext)({
-      serviceMarket: "CO",
-      locale: "es-CO",
-      timeZone: receipt.time_zone,
-    });
-
-    const plan = yield* prepareSourcedCapture(
-      { ...outcome.extraction, notes: Option.none(), categoryId: Option.none() },
-      { userId: user, current },
-
-      {
-        kind: "notification-email",
-        context,
-        revision: outcome.evidence.revision,
-        receiptId: receipt.id,
-        sha256: receipt.delivery_digest,
-        format: "notification-email",
-        interpretation: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
-          outcome.evidence
-        ),
-      }
-    );
-
-    const response = yield* plan.commit;
-
-    const { data } = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })
-    )(response.body);
-
-    yield* sql`UPDATE forwarded_email_receipts SET outcome='accepted',outcome_transaction_id=${data.id} WHERE id=${receipt.id}`;
-
-    if (mime.html !== undefined) {
-      yield* sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${user},${receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${anonymizeStructure(mime.html)},${receipt.expires_at_ms},'CO')`;
-    }
-  } else {
+  if (Predicate.isTagged(outcome, "NeedsReview")) {
     const review = newId();
     yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,email_receipt_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone) VALUES(${review},${user},'email',${receipt.id},${outcome.reason},${current},${receipt.expires_at_ms},'CO','es-CO',${receipt.time_zone})`;
     yield* sql`UPDATE forwarded_email_receipts SET outcome='needs-review',outcome_review_id=${review} WHERE id=${receipt.id}`;
+
+    return;
+  }
+
+  const context = yield* Schema.decodeEffect(UserContext)({
+    serviceMarket: "CO",
+    locale: "es-CO",
+    timeZone: receipt.time_zone,
+  });
+
+  const plan = yield* prepareSourcedCapture(
+    { ...outcome.extraction, notes: Option.none(), categoryId: Option.none() },
+    { userId: user, current },
+
+    {
+      kind: "notification-email",
+      context,
+      revision: outcome.evidence.revision,
+      receiptId: receipt.id,
+      sha256: receipt.delivery_digest,
+      format: "notification-email",
+      interpretation: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        outcome.evidence
+      ),
+    }
+  );
+
+  const response = yield* plan.commit;
+
+  const { data } = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })
+  )(response.body);
+
+  yield* sql`UPDATE forwarded_email_receipts SET outcome='accepted',outcome_transaction_id=${data.id} WHERE id=${receipt.id}`;
+});
+
+const settleEmail = Effect.fn(function* (
+  owner: { user: UserId; receipt: typeof Receipt.Type; current: number },
+  { outcome, retainSample }: EmailDecision,
+  mime: Awaited<ReturnType<typeof PostalMime.parse>>
+) {
+  const sql = yield* SqliteClient;
+  yield* recordEmailOutcome(owner, outcome);
+
+  if (retainSample && mime.html !== undefined) {
+    yield* sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${owner.user},${owner.receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${anonymizeStructure(mime.html)},${owner.receipt.expires_at_ms},'CO')`;
   }
 });
+
+const admitEmailModel = Effect.fn(
+  function* (input: {
+    directory: LocalIngestionEnvironment["DIRECTORY"];
+    user: UserId;
+    receiptId: string;
+    units: number;
+  }) {
+    const work = { phase: "model" as const, units: input.units };
+    const now = yield* Clock.currentTimeMillis;
+
+    if (Option.isNone(yield* liveReceipt(input.user, input.receiptId, now))) return false;
+
+    if (!(yield* reserveSharedProviderSpend(input.directory, work))) return false;
+
+    return yield* Effect.gen(function* () {
+      const current = yield* Clock.currentTimeMillis;
+
+      return (
+        Option.isSome(yield* liveReceipt(input.user, input.receiptId, current)) &&
+        (yield* chargeLocalProvider(work, "user", current))
+      );
+    }).pipe(withStoreCapacity("required"));
+  },
+  Effect.tapError(Effect.logDebug),
+  Effect.mapError(
+    () =>
+      new HostedInferenceError({
+        reason: HostedInferenceFailureReason.AdmissionUnavailable(),
+        retryable: false,
+        retryAfter: Option.none(),
+      })
+  )
+);
 
 const matchesEmailObject = (object: R2ObjectBody, receipt: typeof Receipt.Type): boolean =>
   object.size === receipt.byte_length &&
@@ -455,7 +515,7 @@ const matchesEmailObject = (object: R2ObjectBody, receipt: typeof Receipt.Type):
 
 export const processLocalEmail = Effect.fn(function* (
   request: Request,
-  env: LocalIngestionEnvironment,
+  env: LocalIngestionEnvironment & OpenAiEnvironment,
   owns: (user: string) => boolean
 ) {
   const work = yield* Schema.decodeUnknownEffect(ForwardedEmailWork)(
@@ -481,7 +541,19 @@ export const processLocalEmail = Effect.fn(function* (
     object.arrayBuffer().then((bytes) => PostalMime.parse(bytes, mimeOptions))
   );
 
-  const outcome = yield* decideEmail({ parsed: mime, receipt });
+  const decision = yield* decideEmail({
+    parsed: mime,
+    receipt,
+    extract: (input) =>
+      extractNotificationEmail({
+        ...input,
+        inference: LocalHostedInference.make({
+          environment: env,
+          admit: (units) =>
+            admitEmailModel({ directory: env.DIRECTORY, user, receiptId: receipt.id, units }),
+        }),
+      }),
+  });
 
   const committed = yield* withStoreCapacity("growth")(
     Effect.gen(function* () {
@@ -497,7 +569,7 @@ export const processLocalEmail = Effect.fn(function* (
         return false;
       }
 
-      yield* settleEmail({ user, receipt, current }, outcome, mime);
+      yield* settleEmail({ user, receipt, current }, decision, mime);
 
       return true;
     })

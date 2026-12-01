@@ -159,6 +159,9 @@ const renderPrompt = Effect.fn(function* (
   const webAuthClient = makeWebAuthClient({ apiOrigin, httpClient });
   const entry = sessionEntry(standing);
 
+  if (entry.binding === null) return yield* Effect.die("Missing binding");
+  const binding = entry.binding;
+
   const registry = yield* Effect.acquireRelease(
     Effect.sync(() =>
       AtomRegistry.make({
@@ -166,7 +169,7 @@ const renderPrompt = Effect.fn(function* (
           apiClient,
           webAuthClient,
           initial: {
-            binding: entry.binding ?? "none",
+            binding,
             initial: entry.initial,
             receivedAt: DateTime.toEpochMillis(now),
           },

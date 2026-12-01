@@ -62,7 +62,12 @@ const signInFromWhatsApp = Effect.fn(function* (runtime: Miniflare, caller: stri
   expect(approval.status).toBe(200);
   yield* native(() => approval.arrayBuffer());
   const redeemed = yield* web.post("/web/pairings/redeem", pairing);
-  const cookie = (redeemed.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const setCookie = redeemed.headers.get("set-cookie");
+
+  if (setCookie === null) return yield* Effect.die("Missing session cookie");
+  const [cookie] = setCookie.split(";");
+
+  if (cookie === undefined) return yield* Effect.die("Missing session cookie");
   yield* native(() => redeemed.arrayBuffer());
 
   const bound = yield* native(() =>

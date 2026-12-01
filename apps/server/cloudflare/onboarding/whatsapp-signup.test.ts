@@ -118,8 +118,13 @@ const invitationOf = (message: typeof SentMessage.Type): ShownMessage =>
       }
     : { body: message.text.body, buttons: [] };
 
+const photo: InboundContent = {
+  type: "image",
+  image: { id: "media.photo", caption: "almuerzo 25 mil" },
+};
+
 const firstMessages: ReadonlyArray<readonly [string, InboundContent]> = [
-  ["photo", { type: "image", image: { id: "media.photo", caption: "almuerzo 25 mil" } }],
+  ["photo", photo],
   [
     "voice note",
     {
@@ -174,7 +179,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(text("Hola"), first)).toBe(200);
         expect(yield* send(text("Hola"), first)).toBe(200);
-        expect(yield* send(firstMessages[0]?.[1] ?? text("Foto"))).toBe(200);
+        expect(yield* send(photo)).toBe(200);
         expect(yield* send(text("¿Hola?"))).toBe(200);
 
         expect((yield* outbound(caller)).map(invitationOf)).toEqual(

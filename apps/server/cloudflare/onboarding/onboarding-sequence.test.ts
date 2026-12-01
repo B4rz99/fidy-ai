@@ -192,7 +192,11 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     const all = yield* answers(answered);
     yield* delivered("wamid.answer-" + answered);
 
-    return all[answered - 1] ?? "";
+    const latest = all[answered - 1];
+
+    if (latest === undefined) return yield* Effect.die("Missing hosted answer");
+
+    return latest;
   });
 
   const systemPrompt = Effect.fn(function* () {
@@ -330,7 +334,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const before = yield* texts();
 
         const accepted = yield* turn("sí", [enableForwarding]);
-        expect(accepted).toContain("en un mensaje aparte");
+        expect(accepted).toContain(
+          "Ya te envié tu dirección de correo de Fidy en un mensaje aparte"
+        );
         expect(accepted).toContain("compra reciente de tu banco");
         expect(accepted).not.toContain("@fidymail.com");
 

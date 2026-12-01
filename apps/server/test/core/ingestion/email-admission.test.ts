@@ -36,7 +36,7 @@ it("reads the quoted sender from HTML when the plain part has no forward header"
   ).toEqual(EmailAdmission.ManualForward({ sender: "BBVA@bbvanet.com.co" }));
 });
 
-it("refuses mail whose first quoted sender is unsupported, absent, or only claimed outside a forward header", () => {
+it("recognizes a Manual forward whose first quoted sender is unsupported and refuses mail without a forward header or quoted sender", () => {
   expect(
     [
       "---------- Forwarded message ---------\nFrom: Banco <alertas@banco.example>\n",
@@ -45,8 +45,8 @@ it("refuses mail whose first quoted sender is unsupported, absent, or only claim
       "---------- Forwarded message ---------\nDate: Mon\nSubject: Compra\nTo: persona@example.com\n",
     ].map((text) => decideEmailAdmission(textEmail(text)))
   ).toEqual([
-    EmailAdmission.Refused(),
-    EmailAdmission.Refused(),
+    EmailAdmission.UnsupportedManualForward(),
+    EmailAdmission.UnsupportedManualForward(),
     EmailAdmission.Refused(),
     EmailAdmission.Refused(),
   ]);

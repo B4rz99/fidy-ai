@@ -220,6 +220,7 @@ export type EmailAdmission = Data.TaggedEnum<{
   AutomaticForward: { readonly sender: SupportedSender };
   GmailForwardingVerification: { readonly confirmation: URL };
   ManualForward: { readonly sender: SupportedSender };
+  UnsupportedManualForward: {};
   Refused: {};
 }>;
 
@@ -259,9 +260,13 @@ export const decideEmailAdmission = (
 ): EmailAdmission =>
   Option.match(email.authenticated, {
     onNone: () =>
-      Option.match(Option.flatMap(findQuotedSender(email), findSupportedSender), {
+      Option.match(findQuotedSender(email), {
         onNone: () => EmailAdmission.Refused(),
-        onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+        onSome: (quoted) =>
+          Option.match(findSupportedSender(quoted), {
+            onNone: () => EmailAdmission.UnsupportedManualForward(),
+            onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+          }),
       }),
     onSome: (sender) =>
       sender === googleForwardingSender

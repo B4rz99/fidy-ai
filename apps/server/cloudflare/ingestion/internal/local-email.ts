@@ -36,6 +36,9 @@ import {
 
 import { settleObservedOriginal, trackOriginalPut } from "./original-writers";
 import { confirmGmailForwarding } from "./gmail-forwarding";
+import { manualForwardReply } from "./manual-forward-reply";
+import { explainUnsupportedSender } from "./unsupported-sender";
+import { sendWhatsAppNotice } from "../../agent/operations";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "../../private-objects/operations";
 import { prepareSourcedCapture } from "../../transactions/operations";
 import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";
@@ -237,9 +240,11 @@ const existingReceipt = Effect.fn(function* (prior: unknown, state: unknown, now
   return state === "queued" ? nothing() : receipt;
 });
 
+type ReceiptAdmission = (typeof Receipt.Type)["admission"];
+
 const reserveEmail = Effect.fn(function* (
   { userId, id, part }: { userId: UserId; id: string; part: string },
-  { digest, size }: { digest: string; size: number },
+  { digest, size, admission }: { digest: string; size: number; admission: ReceiptAdmission },
   storage: DurableObjectStorage
 ) {
   const sql = yield* SqliteClient;
@@ -272,7 +277,7 @@ const reserveEmail = Effect.fn(function* (
     expires = now + retentionMs;
 
   const [inserted] =
-    yield* sql`INSERT INTO forwarded_email_receipts(id,user_id,delivery_digest,object_key,byte_length,received_at_ms,expires_at_ms,time_zone,state,stage_checked_at_ms,forwarding_address_id) VALUES(${receipt},${userId},${digest},${key},${size},${now},${expires},${active.value.time_zone},'storing',${now},${id}) RETURNING *`;
+    yield* sql`INSERT INTO forwarded_email_receipts(id,user_id,delivery_digest,object_key,byte_length,received_at_ms,expires_at_ms,time_zone,state,stage_checked_at_ms,forwarding_address_id,admission) VALUES(${receipt},${userId},${digest},${key},${size},${now},${expires},${active.value.time_zone},'storing',${now},${id},${admission}) RETURNING *`;
 
   yield* preserveStoreAlarm(storage, Math.min(expires, now + emailStageRetryMs));
 
@@ -366,10 +371,10 @@ const retainEmail = Effect.fn(function* (
     part: string;
     storage: DurableObjectStorage;
   },
-  { bytes, digest }: { bytes: Uint8Array; digest: string }
+  { bytes, digest, admission }: { bytes: Uint8Array; digest: string; admission: ReceiptAdmission }
 ) {
   const reserved = yield* withStoreCapacity("growth")(
-    reserveEmail({ userId, id, part }, { digest, size: bytes.length }, storage)
+    reserveEmail({ userId, id, part }, { digest, size: bytes.length, admission }, storage)
   );
 
   if (isResponse(reserved)) return reserved;
@@ -431,19 +436,19 @@ export const admitLocalEmail = Effect.fn(
       )
     );
 
-    if (EmailAdmission.$is("GmailForwardingVerification")(admission)) {
-      const confirmed = yield* confirmGmailForwarding({
-        user: userId,
-        digest,
-        confirmation: admission.confirmation,
-        env,
-        storage,
-      });
+    const owner = { env, userId, id, part, storage };
 
-      return confirmed === "accepted" ? nothing() : refused();
-    }
-
-    return yield* retainEmail({ env, userId, id, part, storage }, { bytes, digest });
+    return yield* EmailAdmission.$match(admission, {
+      GmailForwardingVerification: ({ confirmation }) =>
+        confirmGmailForwarding({ user: userId, digest, confirmation, env, storage }).pipe(
+          Effect.map((confirmed) => (confirmed === "accepted" ? nothing() : refused()))
+        ),
+      ManualForward: () => retainEmail(owner, { bytes, digest, admission: "manual" }),
+      AutomaticForward: () => retainEmail(owner, { bytes, digest, admission: "automatic" }),
+      UnsupportedManualForward: () =>
+        explainUnsupportedSender({ user: userId, digest, env, storage }).pipe(Effect.as(refused())),
+      Refused: () => Effect.succeed(refused()),
+    });
   },
   Effect.mapError((cause) => new CanonicalAdmissionUnavailable({ cause }))
 );
@@ -649,7 +654,17 @@ export const processLocalEmail = Effect.fn(function* (
     })
   );
 
-  if (committed) yield* settleSharedEmailCapacity(env.DIRECTORY, receipt.id);
+  if (!committed) return nothing();
+  yield* settleSharedEmailCapacity(env.DIRECTORY, receipt.id);
+
+  if (receipt.admission === "manual") {
+    yield* sendWhatsAppNotice({
+      user,
+      text: manualForwardReply(decision.outcome),
+      env,
+      component: "forwarded-email",
+    });
+  }
 
   return nothing();
 });

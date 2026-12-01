@@ -28,6 +28,7 @@ export const Receipt = Schema.Struct({
   received_at_ms: Schema.Int,
   expires_at_ms: Schema.Int,
   time_zone: Schema.String.check(Schema.isBetweenLength(1, maximumTimeZoneCharacters)),
+  admission: Schema.Literals(["manual", "automatic"]),
 });
 
 type Receipt = typeof Receipt.Type;

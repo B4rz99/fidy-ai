@@ -4,7 +4,7 @@ import { TranscriptText } from "../../../src/core/agent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import { GmailForwardingHttp } from "../../../src/shell/outbound-http/operations";
 import type { WhatsAppNoticeEnvironment } from "../../agent/contract";
-import { sendWhatsAppNotice } from "../../agent/operations";
+import { sendWhatsAppNotice } from "../../agent/runtime";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 
 export const gmailConfirmationRetentionMs = 604_800_000;

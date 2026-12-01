@@ -38,7 +38,7 @@ import { settleObservedOriginal, trackOriginalPut } from "./original-writers";
 import { confirmGmailForwarding } from "./gmail-forwarding";
 import { manualForwardReply } from "./manual-forward-reply";
 import { explainUnsupportedSender } from "./unsupported-sender";
-import { sendWhatsAppNotice } from "../../agent/operations";
+import { sendWhatsAppNotice } from "../../agent/runtime";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "../../private-objects/operations";
 import { prepareSourcedCapture } from "../../transactions/operations";
 import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";

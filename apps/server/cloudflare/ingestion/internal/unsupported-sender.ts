@@ -3,7 +3,7 @@ import { Clock, Effect } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import type { WhatsAppNoticeEnvironment } from "../../agent/contract";
-import { sendWhatsAppNotice } from "../../agent/operations";
+import { sendWhatsAppNotice } from "../../agent/runtime";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 
 export const unsupportedNoticeRetentionMs = 86_400_000;

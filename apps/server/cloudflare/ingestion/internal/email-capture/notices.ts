@@ -1,4 +1,4 @@
-import { Effect, Option, Result, Schema } from "effect";
+import { Brand, Effect, Option, Result, Schema } from "effect";
 import { TranscriptText } from "../../../../src/core/agent/contract";
 import { Sha256Digest } from "../../../../src/core/consent/contract";
 import type { UserId } from "../../../../src/core/identity/contract";
@@ -16,20 +16,20 @@ import { EmailOutcome } from "./reading";
 
 const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
 
-const echoSafeName: unique symbol = Symbol("EchoSafeName");
+type EchoSafeName = string & Brand.Brand<"EchoSafeName">;
 
-type EchoSafeName = Readonly<{ [echoSafeName]: string }>;
+const brandEchoSafe = Brand.nominal<EchoSafeName>();
 
 const toEchoSafeName = (name: string): Option.Option<EchoSafeName> =>
   Option.map(
     formatWhatsAppCounterparty(
       readModelSafeText(toModelSafeText(name)).replaceAll("[número retirado]", " ")
     ),
-    (safe) => Object.freeze({ [echoSafeName]: safe })
+    brandEchoSafe
   );
 
 const echoed = (name: Option.Option<EchoSafeName>): string =>
-  Option.match(name, { onNone: () => "", onSome: (safe) => " en " + safe[echoSafeName] });
+  Option.match(name, { onNone: () => "", onSome: (safe) => " en " + safe });
 
 const reviewReply = TranscriptText.make(
   "Recibí tu correo, pero no pude leerlo con seguridad, así que lo dejé pendiente de revisión. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."

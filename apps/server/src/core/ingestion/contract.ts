@@ -1,6 +1,6 @@
 import { CategoryId } from "~/core/categories/contract";
 import { freeAllowanceLimits } from "~/core/quotas/contract";
-import { type Array as Arr, Option, Schema, Struct } from "effect";
+import { type Array as Arr, Brand, Option, Schema, Struct } from "effect";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
@@ -882,11 +882,14 @@ const removeCompleteNumbers = (text: string): string =>
     .trim()
     .replaceAll(letterFree, withoutCompleteNumber);
 
-const modelSafeText: unique symbol = Symbol("ModelSafeText");
+export type ModelSafeText = Readonly<{ read: () => string }> & Brand.Brand<"ModelSafeText">;
 
-export type ModelSafeText = Readonly<{ [modelSafeText]: string }>;
+const brandModelSafe = Brand.nominal<ModelSafeText>();
 
-export const toModelSafeText = (text: string): ModelSafeText =>
-  Object.freeze({ [modelSafeText]: removeCompleteNumbers(text) });
+export const toModelSafeText = (text: string): ModelSafeText => {
+  const redacted = removeCompleteNumbers(text);
 
-export const readModelSafeText = (text: ModelSafeText): string => text[modelSafeText];
+  return brandModelSafe(Object.freeze({ read: () => redacted }));
+};
+
+export const readModelSafeText = (text: ModelSafeText): string => text.read();

@@ -21,7 +21,7 @@ const safeSource = [
   /^src\/client\.ts$/u,
   /^src\/shell\/native-http\/runtime\.ts$/u,
   /^src\/(?:browser-bootstrap|browser-transport)\.ts$/u,
-  /^src\/shell\/(?:browser-transport|processing-consent|identity|categories|transactions|subscription|tokens|budgets|dashboard|insights|recurring|recurring-plans|connections|public-http|schema-codecs|browser-login|recovery|ingestion|web-session|web-authentication|provider-authentication|oauth-agents|memory|quotas)\/contract\.ts$/u,
+  /^src\/shell\/(?:browser-transport|processing-consent|identity|categories|transactions|subscription|tokens|budgets|dashboard|insights|recurring|recurring-plans|connections|public-http|schema-codecs|browser-login|recovery|ingestion|web-session|web-authentication|provider-authentication|oauth-agents|memory|quotas|onboarding)\/contract\.ts$/u,
   /^src\/shell\/agent\/contract\.ts$/u,
   /^src\/shell\/observability\/trace\/contract\.ts$/u,
   /^src\/core\//u,

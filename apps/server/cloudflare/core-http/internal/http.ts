@@ -36,7 +36,10 @@ import { connectionCallbackPath } from "../../connections/contract";
 
 import type { HttpClient } from "effect/http";
 
-import { ownsProviderAuthenticationPath } from "../../provider-authentication/operations";
+import {
+  ownsProviderAuthenticationPath,
+  ownsProviderLinkPath,
+} from "../../provider-authentication/operations";
 
 import { oauthPaths } from "../../../src/shell/oauth-agents/contract";
 
@@ -503,6 +506,7 @@ const nativeAuthenticationOrCanonical = (
 
 const nativeSessionWrite = (path: string, nativePrivacy: boolean): boolean =>
   (nativePrivacy && path === "/web/privacy/transactions") ||
+  ownsProviderLinkPath(path) ||
   isLocalHostedPath(path) ||
   path === "/web/privacy/erasure" ||
   ["/recovery/backup-code/rotate", emailReplacementPath, emailReplacementCompletionPath].includes(

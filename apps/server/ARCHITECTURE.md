@@ -118,6 +118,11 @@ the forwarding operations while intake is disabled.
 An unknown WhatsApp caller's pending Consent exchange stays in the Directory until the explicit
 «Acepto» decision reserves its identity route. The new User then commits its ConsentRecord,
 TrialPeriod and WhatsAppIdentity in one transaction before the Directory establishes the route.
+Linking Google or Microsoft later reserves the provider and recovery routes for the session's User in
+the Directory, commits the ProviderCredential and BackupRecoveryCode in one User transaction, then
+establishes the routes; a failed commit releases the reservation. While the User has no
+ProviderCredential, the application session context reports it and the last three days of the
+TrialPeriod add one linking request to a WhatsApp answer.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

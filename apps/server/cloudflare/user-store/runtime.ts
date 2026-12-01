@@ -5,6 +5,7 @@ import {
   observeNativePending,
 } from "../runtime/operational-health/operations";
 import { HostedPauseNotice } from "../insights/contract";
+import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
 import { localProactivityObservations, nativePauseNotice } from "../insights/operations";
 import { BudgetThresholdEvaluation } from "../budgets/contract";
 import {
@@ -1182,14 +1183,29 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
     }
 
+    return this.credentialSecurityRequest(request, path, owns);
+  }
+  private credentialSecurityRequest(
+    request: Request,
+    path: string,
+    owns: (id: string) => boolean
+  ): Option.Option<Promise<Response>> {
+    if (ownsProviderLinkPath(path)) {
+      return Option.some(
+        this.runtime.runPromise(linkLocalProvider({ request, directory: this.env.DIRECTORY, owns }))
+      );
+    }
+
     if (path === "/recovery/backup-code/rotate") {
-      return respond(
-        rotateLocalRecovery({
-          request,
-          directory: this.env.DIRECTORY,
-          owns,
-          storage: this.ctx.storage,
-        })
+      return Option.some(
+        this.runtime.runPromise(
+          rotateLocalRecovery({
+            request,
+            directory: this.env.DIRECTORY,
+            owns,
+            storage: this.ctx.storage,
+          })
+        )
       );
     }
 

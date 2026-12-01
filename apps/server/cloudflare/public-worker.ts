@@ -8,6 +8,7 @@ import {
 import { cliDistributionResponse } from "./cli-distribution/runtime";
 import {
   microsoftProviderPaths,
+  providerLinkPaths,
   providerPaths,
 } from "../src/shell/provider-authentication/contract";
 import { oauthPaths } from "../src/shell/oauth-agents/contract";
@@ -242,6 +243,7 @@ const emailAuthenticationPaths = [
 
 const postPaths = new Set<string>([
   callbackPath,
+  ...Object.values(providerLinkPaths),
   wompiBillingEventPath,
   rotateRecoveryPath,
   ...replacementPaths,
@@ -265,6 +267,7 @@ const postPaths = new Set<string>([
 
 const browserMutationPaths = new Set<string>([
   rotateRecoveryPath,
+  ...Object.values(providerLinkPaths),
   ...replacementPaths,
   microsoftProviderPaths.start,
   microsoftProviderPaths.status,
@@ -386,6 +389,7 @@ const providerHeaders = (request: Request, path: string): Headers =>
 const cookieForwardPaths = new Set<string>([
   "/web/session/logout",
   rotateRecoveryPath,
+  ...Object.values(providerLinkPaths),
   statementStagingPath,
   ...hostedBrowserPaths,
 ]);

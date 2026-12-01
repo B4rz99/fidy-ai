@@ -162,6 +162,10 @@ Google and Microsoft signup on the web requires a ProviderCredential keyed by th
 and subject. WhatsApp signup creates a User with only a WhatsAppIdentity, after current versioned Consent from that authenticated caller
 ([ADR 0064](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md)). Contact email never establishes identity, merges Users, creates a VerifiedEmailCredential,
 or substitutes mailbox ownership proof. Missing/changed email claims preserve the same User.
+Linking a ProviderCredential to an existing User requires a fresh WebSession of that User and a
+verified provider attempt bound to a private pairing verifier; it never creates a User or binds the
+pairing. The Directory refuses an issuer and subject owned by another User, never merging Users. The
+User commits the credential and its first BackupRecoveryCode together and discloses the code once.
 A VerifiedEmailCredential is globally unique after
 trim-and-lowercase normalization; provider-specific dot or plus-address folding is not proof of
 equivalence. The credential may approve BrowserLoginPairing for ordinary email login or recovery to

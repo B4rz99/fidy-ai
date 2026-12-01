@@ -15,6 +15,16 @@ import {
 import { providerConfiguration as nativeProviderConfiguration } from "./internal/configuration";
 import { validateGoogleToken as nativeValidateGoogleToken } from "./internal/google-token";
 import { validateMicrosoftToken as nativeValidateMicrosoftToken } from "./internal/microsoft-token";
+import {
+  linkLocalProvider as nativeLinkLocalProvider,
+  ownsProviderLinkPath as nativeOwnsProviderLinkPath,
+} from "./internal/local-link";
+
+export const ownsProviderLinkPath: typeof nativeOwnsProviderLinkPath = (path) =>
+  nativeOwnsProviderLinkPath(path);
+
+export const linkLocalProvider: typeof nativeLinkLocalProvider = (input) =>
+  nativeLinkLocalProvider(input);
 
 export const ownsProviderAuthenticationPath = (path: string): boolean =>
   [...Object.values(providerPaths), ...Object.values(microsoftProviderPaths)].some(

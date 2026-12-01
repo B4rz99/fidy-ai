@@ -27,8 +27,13 @@ export const parseMoneyInput = ({
     Option.filter((money) => BigDecimal.isPositive(money.amount))
   );
 
+export const encodeMoney = (
+  money: Transaction["money"]
+): Readonly<{ amount: string; currency: string }> =>
+  Schema.encodeSync(Transaction.fields.money)(money);
+
 export const formatMoneyInput = (money: Transaction["money"]): string =>
-  Schema.encodeSync(Transaction.fields.money)(money).amount.replace(".", ",");
+  encodeMoney(money).amount.replace(".", ",");
 
 export const moneyInputHint = (currency: Transaction["money"]["currency"]): string => {
   const digits = currencyMetadata(currency).fractionalDigits;

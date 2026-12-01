@@ -1,5 +1,6 @@
 import { Option, Schema, Struct } from "effect";
-import { RecurringPlanInput } from "@/transport/client";
+import { Currency, RecurringPlanInput } from "@/transport/client";
+import { encodeMoney, parseMoneyInput } from "@/transport/money-input";
 import type { PlanInput } from "./model";
 import { type PlanDraft, parseMonthDay } from "./plan-validation";
 
@@ -12,6 +13,9 @@ const formValue = (form: FormData, key: string): string => {
 export const planDraft = (form: FormData): PlanDraft => ({
   kind: formValue(form, "kind"),
   cardPayment: formValue(form, "cardPayment") === "yes",
+  currency: formValue(form, "currency").toUpperCase(),
+  amountMode: formValue(form, "amountMode"),
+  amount: formValue(form, "amount"),
   frequency: formValue(form, "frequency"),
   firstDate: formValue(form, "firstDate"),
   endDate: formValue(form, "endDate"),
@@ -43,10 +47,13 @@ export const planFields = ({ form, timeZone }: FormPlan): Schema.JsonObject => {
     cardPayment: formValue(form, "cardPayment") === "yes",
     ...optional,
     ...Option.match(
-      Option.liftPredicate(amountMode, (mode) => mode !== "unknown"),
+      Option.flatMap(
+        Option.liftPredicate(amountMode, (mode) => mode !== "unknown"),
+        () => plannedMoney({ text: formValue(form, "amount"), currency })
+      ),
       {
         onNone: () => ({}),
-        onSome: () => ({ money: { amount: formValue(form, "amount"), currency } }),
+        onSome: (money) => ({ money: encodeMoney(money) }),
       }
     ),
     ...Option.match(
@@ -65,6 +72,14 @@ export const planFields = ({ form, timeZone }: FormPlan): Schema.JsonObject => {
     ),
   };
 };
+
+const plannedMoney = ({
+  text,
+  currency,
+}: Readonly<{ text: string; currency: string }>): ReturnType<typeof parseMoneyInput> =>
+  Option.flatMap(Schema.decodeUnknownOption(Currency)(currency), (code) =>
+    parseMoneyInput({ text, currency: code })
+  );
 
 const decodeField = Schema.decodeUnknownOption(
   Schema.toCodecJson(RecurringPlanInput.mapFields(Struct.map(Schema.optionalKey)))

@@ -60,6 +60,10 @@ paid Subscription. The workspace does not execute payments or cancel services. S
 spending and Budgets. Its disclosure appears before saving, and the saved mark shows that no
 Transaction is linked. Summary amounts describe completion in Recurrentes.
 
+Plan and actual amounts use `es-CO` separators: periods group thousands and commas separate
+decimals. Malformed grouping, foreign separators and excess Currency precision are refused at the
+field with a correction, and the draft is kept. Existing amounts open as decimal-comma drafts.
+
 Users can link an existing Transaction or explicitly create one and then link it. Capture retains
 the plan's Currency and direction and prefills known payment facts for review. A manual mark is
 explicitly replaced when associating the same payment, so it contributes only one fulfillment.

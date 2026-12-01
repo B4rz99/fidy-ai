@@ -41,7 +41,13 @@ const profile = {
 const sessionEntry = (standing: Standing): typeof BrowserSessionBindingSchema.Type =>
   Schema.decodeUnknownSync(BrowserSessionBindingSchema)({
     binding: "20000000-0000-4000-8000-000000000001",
-    initial: { status: "Granted", withdrawal: null, profile, providerCredential: standing },
+    initial: {
+      status: "Granted",
+      withdrawal: null,
+      profile,
+      providerCredential: standing,
+      whatsapp: "connected",
+    },
   });
 
 const linked: Reply = {

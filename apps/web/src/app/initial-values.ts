@@ -5,6 +5,7 @@ import type { BrowserSessionObservation } from "@/transport/session-entry";
 import type { FidyClient, ProcessingConsentStatus, WebAuthClient } from "@/transport/client";
 import { workspaceMetadataInitialValue } from "@/transport/workspace-query";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
+import { WhatsAppConnectionPrompt } from "@/features/whatsapp-connection/feature";
 import { initialConsentObservation, initialTransactionConsent } from "@/session/transaction-entry";
 
 export const initialApplicationValues = ({
@@ -29,6 +30,7 @@ export const initialApplicationValues = ({
       })
     );
     values.push(ProviderLinkPrompt.initialValue(context.providerCredential));
+    values.push(WhatsAppConnectionPrompt.initialValue(context.whatsapp));
 
     if (Option.isSome(context.transactions)) {
       const page = context.transactions.value;

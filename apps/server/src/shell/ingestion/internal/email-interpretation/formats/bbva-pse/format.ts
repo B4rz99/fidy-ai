@@ -13,6 +13,11 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("bbva-pse"),
   revision: InterpretationRevision.make("bbva-pse-v1"),
   routingAnchors: ["pago pse"],
+  recognize: (document) =>
+    Option.contains(
+      findField(document, ["tipo de transacción:", "tipo de transacción"]),
+      "pago pse"
+    ),
   interpret: (document, context) => {
     const transactionType = findField(document, ["tipo de transacción:", "tipo de transacción"]);
 

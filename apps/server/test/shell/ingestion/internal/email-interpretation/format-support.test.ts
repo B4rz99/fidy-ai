@@ -8,11 +8,11 @@ import {
   parseEmailDocument,
 } from "~/shell/ingestion/internal/email-interpretation/document";
 import {
-  containsCompleteFinancialNumber,
   decodeAccountHints,
   findField,
   makeInterpretation,
   parseAmount,
+  removeCompleteFinancialNumbers,
   resolveCurrency,
 } from "~/shell/ingestion/internal/email-interpretation/format-support";
 import { format as bbvaPse } from "~/shell/ingestion/internal/email-interpretation/formats/bbva-pse/format";
@@ -32,7 +32,11 @@ const defaultRule = {
   basis: "format-cop-default-v1",
 } as const;
 
-const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({ rows, text });
+const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({
+  rows,
+  text,
+  readableText: text,
+});
 
 it("exercises strict shared field, Currency, amount, date, and privacy rejection seams", () => {
   expect(findField(document([]), ["monto"])).toEqual(Option.none());
@@ -77,9 +81,11 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
     value: { currency: "COP", numericText: "1" },
   });
 
-  expect(containsCompleteFinancialNumber("2026-01-15 15")).toBe(false);
-  expect(containsCompleteFinancialNumber("4111 1111 1111 1111")).toBe(true);
-  expect(containsCompleteFinancialNumber("reference 1234")).toBe(false);
+  expect(removeCompleteFinancialNumbers("2026-01-15 15")).toBe("2026-01-15 15");
+  expect(removeCompleteFinancialNumbers("card 4111 1111 1111 1111.")).toBe(
+    "card [número retirado]."
+  );
+  expect(removeCompleteFinancialNumbers("reference 1234")).toBe("reference 1234");
 
   expect(parseAmount("1,234", "comma-grouped")).toEqual(Option.some("1234"));
   expect(parseAmount("1,234.50", "comma-grouped-decimal")).toEqual(Option.some("1234.50"));
@@ -140,12 +146,22 @@ it("projects only visible direct table cells across inert HTML node shapes", () 
     )
   ).toBe(true);
   expect(Option.isSome(parseEmailDocument("<table><tr><div>x</div></tr></table>"))).toBe(true);
-  expect(Option.isNone(parseEmailDocument('<link rel="stylesheet"><p>visible</p>'))).toBe(true);
   expect(
-    Option.isNone(
-      parseEmailDocument("<table><tr><td><span hidden>x</span></td><td>B</td></tr></table>")
+    Option.map(
+      parseEmailDocument(
+        '<head><title>T</title><style>p{color:red}</style></head><link rel="stylesheet"><p>visible</p>'
+      ),
+      (document) => document.text
     )
-  ).toBe(true);
+  ).toEqual(Option.some("visible"));
+  expect(
+    Option.map(
+      parseEmailDocument(
+        '<table><tr><td><span hidden>x</span>A<i style="display:none">y</i></td><td>B</td></tr></table>'
+      ),
+      (document) => document.rows
+    )
+  ).toEqual(Option.some([["a", "b"]]));
 });
 
 it("requires every format-owned structural field after routing nomination", () => {

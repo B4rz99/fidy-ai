@@ -1,5 +1,6 @@
 import { DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
+import { RedactedEmailText } from "~/core/ingestion/contract";
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { AccountHints, type NotificationCurrencyBasis } from "~/core/transactions/contract";
 import type { EmailDocument } from "./document";
@@ -81,19 +82,23 @@ export const resolveCurrency = (input: {
   });
 };
 
-export const containsCompleteFinancialNumber = (text: string): boolean => {
-  for (const match of text.matchAll(/[0-9][0-9 .-]*[0-9]/gu)) {
-    const candidate = match[0].trim();
+const numberRuns = /[0-9][0-9 .-]*[0-9]/gu;
 
-    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}$/u.test(candidate)) continue;
+const isCompleteFinancialNumber = (run: string): boolean => {
+  const candidate = run.trim();
 
-    if (Array.from(candidate.matchAll(/[0-9]/gu)).length >= minimumCompleteFinancialDigits) {
-      return true;
-    }
-  }
-
-  return false;
+  return (
+    !/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}$/u.test(candidate) &&
+    Array.from(candidate.matchAll(/[0-9]/gu)).length >= minimumCompleteFinancialDigits
+  );
 };
+
+export const removeCompleteFinancialNumbers = (text: string): RedactedEmailText =>
+  RedactedEmailText.make(
+    text.replaceAll(numberRuns, (run) =>
+      isCompleteFinancialNumber(run) ? "[número retirado]" : run
+    )
+  );
 
 export type AmountStyle = "comma-grouped" | "comma-grouped-decimal" | "dot-grouped";
 

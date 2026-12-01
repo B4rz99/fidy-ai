@@ -5,7 +5,7 @@ import { TransactionExtraction } from "~/core/transactions/contract";
 import { generatedFormats } from "./catalog.generated";
 import { type EmailDocument, normalizeDocumentText, parseEmailDocument } from "./document";
 import type { NotificationEmailFormat } from "./format-definition";
-import { containsCompleteFinancialNumber } from "./format-support";
+import { removeCompleteFinancialNumbers } from "./format-support";
 import {
   type EmailInterpretationReviewReason,
   NotificationEmailInterpretation,
@@ -99,19 +99,11 @@ const needsReview = (reason: EmailInterpretationReviewReason): NotificationEmail
   NotificationEmailInterpretation.NeedsReview({ reason });
 
 const selectCandidate = (
-  document: EmailDocument
+  candidates: ReadonlyArray<NotificationEmailFormat>
 ): NotificationEmailFormat | EmailInterpretationReviewReason => {
-  const candidates = candidatesFor(document.text);
+  const [candidate, ...others] = candidates;
 
-  if (candidates.length === 0) {
-    return "unknown-format";
-  }
-
-  if (candidates.length !== 1) {
-    return "ambiguous-format";
-  }
-
-  return Option.getOrElse(Option.fromNullishOr(candidates[0]), () => "unknown-format");
+  return candidate !== undefined && others.length === 0 ? candidate : "ambiguous-format";
 };
 
 const finalizeInterpretation = (
@@ -146,36 +138,53 @@ const finalizeInterpretation = (
   });
 };
 
-const interpret = (input: InterpretationInput): NotificationEmailInterpretation => {
-  const suppliedText = [
-    input.content.subject,
-    Option.getOrElse(input.content.text, () => ""),
-    Option.getOrElse(input.content.html, () => ""),
-  ].join("\n");
+const withoutCompleteFinancialNumbers = (document: EmailDocument): EmailDocument => ({
+  text: removeCompleteFinancialNumbers(document.text),
+  readableText: removeCompleteFinancialNumbers(document.readableText),
+  rows: document.rows.map((row) => row.map(removeCompleteFinancialNumbers)),
+});
 
-  if (containsCompleteFinancialNumber(suppliedText)) {
-    return needsReview("invalid-format");
+const unrecognized = (
+  input: InterpretationInput,
+  document: EmailDocument
+): NotificationEmailInterpretation =>
+  NotificationEmailInterpretation.Unrecognized({
+    modelInput: {
+      text: removeCompleteFinancialNumbers(`${input.content.subject}\n${document.readableText}`),
+      receivedAt: input.content.createdAt,
+    },
+  });
+
+const interpretDocument = (
+  input: InterpretationInput,
+  document: EmailDocument
+): NotificationEmailInterpretation => {
+  const candidates = candidatesFor(document.text);
+
+  if (!candidates.some((format) => format.recognize(document))) {
+    return unrecognized(input, document);
   }
 
+  const candidate = selectCandidate(candidates);
+
+  return Predicate.isString(candidate)
+    ? needsReview(candidate)
+    : finalizeInterpretation(candidate, document, input.context);
+};
+
+const interpret = (input: InterpretationInput): NotificationEmailInterpretation => {
   if (Option.isNone(input.content.html)) {
     return needsReview("unsupported-content");
   }
 
-  const document = parseEmailDocument(input.content.html.value);
+  const document = Option.map(
+    parseEmailDocument(input.content.html.value),
+    withoutCompleteFinancialNumbers
+  );
 
-  if (Option.isNone(document)) {
-    return needsReview("unsupported-content");
-  }
-
-  if (containsCompleteFinancialNumber(document.value.text)) {
-    return needsReview("invalid-format");
-  }
-
-  const candidate = selectCandidate(document.value);
-
-  return Predicate.isString(candidate)
-    ? needsReview(candidate)
-    : finalizeInterpretation(candidate, document.value, input.context);
+  return Option.isNone(document) || document.value.text === ""
+    ? needsReview("unsupported-content")
+    : interpretDocument(input, document.value);
 };
 
 export const interpretNotificationEmail = Effect.fn("interpretNotificationEmail")(function (

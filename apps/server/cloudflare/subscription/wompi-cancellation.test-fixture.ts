@@ -257,30 +257,55 @@ export class ProviderState extends DurableObject {
         if (Option.isSome(email)) return email.value;
 
         if (request.url === "https://api.openai.com/v1/chat/completions") {
-          return yield* statementModel(request);
+          const body = yield* Effect.tryPromise(() => request.clone().text());
+
+          return body.includes('"notification_email_extraction"')
+            ? emailModel(body, db)
+            : yield* statementModel(request);
         }
 
         if (new URL(request.url).hostname === "api.kapso.ai") {
           return yield* Effect.tryPromise(() => statementProvider(request));
         }
 
-        const path = new URL(request.url).pathname;
-
-        if (request.method === "POST" && path === "/v1/refunds") {
-          return yield* refundFixture(request, db);
-        }
-
-        if (isEnrollmentPath(path)) {
-          return yield* enrollmentProvider(request, path, db);
-        }
-
-        if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
-
-        return yield* cancellationResponse(request, db, path);
+        return yield* wompiResponse(request, db);
       })
     );
   }
 }
+
+const wompiResponse = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
+  const path = new URL(request.url).pathname;
+
+  if (request.method === "POST" && path === "/v1/refunds") {
+    return yield* refundFixture(request, db);
+  }
+
+  if (isEnrollmentPath(path)) {
+    return yield* enrollmentProvider(request, path, db);
+  }
+
+  if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
+
+  return yield* cancellationResponse(request, db, path);
+});
+
+const emailModel = (body: string, db: SqlStorage): Response => {
+  db.exec("CREATE TABLE IF NOT EXISTS email_model_requests(body TEXT NOT NULL)");
+  db.exec("CREATE TABLE IF NOT EXISTS email_model_replies(content TEXT NOT NULL)");
+  db.exec("INSERT INTO email_model_requests VALUES(?)", body);
+
+  const [reply] = db
+    .exec("SELECT content FROM email_model_replies ORDER BY rowid LIMIT 1")
+    .toArray();
+
+  if (reply === undefined) return new Response(null, { status: 503 });
+
+  return Response.json({
+    choices: [{ message: { role: "assistant", content: reply.content }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+  });
+};
 
 const statementModel = Effect.fnUntraced(function* (request: Request) {
   const input = yield* Effect.tryPromise(() => request.text());

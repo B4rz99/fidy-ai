@@ -4,11 +4,21 @@ import { Effect, Option, Predicate, Schema } from "effect";
 
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
+import { TransactionExtraction } from "~/core/transactions/contract";
 import {
+  type HostedInferenceError,
+  type HostedInferenceService,
+  approvedOpenAiModel,
+} from "~/shell/hosted-inference/contract";
+import {
+  type NotificationEmailModelInput,
+  NotificationEmailModelOutcome,
+  NotificationEmailModelOutput,
   NotificationEmailOutcome,
   type ParsedStatement,
   StatementParseFailed,
   StatementParseFailureReason,
+  notificationEmailModelRevision,
 } from "./contract";
 import { interpretNotificationEmail as interpretDecodedEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
 
@@ -82,6 +92,62 @@ export const parseStatementFile = (
       catch: statementParseFailure,
     });
   });
+
+const modelReview = NotificationEmailModelOutcome.NeedsReview({ reason: "unknown-format" });
+
+const decodeModelOutput = (
+  output: typeof NotificationEmailModelOutput.Type
+): NotificationEmailModelOutcome => {
+  if (output.confidence === "uncertain") return modelReview;
+
+  const facts = {
+    money: { amount: output.amount, currency: output.currency },
+    direction: output.direction,
+    occurredAt: output.occurredAt,
+  };
+
+  const extraction = Schema.decodeUnknownOption(TransactionExtraction)(
+    output.counterparty === null ? facts : { ...facts, counterparty: output.counterparty }
+  );
+
+  return Option.match(extraction, {
+    onNone: () => modelReview,
+    onSome: (value) =>
+      NotificationEmailModelOutcome.ModelExtracted({
+        extraction: value,
+        evidence: {
+          extractor: "hosted-model",
+          model: approvedOpenAiModel,
+          revision: notificationEmailModelRevision,
+        },
+      }),
+  });
+};
+
+export const extractNotificationEmail = <Requirements>(
+  input: Readonly<{
+    modelInput: NotificationEmailModelInput;
+    timeZone: string;
+    inference: Effect.Effect<HostedInferenceService<Requirements>, HostedInferenceError>;
+  }>
+): Effect.Effect<NotificationEmailModelOutcome, never, Requirements> =>
+  input.inference.pipe(
+    Effect.flatMap((service) =>
+      service.prepareStructured({
+        purpose: "notification-email-extraction",
+        context: {
+          email: input.modelInput.text,
+          receivedAt: input.modelInput.receivedAt,
+          timeZone: input.timeZone,
+        },
+        outputSchema: NotificationEmailModelOutput,
+      })
+    ),
+    Effect.flatMap((prepared) => prepared.execute),
+    Effect.map(decodeModelOutput),
+    Effect.tapError(Effect.logDebug),
+    Effect.catchTag("HostedInferenceError", () => Effect.succeed(modelReview))
+  );
 
 export const interpretNotificationEmail = (
   input: Readonly<{

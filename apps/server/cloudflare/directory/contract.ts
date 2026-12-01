@@ -40,17 +40,6 @@ export const FrozenBrowserHandoff = Schema.Struct({
   creation_attempt: Schema.String,
   established: Schema.Int,
   disclosure: Schema.NullOr(Schema.String),
-  invitation: Schema.NullOr(Schema.String),
-  portfolio: Schema.NullOr(Schema.String),
-  bsuid: Schema.NullOr(Schema.String),
-  endpoint: Schema.NullOr(Schema.String),
-  review_code: Schema.NullOr(Schema.String),
-  review_attempt: Schema.NullOr(Schema.String),
-  review_text: Schema.NullOr(Schema.String),
-  decision: Schema.NullOr(Schema.String),
-  decision_message: Schema.NullOr(Schema.String),
-  confirmed_ms: Schema.NullOr(Schema.Int),
-  invitation_expiry: Schema.NullOr(Schema.Int),
   accepted_at_ms: Schema.NullOr(Schema.Int),
   intent: Schema.Literals(["signup", "login"]),
 });
@@ -68,8 +57,6 @@ export const releaseSessionUrl = "https://directory.invalid/bootstrap/session/re
 export const registerSessionUrl = "https://directory.invalid/bootstrap/session";
 
 export const whatsappBootstrapUrl = "https://directory.invalid/bootstrap/whatsapp";
-
-export const rejectInvitationSendUrl = "https://directory.invalid/bootstrap/whatsapp/rejected";
 
 export const WhatsAppBootstrapMessage = Schema.Struct({
   portfolio: Schema.String,

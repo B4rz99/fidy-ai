@@ -121,7 +121,9 @@ the Directory, commits the ProviderCredential and BackupRecoveryCode in one User
 establishes the routes; a failed commit releases the reservation. While the User has no
 ProviderCredential, the application session context reports it. Three days before the
 TrialPeriod ends, inside the delivery window, the User sends the approved linking template on
-WhatsApp once; the claim rechecks that no ProviderCredential was linked meanwhile.
+WhatsApp once; the claim rechecks that no ProviderCredential was linked meanwhile. A User with an
+active paid Subscription skips the reminder: its body announces the trial ending, and payment is
+web-only, so that User already saw the linking prompt.
 The User's first Transaction records Activation in the same SQLite transaction. The first
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
 from WhatsApp sends the Forwarding address as its own message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic

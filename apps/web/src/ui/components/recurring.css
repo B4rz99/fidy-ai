@@ -10,7 +10,7 @@
 }
 @media (min-width: 901px) {
   .application-workspace [data-recurring-slot="workspace"] {
-    margin-top: -90px;
+    margin-top: calc(-1 * var(--application-controls-band));
     display: flow-root;
   }
 }

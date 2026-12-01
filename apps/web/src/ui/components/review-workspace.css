@@ -492,7 +492,7 @@
 
 @media (min-width: 901px) {
   .application-workspace [data-review="workspace"] {
-    margin-top: -90px;
+    margin-top: calc(-1 * var(--application-controls-band));
   }
 
   [data-review="panel"]:has(> [data-review="bulk"]) {

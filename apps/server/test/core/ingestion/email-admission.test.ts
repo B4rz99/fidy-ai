@@ -5,6 +5,7 @@ import { EmailAdmission, decideEmailAdmission } from "~/core/ingestion/operation
 const textEmail = (text: string): Parameters<typeof decideEmailAdmission>[0] => ({
   text: Option.some(text),
   html: Option.none(),
+  authenticated: Option.none(),
 });
 
 it("admits Spanish Gmail, Apple Mail and Outlook Manual forwards by their quoted supported sender", () => {
@@ -30,6 +31,7 @@ it("reads the quoted sender from HTML when the plain part has no forward header"
       html: Option.some(
         '<div class="gmail_attr">---------- Forwarded message ---------<br>From: <strong>BBVA</strong> <span>&lt;<a href="mailto:BBVA@bbvanet.com.co">BBVA&#64;bbvanet.com.co</a>&gt;</span><br>Date: Mon</div>'
       ),
+      authenticated: Option.none(),
     })
   ).toEqual(EmailAdmission.ManualForward({ sender: "BBVA@bbvanet.com.co" }));
 });

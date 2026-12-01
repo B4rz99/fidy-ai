@@ -156,6 +156,10 @@ export const supportedSenders = [
 
 export type SupportedSender = (typeof supportedSenders)[number];
 
+export const googleForwardingSender = "forwarding-noreply@google.com";
+
+export type AuthenticatableSender = SupportedSender | typeof googleForwardingSender;
+
 export const maximumEmailRecipients = 20;
 
 export const maximumEmailSubjectCharacters = 998;

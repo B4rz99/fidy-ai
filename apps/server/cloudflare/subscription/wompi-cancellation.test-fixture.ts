@@ -1,6 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
+import { emailProviderResponse } from "../ingestion/email-provider.test-fixture";
 
 type Environment = { PROVIDER_STATE: DurableObjectNamespace };
 
@@ -251,6 +252,10 @@ export class ProviderState extends DurableObject {
 
     return Effect.runPromise(
       Effect.gen(function* () {
+        const email = yield* emailProviderResponse(request, db);
+
+        if (Option.isSome(email)) return email.value;
+
         if (request.url === "https://api.openai.com/v1/chat/completions") {
           return yield* statementModel(request);
         }

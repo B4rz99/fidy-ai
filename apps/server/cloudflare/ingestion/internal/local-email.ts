@@ -14,7 +14,13 @@ import {
 } from "../../../src/core/ingestion/contract";
 import { UserContext, UserId } from "../../../src/core/identity/contract";
 import { allowancePeriod } from "../../../src/core/quotas/operations";
-import { decideEmailAdmission } from "../../../src/core/ingestion/operations";
+import {
+  EmailAdmission,
+  claimEmailAuthentication,
+  decideEmailAdmission,
+} from "../../../src/core/ingestion/operations";
+import { verifyEmailAuthentication } from "../../../src/shell/ingestion/operations";
+import { DkimKeyLookup } from "../../../src/shell/outbound-http/operations";
 import { allowanceConsumptionCount } from "../../quotas/operations";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
@@ -174,24 +180,31 @@ const textAllowed = (mime: Awaited<ReturnType<typeof PostalMime.parse>>): boolea
   fits(Option.fromUndefinedOr(mime.text), maximumEmailTextCharacters) &&
   fits(Option.fromUndefinedOr(mime.html), maximumEmailHtmlCharacters);
 
-const admissibleMime = Effect.fn(function* (bytes: Uint8Array) {
+const admittedMime = (mime: Awaited<ReturnType<typeof PostalMime.parse>>): boolean =>
+  mime.attachments.length === 0 && textAllowed(mime);
+
+const authenticatedSender = Effect.fn(function* (bytes: Uint8Array) {
+  const claim = claimEmailAuthentication({ raw: bytes, now: yield* Clock.currentTimeMillis });
+
+  if (Option.isNone(claim)) return Option.none();
+  const lookup = yield* DkimKeyLookup;
+  const verified = yield* verifyEmailAuthentication({ claim: claim.value, lookup });
+
+  return verified ? Option.some(claim.value.sender) : Option.none();
+});
+
+const emailAdmission = Effect.fn(function* (bytes: Uint8Array) {
   const parsed = yield* Effect.option(
     Effect.tryPromise(() => PostalMime.parse(bytes, mimeOptions))
   );
 
-  return Option.filter(
-    parsed,
-    (mime) =>
-      mime.attachments.length === 0 &&
-      textAllowed(mime) &&
-      Predicate.isTagged(
-        decideEmailAdmission({
-          text: Option.fromUndefinedOr(mime.text),
-          html: Option.fromUndefinedOr(mime.html),
-        }),
-        "ManualForward"
-      )
-  );
+  if (Option.isNone(parsed) || !admittedMime(parsed.value)) return EmailAdmission.Refused();
+
+  return decideEmailAdmission({
+    text: Option.fromUndefinedOr(parsed.value.text),
+    html: Option.fromUndefinedOr(parsed.value.html),
+    authenticated: yield* authenticatedSender(bytes),
+  });
 });
 
 const existingReceipt = Effect.fn(function* (prior: unknown, state: unknown, now: number) {
@@ -310,9 +323,13 @@ const readRequestMaterial = Effect.fn(function* (request: Request) {
 
   const bytes = yield* readBounded(request.body);
 
-  if (bytes.length !== size || Option.isNone(yield* admissibleMime(bytes))) return Option.none();
+  if (bytes.length !== size) return Option.none();
+  const admission = yield* emailAdmission(bytes);
 
-  return Option.some(bytes);
+  return EmailAdmission.$is("ManualForward")(admission) ||
+    EmailAdmission.$is("AutomaticForward")(admission)
+    ? Option.some(bytes)
+    : Option.none();
 });
 
 export const admitLocalEmail = Effect.fn(

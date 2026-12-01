@@ -1,4 +1,5 @@
 import {
+  Array as Arr,
   BigDecimal,
   Data,
   DateTime,
@@ -15,6 +16,7 @@ import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { Counterparty, TransactionExtraction } from "~/core/transactions/contract";
 import {
+  type AuthenticatableSender,
   type CaptureInterpretation,
   type CaptureInterpretationEvidence,
   type CaptureInterpretationInput,
@@ -33,8 +35,19 @@ import {
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
   freeMediaSubmissionCap,
+  googleForwardingSender,
 } from "./contract";
-import { findQuotedSender, findSupportedSender } from "~/core/ingestion/internal/email-admission";
+import {
+  fieldAddress,
+  findGmailConfirmation,
+  findQuotedSender,
+  findSupportedSender,
+} from "~/core/ingestion/internal/email-admission";
+import {
+  type DkimVerification,
+  parseDkimPublicKey as parsePublicKey,
+  readSignedMessage,
+} from "~/core/ingestion/internal/dkim";
 
 const captureDateParts = (
   source: Types.ExtractTag<CaptureOccurrence, "LocalDate">
@@ -204,18 +217,66 @@ export const decideMediaAdmission = (
 };
 
 export type EmailAdmission = Data.TaggedEnum<{
+  AutomaticForward: { readonly sender: SupportedSender };
+  GmailForwardingVerification: { readonly confirmation: URL };
   ManualForward: { readonly sender: SupportedSender };
   Refused: {};
 }>;
 
 export const EmailAdmission = Data.taggedEnum<EmailAdmission>();
 
+export type { DkimVerification };
+
+export type EmailAuthenticationClaim = Readonly<{
+  sender: AuthenticatableSender;
+  verifications: Arr.NonEmptyReadonlyArray<DkimVerification>;
+}>;
+
+const authenticatableSender = (address: string): Option.Option<AuthenticatableSender> =>
+  address.toLowerCase() === googleForwardingSender
+    ? Option.some(googleForwardingSender)
+    : findSupportedSender(address);
+
+export const claimEmailAuthentication = ({
+  raw,
+  now,
+}: Readonly<{ raw: Uint8Array; now: number }>): Option.Option<EmailAuthenticationClaim> =>
+  Option.gen(function* () {
+    const message = yield* readSignedMessage({ raw, addressOf: fieldAddress });
+    const sender = yield* Option.flatMap(message.from, authenticatableSender);
+    const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
+
+    const verifications = yield* Arr.match(message.verifications(domain, now), {
+      onEmpty: () => Option.none(),
+      onNonEmpty: (items) => Option.some(items),
+    });
+
+    return { sender, verifications };
+  });
+
+export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
+  parsePublicKey(record);
+
 export const decideEmailAdmission = (
-  email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
+  email: Readonly<{
+    text: Option.Option<string>;
+    html: Option.Option<string>;
+    authenticated: Option.Option<AuthenticatableSender>;
+  }>
 ): EmailAdmission =>
-  Option.match(Option.flatMap(findQuotedSender(email), findSupportedSender), {
-    onNone: () => EmailAdmission.Refused(),
-    onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+  Option.match(email.authenticated, {
+    onNone: () =>
+      Option.match(Option.flatMap(findQuotedSender(email), findSupportedSender), {
+        onNone: () => EmailAdmission.Refused(),
+        onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+      }),
+    onSome: (sender) =>
+      sender === googleForwardingSender
+        ? Option.match(findGmailConfirmation(email), {
+            onNone: () => EmailAdmission.Refused(),
+            onSome: (confirmation) => EmailAdmission.GmailForwardingVerification({ confirmation }),
+          })
+        : EmailAdmission.AutomaticForward({ sender }),
   });
 
 export type ForwardedEmailProviderFailureReason =

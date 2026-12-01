@@ -138,7 +138,9 @@ const RawKnownMessage = Schema.Union([
 
 const RawOtherMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.String.check(Schema.isPattern(/^(?!system$)[a-z_]{1,32}$/u)),
+  type: Schema.String.check(
+    Schema.isPattern(/^(?!(?:system|text|interactive|audio|image|document)$)[a-z_]{1,32}$/u)
+  ),
 });
 
 const isKnownMessage = Schema.is(RawKnownMessage);

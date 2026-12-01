@@ -23,6 +23,13 @@ import {
 import { absentSessionResponse, sessionCookie, sessionDigest } from "../web-session/operations";
 import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
+import {
+  establishWhatsAppRoute as establishRoute,
+  findWhatsAppRoute as findRoute,
+  holdsWhatsAppRoute as holdsRoute,
+  releaseWhatsAppRoute as releaseRoute,
+  reserveWhatsAppRoute as reserveRoute,
+} from "./internal/whatsapp-route";
 import { Clock, Effect, Option, Schema } from "effect";
 import {
   canonicalAdmissionUnavailable,
@@ -31,6 +38,16 @@ import {
 } from "../canonical-admission/operations";
 
 export const chargeBootstrapWindows: typeof chargeWindows = (windows) => chargeWindows(windows);
+
+export const findWhatsAppRoute: typeof findRoute = (caller) => findRoute(caller);
+
+export const holdsWhatsAppRoute: typeof holdsRoute = (user) => holdsRoute(user);
+
+export const reserveWhatsAppRoute: typeof reserveRoute = (route) => reserveRoute(route);
+
+export const establishWhatsAppRoute: typeof establishRoute = (attempt) => establishRoute(attempt);
+
+export const releaseWhatsAppRoute: typeof releaseRoute = (attempt) => releaseRoute(attempt);
 
 const noContentStatus = 204;
 

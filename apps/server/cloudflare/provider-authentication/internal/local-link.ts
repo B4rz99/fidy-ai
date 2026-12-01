@@ -1,7 +1,8 @@
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/core/identity/contract";
+import type { WebSessionId } from "../../../src/core/web-session/contract";
 import {
   type AuthenticationProvider,
   ProviderBrowserProof,
@@ -23,11 +24,11 @@ import {
 import { boundedJsonBody } from "../../http/operations";
 import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { readBoundWebSessionProof } from "../../web-session/operations";
+import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
 
 type Directory = Pick<DurableObjectNamespace, "getByName">;
 
-type SessionProof = Readonly<{ digest: Uint8Array; binding: string }>;
+type SessionProof = Readonly<{ digest: Uint8Array; binding: WebSessionId }>;
 
 type Reserved = typeof ReservedProviderLink.Type;
 
@@ -66,29 +67,16 @@ const linkedProvider = (path: string): Option.Option<AuthenticationProvider> => 
 
 export const ownsProviderLinkPath = (path: string): boolean => Option.isSome(linkedProvider(path));
 
-const LiveSession = Schema.Struct({ user_id: UserId, fresh: Schema.Literals([0, 1]) });
-
-const liveSession = Effect.fn(function* (proof: SessionProof, now: number) {
-  const sql = yield* SqliteClient;
-
-  const [raw] =
-    yield* sql`SELECT user_id,fresh_until_ms>${now} AS fresh FROM web_sessions WHERE id=${proof.binding} AND token_digest=${proof.digest} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
-
-  return raw === undefined
-    ? Option.none<typeof LiveSession.Type>()
-    : Option.some(yield* Schema.decodeUnknownEffect(LiveSession)(raw));
-});
-
 const freshSession = Effect.fn(function* (proof: SessionProof, owns: (id: string) => boolean) {
-  const session = yield* liveSession(proof, yield* Clock.currentTimeMillis);
+  const session = yield* findBoundWebSession(proof);
 
-  if (Option.isNone(session) || !owns(session.value.user_id)) {
+  if (Option.isNone(session) || !owns(session.value.user)) {
     return yield* new ProviderLinkUnauthorized();
   }
 
-  if (session.value.fresh === 0) return yield* new ProviderLinkStale();
+  if (!session.value.fresh) return yield* new ProviderLinkStale();
 
-  return session.value.user_id;
+  return session.value.user;
 });
 
 const EstablishedLink = Schema.Struct({
@@ -140,16 +128,16 @@ const LinkGuards = Schema.Struct({
   linked: Schema.Literals([0, 1]),
 });
 
-const refusedCommit = Effect.fn(function* (proof: SessionProof, user: UserId, now: number) {
+const refusedCommit = Effect.fn(function* (proof: SessionProof, user: UserId) {
   const sql = yield* SqliteClient;
 
   const [raw] =
     yield* sql`SELECT EXISTS(SELECT 1 FROM users WHERE id=${user} AND lifetime_registered=1) AS registered,(EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=${user}) OR EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=${user})) AS linked`;
 
   const guards = yield* Schema.decodeUnknownEffect(LinkGuards)(raw);
-  const session = yield* liveSession(proof, now);
+  const session = yield* findBoundWebSession(proof);
 
-  if (guards.registered === 0 || Option.isNone(session) || session.value.user_id !== user) {
+  if (guards.registered === 0 || Option.isNone(session) || session.value.user !== user) {
     return yield* new ProviderLinkUnauthorized();
   }
 
@@ -187,7 +175,7 @@ const commitLink = Effect.fn(function* (
     ]
   );
 
-  if (inserted.length !== 1) return yield* refusedCommit(proof, user, now);
+  if (inserted.length !== 1) return yield* refusedCommit(proof, user);
 
   const recovery =
     yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${user},${input.digest},${now},1) RETURNING 1`;

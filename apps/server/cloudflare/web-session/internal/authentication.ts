@@ -1,6 +1,7 @@
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { protectConsentAuthority } from "../../../src/shell/consent/operations";
-import { Option, Schema } from "effect";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import { Clock, Effect, Option, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
 import { WebSessionId } from "../../../src/core/web-session/contract";
 import type { AuthenticatedWebSession, BoundWebSessionLookup } from "../contract";
@@ -62,3 +63,24 @@ export const sessionDigestLookup = ({
     },
   };
 };
+
+const BoundSession = Schema.Struct({
+  id: WebSessionId,
+  user_id: UserId,
+  fresh: Schema.Literals([0, 1]),
+});
+
+export const findBoundSession = Effect.fn(function* (
+  proof: Readonly<{ binding: WebSessionId; digest: Uint8Array }>
+) {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const [raw] =
+    yield* sql`SELECT id,user_id,fresh_until_ms>${now} AS fresh FROM web_sessions WHERE id=${proof.binding} AND token_digest=${proof.digest} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
+
+  if (raw === undefined) return Option.none();
+  const session = yield* Schema.decodeUnknownEffect(BoundSession)(raw);
+
+  return Option.some({ id: session.id, user: session.user_id, fresh: session.fresh === 1 });
+});

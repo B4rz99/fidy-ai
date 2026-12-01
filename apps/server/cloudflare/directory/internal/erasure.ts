@@ -10,6 +10,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
 import { forgetCallers } from "../../onboarding/operations";
+import { UserId } from "../../../src/core/identity/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 
 const pageSize = 8;
@@ -95,7 +96,7 @@ export const cleanDirectoryCase = Effect.fn(function* (
 
   if (admissions.length === deletionPage) return false;
 
-  if (!(yield* forgetCallers(user))) return false;
+  if (!(yield* forgetCallers(yield* Schema.decodeEffect(UserId)(user)))) return false;
 
   const unfinished = yield* Effect.findFirst(
     [

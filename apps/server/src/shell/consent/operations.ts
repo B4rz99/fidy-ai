@@ -1,5 +1,12 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
-import { whatsappDisclosureFacts } from "~/shell/consent/internal/whatsapp-disclosure";
+import {
+  type WhatsAppGrant,
+  whatsappGrantStatement,
+} from "~/shell/consent/internal/whatsapp-grant";
+import {
+  whatsappConnectDisclosureFacts,
+  whatsappDisclosureFacts,
+} from "~/shell/consent/internal/whatsapp-disclosure";
 import { Schema } from "effect";
 import { PATScopes } from "~/core/tokens/contract";
 import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
@@ -216,3 +223,9 @@ export const webSignupDisclosure = (): DisclosureSnapshot =>
 
 export const whatsappSignupDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)(whatsappDisclosureFacts);
+
+export const whatsappConnectDisclosure = (): DisclosureSnapshot =>
+  Schema.decodeSync(DisclosureSnapshot)(whatsappConnectDisclosureFacts);
+
+export const recordWhatsAppGrant = (grant: WhatsAppGrant): OwnedStatement =>
+  whatsappGrantStatement(grant);

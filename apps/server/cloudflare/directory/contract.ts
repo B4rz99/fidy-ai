@@ -1,8 +1,13 @@
 import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
 import { Data, Schema } from "effect";
-import { UserId } from "../../src/core/identity/contract";
+import {
+  UserId,
+  WhatsAppBusinessPortfolioId,
+  WhatsAppBusinessScopedUserId,
+} from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
+import type { OwnedStatement } from "../../src/shell/owner-write/contract";
 import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
 
 export const directoryName = "directory-v1";
@@ -62,6 +67,11 @@ export const channelInspectUrl = "https://directory.invalid/bootstrap/channel";
 export const localChannelApprovalUrl = "https://user.invalid/browser/channel-approval";
 
 export const localCallerUrl = "https://user.invalid/browser/channel-caller";
+
+export const ChannelCallerCheck = Schema.Struct({
+  portfolio: WhatsAppBusinessPortfolioId,
+  bsuid: WhatsAppBusinessScopedUserId,
+});
 
 export const FrozenChannelApproval = Schema.Struct({
   id: Schema.String,
@@ -321,3 +331,18 @@ export const currentRouteReservation = ({
     now - issued < routeReservationTransportMs
   );
 };
+
+export const reservedAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column} AND w.established=0)`,
+  params: [],
+});
+
+export const routedAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column})`,
+  params: [],
+});
+
+export const callersRoutedTo = (user: string): OwnedStatement => ({
+  sql: "SELECT portfolio,bsuid FROM whatsapp_routes WHERE user_id=?",
+  params: [user],
+});

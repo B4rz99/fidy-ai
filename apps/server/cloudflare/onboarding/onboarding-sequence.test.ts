@@ -349,27 +349,21 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* turn("¿qué más puedes hacer?", [])).not.toContain(emailOffer);
       })
   );
-  test.effect(
-    "sends the Forwarding address alone, before the answer that announces it, when the User accepts",
-    () =>
-      Effect.gen(function* () {
-        const { turn, start, texts } = yield* activatedUser();
-        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
-        const before = yield* texts();
+  test.effect("sends the Forwarding address alone in its own message when the User accepts", () =>
+    Effect.gen(function* () {
+      const { turn, start, texts } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      const before = yield* texts();
 
-        const accepted = yield* turn("sí", [enableForwarding]);
-        expect(accepted).toContain("Ya te envié tu dirección de reenvío en un mensaje aparte");
-        expect(accepted).toContain("compra reciente de tu banco");
-        expect(accepted).not.toContain("@fidymail.com");
+      const accepted = yield* turn("sí", [enableForwarding]);
+      expect(accepted).toContain("Te envío tu dirección de reenvío en un mensaje aparte");
+      expect(accepted).toContain("compra reciente de tu banco");
+      expect(accepted).not.toContain("@fidymail.com");
 
-        const sent = (yield* texts()).slice(before.length);
-        const addresses = sent.filter((body) => forwardingAddress.test(body));
-        const [address] = addresses;
-        expect(addresses).toHaveLength(1);
-
-        if (address === undefined) return yield* Effect.die("Missing Forwarding address");
-        expect(sent.indexOf(address)).toBeLessThan(sent.indexOf(accepted));
-      })
+      const sent = (yield* texts()).slice(before.length);
+      const addresses = sent.filter((body) => forwardingAddress.test(body));
+      expect(addresses).toHaveLength(1);
+    })
   );
   test.effect(
     "offers the daily reminder the next day through its own disclosure when no Automatic forwarding is active",

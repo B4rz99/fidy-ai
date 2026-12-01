@@ -41,7 +41,7 @@ export const failedQueryReply = (
     : Option.none();
 
 const manualForwardRequest = TranscriptText.make(
-  "Ya te envié tu dirección de reenvío en un mensaje aparte. Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre."
+  "Te envío tu dirección de reenvío en un mensaje aparte. Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre."
 );
 
 type ReplyContext = Readonly<{ timeZone: string; channel: HostedConversationChannel }>;

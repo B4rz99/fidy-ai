@@ -22,6 +22,10 @@ import { allowanceConsumptionCount } from "../../quotas/operations";
 
 import { DirectoryWriteUnavailable, type UserStoreBindings } from "../../directory/contract";
 import { reserveExternalEventRoute } from "../../directory/operations";
+import { newId } from "../../secret-material/operations";
+import { stageNotice } from "../../whatsapp/operations";
+import { TranscriptText } from "../../../src/core/agent/contract";
+import { Notice } from "../../../src/core/notices/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 
 const addressOperations = Schema.Literals([
@@ -185,6 +189,8 @@ export const dispatchLocalForwarding = Effect.fn(
           };
 
           if (unit.operation.id === "ingestion.enableEmailForwarding") {
+            yield* announceAddress(userId, data.address, unit.storage);
+
             return { status: 200, outcome: "success", body: { data, next: [] } } as const;
           }
 
@@ -209,7 +215,25 @@ export const reserveBatchForwarding = Effect.fn(function* (
   yield* registerAddress(Option.some(user), directory);
 });
 
-export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId) {
+const announceAddress = Effect.fn(function* (
+  user: UserId,
+  address: string,
+  storage: DurableObjectStorage
+) {
+  yield* stageNotice(
+    user,
+    Notice.cases.ForwardingAddress.make({
+      enablement: newId(),
+      address: TranscriptText.make(address),
+    }),
+    storage
+  );
+});
+
+export const prepareLocalForwardingEnable = Effect.fn(function* (
+  userId: UserId,
+  storage: DurableObjectStorage
+) {
   const sql = yield* SqliteClient;
   const address = yield* addressFor(userId);
 
@@ -220,7 +244,7 @@ export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId)
 
   return prepareLocalWrite({
     targets: ["forwarding"],
-    commit: Effect.succeed({
+    commit: Effect.as(announceAddress(userId, forwardingAddress(address.local_part), storage), {
       status: 200,
       outcome: "success",
       body: {

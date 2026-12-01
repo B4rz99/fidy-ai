@@ -1,7 +1,5 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
-import { stageNotice } from "../../whatsapp/operations";
-import { Notice } from "../../../src/core/notices/contract";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
@@ -269,29 +267,6 @@ const reserveToolRoutes = Effect.fn(function* (
   }
 });
 
-const EnabledForwarding = Schema.Struct({ data: Schema.Struct({ address: TranscriptText }) });
-
-const stageForwardingAddress = Effect.fn(function* (
-  event: ToolResult["event"],
-  { turn, storage }: Pick<ToolRound, "turn" | "storage">
-) {
-  if (
-    turnChannel(turn) !== "whatsapp" ||
-    event.operation !== "ingestion.enableEmailForwarding" ||
-    !Predicate.isTagged(event.outcome, "Succeeded")
-  ) {
-    return;
-  }
-
-  const enabled = yield* Schema.decodeUnknownEffect(EnabledForwarding)(event.outcome.output);
-
-  yield* stageNotice(
-    turn.user_id,
-    Notice.cases.ForwardingAddress.make({ turn: turn.id, address: enabled.data.address }),
-    storage
-  );
-});
-
 const applyToolCall = Effect.fn(function* (
   tool: HostedTextToolCall,
   round: ToolRound,
@@ -318,8 +293,6 @@ const applyToolCall = Effect.fn(function* (
 
     if (Option.isSome(challenge)) {
       yield* present(turn, { text: challenge.value.effect, iteration }, storage);
-    } else {
-      yield* stageForwardingAddress(event, round);
     }
 
     return { event, presented: Option.isSome(challenge) };

@@ -312,8 +312,8 @@ export const localBatchOwners = new Map<string, Prepare>([
   owner("memory.forget", ({ params }, { user, current }) =>
     prepareLocalMemory({ kind: "forget", id: params.id }, user, current)
   ),
-  owner("ingestion.enableEmailForwarding", (_input, { user }) =>
-    prepareLocalForwardingEnable(user)
+  owner("ingestion.enableEmailForwarding", (_input, { user, storage }) =>
+    prepareLocalForwardingEnable(user, storage)
   ),
   owner("ingestion.skipNeedsReviewItem", ({ params }, context) =>
     Effect.gen(function* () {

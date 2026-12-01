@@ -21,7 +21,7 @@ type CreationCall = Readonly<{
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
-    "registers forwarding before batch disclosure and rejects oversized children, envelopes and browser publication without partial effects",
+    "registers forwarding before batch disclosure, stages its Forwarding address Notice, and rejects oversized children, envelopes and browser publication without partial effects",
     () =>
       Effect.gen(function* () {
         const journey = yield* nativeTransactionJourney;
@@ -77,6 +77,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(result.data.results.map((item) => item.output.data.address)).toHaveLength(1);
         expect(result.data.results[0]?.output.data.address).toMatch(/@fidymail\.com$/u);
+        expect(
+          yield* native(() =>
+            journey.exec(
+              "SELECT kind,json_extract(notice_json,'$.address') AS address FROM whatsapp_notices"
+            )
+          )
+        ).toEqual([
+          { kind: "ForwardingAddress", address: result.data.results[0]?.output.data.address },
+        ]);
 
         const call = (suffix: number, notes: string): CreationCall => ({
           callId: batchCallId(suffix),

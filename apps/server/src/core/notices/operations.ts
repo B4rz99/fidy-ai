@@ -70,7 +70,7 @@ const policyOf = (notice: Notice): Policy =>
   Notice.match(notice, {
     Welcome: () => windowText(welcomeText, ""),
     WhatsAppConnected: () => windowText(connectedText, ""),
-    ForwardingAddress: ({ address, turn }) => windowText(address, turn),
+    ForwardingAddress: ({ address, enablement }) => windowText(address, enablement),
     ManualForwardOutcome: ({ text, receipt }) => windowText(text, receipt),
     UnsupportedSender: ({ text, digest }) => ({
       ...windowText(text, digest),

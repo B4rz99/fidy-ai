@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
-import { TranscriptText, TranscriptTurnId } from "~/core/agent/contract";
+import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
 import { decideCap, decideNotice, noticeMessage, scheduleNotice } from "~/core/notices/operations";
@@ -155,7 +155,7 @@ it("sends the Forwarding address alone and Fidy's own welcome and connection cop
   const address = TranscriptText.make("0a1b2c@fidymail.com");
 
   const forwarding = Notice.cases.ForwardingAddress.make({
-    turn: TranscriptTurnId.make("2b0e6a8e-0d1f-4d63-8f5b-6a7c1d2e3f40"),
+    enablement: "2b0e6a8e-0d1f-4d63-8f5b-6a7c1d2e3f40",
     address,
   });
 

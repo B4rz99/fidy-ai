@@ -1,12 +1,12 @@
 import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
-import { TranscriptText, TranscriptTurnId } from "~/core/agent/contract";
+import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 
 export const Notice = Schema.TaggedUnion({
   Welcome: {},
   WhatsAppConnected: {},
-  ForwardingAddress: { turn: TranscriptTurnId, address: TranscriptText },
+  ForwardingAddress: { enablement: Schema.String.check(Schema.isUUID()), address: TranscriptText },
   ManualForwardOutcome: { receipt: Schema.String.check(Schema.isUUID()), text: TranscriptText },
   UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
   GmailForwardingVerified: { digest: Sha256Digest },

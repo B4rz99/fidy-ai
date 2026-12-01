@@ -2,6 +2,7 @@ import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type WhatsAppBootstrapMessage,
+  WhatsAppSignupReply,
   WhatsAppSignupReservation,
   WhatsAppSignupSent,
   localWhatsAppSignupUrl,
@@ -135,7 +136,11 @@ const answerCaller = Effect.fn(function* (message: SignupMessage) {
       yield* sql`UPDATE whatsapp_consent_exchanges SET decision='declined',decision_message=${message.message},decided_at_ms=${message.occurredAt},decision_received_at_ms=${message.receivedAt} WHERE id=${exchange} AND decision IS NULL`;
     }
 
-    return Response.json({ send: { exchange, kind } });
+    return Response.json(
+      yield* Schema.encodeEffect(WhatsAppSignupReply)(
+        WhatsAppSignupReply.cases.Answer.make({ exchange, kind })
+      )
+    );
   }).pipe(withStoreCapacity("growth"));
 });
 
@@ -281,7 +286,11 @@ const establishUser = Effect.fn(function* (
   if (outcome === "refused") return conflict();
 
   return Response.json(
-    outcome === "created" ? { created: reservation.userId } : { userId: reservation.userId }
+    yield* Schema.encodeEffect(WhatsAppSignupReply)(
+      outcome === "created"
+        ? WhatsAppSignupReply.cases.Created.make({ userId: reservation.userId })
+        : WhatsAppSignupReply.cases.Routed.make({ userId: reservation.userId })
+    )
   );
 });
 

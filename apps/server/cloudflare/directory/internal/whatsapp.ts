@@ -1,7 +1,7 @@
 import { drainBootstrapExpiry } from "./expiry";
 import { approveChannelPairing } from "./channel";
 import { whatsappSignup } from "./whatsapp-signup";
-import { WhatsAppBootstrapMessage, localCallerUrl } from "../contract";
+import { WhatsAppBootstrapMessage, WhatsAppSignupReply, localCallerUrl } from "../contract";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "../../../src/core/identity/contract";
@@ -75,7 +75,13 @@ export const whatsappBootstrap = Effect.fn(function* (
     users.getByName(route.value).fetch(localCallerUrl, { method: "POST", body, signal })
   );
 
-  return check.ok ? Response.json({ userId: route.value }) : check;
+  if (!check.ok) return check;
+
+  return Response.json(
+    yield* Schema.encodeEffect(WhatsAppSignupReply)(
+      WhatsAppSignupReply.cases.Routed.make({ userId: route.value })
+    )
+  );
 });
 
 export const whatsappOwner = Effect.fn(function* (request: Request) {

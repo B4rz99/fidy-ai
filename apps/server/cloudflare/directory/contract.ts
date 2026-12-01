@@ -74,16 +74,11 @@ export const WhatsAppBootstrapMessage = Schema.Struct({
   receivedAt: Schema.Int,
 });
 
-export const WhatsAppSignupReply = Schema.Union([
-  Schema.Struct({ userId: UserId }),
-  Schema.Struct({ created: UserId }),
-  Schema.Struct({
-    send: Schema.Struct({
-      exchange: Schema.String,
-      kind: Schema.Literals(["invitation", "declined"]),
-    }),
-  }),
-]);
+export const WhatsAppSignupReply = Schema.TaggedUnion({
+  Routed: { userId: UserId },
+  Created: { userId: UserId },
+  Answer: { exchange: Schema.String, kind: Schema.Literals(["invitation", "declined"]) },
+});
 
 export const WhatsAppSignupSent = Schema.Struct({
   exchange: Schema.String,

@@ -171,11 +171,11 @@ export const routeWhatsAppSignup = Effect.fn(
       yield* Effect.tryPromise(() => response.json())
     );
 
-    if ("userId" in reply) return reply.userId;
-
-    if ("created" in reply) return yield* welcome(environment, event);
-
-    return yield* answerCaller(environment, { event, directory }, reply.send);
+    return yield* WhatsAppSignupReply.match(reply, {
+      Routed: ({ userId }) => Effect.succeed(userId),
+      Created: () => welcome(environment, event),
+      Answer: (answer) => answerCaller(environment, { event, directory }, answer),
+    });
   },
   Effect.tapCause(Effect.logDebug),
   Effect.catchCause(() => Effect.succeed(new Response(null, { status: unavailableStatus })))

@@ -14,6 +14,7 @@ const guideGroups = [
     links: [
       { href: "/transacciones/registrar-corregir", label: "Registrar y corregir" },
       { href: "/consultar/finanzas", label: "Consultar mis finanzas" },
+      { href: "/correo/gmail", label: "Reenvío desde Gmail" },
     ],
   },
   {

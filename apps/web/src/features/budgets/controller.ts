@@ -1,14 +1,15 @@
 import { type BudgetWriteContext, useBudgetWriteLifetime } from "./write-lifetime";
+import { type ValidWrite, validatedWrite } from "./write-command";
 import { budgetStatusQuery } from "./queries";
 import { workspaceCategoriesQuery } from "@/transport/workspace-query";
 import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { BigDecimal, Cause, Data, Effect, Exit, Option, Predicate, Schema } from "effect";
 import { type Atom, type AtomRegistry, Reactivity } from "effect/reactivity";
 import { useContext, useRef, useState } from "react";
-import { type CanonicalInput, Currency, type FidyClient } from "@/transport/client";
-import { isCanonicalInput } from "@/transport/canonical-input";
+import { Currency, type FidyClient } from "@/transport/client";
 import { prepareQuery } from "@/transport/query-preparation";
 import { presentCanonicalQuery } from "@/transport/canonical-query";
+import { formatMoneyInput, parseMoneyInput } from "@/transport/money-input";
 import {
   type BudgetDraft,
   type BudgetEdit,
@@ -36,61 +37,6 @@ type WriteOutcome = "saved" | "failed" | "uncertain" | "currencyChanged";
 const deletionProjectionKeys = ["budgets", "dashboard"];
 
 type OwnedWrite = Readonly<{ command: ValidWrite; isCurrent: () => boolean }>;
-
-type ValidWrite =
-  | Readonly<{ type: "delete"; input: CanonicalInput<"budgets.deleteBudget"> }>
-  | Readonly<{ type: "create"; input: CanonicalInput<"budgets.createBudget"> }>
-  | Readonly<{ type: "update"; input: CanonicalInput<"budgets.updateBudget"> }>;
-
-const validatedWrite = ({
-  edit,
-  month,
-}: Readonly<{ edit: BudgetEdit; month: string }>): Option.Option<ValidWrite> => {
-  const amount = BigDecimal.fromString(edit.amount.trim().replace(",", "."));
-  const currency = Schema.decodeUnknownOption(Currency)(edit.currency);
-
-  if (Option.isNone(amount) || Option.isNone(currency)) {
-    return Option.none();
-  }
-
-  const payload = {
-    categoryId: edit.target.category.id,
-    cap: {
-      amount: amount.value,
-      currency:
-        Option.isSome(edit.groupCurrency) && Option.isSome(edit.target.budget)
-          ? edit.target.budget.value.cap.currency
-          : currency.value,
-    },
-    month,
-    groupName: edit.groupName,
-    ...Option.match(edit.groupCurrency, {
-      onNone: () => ({}),
-      onSome: () => ({ groupCurrency: currency.value }),
-    }),
-    ...Option.match(edit.target.groupCategoryIds, {
-      onNone: () => ({}),
-      onSome: (groupCategoryIds) => ({ groupCategoryIds }),
-    }),
-  };
-
-  if (Option.isSome(edit.target.budget)) {
-    const input: CanonicalInput<"budgets.updateBudget"> = {
-      params: { id: edit.target.budget.value.id },
-      payload,
-    };
-
-    return isCanonicalInput("budgets.updateBudget", input)
-      ? Option.some({ type: "update", input })
-      : Option.none();
-  }
-
-  const input: CanonicalInput<"budgets.createBudget"> = { payload };
-
-  return isCanonicalInput("budgets.createBudget", input)
-    ? Option.some({ type: "create", input })
-    : Option.none();
-};
 
 const makeBudgetWrite = (
   apiClient: FidyClient
@@ -375,14 +321,17 @@ const inlineMatchesSaved = (context: Pick<BudgetWriteContext, "inlineDraft" | "d
   if (Option.isNone(context.inlineDraft) || Option.isNone(context.data)) return false;
   const edit = context.inlineDraft.value;
   const target = currentTarget(edit.target, context.data.value);
-  const amount = BigDecimal.fromString(edit.amount.trim().replace(",", "."));
+
+  const amount = Option.flatMap(Schema.decodeUnknownOption(Currency)(edit.currency), (currency) =>
+    parseMoneyInput({ text: edit.amount, currency })
+  );
 
   return (
     Option.isSome(target) &&
     Option.isSome(target.value.budget) &&
     Option.isSome(amount) &&
     target.value.budget.value.cap.currency === edit.currency &&
-    BigDecimal.equals(target.value.budget.value.cap.amount, amount.value)
+    BigDecimal.equals(target.value.budget.value.cap.amount, amount.value.amount)
   );
 };
 
@@ -902,13 +851,13 @@ const budgetRowEditing = (
       (inlinePending && !isInlineRow(status)),
     rowAmount: (status) =>
       Option.match(writes.inlineDraft, {
-        onNone: () => BigDecimal.format(status.budget.cap.amount),
+        onNone: () => formatMoneyInput(status.budget.cap),
         onSome: (edit) =>
           Option.isSome(edit.target.budget) &&
           edit.target.budget.value.id === status.budget.id &&
           Option.isSome(currentTarget(edit.target, data))
             ? edit.amount
-            : BigDecimal.format(status.budget.cap.amount),
+            : formatMoneyInput(status.budget.cap),
       }),
     changeRow: (status, amount) =>
       Option.map(inlineRowEdit(data, status, amount), writes.changeRow),
@@ -968,9 +917,7 @@ const budgetEditing = (data: MonthData, writes: BudgetWrites): BudgetEditing => 
     const first = data.report.statuses[0];
 
     Option.fromUndefinedOr(first).pipe(
-      Option.flatMap((status) =>
-        inlineRowEdit(data, status, BigDecimal.format(status.budget.cap.amount))
-      ),
+      Option.flatMap((status) => inlineRowEdit(data, status, formatMoneyInput(status.budget.cap))),
       Option.map(writes.write)
     );
   },

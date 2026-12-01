@@ -1,8 +1,10 @@
-import { Option } from "effect";
-import { type AriaAttributes, createContext, use } from "react";
+import { Option, Schema } from "effect";
+import { type AriaAttributes, type FormEvent, createContext, use, useState } from "react";
+import { Currency } from "@/transport/client";
+import { moneyInputError } from "@/transport/money-input";
 
 export type PlanProblem = Readonly<{
-  field: "cardPayment" | "endDate" | "day1" | "day2";
+  field: "amount" | "actualAmount" | "cardPayment" | "endDate" | "day1" | "day2";
   message: string;
   clearedBy: ReadonlyArray<string>;
 }>;
@@ -10,6 +12,9 @@ export type PlanProblem = Readonly<{
 export type PlanDraft = Readonly<{
   kind: string;
   cardPayment: boolean;
+  currency: string;
+  amountMode: string;
+  amount: string;
   frequency: string;
   firstDate: string;
   endDate: string;
@@ -91,7 +96,23 @@ const endDateProblem = (draft: PlanDraft): Option.Option<PlanProblem> =>
     })
   );
 
+const amountProblem = (draft: PlanDraft): Option.Option<PlanProblem> =>
+  Option.flatMap(
+    Option.liftPredicate(draft.amountMode, (mode) => mode !== "unknown"),
+    () =>
+      Option.flatMap(Schema.decodeUnknownOption(Currency)(draft.currency), (currency) =>
+        moneyInputError({ text: draft.amount, currency })
+      )
+  ).pipe(
+    Option.map((message) => ({
+      field: "amount",
+      message,
+      clearedBy: ["amount", "currency", "amountMode"],
+    }))
+  );
+
 export const findPlanProblems = (draft: PlanDraft): ReadonlyArray<PlanProblem> => [
+  ...Option.toArray(amountProblem(draft)),
   ...Option.toArray(cardPaymentProblem(draft)),
   ...Option.toArray(endDateProblem(draft)),
   ...monthDayProblems(draft),
@@ -122,3 +143,24 @@ export const usePlanFieldAria = (
   Option.isSome(usePlanFieldProblem(field))
     ? { "aria-invalid": true, "aria-describedby": planProblemId(field) }
     : {};
+
+export const usePlanProblems = (): PlanFeedback &
+  Readonly<{
+    setProblems: (problems: ReadonlyArray<PlanProblem>) => void;
+    onFormChange: (event: FormEvent<HTMLFormElement>) => void;
+  }> => {
+  const [problems, setProblems] = useState<ReadonlyArray<PlanProblem>>([]);
+
+  const edited = (field: string): void =>
+    setProblems((current) =>
+      current.some((problem) => problem.clearedBy.includes(field))
+        ? current.filter((problem) => !problem.clearedBy.includes(field))
+        : current
+    );
+
+  const onFormChange = (event: FormEvent<HTMLFormElement>): void => {
+    if (Schema.is(Schema.instanceOf(HTMLInputElement))(event.target)) edited(event.target.name);
+  };
+
+  return { problems, setProblems, edited, onFormChange };
+};

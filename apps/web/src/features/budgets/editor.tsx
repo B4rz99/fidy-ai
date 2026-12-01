@@ -3,9 +3,10 @@ import { BudgetWriteFeedback } from "./write-feedback";
 import { BudgetDeletion } from "./deletion";
 import { AmountInput } from "@/ui/components/amount-input";
 import { SearchableChoiceDropdown } from "@/ui/components/searchable-choice-dropdown";
-import { BigDecimal, Option } from "effect";
+import { Option, Schema } from "effect";
 import { type FormEvent, type JSX, type RefCallback, useCallback, useRef, useState } from "react";
 import { Currency } from "@/transport/client";
+import { formatMoneyInput, moneyInputError, moneyInputHint } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
 import { Input } from "@/ui/components/input";
 import { Label } from "@/ui/components/label";
@@ -31,35 +32,60 @@ type EditorProps = Readonly<{
 
 const AmountField = ({
   amount,
+  currency,
   onAmount,
   invalid,
   field,
 }: Readonly<{
   amount: string;
+  currency: string;
   onAmount: (value: string) => void;
   invalid: boolean;
   field: React.Ref<HTMLInputElement>;
-}>): JSX.Element => (
-  <div className="flex flex-col gap-2">
-    <Label htmlFor="budget-cap">Presupuesto</Label>
-    <AmountInput
-      width="full"
-      id="budget-cap"
-      ref={field}
-      validation="semantic"
-      aria-invalid={invalid || undefined}
-      aria-describedby={invalid ? "budget-cap-error" : undefined}
-      required
-      value={amount}
-      onChange={(event) => onAmount(event.target.value)}
-    />
-    {invalid ? (
-      <p id="budget-cap-error" role="alert" className="text-sm text-error-foreground">
-        Ingresa un importe mayor que cero.
-      </p>
-    ) : null}
-  </div>
-);
+}>): JSX.Element => {
+  const error = invalid ? amountError({ amount, currency }) : Option.none();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="budget-cap">Presupuesto</Label>
+      <AmountInput
+        width="full"
+        id="budget-cap"
+        ref={field}
+        validation="semantic"
+        aria-invalid={Option.isSome(error) || undefined}
+        aria-describedby={Option.isSome(error) ? "budget-cap-error" : "budget-cap-help"}
+        required
+        value={amount}
+        onValueChange={onAmount}
+      />
+      {Option.match(error, {
+        onNone: () => (
+          <p id="budget-cap-help" className="text-sm text-muted-foreground">
+            {Option.match(Schema.decodeUnknownOption(Currency)(currency), {
+              onNone: () => "Elige la moneda del grupo para validar el importe.",
+              onSome: moneyInputHint,
+            })}
+          </p>
+        ),
+        onSome: (message) => (
+          <p id="budget-cap-error" role="alert" className="text-sm text-error-foreground">
+            {message}
+          </p>
+        ),
+      })}
+    </div>
+  );
+};
+
+const amountError = ({
+  amount,
+  currency,
+}: Readonly<{ amount: string; currency: string }>): Option.Option<string> =>
+  Option.match(Schema.decodeUnknownOption(Currency)(currency), {
+    onNone: () => Option.some("Elige la moneda del grupo para validar el importe."),
+    onSome: (code) => moneyInputError({ text: amount, currency: code }),
+  });
 
 const GroupCurrencyField = ({
   currency,
@@ -185,16 +211,16 @@ const useEditorCurrency = (
 
 const invalidEditorField = ({
   amount,
+  currency,
   group,
   groupEditor,
 }: Readonly<{
   amount: string;
+  currency: string;
   group: string;
   groupEditor: boolean;
 }>): EditorForm["invalid"] => {
-  const value = BigDecimal.fromString(amount.trim().replace(",", "."));
-
-  if (!groupEditor && !Option.exists(value, BigDecimal.isPositive)) return "amount";
+  if (!groupEditor && Option.isSome(amountError({ amount, currency }))) return "amount";
 
   return group.trim().length === 0 ? "group" : "none";
 };
@@ -213,7 +239,7 @@ const budgetEdit = ({
     amount: groupEditor
       ? Option.match(draft.budget, {
           onNone: () => amount,
-          onSome: (budget) => BigDecimal.format(budget.cap.amount),
+          onSome: (budget) => formatMoneyInput(budget.cap),
         })
       : amount,
     currency,
@@ -236,7 +262,7 @@ const useEditor = ({
   const [amount, setAmount] = useState(() =>
     Option.match(draft.budget, {
       onNone: () => "",
-      onSome: (budget) => BigDecimal.format(budget.cap.amount),
+      onSome: (budget) => formatMoneyInput(budget.cap),
     })
   );
 
@@ -254,7 +280,7 @@ const useEditor = ({
 
     if (disabled) return;
 
-    const issue = invalidEditorField({ amount, group, groupEditor });
+    const issue = invalidEditorField({ amount, currency, group, groupEditor });
     setInvalid(issue);
 
     if (issue === "none") onSubmit(budgetEdit({ draft, amount, currency, group }));
@@ -482,6 +508,7 @@ const EditorFields = ({
       {!groupEditor ? (
         <AmountField
           amount={amount}
+          currency={currency}
           onAmount={setAmount}
           invalid={invalid === "amount"}
           field={amountField}

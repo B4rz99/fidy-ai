@@ -1,9 +1,10 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CreditCardIcon, PencilIcon } from "@hugeicons/core-free-icons";
-import { BigDecimal } from "effect";
+import { Option } from "effect";
 import { type JSX } from "react";
 import type { SaveState } from "./model";
 import { formatMoneyWithCode } from "@/transport/money";
+import { formatMoneyInput, moneyInputError } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
 import { BudgetSpending } from "./spending";
 import { AmountInput } from "@/ui/components/amount-input";
@@ -40,7 +41,7 @@ export const BudgetRow = ({
   onChange,
   saveState,
 }: RowProps): JSX.Element => {
-  const initial = BigDecimal.format(status.budget.cap.amount);
+  const initial = formatMoneyInput(status.budget.cap);
 
   const submit = (): void => {
     if (!disabled && amount !== initial) onSave(status, amount);
@@ -75,7 +76,7 @@ export const BudgetRow = ({
         <RowBalance status={status} user={user} />
       </div>
       {saveState === "failed" && amount !== initial ? (
-        <BudgetRowError status={status} disabled={disabled} onRetry={submit} />
+        <BudgetRowError status={status} amount={amount} disabled={disabled} onRetry={submit} />
       ) : null}
       <div className="budget-progress pl-4">
         <BudgetMeter
@@ -94,12 +95,17 @@ export const BudgetRow = ({
 
 const BudgetRowError = ({
   status,
+  amount,
   disabled,
   onRetry,
-}: Pick<RowProps, "status" | "disabled"> & Readonly<{ onRetry: () => void }>): JSX.Element => (
+}: Pick<RowProps, "status" | "amount" | "disabled"> &
+  Readonly<{ onRetry: () => void }>): JSX.Element => (
   <div className="budget-progress flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
     <p id={`budget-error-${status.budget.id}`} className="text-sm text-error-foreground">
-      Revisa el importe e intenta guardar de nuevo.
+      {Option.getOrElse(
+        moneyInputError({ text: amount, currency: status.budget.cap.currency }),
+        () => "Revisa el importe e intenta guardar de nuevo."
+      )}
     </p>
     <Button type="button" variant="outline" disabled={disabled} onClick={onRetry}>
       Reintentar
@@ -167,7 +173,7 @@ const BudgetAmount = ({
         width="content"
         value={amount}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={onChange}
         onBlur={onSubmit}
       />
     </span>

@@ -1,9 +1,7 @@
-import { SecureRandom } from "effect/crypto";
-import { BigDecimal, Option, Predicate, Schema } from "effect";
+import { Option, Schema } from "effect";
 import { type FormEvent, type JSX, useId, useRef, useState } from "react";
-import { RecurringCommand } from "@/transport/client";
+import { formatMoneyInput, moneyInputError } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
-import { Input } from "@/ui/components/input";
 import { Disclosure } from "@/ui/components/disclosure";
 import { DefaultChoiceField, RecurringDateField } from "./fields";
 import { FulfillmentHistory } from "./fulfillment-history";
@@ -13,6 +11,9 @@ import { hasOccurrenceTracking, preservesOccurrence } from "./edit-scope";
 import { EditScope } from "./edit-guidance";
 import { PlanForm } from "./plan-form";
 import { Field } from "./form-fields";
+import { AmountDraftInput } from "./amount-field";
+import { paymentCommand } from "./fulfillment-command";
+import { PlanFeedbackContext, type PlanProblem, usePlanProblems } from "./plan-validation";
 import {
   type Category,
   type Occurrence,
@@ -40,50 +41,62 @@ type Props = Readonly<{
 
 const PaymentForm = ({ item, save, disabled, today }: Props): JSX.Element => {
   const [invalid, setInvalid] = useState(false);
+  const { problems, setProblems, edited, onFormChange } = usePlanProblems();
+  const currency = item.plan.currency;
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const command = paymentCommand(new FormData(event.currentTarget), item);
-    setInvalid(Option.isNone(command));
+    const form = new FormData(event.currentTarget);
+    const amountError = moneyInputError({ text: formAmount(form), currency });
+
+    const command = paymentCommand({
+      form,
+      occurrence: { planId: item.planId, date: item.date, currency },
+    });
+
+    setProblems(actualAmountProblems(amountError));
+    setInvalid(Option.isNone(amountError) && Option.isNone(command));
+
+    if (Option.isSome(amountError)) {
+      event.currentTarget.querySelector<HTMLElement>("#recurring-actualAmount")?.focus();
+    }
 
     if (Option.isSome(command)) save(command.value.edit);
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-4 border-t pt-4">
-      <fieldset disabled={disabled} className="grid min-w-0 gap-4">
-        <h3 className="font-medium">Marcar solo en recurrentes</h3>
-        <p className="text-sm text-muted-foreground">
-          Actualiza únicamente el seguimiento de este recurrente. No crea una transacción ni
-          modifica tus gastos o presupuestos.
-        </p>
-        <Field label="Importe real" name="actualAmount">
-          <Input
-            id="recurring-actualAmount"
-            name="amount"
-            required
-            inputMode="decimal"
-            defaultValue={
-              item.remaining === undefined ? "" : BigDecimal.format(item.remaining.amount)
-            }
-          />
-        </Field>
-        <Field label="Fecha real" name="actualDate">
-          <RecurringDateField
-            name="actualDate"
-            label="Fecha real"
-            initial={today}
-            timeZone={item.plan.timeZone}
-            required
-            note={noDateNote}
-          />
-        </Field>
-        <AssociationFields item={item} />
-        {invalid ? <p role="alert">Revisa el importe y la fecha.</p> : null}
-        <Button contentLayout="wrap" focusAppearance="subtle" type="submit">
-          Marcar solo en recurrentes
-        </Button>
-      </fieldset>
+    <form onSubmit={submit} onChange={onFormChange} className="grid gap-4 border-t pt-4">
+      <PlanFeedbackContext value={{ problems, edited }}>
+        <fieldset disabled={disabled} className="grid min-w-0 gap-4">
+          <h3 className="font-medium">Marcar solo en recurrentes</h3>
+          <p className="text-sm text-muted-foreground">
+            Actualiza únicamente el seguimiento de este recurrente. No crea una transacción ni
+            modifica tus gastos o presupuestos.
+          </p>
+          <Field label="Importe real" name="actualAmount">
+            <AmountDraftInput
+              field="actualAmount"
+              currency={currency}
+              initial={item.remaining === undefined ? "" : formatMoneyInput(item.remaining)}
+            />
+          </Field>
+          <Field label="Fecha real" name="actualDate">
+            <RecurringDateField
+              name="actualDate"
+              label="Fecha real"
+              initial={today}
+              timeZone={item.plan.timeZone}
+              required
+              note={noDateNote}
+            />
+          </Field>
+          <AssociationFields item={item} />
+          {invalid ? <p role="alert">Revisa el importe y la fecha.</p> : null}
+          <Button contentLayout="wrap" focusAppearance="subtle" type="submit">
+            Marcar solo en recurrentes
+          </Button>
+        </fieldset>
+      </PlanFeedbackContext>
     </form>
   );
 };
@@ -267,36 +280,11 @@ const OccurrenceEditor = ({
   );
 };
 
-const paymentCommand = (form: FormData, item: Occurrence): Option.Option<RecurringCommand> => {
-  const transactionId = formText(form, "transactionId").trim();
-  const replaces = formText(form, "replaces");
+const formAmount = (form: FormData): string =>
+  Option.getOrElse(Schema.decodeUnknownOption(Schema.String)(form.get("amount")), () => "");
 
-  return Schema.decodeUnknownOption(Schema.toCodecJson(RecurringCommand))({
-    expectedRevision: 0,
-    edit: {
-      kind: "fulfill",
-      ...Option.match(Option.liftPredicate(replaces, Predicate.isTruthy), {
-        onNone: () => ({}),
-        onSome: (value) => ({ replaces: value }),
-      }),
-      fulfillment: {
-        id: SecureRandom.uuidV4Unsafe(),
-        planId: item.planId,
-        date: item.date,
-        actualDate: form.get("actualDate"),
-        settled: form.get("settlement") === "settled",
-        money: { amount: form.get("amount"), currency: item.plan.currency },
-        ...Option.match(Option.liftPredicate(transactionId, Predicate.isTruthy), {
-          onNone: () => ({}),
-          onSome: (value) => ({ transactionId: value }),
-        }),
-      },
-    },
+const actualAmountProblems = (error: Option.Option<string>): ReadonlyArray<PlanProblem> =>
+  Option.match(error, {
+    onNone: () => [],
+    onSome: (message) => [{ field: "actualAmount", message, clearedBy: ["amount"] }],
   });
-};
-
-const formText = (form: FormData, key: string): string => {
-  const entry = form.get(key);
-
-  return Option.getOrElse(Schema.decodeUnknownOption(Schema.String)(entry), () => "");
-};

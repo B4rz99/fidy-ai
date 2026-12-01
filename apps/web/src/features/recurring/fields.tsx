@@ -91,21 +91,20 @@ export const RecurringDateField = ({
   );
 };
 
-export const CurrencyField = ({ initial }: Readonly<{ initial: string }>): JSX.Element => {
-  const [value, setValue] = useState(initial);
-
-  return (
-    <>
-      <input type="hidden" name="currency" value={value} />
-      <SearchableChoiceDropdown
-        id="recurring-currency"
-        label="Moneda"
-        value={value}
-        options={currencyChoices(Currency.literals)}
-        disabled={false}
-        width="full"
-        onChange={setValue}
-      />
-    </>
-  );
-};
+export const CurrencyField = ({
+  value,
+  onChange,
+}: Readonly<{ value: string; onChange: (currency: string) => void }>): JSX.Element => (
+  <>
+    <input type="hidden" name="currency" value={value} />
+    <SearchableChoiceDropdown
+      id="recurring-currency"
+      label="Moneda"
+      value={value}
+      options={currencyChoices(Currency.literals)}
+      disabled={false}
+      width="full"
+      onChange={onChange}
+    />
+  </>
+);

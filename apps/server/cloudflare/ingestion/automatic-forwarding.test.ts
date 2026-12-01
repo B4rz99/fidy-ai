@@ -3,6 +3,7 @@ import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schedule } from "effect";
 import { expect } from "vitest";
+import { alice } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
 import { generateDkimKey, signDkim } from "./dkim-signing.test-fixture";
 import {
@@ -326,6 +327,61 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(captured).toEqual([{ amount: "12500" }]);
+      })
+  );
+  test.effect("holds a signed bank email Fidy cannot read for review instead of refusing it", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, recipient, send } = yield* forwardingJourney();
+      const key = yield* generateDkimKey();
+      yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
+
+      const imageOnly = bankEmail(recipient, "").replace(
+        "Content-Type: text/html; charset=utf-8\r\n\r\n",
+        "Content-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n"
+      );
+
+      const signed = yield* signDkim(imageOnly, {
+        key,
+        domain: "davibank.com",
+        selector: "bank2026",
+        headers: ["from", "to", "subject", "date", "content-type"],
+      });
+
+      expect(yield* send(signed)).toBe(204);
+
+      const review = yield* owner
+        .exec("SELECT source_kind,reason FROM ingestion_review_items")
+        .pipe(
+          Effect.filterOrFail(
+            (rows) => rows.length === 1,
+            () => "pending" as const
+          ),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+      expect(review).toEqual([{ source_kind: "email", reason: "unsupported-content" }]);
+      expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
+    })
+  );
+  test.effect(
+    "checks the Forwarding address and Consent before any DKIM lookup, Gmail confirmation or Notice",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+        const signByGoogle = yield* googleSigner(runtime);
+        const verification = yield* signByGoogle(gmailVerification(recipient));
+
+        yield* owner.exec(
+          "INSERT INTO consent_history(id,user_id,record_type,grant_record_id,session_id,occurred_at_ms) VALUES('withdraw',?,'processing_withdrawal','grant',?,?)",
+          alice.user,
+          alice.session,
+          owner.now
+        );
+
+        expect(yield* send(verification)).toBe(422);
+        expect(yield* providerRequests(runtime)).toEqual([]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM whatsapp_notices")).toEqual([{ n: 0 }]);
       })
   );
 });

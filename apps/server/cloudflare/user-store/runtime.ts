@@ -64,29 +64,23 @@ import {
   Schema,
 } from "effect";
 import { OutboundHttpLive } from "../outbound-http/runtime";
-import {
-  DkimKeyLookup,
-  GmailForwardingHttp,
-  OutboundHttp,
-} from "../../src/shell/outbound-http/operations";
+import { OutboundHttp } from "../../src/shell/outbound-http/operations";
 import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
-  localEmailUrl,
   localMediaUrl,
   localSampleReviewUrl,
 } from "../ingestion/contract";
 import {
   admitLocalDocument,
-  admitLocalEmail,
   admitLocalMedia,
   localPendingStatement,
   localSampleReview,
   localStatementActivity,
-  processLocalEmail,
   recoverLocalIngestion,
   repairLocalIngestionAlarm,
+  serveEmailCapture,
 } from "../ingestion/runtime";
 import {
   checkConnectionAlarm,
@@ -923,26 +917,13 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     );
   }
 
-  private admitEmail(unit: Parameters<typeof admitLocalEmail>[0]): Promise<Response> {
-    return this.runtime.runPromise(
-      Effect.scoped(
-        Effect.flatMap(Layer.build(OutboundHttpLive), (clients) => {
-          const client = Context.get(clients, HttpClient.HttpClient);
-
-          return Effect.all([DkimKeyLookup.make, GmailForwardingHttp.make]).pipe(
-            Effect.flatMap(([lookup, gmail]) =>
-              admitLocalEmail(unit).pipe(
-                Effect.provideService(DkimKeyLookup, lookup),
-                Effect.provideService(GmailForwardingHttp, gmail)
-              )
-            ),
-            Effect.provideService(HttpClient.HttpClient, client)
-          );
-        })
-      ).pipe(
-        Effect.tapCause(Effect.logDebug),
-        Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-      )
+  private emailCaptureRequest(
+    request: Request,
+    owns: (id: string) => boolean
+  ): Option.Option<Promise<Response>> {
+    return Option.map(
+      serveEmailCapture({ request, env: this.env, owns, storage: this.ctx.storage }),
+      (served) => this.runtime.runPromise(served)
     );
   }
 
@@ -985,8 +966,6 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             )
           )
         );
-      case localEmailUrl:
-        return Option.some(this.admitEmail(unit));
       case localSampleReviewUrl:
         return Option.some(
           this.runtime.runPromise(
@@ -1007,15 +986,6 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     const unit = { request, env: this.env, owns, storage: this.ctx.storage };
 
     switch (request.url) {
-      case "https://coordinator.internal/forwarded-email-work":
-        return Option.some(
-          this.runtime.runPromise(
-            processLocalEmail(request, this.env, { owns, storage: this.ctx.storage }).pipe(
-              Effect.tapCause(Effect.logDebug),
-              Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-            )
-          )
-        );
       case "https://coordinator.internal/statement-work":
         return Option.some(
           this.runtime.runPromise(
@@ -1314,7 +1284,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       }
 
       const ingestion = this.inboxRequest(request, owns).pipe(
-        Option.orElse(() => this.ingestionRequest(request, owns))
+        Option.orElse(() => this.ingestionRequest(request, owns)),
+        Option.orElse(() => this.emailCaptureRequest(request, owns))
       );
 
       if (Option.isSome(ingestion)) return ingestion.value;

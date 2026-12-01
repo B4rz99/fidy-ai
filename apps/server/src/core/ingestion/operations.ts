@@ -42,10 +42,10 @@ import {
 } from "./contract";
 import {
   findGmailConfirmation,
-  findMailboxAddress,
   findQuotedSender,
   findSupportedSender,
   isGmailConfirmation as gmailConfirmation,
+  parseMailbox,
 } from "~/core/ingestion/internal/email-admission";
 import {
   parseDkimPublicKey as parsePublicKey,
@@ -239,7 +239,7 @@ export const claimEmailAuthentication = ({
   now,
 }: Readonly<{ raw: ByteView; now: number }>): Option.Option<EmailAuthenticationClaim> =>
   Option.gen(function* () {
-    const message = yield* readSignedMessage({ raw, addressOf: findMailboxAddress });
+    const message = yield* readSignedMessage({ raw, addressOf: parseMailbox });
     const sender = yield* Option.flatMap(message.from, authenticatableSender);
     const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
     const verifications = message.verifications(domain, now);

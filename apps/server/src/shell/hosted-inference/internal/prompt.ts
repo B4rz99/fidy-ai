@@ -2,6 +2,7 @@ import { type Data, DateTime, Match, Option, Predicate, Schema } from "effect";
 import type { Prompt } from "effect/ai";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { listLaunchCategories } from "~/core/categories/operations";
+import { readModelSafeText } from "~/core/ingestion/contract";
 import type { User } from "~/core/identity/contract";
 import {
   type AssistantTranscriptEntry,
@@ -462,7 +463,7 @@ export const projectHostedEmailExtractionInternal = (
   { role: "system", content: hostedEmailExtractionInstruction },
   {
     role: "user",
-    content: `Received at ${DateTime.formatIso(input.receivedAt)} in time zone ${input.timeZone}.\n\n${input.email}`,
+    content: `Received at ${DateTime.formatIso(input.receivedAt)} in time zone ${input.timeZone}.\n\n${readModelSafeText(input.email)}`,
   },
 ];
 
@@ -483,10 +484,10 @@ export const projectHostedEmailCategorizationInternal = (
       `Categories: ${input.categories.join(" | ")}`,
       ...Option.match(input.counterparty, {
         onNone: () => [],
-        onSome: (counterparty) => [`Counterparty: ${counterparty}`],
+        onSome: (counterparty) => [`Counterparty: ${readModelSafeText(counterparty)}`],
       }),
       `Amount: ${input.amount} ${input.currency}`,
-      `Description:\n${input.description}`,
+      `Description:\n${readModelSafeText(input.description)}`,
     ].join("\n"),
   },
 ];

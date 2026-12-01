@@ -10,19 +10,12 @@ const forwardMarker =
 
 const senderField = /^(?:from|de)\s*:\s*(.+)$/iu;
 
-const bracketedAddress = /<([^\s<>]+@[^\s<>]+)>/u;
-
-const bareAddress = /([^\s<>"']+@[^\s<>"']+)/u;
-
 const quotePrefix = /^[\s>*]+/u;
 
 const headerLines = 8;
 
 const captured = (pattern: Readonly<RegExp>, value: string): Option.Option<string> =>
   Option.fromNullishOr(pattern.exec(value)?.[1]);
-
-const fieldAddress = (value: string): Option.Option<string> =>
-  Option.orElse(captured(bracketedAddress, value), () => captured(bareAddress, value));
 
 const mailboxToken = /"(?:[^"\\]|\\.)*"|\((?:[^()\\]|\\.)*\)|<[^<>]*>|[,;:]|[^\s"()<>,;:]+|\s+/gu;
 
@@ -55,7 +48,7 @@ const mailboxIn = (words: ReadonlyArray<string>): Option.Option<string> => {
   return angles === 0 ? singleAddress(words) : angleAddress(words);
 };
 
-export const findMailboxAddress = (value: string): Option.Option<string> =>
+export const parseMailbox = (value: string): Option.Option<string> =>
   Option.flatMap(
     Option.filter(
       Option.fromNullishOr(value.match(mailboxToken)),
@@ -77,7 +70,7 @@ const quotedSenderIn = (text: string): Option.Option<string> => {
 
   return Option.flatMap(
     Arr.findFirst(header, (line) => captured(senderField, line)),
-    fieldAddress
+    (field) => parseMailbox(field.replaceAll(/^[\s*]+|[\s*]+$/gu, ""))
   );
 };
 

@@ -3,7 +3,10 @@ import { InterpretationRevision } from "~/core/interpretation-evidence/contract"
 import { Currency } from "~/core/_shared/money";
 import { Counterparty, NotificationFormatId } from "~/core/transactions/contract";
 import type { EmailDocument } from "~/shell/ingestion/internal/email-interpretation/document";
-import type { NotificationEmailFormat } from "~/shell/ingestion/internal/email-interpretation/format-definition";
+import {
+  type NotificationEmailFormat,
+  readClaimed,
+} from "~/shell/ingestion/internal/email-interpretation/format-definition";
 import {
   decodeAccountHints,
   makeInterpretation,
@@ -63,22 +66,25 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("bbva-card-purchase"),
   revision: InterpretationRevision.make("bbva-card-purchase-v2"),
   routingAnchors: ["tarjeta terminada en"],
-  recognize: (document) => document.text.normalized.includes("tarjeta terminada en:"),
-  interpret: (document, context) =>
-    Option.all({ details: readDetails(document), accountHints: decodeAccountHints({}) }).pipe(
-      Option.flatMap(({ details, accountHints }) =>
-        makeInterpretation({
-          ...details,
-          document,
-          accountHints,
-          amountStyle: "comma-grouped-decimal",
-          dateStyle: "dash",
-          context,
-          currencyDefault: {
-            currency: Currency.make("COP"),
-            basis: "format-cop-default-v1",
-          },
-        })
-      )
-    ),
+  read: (document, context) =>
+    readClaimed({
+      claimed: document.text.normalized.includes("tarjeta terminada en:"),
+      interpret: () =>
+        Option.all({ details: readDetails(document), accountHints: decodeAccountHints({}) }).pipe(
+          Option.flatMap(({ details, accountHints }) =>
+            makeInterpretation({
+              ...details,
+              document,
+              accountHints,
+              amountStyle: "comma-grouped-decimal",
+              dateStyle: "dash",
+              context,
+              currencyDefault: {
+                currency: Currency.make("COP"),
+                basis: "format-cop-default-v1",
+              },
+            })
+          )
+        ),
+    }),
 };

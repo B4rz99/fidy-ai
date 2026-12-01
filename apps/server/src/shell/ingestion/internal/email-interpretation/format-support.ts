@@ -1,6 +1,5 @@
 import { Array as Arr, DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
-import { RedactedEmailText } from "~/core/ingestion/contract";
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import {
   AccountHints,
@@ -51,8 +50,6 @@ export type FormatCurrencyDefault = Readonly<{
 
 const currencyFieldLabels = ["currency", "currency:", "moneda", "moneda:"];
 
-const minimumCompleteFinancialDigits = 10;
-
 export const resolveCurrency = (input: {
   document: EmailDocument;
   amountText: string;
@@ -94,24 +91,6 @@ export const resolveCurrency = (input: {
     numericText: input.amountText.replaceAll("$", "").trim(),
   });
 };
-
-const numberRuns = /[0-9](?:\s?[^\p{L}\p{N}\s]{0,2}\s?[0-9])*/gu;
-
-const isCompleteFinancialNumber = (run: string): boolean => {
-  const candidate = run.trim();
-
-  return (
-    !/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}(?::[0-9]{2}){0,2}$/u.test(candidate) &&
-    Array.from(candidate.matchAll(/[0-9]/gu)).length >= minimumCompleteFinancialDigits
-  );
-};
-
-export const removeCompleteFinancialNumbers = (text: string): RedactedEmailText =>
-  RedactedEmailText.make(
-    text.replaceAll(numberRuns, (run) =>
-      isCompleteFinancialNumber(run) ? "[número retirado]" : run
-    )
-  );
 
 export type AmountStyle = "comma-grouped" | "comma-grouped-decimal" | "dot-grouped";
 

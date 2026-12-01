@@ -253,7 +253,7 @@ const reserveToolRoutes = Effect.fn(function* (
 ) {
   const enable = "ingestion.enableEmailForwarding";
 
-  if (!catalog.some((op) => op.id === tool.operation)) return;
+  if (!catalog.some((op) => op.id === enable)) return;
 
   const batch =
     tool.operation === "operations.executeAtomicBatch"

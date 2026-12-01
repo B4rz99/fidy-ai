@@ -34,7 +34,7 @@ import {
   freeForwardedEmailDeferredCap,
   freeMediaSubmissionCap,
 } from "./contract";
-import { findQuotedSender, findSupportedSender } from "./internal/email-admission";
+import { findQuotedSender, findSupportedSender } from "~/core/ingestion/internal/email-admission";
 
 const captureDateParts = (
   source: Types.ExtractTag<CaptureOccurrence, "LocalDate">

@@ -14,7 +14,7 @@ const quotePrefix = /^[\s>*]+/u;
 
 const headerLines = 8;
 
-const captured = (pattern: RegExp, value: string): Option.Option<string> =>
+const captured = (pattern: Readonly<RegExp>, value: string): Option.Option<string> =>
   Option.fromNullishOr(pattern.exec(value)?.[1]);
 
 const fieldAddress = (value: string): Option.Option<string> =>

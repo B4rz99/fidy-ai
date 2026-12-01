@@ -1,4 +1,5 @@
 import { Clock, Effect, Option, Schema } from "effect";
+import { UserId } from "../../../src/core/identity/contract";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { ProviderLinkReservation, ProviderLinkSettlement, ReservedProviderLink } from "../contract";
@@ -21,9 +22,9 @@ const VerifiedLink = Schema.Struct({
 });
 
 const RouteOwner = Schema.Struct({
-  user_id: Schema.String,
+  user_id: UserId,
   creation_attempt: Schema.String,
-  established: Schema.Int,
+  established: Schema.Literals([0, 1]),
 });
 
 type Reservation = typeof ProviderLinkReservation.Type;

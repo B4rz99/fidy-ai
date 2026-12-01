@@ -129,7 +129,21 @@ const ProviderLinkTemplateJson = Schema.String.check(
   )
 );
 
-export const operatingBindings = Effect.gen(function* () {
+const developmentProviderLinkTemplate = Schema.encodeSync(
+  Schema.fromJsonString(ProviderLinkTemplateConfiguration)
+)({
+  name: "fidy_provider_link_reminder",
+  language: "es",
+  approval: "approved",
+  body: ProviderLinkTemplateConfiguration.fields.body.literal,
+});
+
+export const operatingBindings = Effect.fn(function* (release: NativeRelease) {
+  const providerLinkTemplate = Config.schema(
+    ProviderLinkTemplateJson,
+    "PROVIDER_LINK_TEMPLATE_JSON"
+  );
+
   const bound = (name: string, defaultValue = ""): Config.Config<string> =>
     Config.String(name).pipe(Config.withDefault(defaultValue));
 
@@ -141,10 +155,9 @@ export const operatingBindings = Effect.gen(function* () {
     WEEKLY_QUESTION_TEMPLATE_JSON: bound("WEEKLY_QUESTION_TEMPLATE_JSON"),
     PROACTIVITY_ENABLED: bound("PROACTIVITY_ENABLED", "disabled"),
     PROACTIVITY_TEMPLATE_JSON: bound("PROACTIVITY_TEMPLATE_JSON"),
-    PROVIDER_LINK_TEMPLATE_JSON: Config.schema(
-      ProviderLinkTemplateJson,
-      "PROVIDER_LINK_TEMPLATE_JSON"
-    ),
+    PROVIDER_LINK_TEMPLATE_JSON: release.development
+      ? providerLinkTemplate.pipe(Config.withDefault(developmentProviderLinkTemplate))
+      : providerLinkTemplate,
     PROACTIVITY_ASK_AFTER: bound("PROACTIVITY_ASK_AFTER", "4"),
     PROACTIVITY_PAUSE_AFTER: bound("PROACTIVITY_PAUSE_AFTER", "2"),
     PRICING_PUBLISH_AUDIENCE: bound("PRICING_PUBLISH_AUDIENCE"),

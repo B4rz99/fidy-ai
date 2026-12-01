@@ -104,7 +104,7 @@ const coreWorker = Effect.fn(function* ({
       ...queues,
       ...(yield* nativeWorkflows),
       ...(yield* storageNamespaces),
-      ...(yield* operatingBindings),
+      ...(yield* operatingBindings(release)),
       ...access,
       ...(yield* providerBindings(release)),
     },

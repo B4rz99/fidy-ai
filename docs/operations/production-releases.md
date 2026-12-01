@@ -19,6 +19,8 @@ Shared inputs (`bun.lock`, `package.json`, `patches/`, `tsconfig*.json`, `.githu
 
 The shared `alchemy-stack` action installs the workspace, derives `HOSTED_AI_MODEL` and `CONTRACT_DIGEST`, and runs a plain `alchemy deploy --stage production`. It then requires `https://api.fidyapp.com/health` and `https://app.fidyapp.com/deployment-metadata.json` (app) or `https://fidyapp.com/deployment-metadata.json` (site) to report the pushed commit.
 
+The `production` environment variable `PROVIDER_LINK_TEMPLATE_JSON` holds the approved WhatsApp linking template: its name, language `es`, approval `approved` and the exact body the server contract fixes. Production plans fail without a valid value; local development uses a development-only value.
+
 ## Rollback
 
 Revert the commit on `trunk`. The revert deploys like any other push. Durable Object SQLite state, alarms, queues, Workflow instances and R2 bytes are not rolled back; a revert of a storage migration needs its own forward migration.

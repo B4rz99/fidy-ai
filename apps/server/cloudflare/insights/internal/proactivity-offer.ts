@@ -1,11 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Result, Schema } from "effect";
+import { dayMs } from "../../../src/core/_shared/time";
 import type { UserId } from "../../../src/core/identity/contract";
 import { newId } from "../../secret-material/operations";
 import type { ProactivityOffer, ProactivityOfferOutcome } from "../contract";
 import { type ChoiceSenders, enqueueDisclosure } from "./local-reminder-choice";
-
-const dayMs = 86_400_000;
 
 export type ProactivitySenders<E, R> = Readonly<{
   [Kind in keyof ChoiceSenders]: Effect.Effect<ChoiceSenders[Kind], E, R>;
@@ -61,7 +60,7 @@ export const offerProactivity = Effect.fn(function* <E, R>(
 
   return Option.isSome(id)
     ? ("enqueued" satisfies ProactivityOfferOutcome)
-    : ("settled" satisfies ProactivityOfferOutcome);
+    : ("deferred" satisfies ProactivityOfferOutcome);
 });
 
 const Unanswered = Schema.Tuple([Schema.Struct({ created: Schema.OptionFromNullOr(Schema.Int) })]);

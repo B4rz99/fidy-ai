@@ -293,6 +293,27 @@ const receiveAutomaticForward = (
     )
   );
 
+const fillDisclosureAllowance = (
+  store: DurableObjectStorageHandle,
+  at: number
+): Effect.Effect<unknown> =>
+  native(() =>
+    store.exec(
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<8) INSERT INTO reminder_disclosures(id,user_id,portfolio,bsuid,endpoint,request_message,created_ms,expires_ms,attempt_ms,correlation,disclosure,body,digest,state,kind) SELECT 'capped-'||i,u.id,'portfolio','bsuid','endpoint','capped-'||i,?,?,?,'capped-correlation-'||i,'{}','{}','digest','expired','budget-threshold' FROM n,users u",
+      at,
+      at,
+      at
+    )
+  ).pipe(
+    Effect.andThen(
+      native(() =>
+        store.exec(
+          "INSERT INTO reminder_choices(user_id,message,offer_id,choice) SELECT user_id,'choice-'||id,id,'declined' FROM reminder_disclosures WHERE id LIKE 'capped-%'"
+        )
+      )
+    )
+  );
+
 const nextDaytime = (start: number): number =>
   DateTime.toEpochMillis(
     DateTime.makeUnsafe(
@@ -416,6 +437,23 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* templates()).toEqual([]);
 
         yield* turn("hola", []);
+        yield* alarmAt(nextDaytime(start) + dayMs);
+        yield* alarmAt(nextDaytime(start) + dayMs + 1000);
+        expect(yield* templates()).toEqual(["fidy_reminder"]);
+      })
+  );
+  test.effect(
+    "reschedules the next-day offer instead of dropping it when the User already reached the day's disclosure limit",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        yield* fillDisclosureAllowance(store, nextDaytime(start) - 1000);
+
+        yield* alarmAt(nextDaytime(start));
+        yield* alarmAt(nextDaytime(start) + 1000);
+        expect(yield* templates()).toEqual([]);
+
         yield* alarmAt(nextDaytime(start) + dayMs);
         yield* alarmAt(nextDaytime(start) + dayMs + 1000);
         expect(yield* templates()).toEqual(["fidy_reminder"]);

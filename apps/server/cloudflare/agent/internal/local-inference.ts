@@ -1,5 +1,6 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
-import { reserveBatchForwarding } from "../../ingestion/operations";
+import { readEmailIntake, reserveBatchForwarding } from "../../ingestion/operations";
+import type { EmailIntakeEnvironment } from "../../ingestion/contract";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
@@ -31,11 +32,10 @@ import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "../../resource-admission/operations";
-import { localHostedCatalog } from "../../canonical-operations/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { AgentUnavailable } from "../contract";
 import { assembleWorkingContext } from "./working-context";
-import { type LocalTurn, channelAuthority } from "./local-turn";
+import { type HostedCatalog, type LocalTurn, hostedCatalog } from "./local-turn";
 import {
   channelReply,
   channelStatus,
@@ -48,11 +48,12 @@ import { applyTool } from "./local-tool";
 
 const FailureReason = Data.taggedEnum<HostedInferenceFailureReason>();
 
-type Environment = OpenAiEnvironment & {
-  DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
-  PRICING: Pick<DurableObjectNamespace, "getByName">;
-  BROWSER_ORIGIN: string;
-};
+type Environment = OpenAiEnvironment &
+  EmailIntakeEnvironment & {
+    DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
+    PRICING: Pick<DurableObjectNamespace, "getByName">;
+    BROWSER_ORIGIN: string;
+  };
 
 const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running" = "running") {
   const sql = yield* SqliteClient;
@@ -98,7 +99,7 @@ const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "runn
 });
 
 export const validateAdmission = Effect.fn(function* (
-  environment: OpenAiEnvironment,
+  environment: OpenAiEnvironment & EmailIntakeEnvironment,
   turn: LocalTurn | Response
 ) {
   if (isResponse(turn)) return turn;
@@ -113,7 +114,7 @@ export const validateAdmission = Effect.fn(function* (
       context: yield* contextFor(turn, "queued"),
       toolChoice: "auto",
       maximumToolCalls: HostedToolCallMaximum.make(maximumToolCallsPerTurn),
-      availableOperations: localHostedCatalog(channelAuthority(turn)).map(
+      availableOperations: hostedCatalog({ turn, intake: yield* readEmailIntake(environment) }).map(
         (operation) => operation.id
       ),
     });
@@ -165,7 +166,11 @@ const present = Effect.fn(function* (
   yield* preserveStoreAlarm(storage, until);
 });
 
-const confirm = Effect.fn(function* (turn: LocalTurn, storage: DurableObjectStorage) {
+const confirm = Effect.fn(function* (
+  turn: LocalTurn,
+  storage: DurableObjectStorage,
+  catalog: HostedCatalog
+) {
   const held = yield* takeChallenge(turn);
 
   let text = TranscriptText.make(
@@ -177,7 +182,7 @@ const confirm = Effect.fn(function* (turn: LocalTurn, storage: DurableObjectStor
 
     const result = yield* applyTool(
       { id: "confirm:" + turn.id, operation: action.operation, params: action.input_json },
-      { turn, iteration: 1, storage, confirmed: action }
+      { turn, iteration: 1, storage, catalog, confirmed: action }
     );
 
     if (Predicate.isTagged(result.outcome, "Succeeded")) {
@@ -188,7 +193,12 @@ const confirm = Effect.fn(function* (turn: LocalTurn, storage: DurableObjectStor
   yield* present(turn, { text, iteration: 1 }, storage);
 });
 
-type ToolRound = { turn: LocalTurn; iteration: number; storage: DurableObjectStorage };
+type ToolRound = {
+  turn: LocalTurn;
+  iteration: number;
+  storage: DurableObjectStorage;
+  catalog: HostedCatalog;
+};
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
@@ -227,7 +237,7 @@ const finishActions = Effect.fn(function* (
 
 const invalidToolGroup = (
   calls: ReadonlyArray<HostedTextToolCall>,
-  catalog: ReturnType<typeof localHostedCatalog>
+  catalog: HostedCatalog
 ): boolean =>
   new Set(calls.map((tool) => tool.id)).size !== calls.length ||
   (calls.length > 1 &&
@@ -238,10 +248,12 @@ const invalidToolGroup = (
 
 const reserveToolRoutes = Effect.fn(function* (
   tool: HostedTextToolCall,
-  turn: LocalTurn,
+  { turn, catalog }: ToolRound,
   directory: Environment["DIRECTORY"]
 ) {
   const enable = "ingestion.enableEmailForwarding";
+
+  if (!catalog.some((op) => op.id === tool.operation)) return;
 
   const batch =
     tool.operation === "operations.executeAtomicBatch"
@@ -265,9 +277,8 @@ const applyToolCall = Effect.fn(function* (
   round: ToolRound,
   env: Environment
 ) {
-  const { turn, iteration, storage } = round;
-  const catalog = localHostedCatalog(channelAuthority(turn));
-  yield* reserveToolRoutes(tool, turn, env.DIRECTORY);
+  const { turn, iteration, storage, catalog } = round;
+  yield* reserveToolRoutes(tool, round, env.DIRECTORY);
 
   const offers =
     tool.operation === "subscription.listSubscriptionOffers"
@@ -279,6 +290,7 @@ const applyToolCall = Effect.fn(function* (
       turn,
       iteration,
       storage,
+      catalog,
       commercial: { origin: env.BROWSER_ORIGIN, offers },
     });
 
@@ -308,9 +320,7 @@ const runTools = Effect.fn(function* (
   round: ToolRound,
   env: Environment
 ) {
-  const catalog = localHostedCatalog(channelAuthority(round.turn));
-
-  if (invalidToolGroup(calls, catalog)) return yield* new AgentUnavailable();
+  if (invalidToolGroup(calls, round.catalog)) return yield* new AgentUnavailable();
 
   const applied = yield* Effect.reduce(
     calls,
@@ -412,7 +422,7 @@ const validToolRound = (result: HostedTextResult<LocalInferenceServices>, total:
 
 const includesMutation = (
   calls: ReadonlyArray<HostedTextToolCall>,
-  catalog: ReturnType<typeof localHostedCatalog>
+  catalog: HostedCatalog
 ): boolean =>
   calls.some((tool) => catalog.find((op) => op.id === tool.operation)?.policy.kind === "mutation");
 
@@ -428,7 +438,7 @@ type RoundScope = {
   turn: LocalTurn;
   storage: DurableObjectStorage;
   env: Environment;
-  catalog: ReturnType<typeof localHostedCatalog>;
+  catalog: HostedCatalog;
 };
 
 const completeRound = Effect.fn(function* (
@@ -439,7 +449,7 @@ const completeRound = Effect.fn(function* (
   const { iteration } = rounds;
 
   if (result.toolCalls.length === 0) {
-    yield* finishReply(result, { turn, storage, iteration });
+    yield* finishReply(result, { turn, storage, iteration, catalog });
     rounds.settled = true;
 
     return;
@@ -452,7 +462,7 @@ const completeRound = Effect.fn(function* (
   }
 
   rounds.previous.mutationAttempted ||= includesMutation(result.toolCalls, catalog);
-  const events = yield* runTools(result.toolCalls, { turn, iteration, storage }, env);
+  const events = yield* runTools(result.toolCalls, { turn, iteration, storage, catalog }, env);
 
   if (Option.isNone(events)) {
     rounds.settled = true;
@@ -466,7 +476,12 @@ const completeRound = Effect.fn(function* (
 const advanceRound = Effect.fn(function* (rounds: RoundState, scope: RoundScope) {
   const step = yield* providerRound(
     rounds.prepared,
-    { turn: scope.turn, storage: scope.storage, iteration: rounds.iteration },
+    {
+      turn: scope.turn,
+      storage: scope.storage,
+      catalog: scope.catalog,
+      iteration: rounds.iteration,
+    },
     rounds.previous
   );
 
@@ -486,10 +501,13 @@ const advanceRound = Effect.fn(function* (rounds: RoundState, scope: RoundScope)
 const runRounds = Effect.fn(function* (
   inference: HostedInferenceService<LocalInferenceServices>,
   turn: LocalTurn,
-  { storage, env }: { storage: DurableObjectStorage; env: Environment }
+  {
+    storage,
+    env,
+    catalog,
+  }: { storage: DurableObjectStorage; env: Environment; catalog: HostedCatalog }
 ) {
   const context = yield* contextFor(turn).pipe(withStoreCapacity("required"));
-  const catalog = localHostedCatalog(channelAuthority(turn));
 
   const prepared = yield* inference.prepareText({
     context,
@@ -522,18 +540,20 @@ export const executeTurn = Effect.fn(function* (
   turn: LocalTurn,
   storage: DurableObjectStorage
 ) {
+  const catalog = hostedCatalog({ turn, intake: yield* readEmailIntake(env) });
+
   if (
     Option.isNone(turn.browser_id) &&
-    (yield* documentReply(turn, storage).pipe(withStoreCapacity("required")))
+    (yield* documentReply(turn, storage, catalog).pipe(withStoreCapacity("required")))
   ) {
     return;
   }
 
   if (isHostedConfirmationAttempt(turn.request_text)) {
-    return yield* confirm(turn, storage).pipe(withStoreCapacity("growth"));
+    return yield* confirm(turn, storage, catalog).pipe(withStoreCapacity("growth"));
   }
 
   const inference = yield* modelFor(env, turn);
   yield* compact(turn, inference).pipe(Effect.ignore);
-  yield* runRounds(inference, turn, { storage, env });
+  yield* runRounds(inference, turn, { storage, env, catalog });
 });

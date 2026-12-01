@@ -60,8 +60,9 @@ after Processing Consent withdrawal or commercial expiry.
 
 Provider adapters implement bounded contracts for inference, messaging, authentication, payments
 and institution access. Hosted inference uses OpenAI behind a provider-neutral interface. Forwarded
-email admission remains disabled pending verifiable institution authority for the exact User;
-retained-work processing and erasure remain separate capabilities.
+email admission follows `EMAIL_INTAKE` and the ingestion-owned supported-sender list; a Manual
+forward is admitted by its quoted original sender without signature proof (ADR 0064).
+Retained-work processing and erasure remain separate capabilities.
 
 ## 5. State and atomicity
 
@@ -109,7 +110,9 @@ restores shared-owner priority.
 The Directory reserves a Wompi environment and billing reference, a WhatsApp business endpoint
 and delivery correlation, or a forwarding local part at the configured domain. Each route names
 one User and one retained operation. The route must exist before a charge, message send, or
-forwarding-address disclosure. The Email Worker continues to refuse inbound forwarded messages.
+forwarding-address disclosure. The Email Worker refuses every inbound message while `EMAIL_INTAKE` is disabled, and refuses
+unsupported senders before any receipt, capacity claim or R2 write. The hosted agent catalog hides
+the forwarding operations while intake is disabled.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

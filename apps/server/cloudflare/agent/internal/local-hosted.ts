@@ -1,4 +1,5 @@
 import type { OpenAiEnvironment } from "../../ai/contract";
+import type { EmailIntakeEnvironment } from "../../ingestion/contract";
 import { preflightRefusal, validateAdmission } from "./local-inference";
 import { Clock, Effect, Option, Schema } from "effect";
 import {
@@ -56,7 +57,10 @@ export const browserHosted = Effect.fn(
   function* (
     request: Request,
     owns: (id: string) => boolean,
-    { storage, env }: { storage: DurableObjectStorage; env: OpenAiEnvironment }
+    {
+      storage,
+      env,
+    }: { storage: DurableObjectStorage; env: OpenAiEnvironment & EmailIntakeEnvironment }
   ) {
     const resolve = yield* turnProof(request, owns);
     const command = yield* commandFor(request, new URL(request.url).pathname);

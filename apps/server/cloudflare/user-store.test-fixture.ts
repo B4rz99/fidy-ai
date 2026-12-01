@@ -632,6 +632,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
               ...oidc.bindings,
               CF_VERSION_METADATA: { type: "version-metadata" },
               SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: ceiling },
+              EMAIL_INTAKE: { type: "text", value: "enabled" },
               ...billing.bindings,
               ...textBindings(deployment),
               ...nativeOwnerBindings,

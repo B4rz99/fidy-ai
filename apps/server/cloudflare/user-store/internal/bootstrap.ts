@@ -7,7 +7,7 @@ import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { insertRegisteredUser } from "./new-user";
+import { enrolWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,
@@ -108,9 +108,7 @@ const establishUser = Effect.fn(function* (
   );
 
   if (disclosure.revision !== webSignupDisclosure().revision) return false;
-  yield* requireWrite(
-    yield* insertRegisteredUser({ id: handoff.user_id, now, whatsapp: Option.none() })
-  );
+  yield* requireWrite(yield* enrolWebUser(handoff.user_id, now));
   yield* requireWrite(
     yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`
   );

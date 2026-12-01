@@ -4,9 +4,10 @@ import { hostedSchema } from "./internal/hosted-schema";
 import { emailModelReviewReasonSchema, ingestionSchema } from "./internal/ingestion-schema";
 import {
   emailCaptureFingerprintSchema,
-  onboardingSequenceSchema,
+  forwardedEmailAdmissionSchema,
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
+import { onboardingSchema } from "../onboarding/contract";
 import { whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
@@ -1323,7 +1324,7 @@ export const userStoreHistory: StoreHistory = {
     {
       version: 44,
       id: "onboarding-sequence",
-      statements: onboardingSequenceSchema(),
+      statements: [...forwardedEmailAdmissionSchema(), ...onboardingSchema()],
     },
     {
       version: 45,

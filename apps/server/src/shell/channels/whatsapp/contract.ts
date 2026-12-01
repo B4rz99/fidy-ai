@@ -274,13 +274,16 @@ export const WhatsAppConsentChoice = Schema.TaggedStruct("ConsentChoice", {
 
 export const WhatsAppConsentAcceptance = Schema.TaggedStruct("ConsentAcceptance", {});
 
+export const WhatsAppOther = Schema.TaggedStruct("Other", {});
+
 export type WhatsAppInboundContent =
   | WhatsAppDocument
   | typeof WhatsAppText.Type
   | typeof WhatsAppVoiceTranscript.Type
   | typeof WhatsAppUnusableVoiceTranscript.Type
   | typeof WhatsAppImage.Type
-  | typeof WhatsAppConsentChoice.Type;
+  | typeof WhatsAppConsentChoice.Type
+  | typeof WhatsAppOther.Type;
 
 export const HostedDeliveryCorrelationToken = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("HostedDeliveryCorrelationToken")

@@ -19,6 +19,7 @@ import {
   type WhatsAppInboundEvent,
   type WhatsAppLifecycleAuthentication,
   WhatsAppMediaId,
+  WhatsAppOther,
   WhatsAppPayloadTooLarge,
   WhatsAppProviderMessageId,
   type WhatsAppStatusLookupAdmission,
@@ -126,15 +127,24 @@ const RawDocumentMessage = Schema.Struct({
   }),
 });
 
+const RawKnownMessage = Schema.Union([
+  RawTextMessage,
+  RawConfirmationMessage,
+  RawConsentChoiceMessage,
+  RawVoiceMessage,
+  RawImageMessage,
+  RawDocumentMessage,
+]);
+
+const RawOtherMessage = Schema.Struct({
+  ...rawMessageFields,
+  type: Schema.String.check(Schema.isPattern(/^(?!system$)[a-z_]{1,32}$/u)),
+});
+
+const isKnownMessage = Schema.is(RawKnownMessage);
+
 const RawKapsoEvent = Schema.Struct({
-  message: Schema.Union([
-    RawTextMessage,
-    RawConfirmationMessage,
-    RawConsentChoiceMessage,
-    RawVoiceMessage,
-    RawImageMessage,
-    RawDocumentMessage,
-  ]),
+  message: Schema.Union([RawKnownMessage, RawOtherMessage]),
   conversation: Schema.Struct({
     phone_number: Model.optionalOption(Schema.String),
     business_scoped_user_id: Model.optionalOption(WhatsAppBusinessScopedUserId),
@@ -333,7 +343,10 @@ const projectButtonReply = (id: string): WhatsAppInboundContent =>
 
 const projectInboundContent = (
   message: typeof RawKapsoEvent.Type.message
-): WhatsAppInboundContent => {
+): WhatsAppInboundContent =>
+  isKnownMessage(message) ? projectKnownContent(message) : WhatsAppOther.make({});
+
+const projectKnownContent = (message: typeof RawKnownMessage.Type): WhatsAppInboundContent => {
   if (message.type === "text") return WhatsAppText.make({ text: message.text.body });
 
   if (message.type === "interactive") {

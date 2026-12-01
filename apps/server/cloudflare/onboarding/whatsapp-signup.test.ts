@@ -5,6 +5,8 @@ import { expect } from "vitest";
 import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
+import { erasureRegistryName } from "../erasure/contract";
+import { participantCleanupUrl } from "../erasure-store/contract";
 
 const secret = "callback-fixture-secret";
 
@@ -133,18 +135,22 @@ const photo: InboundContent = {
   image: { id: "media.photo", caption: "almuerzo 25 mil" },
 };
 
+const voiceNote: InboundContent = {
+  type: "audio",
+  audio: { id: "media.voice" },
+  kapso: { transcript: { text: "almuerzo 25 mil" } },
+};
+
 const firstMessages: ReadonlyArray<readonly [string, InboundContent]> = [
   ["photo", photo],
-  [
-    "voice note",
-    {
-      type: "audio",
-      audio: { id: "media.voice" },
-      kapso: { transcript: { text: "almuerzo 25 mil" } },
-    },
-  ],
+  ["voice note", voiceNote],
   ["unusable voice note", { type: "audio", audio: { id: "media.silent" } }],
   ["document", { type: "document", document: { id: "media.pdf", filename: "extracto.pdf" } }],
+  ["sticker", { type: "sticker", sticker: { id: "media.sticker" } }],
+  ["video", { type: "video", video: { id: "media.video" } }],
+  ["location", { type: "location", location: { latitude: 4.6, longitude: -74.08 } }],
+  ["contact card", { type: "contacts", contacts: [{ name: { formatted_name: "Ana" } }] }],
+  ["reaction", { type: "reaction", reaction: { message_id: "wamid.any", emoji: "👍" } }],
 ];
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -253,7 +259,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const { send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
-        expect(yield* send(firstMessages[1]?.[1] ?? text("almuerzo 25 mil"))).toBe(200);
+        expect(yield* send(voiceNote)).toBe(200);
         const [invitation] = yield* outbound(caller);
 
         if (invitation === undefined) return yield* Effect.die("Missing invitation");
@@ -651,6 +657,160 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         )
       ).toEqual([{ users: 1, consents: 1 }]);
+    })
+  );
+  test.effect.each([
+    [
+      "the disclosure revision changed",
+      "UPDATE whatsapp_consent_exchanges SET disclosure_json=json_set(disclosure_json,'$.revision','whatsapp-signup-2026-01-01')",
+    ],
+    ["the exchange expired", "UPDATE whatsapp_consent_exchanges SET expires_at_ms=1"],
+  ] as const)(
+    "answers an Acepto with a fresh invitation and creates no User when %s",
+    ([, aging]) =>
+      Effect.gen(function* () {
+        const { directory, send, outbound, routes } = yield* setup;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+        yield* native(() => directory.exec(aging));
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect((yield* outbound(caller)).map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+        expect(yield* routes).toEqual([{ n: 0 }]);
+
+        const [fresh] = (yield* outbound(caller)).slice(1);
+
+        if (fresh === undefined) return yield* Effect.die("Missing fresh invitation");
+        const again = { reply: fresh.id, message: "wamid.again", occurredMs: now + 3000 };
+        expect(yield* send(acepto, again)).toBe(200);
+        expect(
+          yield* native(() =>
+            directory.exec("SELECT count(*) AS n FROM whatsapp_routes WHERE established=1")
+          )
+        ).toEqual([{ n: 1 }]);
+      })
+  );
+  test.effect(
+    "releases the reserved route when the User refuses the commit, so the caller can start over",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, directory, send, outbound, routes } = yield* setup;
+        const now = yield* Clock.currentTimeMillis;
+
+        const maintenance = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "Maintenance", {
+            name: "core-maintenance-v1",
+          })
+        );
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        yield* native(() =>
+          maintenance.exec(
+            "CREATE TRIGGER refuse_lifetime BEFORE INSERT ON lifetime_registry BEGIN SELECT RAISE(ABORT,'offline'); END"
+          )
+        );
+        expect(yield* send(acepto, accepted)).toBe(503);
+        yield* native(() => maintenance.exec("DROP TRIGGER refuse_lifetime"));
+        expect(yield* routes).toEqual([{ n: 1 }]);
+
+        yield* native(() =>
+          directory.exec(
+            "UPDATE whatsapp_consent_exchanges SET disclosure_json=json_set(disclosure_json,'$.revision','whatsapp-signup-2026-01-01')"
+          )
+        );
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* routes).toEqual([{ n: 0 }]);
+        expect((yield* outbound(caller)).map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+      })
+  );
+  test.effect(
+    "removes the accepted exchange and its replies when the WhatsApp-created User is erased",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { runtime, directory, send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+        expect(yield* send(acepto, { reply: invitation.id, occurredMs: now + 2000 })).toBe(200);
+        const { userId } = yield* registered(subject);
+        const reference = "20000000-0000-4000-8000-000000000208";
+
+        const erasure = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
+        );
+
+        yield* native(() =>
+          erasure.exec(
+            "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
+            userId,
+            reference
+          )
+        );
+        yield* native(() =>
+          directory.exec(
+            "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
+            userId,
+            reference
+          )
+        );
+
+        const owner = (yield* native(() =>
+          runtime.getDurableObjectNamespace("DIRECTORY", "core")
+        )).getByName("directory-v1");
+
+        const cleaned = yield* native(() =>
+          owner.fetch(participantCleanupUrl, {
+            method: "POST",
+            body: JSON.stringify({ userId, reference, requestedAtMs: 1, action: "clean" }),
+          })
+        );
+
+        expect(cleaned.status).toBe(200);
+        expect(
+          yield* native(() =>
+            directory.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges,(SELECT count(*) FROM whatsapp_consent_sends) AS replies"
+            )
+          )
+        ).toEqual([{ exchanges: 0, replies: 0 }]);
+      })
+  );
+  test.effect("removes an expired exchange and its replies from the Directory", () =>
+    Effect.gen(function* () {
+      const { directory, send } = yield* setup;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      yield* native(() => directory.exec("UPDATE whatsapp_consent_exchanges SET expires_at_ms=1"));
+      yield* native(() => directory.exec("UPDATE whatsapp_consent_sends SET expires_at_ms=1"));
+      expect(yield* send(text("Hola"), { caller: "CO.Later" })).toBe(200);
+
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_consent_exchanges WHERE bsuid=?1) AS exchanges,(SELECT count(*) FROM whatsapp_consent_sends WHERE bsuid=?1) AS replies",
+            caller
+          )
+        )
+      ).toEqual([{ exchanges: 0, replies: 0 }]);
     })
   );
 });

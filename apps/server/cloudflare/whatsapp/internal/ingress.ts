@@ -1,5 +1,7 @@
 import { localDocumentUrl, localMediaUrl } from "../../ingestion/contract";
-import { directoryName, replaceIdentityUrl, whatsappOwnerUrl } from "../../directory/contract";
+import { directoryName, replaceIdentityUrl } from "../../directory/contract";
+import { CallerAdmission, type MemberContent } from "../../onboarding/contract";
+import { admitWhatsAppCaller } from "../../onboarding/runtime";
 import {
   type WhatsAppIngressEnvironment as Environment,
   VoiceRefusal,
@@ -12,7 +14,6 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 import { OutboundHttpLive, installedProviderFetch } from "../../outbound-http/runtime";
 import { nativeStatusAdmission } from "./registered-send";
-import { routeWhatsAppSignup } from "./signup";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { Sha256Digest } from "../../../src/shell/consent/contract";
 import {
@@ -44,7 +45,7 @@ import {
 } from "effect";
 import { Hex } from "effect/encoding";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { UserId } from "../../../src/core/identity/contract";
+import { type UserId } from "../../../src/core/identity/contract";
 import { cloudflareWorkerTelemetry } from "../../runtime/telemetry/operations";
 
 const HTTP_OK = 200;
@@ -54,6 +55,8 @@ const HTTP_UNAUTHORIZED = 401;
 const HTTP_CONFLICT = 409;
 
 const HTTP_PAYLOAD_TOO_LARGE = 413;
+
+const HTTP_TOO_MANY_REQUESTS = 429;
 
 const HTTP_UNPROCESSABLE = 422;
 
@@ -121,8 +124,6 @@ const joinChunks = (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Arr
   return body;
 };
 
-const isResponse = Schema.is(Schema.instanceOf(Response));
-
 type WebhookBase = Readonly<{
   rawBody: Uint8Array;
   secret: Redacted.Redacted<string>;
@@ -187,10 +188,9 @@ const withHostedContent = (
 const routeKnownInbound = (
   environment: Environment,
   input: WebhookInbound,
-  userId: UserId
+  { user: userId, content }: Readonly<{ user: UserId; content: MemberContent }>
 ): Effect.Effect<Response, void, HttpClient.HttpClient> =>
-  Match.value(input.event.content).pipe(
-    Match.tag("ConsentChoice", () => Effect.succeed(answer(HTTP_OK))),
+  Match.value(content).pipe(
     Match.tag("Document", (document) =>
       routeAttachment(environment, input, {
         userId,
@@ -215,49 +215,12 @@ const routeKnownInbound = (
     )
   );
 
-const resolveCaller = (
-  environment: Environment,
-  input: WebhookInbound
-): Effect.Effect<Response | UserId, void, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    if (
-      !Predicate.isTagged(input.event.content, "Text") &&
-      !Predicate.isTagged(input.event.content, "ConsentChoice")
-    ) {
-      const owner = yield* findOwner(environment, input);
-
-      if (isResponse(owner)) return owner;
-
-      if (Option.isSome(owner)) return owner.value;
-    }
-
-    return yield* routeWhatsAppSignup(environment, input);
-  });
-
-const missingRecipient = 404;
-
-const findOwner = Effect.fn(function* (environment: Environment, input: WebhookInbound) {
-  const directory = environment.DIRECTORY;
-
-  if (directory === undefined) return answer(HTTP_UNAVAILABLE);
-  const { businessPortfolioId: portfolio, businessScopedUserId: bsuid } = input.event.caller;
-
-  const route = yield* attempt(() =>
-    directory
-      .getByName(directoryName)
-      .fetch(whatsappOwnerUrl, { method: "POST", body: JSON.stringify({ portfolio, bsuid }) })
-  );
-
-  if (route.status === missingRecipient) return Option.none<UserId>();
-
-  if (!route.ok) return answer(HTTP_UNAVAILABLE);
-
-  const target = yield* Schema.decodeUnknownEffect(Schema.Struct({ userId: UserId }))(
-    yield* attempt(() => route.json())
-  ).pipe(Effect.mapError(() => undefined));
-
-  return Option.some(target.userId);
-});
+const answeredStatus = {
+  settled: HTTP_OK,
+  conflict: HTTP_CONFLICT,
+  limited: HTTP_TOO_MANY_REQUESTS,
+  retry: HTTP_UNAVAILABLE,
+} as const;
 
 const routeAttachment = Effect.fn(function* (
   environment: Environment,
@@ -382,11 +345,12 @@ const handleInbound = (
       receivedAtMs: DateTime.toEpochMillis(base.receivedAt),
     };
 
-    const caller = yield* resolveCaller(environment, input);
+    const admission = yield* admitWhatsAppCaller(environment, input);
 
-    if (isResponse(caller)) return caller;
-
-    return yield* routeKnownInbound(environment, input, caller);
+    return yield* CallerAdmission.$match(admission, {
+      Member: (member) => routeKnownInbound(environment, input, member),
+      Answered: ({ outcome }) => Effect.succeed(answer(answeredStatus[outcome])),
+    });
   });
 
 const handleHostedLifecycle = (

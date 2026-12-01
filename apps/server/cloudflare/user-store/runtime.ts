@@ -25,6 +25,9 @@ import {
   repairLocalReminderAlarm,
 } from "../insights/runtime";
 import type { NativeReminderEnvironment } from "../insights/contract";
+import { advanceOnboarding } from "../onboarding/runtime";
+import { repairOnboardingAlarm } from "../onboarding/operations";
+import { localSignupUrl } from "../onboarding/contract";
 import {
   acceptLocalHostedText,
   admitLocalHostedDocument,
@@ -147,7 +150,6 @@ import {
   localIdentityCommitUrl,
   localRecoveryCheckUrl,
   localSupportUrl,
-  localWhatsAppSignupUrl,
 } from "../directory/contract";
 import {
   type NativeLoginEmailWork,
@@ -278,7 +280,7 @@ const bootstrapUrls = [
   bootstrapCompleteUrl,
   bootstrapCancelUrl,
   "https://user.invalid/bootstrap/status",
-  localWhatsAppSignupUrl,
+  localSignupUrl,
 ];
 
 type UserStoreEnvironment = {
@@ -540,6 +542,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           recoverLocalReminders(this.env, this.ctx.storage, this.owns).pipe(
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
+          advanceOnboarding(this.env, this.ctx.storage),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),
@@ -793,7 +796,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
 
     return this.runtime.runPromise(
-      request.url === localWhatsAppSignupUrl
+      request.url === localSignupUrl
         ? contained(
             createWhatsAppUser(
               request,
@@ -876,6 +879,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
             repairLocalNoticeAlarm(current, storage),
+            repairOnboardingAlarm(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),
             repairReceiptAlarm(current, storage),

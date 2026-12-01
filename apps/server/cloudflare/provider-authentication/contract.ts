@@ -1,3 +1,5 @@
+import type { OwnedStatement } from "../../src/shell/owner-write/contract";
+
 export type ProviderConfiguration = Readonly<{ BROWSER_ORIGIN: string }> &
   Partial<
     Readonly<{
@@ -9,3 +11,8 @@ export type ProviderConfiguration = Readonly<{ BROWSER_ORIGIN: string }> &
       MICROSOFT_REDIRECT_URI: string;
     }>
   >;
+
+export const providerCredentialQuery = (user: string): OwnedStatement => ({
+  sql: "SELECT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AS established",
+  params: [user],
+});

@@ -1,5 +1,5 @@
 import { HostedPauseNotice } from "../../insights/contract";
-import { withEmailCaptureOffer } from "../../identity/operations";
+import { amendOnboardingAnswer } from "../../onboarding/operations";
 import { type LocalTurn, turnChannel } from "./local-turn";
 import { visibleChallenge } from "./local-challenge";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -354,7 +354,7 @@ export const propose = Effect.fn(function* (
   const offers = whatsapp && Option.isNone(yield* visibleChallenge(turn.id, current));
 
   const answer = offers
-    ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: noticed })
+    ? yield* amendOnboardingAnswer({ user: turn.user_id, turn: turn.id, answer: noticed })
     : noticed;
 
   const until = current + deliveryAcknowledgmentWindowMs;

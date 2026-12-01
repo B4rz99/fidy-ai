@@ -6,8 +6,26 @@ import {
   ProactivityThresholds,
   ScheduleId,
 } from "../../src/core/insights/contract";
-import { UserId } from "../../src/core/identity/contract";
+import {
+  UserId,
+  type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppBusinessPortfolioId,
+  type WhatsAppBusinessScopedUserId,
+} from "../../src/core/identity/contract";
 import { type TranscriptText } from "../../src/core/agent/contract";
+
+export type ProactivityOffer = Readonly<{
+  user: UserId;
+  kind: "weekly-summary" | "manual-entry-reminder";
+  contact: Readonly<{
+    portfolio: WhatsAppBusinessPortfolioId;
+    bsuid: WhatsAppBusinessScopedUserId;
+    endpoint: WhatsAppBusinessPhoneNumberId;
+  }>;
+  now: number;
+}>;
+
+export type ProactivityOfferOutcome = "enqueued" | "settled" | "deferred";
 
 export const WeeklySummaryWork = Schema.Struct({
   traceContext: Schema.optionalKey(Schema.Unknown),

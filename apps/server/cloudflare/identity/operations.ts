@@ -5,7 +5,6 @@ import { prepareLocalWrite } from "../canonical-admission/operations";
 import { prepareCurrentUser } from "../../src/shell/identity/operations";
 import { IdentityUnavailable } from "./contract";
 import { Effect, Schema } from "effect";
-import { withEmailCaptureOffer as nativeEmailOffer } from "./internal/onboarding-offer";
 import { User, type UserId, type UserPreferences } from "../../src/core/identity/contract";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
@@ -46,5 +45,3 @@ export const activateWhatsAppIdentity = Effect.fn(function* (change: typeof Rese
 
   return rows.length === 1;
 });
-
-export const withEmailCaptureOffer: typeof nativeEmailOffer = (input) => nativeEmailOffer(input);

@@ -7,7 +7,7 @@ import {
 import { readLocalReport } from "./internal/recurring-report";
 import { claimDisclosure, retainedDisclosure } from "./internal/local-disclosure";
 import { claimPurpose, reconcileReceipt } from "./internal/reminder-claim";
-import { isProviderLinkReminderWanted as reminderWanted } from "./internal/provider-link-reminder";
+import { findUnansweredDisclosure as unansweredDisclosure } from "./internal/proactivity-offer";
 import {
   pendingInsights,
   prepareSchedule,
@@ -36,8 +36,8 @@ export const reconcileLocalReminder: typeof reconcileReceipt = (...args) =>
 
 export const claimLocalDisclosure: typeof claimDisclosure = (...args) => claimDisclosure(...args);
 
-export const isProviderLinkReminderWanted: typeof reminderWanted = (...args) =>
-  reminderWanted(...args);
+export const findUnansweredDisclosure: typeof unansweredDisclosure = (...args) =>
+  unansweredDisclosure(...args);
 
 export const isRetainedDisclosure: typeof retainedDisclosure = (...args) =>
   retainedDisclosure(...args);

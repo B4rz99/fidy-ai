@@ -5,6 +5,7 @@ import { decideInsightDelivery } from "~/core/insights/operations";
 import {
   CallerContent,
   type CallerContext,
+  type CallerFacts,
   type CallerMessage,
   CallerState,
   CallerStep,
@@ -13,6 +14,7 @@ import {
   type NextDayFacts,
   NextDayStep,
   type SentInvitation,
+  type TrialPeriodWindow,
 } from "./contract";
 
 type Invited = Types.ExtractTag<CallerState, "Invited">;
@@ -74,11 +76,7 @@ const invitedCaller = (invited: Invited, message: CallerMessage): CallerStep =>
 const isLive = (invited: Invited, context: CallerContext): boolean =>
   invited.expiresAt > context.now && invited.revision === context.revision;
 
-export const decideCaller = (
-  state: CallerState,
-  message: CallerMessage,
-  context: CallerContext
-): CallerStep =>
+export const decideCaller = ({ state, message, ...context }: CallerFacts): CallerStep =>
   CallerState.$match(state, {
     Stranger: () => stranger(message),
     Fenced: () => CallerStep.Ignore(),
@@ -91,6 +89,13 @@ export const decideCaller = (
   });
 
 const dayMs = 86_400_000;
+
+const trialDays = 7;
+
+export const startTrialPeriod = (now: number): TrialPeriodWindow => ({
+  startsAt: now,
+  endsAt: now + trialDays * dayMs,
+});
 
 const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): number => {
   const decision = decideInsightDelivery({

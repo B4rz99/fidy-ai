@@ -26,7 +26,7 @@ import {
   type WhatsAppSentMessage,
 } from "../../../src/shell/channels/whatsapp/contract";
 import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/runtime";
-import { isProviderLinkReminderWanted } from "../../insights/operations";
+import { isLinkReminderWanted } from "../../onboarding/operations";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
@@ -230,7 +230,7 @@ const deliveryOf = Effect.fn(function* (due: Due) {
 
 const stillWanted = Effect.fn(function* (due: Due, now: number) {
   return Predicate.isTagged(due.notice, "ProviderLinkReminder")
-    ? yield* isProviderLinkReminderWanted(due.row.user_id, due.notice.trialEndsAt, now)
+    ? yield* isLinkReminderWanted(due.row.user_id, due.notice.trialEndsAt, now)
     : true;
 });
 

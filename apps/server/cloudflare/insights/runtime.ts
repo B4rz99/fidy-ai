@@ -14,11 +14,8 @@ import { recordReminderReply } from "./internal/local-reminder-attention";
 import { withStoreCapacity } from "../runtime/sqlite/operations";
 import { activeChoiceText, handleChoice } from "./internal/local-reminder-choice";
 import { dispatchDisclosure } from "./internal/local-disclosure";
-import {
-  type OnboardingSenders,
-  offerNextDay,
-  repairNextDayOffer,
-} from "./internal/onboarding-offer";
+import { type ProactivitySenders, offerProactivity } from "./internal/proactivity-offer";
+import type { ProactivityOffer } from "./contract";
 import type { WhatsAppTurnAdmission } from "../whatsapp/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -343,7 +340,7 @@ type SenderConstruction = ReturnType<typeof localSender> | ReturnType<typeof wee
 const offerSenders = (
   environment: NativeReminderEnvironment,
   offering: boolean
-): OnboardingSenders<Effect.Error<SenderConstruction>, Effect.Services<SenderConstruction>> => ({
+): ProactivitySenders<Effect.Error<SenderConstruction>, Effect.Services<SenderConstruction>> => ({
   category: configuredSender(
     offering && environment.PROACTIVITY_ENABLED === "enabled",
     localSender(environment)
@@ -401,17 +398,16 @@ export const repairLocalReminderAlarm = Effect.fn(function* (
 ) {
   const category = yield* repairReminder(current, storage, flags.category);
   const weekly = flags.weekly ? yield* repairWeekly(current, storage) : false;
-  const onboarding = yield* repairNextDayOffer(current, storage);
 
-  return category || weekly || onboarding;
+  return category || weekly;
 });
 
-const offerOnboarding = Effect.fn(function* (
+export const offerLocalProactivity = Effect.fn(function* (
   environment: NativeReminderEnvironment,
-  storage: DurableObjectStorage
+  offer: ProactivityOffer
 ) {
-  yield* Effect.scoped(
-    offerNextDay(offerSenders(environment, true), storage).pipe(withStoreCapacity("growth"))
+  return yield* Effect.scoped(
+    offerProactivity(offer, offerSenders(environment, true)).pipe(withStoreCapacity("growth"))
   );
 });
 
@@ -450,13 +446,10 @@ export const recoverLocalReminders = Effect.fn(function* (
           )
         );
 
-  const onboarding = yield* offerOnboarding(environment, storage).pipe(Effect.result);
-
   return {
     attempted: category.attempted + (weekly?._tag === "Success" ? weekly.success.attempted : 0),
     failed:
       category.failed +
-      Number(Result.isFailure(onboarding)) +
       (weekly?._tag === "Success" ? weekly.success.failed : Number(weekly?._tag === "Failure")),
   };
 });

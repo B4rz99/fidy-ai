@@ -9,6 +9,7 @@ import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
+import { forgetCallers } from "../../onboarding/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 
 const pageSize = 8;
@@ -94,10 +95,7 @@ export const cleanDirectoryCase = Effect.fn(function* (
 
   if (admissions.length === deletionPage) return false;
 
-  const exchanges =
-    yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE user_id=${user} LIMIT 32) RETURNING id`;
-
-  if (exchanges.length === deletionPage) return false;
+  if (!(yield* forgetCallers(user))) return false;
 
   const unfinished = yield* Effect.findFirst(
     [

@@ -22,13 +22,15 @@ import {
 } from "./contract";
 import { absentSessionResponse, sessionCookie, sessionDigest } from "../web-session/operations";
 import { patRouteProof } from "../tokens/operations";
-
+import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import { Clock, Effect, Option, Schema } from "effect";
 import {
   canonicalAdmissionUnavailable,
   noAuthority,
   rateLimited,
 } from "../canonical-admission/operations";
+
+export const chargeBootstrapWindows: typeof chargeWindows = (windows) => chargeWindows(windows);
 
 const noContentStatus = 204;
 

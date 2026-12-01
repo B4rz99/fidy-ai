@@ -275,7 +275,7 @@ const activateOutsideWhatsApp = (
 ): Effect.Effect<unknown> =>
   native(() =>
     store.exec(
-      "INSERT INTO onboarding_activations(user_id,activated_ms,next_offer_ms) SELECT id,?,? FROM users",
+      "INSERT INTO onboarding_progress(user_id,activated_ms,next_offer_ms) SELECT id,?,? FROM users",
       at,
       at + dayMs
     )

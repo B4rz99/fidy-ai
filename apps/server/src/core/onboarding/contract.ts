@@ -57,6 +57,8 @@ export const CallerState = Data.taggedEnum<CallerState>();
 
 export type CallerContext = Readonly<{ now: number; revision: string }>;
 
+export type CallerFacts = CallerContext & Readonly<{ state: CallerState; message: CallerMessage }>;
+
 export type CallerRefusal = "code_refused" | "already_connected";
 
 export type CallerStep = Data.TaggedEnum<{
@@ -75,6 +77,8 @@ export type CallerStep = Data.TaggedEnum<{
 }>;
 
 export const CallerStep = Data.taggedEnum<CallerStep>();
+
+export type TrialPeriodWindow = Readonly<{ startsAt: number; endsAt: number }>;
 
 export type NextDayOffer = "weekly-summary" | "manual-entry-reminder";
 

@@ -1,6 +1,5 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
-import { withEmailCaptureOffer } from "../../identity/operations";
 import { sendWhatsAppNotice } from "./whatsapp-notice";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
@@ -201,8 +200,6 @@ type ToolRound = {
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
-const offersEmailCapture = (turn: LocalTurn): boolean => Option.isNone(turn.browser_id);
-
 const finishActions = Effect.fn(function* (
   actions: ReadonlyArray<ToolResult>,
   { turn, iteration, storage }: ToolRound
@@ -217,16 +214,7 @@ const finishActions = Effect.fn(function* (
         channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
       });
 
-      yield* present(
-        turn,
-        {
-          text: offersEmailCapture(turn)
-            ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: text })
-            : text,
-          iteration,
-        },
-        storage
-      );
+      yield* present(turn, { text, iteration }, storage);
     }).pipe(withStoreCapacity("required"));
 
     return true;

@@ -1,12 +1,13 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { TranscriptText } from "../../../src/core/agent/contract";
+import { TranscriptText, type TranscriptTurnId } from "../../../src/core/agent/contract";
+import type { UserId } from "../../../src/core/identity/contract";
 
 export const emailCaptureOffer =
   "¿Quieres que se registren automáticamente los gastos que llegan a tu correo?";
 
 export const withEmailCaptureOffer = Effect.fn(function* (
-  input: Readonly<{ user: string; turn: string; answer: TranscriptText }>
+  input: Readonly<{ user: UserId; turn: TranscriptTurnId; answer: TranscriptText }>
 ) {
   const asked = Schema.decodeOption(TranscriptText)(input.answer + "\n\n" + emailCaptureOffer);
 

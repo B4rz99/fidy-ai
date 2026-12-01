@@ -262,6 +262,18 @@ const confirmGmailForwarding = (
     )
   );
 
+const activateOutsideWhatsApp = (
+  store: DurableObjectStorageHandle,
+  at: number
+): Effect.Effect<unknown> =>
+  native(() =>
+    store.exec(
+      "INSERT INTO onboarding_activations(user_id,activated_ms,next_offer_ms) SELECT id,?,? FROM users",
+      at,
+      at + dayMs
+    )
+  );
+
 const receiveAutomaticForward = (
   store: DurableObjectStorageHandle,
   at: number
@@ -296,6 +308,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const second = yield* turn("taxi 10 mil", [expense("Taxi", "10000", start)]);
         expect(second).toContain("Registré un gasto de");
         expect(second).not.toContain(emailOffer);
+      })
+  );
+  test.effect(
+    "asks for email capture on the next WhatsApp answer when Activation came from outside a WhatsApp answer",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, store } = yield* activatedUser();
+        yield* activateOutsideWhatsApp(store, start);
+
+        expect(yield* turn("hola", [])).toContain(emailOffer);
+        expect(yield* turn("¿qué más puedes hacer?", [])).not.toContain(emailOffer);
       })
   );
   test.effect(

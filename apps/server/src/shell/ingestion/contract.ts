@@ -5,6 +5,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/ht
 import {
   EmailForwardingAddress,
   EmailForwardingStatus,
+  type EmailModelReviewReason,
   NeedsReviewItem,
   NeedsReviewItemId,
   NeedsReviewStatus,
@@ -404,7 +405,7 @@ export type NotificationEmailModelOutcome = Data.TaggedEnum<{
     readonly extraction: TransactionExtraction;
     readonly evidence: NotificationEmailModelEvidence;
   };
-  NeedsReview: { readonly reason: Extract<EmailInterpretationReviewReason, "unknown-format"> };
+  NeedsReview: { readonly reason: Extract<EmailModelReviewReason, "model-uncertain"> };
 }>;
 
 export const NotificationEmailModelOutcome = Data.taggedEnum<NotificationEmailModelOutcome>();

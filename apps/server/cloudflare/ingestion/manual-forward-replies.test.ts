@@ -142,8 +142,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const [announcement] = yield* messagesAfter(runtime, 1);
         expect(announcement).toContain("pendiente de revisión");
         expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
-        expect(yield* owner.exec("SELECT source_kind FROM ingestion_review_items")).toEqual([
-          { source_kind: "email" },
+        expect(yield* owner.exec("SELECT source_kind,reason FROM ingestion_review_items")).toEqual([
+          { source_kind: "email", reason: "model-uncertain" },
         ]);
       })
   );

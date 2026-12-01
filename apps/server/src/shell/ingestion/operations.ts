@@ -97,7 +97,7 @@ export const parseStatementFile = (
     });
   });
 
-const modelReview = NotificationEmailModelOutcome.NeedsReview({ reason: "unknown-format" });
+const modelReview = NotificationEmailModelOutcome.NeedsReview({ reason: "model-uncertain" });
 
 const decodeModelOutput = (
   output: typeof NotificationEmailModelOutput.Type

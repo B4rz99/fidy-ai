@@ -412,9 +412,14 @@ export const RedactedEmailText = Schema.String.pipe(Schema.brand("RedactedEmailT
 
 export type RedactedEmailText = typeof RedactedEmailText.Type;
 
-export const EmailRawSampleReviewReason = Schema.Union([
-  Schema.Literal("canonical-validation-failed"),
-  NotificationEmailInterpretationReviewReason,
+export const EmailModelReviewReason = Schema.Literals(["model-uncertain", "category-uncertain"]);
+
+export type EmailModelReviewReason = typeof EmailModelReviewReason.Type;
+
+export const EmailRawSampleReviewReason = Schema.Literals([
+  "canonical-validation-failed",
+  ...NotificationEmailInterpretationReviewReason.literals,
+  ...EmailModelReviewReason.literals,
 ]);
 
 export type EmailRawSampleReviewReason = typeof EmailRawSampleReviewReason.Type;

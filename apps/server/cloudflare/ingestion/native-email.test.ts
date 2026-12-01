@@ -869,7 +869,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       { outcome: "needs-review", sampled: 1, retained: 1 },
     ]);
     expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
-      { reason: "canonical-validation-failed" },
+      { reason: "category-uncertain" },
     ]);
     expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
     expect(yield* categoryRequests).toHaveLength(1);
@@ -894,7 +894,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       { outcome: "needs-review", sampled: 1, retained: 1 },
     ]);
     expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
-      { reason: "unknown-format" },
+      { reason: "model-uncertain" },
     ]);
     expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
     expect(yield* categoryRequests).toEqual([]);

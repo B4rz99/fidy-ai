@@ -97,8 +97,7 @@ const categorizeOutcome = <Requirements, Failure>(
     : categorize({ extraction: outcome.extraction, description }).pipe(
         Effect.map(
           Option.match({
-            onNone: () =>
-              SettledEmailOutcome.NeedsReview({ reason: "canonical-validation-failed" }),
+            onNone: () => SettledEmailOutcome.NeedsReview({ reason: "category-uncertain" }),
             onSome: (categoryId) =>
               SettledEmailOutcome.Captured({
                 extraction: outcome.extraction,

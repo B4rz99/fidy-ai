@@ -1,7 +1,7 @@
 import { auditRetentionSchema } from "../audit/contract";
 import { sampleSchema } from "./internal/sample-schema";
 import { hostedSchema } from "./internal/hosted-schema";
-import { ingestionSchema } from "./internal/ingestion-schema";
+import { emailModelReviewReasonSchema, ingestionSchema } from "./internal/ingestion-schema";
 import {
   emailCaptureFingerprintSchema,
   onboardingSequenceSchema,
@@ -1336,6 +1336,11 @@ export const userStoreHistory: StoreHistory = {
       version: 46,
       id: "email-capture-fingerprints",
       statements: emailCaptureFingerprintSchema(),
+    },
+    {
+      version: 47,
+      id: "email-model-review-reasons",
+      statements: emailModelReviewReasonSchema(),
     },
   ],
 };

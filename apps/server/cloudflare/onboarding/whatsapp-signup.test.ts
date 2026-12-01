@@ -71,9 +71,19 @@ const setup = Effect.gen(function* () {
     return response.status;
   });
 
+  const outboundAfter = Effect.fn(function* (recipient: string, count: number) {
+    return yield* outbound(recipient).pipe(
+      Effect.filterOrFail(
+        (messages) => messages.length >= count,
+        () => "pending" as const
+      ),
+      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+    );
+  });
+
   const routes = native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"));
 
-  return { runtime, provider, directory, outbound, send, routes };
+  return { runtime, provider, directory, outbound, outboundAfter, send, routes };
 });
 
 const text = (body: string): InboundContent => ({ type: "text", text: { body } });
@@ -240,7 +250,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const subject = yield* setup;
-        const { send, outbound } = subject;
+        const { send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(firstMessages[1]?.[1] ?? text("almuerzo 25 mil"))).toBe(200);
@@ -251,7 +261,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
         expect(yield* send(acepto, accepted)).toBe(200);
 
-        const messages = yield* outbound(caller);
+        const messages = yield* outboundAfter(caller, 2);
         expect(messages).toHaveLength(2);
         expect(messages.map(invitationOf)[1]?.body).toContain("Prueba: *almuerzo 25 mil*");
 
@@ -271,10 +281,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "sends the welcome once when a redelivered Acepto finds the first welcome never went out",
+    "sends the welcome once the Directory establishes the new User's route, once across redelivered Acepto",
     () =>
       Effect.gen(function* () {
-        const { directory, send, outbound } = yield* setup;
+        const { runtime, directory, send, outbound, outboundAfter } = yield* setup;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(text("Hola"))).toBe(200);
@@ -285,40 +295,74 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
         yield* native(() =>
           directory.exec(
-            "CREATE TRIGGER refuse_settled BEFORE UPDATE ON whatsapp_consent_exchanges WHEN OLD.decision='accepted' BEGIN SELECT RAISE(ABORT,'offline'); END"
+            "CREATE TRIGGER refuse_established BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END"
           )
         );
         expect(yield* send(acepto, accepted)).toBe(503);
+
+        const [reserved] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+          yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
+        );
+
+        if (reserved === undefined) return yield* Effect.die("Missing reservation");
+
+        const store = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: reserved.user_id })
+        );
+
+        yield* native(() =>
+          store.exec("SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0")
+        ).pipe(
+          Effect.filterOrFail(
+            (rows) => rows.length > 0,
+            () => "pending" as const
+          ),
+          Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+        );
         expect(yield* outbound(caller)).toHaveLength(1);
 
-        yield* native(() => directory.exec("DROP TRIGGER refuse_settled"));
+        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
         expect(yield* send(acepto, accepted)).toBe(200);
         expect(yield* send(acepto, accepted)).toBe(200);
 
-        const messages = (yield* outbound(caller)).map(invitationOf);
+        const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
         expect(messages).toHaveLength(2);
         expect(messages[1]?.body).toContain("Prueba: *almuerzo 25 mil*");
       })
   );
-  test.effect("never resends a welcome whose delivery is uncertain", () =>
-    Effect.gen(function* () {
-      const { provider, send, outbound } = yield* setup;
-      const now = yield* Clock.currentTimeMillis;
+  test.effect(
+    "never resends a welcome whose send started, even when its delivery is uncertain",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { runtime, send, outbound, outboundAfter } = subject;
+        const now = yield* Clock.currentTimeMillis;
 
-      expect(yield* send(text("Hola"))).toBe(200);
-      const [invitation] = yield* outbound(caller);
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
 
-      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
 
-      const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
-      yield* native(() => provider.fetch("https://fixture.invalid/kapso-outage"));
-      expect(yield* send(acepto, accepted)).toBe(503);
-      expect(yield* send(acepto, accepted)).toBe(200);
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* outboundAfter(caller, 2)).toHaveLength(2);
 
-      expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
-        ["Acepto"],
-      ]);
-    })
+        const { userId } = yield* registered(subject);
+
+        const user = (yield* native(() =>
+          runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(userId);
+
+        const alarm = yield* native(() =>
+          user.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 3_600_000))
+        );
+
+        expect(alarm.status).toBe(204);
+        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+          ["Acepto"],
+          [],
+        ]);
+      })
   );
   test.effect(
     "never starts signup again for a WhatsAppIdentity that already belongs to a User",
@@ -358,7 +402,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const subject = yield* setup;
-        const { runtime, directory, send, outbound } = subject;
+        const { runtime, directory, send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
         const maintenance = yield* native(() =>
@@ -412,10 +456,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(acepto, accepted)).toBe(200);
         expect(yield* send(acepto, accepted)).toBe(200);
         expect(yield* created).toEqual([{ users: 1, consents: 1 }]);
-        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
-          ["Acepto"],
-          [],
-        ]);
+        expect(
+          (yield* outboundAfter(caller, 2)).map(invitationOf).map(({ buttons }) => buttons)
+        ).toEqual([["Acepto"], []]);
         expect((yield* registered(subject)).userId).toBe(reserved.user_id);
       })
   );
@@ -582,7 +625,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("creates one User and one welcome under concurrent Acepto taps", () =>
     Effect.gen(function* () {
       const subject = yield* setup;
-      const { send, outbound } = subject;
+      const { send, outbound, outboundAfter } = subject;
       const now = yield* Clock.currentTimeMillis;
 
       expect(yield* send(text("Hola"))).toBe(200);
@@ -597,10 +640,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(taps).toEqual([200, 200]);
-      expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
-        ["Acepto"],
-        [],
-      ]);
+      expect(
+        (yield* outboundAfter(caller, 2)).map(invitationOf).map(({ buttons }) => buttons)
+      ).toEqual([["Acepto"], []]);
       const { store } = yield* registered(subject);
       expect(
         yield* native(() =>

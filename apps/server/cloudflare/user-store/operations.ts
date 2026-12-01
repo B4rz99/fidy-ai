@@ -5,8 +5,9 @@ import { emailModelReviewReasonSchema, ingestionSchema } from "./internal/ingest
 import {
   emailCaptureFingerprintSchema,
   onboardingSequenceSchema,
-  providerLinkReminderSchema,
+  whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
+import { whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1316,11 +1317,8 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 43,
-      id: "gmail-forwarding-confirmations",
-      statements: [
-        "CREATE TABLE gmail_forwarding_confirmations(user_id TEXT NOT NULL REFERENCES users(id),digest TEXT NOT NULL,claimed_ms INTEGER NOT NULL,PRIMARY KEY(user_id,digest)) STRICT",
-        "CREATE INDEX gmail_forwarding_confirmation_expiry ON gmail_forwarding_confirmations(claimed_ms)",
-      ],
+      id: "whatsapp-notices",
+      statements: whatsappNoticeSchema(),
     },
     {
       version: 44,
@@ -1329,8 +1327,8 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 45,
-      id: "provider-link-reminders",
-      statements: providerLinkReminderSchema(),
+      id: "whatsapp-endpoint",
+      statements: whatsappEndpointSchema(),
     },
     {
       version: 46,

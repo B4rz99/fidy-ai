@@ -4,8 +4,6 @@ import { settleBeforeDisposal } from "./original-writers";
 import { recoverSamples } from "./sample-publication";
 import { recoverDocumentStages, stageRetryMs } from "./local-document";
 import { activateLocalEmail, emailStageRetryMs, recoverEmailStages } from "./local-email";
-import { gmailConfirmationRetentionMs } from "./gmail-forwarding";
-import { unsupportedNoticeRetentionMs } from "./unsupported-sender";
 import { settleSharedEmailCapacity, updateSharedCapacity } from "./email-capacity";
 import { newId } from "../../secret-material/operations";
 import { UserId } from "../../../src/core/identity/contract";
@@ -43,8 +41,6 @@ export const repairIngestionAlarm = Effect.fn(function* (
       ((SELECT min(due_ms) FROM media_capacity_receipts)),
       ((SELECT min(accepted_at_ms)+${accountabilityLifetimeMs} FROM media_submissions)),
       ((SELECT min(claimed_ms)+${voiceRetentionMs} FROM whatsapp_voice_refusals)),
-      ((SELECT min(claimed_ms)+${gmailConfirmationRetentionMs} FROM gmail_forwarding_confirmations)),
-      ((SELECT min(claimed_ms)+${unsupportedNoticeRetentionMs} FROM unsupported_sender_notices)),
       ((SELECT min(expires_at_ms) FROM media_submissions WHERE capacity_held=1 OR media_id IS NOT NULL OR caption IS NOT NULL)),
       ((SELECT min(retention_expires_at_ms) FROM statement_submissions s WHERE EXISTS(SELECT 1 FROM statement_parts WHERE submission_id=s.id))),
       ((SELECT min(forget_at_ms) FROM statement_document_origins)),
@@ -71,8 +67,6 @@ const expireReviewContent = Effect.fn(function* (current: number) {
     Effect.gen(function* () {
       yield* sql`DELETE FROM ingest_sample_candidates WHERE id IN(SELECT id FROM ingest_sample_candidates WHERE expires_at_ms<=${current} ORDER BY expires_at_ms LIMIT ${pageSize})`;
       yield* sql`DELETE FROM whatsapp_voice_refusals WHERE rowid IN(SELECT rowid FROM whatsapp_voice_refusals WHERE claimed_ms<=${current - voiceRetentionMs} ORDER BY claimed_ms LIMIT ${pageSize})`;
-      yield* sql`DELETE FROM gmail_forwarding_confirmations WHERE rowid IN(SELECT rowid FROM gmail_forwarding_confirmations WHERE claimed_ms<=${current - gmailConfirmationRetentionMs} ORDER BY claimed_ms LIMIT ${pageSize})`;
-      yield* sql`DELETE FROM unsupported_sender_notices WHERE rowid IN(SELECT rowid FROM unsupported_sender_notices WHERE claimed_ms<=${current - unsupportedNoticeRetentionMs} ORDER BY claimed_ms LIMIT ${pageSize})`;
       yield* sql`DELETE FROM ingestion_review_items WHERE source_kind='media' AND media_submission_id IN(SELECT id FROM media_submissions WHERE accepted_at_ms<=${current - accountabilityLifetimeMs} ORDER BY accepted_at_ms,id LIMIT ${pageSize})`;
       yield* sql`DELETE FROM media_submissions WHERE id IN(SELECT id FROM media_submissions WHERE accepted_at_ms<=${current - accountabilityLifetimeMs} ORDER BY accepted_at_ms,id LIMIT ${pageSize})`;
       yield* sql`UPDATE media_submissions SET caption=NULL,media_id=NULL,capacity_held=0 WHERE id IN(SELECT id FROM media_submissions WHERE expires_at_ms<=${current} AND (capacity_held=1 OR media_id IS NOT NULL OR caption IS NOT NULL) ORDER BY expires_at_ms LIMIT ${pageSize})`;

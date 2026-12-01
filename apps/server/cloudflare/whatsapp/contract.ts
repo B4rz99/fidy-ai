@@ -1,4 +1,8 @@
-import { type UserStoreBindings } from "../directory/contract";
+import {
+  DeliveryFamily,
+  type ExternalEventBindings,
+  type UserStoreBindings,
+} from "../directory/contract";
 import { TranscriptText } from "../../src/core/agent/contract";
 import {
   E164PhoneNumber,
@@ -78,18 +82,13 @@ export type WhatsAppIngressEnvironment = Partial<
     ) => Promise<Response>;
   }>;
 
+export type NoticeEnvironment = Pick<ExternalEventBindings, "DIRECTORY"> &
+  Readonly<{ NOTICE_TEMPLATES_JSON: string }> &
+  Partial<Readonly<{ WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string }>>;
+
 export class WhatsAppUnavailable extends Data.TaggedError("WhatsAppUnavailable")<{
   readonly cause: Option.Option<unknown>;
 }> {}
-
-export const DeliveryFamily = Schema.Literals([
-  "hosted",
-  "proactivity",
-  "insight",
-  "weekly-question",
-  "disclosure",
-  "provider-link",
-]);
 
 const maximumDeliveryOperationLength = 128;
 

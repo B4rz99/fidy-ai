@@ -1,0 +1,167 @@
+import { DateTime, Match, Option } from "effect";
+import { TranscriptText } from "~/core/agent/contract";
+import { decideInsightDelivery } from "~/core/insights/operations";
+import {
+  type CapFacts,
+  Notice,
+  type NoticeAdmission,
+  NoticeDecision,
+  type NoticeFacts,
+  NoticeMessage,
+  type NoticeSchedule,
+} from "./contract";
+
+const dayMs = 86_400_000;
+
+const daysPerWeek = 7;
+
+const weekMs = daysPerWeek * dayMs;
+
+const linkingLeadDays = 3;
+
+const linkingLeadMs = linkingLeadDays * dayMs;
+
+const firstRetryMs = 1000;
+
+const longestRetryMs = 3_600_000;
+
+const unsupportedSenderCap = 3;
+
+const gmailVerificationCap = 5;
+
+const welcomeText = TranscriptText.make(
+  "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*"
+);
+
+const connectedText = TranscriptText.make(
+  "¡Listo! Conecté este WhatsApp a tu cuenta de Fidy. Cuéntame tus gastos y yo los registro."
+);
+
+type Timing = Omit<NoticeSchedule, "naturalKey">;
+
+type Policy = Readonly<{
+  message: NoticeMessage;
+  naturalKey: string;
+  timing: (stagedAt: number) => Timing;
+  daytime: boolean;
+  dailyCap: Option.Option<number>;
+}>;
+
+type StagedNotice = Readonly<{ notice: Notice; stagedAt: number }>;
+
+type Attempt = Readonly<{ now: number; attempts: number }>;
+
+const retained =
+  (expiresMs: number, retainMs: number) =>
+  (stagedAt: number): Timing => ({
+    notBefore: stagedAt,
+    expiresAt: stagedAt + expiresMs,
+    retainUntil: stagedAt + retainMs,
+  });
+
+const windowText = (text: TranscriptText, naturalKey: string): Policy => ({
+  message: NoticeMessage.Text({ text }),
+  naturalKey,
+  timing: retained(dayMs, weekMs),
+  daytime: false,
+  dailyCap: Option.none(),
+});
+
+const policyOf = (notice: Notice): Policy =>
+  Notice.match(notice, {
+    Welcome: () => windowText(welcomeText, ""),
+    WhatsAppConnected: () => windowText(connectedText, ""),
+    ForwardingAddress: ({ address, turn }) => windowText(address, turn),
+    ManualForwardOutcome: ({ text, receipt }) => windowText(text, receipt),
+    UnsupportedSender: ({ text, digest }) => ({
+      ...windowText(text, digest),
+      timing: retained(dayMs, dayMs),
+      dailyCap: Option.some(unsupportedSenderCap),
+    }),
+    GmailForwardingVerified: ({ digest }) => ({
+      message: NoticeMessage.Template({ template: "GmailForwardingVerified" }),
+      naturalKey: digest,
+      timing: retained(weekMs, weekMs),
+      daytime: false,
+      dailyCap: Option.some(gmailVerificationCap),
+    }),
+    ProviderLinkReminder: ({ trialEndsAt }) => ({
+      message: NoticeMessage.Template({ template: "ProviderLinkReminder" }),
+      naturalKey: String(trialEndsAt),
+      timing: () => ({
+        notBefore: trialEndsAt - linkingLeadMs,
+        expiresAt: trialEndsAt,
+        retainUntil: trialEndsAt,
+      }),
+      daytime: true,
+      dailyCap: Option.none(),
+    }),
+  });
+
+export const noticeMessage = (notice: Notice): NoticeMessage => policyOf(notice).message;
+
+export const scheduleNotice = ({ notice, stagedAt }: StagedNotice): NoticeSchedule => {
+  const policy = policyOf(notice);
+
+  return { naturalKey: policy.naturalKey, ...policy.timing(stagedAt) };
+};
+
+export const decideCap = (facts: CapFacts): NoticeAdmission => {
+  if (facts.repeated) return "repeated";
+  const today = facts.staged.filter((stagedAt) => stagedAt > facts.now - dayMs).length;
+
+  return Option.match(policyOf(facts.notice).dailyCap, {
+    onNone: (): NoticeAdmission => "staged",
+    onSome: (cap): NoticeAdmission => (today < cap ? "staged" : "limited"),
+  });
+};
+
+export const retryNoticeAt = ({ now, attempts }: Attempt): number =>
+  now + Math.min(firstRetryMs * 2 ** attempts, longestRetryMs);
+
+const sendText = (facts: NoticeFacts, message: NoticeMessage): NoticeDecision => {
+  const close = Option.getOrElse(facts.lastInboundAt, () => 0) + dayMs;
+
+  return close <= facts.now
+    ? NoticeDecision.Drop({ outcome: "window_closed" })
+    : NoticeDecision.Send({ message });
+};
+
+const sendInHours = (facts: NoticeFacts, policy: Policy): NoticeDecision => {
+  const send = NoticeDecision.Send({ message: policy.message });
+
+  if (!policy.daytime) return send;
+
+  const hours = decideInsightDelivery({
+    now: DateTime.makeUnsafe(facts.now),
+    scheduledAt: DateTime.makeUnsafe(facts.now),
+    expiresAt: DateTime.makeUnsafe(facts.expiresAt),
+    timeZone: facts.timeZone,
+  });
+
+  return Match.value(hours).pipe(
+    Match.tagsExhaustive({
+      Deferred: ({ nextEligibleAt }) =>
+        NoticeDecision.Defer({ until: nextEligibleAt.epochMilliseconds }),
+      Expired: () => NoticeDecision.Drop({ outcome: "expired" }),
+      Ready: () => send,
+    })
+  );
+};
+
+export const decideNotice = (facts: NoticeFacts): NoticeDecision => {
+  const policy = policyOf(facts.notice);
+
+  if (facts.now >= facts.expiresAt) {
+    return NoticeDecision.Drop({ outcome: facts.reachable ? "expired" : "unreachable" });
+  }
+
+  if (facts.now < facts.notBefore) return NoticeDecision.Defer({ until: facts.notBefore });
+
+  if (!facts.reachable) return NoticeDecision.Defer({ until: retryNoticeAt(facts) });
+
+  return NoticeMessage.$match(policy.message, {
+    Text: (message) => sendText(facts, message),
+    Template: () => sendInHours(facts, policy),
+  });
+};

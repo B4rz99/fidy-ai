@@ -126,7 +126,6 @@ export class InsightUnavailable extends Data.TaggedError("InsightUnavailable")<{
 
 export type NativeReminderEnvironment = UserStoreBindings &
   ProactivitySettings &
-  Readonly<{ PROVIDER_LINK_TEMPLATE_JSON: string }> &
   Partial<{ WEEKLY_DELIVERY_QUEUE: Pick<Queue<ProactivityDeliveryWork>, "send"> }>;
 
 export const weeklyPauseMention =

@@ -85,7 +85,17 @@ export const whatsAppMessages = Effect.fn(function* (runtime: Miniflare) {
 
 type Owner = Effect.Success<ReturnType<typeof seed>>;
 
-export const whatsAppContact = Effect.fn(function* (owner: Owner) {
+export const whatsAppContact = Effect.fn(function* (owner: Owner, runtime: Miniflare) {
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  yield* native(() =>
+    directory.exec(
+      "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES('123456789012345','CO.alice',?,'contact',1)",
+      alice.user
+    )
+  );
   yield* owner.exec(
     "UPDATE users SET whatsapp_portfolio_id='123456789012345',whatsapp_bsuid='CO.alice',whatsapp_verified_at_ms=? WHERE id=?",
     owner.now,

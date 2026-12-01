@@ -3,7 +3,9 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import { whatsappSignupDisclosure } from "../../../src/shell/consent/operations";
 import { WhatsAppSignupReservation } from "../../directory/contract";
+import { Notice } from "../../../src/core/notices/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { stageNotice } from "../../whatsapp/operations";
 import { insertRegisteredUser } from "./new-user";
 import { registerUserLifetime } from "./registration";
 
@@ -21,7 +23,9 @@ const requireWrite = (
 
 type Reservation = typeof WhatsAppSignupReservation.Type;
 
-const createUser = Effect.fn(function* (reservation: Reservation) {
+const trialEnd = Schema.Struct({ trial_ends_at_ms: Schema.Int });
+
+const createUser = Effect.fn(function* (reservation: Reservation, storage: DurableObjectStorage) {
   const sql = yield* SqliteClient;
 
   const [existing] =
@@ -49,12 +53,29 @@ const createUser = Effect.fn(function* (reservation: Reservation) {
     yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${reservation.exchange},${reservation.userId},'processing_grant',${reservation.decidedAt},${reservation.disclosure},${reservation.disclosureMessage},${reservation.decisionMessage},${reservation.receivedAt}) RETURNING 1`
   );
 
+  const [trial] = yield* Schema.decodeUnknownEffect(Schema.Tuple([trialEnd]))(
+    yield* sql`SELECT trial_ends_at_ms FROM users WHERE id=${reservation.userId}`
+  );
+
+  yield* stageNotice(reservation.userId, Notice.cases.Welcome.make({}), storage);
+  yield* stageNotice(
+    reservation.userId,
+    Notice.cases.ProviderLinkReminder.make({ trialEndsAt: trial.trial_ends_at_ms }),
+    storage
+  );
+
   return created();
 });
 
 export const createWhatsAppUser = Effect.fn(function* (
   request: Request,
-  maintenance: Pick<DurableObjectNamespace, "getByName">,
+  {
+    maintenance,
+    storage,
+  }: Readonly<{
+    maintenance: Pick<DurableObjectNamespace, "getByName">;
+    storage: DurableObjectStorage;
+  }>,
   owns: (user: string) => boolean
 ) {
   const reservation = yield* Schema.decodeUnknownEffect(WhatsAppSignupReservation)(
@@ -70,5 +91,5 @@ export const createWhatsAppUser = Effect.fn(function* (
   if (disclosure.revision !== whatsappSignupDisclosure().revision) return refused();
   yield* registerUserLifetime(maintenance, reservation.userId);
 
-  return yield* createUser(reservation).pipe(withStoreCapacity("growth"));
+  return yield* createUser(reservation, storage).pipe(withStoreCapacity("growth"));
 });

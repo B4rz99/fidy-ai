@@ -38,7 +38,8 @@ import { settleObservedOriginal, trackOriginalPut } from "./original-writers";
 import { confirmGmailForwarding } from "./gmail-forwarding";
 import { manualForwardReply } from "./manual-forward-reply";
 import { explainUnsupportedSender } from "./unsupported-sender";
-import { sendWhatsAppNotice } from "../../agent/runtime";
+import { stageNotice } from "../../whatsapp/operations";
+import { Notice } from "../../../src/core/notices/contract";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "../../private-objects/operations";
 import { prepareSourcedCapture } from "../../transactions/operations";
 import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";
@@ -441,13 +442,13 @@ export const admitLocalEmail = Effect.fn(
 
     return yield* EmailAdmission.$match(admission, {
       GmailForwardingVerification: ({ confirmation }) =>
-        confirmGmailForwarding({ user: userId, digest, confirmation, env, storage }).pipe(
+        confirmGmailForwarding({ user: userId, digest, confirmation, storage }).pipe(
           Effect.map((confirmed) => (confirmed === "accepted" ? nothing() : refused()))
         ),
       ManualForward: () => retainEmail(owner, { bytes, digest, admission: "manual" }),
       AutomaticForward: () => retainEmail(owner, { bytes, digest, admission: "automatic" }),
       UnsupportedManualForward: () =>
-        explainUnsupportedSender({ user: userId, digest, env, storage }).pipe(Effect.as(refused())),
+        explainUnsupportedSender({ user: userId, digest, storage }).pipe(Effect.as(refused())),
       Refused: () => Effect.succeed(refused()),
     });
   },
@@ -619,7 +620,7 @@ const categorizeLocalEmail = Effect.fnUntraced(function* <Requirements>({
 export const processLocalEmail = Effect.fn(function* (
   request: Request,
   env: LocalIngestionEnvironment & OpenAiEnvironment,
-  owns: (user: string) => boolean
+  { owns, storage }: Readonly<{ owns: (user: string) => boolean; storage: DurableObjectStorage }>
 ) {
   const work = yield* Schema.decodeUnknownEffect(ForwardedEmailWork)(
     yield* Effect.tryPromise(() => request.json())
@@ -671,21 +672,20 @@ export const processLocalEmail = Effect.fn(function* (
         return Option.none<RecordedEmailOutcome>();
       }
 
-      return Option.some(yield* settleEmail({ user, receipt, current }, decision, mime));
+      const recorded = yield* settleEmail({ user, receipt, current }, decision, mime);
+
+      if (receipt.admission === "manual") {
+        const text = manualForwardReply(recorded);
+        const outcome = Notice.cases.ManualForwardOutcome.make({ receipt: receipt.id, text });
+        yield* stageNotice(user, outcome, storage);
+      }
+
+      return Option.some(recorded);
     })
   );
 
   if (Option.isNone(committed)) return nothing();
   yield* settleSharedEmailCapacity(env.DIRECTORY, receipt.id);
-
-  if (receipt.admission === "manual") {
-    yield* sendWhatsAppNotice({
-      user,
-      text: manualForwardReply(committed.value),
-      env,
-      component: "forwarded-email",
-    });
-  }
 
   return nothing();
 });

@@ -56,8 +56,20 @@ const configuration = ConfigProvider.fromUnknown({
   WOMPI_INTEGRITY_SECRET: "test_integrity_fixture",
   WOMPI_EVENT_SECRET: "test_events_fixture",
   WHATSAPP_BUSINESS_PORTFOLIO_ID: "123456789012345",
-  PROVIDER_LINK_TEMPLATE_JSON:
-    '{"name":"fidy_provider_link_reminder","language":"es","approval":"approved","body":"Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."}',
+  NOTICE_TEMPLATES_JSON: JSON.stringify({
+    ProviderLinkReminder: {
+      name: "fidy_provider_link_reminder",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp.",
+    },
+    GmailForwardingVerified: {
+      name: "fidy_gmail_forwarding_verified",
+      language: "es",
+      approval: "approved",
+      body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
+    },
+  }),
 });
 
 const Environment = Schema.Struct({

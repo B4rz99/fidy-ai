@@ -261,8 +261,11 @@ const confirmGmailForwarding = (
 ): Effect.Effect<unknown> =>
   native(() =>
     store.exec(
-      "INSERT INTO gmail_forwarding_confirmations(user_id,digest,claimed_ms) SELECT id,'verification',? FROM users",
-      at
+      "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,outcome) SELECT 'verification',id,'GmailForwardingVerified','verification','76f1b0c4-1f5a-4c1d-9d8e-2a3b4c5d6e7f',?,?,?,?,'accepted' FROM users",
+      at,
+      at,
+      at + 7 * dayMs,
+      at + 7 * dayMs
     )
   );
 
@@ -326,7 +329,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "sends the Forwarding address alone and asks for a Manual forward when the User accepts",
+    "sends the Forwarding address alone, before the answer that announces it, when the User accepts",
     () =>
       Effect.gen(function* () {
         const { turn, start, texts } = yield* activatedUser();
@@ -340,9 +343,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(accepted).toContain("compra reciente de tu banco");
         expect(accepted).not.toContain("@fidymail.com");
 
-        const standalone = (yield* texts()).slice(before.length);
-        expect(standalone).toHaveLength(1);
-        expect(standalone[0]).toMatch(forwardingAddress);
+        const sent = (yield* texts()).slice(before.length);
+        const addresses = sent.filter((body) => forwardingAddress.test(body));
+        expect(addresses).toHaveLength(1);
+        expect(sent.indexOf(addresses[0] ?? "")).toBeLessThan(sent.indexOf(accepted));
       })
   );
   test.effect(

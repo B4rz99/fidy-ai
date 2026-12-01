@@ -6,7 +6,8 @@ import {
   formatWhatsAppMoney,
 } from "../../../src/shell/channels/whatsapp/operations";
 import type { RecordedEmailOutcome } from "./forwarded-email-processing";
-import { gmailForwardingGuide } from "./notice-claims";
+
+export const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
 
 const reviewReply = TranscriptText.make(
   "Recibí tu correo, pero no pude leerlo con seguridad, así que lo dejé pendiente de revisión. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."

@@ -1,6 +1,7 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
-import { sendWhatsAppNotice } from "./whatsapp-notice";
+import { stageNotice } from "../../whatsapp/operations";
+import { Notice } from "../../../src/core/notices/contract";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
@@ -33,7 +34,7 @@ import {
   reserveSharedProviderSpend,
 } from "../../resource-admission/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { AgentUnavailable, type WhatsAppNoticeEnvironment } from "../contract";
+import { AgentUnavailable } from "../contract";
 import { assembleWorkingContext } from "./working-context";
 import {
   type HostedCatalog,
@@ -54,12 +55,11 @@ import { applyTool } from "./local-tool";
 
 const FailureReason = Data.taggedEnum<HostedInferenceFailureReason>();
 
-type Environment = OpenAiEnvironment &
-  WhatsAppNoticeEnvironment & {
-    DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
-    PRICING: Pick<DurableObjectNamespace, "getByName">;
-    BROWSER_ORIGIN: string;
-  };
+type Environment = OpenAiEnvironment & {
+  DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
+  PRICING: Pick<DurableObjectNamespace, "getByName">;
+  BROWSER_ORIGIN: string;
+};
 
 const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running") {
   const sql = yield* SqliteClient;
@@ -271,9 +271,9 @@ const reserveToolRoutes = Effect.fn(function* (
 
 const EnabledForwarding = Schema.Struct({ data: Schema.Struct({ address: TranscriptText }) });
 
-const sendForwardingAddress = Effect.fn(function* (
+const stageForwardingAddress = Effect.fn(function* (
   event: ToolResult["event"],
-  { turn, env }: Readonly<{ turn: LocalTurn; env: Environment }>
+  { turn, storage }: Pick<ToolRound, "turn" | "storage">
 ) {
   if (
     turnChannel(turn) !== "whatsapp" ||
@@ -285,12 +285,11 @@ const sendForwardingAddress = Effect.fn(function* (
 
   const enabled = yield* Schema.decodeUnknownEffect(EnabledForwarding)(event.outcome.output);
 
-  yield* sendWhatsAppNotice({
-    user: turn.user_id,
-    text: enabled.data.address,
-    env,
-    component: "agent",
-  });
+  yield* stageNotice(
+    turn.user_id,
+    Notice.cases.ForwardingAddress.make({ turn: turn.id, address: enabled.data.address }),
+    storage
+  );
 });
 
 const applyToolCall = Effect.fn(function* (
@@ -319,13 +318,14 @@ const applyToolCall = Effect.fn(function* (
 
     if (Option.isSome(challenge)) {
       yield* present(turn, { text: challenge.value.effect, iteration }, storage);
+    } else {
+      yield* stageForwardingAddress(event, round);
     }
 
     return { event, presented: Option.isSome(challenge) };
   }).pipe(withStoreCapacity("growth"));
 
   if (applied.presented) return Option.none<ToolResult>();
-  yield* sendForwardingAddress(applied.event, { turn, env });
 
   return Option.some(
     HostedToolAction.Result({

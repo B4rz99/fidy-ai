@@ -15,11 +15,9 @@ import {
   WhatsAppBootstrapMessage,
   WhatsAppSignupReply,
   WhatsAppSignupSent,
-  WhatsAppWelcomeSent,
   directoryName,
   whatsappBootstrapUrl,
   whatsappSignupSentUrl,
-  whatsappWelcomeSentUrl,
 } from "../../directory/contract";
 import type { WhatsAppAuthenticatedInbound, WhatsAppIngressEnvironment } from "../contract";
 
@@ -31,10 +29,6 @@ const unavailableStatus = 503;
 
 const declinedText = TranscriptText.make(
   "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras."
-);
-
-const welcomeText = TranscriptText.make(
-  "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*"
 );
 
 type Directory = Pick<Fetcher, "fetch">;
@@ -132,37 +126,6 @@ const answerCaller = Effect.fn(function* (
   return yield* recordSend(directory, { exchange, inbound, outbound: null });
 });
 
-const welcome = Effect.fn(function* (
-  environment: WhatsAppIngressEnvironment,
-  { event, directory }: Readonly<{ event: WhatsAppInboundEvent; directory: Directory }>,
-  exchange: string
-) {
-  const send = yield* makeSender(environment);
-
-  const sent = yield* Effect.result(
-    send(event, { text: welcomeText, confirmation: Option.none() })
-  );
-
-  if (Result.isSuccess(sent)) {
-    const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppWelcomeSent))({
-      exchange,
-      outbound: sent.success.messageEvidence.providerMessageId,
-    });
-
-    return yield* recorded(directory, whatsappWelcomeSentUrl, body);
-  }
-
-  if (sent.failure.deliveryCertainty !== "rejected") {
-    yield* signupWarning("welcome_uncertain", sent.failure.safeReason);
-
-    return new Response(null, { status: unavailableStatus });
-  }
-
-  yield* signupWarning("welcome_rejected", sent.failure.safeReason);
-
-  return new Response(null, { status: okStatus });
-});
-
 export const routeWhatsAppSignup = Effect.fn(
   function* (environment: WhatsAppIngressEnvironment, inbound: WhatsAppAuthenticatedInbound) {
     const { event } = inbound;
@@ -199,7 +162,6 @@ export const routeWhatsAppSignup = Effect.fn(
 
     return yield* WhatsAppSignupReply.match(reply, {
       Routed: ({ userId }) => Effect.succeed(userId),
-      Created: ({ exchange }) => welcome(environment, { event, directory }, exchange),
       Answer: (answer) => answerCaller(environment, { event, directory }, answer),
     });
   },

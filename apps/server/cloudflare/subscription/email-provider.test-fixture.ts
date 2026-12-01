@@ -10,6 +10,8 @@ const DkimRecord = Schema.Struct({ name: Schema.String, txt: Schema.String });
 
 const KapsoText = Schema.Struct({ text: Schema.Struct({ body: Schema.String }) });
 
+const KapsoTemplate = Schema.Struct({ template: Schema.Struct({ name: Schema.String }) });
+
 const prepare = (db: SqlStorage): void => {
   db.exec("CREATE TABLE IF NOT EXISTS dkim_records(name TEXT PRIMARY KEY,txt TEXT NOT NULL)");
   db.exec(
@@ -67,10 +69,18 @@ const kapsoText = Effect.fn(function* (request: Request, db: SqlStorage) {
     (decoded) => decoded.text.body
   );
 
+  const template = Option.map(
+    Option.flatMap(payload, Schema.decodeUnknownOption(KapsoTemplate)),
+    (decoded) => "template:" + decoded.template.name
+  );
+
   record(
     db,
     "whatsapp",
-    Option.getOrElse(text, () => "<non-text>")
+    Option.getOrElse(
+      Option.orElse(text, () => template),
+      () => "<non-text>"
+    )
   );
 
   return Option.filter(text, (body) => body.includes("docs.fidyapp.com/correo/gmail")).pipe(

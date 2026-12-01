@@ -50,7 +50,6 @@ import {
   whatsappBootstrapUrl,
   whatsappOwnerUrl,
   whatsappSignupSentUrl,
-  whatsappWelcomeSentUrl,
 } from "./contract";
 import { directoryIdentityRequest, reconcileIdentityReplacements } from "./internal/replacement";
 
@@ -67,7 +66,7 @@ import { channelApprovalEvidence } from "./internal/channel";
 
 import { externalEventRequest } from "./internal/external-events";
 import { whatsappBootstrap, whatsappOwner } from "./internal/whatsapp";
-import { recordSignupSend, recordWelcomeSend } from "./internal/whatsapp-signup";
+import { recordSignupSend } from "./internal/whatsapp-signup";
 
 import { admitBootstrap } from "./internal/admission";
 import {
@@ -480,7 +479,6 @@ const routingCommands = new Map<
   | typeof externalEventRequest
   | typeof credentialLookup
   | typeof recordSignupSend
-  | typeof recordWelcomeSend
   | typeof whatsappOwner
   | typeof reserveProviderLink
   | typeof settleProviderLink
@@ -490,7 +488,6 @@ const routingCommands = new Map<
   [releaseSessionUrl, releaseBrowserSession],
   [whatsappOwnerUrl, whatsappOwner],
   [whatsappSignupSentUrl, recordSignupSend],
-  [whatsappWelcomeSentUrl, recordWelcomeSend],
   [sessionRouteUrl, credentialLookup],
   [patRouteUrl, credentialLookup],
   [oauthRouteCommandUrl, handleOAuthRouteCommand],

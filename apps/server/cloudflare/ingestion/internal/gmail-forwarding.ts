@@ -1,73 +1,38 @@
-import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Result } from "effect";
-import { TranscriptText } from "../../../src/core/agent/contract";
+import { Effect, Result, Schema } from "effect";
+import { Sha256Digest } from "../../../src/core/consent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
+import { Notice } from "../../../src/core/notices/contract";
 import { GmailForwardingHttp } from "../../../src/shell/outbound-http/operations";
-import type { WhatsAppNoticeEnvironment } from "../../agent/contract";
-import { sendWhatsAppNotice } from "../../agent/runtime";
-import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { claimDailyNotice, gmailForwardingGuide } from "./notice-claims";
-
-export const gmailConfirmationRetentionMs = 604_800_000;
-
-const dailyConfirmations = 5;
-
-const gmailForwardingConfirmed = TranscriptText.make(
-  "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: " +
-    gmailForwardingGuide
-);
+import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { admitNotice, stageNotice } from "../../whatsapp/operations";
 
 type Confirmation = Readonly<{
   user: UserId;
   digest: string;
   confirmation: URL;
-  env: WhatsAppNoticeEnvironment;
   storage: DurableObjectStorage;
 }>;
-
-const release = Effect.fn(function* (user: UserId, digest: string) {
-  const sql = yield* SqliteClient;
-  yield* withStoreCapacity("required")(
-    sql`DELETE FROM gmail_forwarding_confirmations WHERE user_id=${user} AND digest=${digest}`
-  );
-});
 
 export const confirmGmailForwarding = Effect.fn(function* ({
   user,
   digest,
   confirmation,
-  env,
   storage,
 }: Confirmation) {
-  const now = yield* Clock.currentTimeMillis;
+  const notice = Notice.cases.GmailForwardingVerified.make({
+    digest: yield* Schema.decodeEffect(Sha256Digest)(digest),
+  });
 
-  const claimed = yield* withStoreCapacity("growth")(
-    claimDailyNotice({
-      table: "gmail_forwarding_confirmations",
-      user,
-      digest,
-      now,
-      limit: dailyConfirmations,
-    })
-  );
+  const admitted = yield* admitNotice(user, notice);
 
-  if (claimed !== "claimed") return claimed === "repeated" ? "accepted" : "refused";
-  yield* preserveStoreAlarm(storage, now + gmailConfirmationRetentionMs);
+  if (admitted !== "staged") return admitted === "repeated" ? "accepted" : "refused";
   const gmail = yield* GmailForwardingHttp;
   const confirmed = yield* Effect.result(gmail.confirm(confirmation));
 
-  if (Result.isFailure(confirmed) || !confirmed.success) {
-    yield* release(user, digest);
+  if (Result.isFailure(confirmed)) return yield* confirmed.failure;
 
-    return Result.isFailure(confirmed) ? yield* confirmed.failure : "refused";
-  }
+  if (!confirmed.success) return "refused";
+  const staged = yield* withStoreCapacity("growth")(stageNotice(user, notice, storage));
 
-  yield* sendWhatsAppNotice({
-    user,
-    text: gmailForwardingConfirmed,
-    env,
-    component: "gmail-forwarding",
-  });
-
-  return "accepted";
+  return staged === "limited" ? "refused" : "accepted";
 });

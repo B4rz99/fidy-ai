@@ -17,7 +17,7 @@ const WhatsAppContact = Schema.Struct({
 
 export type WhatsAppContact = typeof WhatsAppContact.Type;
 
-export const latestWhatsAppContact = Effect.fn(function* (user: UserId) {
+export const findWhatsAppContact = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
 
   const [row] =

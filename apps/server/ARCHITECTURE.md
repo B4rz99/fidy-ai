@@ -119,19 +119,34 @@ TrialPeriod and WhatsAppIdentity in one transaction before the Directory establi
 Linking Google or Microsoft later reserves the provider and recovery routes for the session's User in
 the Directory, commits the ProviderCredential and BackupRecoveryCode in one User transaction, then
 establishes the routes; a failed commit releases the reservation. While the User has no
-ProviderCredential, the application session context reports it. Three days before the
-TrialPeriod ends, inside the delivery window, the User sends the approved linking template on
-WhatsApp once; the claim rechecks that no ProviderCredential was linked meanwhile. A User with an
-active paid Subscription skips the reminder: its body announces the trial ending, and payment is
-web-only, so that User already saw the linking prompt.
+ProviderCredential, the application session context reports it.
+
+Every proactive WhatsApp message to a User is a Notice from one closed set: the welcome, the
+WhatsApp connection, the Forwarding address, a Manual forward outcome, an unsupported-sender
+explanation, the Gmail forwarding verification and the trial-end linking reminder. The owner of the
+fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`;
+staging is idempotent per User, kind and natural key and enforces the daily caps (three
+unsupported-sender explanations, five Gmail verifications). The User's alarm delivers due Notices
+before it offers a Turn answer, so the Forwarding address precedes the answer that announces it.
+Delivery waits for the User's established WhatsApp route in the Directory, charges shared and
+User spend, records delivery evidence and starts the send in one transaction that rechecks
+Consent, erasure and the 24-hour window. A failure before the start is logged and retried until the
+Notice expires; a started send is never repeated, so ambiguous and rejected sends are final. Window
+text outside the 24-hour window is dropped and logged. The Gmail verification and the linking
+reminder use the approved templates of the single `NOTICE_TEMPLATES_JSON` configuration; the
+linking reminder waits for the last three days of the TrialPeriod and the delivery window, and is
+withdrawn when a ProviderCredential was linked or a paid Subscription is active, because payment is
+web-only and that User already saw the linking prompt. Signup replies to an unknown caller are not
+Notices; they answer that caller's message directly.
 The User's first Transaction records Activation in the same SQLite transaction. The first
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
-from WhatsApp sends the Forwarding address as its own message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
-forwarding; only a Manual forward gets a WhatsApp reply with its capture or NeedsReview outcome.
+from WhatsApp stages the Forwarding address as its own Notice. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
+forwarding; only a Manual forward gets a Notice with its capture or NeedsReview outcome.
 A capture whose direction, Money, minute and Counterparty match an earlier accepted Email capture of
 the User links that Transaction as a duplicate instead of creating another. A
-Manual forward from an unsupported sender is refused unretained; its explanation is claimed once
-per email digest, at most three times a day, and the digest expires after a day. A day after
+Manual forward from an unsupported sender is refused unretained; its explanation is one Notice per
+email digest, at most three a day, and the digest expires after a day. A Gmail forwarding
+verification is confirmed with Google only while the User has a Notice slot left for that day. A day after
 Activation, inside the delivery window and while no other disclosure is unanswered, the User
 enqueues the existing proactivity disclosure for the weekly summary once an Automatic forwarding
 receipt exists, otherwise for the daily reminder; each keeps its own Consent decision.

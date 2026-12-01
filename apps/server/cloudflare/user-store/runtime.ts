@@ -51,11 +51,17 @@ import {
   Layer,
   ManagedRuntime,
   Option,
+  Redacted,
   Result,
   Schema,
 } from "effect";
 import { OutboundHttpLive } from "../outbound-http/runtime";
-import { DkimKeyLookup, GmailForwardingHttp } from "../../src/shell/outbound-http/operations";
+import {
+  DkimKeyLookup,
+  GmailForwardingHttp,
+  OutboundHttp,
+} from "../../src/shell/outbound-http/operations";
+import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
@@ -177,7 +183,13 @@ import {
   statusDeliveryUrl,
   voiceRefusalUrl,
 } from "../whatsapp/contract";
-import { nativeDeliveryRequest, nativeVoiceRefusal } from "../whatsapp/runtime";
+import {
+  deliverLocalNotices,
+  nativeDeliveryRequest,
+  nativeVoiceRefusal,
+  repairLocalNoticeAlarm,
+} from "../whatsapp/runtime";
+import type { NoticeEnvironment } from "../whatsapp/contract";
 import {
   type LocalBillingCollection,
   type LocalRefundWork,
@@ -273,6 +285,7 @@ type UserStoreEnvironment = {
   WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string;
 } & Partial<Readonly<{ RELEASE_GIT_SHA: string }>> &
   NativeReminderEnvironment &
+  NoticeEnvironment &
   WompiBindings &
   LocalIngestionEnvironment &
   BancolombiaSandboxEnvironment &
@@ -319,6 +332,46 @@ const unavailableOnFailure = <A, E, R>(
     Effect.tapCause(Effect.logDebug),
     Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
   );
+
+const deliverThenOffer = Effect.fn(
+  function* (
+    env: UserStoreEnvironment,
+    storage: DurableObjectStorage,
+    owns: (id: string) => boolean
+  ) {
+    const apiKey = Redacted.make(env.KAPSO_API_KEY);
+
+    const senders = Layer.unwrap(
+      Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
+        Layer.merge(
+          HostedSender.layer({
+            apiKey,
+            httpClient,
+            sandboxPhoneNumberId: Option.filter(
+              Option.fromUndefinedOr(env.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
+              (id) => id.length > 0
+            ),
+          }),
+          TemplateSenders.layer.pipe(Layer.provide(OutboundHttp.kapsoLayer(apiKey)))
+        )
+      )
+    ).pipe(Layer.provide(OutboundHttpLive));
+
+    const delivered = yield* Effect.scoped(
+      Effect.flatMap(Layer.build(senders), (services) =>
+        deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
+      )
+    );
+
+    const offered = yield* offerLocalHostedReply(env, storage, owns);
+
+    return {
+      attempted: delivered.attempted + offered.attempted,
+      failed: delivered.failed + offered.failed,
+    };
+  },
+  Effect.mapError((cause) => new Cause.UnknownError(cause))
+);
 
 export class UserStore extends DurableObject<UserStoreEnvironment> {
   protected connectionAdapters(): ConnectionAdapters {
@@ -504,9 +557,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           ...this.connectionFamilies(current),
           recoverLocalPATExpiry(current, this.ctx.storage),
           ...this.billingOffers(current),
-          offerLocalHostedReply(this.env, this.ctx.storage, this.owns).pipe(
-            Effect.mapError((cause) => new Cause.UnknownError(cause))
-          ),
+          deliverThenOffer(this.env, this.ctx.storage, this.owns),
         ] as const;
 
         type Work = (typeof families)[number];
@@ -743,7 +794,13 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
 
     return this.runtime.runPromise(
       request.url === localWhatsAppSignupUrl
-        ? contained(createWhatsAppUser(request, this.env.MAINTENANCE, this.owns))
+        ? contained(
+            createWhatsAppUser(
+              request,
+              { maintenance: this.env.MAINTENANCE, storage: this.ctx.storage },
+              this.owns
+            )
+          )
         : contained(completeLocalBootstrap(request, this.env, this.owns))
     );
   }
@@ -818,6 +875,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLoginAlarm(current, storage),
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
+            repairLocalNoticeAlarm(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),
             repairReceiptAlarm(current, storage),
@@ -943,7 +1001,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       case "https://coordinator.internal/forwarded-email-work":
         return Option.some(
           this.runtime.runPromise(
-            processLocalEmail(request, this.env, owns).pipe(
+            processLocalEmail(request, this.env, { owns, storage: this.ctx.storage }).pipe(
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )

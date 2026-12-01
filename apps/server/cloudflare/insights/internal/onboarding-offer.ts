@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Result, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
-import { latestWhatsAppContact } from "../../agent/operations";
+import { findWhatsAppContact } from "../../agent/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
 import { disclosureWindowAt } from "./category-window";
@@ -58,7 +58,7 @@ const offered = Effect.fn(function* <E, R>(
   if (Result.isFailure(built)) return "deferred" as const;
 
   if (Option.isNone(built.success)) return "settled" as const;
-  const contact = yield* latestWhatsAppContact(row.user_id);
+  const contact = yield* findWhatsAppContact(row.user_id);
 
   if (Option.isNone(contact)) return "deferred" as const;
 

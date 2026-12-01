@@ -289,6 +289,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     )(raw);
 
     if (body.template !== undefined) this.templates.push(body.template.name);
+    this.kapsoMessages.push({ id: "wamid.outbound-" + (this.kapsoMessages.length + 1), body: raw });
     this.sends += 1;
     this.correlation = body.biz_opaque_callback_data;
 

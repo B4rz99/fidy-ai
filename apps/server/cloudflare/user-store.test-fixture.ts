@@ -93,7 +93,26 @@ const billingTrigger = {
   ],
 };
 
+const noticeTemplates = {
+  type: "text" as const,
+  value: JSON.stringify({
+    ProviderLinkReminder: {
+      name: "fidy_provider_link_reminder",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp.",
+    },
+    GmailForwardingVerified: {
+      name: "fidy_gmail_forwarding_verified",
+      language: "es",
+      approval: "approved",
+      body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
+    },
+  }),
+};
+
 const billingBindings = {
+  NOTICE_TEMPLATES_JSON: noticeTemplates,
   SAMPLE_BUCKET: { type: "r2" as const, name: "anonymous-samples" },
   PRIVATE_EMAIL: {
     type: "worker" as const,
@@ -474,11 +493,7 @@ const hostedOpenAi = {
       value:
         '{"name":"fidy_reminder","language":"es","approval":"approved","body":"Fidy te avisa: {{1}} Más en Fidy."}',
     },
-    PROVIDER_LINK_TEMPLATE_JSON: {
-      type: "text" as const,
-      value:
-        '{"name":"fidy_provider_link_reminder","language":"es","approval":"approved","body":"Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."}',
-    },
+    NOTICE_TEMPLATES_JSON: noticeTemplates,
     WEEKLY_DELIVERY_QUEUE: { type: "queue" as const, name: "reminder-test" },
     WEEKLY_DELIVERY_WORKFLOW: {
       type: "workflow" as const,

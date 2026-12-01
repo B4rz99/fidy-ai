@@ -2,7 +2,6 @@ import { offerChannel } from "./internal/local-channel-delivery";
 import { hostedDocument, hostedText } from "./internal/local-whatsapp";
 import { inspectTurns, recoverTurns } from "./internal/local-recovery";
 import { browserHosted, browserHostedPaths } from "./internal/local-hosted";
-import { sendWhatsAppNotice as sendNotice } from "./internal/whatsapp-notice";
 
 export const isLocalHostedPath = (path: string): boolean => browserHostedPaths.includes(path);
 
@@ -17,5 +16,3 @@ export const admitLocalHostedDocument: typeof hostedDocument = (...args) => host
 export const acceptLocalHostedText: typeof hostedText = (...args) => hostedText(...args);
 
 export const offerLocalHostedReply: typeof offerChannel = (...args) => offerChannel(...args);
-
-export const sendWhatsAppNotice: typeof sendNotice = (input) => sendNotice(input);

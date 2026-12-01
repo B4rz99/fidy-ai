@@ -88,6 +88,27 @@ const gmailVerification = (to: string): string =>
     "",
   ].join("\r\n");
 
+const hourMs = 3_600_000;
+
+const lastMessageAgo = Effect.fn(function* (
+  owner: Parameters<typeof whatsAppContact>[0],
+  agoMs: number
+) {
+  yield* owner.exec("UPDATE users SET whatsapp_verified_at_ms=whatsapp_verified_at_ms-?", agoMs);
+  yield* owner.exec("UPDATE hosted_whatsapp_inbound SET occurred_ms=occurred_ms-?", agoMs);
+});
+
+const outboundAfter = Effect.fn(function* (runtime: Miniflare, count: number) {
+  return yield* providerRequests(runtime).pipe(
+    Effect.map((requests) => requests.filter((request) => request.kind !== "dns")),
+    Effect.filterOrFail(
+      (requests) => requests.length >= count,
+      () => "pending" as const
+    ),
+    Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+  );
+});
+
 const googleSigner = Effect.fn(function* (runtime: Miniflare) {
   const key = yield* generateDkimKey();
   yield* publishKey(runtime, "20230601._domainkey.google.com", key);
@@ -107,7 +128,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
         const key = yield* generateDkimKey();
         yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
 
@@ -193,24 +214,24 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "confirms a Google-signed Gmail forwarding verification once and tells the User on WhatsApp to continue with the filter",
+    "confirms a Google-signed Gmail forwarding verification once and sends the approved template 30 hours after the User's last message",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
+        yield* lastMessageAgo(owner, 30 * hourMs);
         const signByGoogle = yield* googleSigner(runtime);
         const verification = yield* signByGoogle(gmailVerification(recipient));
 
         expect(yield* send(verification)).toBe(204);
         expect(yield* send(verification)).toBe(204);
 
-        const requests = (yield* providerRequests(runtime)).filter(
-          (request) => request.kind !== "dns"
-        );
+        const requests = yield* outboundAfter(runtime, 2);
 
-        expect(requests.map(({ kind }) => kind)).toEqual(["gmail-confirmation", "whatsapp"]);
-        expect(requests[0]?.detail).toBe(gmailConfirmation);
-        expect(requests[1]?.detail).toContain("https://docs.fidyapp.com/correo/gmail");
+        expect(requests).toEqual([
+          { kind: "gmail-confirmation", detail: gmailConfirmation },
+          { kind: "whatsapp", detail: "template:fidy_gmail_forwarding_verified" },
+        ]);
 
         const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
         expect((yield* native(() => bucket.list())).objects).toEqual([]);
@@ -222,7 +243,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
         const signByGoogle = yield* googleSigner(runtime);
         const genuine = yield* signByGoogle(gmailVerification(recipient));
 
@@ -252,7 +273,31 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           (yield* providerRequests(runtime)).filter((request) => request.kind !== "dns")
         ).toEqual([]);
-        expect(yield* owner.exec("SELECT digest FROM gmail_forwarding_confirmations")).toEqual([]);
+      })
+  );
+  test.effect(
+    "confirms at most five distinct Gmail forwarding verifications a day and refuses the sixth without asking Google",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+        const signByGoogle = yield* googleSigner(runtime);
+
+        const verifications = yield* Effect.forEach([1, 2, 3, 4, 5, 6], (attempt) =>
+          signByGoogle(gmailVerification(recipient).replace("123456789", "12345678" + attempt))
+        );
+
+        const statuses = yield* Effect.forEach(verifications, send);
+        expect(statuses).toEqual([204, 204, 204, 204, 204, 422]);
+
+        const requests = yield* outboundAfter(runtime, 10);
+        expect(requests.filter(({ kind }) => kind === "gmail-confirmation")).toHaveLength(5);
+        expect(requests.filter(({ kind }) => kind === "whatsapp")).toEqual(
+          Array.from({ length: 5 }, () => ({
+            kind: "whatsapp",
+            detail: "template:fidy_gmail_forwarding_verified",
+          }))
+        );
       })
   );
   test.effect(

@@ -29,6 +29,23 @@ const unformattedNotice = {
   html: "<p>Aviso sin formato conocido</p>",
 };
 
+const lateMs = 25 * 3_600_000;
+
+const settledNotices = Effect.fn(function* (
+  owner: Parameters<typeof whatsAppContact>[0],
+  count: number
+) {
+  return yield* owner
+    .exec("SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL ORDER BY staged_ms")
+    .pipe(
+      Effect.filterOrFail(
+        (rows) => rows.length >= count,
+        () => "pending" as const
+      ),
+      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+    );
+});
+
 const messagesAfter = Effect.fn(function* (runtime: Miniflare, count: number) {
   return yield* whatsAppMessages(runtime).pipe(
     Effect.filterOrFail(
@@ -48,7 +65,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { confidence: "confident", category: "Restaurantes" },
         ]);
 
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
 
         expect(yield* send(manualForward({ to: recipient, ...bbvaCardPurchase }))).toBe(204);
 
@@ -72,7 +89,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { confidence: "confident", category: "Restaurantes" },
         ]);
 
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
 
         const hostile = bbvaCardPurchase.html.replace(
           "Comercio ficticio*dl",
@@ -112,7 +129,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { confidence: "confident", category: "Restaurantes" },
         ]);
 
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
 
         expect(yield* send(manualForward({ to: recipient, ...bbvaCardPurchase }))).toBe(204);
         yield* messagesAfter(runtime, 1);
@@ -139,7 +156,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
-        yield* whatsAppContact(owner);
+        yield* whatsAppContact(owner, runtime);
 
         expect(yield* send(manualForward({ to: recipient, ...unformattedNotice }))).toBe(204);
 
@@ -154,7 +171,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("explains an unsupported sender once without retaining the forwarded email", () =>
     Effect.gen(function* () {
       const { runtime, owner, recipient, send } = yield* forwardingJourney();
-      yield* whatsAppContact(owner);
+      yield* whatsAppContact(owner, runtime);
 
       const unsupported = manualForward({
         to: recipient,
@@ -174,5 +191,51 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect((yield* native(() => bucket.list())).objects).toEqual([]);
       expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
     })
+  );
+  test.effect("explains at most three distinct unsupported forwards a day", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, recipient, send } = yield* forwardingJourney();
+      yield* whatsAppContact(owner, runtime);
+
+      const forwards = [1, 2, 3, 4].map((attempt) =>
+        manualForward({
+          to: recipient,
+          quotedSender: "alertas@banco-no-soportado.example",
+          html: bbvaCardPurchase.html + "<p>Aviso " + attempt + "</p>",
+        })
+      );
+
+      expect(yield* Effect.forEach(forwards, send)).toEqual([422, 422, 422, 422]);
+      expect(yield* owner.exec("SELECT count(*) AS n FROM whatsapp_notices")).toEqual([{ n: 3 }]);
+      yield* settledNotices(owner, 3);
+
+      const explanations = yield* whatsAppMessages(runtime);
+      expect(explanations).toHaveLength(3);
+      expect(explanations.every((text) => text.includes("todavía no reconozco"))).toBe(true);
+    })
+  );
+  test.effect(
+    "records a Manual forward that arrives 25 hours after the User's last message without a WhatsApp reply",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney([
+          { confidence: "confident", category: "Restaurantes" },
+        ]);
+
+        yield* whatsAppContact(owner, runtime);
+        yield* owner.exec(
+          "UPDATE users SET whatsapp_verified_at_ms=whatsapp_verified_at_ms-?",
+          lateMs
+        );
+        yield* owner.exec("UPDATE hosted_whatsapp_inbound SET occurred_ms=occurred_ms-?", lateMs);
+
+        expect(yield* send(manualForward({ to: recipient, ...bbvaCardPurchase }))).toBe(204);
+
+        expect(yield* settledNotices(owner, 1)).toEqual([
+          { kind: "ManualForwardOutcome", outcome: "window_closed" },
+        ]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 1 }]);
+        expect(yield* whatsAppMessages(runtime)).toEqual([]);
+      })
   );
 });

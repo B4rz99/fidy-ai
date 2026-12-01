@@ -24,6 +24,7 @@ import {
 } from "~/core/provider-evidence/contract";
 import { TranscriptText } from "~/core/agent/contract";
 import { ConsentRecordId, DisclosureSnapshot } from "~/core/consent/contract";
+import type { TemplateNoticeKind } from "~/core/notices/contract";
 import { Currency } from "~/core/_shared/money";
 import { type TelemetryHttpStatus } from "~/shell/observability/contract";
 
@@ -115,20 +116,33 @@ export type WeeklyQuestionSender = Readonly<{
   ) => Effect.Effect<WhatsAppSentMessage, InsightTemplateUnavailable | WhatsAppSendFailed>;
 }>;
 
-export const ProviderLinkTemplateConfiguration = Schema.Struct({
+const approvedTemplate = {
   name: InsightTemplateConfiguration.fields.name,
   language: Schema.Literal("es"),
   approval: Schema.Literal("approved"),
-  body: Schema.Literal(
-    "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."
-  ),
+};
+
+export const NoticeTemplateConfiguration = Schema.Struct({
+  ProviderLinkReminder: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."
+    ),
+  }),
+  GmailForwardingVerified: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail"
+    ),
+  }),
 });
 
-export type ProviderLinkTemplateConfiguration = typeof ProviderLinkTemplateConfiguration.Type;
+export type NoticeTemplateConfiguration = typeof NoticeTemplateConfiguration.Type;
 
-export type ProviderLinkTemplateSender = Readonly<{
+export type NoticeTemplateSender = Readonly<{
   send: (
     input: Readonly<{
+      template: TemplateNoticeKind;
       recipient: WhatsAppBusinessScopedUserId;
       businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
       correlationToken: HostedDeliveryCorrelationToken;

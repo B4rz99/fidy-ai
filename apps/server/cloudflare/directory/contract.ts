@@ -3,6 +3,7 @@ import { PATId } from "../../src/core/tokens/contract";
 import { Data, Schema } from "effect";
 import { UserId, WhatsAppBusinessPhoneNumberId } from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
+import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
 
 export const directoryName = "directory-v1";
 
@@ -155,7 +156,7 @@ export const settleProviderLinkUrl = "https://directory.invalid/provider-link/se
 
 export const ProviderLinkReservation = Schema.Struct({
   user: UserId,
-  provider: Schema.Literals(["google", "microsoft"]),
+  provider: AuthenticationProvider,
   pairingId: Schema.String,
   privateVerifier: Schema.String,
   digest: recoveryDigest,

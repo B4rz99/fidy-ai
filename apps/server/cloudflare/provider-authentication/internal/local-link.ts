@@ -6,6 +6,7 @@ import {
   type AuthenticationProvider,
   ProviderBrowserProof,
   ProviderLinkConflict,
+  providerLinkConflictStatus,
   providerLinkPaths,
 } from "../../../src/shell/provider-authentication/contract";
 import { freshSessionConditions } from "../../../src/shell/web-session/operations";
@@ -46,14 +47,16 @@ class ProviderLinkInvalid extends Data.TaggedError("ProviderLinkInvalid") {}
 
 const noStore = { "cache-control": "no-store" };
 
-const conflictStatus = 409;
-
 const invalidStatus = 400;
 
 const stale = (): Response => Response.json({ status: "stale" }, { status: 403, headers: noStore });
 
-const refused = (status: ProviderLinkRefused["status"]): Response =>
-  Response.json({ status }, { status: conflictStatus, headers: noStore });
+const refused = Effect.fn(function* (status: ProviderLinkRefused["status"]) {
+  return Response.json(yield* Schema.encodeEffect(ProviderLinkConflict)({ status }), {
+    status: providerLinkConflictStatus,
+    headers: noStore,
+  });
+});
 
 const linkedProvider = (path: string): Option.Option<AuthenticationProvider> => {
   if (path === providerLinkPaths.google) return Option.some("google");
@@ -209,7 +212,7 @@ const reserve = Effect.fn(function* (
     digest: input.digest,
   });
 
-  if (response.status === conflictStatus) {
+  if (response.status === providerLinkConflictStatus) {
     const conflict = yield* Schema.decodeUnknownEffect(ProviderLinkConflict)(
       yield* Effect.tryPromise(() => response.json())
     );
@@ -272,7 +275,7 @@ const repairEstablished = Effect.fn(function* (directory: Directory, user: UserI
     });
   }
 
-  return Option.some(refused("linked"));
+  return Option.some(yield* refused("linked"));
 });
 
 export const linkLocalProvider = Effect.fn(
@@ -306,7 +309,7 @@ export const linkLocalProvider = Effect.fn(
   Effect.catchTags({
     ProviderLinkUnauthorized: () => Effect.succeed(noAuthority()),
     ProviderLinkStale: () => Effect.succeed(stale()),
-    ProviderLinkRefused: ({ status }) => Effect.succeed(refused(status)),
+    ProviderLinkRefused: ({ status }) => refused(status),
     ProviderLinkInvalid: () => Effect.succeed(invalidProvider()),
   }),
   Effect.tapCause(Effect.logDebug),

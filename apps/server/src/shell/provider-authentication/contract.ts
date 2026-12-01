@@ -12,7 +12,7 @@ const unavailableStatus = 503;
 
 const staleStatus = 403;
 
-const conflictStatus = 409;
+export const providerLinkConflictStatus = 409;
 
 export const providerPaths = {
   disclosure: "/web/providers/disclosure",
@@ -34,7 +34,9 @@ export const providerLinkPaths = {
   microsoft: "/web/providers/microsoft/link",
 } as const;
 
-export type AuthenticationProvider = "google" | "microsoft";
+export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
+
+export type AuthenticationProvider = typeof AuthenticationProvider.Type;
 
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,
@@ -125,7 +127,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       error: [
         HttpApiSchema.status(invalidStatus)(Refusal),
         HttpApiSchema.status(staleStatus)(ProviderLinkStale),
-        HttpApiSchema.status(conflictStatus)(ProviderLinkConflict),
+        HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })
@@ -137,7 +139,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       error: [
         HttpApiSchema.status(invalidStatus)(Refusal),
         HttpApiSchema.status(staleStatus)(ProviderLinkStale),
-        HttpApiSchema.status(conflictStatus)(ProviderLinkConflict),
+        HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })

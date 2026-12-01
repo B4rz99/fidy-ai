@@ -6,13 +6,21 @@ import { ProviderLinkReservation, ProviderLinkSettlement, ReservedProviderLink }
 import { proveUnbound } from "./provider";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { invalidProvider } from "../../browser-login/operations";
+import {
+  ProviderLinkConflict,
+  providerLinkConflictStatus,
+} from "../../../src/shell/provider-authentication/contract";
 
-const conflictStatus = 409;
-
-const refused = (status: "owned" | "linked"): Response =>
-  Response.json({ status }, { status: conflictStatus, headers: { "cache-control": "no-store" } });
+const refused = Effect.fn(function* (status: (typeof ProviderLinkConflict.Type)["status"]) {
+  return Response.json(yield* Schema.encodeEffect(ProviderLinkConflict)({ status }), {
+    status: providerLinkConflictStatus,
+    headers: { "cache-control": "no-store" },
+  });
+});
 
 const settled = (): Response => new Response(null, { status: 204 });
+
+const unsettled = (): Response => new Response(null, { status: providerLinkConflictStatus });
 
 const VerifiedLink = Schema.Struct({
   id: Schema.String,
@@ -79,7 +87,7 @@ export const reserveProviderLink = Effect.fn(function* (request: Request) {
     const { id, issuer, subject } = attempt.value;
     const conflict = yield* conflictingCredential(input, attempt.value);
 
-    if (Option.isSome(conflict)) return refused(conflict.value);
+    if (Option.isSome(conflict)) return yield* refused(conflict.value);
 
     yield* sql`DELETE FROM recovery_routes WHERE user_id=${input.user}`;
     yield* sql`INSERT INTO provider_routes(issuer,subject,user_id,creation_attempt) VALUES(${issuer},${subject},${input.user},${id}) ON CONFLICT(issuer,subject) DO UPDATE SET creation_attempt=excluded.creation_attempt WHERE provider_routes.user_id=excluded.user_id AND provider_routes.established=0`;
@@ -109,13 +117,13 @@ export const settleProviderLink = Effect.fn(function* (request: Request) {
       yield* sql`SELECT user_id,creation_attempt,established FROM provider_routes WHERE issuer=${input.issuer} AND subject=${input.subject} AND user_id=${input.user}`;
 
     if (raw === undefined) {
-      return input.decision === "cancelled" ? settled() : new Response(null, { status: 409 });
+      return input.decision === "cancelled" ? settled() : unsettled();
     }
 
     const route = yield* Schema.decodeUnknownEffect(RouteOwner)(raw);
 
     if (route.established === 1) {
-      return input.decision === "committed" ? settled() : new Response(null, { status: 409 });
+      return input.decision === "committed" ? settled() : unsettled();
     }
 
     if (input.decision === "cancelled") {

@@ -44,7 +44,7 @@ export default {
           "^src/shell/api\\.ts$",
           "^src/shell/observability/trace/contract\\.ts$",
           "^src/shell/authorization/runtime\\.ts$",
-          "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
+          "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",
         ],
@@ -105,7 +105,7 @@ export default {
       name: "onboarding-imports-unpublished-native-authority",
       severity: "error",
       comment:
-        "The data-free coordinator invokes published owners; persistence and runtime authority stay private (#611).",
+        "The onboarding owner imports only the published contract and operations of the owners it composes; its own runtime composes the Insights runtime (ADR 0064).",
       from: {
         path: "^cloudflare/onboarding/",
         pathNot: "\\.test\\.ts$",
@@ -114,8 +114,22 @@ export default {
         path: "^cloudflare/",
         pathNot: [
           "^cloudflare/onboarding/",
-          "^cloudflare/(consent|email-authentication|identity|provider-authentication|recovery|secret-material)/(contract|operations)\\.ts$",
+          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
+          "^cloudflare/runtime/sqlite/(contract|operations)\\.ts$",
+          "^cloudflare/insights/runtime\\.ts$",
         ],
+      },
+    },
+    {
+      name: "onboarding-runtime-outside-composition",
+      severity: "error",
+      comment: "Only the onboarding runtime composes another owner's runtime (ADR 0031, ADR 0064).",
+      from: {
+        path: "^cloudflare/onboarding/",
+        pathNot: "^cloudflare/onboarding/runtime\\.ts$|\\.test\\.ts$",
+      },
+      to: {
+        path: "^cloudflare/(?!onboarding/)[^/]+/runtime\\.ts$",
       },
     },
     {

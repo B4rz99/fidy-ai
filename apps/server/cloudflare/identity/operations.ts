@@ -4,8 +4,16 @@ import type { LocalMutationPlan, LocalMutationResult } from "../canonical-admiss
 import { prepareLocalWrite } from "../canonical-admission/operations";
 import { prepareCurrentUser } from "../../src/shell/identity/operations";
 import { IdentityUnavailable } from "./contract";
-import { Effect, Schema } from "effect";
-import { User, type UserId, type UserPreferences } from "../../src/core/identity/contract";
+import { Effect, Option, Schema } from "effect";
+import {
+  User,
+  type UserId,
+  type UserPreferences,
+  type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppBusinessPortfolioId,
+  type WhatsAppBusinessScopedUserId,
+} from "../../src/core/identity/contract";
+import type { TrialPeriodWindow } from "../../src/core/onboarding/contract";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
@@ -44,4 +52,46 @@ export const activateWhatsAppIdentity = Effect.fn(function* (change: typeof Rese
     yield* sql`UPDATE users SET whatsapp_bsuid=${change.next_key},whatsapp_revision=whatsapp_revision+1,whatsapp_verified_at_ms=${change.occurred_at_ms} WHERE id=${change.user_id} AND whatsapp_portfolio_id=${change.scope} AND whatsapp_bsuid=${change.prior_key} AND whatsapp_verified_at_ms<${change.occurred_at_ms} AND whatsapp_revision=${change.revision} AND lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`;
 
   return rows.length === 1;
+});
+
+export type WhatsAppIdentity = Readonly<{
+  portfolio: WhatsAppBusinessPortfolioId;
+  bsuid: WhatsAppBusinessScopedUserId;
+  endpoint: WhatsAppBusinessPhoneNumberId;
+  verifiedAt: number;
+}>;
+
+export const registerUser = Effect.fn(function* (
+  registration: Readonly<{
+    user: UserId;
+    now: number;
+    trial: TrialPeriodWindow;
+    whatsapp: Option.Option<WhatsAppIdentity>;
+  }>
+) {
+  const sql = yield* SqliteClient;
+  const { user, now, trial } = registration;
+
+  const [portfolio, bsuid, endpoint, verifiedAt] = Option.match(registration.whatsapp, {
+    onNone: () => [null, null, null, null] as const,
+    onSome: (identity) =>
+      [identity.portfolio, identity.bsuid, identity.endpoint, identity.verifiedAt] as const,
+  });
+
+  const created =
+    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${trial.startsAt},${trial.endsAt},${portfolio},${bsuid},${endpoint},${verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
+
+  return created.length === 1;
+});
+
+export const attachWhatsAppIdentity = Effect.fn(function* (
+  user: UserId,
+  identity: WhatsAppIdentity
+) {
+  const sql = yield* SqliteClient;
+
+  const attached =
+    yield* sql`UPDATE users SET whatsapp_portfolio_id=${identity.portfolio},whatsapp_bsuid=${identity.bsuid},whatsapp_endpoint=${identity.endpoint},whatsapp_verified_at_ms=${identity.verifiedAt} WHERE id=${user} AND whatsapp_bsuid IS NULL AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`;
+
+  return attached.length === 1;
 });

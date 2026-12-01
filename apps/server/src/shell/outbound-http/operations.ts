@@ -3,6 +3,10 @@ import { openAiHttp } from "~/shell/outbound-http/internal/openai-http";
 import { bancolombiaSandboxHttp } from "~/shell/outbound-http/internal/bancolombia-http";
 import { cliReleaseHttp } from "~/shell/outbound-http/internal/cli-release-http";
 import { oidcHttp } from "~/shell/outbound-http/internal/oidc-http";
+import {
+  dnsTxtHttp,
+  gmailForwardingHttp,
+} from "~/shell/outbound-http/internal/email-authentication-http";
 import { type DaviplataOtpPolicy } from "~/core/subscription/contract";
 import { WompiEnvironment } from "~/shell/secret-material/contract";
 import { Config, Context, Effect, Layer, Option, type Redacted, Schema } from "effect";
@@ -19,6 +23,8 @@ import {
 import type {
   BancolombiaSandboxHttpService,
   CliReleaseHttpService,
+  DkimKeyLookupService,
+  GmailForwardingHttpService,
   OpenAiHttpService,
   OutboundHttpFailure,
   OutboundHttpRequest,
@@ -243,4 +249,21 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
     input: Parameters<typeof ProviderOidcHttp.make>[0]
   ): Layer.Layer<ProviderOidcHttp, never, HttpClient.HttpClient> =>
     Layer.effect(ProviderOidcHttp, ProviderOidcHttp.make(input));
+}
+
+export class DkimKeyLookup extends Context.Service<DkimKeyLookup, DkimKeyLookupService>()(
+  "@fidy/server/shell/outbound-http/operations/DkimKeyLookup"
+) {
+  static readonly make = Effect.map(Effect.service(HttpClient.HttpClient), dnsTxtHttp);
+
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export class GmailForwardingHttp extends Context.Service<
+  GmailForwardingHttp,
+  GmailForwardingHttpService
+>()("@fidy/server/shell/outbound-http/operations/GmailForwardingHttp") {
+  static readonly make = Effect.map(Effect.service(HttpClient.HttpClient), gmailForwardingHttp);
+
+  static readonly layer = Layer.effect(this, this.make);
 }

@@ -1,0 +1,74 @@
+import { Data, type Option, Schema } from "effect";
+import type { IanaTimeZone } from "~/core/_shared/context";
+import { TranscriptText } from "~/core/agent/contract";
+import { Sha256Digest } from "~/core/consent/contract";
+
+export const Notice = Schema.TaggedUnion({
+  Welcome: {},
+  WhatsAppConnected: {},
+  ForwardingAddress: { enablement: Schema.String.check(Schema.isUUID()), address: TranscriptText },
+  ManualForwardOutcome: { receipt: Schema.String.check(Schema.isUUID()), text: TranscriptText },
+  UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
+  GmailForwardingVerified: { digest: Sha256Digest },
+  ProviderLinkReminder: { trialEndsAt: Schema.Int },
+});
+
+export type Notice = typeof Notice.Type;
+
+export type NoticeKind = Notice["_tag"];
+
+export type TemplateNoticeKind = Extract<
+  NoticeKind,
+  "GmailForwardingVerified" | "ProviderLinkReminder"
+>;
+
+export type NoticeMessage = Data.TaggedEnum<{
+  Text: { readonly text: TranscriptText };
+  Template: { readonly template: TemplateNoticeKind };
+}>;
+
+export const NoticeMessage = Data.taggedEnum<NoticeMessage>();
+
+export type NoticeAdmission = "staged" | "repeated" | "limited";
+
+export type NoticeOutcome =
+  | "accepted"
+  | "rejected"
+  | "ambiguous"
+  | "window_closed"
+  | "withdrawn"
+  | "unreachable"
+  | "expired";
+
+export type NoticeSchedule = Readonly<{
+  naturalKey: string;
+  notBefore: number;
+  expiresAt: number;
+  retainUntil: number;
+}>;
+
+export type NoticeFacts = Readonly<{
+  notice: Notice;
+  now: number;
+  notBefore: number;
+  expiresAt: number;
+  attempts: number;
+  reachable: boolean;
+  lastInboundAt: Option.Option<number>;
+  timeZone: IanaTimeZone;
+}>;
+
+export type NoticeDecision = Data.TaggedEnum<{
+  Send: { readonly message: NoticeMessage };
+  Defer: { readonly until: number };
+  Drop: { readonly outcome: Extract<NoticeOutcome, "window_closed" | "unreachable" | "expired"> };
+}>;
+
+export const NoticeDecision = Data.taggedEnum<NoticeDecision>();
+
+export type CapFacts = Readonly<{
+  notice: Notice;
+  now: number;
+  repeated: boolean;
+  staged: ReadonlyArray<number>;
+}>;

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-23
-- **Amended:** 2026-10-24
+- **Amended:** 2026-10-24; 2026-12-01 by [ADR 0064](0064-whatsapp-first-onboarding-and-email-capture.md): a User can start in WhatsApp without a ProviderCredential, and a web-created User connects WhatsApp with a one-time code instead of the signup link.
 - **Implementation issue:** [Complete signup and browser login](https://github.com/B4rz99/fidy-ai/issues/1086)
 - **Historical implementation:** [Verified email authentication and backup recovery](https://github.com/B4rz99/fidy-ai/issues/14)
 - **Amends:** [ADR 0015](./0015-browser-paired-web-authentication.md) for provider approval and [ADR 0011](./0011-bsuid-authority-for-whatsapp-identity.md) for explicit initial association of an existing User; their session ownership and BSUID authority remain.

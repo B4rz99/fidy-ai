@@ -94,6 +94,24 @@
       "path": "tools/mutation/bun.lock",
       "reason": "Temporary acceptance approved on 2026-11-17 because Picomatch 4.0.7 is the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
       "until": "2026-12-02T05:00:00Z"
+    },
+    {
+      "cve": "CVE-2026-137199",
+      "path": "bun.lock",
+      "reason": "Temporary acceptance approved on 2026-12-01 because the patched cross-spawn releases 7.1.1 and 7.1.2 were published on 2026-11-28 and 2026-11-29 and are inside the seven-day install delay. Upgrade the affected transitive cross-spawn 7.0.6 resolutions and remove the matching scanner exclusion once a patched release clears the delay.",
+      "until": "2026-12-08T05:00:00Z"
+    },
+    {
+      "cve": "CVE-2026-137199",
+      "path": "tools/mcp-inspector/bun.lock",
+      "reason": "Temporary acceptance approved on 2026-12-01 because the patched cross-spawn releases 7.1.1 and 7.1.2 were published on 2026-11-28 and 2026-11-29 and are inside the seven-day install delay. Upgrade the affected transitive cross-spawn 7.0.6 resolutions and remove the matching scanner exclusion once a patched release clears the delay.",
+      "until": "2026-12-08T05:00:00Z"
+    },
+    {
+      "cve": "CVE-2026-137199",
+      "path": "tools/mutation/bun.lock",
+      "reason": "Temporary acceptance approved on 2026-12-01 because the patched cross-spawn releases 7.1.1 and 7.1.2 were published on 2026-11-28 and 2026-11-29 and are inside the seven-day install delay. Upgrade the affected transitive cross-spawn 7.0.6 resolutions and remove the matching scanner exclusion once a patched release clears the delay.",
+      "until": "2026-12-08T05:00:00Z"
     }
   ]
 }

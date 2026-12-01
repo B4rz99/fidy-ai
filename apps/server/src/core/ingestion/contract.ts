@@ -1,6 +1,6 @@
 import { CategoryId } from "~/core/categories/contract";
 import { freeAllowanceLimits } from "~/core/quotas/contract";
-import { Option, Schema, Struct } from "effect";
+import { type Array as Arr, Brand, Option, Schema, Struct } from "effect";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
@@ -110,6 +110,8 @@ export const EmailForwardingLocalPart = Schema.String.check(
 
 export type EmailForwardingLocalPart = typeof EmailForwardingLocalPart.Type;
 
+export const forwardingDomain = "fidymail.com";
+
 export const EmailForwardingAddressId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("EmailForwardingAddressId"))
   .annotate({ identifier: "EmailForwardingAddressId" });
@@ -147,6 +149,38 @@ export const forwardedEmailOutstandingCap = 100;
 export const forwardedEmailRetrievalDeadline = "3 minutes";
 
 export const maximumEmailAddressCharacters = 320;
+
+export const supportedSenders = [
+  "BBVA@bbvanet.com.co",
+  "DAVIbankInforma@davibank.com",
+  "noreply@rappicard.co",
+] as const;
+
+export type SupportedSender = (typeof supportedSenders)[number];
+
+export const googleForwardingSender = "forwarding-noreply@google.com";
+
+export type AuthenticatableSender = SupportedSender | typeof googleForwardingSender;
+
+export type ByteView = Readonly<Pick<Uint8Array, "length" | "subarray">>;
+
+export type ConfirmationUrl = Readonly<
+  Pick<URL, "protocol" | "hostname" | "username" | "password" | "port" | "hash" | "pathname">
+>;
+
+export type DkimVerification = Readonly<{
+  domain: string;
+  selector: string;
+  signedData: Uint8Array;
+  signature: Uint8Array;
+  canonicalBody: Uint8Array;
+  bodyHash: Uint8Array;
+}>;
+
+export type EmailAuthenticationClaim = Readonly<{
+  sender: AuthenticatableSender;
+  verifications: Arr.NonEmptyReadonlyArray<DkimVerification>;
+}>;
 
 export const maximumEmailRecipients = 20;
 
@@ -378,12 +412,33 @@ export const NotificationEmailInterpretationReviewReason = Schema.Literals([
 export type NotificationEmailInterpretationReviewReason =
   typeof NotificationEmailInterpretationReviewReason.Type;
 
-export const EmailRawSampleReviewReason = Schema.Union([
-  Schema.Literal("canonical-validation-failed"),
-  NotificationEmailInterpretationReviewReason,
+export const EmailModelReviewReason = Schema.Literals(["model-uncertain", "category-uncertain"]);
+
+export type EmailModelReviewReason = typeof EmailModelReviewReason.Type;
+
+export const EmailRawSampleReviewReason = Schema.Literals([
+  "canonical-validation-failed",
+  ...NotificationEmailInterpretationReviewReason.literals,
+  ...EmailModelReviewReason.literals,
 ]);
 
 export type EmailRawSampleReviewReason = typeof EmailRawSampleReviewReason.Type;
+
+export const EmailInterpretationReviewReason = NotificationEmailInterpretationReviewReason.pick([
+  "unsupported-content",
+  "ambiguous-format",
+  "invalid-format",
+]);
+
+export type EmailInterpretationReviewReason = typeof EmailInterpretationReviewReason.Type;
+
+export const EmailReviewReason = Schema.Literals([
+  ...EmailInterpretationReviewReason.literals,
+  ...EmailModelReviewReason.literals,
+  "processing-interrupted",
+]);
+
+export type EmailReviewReason = typeof EmailReviewReason.Type;
 
 export const EmailNoSampleReviewReason = Schema.Literals([
   "provider-retrieval-failed",
@@ -788,3 +843,58 @@ export const SampleReviewResult = Schema.Union([
 ]);
 
 export const sampleReviewPath = "/internal/sample-review";
+
+const retiredNumber = "[número retirado]";
+
+const completeDigits = 10;
+
+const maximumAmountDigits = 9;
+
+const letterFree = /[^\p{L}]+/gu;
+
+const nationalDigit = /\p{Nd}/gu;
+
+const exposedCore = /[$\p{Nd}](?:.*[\p{Nd}])?/su;
+
+const date = String.raw`(?:(?:19|20)\d{2}([-/])(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])/(?:19|20)\d{2})`;
+
+const time = String.raw`(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?`;
+
+const dateOrDateTime = new RegExp(String.raw`^${date}(?:[ T]${time})?$`, "u");
+
+const amount = /^\$ ?(\d{1,3}(?:([.,])\d{3}(?:\2\d{3})*)?|\d+)(?:[.,]\d{1,2})?$/u;
+
+const countDigits = (text: string): number => Array.from(text.matchAll(nationalDigit)).length;
+
+const isSmallAmount = (core: string): boolean => {
+  const integer = amount.exec(core)?.[1];
+
+  return integer !== undefined && countDigits(integer) <= maximumAmountDigits;
+};
+
+const isExempt = (core: string): boolean => dateOrDateTime.test(core) || isSmallAmount(core);
+
+const withoutCompleteNumber = (span: string): string =>
+  countDigits(span) < completeDigits
+    ? span
+    : span.replace(exposedCore, (core) => (isExempt(core) ? core : retiredNumber));
+
+const removeCompleteNumbers = (text: string): string =>
+  text
+    .normalize("NFKC")
+    .replaceAll(/\p{Cf}/gu, "")
+    .replaceAll(/\p{White_Space}+/gu, " ")
+    .trim()
+    .replaceAll(letterFree, withoutCompleteNumber);
+
+export type ModelSafeText = Readonly<{ read: () => string }> & Brand.Brand<"ModelSafeText">;
+
+const brandModelSafe = Brand.nominal<ModelSafeText>();
+
+export const toModelSafeText = (text: string): ModelSafeText => {
+  const redacted = removeCompleteNumbers(text);
+
+  return brandModelSafe(Object.freeze({ read: () => redacted }));
+};
+
+export const readModelSafeText = (text: ModelSafeText): string => text.read();

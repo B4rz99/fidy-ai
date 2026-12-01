@@ -36,19 +36,31 @@ import {
   mediaCapacityUrl,
   patRouteUrl,
   registerSessionUrl,
-  rejectInvitationSendUrl,
   releaseSessionUrl,
   replaceIdentityUrl,
+  reserveProviderLinkUrl,
   reserveRecoveryUrl,
   rotateRecoveryRouteUrl,
   sessionRouteUrl,
+  settleProviderLinkUrl,
   sourcePressureUrl,
   statusLookupAdmissionUrl,
   supportAdmissionUrl,
   supportApprovalUrl,
-  whatsappBootstrapUrl,
-  whatsappOwnerUrl,
 } from "./contract";
+import {
+  callerAdmissionUrl,
+  callerReplySentUrl,
+  registerConnectCodeUrl,
+  reserveConnectionUrl,
+  settleConnectionUrl,
+} from "../onboarding/contract";
+import {
+  recordCallerReply,
+  registerConnectCode,
+  reserveConnection,
+  settleConnection,
+} from "../onboarding/operations";
 import { directoryIdentityRequest, reconcileIdentityReplacements } from "./internal/replacement";
 
 import { loginAllowanceUrl } from "../email-authentication/contract";
@@ -63,7 +75,7 @@ import { unavailable } from "../browser-login/operations";
 import { channelApprovalEvidence } from "./internal/channel";
 
 import { externalEventRequest } from "./internal/external-events";
-import { rejectInvitationSend, whatsappBootstrap, whatsappOwner } from "./internal/whatsapp";
+import { whatsappBootstrap } from "./internal/whatsapp";
 
 import { admitBootstrap } from "./internal/admission";
 import {
@@ -74,6 +86,7 @@ import {
 } from "./internal/reservations";
 
 import { inspectHandoff, providerRequest } from "./internal/provider";
+import { reserveProviderLink, settleProviderLink } from "./internal/provider-link";
 
 import { ownsProviderAuthenticationPath } from "../provider-authentication/operations";
 import type { ProviderConfiguration } from "../provider-authentication/contract";
@@ -474,12 +487,20 @@ const routingCommands = new Map<
   | typeof releaseBrowserSession
   | typeof externalEventRequest
   | typeof credentialLookup
-  | typeof rejectInvitationSend
-  | typeof whatsappOwner
+  | typeof recordCallerReply
+  | typeof registerConnectCode
+  | typeof reserveConnection
+  | typeof settleConnection
+  | typeof reserveProviderLink
+  | typeof settleProviderLink
 >([
+  [reserveProviderLinkUrl, reserveProviderLink],
+  [settleProviderLinkUrl, settleProviderLink],
   [releaseSessionUrl, releaseBrowserSession],
-  [whatsappOwnerUrl, whatsappOwner],
-  [rejectInvitationSendUrl, rejectInvitationSend],
+  [callerReplySentUrl, recordCallerReply],
+  [registerConnectCodeUrl, registerConnectCode],
+  [reserveConnectionUrl, reserveConnection],
+  [settleConnectionUrl, settleConnection],
   [sessionRouteUrl, credentialLookup],
   [patRouteUrl, credentialLookup],
   [oauthRouteCommandUrl, handleOAuthRouteCommand],
@@ -527,7 +548,7 @@ const internalRequest = Effect.fn(function* (request: Request, environment: Dire
         environment.USER_STORE
       );
 
-    case whatsappBootstrapUrl:
+    case callerAdmissionUrl:
       return yield* whatsappBootstrap(request, environment.USER_STORE);
     default:
       return yield* identityRequest(request, environment);

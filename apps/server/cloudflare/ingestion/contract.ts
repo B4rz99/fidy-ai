@@ -6,6 +6,7 @@ import {
 
 import { Data, Schema } from "effect";
 import { StatementSubmissionId } from "../../src/shell/ingestion/contract";
+import type { OwnedStatement } from "../../src/shell/owner-write/contract";
 
 export type ForwardedEmailMessage = Pick<
   ForwardableEmailMessage,
@@ -94,3 +95,8 @@ export type LocalIngestionRequest = Readonly<{
 }>;
 
 export const localSampleReviewUrl = "https://user.invalid/ingestion/sample-review";
+
+export const forwardingStandingQuery = (user: string): OwnedStatement => ({
+  sql: "SELECT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=?1 AND route_registered=1) AS registered,EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=?1 AND admission='automatic') AS automatic",
+  params: [user],
+});

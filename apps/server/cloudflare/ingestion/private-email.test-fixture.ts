@@ -1,7 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
 import deliveryWorker from "./email-worker";
-import { receiveForwardedEmail } from "./runtime";
 import { StatementWork } from "./contract";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./contract";
 
@@ -34,9 +33,7 @@ export class PrivateEmailFixture extends WorkerEntrypoint<NativeEmailEnvironment
           },
         };
 
-        if (new URL(request.url).pathname === "/production") {
-          yield* Effect.tryPromise(() => deliveryWorker.email(message, env));
-        } else yield* receiveForwardedEmail({ message, environment: env });
+        yield* Effect.tryPromise(() => deliveryWorker.email(message, env));
 
         return new Response(null, {
           status: refusals.length > 0 ? rejectedStatus : acceptedStatus,

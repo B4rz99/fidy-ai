@@ -3,6 +3,7 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Config, Effect, Layer, Schema } from "effect";
 import { productionTopology } from "../../apps/server/cloudflare/runtime/contract";
+import { forwardingDomain } from "../../apps/server/src/core/ingestion/contract";
 import { resolveStateBackend } from "./deployment-configuration";
 import { installationNames, storageNamespaces } from "./storage-installation";
 import { freeTierWorkerObservability } from "./worker-observability";
@@ -103,7 +104,7 @@ const coreWorker = Effect.fn(function* ({
       ...queues,
       ...(yield* nativeWorkflows),
       ...(yield* storageNamespaces),
-      ...(yield* operatingBindings),
+      ...(yield* operatingBindings(release)),
       ...access,
       ...(yield* providerBindings(release)),
     },
@@ -145,6 +146,20 @@ const webApplication = Effect.fn(function* (release: NativeRelease) {
   });
 });
 
+const forwardingRoute = Effect.fn(function* (email: Cloudflare.Worker) {
+  const zone = yield* Cloudflare.Zone.Zone("ForwardingZone", { name: forwardingDomain }).pipe(
+    Alchemy.AdoptPolicy.adopt(true)
+  );
+
+  const routing = yield* Cloudflare.Email.Routing("ForwardingRouting", { zone: zone.zoneId });
+
+  yield* Cloudflare.Email.CatchAll("ForwardingCatchAll", {
+    zone: routing.zoneId,
+    name: "Fidy Forwarding addresses",
+    actions: [{ type: "worker", value: [email.workerName] }],
+  });
+});
+
 export const nativeApplication = Effect.gen(function* () {
   const release = yield* nativeReleaseContext(yield* Alchemy.ALCHEMY_DEV, yield* Alchemy.Stage);
 
@@ -153,12 +168,25 @@ export const nativeApplication = Effect.gen(function* () {
 
   const core = yield* coreWorker({ release, queues, buckets });
   yield* installConsumers({ queues, core });
-  yield* Cloudflare.Worker("ForwardedEmail", {
+
+  const email = yield* Cloudflare.Worker("ForwardedEmail", {
     ...workerPolicy,
     name: installationNames.ForwardedEmail,
     main: "../../apps/server/cloudflare/ingestion/email-worker.ts",
-    env: { RELEASE_GIT_SHA: release.release.gitRevision },
+    env: {
+      RELEASE_GIT_SHA: release.release.gitRevision,
+      DIRECTORY: Cloudflare.DurableObject("Directory", {
+        className: "Directory",
+        scriptName: core.workerName,
+      }),
+      USER_STORE: Cloudflare.DurableObject("UserStore", {
+        className: "UserStore",
+        scriptName: core.workerName,
+      }),
+    },
   });
+
+  if (!release.development) yield* forwardingRoute(email);
 
   const ingress = yield* Cloudflare.Worker("Ingress", {
     ...workerPolicy,

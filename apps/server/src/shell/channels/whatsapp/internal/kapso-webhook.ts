@@ -7,6 +7,7 @@ import {
   InvalidWhatsAppPayload,
   InvalidWhatsAppSignature,
   WhatsAppBusinessPhoneNumberId,
+  WhatsAppConsentChoice,
   type WhatsAppDeliveryLookup,
   type WhatsAppDisclosureLifecycleEvidence,
   WhatsAppDocument,
@@ -18,6 +19,7 @@ import {
   type WhatsAppInboundEvent,
   type WhatsAppLifecycleAuthentication,
   WhatsAppMediaId,
+  WhatsAppOther,
   WhatsAppPayloadTooLarge,
   WhatsAppProviderMessageId,
   type WhatsAppStatusLookupAdmission,
@@ -25,6 +27,7 @@ import {
   WhatsAppText,
   WhatsAppUnusableVoiceTranscript,
   WhatsAppVoiceTranscript,
+  consentAcceptanceButtonId,
   maxWhatsAppFutureTimestampMinutes,
   maxWhatsAppWebhookBytes,
 } from "~/shell/channels/whatsapp/contract";
@@ -86,6 +89,18 @@ const RawConfirmationMessage = Schema.Struct({
   }),
 });
 
+const RawConsentChoiceMessage = Schema.Struct({
+  ...rawMessageFields,
+  type: Schema.Literal("interactive"),
+  interactive: Schema.Struct({
+    type: Schema.Literal("button_reply"),
+    button_reply: Schema.Struct({
+      id: Schema.Literal(consentAcceptanceButtonId),
+      title: Schema.String.check(Schema.isMaxLength(maximumReplyButtonTitleLength)),
+    }),
+  }),
+});
+
 const RawVoiceMessage = Schema.Struct({
   ...rawMessageFields,
   type: Schema.Literal("audio"),
@@ -112,14 +127,26 @@ const RawDocumentMessage = Schema.Struct({
   }),
 });
 
+const RawKnownMessage = Schema.Union([
+  RawTextMessage,
+  RawConfirmationMessage,
+  RawConsentChoiceMessage,
+  RawVoiceMessage,
+  RawImageMessage,
+  RawDocumentMessage,
+]);
+
+const RawOtherMessage = Schema.Struct({
+  ...rawMessageFields,
+  type: Schema.String.check(
+    Schema.isPattern(/^(?!(?:system|text|interactive|audio|image|document)$)[a-z_]{1,32}$/u)
+  ),
+});
+
+const isKnownMessage = Schema.is(RawKnownMessage);
+
 const RawKapsoEvent = Schema.Struct({
-  message: Schema.Union([
-    RawTextMessage,
-    RawConfirmationMessage,
-    RawVoiceMessage,
-    RawImageMessage,
-    RawDocumentMessage,
-  ]),
+  message: Schema.Union([RawKnownMessage, RawOtherMessage]),
   conversation: Schema.Struct({
     phone_number: Model.optionalOption(Schema.String),
     business_scoped_user_id: Model.optionalOption(WhatsAppBusinessScopedUserId),
@@ -311,13 +338,21 @@ const parseOccurredAt = Effect.fn(function* (timestamp: string, receivedAt: Date
   return occurredAt;
 });
 
+const projectButtonReply = (id: string): WhatsAppInboundContent =>
+  id === consentAcceptanceButtonId
+    ? WhatsAppConsentChoice.make({ choice: "accept" })
+    : WhatsAppText.make({ text: TranscriptText.make(id) });
+
 const projectInboundContent = (
   message: typeof RawKapsoEvent.Type.message
-): WhatsAppInboundContent => {
+): WhatsAppInboundContent =>
+  isKnownMessage(message) ? projectKnownContent(message) : WhatsAppOther.make({});
+
+const projectKnownContent = (message: typeof RawKnownMessage.Type): WhatsAppInboundContent => {
   if (message.type === "text") return WhatsAppText.make({ text: message.text.body });
 
   if (message.type === "interactive") {
-    return WhatsAppText.make({ text: TranscriptText.make(message.interactive.button_reply.id) });
+    return projectButtonReply(message.interactive.button_reply.id);
   }
 
   if (message.type === "image") {

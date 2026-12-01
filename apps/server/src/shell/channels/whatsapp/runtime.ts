@@ -10,6 +10,7 @@ import {
   projectHostedStatus,
 } from "~/shell/channels/whatsapp/internal/kapso-webhook";
 import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/insight-template";
+import { buildNoticeTemplateSender } from "~/shell/channels/whatsapp/internal/notice-template";
 import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
 import { TranscriptText } from "~/core/agent/contract";
 import { makeWhatsAppDelivery as buildDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
@@ -23,8 +24,11 @@ import {
   type InsightTemplateSender,
   type InvalidWhatsAppPayload,
   type InvalidWhatsAppSignature,
+  type NoticeTemplateConfiguration,
+  type NoticeTemplateSender,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppConsentAcceptance,
   type WhatsAppDelivery,
   type WhatsAppDeliveryLookup,
   type WhatsAppDisclosureLifecycleEvidence,
@@ -143,6 +147,41 @@ export const makeWhatsAppDelivery: (
   input: Parameters<typeof buildDelivery>[0]
 ) => WhatsAppDelivery = (input) => buildDelivery(input);
 
+export type WhatsAppDirectContact = Readonly<{
+  recipient: WhatsAppBusinessScopedUserId;
+  sandboxPhone: Option.Option<E164PhoneNumber>;
+  businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+}>;
+
+export type WhatsAppDirectMessage = Readonly<{
+  contact: WhatsAppDirectContact;
+  text: TranscriptText;
+  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
+}>;
+
+export const whatsAppDirectSender = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): ((message: WhatsAppDirectMessage) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+  const client = buildDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: Option.filter(input.sandboxPhoneNumberId, (id) => id.length > 0),
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return ({ contact, text, confirmation }) =>
+    client.sendText({
+      businessPhoneNumberId: contact.businessPhoneNumberId,
+      destination: { recipient: contact.recipient, sandboxPhone: contact.sandboxPhone },
+      text,
+      confirmation,
+      opaqueCallbackData: Option.none(),
+    });
+};
+
 export const voiceUnavailableSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;
@@ -197,6 +236,7 @@ type TemplateSendersService = Readonly<{
   insight: (configuration: unknown) => InsightTemplateSender;
   proactivity: (configuration: unknown) => ProactivityTemplateSender;
   weeklyQuestion: (configuration: unknown) => WeeklyQuestionSender;
+  notice: (configuration: NoticeTemplateConfiguration) => NoticeTemplateSender;
 }>;
 
 export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
@@ -211,6 +251,8 @@ export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSe
         buildProactivityTemplateSender({ configuration, outboundHttp }),
       weeklyQuestion: (configuration: unknown) =>
         buildWeeklyQuestionSender({ configuration, outboundHttp }),
+      notice: (configuration: NoticeTemplateConfiguration) =>
+        buildNoticeTemplateSender({ configuration, outboundHttp }),
     })
   );
 

@@ -9,6 +9,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   EmailForwardingAddressId,
   EmailForwardingLocalPart,
+  forwardingDomain,
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
 } from "../../../src/core/ingestion/contract";
@@ -21,6 +22,10 @@ import { allowanceConsumptionCount } from "../../quotas/operations";
 
 import { DirectoryWriteUnavailable, type UserStoreBindings } from "../../directory/contract";
 import { reserveExternalEventRoute } from "../../directory/operations";
+import { newId } from "../../secret-material/operations";
+import { stageNotice } from "../../whatsapp/operations";
+import { TranscriptText } from "../../../src/core/agent/contract";
+import { Notice } from "../../../src/core/notices/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 
 const addressOperations = Schema.Literals([
@@ -35,6 +40,9 @@ const Address = Schema.Struct({
   local_part: EmailForwardingLocalPart,
   issued_at_ms: Schema.Int,
 });
+
+const forwardingAddress = (localPart: EmailForwardingLocalPart): string =>
+  localPart + "@" + forwardingDomain;
 
 const addressFor = Effect.fn(function* (userId: UserId) {
   const sql = yield* SqliteClient;
@@ -80,7 +88,7 @@ const registerAddress = Effect.fn(function* (
         const address = yield* addressFor(userId);
         yield* reserveExternalEventRoute(directory, {
           kind: "forwarding",
-          endpoint: "fidyapp.com",
+          endpoint: forwardingDomain,
           lookup: address.local_part,
           userId,
           operationId: address.id,
@@ -146,7 +154,7 @@ export const readForwarding = Effect.fnUntraced(function* (userId: UserId, curre
     current,
     data: {
       id: address.id,
-      address: address.local_part + "@fidyapp.com",
+      address: forwardingAddress(address.local_part),
       createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
     },
   });
@@ -176,11 +184,13 @@ export const dispatchLocalForwarding = Effect.fn(
 
           const data = {
             id: address.id,
-            address: address.local_part + "@fidyapp.com",
+            address: forwardingAddress(address.local_part),
             createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
           };
 
           if (unit.operation.id === "ingestion.enableEmailForwarding") {
+            yield* announceAddress(userId, data.address, unit.storage);
+
             return { status: 200, outcome: "success", body: { data, next: [] } } as const;
           }
 
@@ -205,7 +215,25 @@ export const reserveBatchForwarding = Effect.fn(function* (
   yield* registerAddress(Option.some(user), directory);
 });
 
-export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId) {
+const announceAddress = Effect.fn(function* (
+  user: UserId,
+  address: string,
+  storage: DurableObjectStorage
+) {
+  yield* stageNotice(
+    user,
+    Notice.cases.ForwardingAddress.make({
+      enablement: newId(),
+      address: TranscriptText.make(address),
+    }),
+    storage
+  );
+});
+
+export const prepareLocalForwardingEnable = Effect.fn(function* (
+  userId: UserId,
+  storage: DurableObjectStorage
+) {
   const sql = yield* SqliteClient;
   const address = yield* addressFor(userId);
 
@@ -216,13 +244,13 @@ export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId)
 
   return prepareLocalWrite({
     targets: ["forwarding"],
-    commit: Effect.succeed({
+    commit: Effect.as(announceAddress(userId, forwardingAddress(address.local_part), storage), {
       status: 200,
       outcome: "success",
       body: {
         data: {
           id: address.id,
-          address: address.local_part + "@fidyapp.com",
+          address: forwardingAddress(address.local_part),
           createdAt: DateTime.formatIso(DateTime.makeUnsafe(address.issued_at_ms)),
         },
         next: [],

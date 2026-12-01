@@ -29,6 +29,13 @@ import {
 export const fallbackCaptureCategory = (direction: "inflow" | "outflow"): CategoryId =>
   chooseFallback(direction);
 
+export const matchKeywordCategory = (
+  input: Readonly<{
+    counterparty: string;
+    rules: ReadonlyArray<Pick<KeywordRule, "id" | "keyword" | "categoryId">>;
+  }>
+): Effect.Effect<Option.Option<CategoryId>> => findKeywordCategory(input);
+
 export const listLaunchCategories = (): ReadonlyArray<Category> =>
   writingTaxonomy(currentCategoryRelease).categories;
 

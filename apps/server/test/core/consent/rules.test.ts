@@ -8,8 +8,8 @@ import {
 } from "~/core/consent/contract";
 import {
   decideConsentReply,
+  draftPendingConsent,
   hasPendingConsentExpired,
-  makePendingConsentDraft,
 } from "~/core/consent/operations";
 
 const Content = ConsentInboundContent.pipe(Schema.toTaggedUnion("_tag")).cases;
@@ -33,45 +33,34 @@ const makeDisclosure = (): DisclosureSnapshot =>
   });
 
 describe("consent reply decision", () => {
-  it.effect("accepts only explicit authorization replies", () =>
+  it.effect("accepts only the explicit button choice, never typed text", () =>
     Effect.gen(function* () {
       expect(yield* decideConsentReply(Content.Choice.make({ choice: "accept" }))).toEqual(
         ConsentReplyDecision.Accepted()
       );
       expect(yield* decideConsentReply(Content.Text.make({ text: "Acepto" }))).toEqual(
-        ConsentReplyDecision.Accepted()
-      );
-      expect(yield* decideConsentReply(Content.Text.make({ text: "Sí, acepto" }))).toEqual(
-        ConsentReplyDecision.Accepted()
-      );
-    })
-  );
-
-  it.effect("normalizes surrounding whitespace, repeated spaces, and trailing punctuation", () =>
-    Effect.gen(function* () {
-      expect(yield* decideConsentReply(Content.Text.make({ text: "  SÍ,   ACEPTO!!  " }))).toEqual(
-        ConsentReplyDecision.Accepted()
-      );
-    })
-  );
-
-  it.effect("does not erase punctuation from inside a reply", () =>
-    Effect.gen(function* () {
-      expect(yield* decideConsentReply(Content.Text.make({ text: "A.cepto" }))).toEqual(
         ConsentReplyDecision.Clarify()
       );
-    })
-  );
-
-  it.effect("does not treat bare agreement or a finance request as legal acceptance", () =>
-    Effect.gen(function* () {
-      expect(yield* decideConsentReply(Content.Text.make({ text: "sí" }))).toEqual(
+      expect(yield* decideConsentReply(Content.Text.make({ text: "  SÍ,   ACEPTO!!  " }))).toEqual(
         ConsentReplyDecision.Clarify()
       );
       expect(yield* decideConsentReply(Content.Text.make({ text: "almuerzo 25 mil" }))).toEqual(
         ConsentReplyDecision.Clarify()
       );
     })
+  );
+
+  it.effect(
+    "normalizes surrounding whitespace, case, accents and trailing punctuation of a decline",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          yield* decideConsentReply(Content.Text.make({ text: "  NO   AUTORIZO!!  " }))
+        ).toEqual(ConsentReplyDecision.Declined());
+        expect(yield* decideConsentReply(Content.Text.make({ text: "N.o" }))).toEqual(
+          ConsentReplyDecision.Clarify()
+        );
+      })
   );
 
   it.effect("recognizes an explicit decline without confusing it with acceptance", () =>
@@ -93,7 +82,7 @@ it.effect("expires a pending disclosure exactly 24 hours after creation", () =>
   Effect.gen(function* () {
     const createdAt = DateTime.makeUnsafe("2026-08-01T12:00:00Z");
 
-    const pending = yield* makePendingConsentDraft({
+    const pending = yield* draftPendingConsent({
       id: PendingConsentExchangeId.make("f1d1a000-0000-4000-8000-000000000811"),
       disclosure: makeDisclosure(),
       initiatingMessage: {

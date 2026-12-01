@@ -1,5 +1,5 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Data, Deferred, Effect, Schema } from "effect";
+import { Data, Deferred, Effect, Option, Schema } from "effect";
 
 type Environment = { CONTROL: DurableObjectNamespace; INGRESS: Fetcher };
 
@@ -130,6 +130,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private mode = "/recall";
   private requested: ReadonlyArray<{ name: string; arguments: string }> = [];
   private available: ReadonlyArray<string> = [];
+  private system: ReadonlyArray<unknown> = [];
   private sends = 0;
   private readonly templates: string[] = [];
   private correlation = "";
@@ -137,6 +138,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     const input = yield* Schema.decodeUnknownEffect(
       Schema.Struct({
         response_format: Schema.optionalKey(Schema.Unknown),
+        messages: Schema.Array(Schema.Struct({ role: Schema.String, content: Schema.Unknown })),
         tools: Schema.optionalKey(
           Schema.Array(Schema.Struct({ function: Schema.Struct({ name: Schema.String }) }))
         ),
@@ -147,6 +149,9 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return yield* this.structured();
     }
 
+    this.system = input.messages
+      .filter((message) => message.role === "system" || message.role === "developer")
+      .map((message) => message.content);
     this.available = input.tools?.map((tool) => tool.function.name) ?? [];
     this.rounds += 1;
 
@@ -263,24 +268,76 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return { kind: "other" };
   }
+  private readonly kapsoMessages: Array<unknown> = [];
   private readonly templateSend = Effect.fn({ self: this }, function* (request: Request) {
+    const raw: unknown = yield* Effect.tryPromise(() => request.json());
+
+    const uncorrelated = Schema.decodeUnknownOption(
+      Schema.Struct({
+        recipient: Schema.String,
+        biz_opaque_callback_data: Schema.optionalKey(Schema.Never),
+      })
+    )(raw);
+
+    if (Option.isSome(uncorrelated)) return this.directSend(raw, uncorrelated.value.recipient);
+
     const body = yield* Schema.decodeUnknownEffect(
       Schema.Struct({
         biz_opaque_callback_data: Schema.String,
         template: Schema.optionalKey(Schema.Struct({ name: Schema.String })),
       })
-    )(yield* Effect.tryPromise(() => request.json()));
+    )(raw);
 
     if (body.template !== undefined) this.templates.push(body.template.name);
+    this.kapsoMessages.push({ id: "wamid.outbound-" + (this.kapsoMessages.length + 1), body: raw });
     this.sends += 1;
     this.correlation = body.biz_opaque_callback_data;
 
     return new Response(null, { status: 503 });
   });
-  override fetch(request: Request): Promise<Response> {
-    if (request.url === "https://fixture.invalid/templates") {
-      return Promise.resolve(Response.json(this.templates));
+  private recordedSends(url: string): Option.Option<Response> {
+    if (url === "https://fixture.invalid/templates") {
+      return Option.some(Response.json(this.templates));
     }
+
+    if (url === "https://fixture.invalid/system-prompt") {
+      return Option.some(Response.json(this.system));
+    }
+
+    return url === "https://fixture.invalid/kapso"
+      ? Option.some(Response.json(this.kapsoMessages))
+      : Option.none();
+  }
+  private kapsoOutages = 0;
+  private armKapsoOutage(): Promise<Response> {
+    this.kapsoOutages += 1;
+
+    return Promise.resolve(new Response(null, { status: 204 }));
+  }
+  private directSend(body: unknown, recipient: string): Response {
+    if (recipient.includes("Uncertain")) return new Response(null, { status: 503 });
+
+    if (this.kapsoOutages > 0) {
+      this.kapsoOutages -= 1;
+
+      return new Response(null, { status: 503 });
+    }
+
+    if (recipient.includes("Rejected")) {
+      return Response.json({ error: "invalid recipient" }, { status: 403 });
+    }
+
+    const id = "wamid.outbound-" + (this.kapsoMessages.length + 1);
+    this.kapsoMessages.push({ id, body });
+
+    return Response.json({ messaging_product: "whatsapp", messages: [{ id }] });
+  }
+  override fetch(request: Request): Promise<Response> {
+    const recorded = this.recordedSends(request.url);
+
+    if (Option.isSome(recorded)) return Promise.resolve(recorded.value);
+
+    if (request.url === "https://fixture.invalid/kapso-outage") return this.armKapsoOutage();
 
     if (request.url === "https://fixture.invalid/compaction") {
       return Effect.runPromise(this.configureCompaction(request));

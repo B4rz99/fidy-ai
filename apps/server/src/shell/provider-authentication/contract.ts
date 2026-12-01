@@ -6,9 +6,13 @@ import { PolicyUrl } from "~/core/consent/contract";
 
 const maximumRevisionLength = 128;
 
-const invalidStatus = 400;
+export const providerLinkInvalidStatus = 400;
 
 const unavailableStatus = 503;
+
+export const providerLinkStaleStatus = 403;
+
+export const providerLinkConflictStatus = 409;
 
 export const providerPaths = {
   disclosure: "/web/providers/disclosure",
@@ -25,63 +29,54 @@ export const microsoftProviderPaths = {
   complete: "/web/providers/microsoft/complete",
 } as const;
 
-export type AuthenticationProvider = "google" | "microsoft";
+export const providerLinkPaths = {
+  google: "/web/providers/google/link",
+  microsoft: "/web/providers/microsoft/link",
+} as const;
+
+export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
+
+export type AuthenticationProvider = typeof AuthenticationProvider.Type;
 
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,
   privateVerifier: BrowserLoginPrivateVerifier,
 });
 
-export const ProviderHandoffReference = Schema.String.check(
-  Schema.isPattern(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u)
-);
-
-export const ProviderHandoffSearch = Schema.Struct({
-  handoff: Schema.optionalKey(ProviderHandoffReference),
-});
-
 export const fidyWhatsAppUrl = "https://wa.me/12056871742";
 
-export const ProviderAssociationReview = Schema.Struct({
-  confirmationText: Schema.String,
-  status: Schema.Literal("awaiting_association"),
-  associationCode: ProviderHandoffReference,
-  accountLabel: Schema.String,
-  whatsappPhone: Schema.NullOr(Schema.String),
+export const ProviderAuthenticationStatus = Schema.Struct({
+  status: Schema.Literals(["pending", "verified", "rejected"]),
 });
 
-export const ProviderCompletionProof = Schema.Struct({
-  ...ProviderBrowserProof.fields,
-  associationCode: Schema.optionalKey(ProviderHandoffReference),
-});
-
-export const ProviderAuthenticationStatus = Schema.Union([
-  ProviderAssociationReview,
-  Schema.Struct({ status: Schema.Literals(["pending", "verified", "rejected"]) }),
+export const StartProviderAuthentication = Schema.Union([
   Schema.Struct({
-    status: Schema.Literal("awaiting_confirmation"),
-    associationCode: ProviderHandoffReference,
+    ...ProviderBrowserProof.fields,
+    intent: Schema.Literal("signup"),
+    consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
+  }),
+  Schema.Struct({
+    ...ProviderBrowserProof.fields,
+    intent: Schema.Literals(["login", "link"]),
   }),
 ]);
-
-export const StartProviderAuthentication = Schema.Struct({
-  ...ProviderBrowserProof.fields,
-  intent: Schema.Literals(["signup", "login"]),
-  consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
-  handoffReference: Schema.optionalKey(ProviderHandoffReference),
-});
 
 export const ProviderCompletion = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("created"),
     backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
-    whatsappReturnUrl: Schema.optionalKey(Schema.Literal(fidyWhatsAppUrl)),
   }),
-  Schema.Struct({
-    status: Schema.Literal("approved"),
-    whatsappReturnUrl: Schema.optionalKey(Schema.Literal(fidyWhatsAppUrl)),
-  }),
+  Schema.Struct({ status: Schema.Literal("approved") }),
 ]);
+
+export const ProviderLinked = Schema.Struct({
+  status: Schema.Literal("linked"),
+  backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
+});
+
+export const ProviderLinkConflict = Schema.Struct({ status: Schema.Literals(["owned", "linked"]) });
+
+export const ProviderLinkStale = Schema.Struct({ status: Schema.Literal("stale") });
 
 export const WebSignupDisclosure = Schema.Struct({
   revision: Schema.String,
@@ -103,7 +98,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: StartProviderAuthentication,
       success: Schema.Struct({ authorizationUrl: Schema.String }),
       error: [
-        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })
@@ -112,15 +107,39 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
     HttpApiEndpoint.post("status", providerPaths.status, {
       payload: ProviderBrowserProof,
       success: ProviderAuthenticationStatus,
-      error: HttpApiSchema.status(invalidStatus)(Refusal),
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
     })
   )
   .add(
     HttpApiEndpoint.post("complete", providerPaths.complete, {
-      payload: ProviderCompletionProof,
+      payload: ProviderBrowserProof,
       success: ProviderCompletion,
       error: [
-        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+        HttpApiSchema.status(unavailableStatus)(Refusal),
+      ],
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("link", providerLinkPaths.google, {
+      payload: ProviderBrowserProof,
+      success: ProviderLinked,
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkStaleStatus)(ProviderLinkStale),
+        HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
+        HttpApiSchema.status(unavailableStatus)(Refusal),
+      ],
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("linkMicrosoft", providerLinkPaths.microsoft, {
+      payload: ProviderBrowserProof,
+      success: ProviderLinked,
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkStaleStatus)(ProviderLinkStale),
+        HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })
@@ -130,7 +149,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: StartProviderAuthentication,
       success: Schema.Struct({ authorizationUrl: Schema.String }),
       error: [
-        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })
@@ -139,15 +158,15 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
     HttpApiEndpoint.post("statusMicrosoft", microsoftProviderPaths.status, {
       payload: ProviderBrowserProof,
       success: ProviderAuthenticationStatus,
-      error: HttpApiSchema.status(invalidStatus)(Refusal),
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
     })
   )
   .add(
     HttpApiEndpoint.post("completeMicrosoft", microsoftProviderPaths.complete, {
-      payload: ProviderCompletionProof,
+      payload: ProviderBrowserProof,
       success: ProviderCompletion,
       error: [
-        HttpApiSchema.status(invalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
         HttpApiSchema.status(unavailableStatus)(Refusal),
       ],
     })

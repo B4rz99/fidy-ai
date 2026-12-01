@@ -199,21 +199,20 @@ const supportAndMailbox = Effect.fn(function* (request: Request) {
   return Option.none<Response>();
 });
 
-const invitationReply = Effect.fn(function* (request: Request) {
-  const message = yield* Effect.tryPromise(() => request.text());
+const kapsoSent: Array<string> = [];
 
-  if (message.includes("573001234599")) {
-    return Response.json({ error: "invalid recipient" }, { status: 403 });
+const kapsoReply = (): Response =>
+  Response.json({ messaging_product: "whatsapp", messages: [{ id: "wamid.signup" }] });
+
+const kapsoRequest = Effect.fn(function* (request: Request) {
+  if (request.url === "https://kapso.fixture.invalid/sent") {
+    return Option.some(Response.json(kapsoSent));
   }
 
-  if (message.includes("573001234598")) {
-    return new Response(null, { status: 503 });
-  }
+  if (new URL(request.url).hostname !== "api.kapso.ai") return Option.none<Response>();
+  kapsoSent.push(yield* Effect.tryPromise(() => request.text()));
 
-  return Response.json({
-    messaging_product: "whatsapp",
-    messages: [{ id: "wamid.signup" }],
-  });
+  return Option.some(kapsoReply());
 });
 
 const redirectStatus = 302;
@@ -243,9 +242,9 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
 
         if (Option.isSome(simulated)) return simulated.value;
 
-        if (new URL(request.url).hostname === "api.kapso.ai") {
-          return yield* invitationReply(request);
-        }
+        const kapso = yield* kapsoRequest(request);
+
+        if (Option.isSome(kapso)) return kapso.value;
 
         if (tokens.has(request.url) && request.method === "POST") return yield* makeToken(request);
 

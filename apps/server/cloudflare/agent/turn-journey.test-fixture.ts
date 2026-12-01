@@ -2,7 +2,7 @@ import { Clock, Data, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import {
   alice,
   bob,
@@ -48,7 +48,7 @@ export const journey = Effect.fn(function* () {
   const db = yield* nativeHostedTransactionJourney;
 
   const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    currentDisclosureFor()
+    whatsappSignupDisclosure()
   );
 
   const now = yield* Clock.currentTimeMillis;

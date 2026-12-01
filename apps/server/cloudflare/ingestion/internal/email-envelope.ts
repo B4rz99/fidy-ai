@@ -1,4 +1,5 @@
 import { Data, Effect, Predicate, Schema } from "effect";
+import { forwardingDomain } from "../../../src/core/ingestion/contract";
 
 export const maximumRawBytes = 1_048_576;
 
@@ -12,7 +13,10 @@ export const maximumOutstandingUser = 100;
 
 export const maximumRetainedUser = 1000;
 
-export const recipientPattern = /^[a-z0-9_-]{24,64}@fidyapp\.com$/u;
+export const recipientPattern = new RegExp(
+  String.raw`^[a-z0-9_-]{24,64}@` + forwardingDomain.replaceAll(".", String.raw`\.`) + "$",
+  "u"
+);
 
 export const maximumHeadersSize = 16_384;
 

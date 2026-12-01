@@ -3,11 +3,9 @@ import {
   ConnectionAttemptReference,
   OAuthRequestId,
   PATPairingPublicCode,
-  ProviderHandoffSearch,
 } from "@/transport/client";
 
 export const LoginSearch = Schema.Struct({
-  ...ProviderHandoffSearch.fields,
   resume: Schema.optionalKey(Schema.Literals(["pat", "account", "access"])),
   cliCode: Schema.optionalKey(PATPairingPublicCode),
   oauthRequest: Schema.optionalKey(OAuthRequestId),

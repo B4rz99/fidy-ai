@@ -6,8 +6,18 @@ import {
   ProactivityThresholds,
   ScheduleId,
 } from "../../src/core/insights/contract";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId, type WhatsAppAddress } from "../../src/core/identity/contract";
+import type { NextDayOffer } from "../../src/core/onboarding/contract";
 import { type TranscriptText } from "../../src/core/agent/contract";
+
+export type ProactivityOffer = Readonly<{
+  user: UserId;
+  kind: NextDayOffer;
+  contact: WhatsAppAddress;
+  now: number;
+}>;
+
+export type ProactivityOfferOutcome = "enqueued" | "settled" | "deferred";
 
 export const WeeklySummaryWork = Schema.Struct({
   traceContext: Schema.optionalKey(Schema.Unknown),

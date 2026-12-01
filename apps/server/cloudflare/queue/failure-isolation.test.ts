@@ -15,7 +15,7 @@ import { TelemetryWorkRecord } from "../../src/shell/observability/contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { alice, seed as seedUser } from "../financial-user-store.test-fixture";
 import { native, nativeUserPlatform } from "../user-store.test-fixture";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
 import { makeWorkerTelemetry } from "../runtime/telemetry/operations";
 import type { WorkerTelemetryEvent } from "../runtime/telemetry/contract";
@@ -93,7 +93,9 @@ const seed = Effect.fn(function* () {
     identity(100),
     userId,
     owner.now,
-    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+      whatsappSignupDisclosure()
+    )
   );
 
   yield* Effect.forEach(

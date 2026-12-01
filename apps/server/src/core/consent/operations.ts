@@ -1,4 +1,5 @@
-import { DateTime, Effect, Match, Option, Predicate } from "effect";
+import { DateTime, Duration, Effect, Match, Option, Predicate } from "effect";
+import type { WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
 import {
   ApprovedUnclaimedExpiryPATRevocation,
   AuthenticatedWebPATRevocation,
@@ -13,7 +14,7 @@ import {
   PendingConsentDraft,
   type PendingConsentInput,
 } from "./contract";
-import { acceptedReplies, declinedReplies, normalizeReply } from "~/core/consent/internal/replies";
+import { declinedReplies, normalizeReply } from "~/core/consent/internal/replies";
 
 const patRevocationRevision = "pat-revocation-2026-09";
 
@@ -42,13 +43,8 @@ const patRevocationDisclosures: PATRevocationDisclosures = {
   }),
 };
 
-const decideTextReply = (reply: string): ConsentReplyDecision => {
-  if (declinedReplies.has(reply)) return ConsentReplyDecision.Declined();
-
-  if (acceptedReplies.has(reply)) return ConsentReplyDecision.Accepted();
-
-  return ConsentReplyDecision.Clarify();
-};
+const decideTextReply = (reply: string): ConsentReplyDecision =>
+  declinedReplies.has(reply) ? ConsentReplyDecision.Declined() : ConsentReplyDecision.Clarify();
 
 export const decideConsentReply = (
   content: ConsentInboundContent
@@ -63,7 +59,17 @@ export const decideConsentReply = (
     )
   );
 
-export const makePendingConsentDraft = (
+export const pendingConsentLifetime = Duration.days(1);
+
+type DecisionPoint = Readonly<{ endpoint: WhatsAppBusinessPhoneNumberId; at: number }>;
+
+export const followsDisclosure = ({
+  disclosure,
+  decision,
+}: Readonly<{ disclosure: DecisionPoint; decision: DecisionPoint }>): boolean =>
+  decision.endpoint === disclosure.endpoint && decision.at > disclosure.at;
+
+export const draftPendingConsent = (
   input: PendingConsentInput
 ): Effect.Effect<PendingConsentDraft> =>
   Effect.succeed(
@@ -74,7 +80,7 @@ export const makePendingConsentDraft = (
         purposes: [...input.disclosure.purposes],
         dataCategories: [...input.disclosure.dataCategories],
       },
-      expiresAt: DateTime.add(input.createdAt, { hours: 24 }),
+      expiresAt: DateTime.addDuration(input.createdAt, pendingConsentLifetime),
     })
   );
 
@@ -91,9 +97,11 @@ export const canRecordConsentIngressDecision = ({
   message,
 }: Readonly<{ exchange: ConsentIngressExchange; message: ConsentIngressMessage }>): boolean =>
   Predicate.isTagged(exchange.phase, "AwaitingDecision") &&
-  message.occurredAtMs > exchange.phase.disclosedAtMs &&
+  followsDisclosure({
+    disclosure: { endpoint: exchange.businessPhoneNumberId, at: exchange.phase.disclosedAtMs },
+    decision: { endpoint: message.businessPhoneNumberId, at: message.occurredAtMs },
+  }) &&
   message.occurredAtMs > exchange.phase.decisionNotBeforeMs &&
-  exchange.businessPhoneNumberId === message.businessPhoneNumberId &&
   exchange.initiatingMessageId !== message.providerMessageId;
 
 export const classifyConsentIngressReplay = ({

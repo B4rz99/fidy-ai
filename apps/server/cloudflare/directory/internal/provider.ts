@@ -1,11 +1,10 @@
 import { proofPolicy } from "../../browser-login/contract";
-import { invitationStatus } from "./whatsapp";
 import { chargeBootstrapWindows } from "./admission";
 import { Clock, Effect, Option, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type AuthenticationProvider,
-  ProviderCompletionProof,
+  ProviderBrowserProof,
   StartProviderAuthentication,
   microsoftProviderPaths,
   providerPaths,
@@ -39,7 +38,7 @@ const json = (body: unknown): Response =>
     headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 
-const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
+export const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
   const digest = yield* digestVerifier(verifier);
   const sql = yield* SqliteClient;
   const current = yield* Clock.currentTimeMillis;
@@ -70,10 +69,13 @@ const start = Effect.fn(function* (
   });
 
   if (Option.isNone(input)) return invalidProvider();
-  const { pairingId, privateVerifier, intent, consentRevision, handoffReference } = input.value;
+  const { pairingId, privateVerifier, intent } = input.value;
   const disclosure = webSignupDisclosure();
 
-  if (intent === "signup" && consentRevision !== disclosure.revision) return invalidProvider();
+  if (input.value.intent === "signup" && input.value.consentRevision !== disclosure.revision) {
+    return invalidProvider();
+  }
+
   const prepared = yield* prepareAttempt(disclosure);
   const sql = yield* SqliteClient;
 
@@ -82,14 +84,7 @@ const start = Effect.fn(function* (
 
     if (Option.isNone(proof)) return invalidProvider();
 
-    if (handoffReference !== undefined) {
-      const claim =
-        yield* sql`UPDATE whatsapp_invitations SET pairing_id=${pairingId},review_code=NULL,review_attempt=NULL,review_text=NULL,review_started_ms=NULL,decision=NULL,confirmed_ms=NULL,decision_message=NULL WHERE id=${handoffReference} AND (pairing_id IS NULL OR pairing_id=${pairingId}) AND expires_at_ms>${prepared.current} RETURNING id`;
-
-      if (claim.length !== 1) return invalidProvider();
-    }
-
-    yield* sql`INSERT INTO provider_attempts(id,pairing_id,invitation,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${handoffReference ?? null},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" ? prepared.snapshot : null},${intent === "signup" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,invitation=excluded.invitation,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
+    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" ? prepared.snapshot : null},${intent === "signup" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
 
     return startedResponse({ environment, provider, ...prepared });
   }).pipe(withStoreCapacity("growth"));
@@ -161,7 +156,7 @@ export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.invitation,i.portfolio,i.bsuid,i.endpoint,i.review_code,i.review_attempt,i.review_text,i.decision,i.decision_message,i.confirmed_ms,i.expires_at_ms AS invitation_expiry FROM provider_attempts attempt LEFT JOIN whatsapp_invitations i ON i.id=attempt.invitation AND i.pairing_id=attempt.pairing_id JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });
@@ -175,54 +170,25 @@ const Attempt = Schema.Struct({
   id: Schema.String,
   intent: Schema.String,
   state: Schema.String,
-  invitation: Schema.NullOr(Schema.String),
   issuer: Schema.NullOr(Schema.String),
   subject: Schema.NullOr(Schema.String),
   user_id: Schema.NullOr(Schema.String),
 });
 
-const checkedInvitation = Effect.fn(function* (
-  attempt: typeof Attempt.Type,
-  proof: typeof ProviderCompletionProof.Type
-) {
-  const sql = yield* SqliteClient;
-  const { pairingId } = proof;
-
-  const [invitation] =
-    attempt.invitation === null
-      ? []
-      : yield* sql`SELECT portfolio,bsuid FROM whatsapp_invitations WHERE id=${attempt.invitation} AND pairing_id=${pairingId} AND review_attempt=${attempt.id} AND review_code=${proof.associationCode ?? ""} AND decision='confirmed' AND length(decision_message)>0 AND length(review_text)>0 AND review_started_ms<confirmed_ms AND confirmed_ms<expires_at_ms AND expires_at_ms>${yield* Clock.currentTimeMillis}`;
-
-  if (attempt.invitation !== null && invitation === undefined) return { valid: false as const };
-
-  if (invitation !== undefined) {
-    const occupied =
-      yield* sql`SELECT 1 FROM whatsapp_routes WHERE portfolio=${invitation.portfolio} AND bsuid=${invitation.bsuid} OR user_id IN(SELECT user_id FROM provider_routes WHERE issuer=${attempt.issuer} AND subject=${attempt.subject}) LIMIT 1`;
-
-    if (occupied.length > 0) return { valid: false as const };
-  }
-
-  return { valid: true as const, invitation };
-});
-
-const verifiedSubject = (attempt: typeof Attempt.Type): boolean =>
-  attempt.state === "verified" && attempt.issuer !== null && attempt.subject !== null;
+const completableSubject = (attempt: typeof Attempt.Type): boolean =>
+  attempt.state === "verified" &&
+  attempt.intent !== "link" &&
+  attempt.issuer !== null &&
+  attempt.subject !== null;
 
 const reserveProvider = Effect.fn(function* (
   attempt: typeof Attempt.Type,
-  proof: typeof ProviderCompletionProof.Type
+  proof: typeof ProviderBrowserProof.Type
 ) {
   const sql = yield* SqliteClient;
   const { pairingId } = proof;
 
-  if (!verifiedSubject(attempt)) {
-    return invalidProvider();
-  }
-
-  const checked = yield* checkedInvitation(attempt, proof);
-
-  if (!checked.valid) return invalidProvider();
-  const { invitation } = checked;
+  if (!completableSubject(attempt)) return invalidProvider();
 
   if (attempt.intent === "signup") {
     yield* sql`INSERT INTO provider_routes(issuer,subject,user_id,creation_attempt) VALUES(${attempt.issuer},${attempt.subject},${newId()},${attempt.id}) ON CONFLICT DO NOTHING`;
@@ -238,12 +204,6 @@ const reserveProvider = Effect.fn(function* (
   if (route.creation_attempt !== attempt.id && route.established !== 1) return unavailable();
   const user = yield* Schema.decodeUnknownEffect(Schema.String)(route.user_id);
 
-  if (invitation !== undefined) {
-    yield* requireWrite(
-      yield* sql`INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id) VALUES(${invitation.portfolio},${invitation.bsuid},${user},${attempt.id}) RETURNING 1`
-    );
-  }
-
   yield* requireWrite(
     yield* sql`UPDATE browser_pairings SET user_id=${user} WHERE id=${pairingId} AND user_id IS NULL RETURNING 1`
   );
@@ -255,7 +215,7 @@ const reserveProvider = Effect.fn(function* (
 });
 
 const prepareHandoff = Effect.fn(function* (
-  proof: typeof ProviderCompletionProof.Type,
+  proof: typeof ProviderBrowserProof.Type,
   provider: AuthenticationProvider,
   complete: boolean
 ) {
@@ -263,7 +223,7 @@ const prepareHandoff = Effect.fn(function* (
   const { pairingId } = proof;
 
   const [raw] =
-    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,attempt.invitation,p.user_id FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
+    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,p.user_id FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
 
   if (raw === undefined) return invalidProvider();
   const attempt = yield* Schema.decodeUnknownEffect(Attempt)(raw);
@@ -275,10 +235,6 @@ const prepareHandoff = Effect.fn(function* (
   }
 
   if (complete) return yield* reserveProvider(attempt, proof);
-
-  if (attempt.invitation !== null && attempt.state === "verified") {
-    return yield* invitationStatus(attempt.invitation, proof.pairingId, attempt.id);
-  }
 
   return json({
     status: ["verified", "rejected"].includes(attempt.state) ? attempt.state : "pending",
@@ -293,7 +249,7 @@ const routeProvider = Effect.fn(function* (
   const proof = yield* boundedJsonBody({
     request,
     policy: proofPolicy,
-    schema: ProviderCompletionProof,
+    schema: ProviderBrowserProof,
   });
 
   if (Option.isNone(proof)) return invalidProvider();
@@ -337,7 +293,6 @@ const routeProvider = Effect.fn(function* (
         if (Result.isFailure(response) || !response.success.ok) return false;
         yield* sql`UPDATE provider_attempts SET acknowledged=1 WHERE id=${result.id} AND state='bound'`;
         yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
-        yield* sql`UPDATE whatsapp_routes SET established=1 WHERE attempt_id=${result.id} AND user_id=${result.user}`;
 
         return false;
       })

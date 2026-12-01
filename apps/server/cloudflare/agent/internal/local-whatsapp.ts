@@ -112,7 +112,10 @@ export const hostedText = Effect.fn(
     {
       storage,
       env,
-    }: { storage: DurableObjectStorage; env: NativeReminderEnvironment & OpenAiEnvironment }
+    }: {
+      storage: DurableObjectStorage;
+      env: NativeReminderEnvironment & OpenAiEnvironment;
+    }
   ) {
     const event = yield* Schema.decodeUnknownEffect(WhatsAppTurnAdmission)(
       yield* Effect.tryPromise(() => request.json())

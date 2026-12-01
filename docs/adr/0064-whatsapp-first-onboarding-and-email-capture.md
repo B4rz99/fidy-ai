@@ -1,0 +1,38 @@
+# WhatsApp-first onboarding and email capture
+
+- **Status:** Accepted
+- **Date:** 2026-11-30
+- **Amends:** [ADR 0020](0020-mandatory-verified-email-authentication-and-recovery.md) (a
+  ProviderCredential is no longer required to create a User) and
+  [ADR 0025](0025-evidence-backed-notification-interpretation.md) (unknown formats get a model
+  fallback).
+
+Onboarding took about twelve actions across WhatsApp and the browser, and forwarded email intake
+was closed for lack of sender verification. Fidy's value is that expenses are recorded
+automatically, so a User must reach Activation in three actions and see email capture work soon
+after.
+
+## Decision
+
+- **Signup in WhatsApp.** Any first message from an unknown BSUID gets the Consent disclosure and an
+  "Acepto" button. Accepting creates the User, ConsentRecord, TrialPeriod and WhatsAppIdentity
+  atomically, then Fidy invites a first expense. Linking Google or Microsoft is requested at the
+  first web access or before the TrialPeriod ends.
+- **Forwarding, not Gmail read access.** `gmail.readonly` requires a paid annual CASA assessment to
+  serve more than 100 users; Fidy pays for no certification before the product is validated.
+- **Supported senders only.** A Forwarding address accepts only emails from supported senders
+  (`BBVA@bbvanet.com.co`, `DAVIbankInforma@davibank.com`, `noreply@rappicard.co`). Automatic
+  forwarding requires a valid DKIM signature verified by Fidy; a Manual forward, used as the
+  onboarding demonstration, is accepted when its quoted sender is supported. A forged email only
+  affects the ledger of the address's User ([ADR 0022](0022-forwarded-email-is-untrusted-financial-evidence.md)).
+- **Model fallback.** Emails without a deterministic format are interpreted by the hosted model
+  after complete financial identifiers are removed, and retained as IngestSamples for a future
+  format. Category comes from the User's keyword rules, else from the model without reasoning.
+  Confident results become Transactions directly; uncertain ones become NeedsReviewItems.
+
+## Consequences
+
+- A WhatsApp-only User who loses their WhatsApp account before linking a provider cannot recover.
+- Automatic forwarding needs Gmail on a computer and captures only new emails.
+- DKIM signing by each bank and its survival through Gmail forwarding must be confirmed with real
+  emails before Automatic forwarding is enabled.

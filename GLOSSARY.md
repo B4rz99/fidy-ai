@@ -148,6 +148,22 @@ accepted only when that User has no Connection to it or the Connection is Ended;
 in any other Connection state is not retained.
 _Avoid_: Import, Synchronization, parsing (that is one step inside it).
 
+**Forwarding address**:
+The User's permanent, unguessable Fidy email address that receives their forwarded notification
+emails. Knowing it grants no authority.
+_Avoid_: Inbox, Fidy email, mailbox.
+
+**Automatic forwarding**:
+A filter in the User's mail provider that forwards notification emails from supported senders to
+their Forwarding address with no per-email action. Accepted only when the sending institution's
+DKIM signature verifies.
+_Avoid_: Auto-sync, email connection, integration.
+
+**Manual forward**:
+The User forwarding one notification email themselves, as the onboarding demonstration of email
+capture. Accepted when the quoted original sender is a supported sender, without signature proof.
+_Avoid_: Test email, resend.
+
 **Account**:
 An institution-held financial account a User authorized Fidy to access through a Connection. Access
 does not imply that the User is its sole legal owner; removing authorization stops future
@@ -361,8 +377,8 @@ _Avoid_: Memory, Transcript, context window, prompt.
 
 **User**:
 A person with a stable identity independent of phone numbers, channels, providers, and recovery
-credentials. A User comes into existence with an established ProviderCredential, which never becomes
-their identity. Their current ServiceMarket, locale, and IANA time zone are explicit,
+credentials. A User comes into existence with either an established ProviderCredential or a
+WhatsAppIdentity, neither of which becomes their identity. Their current ServiceMarket, locale, and IANA time zone are explicit,
 independent context; Fidy performs no KYC, and institution data never defines identity.
 _Avoid_: Account, customer, client, titular (that word is reserved for its legal sense).
 
@@ -377,7 +393,8 @@ The concrete association between a User and a WhatsApp Business Portfolio-scoped
 Its identity key is Business Portfolio plus BSUID. A normalized E.164 phone number, parent BSUID,
 and username are optional mutable evidence on that association: none can resolve, authorize,
 reassociate, or address communication to a User. It is the launch channel identity, not the User
-itself and is optional for a web-created User; recovery can restore access to the User but cannot
+itself and is optional for a web-created User. A WhatsApp-created User may hold it alone, with no
+ProviderCredential, until they link one; recovery can restore access to the User but cannot
 replace this association.
 _Avoid_: Phone identity, User identity, root identity, generic channel identity, provider identity.
 
@@ -452,6 +469,11 @@ Grant and revocation retain ordered operator evidence; removing the grant preser
 TrialPeriod or paid Subscription. It neither creates a Subscription nor changes billing.
 Users see the ordinary Pro tier.
 _Avoid_: Tier override, fake Subscription, extended trial.
+
+**Activation**:
+The moment a newly onboarded User records their first Transaction. Onboarding is measured to it;
+setting up email automation is a later step, not part of Activation.
+_Avoid_: Onboarding completion, signup, first login.
 
 **TrialPeriod**:
 The immutable half-open UTC interval during which a newly onboarded User receives Pro access without

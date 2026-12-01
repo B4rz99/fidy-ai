@@ -43,13 +43,13 @@ it.effect(
       assert(Predicate.isTagged(davibank, "Interpreted"));
       expect(davibank.evidence).toMatchObject({
         formatId: "davibank-card",
-        revision: "davibank-card-v1",
+        revision: "davibank-card-v2",
         currencyBasis: "format-cop-default-v1",
       });
       expect(encodeMoneyAmount(davibank.extraction.money.amount)).toBe("12500");
       expect(davibank.extraction.money.currency).toBe("COP");
       expect(davibank.extraction.direction).toBe("outflow");
-      expect(davibank.extraction.counterparty).toEqual(Option.none());
+      expect(davibank.extraction.counterparty).toEqual(Option.some("COMERCIO FICTICIO"));
       expect(davibank.evidence.accountHints.instrumentLabel).toEqual(Option.some("visa oro"));
       expect(DateTime.formatIso(davibank.extraction.occurredAt)).toBe("2026-01-15T15:15:30.000Z");
 
@@ -59,6 +59,7 @@ it.effect(
       expect(bbva.evidence.accountHints.accountLastFour).toEqual(Option.some("0012"));
       expect(bbva.evidence.accountHints.cardLastFour).toEqual(Option.none());
       expect(encodeMoneyAmount(bbva.extraction.money.amount)).toBe("125000");
+      expect(bbva.extraction.counterparty).toEqual(Option.some("ESTABLECIMIENTO FICTICIO"));
 
       const rappicard = yield* interpretFixture("rappicard-purchase");
       assert(Predicate.isTagged(rappicard, "Interpreted"));
@@ -66,6 +67,7 @@ it.effect(
       expect(rappicard.evidence.accountHints.cardLastFour).toEqual(Option.some("0034"));
       expect(rappicard.evidence.accountHints.instrumentLabel).toEqual(Option.some("rappicard"));
       expect(encodeMoneyAmount(rappicard.extraction.money.amount)).toBe("42500");
+      expect(rappicard.extraction.counterparty).toEqual(Option.some("TIENDA FICTICIA"));
     })
 );
 

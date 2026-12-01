@@ -2,7 +2,11 @@ import { DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
 import { RedactedEmailText } from "~/core/ingestion/contract";
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { AccountHints, type NotificationCurrencyBasis } from "~/core/transactions/contract";
+import {
+  AccountHints,
+  Counterparty,
+  type NotificationCurrencyBasis,
+} from "~/core/transactions/contract";
 import type { EmailDocument } from "./document";
 import type { FormatInterpretation } from "./format-definition";
 
@@ -23,6 +27,29 @@ export const findField: {
     .map((row) => rowCell(row, 1));
 
   return values.length === 1 && values[0] !== "" ? Option.some(rowCell(values, 0)) : Option.none();
+});
+
+const readableRow = (document: EmailDocument, index: number): ReadonlyArray<string> => {
+  const row = document.readableRows[index];
+
+  if (row === undefined) throw new Error(`Missing readable email row ${index}`);
+
+  return row;
+};
+
+export const findCounterparty: {
+  (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<Counterparty>;
+  (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<Counterparty>;
+} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) => {
+  const values = document.rows.flatMap((row, index) =>
+    row.length === 2 && labels.includes(rowCell(row, 0))
+      ? [rowCell(readableRow(document, index), 1)]
+      : []
+  );
+
+  return values.length === 1
+    ? Schema.decodeOption(Counterparty)(rowCell(values, 0))
+    : Option.none();
 });
 
 type CurrencyEvidence = Readonly<{
@@ -187,6 +214,7 @@ export const makeInterpretation = (input: {
   dateStyle: DateStyle;
   context: CapturedInterpretationContext;
   accountHints: AccountHints;
+  counterparty: Option.Option<Counterparty>;
   currencyDefault: FormatCurrencyDefault;
 }): Option.Option<FormatInterpretation> =>
   Option.all({
@@ -204,6 +232,7 @@ export const makeInterpretation = (input: {
         currencyBasis: currency.basis,
         occurredAt,
         accountHints: input.accountHints,
+        counterparty: input.counterparty,
       }))
     )
   );

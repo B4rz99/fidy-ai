@@ -128,6 +128,10 @@ const finalizeInterpretation = (
     money: { amount: interpreted.value.amount, currency: interpreted.value.currency },
     direction: "outflow",
     occurredAt: DateTime.formatIso(interpreted.value.occurredAt),
+    ...Option.match(interpreted.value.counterparty, {
+      onNone: () => ({}),
+      onSome: (counterparty) => ({ counterparty }),
+    }),
   });
 
   if (Option.isNone(extraction)) {
@@ -150,6 +154,7 @@ const withoutCompleteFinancialNumbers = (document: EmailDocument): EmailDocument
   text: removeCompleteFinancialNumbers(document.text),
   readableText: removeCompleteFinancialNumbers(document.readableText),
   rows: document.rows.map((row) => row.map(removeCompleteFinancialNumbers)),
+  readableRows: document.readableRows.map((row) => row.map(removeCompleteFinancialNumbers)),
 });
 
 const unrecognized = (

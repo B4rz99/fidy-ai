@@ -5,13 +5,14 @@ import { NotificationFormatId } from "~/core/transactions/contract";
 import type { NotificationEmailFormat } from "~/shell/ingestion/internal/email-interpretation/format-definition";
 import {
   decodeAccountHints,
+  findCounterparty,
   findField,
   makeInterpretation,
 } from "~/shell/ingestion/internal/email-interpretation/format-support";
 
 export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("bbva-pse"),
-  revision: InterpretationRevision.make("bbva-pse-v1"),
+  revision: InterpretationRevision.make("bbva-pse-v2"),
   routingAnchors: ["pago pse"],
   recognize: (document) =>
     Option.contains(
@@ -41,12 +42,13 @@ export const format: NotificationEmailFormat = {
     const amountText = findField(document, ["valor:", "valor"]);
     const dateText = findField(document, ["fecha de la operación:", "fecha de la operación"]);
     const timeText = findField(document, ["hora:", "hora"]);
-    const counterparty = findField(document, ["establecimiento:", "establecimiento"]);
+    const counterparty = findCounterparty(document, ["establecimiento:", "establecimiento"]);
 
     return Option.all({ accountHints, amountText, dateText, timeText, counterparty }).pipe(
       Option.flatMap((evidence) =>
         makeInterpretation({
           ...evidence,
+          counterparty: Option.some(evidence.counterparty),
           document,
           amountStyle: "comma-grouped-decimal",
           dateStyle: "dash",

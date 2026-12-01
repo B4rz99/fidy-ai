@@ -5,13 +5,14 @@ import { NotificationFormatId } from "~/core/transactions/contract";
 import type { NotificationEmailFormat } from "~/shell/ingestion/internal/email-interpretation/format-definition";
 import {
   decodeAccountHints,
+  findCounterparty,
   findField,
   makeInterpretation,
 } from "~/shell/ingestion/internal/email-interpretation/format-support";
 
 export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("rappicard-purchase"),
-  revision: InterpretationRevision.make("rappicard-purchase-v1"),
+  revision: InterpretationRevision.make("rappicard-purchase-v2"),
   routingAnchors: ["rappicard"],
   recognize: (document) => document.text.includes("realizaste una compra con tu rappicard"),
   interpret: (document, context) => {
@@ -31,7 +32,7 @@ export const format: NotificationEmailFormat = {
     const amountText = findField(document, ["monto"]);
     const occurredText = findField(document, ["fecha de la transacción"]);
     const authorization = findField(document, ["no. de autorización"]);
-    const counterparty = findField(document, ["comercio"]);
+    const counterparty = findCounterparty(document, ["comercio"]);
 
     if (Option.isNone(occurredText)) return Option.none();
     const occurredMatch = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/u.exec(occurredText.value);
@@ -48,6 +49,7 @@ export const format: NotificationEmailFormat = {
       Option.flatMap((evidence) =>
         makeInterpretation({
           ...evidence,
+          counterparty: Option.some(evidence.counterparty),
           document,
           dateText,
           timeText,

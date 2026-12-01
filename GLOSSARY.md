@@ -149,8 +149,9 @@ in any other Connection state is not retained.
 _Avoid_: Import, Synchronization, parsing (that is one step inside it).
 
 **Forwarding address**:
-The User's permanent, unguessable Fidy email address that receives their forwarded notification
-emails. Knowing it grants no authority.
+The User's permanent, unguessable address on the forwarding domain that receives their forwarded
+notification emails. Its Spanish product name is "dirección de reenvío". Knowing it grants no
+authority.
 _Avoid_: Inbox, Fidy email, mailbox.
 
 **Automatic forwarding**:
@@ -469,6 +470,20 @@ Grant and revocation retain ordered operator evidence; removing the grant preser
 TrialPeriod or paid Subscription. It neither creates a Subscription nor changes billing.
 Users see the ordinary Pro tier.
 _Avoid_: Tier override, fake Subscription, extended trial.
+
+**Notice**:
+A message Fidy sends a User on its own initiative rather than as the answer to their message, such
+as the welcome, a Manual forward result or the trial-end linking reminder. It is staged with the
+fact it announces and delivered once.
+_Avoid_: Notification, push, alert.
+
+**WhatsApp connection**:
+How a web-created User attaches a WhatsAppIdentity: a one-time code sent from WhatsApp, the
+WhatsApp Consent «Acepto», and confirmation of the masked number in the web app.
+_Avoid_: WhatsApp link, pairing, merge.
+
+**WhatsApp-only User**:
+A User created in WhatsApp who has not yet linked a ProviderCredential.
 
 **Activation**:
 The moment a newly onboarded User records their first Transaction. Onboarding is measured to it;

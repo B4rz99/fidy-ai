@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
+- **Amended:** 2026-12-01 — Notices, WhatsApp connection for web-created Users, one onboarding owner
+  and the model-safe redaction rule.
 - **Amends:** [ADR 0020](0020-mandatory-verified-email-authentication-and-recovery.md) (a
   ProviderCredential is no longer required to create a User) and
   [ADR 0025](0025-evidence-backed-notification-interpretation.md) (unknown formats get a model
@@ -39,6 +41,24 @@ after.
   and hidden elements and every attribute are ignored instead of refused, and stylesheets are not
   evaluated. Complete financial identifiers are removed from that text before any format or the
   model reads it; a format whose field loses its value sends the email to review.
+
+- **Notices.** Every proactive message to a User is a Notice: the owner stages it in the same
+  transaction as the fact it announces, and the User's alarm delivers it through the retained
+  WhatsApp send path (Directory route, spend, delivery evidence). Notice kinds form one closed set;
+  a kind is either window text or an approved template. A Notice is never resent once its send has
+  started. The Gmail forwarding verification Notice is a template so it arrives outside the 24-hour
+  window; Manual forward and unsupported-sender Notices are window text, dropped and logged when the
+  window is closed.
+- **WhatsApp connection.** A web-created User connects WhatsApp with a one-time code shown in the
+  web app, valid for 10 minutes. Sending the code from WhatsApp shows the WhatsApp Consent
+  disclosure; after «Acepto», the web app asks the User to confirm the masked number before the
+  WhatsAppIdentity is attached. Fidy never merges two Users.
+- **One onboarding owner.** Activation, the email offer, the next-day offer, the welcome and the
+  trial-end linking reminder belong to one onboarding owner that reads other owners' facts only
+  through their published operations.
+- **Model-safe text.** Only one function produces the text a model may read from an email. It
+  removes every letter-free run of text holding 10 or more digits, unless the run is exactly one
+  date or date-time or a `$` amount of at most 9 digits.
 
 ## Consequences
 

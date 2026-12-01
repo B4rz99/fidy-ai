@@ -55,18 +55,23 @@ import {
 } from "./email-envelope";
 import { claimIngestionCapacity, settleSharedEmailCapacity } from "./email-capacity";
 import {
+  type CategorizationInput,
   type EmailDecision,
   Receipt,
   anonymizeStructure,
   decideEmail,
 } from "./forwarded-email-processing";
 import {
+  categorizeNotificationEmail,
   extractNotificationEmail,
   verifyEmailAuthentication,
 } from "../../../src/shell/ingestion/operations";
+import { listLaunchCategories } from "../../../src/core/categories/operations";
+import { matchLocalKeywordRule } from "../../categories/operations";
 import {
   HostedInferenceError,
   HostedInferenceFailureReason,
+  type HostedInferenceService,
 } from "../../../src/shell/hosted-inference/contract";
 import type { OpenAiEnvironment } from "../../ai/contract";
 import { LocalHostedInference } from "../../ai/runtime";
@@ -484,7 +489,7 @@ const recordEmailOutcome = Effect.fn(function* (
   });
 
   const plan = yield* prepareSourcedCapture(
-    { ...outcome.extraction, notes: Option.none(), categoryId: Option.none() },
+    { ...outcome.extraction, notes: Option.none(), categoryId: Option.some(outcome.categoryId) },
     { userId: user, current },
 
     {
@@ -561,6 +566,29 @@ const matchesEmailObject = (object: R2ObjectBody, receipt: typeof Receipt.Type):
   object.checksums.sha256 !== undefined &&
   Hex.encode(new Uint8Array(object.checksums.sha256)) === receipt.delivery_digest;
 
+const categorizeLocalEmail = Effect.fnUntraced(function* <Requirements>({
+  user,
+  inference,
+  capture,
+}: Readonly<{
+  user: UserId;
+  inference: Effect.Effect<HostedInferenceService<Requirements>, HostedInferenceError>;
+  capture: CategorizationInput;
+}>) {
+  const rule = yield* matchLocalKeywordRule({
+    userId: user,
+    counterparty: capture.extraction.counterparty,
+  });
+
+  if (Option.isSome(rule)) return rule;
+
+  return yield* categorizeNotificationEmail({
+    ...capture,
+    categories: listLaunchCategories(),
+    inference,
+  });
+});
+
 export const processLocalEmail = Effect.fn(function* (
   request: Request,
   env: LocalIngestionEnvironment & OpenAiEnvironment,
@@ -589,18 +617,17 @@ export const processLocalEmail = Effect.fn(function* (
     object.arrayBuffer().then((bytes) => PostalMime.parse(bytes, mimeOptions))
   );
 
+  const inference = LocalHostedInference.make({
+    environment: env,
+    admit: (units) =>
+      admitEmailModel({ directory: env.DIRECTORY, user, receiptId: receipt.id, units }),
+  });
+
   const decision = yield* decideEmail({
     parsed: mime,
     receipt,
-    extract: (input) =>
-      extractNotificationEmail({
-        ...input,
-        inference: LocalHostedInference.make({
-          environment: env,
-          admit: (units) =>
-            admitEmailModel({ directory: env.DIRECTORY, user, receiptId: receipt.id, units }),
-        }),
-      }),
+    extract: (input) => extractNotificationEmail({ ...input, inference }),
+    categorize: (capture) => categorizeLocalEmail({ user, inference, capture }),
   });
 
   const committed = yield* withStoreCapacity("growth")(

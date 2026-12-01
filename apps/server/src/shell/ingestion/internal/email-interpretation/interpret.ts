@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { type CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
+import type { RedactedEmailText } from "~/core/ingestion/contract";
 import type { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
 import { TransactionExtraction } from "~/core/transactions/contract";
 import { generatedFormats } from "./catalog.generated";
@@ -106,12 +107,18 @@ const selectCandidate = (
   return candidate !== undefined && others.length === 0 ? candidate : "ambiguous-format";
 };
 
+const redactedDescription = (
+  input: InterpretationInput,
+  document: EmailDocument
+): RedactedEmailText =>
+  removeCompleteFinancialNumbers(`${input.content.subject}\n${document.readableText}`);
+
 const finalizeInterpretation = (
   format: NotificationEmailFormat,
   document: EmailDocument,
-  context: CapturedInterpretationContext
+  input: InterpretationInput
 ): NotificationEmailInterpretation => {
-  const interpreted = format.interpret(document, context);
+  const interpreted = format.interpret(document, input.context);
 
   if (Option.isNone(interpreted)) {
     return needsReview("invalid-format");
@@ -135,6 +142,7 @@ const finalizeInterpretation = (
       currencyBasis: interpreted.value.currencyBasis,
       accountHints: interpreted.value.accountHints,
     },
+    description: redactedDescription(input, document),
   });
 };
 
@@ -150,7 +158,7 @@ const unrecognized = (
 ): NotificationEmailInterpretation =>
   NotificationEmailInterpretation.Unrecognized({
     modelInput: {
-      text: removeCompleteFinancialNumbers(`${input.content.subject}\n${document.readableText}`),
+      text: redactedDescription(input, document),
       receivedAt: input.content.createdAt,
     },
   });
@@ -169,7 +177,7 @@ const interpretDocument = (
 
   return Predicate.isString(candidate)
     ? needsReview(candidate)
-    : finalizeInterpretation(candidate, document, input.context);
+    : finalizeInterpretation(candidate, document, input);
 };
 
 const interpret = (input: InterpretationInput): NotificationEmailInterpretation => {

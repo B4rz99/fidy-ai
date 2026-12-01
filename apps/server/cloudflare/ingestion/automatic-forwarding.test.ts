@@ -160,7 +160,23 @@ const googleSigner = Effect.fn(function* (runtime: Miniflare) {
 });
 
 const forwardingJourney = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBillingPlatform)();
+  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
+    OPENAI_API_KEY: "fixture-openai",
+    HOSTED_AI_MODEL: "gpt-6-luna",
+  });
+
+  const provider = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
+  );
+
+  yield* native(() => provider.exec("CREATE TABLE category_model_replies(content TEXT NOT NULL)"));
+  yield* native(() =>
+    provider.exec(
+      "INSERT INTO category_model_replies VALUES(?)",
+      JSON.stringify({ confidence: "confident", category: "Compras" })
+    )
+  );
+
   const owner = yield* seed(runtime, alice, false);
   yield* owner.exec(
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",

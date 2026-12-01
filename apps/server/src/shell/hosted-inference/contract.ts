@@ -13,6 +13,8 @@ import type { Response } from "effect/ai";
 import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import type { User } from "~/core/identity/contract";
 import type { RedactedEmailText } from "~/core/ingestion/contract";
+import type { Currency } from "~/core/_shared/money";
+import type { CategoryLabel } from "~/core/categories/contract";
 import {
   type ProactiveTranscriptEntry,
   type TranscriptEntry,
@@ -96,9 +98,21 @@ export type HostedEmailExtractionContext = Readonly<{
   timeZone: string;
 }>;
 
+export type HostedEmailCategorizationContext = Readonly<{
+  counterparty: Option.Option<string>;
+  amount: string;
+  currency: Currency;
+  description: RedactedEmailText;
+  categories: ReadonlyArray<CategoryLabel>;
+}>;
+
 export type HostedStructuredInput =
   | Readonly<{ purpose: "conversation-compaction"; context: HostedStructuredContext }>
-  | Readonly<{ purpose: "notification-email-extraction"; context: HostedEmailExtractionContext }>;
+  | Readonly<{ purpose: "notification-email-extraction"; context: HostedEmailExtractionContext }>
+  | Readonly<{
+      purpose: "notification-email-categorization";
+      context: HostedEmailCategorizationContext;
+    }>;
 
 export type HostedStructuredPurpose = HostedStructuredInput["purpose"];
 

@@ -29,8 +29,11 @@ after.
   affects the ledger of the address's User ([ADR 0022](0022-forwarded-email-is-untrusted-financial-evidence.md)).
 - **Model fallback.** Emails without a deterministic format are interpreted by the hosted model
   after complete financial identifiers are removed, and retained as IngestSamples for a future
-  format. Category comes from the User's keyword rules, else from the model without reasoning.
-  Confident results become Transactions directly; uncertain ones become NeedsReviewItems.
+  format. Category comes from the User's keyword rules, else from one model call without
+  reasoning that sees only the Counterparty, the amount and the redacted email text as description,
+  and chooses a label of the active Category revision. Confident results become Transactions
+  directly; uncertain extractions or Categories, invented Categories and provider failures become
+  NeedsReviewItems.
 - **Rendered text only.** Interpretation reads the rendered text of real bank emails: head, style
   and hidden elements and every attribute are ignored instead of refused, and stylesheets are not
   evaluated. Complete financial identifiers are removed from that text before any format or the

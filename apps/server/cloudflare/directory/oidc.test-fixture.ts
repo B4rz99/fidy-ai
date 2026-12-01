@@ -199,22 +199,8 @@ const supportAndMailbox = Effect.fn(function* (request: Request) {
   return Option.none<Response>();
 });
 
-const invitationReply = Effect.fn(function* (request: Request) {
-  const message = yield* Effect.tryPromise(() => request.text());
-
-  if (message.includes("573001234599")) {
-    return Response.json({ error: "invalid recipient" }, { status: 403 });
-  }
-
-  if (message.includes("573001234598")) {
-    return new Response(null, { status: 503 });
-  }
-
-  return Response.json({
-    messaging_product: "whatsapp",
-    messages: [{ id: "wamid.signup" }],
-  });
-});
+const kapsoReply = (): Response =>
+  Response.json({ messaging_product: "whatsapp", messages: [{ id: "wamid.signup" }] });
 
 const redirectStatus = 302;
 
@@ -244,7 +230,7 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
         if (Option.isSome(simulated)) return simulated.value;
 
         if (new URL(request.url).hostname === "api.kapso.ai") {
-          return yield* invitationReply(request);
+          return kapsoReply();
         }
 
         if (tokens.has(request.url) && request.method === "POST") return yield* makeToken(request);

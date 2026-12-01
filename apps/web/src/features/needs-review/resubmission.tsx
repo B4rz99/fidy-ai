@@ -7,7 +7,7 @@ const instructions = {
   statement: "Vuelve a enviar el extracto al chat de Fidy desde el WhatsApp que tienes vinculado.",
   media: "Vuelve a enviar la imagen al chat de Fidy desde el WhatsApp que tienes vinculado.",
   email:
-    "Reenvía otra vez el correo original de tu banco a tu dirección de correo de Fidy. Si no la tienes, pídela en el chat de Fidy en WhatsApp.",
+    "Reenvía otra vez el correo original de tu banco a tu dirección de reenvío. Si no la tienes, pídela en el chat de Fidy en WhatsApp.",
 };
 
 export const ReviewResubmission = ({

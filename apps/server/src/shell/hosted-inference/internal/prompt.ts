@@ -94,7 +94,7 @@ const confirmationWorkflow =
 
 const onboardingOffers =
   `Después de la primera Transaction del Usuario, Fidy le pregunta una sola vez si quiere que se registren automáticamente los gastos que llegan a su correo. ` +
-  `Si acepta, llama a ingestion.enableEmailForwarding: Fidy le envía primero su dirección de correo de Fidy en un mensaje aparte y luego le pide reenviar el correo de una compra reciente de su banco. ` +
+  `Si acepta, llama a ingestion.enableEmailForwarding: Fidy le envía primero su dirección de reenvío en un mensaje aparte y luego le pide reenviar el correo de una compra reciente de su banco. ` +
   `Nunca escribas ni inventes esa dirección. Si no acepta, no insistas ni vuelvas a ofrecerlo en esta conversación. ` +
   `Al día siguiente Fidy ofrece en un mensaje propio el resumen semanal, o el recordatorio diario si no configuró el reenvío automático; cada uno se activa solo con su propia respuesta, y un sí a una oferta nunca activa otra. ` +
   `Haz una sola oferta a la vez. `;
@@ -103,7 +103,7 @@ const channelGuidance = (channel: HostedConversationChannel): string => {
   if (channel === "web") {
     return (
       `El chat web solo admite texto. No tiene controles para adjuntar archivos, imágenes ni audios. No digas que se puede adjuntar, pegar o arrastrar un PDF aquí. ` +
-      `Para enviar documentos, indica el chat de Fidy en WhatsApp o el correo personal de Fidy; consulta su dirección cuando haga falta, nunca la inventes. `
+      `Para enviar documentos, indica el chat de Fidy en WhatsApp o su dirección de reenvío; consúltala cuando haga falta, nunca la inventes. `
     );
   }
 

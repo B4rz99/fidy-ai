@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type WhatsAppBootstrapMessage,
@@ -31,7 +31,7 @@ type SignupMessage = typeof WhatsAppBootstrapMessage.Type;
 
 type Reservation = typeof WhatsAppSignupReservation.Type;
 
-const isResponse = Schema.is(Schema.instanceOf(Response));
+class WhatsAppSignupConflict extends Data.TaggedError("WhatsAppSignupConflict") {}
 
 const noAction = (): Response => new Response(null, { status: 204 });
 
@@ -208,19 +208,21 @@ const reserveUser = Effect.fn(function* (message: SignupMessage, replyTo: string
     const [raw] =
       yield* sql`SELECT e.id,e.endpoint,e.initiating_message,e.initiating_digest,e.disclosure_json,e.expires_at_ms,s.outbound,s.sent_at_ms FROM whatsapp_consent_exchanges e JOIN whatsapp_consent_sends s ON s.exchange_id=e.id AND s.kind='invitation' AND s.outbound=${replyTo} WHERE e.portfolio=${message.portfolio} AND e.bsuid=${message.bsuid} AND e.decision IS NULL AND e.expires_at_ms>${now}`;
 
-    if (raw === undefined) return Option.none<Reservation | Response>();
+    if (raw === undefined) return Option.none<Reservation>();
     const candidate = yield* Schema.decodeUnknownEffect(DecisionCandidate)(raw);
 
-    if (!(yield* recordableDecision(candidate, message))) return Option.some(conflict());
+    const recordable = yield* recordableDecision(candidate, message);
+
+    if (!recordable) return yield* new WhatsAppSignupConflict();
     const userId = newId();
 
     const reserved =
       yield* sql`INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id) VALUES(${message.portfolio},${message.bsuid},${userId},${candidate.id}) ON CONFLICT DO NOTHING RETURNING 1`;
 
-    if (reserved.length !== 1) return Option.some(conflict());
+    if (reserved.length !== 1) return yield* new WhatsAppSignupConflict();
     yield* sql`UPDATE whatsapp_consent_exchanges SET decision='accepted',decision_message=${message.message},disclosure_message=${candidate.outbound},decided_at_ms=${message.occurredAt},decision_received_at_ms=${message.receivedAt},user_id=${userId} WHERE id=${candidate.id} AND decision IS NULL`;
 
-    return Option.some<Reservation | Response>(
+    return Option.some(
       yield* Schema.decodeEffect(WhatsAppSignupReservation)({
         exchange: candidate.id,
         userId,
@@ -294,26 +296,22 @@ const establishUser = Effect.fn(function* (
   );
 });
 
-export const whatsappSignup = Effect.fn(function* (
-  message: SignupMessage,
-  users: Pick<DurableObjectNamespace, "getByName">
-) {
-  const pending = yield* pendingReservation(message);
+export const whatsappSignup = Effect.fn(
+  function* (message: SignupMessage, users: Pick<DurableObjectNamespace, "getByName">) {
+    const pending = yield* pendingReservation(message);
 
-  if (Option.isSome(pending)) return yield* establishUser(pending.value, users);
+    if (Option.isSome(pending)) return yield* establishUser(pending.value, users);
 
-  if (Predicate.isTagged(message.content, "ConsentChoice") && message.replyTo !== null) {
-    const reservation = yield* reserveUser(message, message.replyTo);
+    if (Predicate.isTagged(message.content, "ConsentChoice") && message.replyTo !== null) {
+      const reservation = yield* reserveUser(message, message.replyTo);
 
-    if (Option.isSome(reservation)) {
-      return isResponse(reservation.value)
-        ? reservation.value
-        : yield* establishUser(reservation.value, users);
+      if (Option.isSome(reservation)) return yield* establishUser(reservation.value, users);
     }
-  }
 
-  return yield* answerCaller(message);
-});
+    return yield* answerCaller(message);
+  },
+  Effect.catchTag("WhatsAppSignupConflict", () => Effect.succeed(conflict()))
+);
 
 export const recordSignupSend = Effect.fn(function* (request: Request) {
   const sent = yield* Schema.decodeUnknownEffect(WhatsAppSignupSent)(

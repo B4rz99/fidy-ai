@@ -81,7 +81,13 @@ export const ScheduleFields = ({
 
 export const IdentityFields = ({
   initial,
-}: Readonly<{ initial: Partial<PlanInput> }>): JSX.Element => (
+  currency,
+  onCurrencyChange,
+}: Readonly<{
+  initial: Partial<PlanInput>;
+  currency: string;
+  onCurrencyChange: (currency: string) => void;
+}>): JSX.Element => (
   <>
     <Field label="Nombre" name="name">
       <Input id="recurring-name" name="name" required maxLength={120} defaultValue={initial.name} />
@@ -106,7 +112,7 @@ export const IdentityFields = ({
       />
     </Field>
     <Field label="Moneda" name="currency">
-      <CurrencyField initial={initial.currency ?? "COP"} />
+      <CurrencyField value={currency} onChange={onCurrencyChange} />
     </Field>
   </>
 );

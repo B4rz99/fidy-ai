@@ -18,6 +18,7 @@ import {
 } from "../../../src/core/agent/contract";
 import { MemoryText } from "../../../src/core/memory/contract";
 import {
+  type HostedConversationChannel,
   HostedInferenceError,
   type HostedInferenceFailureReason,
   type HostedInferenceService,
@@ -55,6 +56,9 @@ type Environment = OpenAiEnvironment &
     BROWSER_ORIGIN: string;
   };
 
+const turnChannel = (turn: LocalTurn): HostedConversationChannel =>
+  Option.isNone(turn.browser_id) ? "whatsapp" : "web";
+
 const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running") {
   const sql = yield* SqliteClient;
   const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis, state);
@@ -81,7 +85,7 @@ const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "runn
     ...session,
     activeTurnId: turn.id,
     user,
-    channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
+    channel: turnChannel(turn),
     startedAt: DateTime.makeUnsafe(turn.start_ms),
     memories,
     compactedConversation: Option.map(Option.fromNullishOr(summary.text), (text) => ({
@@ -211,7 +215,7 @@ const finishActions = Effect.fn(function* (
       const text = committedAnswer({
         actions: Option.some(actions),
         timeZone: user.timeZone,
-        channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
+        channel: turnChannel(turn),
       });
 
       yield* present(turn, { text, iteration }, storage);
@@ -220,7 +224,7 @@ const finishActions = Effect.fn(function* (
     return true;
   }
 
-  const refused = Option.isNone(turn.browser_id) ? failedQueryReply(actions) : Option.none();
+  const refused = turnChannel(turn) === "whatsapp" ? failedQueryReply(actions) : Option.none();
 
   if (Option.isSome(refused)) {
     yield* present(turn, { text: refused.value, iteration }, storage).pipe(
@@ -277,7 +281,7 @@ const sendForwardingAddress = Effect.fn(function* (
   { turn, env }: Readonly<{ turn: LocalTurn; env: Environment }>
 ) {
   if (
-    Option.isSome(turn.browser_id) ||
+    turnChannel(turn) !== "whatsapp" ||
     event.operation !== "ingestion.enableEmailForwarding" ||
     !Predicate.isTagged(event.outcome, "Succeeded")
   ) {
@@ -378,7 +382,7 @@ const RoundStep = Data.taggedEnum<RoundStep>();
 const canRepair = (reason: string, round: ToolRound, previous: RoundProgress): boolean =>
   !previous.repairUsed &&
   reason === "InvalidOutput" &&
-  (Option.isNone(round.turn.browser_id) || round.iteration === 1);
+  (turnChannel(round.turn) === "whatsapp" || round.iteration === 1);
 
 const providerRound = Effect.fn(function* (
   prepared: PreparedHostedText<LocalInferenceServices>,
@@ -401,7 +405,7 @@ const providerRound = Effect.fn(function* (
   }
 
   if (
-    Option.isNone(turn.browser_id) &&
+    turnChannel(turn) === "whatsapp" &&
     ["ProviderQuotaExceeded", "ProviderUnavailable", "InvalidOutput"].includes(reason)
   ) {
     yield* present(
@@ -566,7 +570,7 @@ export const executeTurn = Effect.fn(function* (
   const catalog = hostedCatalog(turn);
 
   if (
-    Option.isNone(turn.browser_id) &&
+    turnChannel(turn) === "whatsapp" &&
     (yield* documentReply(turn, storage, catalog).pipe(withStoreCapacity("required")))
   ) {
     return;

@@ -5,7 +5,7 @@ import {
   type GmailForwardingHttpService,
   OutboundHttpFailure,
 } from "~/shell/outbound-http/contract";
-import { gmailConfirmationHosts } from "~/core/ingestion/contract";
+import { isGmailConfirmation } from "~/core/ingestion/operations";
 import { providerTransport } from "./transport";
 
 const dnsQueryUrl = "https://cloudflare-dns.com/dns-query";
@@ -126,11 +126,7 @@ export const gmailForwardingHttp = (client: HttpClient.HttpClient): GmailForward
 
   return {
     confirm: (confirmation) =>
-      confirmation.protocol !== "https:" ||
-      !gmailConfirmationHosts.has(confirmation.hostname) ||
-      confirmation.port.length > 0 ||
-      confirmation.username.length > 0 ||
-      confirmation.password.length > 0
+      !isGmailConfirmation(confirmation)
         ? Effect.fail(unavailableDestination())
         : http.execute(HttpClientRequest.get(confirmation), maximumConfirmationResponseBytes).pipe(
             Effect.provideService(FetchHttpClient.RequestInit, {

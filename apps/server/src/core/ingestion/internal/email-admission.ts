@@ -1,9 +1,5 @@
 import { Array as Arr, Option } from "effect";
-import {
-  type SupportedSender,
-  gmailConfirmationHosts,
-  supportedSenders,
-} from "~/core/ingestion/contract";
+import { type SupportedSender, supportedSenders } from "~/core/ingestion/contract";
 
 const forwardMarker =
   /^(?:-{2,}\s*(?:forwarded message|mensaje reenviado|original message|mensaje original)\s*-{2,}|begin forwarded message:|inicio del mensaje reenviado:|_{10,})$/iu;
@@ -104,14 +100,21 @@ export const findQuotedSender = (
 
 const confirmationLink = /https:\/\/(?:mail-settings|mail)\.google\.com\/mail\/vf-[^\s"'<>]+/giu;
 
+const gmailConfirmationHosts: ReadonlySet<string> = new Set([
+  "mail-settings.google.com",
+  "mail.google.com",
+]);
+
+export const isGmailConfirmation = (url: URL): boolean =>
+  url.protocol === "https:" &&
+  gmailConfirmationHosts.has(url.hostname) &&
+  [url.username, url.password, url.port, url.hash].every((part) => part.length === 0) &&
+  url.pathname.startsWith("/mail/vf-");
+
 const confirmationUrl = (candidate: string): Option.Option<URL> =>
   Option.filter(
     Option.liftThrowable((value: string) => new URL(value))(candidate),
-    (url) =>
-      url.protocol === "https:" &&
-      gmailConfirmationHosts.has(url.hostname) &&
-      [url.username, url.password, url.port, url.hash].every((part) => part.length === 0) &&
-      url.pathname.startsWith("/mail/vf-")
+    isGmailConfirmation
   );
 
 const confirmationIn = (content: string): Option.Option<URL> => {

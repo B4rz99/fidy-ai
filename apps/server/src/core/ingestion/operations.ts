@@ -43,6 +43,7 @@ import {
   findMailboxAddress,
   findQuotedSender,
   findSupportedSender,
+  isGmailConfirmation as gmailConfirmation,
 } from "~/core/ingestion/internal/email-admission";
 import {
   parseDkimPublicKey as parsePublicKey,
@@ -247,6 +248,8 @@ export const claimEmailAuthentication = ({
 
     return { sender, verifications };
   });
+
+export const isGmailConfirmation = (url: URL): boolean => gmailConfirmation(url);
 
 export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
   parsePublicKey(record);

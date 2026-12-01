@@ -150,11 +150,6 @@ export const forwardedEmailRetrievalDeadline = "3 minutes";
 
 export const maximumEmailAddressCharacters = 320;
 
-export const gmailConfirmationHosts: ReadonlySet<string> = new Set([
-  "mail-settings.google.com",
-  "mail.google.com",
-]);
-
 export const supportedSenders = [
   "BBVA@bbvanet.com.co",
   "DAVIbankInforma@davibank.com",

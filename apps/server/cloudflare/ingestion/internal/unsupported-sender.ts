@@ -4,9 +4,9 @@ import type { UserId } from "../../../src/core/identity/contract";
 import type { WhatsAppNoticeEnvironment } from "../../agent/contract";
 import { sendWhatsAppNotice } from "../../agent/runtime";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { claimDailyNotice, gmailForwardingGuide } from "./notice-claims";
+import { claimDailyNotice, gmailForwardingGuide, noticeDayMs } from "./notice-claims";
 
-export const unsupportedNoticeRetentionMs = 86_400_000;
+export const unsupportedNoticeRetentionMs = noticeDayMs;
 
 const dailyNotices = 3;
 
@@ -31,7 +31,6 @@ export const explainUnsupportedSender = Effect.fn(function* (
       user: input.user,
       digest: input.digest,
       now,
-      windowMs: unsupportedNoticeRetentionMs,
       limit: dailyNotices,
     })
   );

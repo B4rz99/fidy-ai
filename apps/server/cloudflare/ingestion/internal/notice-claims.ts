@@ -6,6 +6,8 @@ export const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
 
 export type NoticeClaim = "claimed" | "repeated" | "limited";
 
+export const noticeDayMs = 86_400_000;
+
 type NoticeTable = "gmail_forwarding_confirmations" | "unsupported_sender_notices";
 
 export const claimDailyNotice = Effect.fn(function* (
@@ -14,7 +16,6 @@ export const claimDailyNotice = Effect.fn(function* (
     user: UserId;
     digest: string;
     now: number;
-    windowMs: number;
     limit: number;
   }>
 ) {
@@ -23,7 +24,7 @@ export const claimDailyNotice = Effect.fn(function* (
 
   const inserted = yield* sql.unsafe(
     `INSERT INTO ${table}(user_id,digest,claimed_ms) SELECT ?,?,? WHERE (SELECT count(*) FROM ${table} WHERE user_id=? AND claimed_ms>?)<? ON CONFLICT DO NOTHING RETURNING 1`,
-    [user, digest, now, user, now - input.windowMs, input.limit]
+    [user, digest, now, user, now - noticeDayMs, input.limit]
   );
 
   if (inserted.length === 1) return "claimed" satisfies NoticeClaim;

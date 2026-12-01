@@ -10,8 +10,6 @@ import { claimDailyNotice, gmailForwardingGuide } from "./notice-claims";
 
 export const gmailConfirmationRetentionMs = 604_800_000;
 
-const dayMs = 86_400_000;
-
 const dailyConfirmations = 5;
 
 const gmailForwardingConfirmed = TranscriptText.make(
@@ -49,7 +47,6 @@ export const confirmGmailForwarding = Effect.fn(function* ({
       user,
       digest,
       now,
-      windowMs: dayMs,
       limit: dailyConfirmations,
     })
   );

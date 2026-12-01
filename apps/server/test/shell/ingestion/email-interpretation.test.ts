@@ -263,3 +263,46 @@ it.effect(
       );
     })
 );
+
+const textOnly = (text: string): ReturnType<typeof interpretNotificationEmail> =>
+  interpretNotificationEmail({
+    content: {
+      receivedEmailId: ReceivedEmailId.make("received-text"),
+      from: "untrusted@example.test",
+      to: ["private@ingest.fidyapp.com"],
+      subject: "Untrusted subject",
+      text,
+      inlineImages: [],
+      createdAt: "2026-01-18T12:00:00Z",
+    },
+    context,
+  });
+
+it.effect(
+  "reads a text-only email through the same formats, then hands an unformatted one to the model",
+  () =>
+    Effect.gen(function* () {
+      const bbva = yield* textOnly(
+        [
+          "A continuación encuentras el comprobante de la transacción que realizaste.",
+          "Detalles de la operación:",
+          "Tarjeta terminada en: *0056",
+          "Fecha de la operación: 2026-01-19",
+          "Establecimiento: Comercio <ficticio>",
+          "Valor: $36,900.00",
+          "Hora: 18:45",
+        ].join("\n")
+      );
+
+      assert(Predicate.isTagged(bbva, "Interpreted"));
+      expect(bbva.evidence.formatId).toBe("bbva-card-purchase");
+      expect(encodeMoneyAmount(bbva.extraction.money.amount)).toBe("36900");
+      expect(bbva.extraction.counterparty).toEqual(Option.some("Comercio <ficticio>"));
+
+      const unformatted = yield* textOnly("Compra aprobada por 12.500 en Tienda de prueba");
+      assert(Predicate.isTagged(unformatted, "Unrecognized"));
+      expect(unformatted.modelInput.text).toContain(
+        "Compra aprobada por 12.500 en Tienda de prueba"
+      );
+    })
+);

@@ -185,15 +185,25 @@ const interpretDocument = (
     : finalizeInterpretation(candidate, document, input);
 };
 
+const plainTextHtml = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .split(/\r?\n/u)
+    .join("<br>");
+
+const renderedHtml = (content: ReceivedEmailContent): Option.Option<string> =>
+  Option.orElse(content.html, () => Option.map(content.text, plainTextHtml));
+
 const interpret = (input: InterpretationInput): NotificationEmailInterpretation => {
-  if (Option.isNone(input.content.html)) {
+  const html = renderedHtml(input.content);
+
+  if (Option.isNone(html)) {
     return needsReview("unsupported-content");
   }
 
-  const document = Option.map(
-    parseEmailDocument(input.content.html.value),
-    withoutCompleteFinancialNumbers
-  );
+  const document = Option.map(parseEmailDocument(html.value), withoutCompleteFinancialNumbers);
 
   return Option.isNone(document) || document.value.text === ""
     ? needsReview("unsupported-content")

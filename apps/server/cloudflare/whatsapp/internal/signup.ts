@@ -72,6 +72,9 @@ const makeSender = Effect.fn(function* (environment: WhatsAppIngressEnvironment)
     });
 });
 
+const signupWarning = (outcome: string, reason: string | number): Effect.Effect<void> =>
+  Effect.logWarning({ component: "whatsapp-signup", outcome, reason });
+
 const recordSend = Effect.fn(function* (
   directory: Directory,
   sent: typeof WhatsAppSignupSent.Type
@@ -82,7 +85,10 @@ const recordSend = Effect.fn(function* (
     directory.fetch(whatsappSignupSentUrl, { method: "POST", body, signal })
   );
 
-  return new Response(null, { status: recorded.ok ? okStatus : unavailableStatus });
+  if (recorded.ok) return new Response(null, { status: okStatus });
+  yield* signupWarning("send_not_recorded", recorded.status);
+
+  return new Response(null, { status: unavailableStatus });
 });
 
 const answerCaller = Effect.fn(function* (
@@ -110,8 +116,12 @@ const answerCaller = Effect.fn(function* (
   }
 
   if (sent.failure.deliveryCertainty !== "rejected") {
+    yield* signupWarning("reply_uncertain", sent.failure.safeReason);
+
     return new Response(null, { status: unavailableStatus });
   }
+
+  yield* signupWarning("reply_rejected", sent.failure.safeReason);
 
   return yield* recordSend(directory, { exchange, inbound, outbound: null });
 });
@@ -127,11 +137,7 @@ const welcome = Effect.fn(function* (
   );
 
   if (Result.isFailure(sent)) {
-    yield* Effect.logWarning({
-      component: "whatsapp-signup",
-      outcome: "welcome_not_sent",
-      reason: sent.failure.safeReason,
-    });
+    yield* signupWarning("welcome_not_sent", sent.failure.safeReason);
   }
 
   return new Response(null, { status: okStatus });

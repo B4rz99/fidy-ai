@@ -205,6 +205,14 @@ before establishing the route. A failure leaves nothing at the User; redelivery 
 reservation and concurrent decisions create one User. An established WhatsAppIdentity never re-enters
 signup. Remove expired pre-Consent exchanges and include accepted ones in credential erasure.
 
+Connecting WhatsApp to a web-created User needs a fresh, bound web session of a User without a
+WhatsAppIdentity. The one-time code carries 130 random bits, is stored only as a SHA-256 digest,
+expires after 10 minutes, is single-use, and only one is live per User; the first caller to send it
+claims it. That caller gets the WhatsApp disclosure, and only its «Acepto» button decision, bound
+as in signup, lets the issuing session confirm the masked number. The WhatsAppIdentity and its
+ConsentRecord are attached only after that confirmation, never a second User or TrialPeriod. A
+caller already routed to a User is refused; Users are never merged.
+
 Microsoft accepts personal and work/school accounts from all public-cloud Entra tenants by explicit
 User decision in #1090. The common v2 authority is initiation policy, never a wildcard issuer.
 Validate a GUID `tid`, exact `https://login.microsoftonline.com/{tid}/v2.0` issuer, v2 token version,

@@ -138,7 +138,18 @@ linking reminder waits for the last three days of the TrialPeriod and the delive
 withdrawn when a ProviderCredential was linked or a paid Subscription is active, because payment is
 web-only and that User already saw the linking prompt. Signup replies to an unknown caller are not
 Notices; they answer that caller's message directly.
-The User's first Transaction records Activation in the same SQLite transaction. The first
+One onboarding owner answers every WhatsApp caller and decides the welcome, Activation, the email
+offer, the next-day offer and the trial-end reminder; it reads other owners' facts only through
+their published operations. An «Acepto» for an exchange whose disclosure revision changed or that
+expired gets a fresh invitation, and a definitive User refusal releases the reserved route. A
+web-created User connects WhatsApp with a one-time code: the Directory holds the code's digest for
+10 minutes, the caller who sends it gets the WhatsApp disclosure, and after «Acepto» the issuing web
+session confirms the masked number. The Directory then reserves the route, the User attaches the
+WhatsAppIdentity, its ConsentRecord and the WhatsApp connection Notice in one transaction, and the
+Directory establishes the route; "No soy yo", expiry or a failed commit release the reservation. A
+caller that already has a route is refused, never merged.
+The Transaction writer records Activation through the onboarding owner in the same SQLite
+transaction as the User's first Transaction. The first
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
 from WhatsApp stages the Forwarding address as its own Notice. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
 forwarding; only a Manual forward gets a Notice with its capture or NeedsReview outcome.

@@ -4,7 +4,7 @@ import {
   type ReviewCommand,
   statementStagingLifetimeMilliseconds,
 } from "../../src/core/ingestion/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
@@ -44,7 +44,9 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES('22460000-0000-4000-8000-000000000010',?,'processing_grant',?,?)",
     alice.user,
     owner.now,
-    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+      whatsappSignupDisclosure()
+    )
   );
   yield* native(() =>
     owner.directory.exec(

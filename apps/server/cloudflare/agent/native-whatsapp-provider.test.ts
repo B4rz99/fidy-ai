@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { alice, bob, seed } from "../financial-user-store.test-fixture";
 import { chatWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
@@ -89,7 +89,9 @@ const forwardingTurn = Effect.fn(function* () {
     bob.user,
     alice.user,
     now,
-    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+      whatsappSignupDisclosure()
+    )
   );
   yield* owner.exec(
     "UPDATE users SET whatsapp_portfolio_id=?,whatsapp_bsuid=?,whatsapp_verified_at_ms=? WHERE id=?",

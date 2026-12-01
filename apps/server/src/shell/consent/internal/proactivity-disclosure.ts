@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { DisclosureSnapshot } from "~/core/consent/contract";
 import type { ProactivityOptInKind } from "~/shell/consent/contract";
-import { currentDisclosureFacts } from "./current-disclosure";
+import { whatsappDisclosureFacts } from "./whatsapp-disclosure";
 
 const reminderText = `¿Quieres recibir gratis recordatorios de Fidy por WhatsApp para registrar tus movimientos? Por defecto se programan todos los días a las 18:00 en America/Bogota, incluso si ya registraste movimientos. Puedes cambiar la frecuencia o la hora. Si ignoras tres recordatorios entregados, preguntamos si quieres continuar; si ignoras dos más, pausamos los recordatorios. Autorizas el uso de tu identidad de WhatsApp y de tus preferencias para enviar estos recordatorios mediante Kapso y Meta. Puedes rechazar sin afectar tu acceso a Fidy o revocar esta autorización cuando quieras. Esta autorización es independiente de los resúmenes semanales y las alertas de presupuesto. Política: https://app.fidyapp.com/politica Elige únicamente la opción explícita de aceptar, rechazar o revocar correspondiente a esta solicitud. Ninguna otra respuesta concede autorización.`;
 
@@ -42,7 +42,7 @@ const disclosures = {
 
 export const proactivityDisclosure = (kind: ProactivityOptInKind): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)({
-    ...currentDisclosureFacts,
+    ...whatsappDisclosureFacts,
     revision: `${kind}-whatsapp-2026-11-07`,
     contentSha256: disclosures[kind].hash,
     text: disclosures[kind].text,

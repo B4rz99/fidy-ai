@@ -1,13 +1,12 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
 import { whatsappDisclosureFacts } from "~/shell/consent/internal/whatsapp-disclosure";
-import { Config, Schema } from "effect";
+import { Schema } from "effect";
 import { PATScopes } from "~/core/tokens/contract";
 import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
 import { proactivityDisclosure } from "~/shell/consent/internal/proactivity-disclosure";
 import { DisclosureSnapshot } from "~/core/consent/contract";
 import { decidePATRevocation } from "~/core/consent/operations";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
-import { currentDisclosureFacts } from "~/shell/consent/internal/current-disclosure";
 import {
   expirePATConsentsStatement,
   expirePairingConsentsStatement,
@@ -129,12 +128,6 @@ export const protectOAuthGrantConsentAuthority = <Authority extends ConsentAutho
   predicate: `${input.authority.predicate} AND EXISTS (SELECT 1 FROM (SELECT * FROM consent_history WHERE record_type='oauth_grant') AS oauth_grant_consents WHERE connection_id = ? AND user_id = ?)`,
   bindings: [...input.authority.bindings, input.subject.connectionId, input.subject.userId],
 });
-
-export const currentDisclosureFor = (): DisclosureSnapshot =>
-  Schema.decodeSync(DisclosureSnapshot)(currentDisclosureFacts);
-
-export const currentDisclosure: Config.Config<DisclosureSnapshot> =
-  Config.succeed(currentDisclosureFor());
 
 export const revokeOnePATConsent = (input: RevokeOnePATConsentInput): OwnedStatement =>
   revokeOnePATConsentStatement({ ...input, disclosure: decidePATRevocation("user-revoke-one") });

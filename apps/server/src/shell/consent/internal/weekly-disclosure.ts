@@ -1,12 +1,12 @@
 import { DisclosureSnapshot } from "~/core/consent/contract";
 import { Schema } from "effect";
-import { currentDisclosureFacts } from "./current-disclosure";
+import { whatsappDisclosureFacts } from "./whatsapp-disclosure";
 
 const text = `¿Quieres recibir gratis tu resumen semanal de Fidy por WhatsApp? Cada semana muestra los ingresos y salidas registrados, separados por moneda, y las categorías con más salidas. No es asesoría financiera. Por defecto se programa los domingos a las 18:00 en America/Bogota. Si no hay movimientos, no enviamos resumen. Autorizas el uso de tus datos financieros registrados para generar y enviar este resumen mediante Kapso y Meta. Puedes rechazar sin afectar tu acceso a Fidy o revocar esta autorización cuando quieras. Política: https://app.fidyapp.com/politica Elige únicamente la opción explícita de aceptar, rechazar o revocar correspondiente a esta solicitud. Ninguna otra respuesta concede autorización.`;
 
 export const weeklyDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)({
-    ...currentDisclosureFacts,
+    ...whatsappDisclosureFacts,
     revision: "weekly-whatsapp-2026-11-07",
     contentSha256: "47cb79accbd1c00220c27d74ff4bc7d58dcfbb794b17736f86fda509c2856213",
     text,

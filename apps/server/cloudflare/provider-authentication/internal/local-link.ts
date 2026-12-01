@@ -1,12 +1,14 @@
-import { Clock, Data, Effect, Option, Result, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "../../../src/core/identity/contract";
 import {
   type AuthenticationProvider,
   ProviderBrowserProof,
+  ProviderLinkConflict,
   providerLinkPaths,
 } from "../../../src/shell/provider-authentication/contract";
+import { freshSessionConditions } from "../../../src/shell/web-session/operations";
 import { proofPolicy } from "../../browser-login/contract";
 import { invalidProvider, unavailable } from "../../browser-login/operations";
 import { noAuthority } from "../../canonical-admission/operations";
@@ -32,6 +34,16 @@ type Settlement = typeof ProviderLinkSettlement.Type;
 
 class ProviderLinkWriteUnavailable extends Data.TaggedError("ProviderLinkWriteUnavailable") {}
 
+class ProviderLinkUnauthorized extends Data.TaggedError("ProviderLinkUnauthorized") {}
+
+class ProviderLinkStale extends Data.TaggedError("ProviderLinkStale") {}
+
+class ProviderLinkRefused extends Data.TaggedError("ProviderLinkRefused")<{
+  readonly status: (typeof ProviderLinkConflict.Type)["status"];
+}> {}
+
+class ProviderLinkInvalid extends Data.TaggedError("ProviderLinkInvalid") {}
+
 const noStore = { "cache-control": "no-store" };
 
 const conflictStatus = 409;
@@ -40,10 +52,8 @@ const invalidStatus = 400;
 
 const stale = (): Response => Response.json({ status: "stale" }, { status: 403, headers: noStore });
 
-const alreadyLinked = (): Response =>
-  Response.json({ status: "linked" }, { status: conflictStatus, headers: noStore });
-
-const isResponse = Schema.is(Schema.instanceOf(Response));
+const refused = (status: ProviderLinkRefused["status"]): Response =>
+  Response.json({ status }, { status: conflictStatus, headers: noStore });
 
 const linkedProvider = (path: string): Option.Option<AuthenticationProvider> => {
   if (path === providerLinkPaths.google) return Option.some("google");
@@ -53,22 +63,29 @@ const linkedProvider = (path: string): Option.Option<AuthenticationProvider> => 
 
 export const ownsProviderLinkPath = (path: string): boolean => Option.isSome(linkedProvider(path));
 
-const freshSession = Effect.fn(function* (proof: SessionProof, owns: (id: string) => boolean) {
+const LiveSession = Schema.Struct({ user_id: UserId, fresh: Schema.Literals([0, 1]) });
+
+const liveSession = Effect.fn(function* (proof: SessionProof, now: number) {
   const sql = yield* SqliteClient;
-  const now = yield* Clock.currentTimeMillis;
 
   const [raw] =
-    yield* sql`SELECT user_id,fresh_until_ms FROM web_sessions WHERE id=${proof.binding} AND token_digest=${proof.digest} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
+    yield* sql`SELECT user_id,fresh_until_ms>${now} AS fresh FROM web_sessions WHERE id=${proof.binding} AND token_digest=${proof.digest} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
 
-  if (raw === undefined) return noAuthority();
+  return raw === undefined
+    ? Option.none<typeof LiveSession.Type>()
+    : Option.some(yield* Schema.decodeUnknownEffect(LiveSession)(raw));
+});
 
-  const session = yield* Schema.decodeUnknownEffect(
-    Schema.Struct({ user_id: UserId, fresh_until_ms: Schema.Int })
-  )(raw);
+const freshSession = Effect.fn(function* (proof: SessionProof, owns: (id: string) => boolean) {
+  const session = yield* liveSession(proof, yield* Clock.currentTimeMillis);
 
-  if (!owns(session.user_id)) return noAuthority();
+  if (Option.isNone(session) || !owns(session.value.user_id)) {
+    return yield* new ProviderLinkUnauthorized();
+  }
 
-  return session.fresh_until_ms > now ? session.user_id : stale();
+  if (session.value.fresh === 0) return yield* new ProviderLinkStale();
+
+  return session.value.user_id;
 });
 
 const EstablishedLink = Schema.Struct({
@@ -104,9 +121,39 @@ const settle = (directory: Directory, settlement: Settlement): Effect.Effect<voi
     Effect.flatMap((response) =>
       response.ok ? Effect.void : Effect.fail(new ProviderLinkWriteUnavailable())
     ),
-    Effect.tapCause(Effect.logDebug),
-    Effect.ignore
+    Effect.catchCause((cause) =>
+      Effect.logWarning({
+        component: "provider-link",
+        operation: "settleReservation",
+        decision: settlement.decision,
+        outcome: "unsettled",
+        cause,
+      })
+    )
   );
+
+const LinkGuards = Schema.Struct({
+  registered: Schema.Literals([0, 1]),
+  linked: Schema.Literals([0, 1]),
+});
+
+const refusedCommit = Effect.fn(function* (proof: SessionProof, user: UserId, now: number) {
+  const sql = yield* SqliteClient;
+
+  const [raw] =
+    yield* sql`SELECT EXISTS(SELECT 1 FROM users WHERE id=${user} AND lifetime_registered=1) AS registered,(EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=${user}) OR EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=${user})) AS linked`;
+
+  const guards = yield* Schema.decodeUnknownEffect(LinkGuards)(raw);
+  const session = yield* liveSession(proof, now);
+
+  if (guards.registered === 0 || Option.isNone(session) || session.value.user_id !== user) {
+    return yield* new ProviderLinkUnauthorized();
+  }
+
+  if (guards.linked === 1) return yield* new ProviderLinkRefused({ status: "linked" });
+
+  return yield* new ProviderLinkStale();
+});
 
 const commitLink = Effect.fn(function* (
   input: Readonly<{ proof: SessionProof; user: UserId; reserved: Reserved; digest: Uint8Array }>
@@ -115,17 +162,34 @@ const commitLink = Effect.fn(function* (
   const now = yield* Clock.currentTimeMillis;
   const { proof, user, reserved } = input;
 
-  const inserted =
-    yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ${reserved.issuer},${reserved.subject},${user},${reserved.contactEmail},${now} WHERE EXISTS(SELECT 1 FROM users WHERE id=${user} AND lifetime_registered=1) AND EXISTS(SELECT 1 FROM web_sessions WHERE id=${proof.binding} AND user_id=${user} AND token_digest=${proof.digest} AND revoked_at_ms IS NULL AND fresh_until_ms>${now} AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now}) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=${user}) AND NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=${user}) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`;
+  const fresh = freshSessionConditions({
+    session: { id: proof.binding, user_id: user },
+    current: now,
+  });
 
-  if (inserted.length !== 1) return false;
+  const inserted = yield* sql.unsafe(
+    `INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AND ${fresh.sql} AND EXISTS(SELECT 1 FROM web_sessions WHERE id=? AND token_digest=?) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`,
+    [
+      reserved.issuer,
+      reserved.subject,
+      user,
+      reserved.contactEmail,
+      now,
+      user,
+      ...fresh.params,
+      proof.binding,
+      proof.digest,
+      user,
+      user,
+    ]
+  );
+
+  if (inserted.length !== 1) return yield* refusedCommit(proof, user, now);
 
   const recovery =
     yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${user},${input.digest},${now},1) RETURNING 1`;
 
   if (recovery.length !== 1) return yield* new ProviderLinkWriteUnavailable();
-
-  return true;
 });
 
 const reserve = Effect.fn(function* (
@@ -145,9 +209,17 @@ const reserve = Effect.fn(function* (
     digest: input.digest,
   });
 
-  if (response.status === conflictStatus) return response;
+  if (response.status === conflictStatus) {
+    const conflict = yield* Schema.decodeUnknownEffect(ProviderLinkConflict)(
+      yield* Effect.tryPromise(() => response.json())
+    );
 
-  if (!response.ok) return response.status === invalidStatus ? invalidProvider() : unavailable();
+    return yield* new ProviderLinkRefused({ status: conflict.status });
+  }
+
+  if (response.status === invalidStatus) return yield* new ProviderLinkInvalid();
+
+  if (!response.ok) return yield* new ProviderLinkWriteUnavailable();
 
   return yield* Schema.decodeUnknownEffect(ReservedProviderLink)(
     yield* Effect.tryPromise(() => response.json())
@@ -167,27 +239,40 @@ const establish = Effect.fn(function* (
   const digest = yield* Effect.tryPromise(() => recoveryCodeDigest(code));
   const encoded = Hex.encode(digest);
   const reserved = yield* reserve(directory, { ...input, digest: encoded });
-
-  if (isResponse(reserved)) return reserved;
   const settlement = { user: input.user, ...reserved, digest: encoded };
 
-  const committed = yield* commitLink({ ...input, reserved, digest }).pipe(
+  yield* commitLink({ ...input, reserved, digest }).pipe(
     withStoreCapacity("growth"),
-    Effect.tapCause(Effect.logDebug),
-    Effect.result
+    Effect.tapError(() =>
+      Effect.gen(function* () {
+        if ((yield* establishedLink(input.user)) === undefined) {
+          yield* settle(directory, { ...settlement, decision: "cancelled" });
+        }
+      })
+    )
   );
 
-  if (Result.isSuccess(committed) && committed.success) {
-    yield* settle(directory, { ...settlement, decision: "committed" });
+  yield* settle(directory, { ...settlement, decision: "committed" });
 
-    return Response.json({ status: "linked", backupRecoveryCode: code }, { headers: noStore });
+  return Response.json({ status: "linked", backupRecoveryCode: code }, { headers: noStore });
+});
+
+const repairEstablished = Effect.fn(function* (directory: Directory, user: UserId) {
+  const existing = yield* establishedLink(user);
+
+  if (existing === undefined) return Option.none<Response>();
+
+  if (existing.digest !== null) {
+    yield* settle(directory, {
+      user,
+      issuer: existing.issuer,
+      subject: existing.subject,
+      digest: existing.digest,
+      decision: "committed",
+    });
   }
 
-  const existing = yield* establishedLink(input.user);
-
-  if (existing === undefined) yield* settle(directory, { ...settlement, decision: "cancelled" });
-
-  return Result.isSuccess(committed) ? alreadyLinked() : unavailable();
+  return Option.some(refused("linked"));
 });
 
 export const linkLocalProvider = Effect.fn(
@@ -207,23 +292,9 @@ export const linkLocalProvider = Effect.fn(
 
     if (Option.isNone(browser)) return invalidProvider();
     const user = yield* freshSession(proof.value, input.owns);
+    const repaired = yield* repairEstablished(input.directory, user);
 
-    if (isResponse(user)) return user;
-    const existing = yield* establishedLink(user);
-
-    if (existing !== undefined) {
-      if (existing.digest !== null) {
-        yield* settle(input.directory, {
-          user,
-          issuer: existing.issuer,
-          subject: existing.subject,
-          digest: existing.digest,
-          decision: "committed",
-        });
-      }
-
-      return alreadyLinked();
-    }
+    if (Option.isSome(repaired)) return repaired.value;
 
     return yield* establish(input.directory, {
       proof: proof.value,
@@ -232,6 +303,12 @@ export const linkLocalProvider = Effect.fn(
       browser: browser.value,
     });
   },
+  Effect.catchTags({
+    ProviderLinkUnauthorized: () => Effect.succeed(noAuthority()),
+    ProviderLinkStale: () => Effect.succeed(stale()),
+    ProviderLinkRefused: ({ status }) => Effect.succeed(refused(status)),
+    ProviderLinkInvalid: () => Effect.succeed(invalidProvider()),
+  }),
   Effect.tapCause(Effect.logDebug),
   Effect.catchCause(() => Effect.succeed(unavailable()))
 );

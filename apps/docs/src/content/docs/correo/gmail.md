@@ -3,12 +3,14 @@ title: Reenvío automático desde Gmail
 description: Reenvía a Fidy los correos de tus bancos para que registre tus gastos.
 ---
 
-Gmail reenvía a tu dirección de reenvío los correos nuevos de tus bancos, y Fidy registra las transacciones que contienen. Si Fidy no puede leer un correo con seguridad, lo deja en **Por revisar** para que confirmes los datos antes de registrarlo.
+Gmail reenvía a tu dirección de reenvío los correos nuevos de tus bancos, y Fidy registra las transacciones que contienen. Si Fidy recibe un correo de tu banco pero no puede leer sus datos con seguridad, lo deja en **Por revisar** para que confirmes los datos antes de registrarlo.
+
+Fidy no registra ni deja en **Por revisar** un correo reenviado automáticamente si no puede comprobar que lo envió tu banco, ni los que lleguen cuando tienes demasiados correos guardados o pendientes por procesar. Esos correos se rechazan y no aparecen en Fidy.
 
 Antes de empezar:
 
 - Necesitas Gmail en un computador. La app de Gmail para celular no permite configurar el reenvío.
-- Copia tu dirección de reenvío del chat de Fidy en WhatsApp. Termina en `@fidymail.com` y es personal: no la publiques.
+- Ten a mano tu dirección de reenvío. Para obtenerla, escríbele a Fidy en WhatsApp «Quiero registrar los gastos de mi correo» y te la envía en un mensaje aparte. Si usas Fidy solo en la web, primero conecta tu WhatsApp con **Conectar WhatsApp** en la web de Fidy. La dirección termina en `@fidymail.com` y es personal: no la publiques.
 - Solo se reenvían los correos que lleguen después de configurarlo. Los correos anteriores no se reenvían.
 
 ## 1. Agrega tu dirección de reenvío

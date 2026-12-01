@@ -41,7 +41,7 @@ const DirectSend = Schema.Struct({
 
 const enableForwarding: Tool = { name: "ingestion__enableEmailForwarding", arguments: {} };
 
-const forwardingAddress = /^[0-9a-f]{48}@fidyapp\.com$/u;
+const forwardingAddress = /^[0-9a-f]{48}@fidymail\.com$/u;
 
 type Tool = Readonly<{ name: string; arguments: unknown }>;
 
@@ -297,7 +297,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const accepted = yield* turn("sí", [enableForwarding]);
         expect(accepted).toContain("en un mensaje aparte");
         expect(accepted).toContain("compra reciente de tu banco");
-        expect(accepted).not.toContain("@fidyapp.com");
+        expect(accepted).not.toContain("@fidymail.com");
 
         const standalone = (yield* texts()).slice(before.length);
         expect(standalone).toHaveLength(1);
@@ -343,7 +343,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(offered).toEqual(["fidy_weekly_question"]);
       })
   );
-  test.effect("describes the onboarding offers to the agent while email intake is enabled", () =>
+  test.effect("describes the onboarding offers to the agent", () =>
     Effect.gen(function* () {
       const { turn, start, systemPrompt } = yield* activatedUser();
       yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
@@ -352,19 +352,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(prompt).toContain("registren automáticamente los gastos que llegan a su correo");
       expect(prompt).toContain("resumen semanal");
       expect(prompt).toContain("recordatorio diario");
-    })
-  );
-  test.effect("neither offers nor describes a Forwarding address while intake is disabled", () =>
-    Effect.gen(function* () {
-      const { turn, start, systemPrompt } = yield* activatedUser({ EMAIL_INTAKE: "disabled" });
-
-      const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
-      expect(first).toContain("Registré un gasto de");
-      expect(first).not.toContain(emailOffer);
-
-      const prompt = yield* systemPrompt();
-      expect(prompt).not.toContain("registren automáticamente");
-      expect(prompt).toContain("no ofrezcas ni menciones una dirección de correo de Fidy");
     })
   );
 });

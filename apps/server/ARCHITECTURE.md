@@ -60,8 +60,7 @@ after Processing Consent withdrawal or commercial expiry.
 
 Provider adapters implement bounded contracts for inference, messaging, authentication, payments
 and institution access. Hosted inference uses OpenAI behind a provider-neutral interface. Forwarded
-email admission follows `EMAIL_INTAKE` and the ingestion-owned supported-sender list; a Manual
-forward is admitted by its quoted original sender without signature proof; Automatic forwarding and
+email admission follows the ingestion-owned supported-sender list; a Manual forward is admitted by its quoted original sender without signature proof; Automatic forwarding and
 Gmail forwarding verification require the sender's DKIM signature, verified by Fidy through the
 DKIM public-key lookup provider (ADR 0064).
 Retained-work processing and erasure remain separate capabilities.
@@ -112,9 +111,8 @@ restores shared-owner priority.
 The Directory reserves a Wompi environment and billing reference, a WhatsApp business endpoint
 and delivery correlation, or a forwarding local part at the `fidymail.com` Forwarding address
 domain. Each route names one User and one retained operation. The route must exist before a
-charge, message send, or forwarding-address disclosure. The Email Worker refuses every inbound message while `EMAIL_INTAKE` is disabled, and refuses
-unsupported senders before any receipt, capacity claim or R2 write. The hosted agent catalog hides
-the forwarding operations while intake is disabled.
+charge, message send, or forwarding-address disclosure. The Email Worker refuses unsupported
+senders before any receipt, capacity claim or R2 write.
 An unknown WhatsApp caller's pending Consent exchange stays in the Directory until the explicit
 «Acepto» decision reserves its identity route. The new User then commits its ConsentRecord,
 TrialPeriod and WhatsAppIdentity in one transaction before the Directory establishes the route.
@@ -123,10 +121,9 @@ the Directory, commits the ProviderCredential and BackupRecoveryCode in one User
 establishes the routes; a failed commit releases the reservation. While the User has no
 ProviderCredential, the application session context reports it and the last three days of the
 TrialPeriod add one linking request to a WhatsApp answer.
-The User's first Transaction records Activation in the same SQLite transaction. While
-`EMAIL_INTAKE` is enabled, the first committed WhatsApp answer after Activation asks once about
-email capture, and enabling forwarding from WhatsApp sends the Forwarding address as its own
-message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
+The User's first Transaction records Activation in the same SQLite transaction. The first
+committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
+from WhatsApp sends the Forwarding address as its own message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
 forwarding; only a Manual forward gets a WhatsApp reply with its capture or NeedsReview outcome. A
 Manual forward from an unsupported sender is refused unretained; its explanation is claimed once
 per email digest, at most three times a day, and the digest expires after a day. A day after

@@ -84,13 +84,7 @@ export type LocalIngestionEnvironment = Readonly<{
 
 export const localEmailUrl = "https://user.invalid/ingestion/email";
 
-export const EmailIntake = Schema.Literals(["enabled", "disabled"]);
-
-export type EmailIntake = typeof EmailIntake.Type;
-
-export type EmailIntakeEnvironment = Readonly<{ EMAIL_INTAKE: string }>;
-
-export type NativeEmailEnvironment = UserStoreBindings & EmailIntakeEnvironment;
+export type NativeEmailEnvironment = UserStoreBindings;
 
 export type LocalIngestionRequest = Readonly<{
   request: Request;

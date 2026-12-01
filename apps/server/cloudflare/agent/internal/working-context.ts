@@ -8,7 +8,6 @@ import { type User, type UserId } from "../../../src/core/identity/contract";
 
 import type {
   HostedConversationChannel,
-  HostedEmailIntake,
   HostedInitialTextContext,
 } from "../../../src/shell/hosted-inference/contract";
 import { hostedContextSections } from "./context-sections";
@@ -31,7 +30,6 @@ export const assembleWorkingContext = ({
   activeTurnId,
   user,
   channel,
-  emailIntake,
   startedAt,
   memories,
   compactedConversation,
@@ -44,7 +42,6 @@ export const assembleWorkingContext = ({
   activeTurnId: TranscriptTurnId;
   user: Pick<User, "serviceMarket" | "locale" | "timeZone">;
   channel: HostedConversationChannel;
-  emailIntake: HostedEmailIntake;
   startedAt: DateTime.Utc;
   memories: ReadonlyArray<Readonly<{ text: string }>>;
   compactedConversation: Option.Option<
@@ -71,7 +68,6 @@ export const assembleWorkingContext = ({
     sections: hostedContextSections({
       user,
       channel,
-      emailIntake,
       startedAt,
       memories,
       compactedConversation: Option.filter(

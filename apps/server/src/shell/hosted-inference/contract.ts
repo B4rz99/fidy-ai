@@ -23,14 +23,11 @@ import {
 
 export type HostedConversationChannel = "web" | "whatsapp";
 
-export type HostedEmailIntake = "enabled" | "disabled";
-
 type CanonicalToolResultEntry = Data.TaggedEnum.Value<TranscriptEntry, "CanonicalToolResultEntry">;
 
 export type HostedContextSection = Data.TaggedEnum<{
   AssistantPolicy: {
     readonly channel: HostedConversationChannel;
-    readonly emailIntake: HostedEmailIntake;
     readonly user: Pick<User, "serviceMarket" | "locale" | "timeZone">;
   };
   TurnStarted: { readonly startedAt: DateTime.Utc; readonly timeZone: string };

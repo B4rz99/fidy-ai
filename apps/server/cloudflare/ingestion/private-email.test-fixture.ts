@@ -33,10 +33,7 @@ export class PrivateEmailFixture extends WorkerEntrypoint<NativeEmailEnvironment
           },
         };
 
-        const intake = new URL(request.url).pathname === "/closed" ? "disabled" : env.EMAIL_INTAKE;
-        yield* Effect.tryPromise(() =>
-          deliveryWorker.email(message, { ...env, EMAIL_INTAKE: intake })
-        );
+        yield* Effect.tryPromise(() => deliveryWorker.email(message, env));
 
         return new Response(null, {
           status: refusals.length > 0 ? rejectedStatus : acceptedStatus,

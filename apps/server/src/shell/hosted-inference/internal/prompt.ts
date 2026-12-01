@@ -21,7 +21,6 @@ import {
   type HostedConversationChannel,
   type HostedEmailCategorizationContext,
   type HostedEmailExtractionContext,
-  type HostedEmailIntake,
   type HostedStructuredContext,
   type HostedTextContext,
 } from "~/shell/hosted-inference/contract";
@@ -93,8 +92,6 @@ const confirmationWorkflow =
   `el host emitirá el desafío antes de ejecutar si corresponde. No sustituyas esa llamada ` +
   `por una propuesta en texto ni copies comandos CONFIRMAR de turnos anteriores. `;
 
-const closedEmailIntake = `El correo de Fidy para reenviar comprobantes no está disponible: no ofrezcas ni menciones una dirección de correo de Fidy. `;
-
 const onboardingOffers =
   `Después de la primera Transaction del Usuario, Fidy le pregunta una sola vez si quiere que se registren automáticamente los gastos que llegan a su correo. ` +
   `Si acepta, llama a ingestion.enableEmailForwarding: Fidy le envía su dirección de correo de Fidy en un mensaje aparte y le pide reenviar el correo de una compra reciente de su banco. ` +
@@ -102,19 +99,17 @@ const onboardingOffers =
   `Al día siguiente Fidy ofrece en un mensaje propio el resumen semanal, o el recordatorio diario si no configuró el reenvío automático; cada uno se activa solo con su propia respuesta, y un sí a una oferta nunca activa otra. ` +
   `Haz una sola oferta a la vez. `;
 
-const channelGuidance = (channel: HostedConversationChannel, intake: HostedEmailIntake): string => {
+const channelGuidance = (channel: HostedConversationChannel): string => {
   if (channel === "web") {
     return (
       `El chat web solo admite texto. No tiene controles para adjuntar archivos, imágenes ni audios. No digas que se puede adjuntar, pegar o arrastrar un PDF aquí. ` +
-      (intake === "enabled"
-        ? `Para enviar documentos, indica el chat de Fidy en WhatsApp o el correo personal de Fidy; consulta su dirección cuando haga falta, nunca la inventes. `
-        : `Para enviar documentos, indica el chat de Fidy en WhatsApp. ${closedEmailIntake}`)
+      `Para enviar documentos, indica el chat de Fidy en WhatsApp o el correo personal de Fidy; consulta su dirección cuando haga falta, nunca la inventes. `
     );
   }
 
   return (
     `En WhatsApp puedes recibir documentos PDF adjuntos en este chat. Que se pueda adjuntar un archivo no prueba que ya se haya recibido, leído o registrado: confirma esos resultados solo con evidencia de las herramientas. ` +
-    (intake === "enabled" ? onboardingOffers : closedEmailIntake)
+    onboardingOffers
   );
 };
 
@@ -123,10 +118,9 @@ export const systemPromptInternal = ({
   locale,
   timeZone,
   channel,
-  emailIntake,
 }: Pick<User, "serviceMarket" | "locale" | "timeZone"> &
-  Readonly<{ channel: HostedConversationChannel; emailIntake: HostedEmailIntake }>): string =>
-  `Eres Fidy, un asistente de finanzas personales. ${conversationStyle}${channelGuidance(channel, emailIntake)}${personalFinanceScope}` +
+  Readonly<{ channel: HostedConversationChannel }>): string =>
+  `Eres Fidy, un asistente de finanzas personales. ${conversationStyle}${channelGuidance(channel)}${personalFinanceScope}` +
   `El contexto explícito del Usuario es ServiceMarket ${serviceMarket}, locale ${locale} ` +
   `y zona IANA ${timeZone}. ServiceMarket indica la jurisdicción donde Fidy habilita su servicio; ` +
   `no es el nombre del Usuario ni del servicio. No se suministra un nombre del Usuario aquí. ` +
@@ -350,7 +344,6 @@ const projectSection = (section: HostedContextSection): ReadonlyArray<Prompt.Mes
         content: systemPromptInternal({
           ...section.user,
           channel: section.channel,
-          emailIntake: section.emailIntake,
         }),
       },
     ];

@@ -27,7 +27,6 @@ import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { lookupExternalEventRoute } from "../../directory/operations";
 import {
-  EmailIntake,
   type ForwardedEmailMessage,
   ForwardedEmailWork,
   type LocalIngestionEnvironment,
@@ -116,9 +115,8 @@ const invalidEnvelope = (message: ForwardedEmailMessage): boolean =>
 export const receivePrivateEmail = Effect.fn(
   function* (message: ForwardedEmailMessage, env: NativeEmailEnvironment) {
     const reject = (): void => message.setReject("Mailbox unavailable");
-    const intake = yield* Schema.decodeUnknownEffect(EmailIntake)(env.EMAIL_INTAKE);
 
-    if (intake === "disabled" || invalidEnvelope(message)) {
+    if (invalidEnvelope(message)) {
       return reject();
     }
 

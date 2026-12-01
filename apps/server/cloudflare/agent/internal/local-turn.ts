@@ -1,7 +1,5 @@
 import { Option, Schema } from "effect";
 import { localHostedCatalog } from "../../canonical-operations/operations";
-import type { EmailIntake } from "../../ingestion/contract";
-import { availableUnderEmailIntake } from "../../ingestion/operations";
 import { UserId } from "../../../src/core/identity/contract";
 import {
   HostedAgentSessionId,
@@ -28,8 +26,5 @@ export const channelAuthority = (
 
 export type HostedCatalog = ReturnType<typeof localHostedCatalog>;
 
-export const hostedCatalog = ({
-  turn,
-  intake,
-}: Readonly<{ turn: LocalTurn; intake: EmailIntake }>): HostedCatalog =>
-  localHostedCatalog(channelAuthority(turn)).filter(availableUnderEmailIntake(intake));
+export const hostedCatalog = (turn: LocalTurn): HostedCatalog =>
+  localHostedCatalog(channelAuthority(turn));

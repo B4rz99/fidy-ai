@@ -1,8 +1,7 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
-import { readEmailIntake, reserveBatchForwarding } from "../../ingestion/operations";
+import { reserveBatchForwarding } from "../../ingestion/operations";
 import { withEmailCaptureOffer } from "../../identity/operations";
 import { sendWhatsAppNotice } from "./whatsapp-notice";
-import type { EmailIntake, EmailIntakeEnvironment } from "../../ingestion/contract";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
@@ -51,17 +50,13 @@ import { applyTool } from "./local-tool";
 const FailureReason = Data.taggedEnum<HostedInferenceFailureReason>();
 
 type Environment = OpenAiEnvironment &
-  EmailIntakeEnvironment &
   WhatsAppNoticeEnvironment & {
     DIRECTORY: Pick<DurableObjectNamespace, "getByName">;
     PRICING: Pick<DurableObjectNamespace, "getByName">;
     BROWSER_ORIGIN: string;
   };
 
-const contextFor = Effect.fn(function* (
-  turn: LocalTurn,
-  { state, emailIntake }: Readonly<{ state: "queued" | "running"; emailIntake: EmailIntake }>
-) {
+const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running") {
   const sql = yield* SqliteClient;
   const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis, state);
 
@@ -88,7 +83,6 @@ const contextFor = Effect.fn(function* (
     activeTurnId: turn.id,
     user,
     channel: Option.isNone(turn.browser_id) ? "whatsapp" : "web",
-    emailIntake,
     startedAt: DateTime.makeUnsafe(turn.start_ms),
     memories,
     compactedConversation: Option.map(Option.fromNullishOr(summary.text), (text) => ({
@@ -106,7 +100,7 @@ const contextFor = Effect.fn(function* (
 });
 
 export const validateAdmission = Effect.fn(function* (
-  environment: OpenAiEnvironment & EmailIntakeEnvironment,
+  environment: OpenAiEnvironment,
   turn: LocalTurn | Response
 ) {
   if (isResponse(turn)) return turn;
@@ -117,13 +111,11 @@ export const validateAdmission = Effect.fn(function* (
       admit: () => Effect.succeed(false),
     });
 
-    const intake = yield* readEmailIntake(environment);
-
     yield* inference.validateText({
-      context: yield* contextFor(turn, { state: "queued", emailIntake: intake }),
+      context: yield* contextFor(turn, "queued"),
       toolChoice: "auto",
       maximumToolCalls: HostedToolCallMaximum.make(maximumToolCallsPerTurn),
-      availableOperations: hostedCatalog({ turn, intake }).map((operation) => operation.id),
+      availableOperations: hostedCatalog(turn).map((operation) => operation.id),
     });
   }
 
@@ -209,13 +201,11 @@ type ToolRound = {
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
-const offersEmailCapture = (turn: LocalTurn, catalog: HostedCatalog): boolean =>
-  Option.isNone(turn.browser_id) &&
-  catalog.some((operation) => operation.id === "ingestion.enableEmailForwarding");
+const offersEmailCapture = (turn: LocalTurn): boolean => Option.isNone(turn.browser_id);
 
 const finishActions = Effect.fn(function* (
   actions: ReadonlyArray<ToolResult>,
-  { turn, iteration, storage, catalog }: ToolRound
+  { turn, iteration, storage }: ToolRound
 ) {
   if (actions.some((action) => action.mutationSucceeded)) {
     yield* Effect.gen(function* () {
@@ -230,7 +220,7 @@ const finishActions = Effect.fn(function* (
       yield* present(
         turn,
         {
-          text: offersEmailCapture(turn, catalog)
+          text: offersEmailCapture(turn)
             ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: text })
             : text,
           iteration,
@@ -552,10 +542,7 @@ const runRounds = Effect.fn(function* (
     catalog,
   }: { storage: DurableObjectStorage; env: Environment; catalog: HostedCatalog }
 ) {
-  const context = yield* contextFor(turn, {
-    state: "running",
-    emailIntake: yield* readEmailIntake(env),
-  }).pipe(withStoreCapacity("required"));
+  const context = yield* contextFor(turn, "running").pipe(withStoreCapacity("required"));
 
   const prepared = yield* inference.prepareText({
     context,
@@ -588,7 +575,7 @@ export const executeTurn = Effect.fn(function* (
   turn: LocalTurn,
   storage: DurableObjectStorage
 ) {
-  const catalog = hostedCatalog({ turn, intake: yield* readEmailIntake(env) });
+  const catalog = hostedCatalog(turn);
 
   if (
     Option.isNone(turn.browser_id) &&

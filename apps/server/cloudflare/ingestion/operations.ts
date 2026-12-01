@@ -1,5 +1,3 @@
-import { type Effect, Schema } from "effect";
-import { EmailIntake, type EmailIntakeEnvironment } from "./contract";
 import {
   localReviewPage,
   localSubmission,
@@ -39,16 +37,6 @@ export const dispatchLocalForwarding: typeof dispatchLocalForwardingOwned = (...
 
 export const isLocalForwardingOperation = (id: string): boolean =>
   isLocalForwardingOperationOwned(id);
-
-export const readEmailIntake = (
-  environment: EmailIntakeEnvironment
-): Effect.Effect<EmailIntake, Schema.SchemaError> =>
-  Schema.decodeUnknownEffect(EmailIntake)(environment.EMAIL_INTAKE);
-
-export const availableUnderEmailIntake =
-  (intake: EmailIntake) =>
-  (operation: Readonly<{ id: string }>): boolean =>
-    intake === "enabled" || !isLocalForwardingOperationOwned(operation.id);
 
 export const dispatchLocalReview: typeof localReview = (unit) => localReview(unit);
 

@@ -23,7 +23,8 @@ provider account details and do not belong in the repository.
 3. Deploy the Alchemy Production stack. It creates `app.fidyapp.com` for the assets-only web Worker,
    `api.fidyapp.com` for public ingress, and `fidyapp.com` for the assets-only Astro site. The private
    Core Worker receives no DNS name. Do not create these records or Worker attachments by hand.
-4. Provision Email Worker MX routes through Cloudflare when inbound email is enabled. Do not create a
+4. Never route `fidyapp.com` mail through Cloudflare. The application stack enables Email Routing on
+   the separate `fidymail.com` zone and points its catch-all at the Email Worker. Do not create a
    legacy inbound-provider webhook or MX route.
 5. Review proxy mode and certificate validation for every HTTP record. Mail records follow the owning
    mail service's requirements.

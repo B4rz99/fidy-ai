@@ -76,8 +76,8 @@ const providerFailure = Effect.fn(function* (mode: string, rounds: number, answe
   expect(yield* native(facts)).toEqual([{ answer, calls: 1, deliveries: 1 }]);
 });
 
-const closedIntakeTurn = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeHostedPlatform)(undefined, [], { EMAIL_INTAKE: "disabled" });
+const forwardingTurn = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeHostedPlatform)();
   const owner = yield* seed(runtime, alice);
   const now = yield* Clock.currentTimeMillis;
 
@@ -133,10 +133,10 @@ const closedIntakeTurn = Effect.fn(function* () {
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
-    "never offers or discloses a Forwarding address on WhatsApp while intake is disabled",
+    "offers the Forwarding address operations on WhatsApp and discloses the address it reads",
     () =>
       Effect.gen(function* () {
-        const { owner, provider } = yield* closedIntakeTurn();
+        const { owner, provider } = yield* forwardingTurn();
 
         const settled = (): Promise<ReadonlyArray<unknown>> =>
           owner.local.exec(
@@ -146,7 +146,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* native(() =>
           expect
             .poll(settled, { timeout: 10000 })
-            .toEqual([{ state: "proposed", answer: "Listo.", calls: 0, deliveries: 1 }])
+            .toEqual([{ state: "proposed", answer: "Listo.", calls: 1, deliveries: 1 }])
         );
 
         const tools = (): Promise<ReadonlyArray<string>> =>
@@ -158,12 +158,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const offered = yield* native(tools);
 
         expect(offered).toContain("transactions__createTransaction");
-        expect(offered.filter((name) => name.includes("EmailForwarding"))).toEqual([]);
+        expect(offered).toContain("ingestion__getEmailForwarding");
+        expect(offered).toContain("ingestion__enableEmailForwarding");
         expect(
           yield* owner.exec(
-            "SELECT entry_json FROM hosted_transcript WHERE entry_json LIKE '%@in.fidyapp.com%'"
+            "SELECT count(*) AS disclosed FROM hosted_transcript WHERE entry_json LIKE '%@fidymail.com%'"
           )
-        ).toEqual([]);
+        ).toEqual([{ disclosed: 1 }]);
       })
   );
 

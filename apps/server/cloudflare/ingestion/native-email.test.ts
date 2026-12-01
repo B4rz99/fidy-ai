@@ -76,22 +76,22 @@ const emailRecipient = Effect.fn(function* (runtime: Miniflare, subject: typeof 
   const recipient = address.data.address.address;
   const mime = manualForward({ to: recipient, ...unknownFormat });
 
-  const deliver =
-    (intake: "production" | "closed") =>
-    (material = mime, to = recipient): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
-      native(() =>
-        worker.fetch("https://fixture.invalid/" + intake, {
-          method: "POST",
-          headers: { "fidy-fixture-to": to },
-          body: material,
-        })
-      );
+  const send = (
+    material = mime,
+    to = recipient
+  ): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
+    native(() =>
+      worker.fetch("https://fixture.invalid/", {
+        method: "POST",
+        headers: { "fidy-fixture-to": to },
+        body: material,
+      })
+    );
 
   return {
     runtime,
     owner,
-    send: deliver("production"),
-    closed: deliver("closed"),
+    send,
     mime,
     recipient,
   };
@@ -330,10 +330,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "refuses unsupported and unproven senders, its local part at fidyapp.com, and everything while intake is disabled, without retaining any material",
+    "refuses unsupported and unproven senders, and its local part at fidyapp.com, without retaining any material",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send, closed, recipient } = yield* emailJourney();
+        const { runtime, owner, send, recipient } = yield* emailJourney();
 
         const direct =
           "From: DAVIbank <DAVIbankInforma@davibank.com>\r\nTo: " +
@@ -352,9 +352,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const apex = recipient.replace("@fidymail.com", "@fidyapp.com");
         expect(apex).toMatch(/@fidyapp\.com$/u);
         expect((yield* send(manualForward({ ...davibankPurchase, to: apex }), apex)).status).toBe(
-          422
-        );
-        expect((yield* closed(manualForward({ to: recipient, ...davibankPurchase }))).status).toBe(
           422
         );
 

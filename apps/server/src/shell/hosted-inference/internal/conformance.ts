@@ -41,7 +41,6 @@ const context = (text: string): HostedInitialTextContext =>
     sections: [
       HostedContextSection.AssistantPolicy({
         channel: "web",
-        emailIntake: "enabled",
         user: {
           serviceMarket: "CO",
           locale: "es-CO",

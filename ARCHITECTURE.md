@@ -39,7 +39,7 @@ flowchart LR
   User --> R2[Private files and approved samples]
 ```
 
-User alarms resume retained intent, recover missed queue handoffs and reconcile provider outcomes. R2 holds bytes separately from SQLite. While the `EMAIL_INTAKE` deployment setting is enabled, the private forwarded Email Worker admits only email from supported senders; otherwise it refuses all mail and the hosted agent never offers a Forwarding address. [Email capture decision](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md) The addressed User processes and expires eligible private Email. Local development uses the application Worker entrypoints and native SQLite bindings. [Storage ownership decision](docs/adr/0041-per-user-durable-object-storage-direction.md)
+User alarms resume retained intent, recover missed queue handoffs and reconcile provider outcomes. R2 holds bytes separately from SQLite. Cloudflare Email Routing delivers every `fidymail.com` address to the private forwarded Email Worker, which admits only email from supported senders. [Email capture decision](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md) The addressed User processes and expires eligible private Email. Local development uses the application Worker entrypoints and native SQLite bindings. [Storage ownership decision](docs/adr/0041-per-user-durable-object-storage-direction.md)
 
 ## Cross-application contract
 

@@ -8,7 +8,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { hostedSessionIdleMilliseconds } from "../../../src/core/agent/operations";
 import { UserId } from "../../../src/core/identity/contract";
-import type { EmailIntakeEnvironment, NativeStatementDocument } from "../../ingestion/contract";
+import type { NativeStatementDocument } from "../../ingestion/contract";
 import { retainLocalStatementDocumentOrigin } from "../../ingestion/operations";
 import { WhatsAppTurnAdmission } from "../../whatsapp/contract";
 import { newId } from "../../secret-material/operations";
@@ -114,7 +114,7 @@ export const hostedText = Effect.fn(
       env,
     }: {
       storage: DurableObjectStorage;
-      env: NativeReminderEnvironment & OpenAiEnvironment & EmailIntakeEnvironment;
+      env: NativeReminderEnvironment & OpenAiEnvironment;
     }
   ) {
     const event = yield* Schema.decodeUnknownEffect(WhatsAppTurnAdmission)(

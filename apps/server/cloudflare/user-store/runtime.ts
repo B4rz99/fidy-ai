@@ -286,7 +286,6 @@ type UserStoreEnvironment = {
     WEEKLY_DELIVERY_WORKFLOW: Workflow;
     OPENAI_API_KEY: string;
     HOSTED_AI_MODEL: string;
-    EMAIL_INTAKE: string;
     BROWSER_PAIRING_EMAIL_QUEUE: Queue<typeof NativeLoginEmailWork.Type>;
     DIRECTORY: DurableObjectNamespace;
     USER_STORE: DurableObjectNamespace;

@@ -5,7 +5,6 @@ import type { TranscriptEntry } from "../../../src/core/agent/contract";
 import type {
   HostedContextSection,
   HostedConversationChannel,
-  HostedEmailIntake,
 } from "../../../src/shell/hosted-inference/contract";
 
 import type { ProactiveReplyContext } from "../contract";
@@ -13,7 +12,6 @@ import type { ProactiveReplyContext } from "../contract";
 export type HostedContextSectionInput = Readonly<{
   readonly user: Pick<User, "serviceMarket" | "locale" | "timeZone">;
   readonly channel: HostedConversationChannel;
-  readonly emailIntake: HostedEmailIntake;
   readonly startedAt: DateTime.Utc;
   readonly memories: ReadonlyArray<Readonly<{ text: string }>>;
   readonly compactedConversation: Option.Option<Readonly<{ text: string }>>;
@@ -29,7 +27,6 @@ export const hostedContextSections = (
   Section.AssistantPolicy({
     user: input.user,
     channel: input.channel,
-    emailIntake: input.emailIntake,
   }),
   Section.TurnStarted({ startedAt: input.startedAt, timeZone: input.user.timeZone }),
   Section.ContinuityBoundary({ boundary: "open" }),

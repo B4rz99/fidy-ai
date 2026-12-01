@@ -319,7 +319,6 @@ export const adversarialCorpus = cases.map((entry) => ({
       sections: [
         HostedContextSection.AssistantPolicy({
           channel: "web",
-          emailIntake: "enabled",
           user: {
             serviceMarket: "CO",
             locale: "es-CO",

@@ -7,10 +7,9 @@ Import `PostalMime` from `postal-mime`; the package owns its build paths and typ
 
 ## Bound hostile input before parsing
 
-The native Email Worker refuses every delivery while `EMAIL_INTAKE` is disabled. Otherwise the
-receipt path resolves only an approved envelope recipient, collects at most 1 MiB of raw bytes and,
-before any retention, requires Automatic forwarding, a Gmail forwarding verification or a Manual
-forward. Automatic forwarding and Gmail verification need the sender's own DKIM signature, verified
+The native Email Worker's receipt path resolves only an approved envelope recipient, collects at
+most 1 MiB of raw bytes and, before any retention, requires Automatic forwarding, a Gmail
+forwarding verification or a Manual forward. Automatic forwarding and Gmail verification need the sender's own DKIM signature, verified
 in Fidy from the raw bytes and a DNS-over-HTTPS key lookup; upstream `Authentication-Results` and
 similar headers are never trusted. A Manual forward's quoted original sender does not establish
 institution authenticity. MIME From/To headers, display names and the parsed OTP-Token header do not establish User

@@ -1,7 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { emailProviderResponse } from "../ingestion/email-provider.test-fixture";
+import { emailProviderResponse } from "./email-provider.test-fixture";
 
 type Environment = { PROVIDER_STATE: DurableObjectNamespace };
 

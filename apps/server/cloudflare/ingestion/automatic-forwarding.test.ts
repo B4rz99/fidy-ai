@@ -6,7 +6,8 @@ import { expect } from "vitest";
 import { alice, seed } from "../financial-user-store.test-fixture";
 import { native, nativeBillingPlatform } from "../user-store.test-fixture";
 import { type DkimKey, generateDkimKey, signDkim } from "./dkim-signing.test-fixture";
-import { emailProviderControl } from "./email-provider.test-fixture";
+
+const emailProviderControl = "https://email-provider.invalid";
 
 const ProviderRequests = Schema.Array(
   Schema.Struct({ kind: Schema.String, detail: Schema.String })
@@ -33,6 +34,43 @@ const bankEmail = (to: string, html: string = davibankHtml): string =>
   ]
     .join("\n")
     .replaceAll(/\r?\n/gu, "\r\n");
+
+const relatedBankEmail = (to: string): string =>
+  [
+    "From: DAVIbank <DAVIbankInforma@davibank.com>",
+    "To: " + to,
+    "Subject: Compra",
+    "Date: Thu, 15 Jan 2026 10:15:30 -0500",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="mixed"',
+    "",
+    "--mixed",
+    'Content-Type: multipart/related; boundary="related"',
+    "",
+    "--related",
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: quoted-printable",
+    "",
+    '<img src=3D"cid:logo"><p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro l=',
+    "a siguiente transacci=C3=B3n o compra recurrente:</p>",
+    "<table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>",
+    "--related",
+    "Content-Type: image/png",
+    "Content-Transfer-Encoding: base64",
+    "Content-ID: <logo>",
+    "Content-Disposition: inline",
+    "",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "--related--",
+    "--mixed",
+    "Content-Type: application/pdf",
+    "Content-Transfer-Encoding: base64",
+    'Content-Disposition: attachment; filename="extracto.pdf"',
+    "",
+    "JVBERi0xLjcKJSVFT0YK",
+    "--mixed--",
+    "",
+  ].join("\r\n");
 
 const gmailConfirmation =
   "https://mail-settings.google.com/mail/vf-%5BANGjdJ_fixture%5D-confirmacion-de-prueba";
@@ -307,6 +345,34 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (yield* providerRequests(runtime)).filter((request) => request.kind !== "dns")
         ).toEqual([]);
         expect(yield* owner.exec("SELECT digest FROM gmail_forwarding_confirmations")).toEqual([]);
+      })
+  );
+  test.effect(
+    "records a signed multipart bank email from its HTML part, ignoring inline images and attachments",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        const key = yield* generateDkimKey();
+        yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
+
+        const signed = yield* signDkim(relatedBankEmail(recipient), {
+          key,
+          domain: "davibank.com",
+          selector: "bank2026",
+          headers: ["from", "to", "subject", "date", "content-type"],
+        });
+
+        expect(yield* send(signed)).toBe(204);
+
+        const captured = yield* owner.exec("SELECT amount FROM transactions").pipe(
+          Effect.filterOrFail(
+            (rows) => rows.length === 1,
+            () => "pending" as const
+          ),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        expect(captured).toEqual([{ amount: "12500" }]);
       })
   );
 });

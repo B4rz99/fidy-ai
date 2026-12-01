@@ -1,6 +1,6 @@
 import { CategoryId } from "~/core/categories/contract";
 import { freeAllowanceLimits } from "~/core/quotas/contract";
-import { Option, Schema, Struct } from "effect";
+import { type Array as Arr, Option, Schema, Struct } from "effect";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
@@ -159,6 +159,20 @@ export type SupportedSender = (typeof supportedSenders)[number];
 export const googleForwardingSender = "forwarding-noreply@google.com";
 
 export type AuthenticatableSender = SupportedSender | typeof googleForwardingSender;
+
+export type DkimVerification = Readonly<{
+  domain: string;
+  selector: string;
+  signedData: Uint8Array;
+  signature: Uint8Array;
+  canonicalBody: Uint8Array;
+  bodyHash: Uint8Array;
+}>;
+
+export type EmailAuthenticationClaim = Readonly<{
+  sender: AuthenticatableSender;
+  verifications: Arr.NonEmptyReadonlyArray<DkimVerification>;
+}>;
 
 export const maximumEmailRecipients = 20;
 

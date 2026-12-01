@@ -61,7 +61,9 @@ after Processing Consent withdrawal or commercial expiry.
 Provider adapters implement bounded contracts for inference, messaging, authentication, payments
 and institution access. Hosted inference uses OpenAI behind a provider-neutral interface. Forwarded
 email admission follows `EMAIL_INTAKE` and the ingestion-owned supported-sender list; a Manual
-forward is admitted by its quoted original sender without signature proof (ADR 0064).
+forward is admitted by its quoted original sender without signature proof; Automatic forwarding and
+Gmail forwarding verification require the sender's DKIM signature, verified by Fidy through the
+DKIM public-key lookup provider (ADR 0064).
 Retained-work processing and erasure remain separate capabilities.
 
 ## 5. State and atomicity

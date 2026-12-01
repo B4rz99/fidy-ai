@@ -1,12 +1,8 @@
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { constFalse } from "effect/Function";
-import type { OutboundHttpFailure } from "~/shell/outbound-http/contract";
-import type { DkimKeyLookupService } from "~/shell/outbound-http/operations";
-import {
-  type DkimVerification,
-  type EmailAuthenticationClaim,
-  parseDkimPublicKey,
-} from "~/core/ingestion/operations";
+import type { DkimKeyLookupService, OutboundHttpFailure } from "~/shell/outbound-http/contract";
+import type { DkimVerification, EmailAuthenticationClaim } from "~/core/ingestion/contract";
+import { parseDkimPublicKey } from "~/core/ingestion/operations";
 
 const algorithm = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" } as const;
 

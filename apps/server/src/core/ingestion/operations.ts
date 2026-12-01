@@ -22,6 +22,7 @@ import {
   type CaptureInterpretationInput,
   type CaptureOccurrence,
   type CaptureProposal,
+  type EmailAuthenticationClaim,
   type InterpretedStatementRow,
   type NeedsReviewReason,
   type NeedsReviewStatementRow,
@@ -44,7 +45,6 @@ import {
   findSupportedSender,
 } from "~/core/ingestion/internal/email-admission";
 import {
-  type DkimVerification,
   parseDkimPublicKey as parsePublicKey,
   readSignedMessage,
 } from "~/core/ingestion/internal/dkim";
@@ -224,13 +224,6 @@ export type EmailAdmission = Data.TaggedEnum<{
 }>;
 
 export const EmailAdmission = Data.taggedEnum<EmailAdmission>();
-
-export type { DkimVerification };
-
-export type EmailAuthenticationClaim = Readonly<{
-  sender: AuthenticatableSender;
-  verifications: Arr.NonEmptyReadonlyArray<DkimVerification>;
-}>;
 
 const authenticatableSender = (address: string): Option.Option<AuthenticatableSender> =>
   address.toLowerCase() === googleForwardingSender

@@ -4,8 +4,6 @@ import { bancolombiaSandboxHttp } from "~/shell/outbound-http/internal/bancolomb
 import { cliReleaseHttp } from "~/shell/outbound-http/internal/cli-release-http";
 import { oidcHttp } from "~/shell/outbound-http/internal/oidc-http";
 import {
-  type DkimKeyLookupService,
-  type GmailForwardingHttpService,
   dnsTxtHttp,
   gmailForwardingHttp,
 } from "~/shell/outbound-http/internal/email-authentication-http";
@@ -25,6 +23,8 @@ import {
 import type {
   BancolombiaSandboxHttpService,
   CliReleaseHttpService,
+  DkimKeyLookupService,
+  GmailForwardingHttpService,
   OpenAiHttpService,
   OutboundHttpFailure,
   OutboundHttpRequest,
@@ -250,8 +250,6 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
   ): Layer.Layer<ProviderOidcHttp, never, HttpClient.HttpClient> =>
     Layer.effect(ProviderOidcHttp, ProviderOidcHttp.make(input));
 }
-
-export type { DkimKeyLookupService, GmailForwardingHttpService };
 
 export class DkimKeyLookup extends Context.Service<DkimKeyLookup, DkimKeyLookupService>()(
   "@fidy/server/shell/outbound-http/operations/DkimKeyLookup"

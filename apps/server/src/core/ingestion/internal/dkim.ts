@@ -1,14 +1,6 @@
 import { Array as Arr, Option, Result } from "effect";
 import { Base64 } from "effect/encoding";
-
-export type DkimVerification = Readonly<{
-  domain: string;
-  selector: string;
-  signedData: Uint8Array;
-  signature: Uint8Array;
-  canonicalBody: Uint8Array;
-  bodyHash: Uint8Array;
-}>;
+import type { DkimVerification } from "~/core/ingestion/contract";
 
 type PendingVerification = Omit<DkimVerification, "canonicalBody"> &
   Readonly<{ bodyMethod: Canonicalization }>;

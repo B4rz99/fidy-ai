@@ -199,9 +199,6 @@ const textAllowed = (mime: Awaited<ReturnType<typeof PostalMime.parse>>): boolea
   fits(Option.fromUndefinedOr(mime.text), maximumEmailTextCharacters) &&
   fits(Option.fromUndefinedOr(mime.html), maximumEmailHtmlCharacters);
 
-const admittedMime = (mime: Awaited<ReturnType<typeof PostalMime.parse>>): boolean =>
-  mime.attachments.length === 0 && textAllowed(mime);
-
 const authenticatedSender = Effect.fn(function* (bytes: Uint8Array) {
   const claim = claimEmailAuthentication({ raw: bytes, now: yield* Clock.currentTimeMillis });
 
@@ -217,7 +214,7 @@ const emailAdmission = Effect.fn(function* (bytes: Uint8Array) {
     Effect.tryPromise(() => PostalMime.parse(bytes, mimeOptions))
   );
 
-  if (Option.isNone(parsed) || !admittedMime(parsed.value)) return EmailAdmission.Refused();
+  if (Option.isNone(parsed) || !textAllowed(parsed.value)) return EmailAdmission.Refused();
 
   return decideEmailAdmission({
     text: Option.fromUndefinedOr(parsed.value.text),

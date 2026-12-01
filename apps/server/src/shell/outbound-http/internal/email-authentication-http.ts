@@ -1,6 +1,10 @@
 import { Effect, Option, Schema } from "effect";
 import { FetchHttpClient, type HttpClient, HttpClientRequest } from "effect/http";
-import { OutboundHttpFailure } from "~/shell/outbound-http/contract";
+import {
+  type DkimKeyLookupService,
+  type GmailForwardingHttpService,
+  OutboundHttpFailure,
+} from "~/shell/outbound-http/contract";
 import { providerTransport } from "./transport";
 
 const dnsQueryUrl = "https://cloudflare-dns.com/dns-query";
@@ -70,10 +74,6 @@ const txtValue = (data: string): Option.Option<string> => {
     : Option.some(strings.map((part) => unescapeCharacters(String(part))).join(""));
 };
 
-export type DkimKeyLookupService = Readonly<{
-  txt: (name: string) => Effect.Effect<ReadonlyArray<string>, OutboundHttpFailure>;
-}>;
-
 export const dnsTxtHttp = (client: HttpClient.HttpClient): DkimKeyLookupService => {
   const http = providerTransport("cloudflare-dns")(client);
 
@@ -117,10 +117,6 @@ export const dnsTxtHttp = (client: HttpClient.HttpClient): DkimKeyLookupService 
     }),
   };
 };
-
-export type GmailForwardingHttpService = Readonly<{
-  confirm: (confirmation: URL) => Effect.Effect<boolean, OutboundHttpFailure>;
-}>;
 
 export const gmailForwardingHttp = (client: HttpClient.HttpClient): GmailForwardingHttpService => {
   const http = providerTransport("google")(client);

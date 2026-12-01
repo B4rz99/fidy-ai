@@ -1,6 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Predicate, Schema } from "effect";
-import { Hex } from "effect/encoding";
 import {
   ConsentInboundContent,
   DisclosureSnapshot,
@@ -22,7 +21,9 @@ import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/c
 import { localCallerUrl } from "../../directory/contract";
 import { chargeBootstrapWindows } from "../../directory/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { digestBytes, newId } from "../../secret-material/operations";
+import { newId } from "../../secret-material/operations";
+import { type WhatsAppConnectCode, findConnectCode } from "../../../src/shell/onboarding/contract";
+import { connectCodeDigest } from "./connect-code";
 import {
   CallerAnswer,
   type CallerInbound,
@@ -56,8 +57,6 @@ const dayMs = 86_400_000;
 const refusedStatus = 409;
 
 const recordedStatus = 204;
-
-const connectCommand = /^Conectar WhatsApp ([A-Z2-7]{26})$/u;
 
 const ReplyContent = ConsentInboundContent.pipe(Schema.toTaggedUnion("_tag"));
 
@@ -96,13 +95,13 @@ const CodeRow = Schema.Struct({
   occupied: Schema.Literals([0, 1]),
 });
 
-const codeDigest = Effect.fn(function* (code: string) {
-  return Sha256Digest.make(Hex.encode(yield* digestBytes(new TextEncoder().encode(code))));
-});
-
-const lookupCode = Effect.fn(function* (inbound: CallerInbound, code: string, now: number) {
+const lookupCode = Effect.fn(function* (
+  inbound: CallerInbound,
+  code: WhatsAppConnectCode,
+  now: number
+) {
   const sql = yield* SqliteClient;
-  const digest = yield* codeDigest(code);
+  const digest = yield* connectCodeDigest(code);
 
   const [raw] =
     yield* sql`SELECT c.user_id,c.expires_at_ms,(c.portfolio IS NOT NULL AND (c.portfolio<>${inbound.caller.portfolio} OR c.bsuid<>${inbound.caller.bsuid})) AS claimed,(EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.user_id=c.user_id) OR EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=c.user_id)) AS occupied FROM whatsapp_connect_codes c WHERE c.digest=${digest}`;
@@ -116,10 +115,10 @@ const lookupCode = Effect.fn(function* (inbound: CallerInbound, code: string, no
 });
 
 const textContent = Effect.fn(function* (inbound: CallerInbound, text: string, now: number) {
-  const code = connectCommand.exec(text.trim())?.[1];
+  const code = findConnectCode(text);
 
-  if (code !== undefined) {
-    return CallerContent.Connect({ lookup: yield* lookupCode(inbound, code, now) });
+  if (Option.isSome(code)) {
+    return CallerContent.Connect({ lookup: yield* lookupCode(inbound, code.value, now) });
   }
 
   const typed = Schema.decodeOption(Schema.NonEmptyString)(text);

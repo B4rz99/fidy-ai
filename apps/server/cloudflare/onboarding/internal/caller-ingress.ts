@@ -7,6 +7,7 @@ import {
   type WhatsAppInboundContent,
 } from "../../../src/shell/channels/whatsapp/contract";
 import { whatsAppDirectSender } from "../../../src/shell/channels/whatsapp/runtime";
+import { PhoneSuffix } from "../../../src/shell/onboarding/contract";
 import { directoryName } from "../../directory/contract";
 import type {
   WhatsAppAuthenticatedInbound,
@@ -50,8 +51,12 @@ const inboundContent = (content: WhatsAppInboundContent): typeof CallerInboundCo
     Match.orElse(() => CallerInboundContent.cases.Other.make({}))
   );
 
-const phoneSuffix = (inbound: WhatsAppAuthenticatedInbound): Option.Option<string> =>
-  Option.map(inbound.event.caller.phoneNumber, (phone) => phone.slice(-maskedDigits));
+const phoneSuffix = (
+  inbound: WhatsAppAuthenticatedInbound
+): Option.Option<typeof PhoneSuffix.Type> =>
+  Option.flatMap(inbound.event.caller.phoneNumber, (phone) =>
+    Schema.decodeOption(PhoneSuffix)(phone.slice(-maskedDigits))
+  );
 
 const warn = (outcome: string, reason: string | number): Effect.Effect<void> =>
   Effect.logWarning({ component: "onboarding", operation: "callerReply", outcome, reason });

@@ -7,7 +7,7 @@ import {
   forwardedEmailAdmissionSchema,
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
-import { onboardingSchema } from "../onboarding/contract";
+import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
 import { whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
@@ -1340,6 +1340,11 @@ export const userStoreHistory: StoreHistory = {
       version: 47,
       id: "email-model-review-reasons",
       statements: emailModelReviewReasonSchema(),
+    },
+    {
+      version: 48,
+      id: "whatsapp-connection",
+      statements: whatsappConnectionSchema(),
     },
   ],
 };

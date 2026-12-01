@@ -39,6 +39,7 @@ export const BrowserSessionInitialContext = Schema.Union([
     ...GrantedProcessingConsent.fields,
     profile: CurrentUserMetadata,
     providerCredential: Schema.Literals(["established", "missing"]),
+    whatsapp: Schema.Literals(["connected", "missing"]),
     transactions: Schema.OptionFromOptionalKey(InitialTransactionPage),
   }),
   MissingProcessingConsent,

@@ -10,6 +10,12 @@ import {
   settleConnection as settle,
 } from "./internal/connection-directory";
 import {
+  connectLocalWhatsApp as connectWhatsApp,
+  offerWhatsAppConnection as offerConnection,
+  ownsWhatsAppConnectionPath as ownsConnectionPath,
+  readWhatsAppStanding as whatsappStanding,
+} from "./internal/connection";
+import {
   isCurrentSignup as currentSignup,
   enrolWebUser as enrolWeb,
   enrolWhatsAppUser as enrolWhatsApp,
@@ -49,3 +55,13 @@ export const settleConnection: typeof settle = (request) => settle(request);
 export const drainCallerExpiry: typeof drainExpiry = (now) => drainExpiry(now);
 
 export const forgetCallers: typeof forget = (user) => forget(user);
+
+export const ownsWhatsAppConnectionPath: typeof ownsConnectionPath = (path) =>
+  ownsConnectionPath(path);
+
+export const connectLocalWhatsApp: typeof connectWhatsApp = (input) => connectWhatsApp(input);
+
+export const offerWhatsAppConnection: typeof offerConnection = (...args) =>
+  offerConnection(...args);
+
+export const readWhatsAppStanding: typeof whatsappStanding = (user) => whatsappStanding(user);

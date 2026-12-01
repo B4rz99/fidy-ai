@@ -34,7 +34,7 @@ const welcomeText = TranscriptText.make(
 );
 
 const connectedText = TranscriptText.make(
-  "¡Listo! Conecté este WhatsApp a tu cuenta de Fidy. Cuéntame tus gastos y yo los registro."
+  "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"
 );
 
 type Timing = Omit<NoticeSchedule, "naturalKey">;

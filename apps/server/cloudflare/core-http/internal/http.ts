@@ -40,6 +40,7 @@ import {
   ownsProviderAuthenticationPath,
   ownsProviderLinkPath,
 } from "../../provider-authentication/operations";
+import { ownsWhatsAppConnectionPath } from "../../onboarding/operations";
 
 import { oauthPaths } from "../../../src/shell/oauth-agents/contract";
 
@@ -507,6 +508,7 @@ const nativeAuthenticationOrCanonical = (
 const nativeSessionWrite = (path: string, nativePrivacy: boolean): boolean =>
   (nativePrivacy && path === "/web/privacy/transactions") ||
   ownsProviderLinkPath(path) ||
+  ownsWhatsAppConnectionPath(path) ||
   isLocalHostedPath(path) ||
   path === "/web/privacy/erasure" ||
   ["/recovery/backup-code/rotate", emailReplacementPath, emailReplacementCompletionPath].includes(

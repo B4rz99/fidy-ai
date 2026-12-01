@@ -26,8 +26,13 @@ import {
 } from "../insights/runtime";
 import type { NativeReminderEnvironment } from "../insights/contract";
 import { advanceOnboarding } from "../onboarding/runtime";
-import { repairOnboardingAlarm } from "../onboarding/operations";
-import { localSignupUrl } from "../onboarding/contract";
+import {
+  connectLocalWhatsApp,
+  offerWhatsAppConnection,
+  ownsWhatsAppConnectionPath,
+  repairOnboardingAlarm,
+} from "../onboarding/operations";
+import { localConnectionOfferUrl, localSignupUrl } from "../onboarding/contract";
 import {
   acceptLocalHostedText,
   admitLocalHostedDocument,
@@ -1253,6 +1258,30 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     if (ownsProviderLinkPath(path)) {
       return Option.some(
         this.runtime.runPromise(linkLocalProvider({ request, directory: this.env.DIRECTORY, owns }))
+      );
+    }
+
+    if (ownsWhatsAppConnectionPath(path)) {
+      return Option.some(
+        this.runtime.runPromise(
+          connectLocalWhatsApp({
+            request,
+            directory: this.env.DIRECTORY,
+            owns,
+            storage: this.ctx.storage,
+          })
+        )
+      );
+    }
+
+    if (request.url === localConnectionOfferUrl) {
+      return Option.some(
+        this.runtime.runPromise(
+          offerWhatsAppConnection(request, owns).pipe(
+            Effect.tapCause(Effect.logDebug),
+            Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
+          )
+        )
       );
     }
 

@@ -19,6 +19,7 @@ import { admitLocalRequest, noAuthority, rateLimited } from "../../canonical-adm
 import { readLocalTransactionPage } from "../../transactions/operations";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { readWhatsAppStanding } from "../../onboarding/operations";
 import { absentSessionResponse, sessionCookie, sessionDigest } from "../../web-session/operations";
 import { WebSessionId } from "../../../src/core/web-session/contract";
 
@@ -147,7 +148,8 @@ const observe = Effect.fn(function* (input: Observation) {
   if (!binding) return json(yield* Schema.encodeEffect(CurrentUserMetadata)(profile));
   const transactions = yield* contextPage(input, profile);
   const providerCredential = yield* providerCredentialOf(session.user_id);
-  const initial = { ...consent.value, profile, providerCredential, transactions };
+  const whatsapp = yield* readWhatsAppStanding(session.user_id);
+  const initial = { ...consent.value, profile, providerCredential, whatsapp, transactions };
 
   const response = yield* Schema.encodeEffect(BrowserSessionBinding)({
     binding: session.id,

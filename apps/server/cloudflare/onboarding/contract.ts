@@ -1,5 +1,6 @@
 import { Data, Schema, type Types } from "effect";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
+import { PhoneSuffix } from "../../src/shell/onboarding/contract";
 import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
 import {
   UserId,
@@ -47,8 +48,6 @@ export const WhatsAppCaller = Schema.Struct({
 });
 
 export type WhatsAppCaller = typeof WhatsAppCaller.Type;
-
-export const PhoneSuffix = Schema.String.check(Schema.isPattern(/^[0-9]{4}$/u));
 
 export const CallerInboundContent = Schema.TaggedUnion({
   Text: { text: Schema.String },

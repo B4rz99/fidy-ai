@@ -170,7 +170,7 @@ it("sends the Forwarding address alone and Fidy's own welcome and connection cop
   expect(noticeMessage(Notice.cases.WhatsAppConnected.make({}))).toEqual(
     NoticeMessage.Text({
       text: TranscriptText.make(
-        "¡Listo! Conecté este WhatsApp a tu cuenta de Fidy. Cuéntame tus gastos y yo los registro."
+        "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"
       ),
     })
   );

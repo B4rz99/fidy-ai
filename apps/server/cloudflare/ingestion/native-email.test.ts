@@ -844,7 +844,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([{ outcome: "accepted", sampled: 1, retained: 1 }]);
         expect(yield* owner.exec("SELECT structure FROM ingest_sample_candidates")).toEqual([
-          { structure: JSON.stringify({ table: 0, tr: 0, td: 0, p: 0, span: 0, div: 0 }) },
+          { structure: '{"table":0,"tr":0,"td":0,"p":0,"span":0,"div":0}' },
         ]);
       })
   );

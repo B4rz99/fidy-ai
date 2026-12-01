@@ -1,6 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
-import { EmailAdmission, decideEmailAdmission } from "~/core/ingestion/operations";
+import {
+  EmailAdmission,
+  claimEmailAuthentication,
+  decideEmailAdmission,
+} from "~/core/ingestion/operations";
 
 const textEmail = (text: string): Parameters<typeof decideEmailAdmission>[0] => ({
   text: Option.some(text),
@@ -50,4 +54,38 @@ it("recognizes a Manual forward whose first quoted sender is unsupported and ref
     EmailAdmission.Refused(),
     EmailAdmission.Refused(),
   ]);
+});
+
+const googleSigned = (from: string): Uint8Array =>
+  new TextEncoder().encode(
+    [
+      "DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; h=from:to:subject; bh=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=; b=AAAA",
+      "From: " + from,
+      "To: persona@in.fidyapp.com",
+      "Subject: Confirmación",
+      "",
+      "Cuerpo",
+      "",
+    ].join("\r\n")
+  );
+
+const claimedSender = (from: string): Option.Option<string> =>
+  Option.map(
+    claimEmailAuthentication({ raw: googleSigned(from), now: 0 }),
+    (claim) => claim.sender
+  );
+
+it("claims a signature only for the addr-spec of a From header with exactly one mailbox", () => {
+  expect(claimedSender("Equipo de Gmail <forwarding-noreply@google.com>")).toEqual(
+    Option.some("forwarding-noreply@google.com")
+  );
+  expect(
+    [
+      '"<forwarding-noreply@google.com> (via Google Docs)" <drive-shares-dm-noreply@google.com>',
+      "forwarding-noreply@google.com, persona@attacker.example",
+      "Gmail: forwarding-noreply@google.com;",
+      "Equipo <forwarding-noreply@google.com> <persona@attacker.example>",
+      "forwarding-noreply@google.com <persona@attacker.example>",
+    ].map(claimedSender)
+  ).toEqual([Option.none(), Option.none(), Option.none(), Option.none(), Option.none()]);
 });

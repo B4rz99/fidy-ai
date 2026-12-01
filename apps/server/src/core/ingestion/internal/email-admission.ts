@@ -21,8 +21,48 @@ const headerLines = 8;
 const captured = (pattern: Readonly<RegExp>, value: string): Option.Option<string> =>
   Option.fromNullishOr(pattern.exec(value)?.[1]);
 
-export const fieldAddress = (value: string): Option.Option<string> =>
+const fieldAddress = (value: string): Option.Option<string> =>
   Option.orElse(captured(bracketedAddress, value), () => captured(bareAddress, value));
+
+const mailboxToken = /"(?:[^"\\]|\\.)*"|\((?:[^()\\]|\\.)*\)|<[^<>]*>|[,;:]|[^\s"()<>,;:]+|\s+/gu;
+
+const addrSpec =
+  /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*@[a-z0-9-]+(?:\.[a-z0-9-]+)*$/iu;
+
+const meaningful = (token: string): boolean => token.trim().length > 0 && !token.startsWith("(");
+
+const separator = /^[,;:]$/u;
+
+const singleAddress = (words: ReadonlyArray<string>): Option.Option<string> =>
+  Option.filter(Arr.head(words), (word) => words.length === 1 && addrSpec.test(word));
+
+const angleAddress = (words: ReadonlyArray<string>): Option.Option<string> =>
+  Option.filter(
+    Option.map(
+      Option.filter(Arr.last(words), (word) => word.startsWith("<")),
+      (word) => word.slice(1, -1)
+    ),
+    (address) =>
+      addrSpec.test(address) &&
+      words.slice(0, -1).every((word) => word.startsWith('"') || !/[<@]/u.test(word))
+  );
+
+const mailboxIn = (words: ReadonlyArray<string>): Option.Option<string> => {
+  const angles = words.filter((word) => word.startsWith("<")).length;
+
+  if (words.some((word) => separator.test(word)) || angles > 1) return Option.none();
+
+  return angles === 0 ? singleAddress(words) : angleAddress(words);
+};
+
+export const findMailboxAddress = (value: string): Option.Option<string> =>
+  Option.flatMap(
+    Option.filter(
+      Option.fromNullishOr(value.match(mailboxToken)),
+      (tokens) => tokens.join("") === value
+    ),
+    (tokens) => mailboxIn(tokens.filter(meaningful))
+  );
 
 const contentLines = (text: string): ReadonlyArray<string> =>
   text

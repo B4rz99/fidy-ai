@@ -222,7 +222,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "refuses unsigned, forged and off-Google Gmail forwarding verifications without confirming or messaging",
+    "refuses unsigned, forged, off-Google and display-name-spoofed Gmail forwarding verifications without confirming or messaging",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, recipient, send } = yield* forwardingJourney();
@@ -237,10 +237,18 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
 
+        const quotedSender = yield* signByGoogle(
+          gmailVerification(recipient).replace(
+            "From: Equipo de Gmail <forwarding-noreply@google.com>",
+            'From: "<forwarding-noreply@google.com> (via Google Docs)" <drive-shares-dm-noreply@google.com>'
+          )
+        );
+
         const forgeries = [
           gmailVerification(recipient),
           genuine.replace("vf-%5BANGjdJ_fixture", "vf-%5BANGjdJ_attacker"),
           offGoogle,
+          quotedSender,
         ];
 
         const statuses = yield* Effect.forEach(forgeries, send);

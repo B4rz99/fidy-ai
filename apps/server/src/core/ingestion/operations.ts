@@ -39,8 +39,8 @@ import {
   googleForwardingSender,
 } from "./contract";
 import {
-  fieldAddress,
   findGmailConfirmation,
+  findMailboxAddress,
   findQuotedSender,
   findSupportedSender,
 } from "~/core/ingestion/internal/email-admission";
@@ -236,7 +236,7 @@ export const claimEmailAuthentication = ({
   now,
 }: Readonly<{ raw: Uint8Array; now: number }>): Option.Option<EmailAuthenticationClaim> =>
   Option.gen(function* () {
-    const message = yield* readSignedMessage({ raw, addressOf: fieldAddress });
+    const message = yield* readSignedMessage({ raw, addressOf: findMailboxAddress });
     const sender = yield* Option.flatMap(message.from, authenticatableSender);
     const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
 

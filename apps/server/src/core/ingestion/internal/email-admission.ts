@@ -1,5 +1,9 @@
 import { Array as Arr, Option } from "effect";
-import { type SupportedSender, supportedSenders } from "~/core/ingestion/contract";
+import {
+  type ConfirmationUrl,
+  type SupportedSender,
+  supportedSenders,
+} from "~/core/ingestion/contract";
 
 const forwardMarker =
   /^(?:-{2,}\s*(?:forwarded message|mensaje reenviado|original message|mensaje original)\s*-{2,}|begin forwarded message:|inicio del mensaje reenviado:|_{10,})$/iu;
@@ -55,9 +59,9 @@ export const findMailboxAddress = (value: string): Option.Option<string> =>
   Option.flatMap(
     Option.filter(
       Option.fromNullishOr(value.match(mailboxToken)),
-      (tokens) => tokens.join("") === value
+      (tokens: ReadonlyArray<string>) => tokens.join("") === value
     ),
-    (tokens) => mailboxIn(tokens.filter(meaningful))
+    (tokens: ReadonlyArray<string>) => mailboxIn(tokens.filter(meaningful))
   );
 
 const contentLines = (text: string): ReadonlyArray<string> =>
@@ -105,7 +109,7 @@ const gmailConfirmationHosts: ReadonlySet<string> = new Set([
   "mail.google.com",
 ]);
 
-export const isGmailConfirmation = (url: URL): boolean =>
+export const isGmailConfirmation = (url: ConfirmationUrl): boolean =>
   url.protocol === "https:" &&
   gmailConfirmationHosts.has(url.hostname) &&
   [url.username, url.password, url.port, url.hash].every((part) => part.length === 0) &&

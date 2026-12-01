@@ -1,9 +1,15 @@
 import { Array as Arr, Option, Result } from "effect";
 import { Base64 } from "effect/encoding";
-import type { DkimVerification } from "~/core/ingestion/contract";
+import type { ByteView, DkimVerification } from "~/core/ingestion/contract";
 
-type PendingVerification = Omit<DkimVerification, "canonicalBody"> &
-  Readonly<{ bodyMethod: Canonicalization }>;
+type PendingVerification = Readonly<{ complete: () => DkimVerification }>;
+
+type Sized = Readonly<{ length: number }>;
+
+export type TagList = Readonly<{
+  get: (name: string) => Option.Option<string>;
+  has: (name: string) => boolean;
+}>;
 
 type HeaderField = Readonly<{ name: string; raw: string; value: string }>;
 
@@ -26,7 +32,7 @@ const maximumSelectorCharacters = 128;
 
 const byteChunk = 8192;
 
-const binaryText = (bytes: Uint8Array): string =>
+const binaryText = (bytes: ByteView): string =>
   Arr.makeBy(Math.ceil(bytes.length / byteChunk), (index) =>
     String.fromCharCode(...bytes.subarray(index * byteChunk, (index + 1) * byteChunk))
   ).join("");
@@ -48,13 +54,13 @@ const parseField = (raw: string): Option.Option<HeaderField> => {
       });
 };
 
-const parseMessage = (raw: Uint8Array): Option.Option<Message> => {
+const parseMessage = (raw: ByteView): Option.Option<Message> => {
   const text = binaryText(raw).replaceAll(/\r?\n/gu, "\r\n");
   const split = text.indexOf("\r\n\r\n");
   const block = split < 0 ? text : text.slice(0, split);
   const fields = Option.all(block.split(/\r\n(?![ \t])/u).map(parseField));
 
-  return Option.map(fields, (parsed) => ({
+  return Option.map(fields, (parsed: ReadonlyArray<HeaderField>) => ({
     fields: parsed,
     body: split < 0 ? "" : text.slice(split + 4),
   }));
@@ -82,7 +88,7 @@ const canonicalBody = (body: string, method: Canonicalization): string => {
   return lines.length === 0 ? "" : lines + "\r\n";
 };
 
-export const parseTagList = (value: string): Option.Option<ReadonlyMap<string, string>> => {
+export const parseTagList = (value: string): Option.Option<TagList> => {
   const tags = value
     .split(";")
     .map((tag) => tag.trim())
@@ -95,10 +101,16 @@ export const parseTagList = (value: string): Option.Option<ReadonlyMap<string, s
         : Option.some([tag.slice(0, equals).trim(), tag.slice(equals + 1).trim()] as const);
     });
 
-  return Option.filter(
-    Option.map(Option.all(tags), (entries) => new Map(entries)),
-    (map) => map.size === tags.length
-  );
+  return Option.flatMap(Option.all(tags), (entries: ReadonlyArray<readonly [string, string]>) => {
+    const map = new Map(entries);
+
+    return map.size === tags.length
+      ? Option.some({
+          get: (name: string) => Option.fromUndefinedOr(map.get(name)),
+          has: (name: string) => map.has(name),
+        })
+      : Option.none();
+  });
 };
 
 const base64 = (value: string): Option.Option<Uint8Array> =>
@@ -153,12 +165,21 @@ const identityAligned = (identity: Option.Option<string>, domain: string): boole
     },
   });
 
-const tagAccepted = (tags: ReadonlyMap<string, string>, domain: string): boolean =>
-  tags.get("v") === "1" &&
-  tags.get("a") === "rsa-sha256" &&
-  tags.get("d")?.toLowerCase() === domain &&
+const tagIs = (tag: Option.Option<string>, expected: string): boolean =>
+  Option.exists(tag, (value) => value === expected);
+
+const absentOr = (tag: Option.Option<string>, expected: string): boolean =>
+  Option.isNone(tag) || tagIs(tag, expected);
+
+const tagAccepted = (tags: TagList, domain: string): boolean =>
+  tagIs(tags.get("v"), "1") &&
+  tagIs(tags.get("a"), "rsa-sha256") &&
+  tagIs(
+    Option.map(tags.get("d"), (value) => value.toLowerCase()),
+    domain
+  ) &&
   !tags.has("l") &&
-  [undefined, "dns/txt"].includes(tags.get("q"));
+  absentOr(tags.get("q"), "dns/txt");
 
 const signsFrom = (signed: Option.Option<string>): boolean =>
   Option.exists(signed, (names) =>
@@ -171,15 +192,11 @@ const unexpired = (expiry: Option.Option<string>, now: number): boolean =>
     onSome: (value) => /^[0-9]{1,12}$/u.test(value) && Number(value) * millisecondsPerSecond > now,
   });
 
-const acceptableSignature = (
-  tags: ReadonlyMap<string, string>,
-  domain: string,
-  now: number
-): boolean =>
+const acceptableSignature = (tags: TagList, domain: string, now: number): boolean =>
   tagAccepted(tags, domain) &&
-  signsFrom(Option.fromUndefinedOr(tags.get("h"))) &&
-  identityAligned(Option.fromUndefinedOr(tags.get("i")), domain) &&
-  unexpired(Option.fromUndefinedOr(tags.get("x")), now);
+  signsFrom(tags.get("h")) &&
+  identityAligned(tags.get("i"), domain) &&
+  unexpired(tags.get("x"), now);
 
 const verificationFor = (
   message: Message,
@@ -190,27 +207,25 @@ const verificationFor = (
     const tags = yield* parseTagList(unfold(field.value));
 
     if (!acceptableSignature(tags, domain, now)) return yield* Option.none();
-    const selector = yield* Option.fromUndefinedOr(tags.get("s"));
+    const selector = yield* tags.get("s");
 
     if (selector.length > maximumSelectorCharacters || !selectorPattern.test(selector)) {
       return yield* Option.none();
     }
 
-    const [headerMethod, bodyMethod] = yield* canonicalizations(
-      Option.fromUndefinedOr(tags.get("c"))
-    );
+    const [headerMethod, bodyMethod] = yield* canonicalizations(tags.get("c"));
 
     const bodyHash = yield* Option.filter(
-      Option.flatMap(Option.fromUndefinedOr(tags.get("bh")), base64),
-      (hash) => hash.length === sha256Bytes
+      Option.flatMap(tags.get("bh"), base64),
+      (hash: Sized) => hash.length === sha256Bytes
     );
 
     const signature = yield* Option.filter(
-      Option.flatMap(Option.fromUndefinedOr(tags.get("b")), base64),
-      (bytes) => bytes.length > 0
+      Option.flatMap(tags.get("b"), base64),
+      (bytes: Sized) => bytes.length > 0
     );
 
-    const names = yield* Option.map(Option.fromUndefinedOr(tags.get("h")), (value) =>
+    const names = yield* Option.map(tags.get("h"), (value) =>
       value.split(":").map((name) => name.trim().toLowerCase())
     );
 
@@ -218,15 +233,19 @@ const verificationFor = (
       (header) => canonicalHeader(header, headerMethod) + "\r\n"
     );
 
+    const signedData = binaryBytes(
+      signedHeaders.join("") + canonicalHeader(withoutSignatureValue(field), headerMethod)
+    );
+
     return {
-      domain,
-      selector: selector.toLowerCase(),
-      signedData: binaryBytes(
-        signedHeaders.join("") + canonicalHeader(withoutSignatureValue(field), headerMethod)
-      ),
-      signature,
-      bodyMethod,
-      bodyHash,
+      complete: () => ({
+        domain,
+        selector: selector.toLowerCase(),
+        signedData,
+        signature,
+        bodyHash,
+        canonicalBody: binaryBytes(canonicalBody(message.body, bodyMethod)),
+      }),
     };
   });
 
@@ -239,7 +258,7 @@ export const readSignedMessage = ({
   raw,
   addressOf,
 }: Readonly<{
-  raw: Uint8Array;
+  raw: ByteView;
   addressOf: (value: string) => Option.Option<string>;
 }>): Option.Option<SignedMessage> =>
   Option.map(parseMessage(raw), (message) => {
@@ -256,34 +275,28 @@ export const readSignedMessage = ({
           .slice(0, maximumSignatureFields)
           .flatMap((field) => Option.toArray(verificationFor(message, field, { domain, now })))
           .slice(0, maximumSignatures)
-          .map(({ bodyMethod, ...verification }) => ({
-            ...verification,
-            canonicalBody: binaryBytes(canonicalBody(message.body, bodyMethod)),
-          })),
+          .map((pending) => pending.complete()),
     };
   });
 
 export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
   Option.flatMap(parseTagList(record), (tags) => {
-    const flags = Option.fromUndefinedOr(tags.get("t"));
-    const hashes = Option.fromUndefinedOr(tags.get("h"));
-    const services = Option.fromUndefinedOr(tags.get("s"));
+    const flags = tags.get("t");
+    const hashes = tags.get("h");
+    const services = tags.get("s");
 
     const listed = (value: string, wanted: string): boolean =>
       value.split(":").some((item) => [wanted, "*"].includes(item.trim().toLowerCase()));
 
     const usable =
-      [undefined, "DKIM1"].includes(tags.get("v")) &&
-      (tags.get("v") === undefined || record.trimStart().startsWith("v=")) &&
-      [undefined, "rsa"].includes(tags.get("k")) &&
+      absentOr(tags.get("v"), "DKIM1") &&
+      (Option.isNone(tags.get("v")) || record.trimStart().startsWith("v=")) &&
+      absentOr(tags.get("k"), "rsa") &&
       Option.match(hashes, { onNone: () => true, onSome: (value) => listed(value, "sha256") }) &&
       Option.match(services, { onNone: () => true, onSome: (value) => listed(value, "email") }) &&
       !Option.exists(flags, (value) => value.split(":").some((flag) => flag.trim() === "y"));
 
     return usable
-      ? Option.filter(
-          Option.flatMap(Option.fromUndefinedOr(tags.get("p")), base64),
-          (key) => key.length > 0
-        )
+      ? Option.filter(Option.flatMap(tags.get("p"), base64), (key: Sized) => key.length > 0)
       : Option.none();
   });

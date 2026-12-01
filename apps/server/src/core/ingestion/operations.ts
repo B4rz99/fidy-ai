@@ -17,11 +17,13 @@ import type { CapturedInterpretationContext } from "~/core/interpretation-eviden
 import { Counterparty, TransactionExtraction } from "~/core/transactions/contract";
 import {
   type AuthenticatableSender,
+  type ByteView,
   type CaptureInterpretation,
   type CaptureInterpretationEvidence,
   type CaptureInterpretationInput,
   type CaptureOccurrence,
   type CaptureProposal,
+  type ConfirmationUrl,
   type EmailAuthenticationClaim,
   type InterpretedStatementRow,
   type NeedsReviewReason,
@@ -235,24 +237,27 @@ const authenticatableSender = (address: string): Option.Option<AuthenticatableSe
 export const claimEmailAuthentication = ({
   raw,
   now,
-}: Readonly<{ raw: Uint8Array; now: number }>): Option.Option<EmailAuthenticationClaim> =>
+}: Readonly<{ raw: ByteView; now: number }>): Option.Option<EmailAuthenticationClaim> =>
   Option.gen(function* () {
     const message = yield* readSignedMessage({ raw, addressOf: findMailboxAddress });
     const sender = yield* Option.flatMap(message.from, authenticatableSender);
     const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
+    const verifications = message.verifications(domain, now);
 
-    const verifications = yield* Arr.match(message.verifications(domain, now), {
-      onEmpty: () => Option.none(),
-      onNonEmpty: (items) => Option.some(items),
-    });
+    if (!Arr.isReadonlyArrayNonEmpty(verifications)) return yield* Option.none();
 
     return { sender, verifications };
   });
 
-export const isGmailConfirmation = (url: URL): boolean => gmailConfirmation(url);
+export const isGmailConfirmation = (url: ConfirmationUrl): boolean => gmailConfirmation(url);
 
 export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
   parsePublicKey(record);
+
+const gmailVerification = (confirmation: Option.Option<URL>): EmailAdmission =>
+  Option.isSome(confirmation)
+    ? EmailAdmission.GmailForwardingVerification({ confirmation: confirmation.value })
+    : EmailAdmission.Refused();
 
 export const decideEmailAdmission = (
   email: Readonly<{
@@ -273,10 +278,7 @@ export const decideEmailAdmission = (
       }),
     onSome: (sender) =>
       sender === googleForwardingSender
-        ? Option.match(findGmailConfirmation(email), {
-            onNone: () => EmailAdmission.Refused(),
-            onSome: (confirmation) => EmailAdmission.GmailForwardingVerification({ confirmation }),
-          })
+        ? gmailVerification(findGmailConfirmation(email))
         : EmailAdmission.AutomaticForward({ sender }),
   });
 

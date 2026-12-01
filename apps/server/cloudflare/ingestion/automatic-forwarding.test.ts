@@ -208,13 +208,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (request) => request.kind !== "dns"
         );
 
-        expect(requests).toEqual([
-          { kind: "gmail-confirmation", detail: gmailConfirmation },
-          {
-            kind: "whatsapp",
-            detail: expect.stringContaining("https://docs.fidyapp.com/correo/gmail"),
-          },
-        ]);
+        expect(requests.map(({ kind }) => kind)).toEqual(["gmail-confirmation", "whatsapp"]);
+        expect(requests[0]?.detail).toBe(gmailConfirmation);
+        expect(requests[1]?.detail).toContain("https://docs.fidyapp.com/correo/gmail");
 
         const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
         expect((yield* native(() => bucket.list())).objects).toEqual([]);

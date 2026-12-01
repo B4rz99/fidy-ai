@@ -1,7 +1,7 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Schedule } from "effect";
+import { Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { native } from "../user-store.test-fixture";
 import {
@@ -90,9 +90,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toBe(204);
 
         const [confirmation] = yield* messagesAfter(runtime, 1);
-        expect(yield* owner.exec("SELECT counterparty FROM transactions")).toEqual([
-          { counterparty: expect.stringContaining("bbva-premios.example") },
-        ]);
+
+        const counterparties = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ counterparty: Schema.String }))
+        )(yield* owner.exec("SELECT counterparty FROM transactions"));
+
+        expect(counterparties).toHaveLength(1);
+        expect(counterparties[0]?.counterparty).toContain("bbva-premios.example");
         expect(confirmation).toContain("Registré");
         expect(confirmation).toContain(" en Gana premio entra ya (Restaurantes)");
         expect(confirmation).not.toContain("bbva-premios");

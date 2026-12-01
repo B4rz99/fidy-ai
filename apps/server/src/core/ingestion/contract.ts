@@ -162,6 +162,12 @@ export const googleForwardingSender = "forwarding-noreply@google.com";
 
 export type AuthenticatableSender = SupportedSender | typeof googleForwardingSender;
 
+export type ByteView = Readonly<Pick<Uint8Array, "length" | "subarray">>;
+
+export type ConfirmationUrl = Readonly<
+  Pick<URL, "protocol" | "hostname" | "username" | "password" | "port" | "hash" | "pathname">
+>;
+
 export type DkimVerification = Readonly<{
   domain: string;
   selector: string;

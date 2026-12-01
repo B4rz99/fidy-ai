@@ -1,6 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
+import { emailProviderResponse } from "./email-provider.test-fixture";
 
 type Environment = { PROVIDER_STATE: DurableObjectNamespace };
 
@@ -251,6 +252,10 @@ export class ProviderState extends DurableObject {
 
     return Effect.runPromise(
       Effect.gen(function* () {
+        const email = yield* emailProviderResponse(request, db);
+
+        if (Option.isSome(email)) return email.value;
+
         if (request.url === "https://api.openai.com/v1/chat/completions") {
           return yield* openAiModel(request, db);
         }
@@ -259,23 +264,27 @@ export class ProviderState extends DurableObject {
           return yield* Effect.tryPromise(() => statementProvider(request));
         }
 
-        const path = new URL(request.url).pathname;
-
-        if (request.method === "POST" && path === "/v1/refunds") {
-          return yield* refundFixture(request, db);
-        }
-
-        if (isEnrollmentPath(path)) {
-          return yield* enrollmentProvider(request, path, db);
-        }
-
-        if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
-
-        return yield* cancellationResponse(request, db, path);
+        return yield* wompiResponse(request, db);
       })
     );
   }
 }
+
+const wompiResponse = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
+  const path = new URL(request.url).pathname;
+
+  if (request.method === "POST" && path === "/v1/refunds") {
+    return yield* refundFixture(request, db);
+  }
+
+  if (isEnrollmentPath(path)) {
+    return yield* enrollmentProvider(request, path, db);
+  }
+
+  if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
+
+  return yield* cancellationResponse(request, db, path);
+});
 
 const openAiModel = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
   const body = yield* Effect.tryPromise(() => request.clone().text());

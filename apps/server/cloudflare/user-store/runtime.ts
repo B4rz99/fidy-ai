@@ -5,6 +5,7 @@ import {
   observeNativePending,
 } from "../runtime/operational-health/operations";
 import { HostedPauseNotice } from "../insights/contract";
+import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
 import { localProactivityObservations, nativePauseNotice } from "../insights/operations";
 import { BudgetThresholdEvaluation } from "../budgets/contract";
 import {
@@ -54,6 +55,7 @@ import {
   Schema,
 } from "effect";
 import { OutboundHttpLive } from "../outbound-http/runtime";
+import { DkimKeyLookup, GmailForwardingHttp } from "../../src/shell/outbound-http/operations";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
@@ -856,6 +858,29 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     );
   }
 
+  private admitEmail(unit: Parameters<typeof admitLocalEmail>[0]): Promise<Response> {
+    return this.runtime.runPromise(
+      Effect.scoped(
+        Effect.flatMap(Layer.build(OutboundHttpLive), (clients) => {
+          const client = Context.get(clients, HttpClient.HttpClient);
+
+          return Effect.all([DkimKeyLookup.make, GmailForwardingHttp.make]).pipe(
+            Effect.flatMap(([lookup, gmail]) =>
+              admitLocalEmail(unit).pipe(
+                Effect.provideService(DkimKeyLookup, lookup),
+                Effect.provideService(GmailForwardingHttp, gmail)
+              )
+            ),
+            Effect.provideService(HttpClient.HttpClient, client)
+          );
+        })
+      ).pipe(
+        Effect.tapCause(Effect.logDebug),
+        Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
+      )
+    );
+  }
+
   private inboxRequest(
     request: Request,
     owns: (id: string) => boolean
@@ -895,11 +920,12 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             )
           )
         );
-      case localSampleReviewUrl:
       case localEmailUrl:
+        return Option.some(this.admitEmail(unit));
+      case localSampleReviewUrl:
         return Option.some(
           this.runtime.runPromise(
-            (request.url === localEmailUrl ? admitLocalEmail(unit) : localSampleReview(unit)).pipe(
+            localSampleReview(unit).pipe(
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )
@@ -1157,14 +1183,29 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
     }
 
+    return this.credentialSecurityRequest(request, path, owns);
+  }
+  private credentialSecurityRequest(
+    request: Request,
+    path: string,
+    owns: (id: string) => boolean
+  ): Option.Option<Promise<Response>> {
+    if (ownsProviderLinkPath(path)) {
+      return Option.some(
+        this.runtime.runPromise(linkLocalProvider({ request, directory: this.env.DIRECTORY, owns }))
+      );
+    }
+
     if (path === "/recovery/backup-code/rotate") {
-      return respond(
-        rotateLocalRecovery({
-          request,
-          directory: this.env.DIRECTORY,
-          owns,
-          storage: this.ctx.storage,
-        })
+      return Option.some(
+        this.runtime.runPromise(
+          rotateLocalRecovery({
+            request,
+            directory: this.env.DIRECTORY,
+            owns,
+            storage: this.ctx.storage,
+          })
+        )
       );
     }
 

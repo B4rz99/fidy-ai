@@ -17,7 +17,7 @@ const headerLines = 8;
 const captured = (pattern: Readonly<RegExp>, value: string): Option.Option<string> =>
   Option.fromNullishOr(pattern.exec(value)?.[1]);
 
-const fieldAddress = (value: string): Option.Option<string> =>
+export const fieldAddress = (value: string): Option.Option<string> =>
   Option.orElse(captured(bracketedAddress, value), () => captured(bareAddress, value));
 
 const contentLines = (text: string): ReadonlyArray<string> =>
@@ -56,4 +56,31 @@ export const findQuotedSender = (
 ): Option.Option<string> =>
   Option.orElse(Option.flatMap(email.text, quotedSenderIn), () =>
     Option.flatMap(email.html, (html) => quotedSenderIn(htmlLines(html)))
+  );
+
+const confirmationLink = /https:\/\/(?:mail-settings|mail)\.google\.com\/mail\/vf-[^\s"'<>]+/giu;
+
+const gmailConfirmationHosts = new Set(["mail-settings.google.com", "mail.google.com"]);
+
+const confirmationUrl = (candidate: string): Option.Option<URL> =>
+  Option.filter(
+    Option.liftThrowable((value: string) => new URL(value))(candidate),
+    (url) =>
+      url.protocol === "https:" &&
+      gmailConfirmationHosts.has(url.hostname) &&
+      [url.username, url.password, url.port, url.hash].every((part) => part.length === 0) &&
+      url.pathname.startsWith("/mail/vf-")
+  );
+
+const confirmationIn = (content: string): Option.Option<URL> => {
+  const links = new Set(content.match(confirmationLink));
+
+  return links.size === 1 ? Option.flatMap(Arr.head([...links]), confirmationUrl) : Option.none();
+};
+
+export const findGmailConfirmation = (
+  email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
+): Option.Option<URL> =>
+  Option.orElse(Option.flatMap(email.text, confirmationIn), () =>
+    Option.flatMap(email.html, (html) => confirmationIn(html.replaceAll(/&amp;/giu, "&")))
   );

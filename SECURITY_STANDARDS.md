@@ -122,7 +122,7 @@ explicit stable `UserId` and an applicable access policy, except a deliberately 
 point that verifies its own proof. Phone numbers, provider ids, message ids, object ids, and model
 claims are evidence or input, never authority.
 
-Ingress forwards to private Core. Directory resolves only pre-subject proofs or addressable routes. The named User checks live credentials and domain authority inside its SQLite transaction, including User and subject identity on every applicable read and mutation. The private forwarded Email Worker admits only supported senders, and only while `EMAIL_INTAKE` is enabled; a Manual forward's quoted sender is evidence, not authority (ADR 0064). Eligible private receipt processing and retention belong to the addressed User. Each private operation validates its own Access audience and role. Each canonical operation declares one access requirement: a PAT scope for domain operations or an
+Ingress forwards to private Core. Directory resolves only pre-subject proofs or addressable routes. The named User checks live credentials and domain authority inside its SQLite transaction, including User and subject identity on every applicable read and mutation. The private forwarded Email Worker admits only supported senders, and only while `EMAIL_INTAKE` is enabled; a Manual forward's quoted sender is evidence, not authority, and Automatic forwarding or a Gmail forwarding verification is admitted only when Fidy itself verifies the sender's aligned DKIM signature, never from upstream authentication headers (ADR 0064). Eligible private receipt processing and retention belong to the addressed User. Each private operation validates its own Access audience and role. Each canonical operation declares one access requirement: a PAT scope for domain operations or an
 eligible caller class for account-security operations. It governs HTTP
 authorization, MCP/tool visibility, CLI availability, hosted-agent calls, and suggested operations.
 The hosted agent uses the same authorization path as the User's own agents.
@@ -162,6 +162,10 @@ Google and Microsoft signup on the web requires a ProviderCredential keyed by th
 and subject. WhatsApp signup creates a User with only a WhatsAppIdentity, after current versioned Consent from that authenticated caller
 ([ADR 0064](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md)). Contact email never establishes identity, merges Users, creates a VerifiedEmailCredential,
 or substitutes mailbox ownership proof. Missing/changed email claims preserve the same User.
+Linking a ProviderCredential to an existing User requires a fresh WebSession of that User and a
+verified provider attempt bound to a private pairing verifier; it never creates a User or binds the
+pairing. The Directory refuses an issuer and subject owned by another User, never merging Users. The
+User commits the credential and its first BackupRecoveryCode together and discloses the code once.
 A VerifiedEmailCredential is globally unique after
 trim-and-lowercase normalization; provider-specific dot or plus-address folding is not proof of
 equivalence. The credential may approve BrowserLoginPairing for ordinary email login or recovery to

@@ -177,6 +177,38 @@ export const onboardingReplySender = (
     });
 };
 
+const gmailForwardingConfirmedText =
+  "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail";
+
+export const gmailForwardingConfirmedSender = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): ((
+  contact: Readonly<{
+    recipient: WhatsAppBusinessScopedUserId;
+    sandboxPhone: Option.Option<E164PhoneNumber>;
+    businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+  }>
+) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+  const client = buildDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return (contact) =>
+    client.sendText({
+      businessPhoneNumberId: contact.businessPhoneNumberId,
+      destination: { recipient: contact.recipient, sandboxPhone: contact.sandboxPhone },
+      text: TranscriptText.make(gmailForwardingConfirmedText),
+      confirmation: Option.none(),
+      opaqueCallbackData: Option.none(),
+    });
+};
+
 export const voiceUnavailableSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;

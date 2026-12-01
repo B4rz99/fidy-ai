@@ -26,6 +26,11 @@ import {
 } from "./contract";
 import { interpretNotificationEmail as interpretDecodedEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
 
+import { verifyEmailAuthentication as verifyAuthentication } from "~/shell/ingestion/internal/dkim-verification";
+
+export const verifyEmailAuthentication: typeof verifyAuthentication = (input) =>
+  verifyAuthentication(input);
+
 export const readWhatsAppStatementMedia: typeof readStatementMedia = (input) =>
   readStatementMedia(input);
 

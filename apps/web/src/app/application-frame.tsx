@@ -1,4 +1,5 @@
 import { useNavigationPreparation } from "./navigation-preparation";
+import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
@@ -125,6 +126,7 @@ const ProductApplicationFrame = ({
         )
       }
     >
+      <ProviderLinkPrompt />
       <Outlet />
       {oauthReview ? <OAuthAgent /> : null}
       {independentControls ? null : (

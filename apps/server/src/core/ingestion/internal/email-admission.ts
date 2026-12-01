@@ -1,0 +1,59 @@
+import { Array as Arr, Option } from "effect";
+import { type SupportedSender, supportedSenders } from "~/core/ingestion/contract";
+
+const forwardMarker =
+  /^(?:-{2,}\s*(?:forwarded message|mensaje reenviado|original message|mensaje original)\s*-{2,}|begin forwarded message:|inicio del mensaje reenviado:|_{10,})$/iu;
+
+const senderField = /^(?:from|de)\s*:\s*(.+)$/iu;
+
+const bracketedAddress = /<([^\s<>]+@[^\s<>]+)>/u;
+
+const bareAddress = /([^\s<>"']+@[^\s<>"']+)/u;
+
+const quotePrefix = /^[\s>*]+/u;
+
+const headerLines = 8;
+
+const captured = (pattern: RegExp, value: string): Option.Option<string> =>
+  Option.fromNullishOr(pattern.exec(value)?.[1]);
+
+const fieldAddress = (value: string): Option.Option<string> =>
+  Option.orElse(captured(bracketedAddress, value), () => captured(bareAddress, value));
+
+const contentLines = (text: string): ReadonlyArray<string> =>
+  text
+    .split(/\r?\n/u)
+    .map((line) => line.replace(quotePrefix, "").trim())
+    .filter((line) => line.length > 0);
+
+const quotedSenderIn = (text: string): Option.Option<string> => {
+  const lines = contentLines(text);
+  const marker = lines.findIndex((line) => forwardMarker.test(line));
+  const header = marker < 0 ? [] : lines.slice(marker + 1, marker + 1 + headerLines);
+
+  return Option.flatMap(
+    Arr.findFirst(header, (line) => captured(senderField, line)),
+    fieldAddress
+  );
+};
+
+const htmlLines = (html: string): string =>
+  html
+    .replaceAll(/<br\s*\/?>|<\/(?:div|p|tr|li|blockquote)>/giu, "\n")
+    .replaceAll(/<[^>]*>/gu, "")
+    .replaceAll(/&lt;/giu, "<")
+    .replaceAll(/&gt;/giu, ">")
+    .replaceAll(/&quot;/giu, '"')
+    .replaceAll(/&#0*64;|&#x0*40;/giu, "@")
+    .replaceAll(/&nbsp;/giu, " ")
+    .replaceAll(/&amp;/giu, "&");
+
+export const findSupportedSender = (address: string): Option.Option<SupportedSender> =>
+  Arr.findFirst(supportedSenders, (sender) => sender.toLowerCase() === address.toLowerCase());
+
+export const findQuotedSender = (
+  email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
+): Option.Option<string> =>
+  Option.orElse(Option.flatMap(email.text, quotedSenderIn), () =>
+    Option.flatMap(email.html, (html) => quotedSenderIn(htmlLines(html)))
+  );

@@ -148,6 +148,14 @@ export const forwardedEmailRetrievalDeadline = "3 minutes";
 
 export const maximumEmailAddressCharacters = 320;
 
+export const supportedSenders = [
+  "BBVA@bbvanet.com.co",
+  "DAVIbankInforma@davibank.com",
+  "noreply@rappicard.co",
+] as const;
+
+export type SupportedSender = (typeof supportedSenders)[number];
+
 export const maximumEmailRecipients = 20;
 
 export const maximumEmailSubjectCharacters = 998;

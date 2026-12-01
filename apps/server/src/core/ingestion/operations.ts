@@ -27,12 +27,14 @@ import {
   ReviewDraft,
   type StatementAccounting,
   StatementColumnMapping,
+  type SupportedSender,
   captureInterpretationRevision,
   forwardedEmailOutstandingCap,
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
   freeMediaSubmissionCap,
 } from "./contract";
+import { findQuotedSender, findSupportedSender } from "./internal/email-admission";
 
 const captureDateParts = (
   source: Types.ExtractTag<CaptureOccurrence, "LocalDate">
@@ -200,6 +202,21 @@ export const decideMediaAdmission = (
     remaining: Option.some(freeMediaSubmissionCap - input.consumed - 1),
   });
 };
+
+export type EmailAdmission = Data.TaggedEnum<{
+  ManualForward: { readonly sender: SupportedSender };
+  Refused: {};
+}>;
+
+export const EmailAdmission = Data.taggedEnum<EmailAdmission>();
+
+export const decideEmailAdmission = (
+  email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
+): EmailAdmission =>
+  Option.match(Option.flatMap(findQuotedSender(email), findSupportedSender), {
+    onNone: () => EmailAdmission.Refused(),
+    onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+  });
 
 export type ForwardedEmailProviderFailureReason =
   | "provider-unavailable"

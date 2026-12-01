@@ -68,25 +68,63 @@ const emailRecipient = Effect.fn(function* (runtime: Miniflare, subject: typeof 
     runtime.getBindings<{ PRIVATE_EMAIL: Pick<Fetcher, "fetch"> }>("core")
   );
 
-  const mime =
-    "From: sender@example.com\r\nTo: " +
-    address.data.address.address +
-    "\r\nSubject: aviso\r\n\r\nPrivate unknown format";
+  const recipient = address.data.address.address;
+  const mime = manualForward({ to: recipient, ...unknownFormat });
 
-  const send = (
-    publicDelivery: boolean,
-    material = mime
-  ): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
+  const send = (material = mime): Effect.Effect<Awaited<ReturnType<typeof worker.fetch>>> =>
     native(() =>
-      worker.fetch("https://fixture.invalid/" + (publicDelivery ? "production" : "eligible"), {
+      worker.fetch("https://fixture.invalid/production", {
         method: "POST",
-        headers: { "fidy-fixture-to": address.data.address.address },
+        headers: { "fidy-fixture-to": recipient },
         body: material,
       })
     );
 
-  return { runtime, owner, send, mime };
+  return { runtime, owner, send, mime, recipient };
 });
+
+const davibankPurchase = {
+  quotedSender: "DAVIbankInforma@davibank.com",
+  html: `<p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
+      <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`,
+};
+
+const forwardBoundary = "fidy-forward";
+
+const unknownFormat = {
+  quotedSender: "noreply@rappicard.co",
+  html: "<p>Aviso sin formato conocido</p>",
+};
+
+const manualForward = ({
+  to,
+  quotedSender,
+  html,
+}: Readonly<{ to: string; quotedSender: string; html: string }>): string =>
+  [
+    "From: Persona <persona@example.com>",
+    "To: " + to,
+    "Subject: Fwd: Aviso",
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${forwardBoundary}"`,
+    "",
+    "--" + forwardBoundary,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "---------- Forwarded message ---------",
+    `From: Banco <${quotedSender}>`,
+    "Date: Thu, 15 Jan 2026 at 10:15",
+    "Subject: Aviso",
+    "To: <persona@example.com>",
+    "",
+    "Aviso reenviado",
+    "--" + forwardBoundary,
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    `<div dir="ltr"><div class="gmail_quote"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: <strong class="gmail_sendername" dir="auto">Banco</strong> <span dir="auto">&lt;<a href="mailto:${quotedSender}">${quotedSender}</a>&gt;</span><br>Date: Thu, 15 Jan 2026 at 10:15<br>Subject: Aviso<br>To: &lt;<a href="mailto:persona@example.com">persona@example.com</a>&gt;<br></div><br><br>${html}</div></div>`,
+    "--" + forwardBoundary + "--",
+    "",
+  ].join("\r\n");
 
 const emailJourney = Effect.fn(function* () {
   return yield* emailRecipient(yield* (yield* nativeBillingPlatform)(), alice);
@@ -120,7 +158,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const cases = yield* caseDriver(runtime);
         yield* fixtureControl(user, "hold-original");
-        const sending = yield* journey.send(false).pipe(Effect.forkScoped);
+        const sending = yield* journey.send().pipe(Effect.forkScoped);
 
         const [writer] = yield* journey.owner
           .exec("SELECT nonce,object_key FROM original_writers")
@@ -173,22 +211,49 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* owner.exec(
           "CREATE TRIGGER lose_original_reply BEFORE DELETE ON original_writers BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
-        expect((yield* Effect.exit(send(false)))._tag).toBe("Failure");
+        expect((yield* Effect.exit(send()))._tag).toBe("Failure");
         expect((yield* owner.exec("SELECT nonce FROM original_writers")).length).toBe(1);
         yield* owner.exec("DROP TRIGGER lose_original_reply");
-        expect((yield* send(false)).status).toBe(204);
+        expect((yield* send()).status).toBe(204);
         expect(yield* owner.exec("SELECT nonce FROM original_writers")).toEqual([]);
       })
   );
+  test.effect("refuses unsupported and unproven senders without retaining any material", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, send, recipient } = yield* emailJourney();
+
+      const direct =
+        "From: DAVIbank <DAVIbankInforma@davibank.com>\r\nTo: " +
+        recipient +
+        "\r\nSubject: Compra\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+        davibankPurchase.html;
+
+      const unsupported = manualForward({
+        ...unknownFormat,
+        to: recipient,
+        quotedSender: "alertas@banco-ficticio.example",
+      });
+
+      expect((yield* send(unsupported)).status).toBe(422);
+      expect((yield* send(direct)).status).toBe(422);
+
+      const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
+      expect((yield* native(() => bucket.list())).objects).toEqual([]);
+      expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
+      expect(
+        yield* native(() =>
+          owner.directory.exec("SELECT slot FROM email_capacity_slots WHERE receipt IS NOT NULL")
+        )
+      ).toEqual([]);
+    })
+  );
   test.effect(
-    "private eligible Email stages exactly once, enforces its original 90-day deadline and refuses delayed work",
+    "a Manual forward of a supported sender stages exactly once, holds its unknown format for review, enforces its original 90-day deadline and refuses delayed work",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, send, mime } = yield* emailJourney();
-        expect((yield* send(true)).status).toBe(422);
-        expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
-        expect((yield* send(false)).status).toBe(204);
-        expect((yield* send(false)).status).toBe(204);
+        expect((yield* send()).status).toBe(204);
+        expect((yield* send()).status).toBe(204);
 
         const rows = yield* owner
           .exec(
@@ -227,7 +292,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             })
           )).ok
         ).toBe(true);
-        expect((yield* send(false)).status).toBe(422);
+        expect((yield* send()).status).toBe(422);
         expect(
           yield* owner.exec("SELECT outcome,expires_at_ms FROM forwarded_email_receipts")
         ).toEqual([{ outcome: null, expires_at_ms: 7776000000 }]);
@@ -261,7 +326,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         const attempts = yield* Effect.all(
-          [Effect.exit(first.send(false)), Effect.exit(second.send(false))],
+          [Effect.exit(first.send()), Effect.exit(second.send())],
           { concurrency: 2 }
         );
 
@@ -292,7 +357,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { discard: true }
         );
 
-        expect((yield* admitted.send(false)).status).toBe(204);
+        expect((yield* admitted.send()).status).toBe(204);
 
         const ready = yield* admitted.owner
           .exec("SELECT capacity_settled,outcome FROM forwarded_email_receipts")
@@ -305,7 +370,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           );
 
         expect(ready).toEqual([{ capacity_settled: 1, outcome: "needs-review" }]);
-        expect((yield* refused.send(false, refused.mime + "new")).status).toBe(422);
+        expect((yield* refused.send(refused.mime + "new")).status).toBe(422);
         yield* native(() =>
           directory.exec(
             "UPDATE email_capacity_slots SET expires_at_ms=0 WHERE slot=?",
@@ -318,14 +383,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             outstandingEmailLimit
           )
         );
-        expect((yield* refused.send(false, refused.mime + "outstanding-full")).status).toBe(422);
+        expect((yield* refused.send(refused.mime + "outstanding-full")).status).toBe(422);
         yield* native(() =>
           directory.exec(
             "UPDATE email_capacity_slots SET state='retained' WHERE slot=?",
             outstandingEmailLimit
           )
         );
-        expect((yield* refused.send(false, refused.mime + "next")).status).toBe(204);
+        expect((yield* refused.send(refused.mime + "next")).status).toBe(204);
 
         const ns = yield* native(() =>
           first.runtime.getDurableObjectNamespace("DIRECTORY", "core")
@@ -380,7 +445,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           period,
           owner.now
         );
-        expect((yield* send(false)).status).toBe(204);
+        expect((yield* send()).status).toBe(204);
 
         const [deferred] = yield* owner.exec(
           "SELECT id,expires_at_ms FROM forwarded_email_receipts WHERE deferred_checked_at_ms IS NOT NULL AND outcome IS NULL"
@@ -393,7 +458,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           alice.session,
           owner.now
         );
-        expect((yield* send(false, mime + "new")).status).toBe(422);
+        expect((yield* send(mime + "new")).status).toBe(422);
         yield* owner.exec(
           "DELETE FROM commercial_allowance_consumptions WHERE identity LIKE 'fixture-%'"
         );
@@ -436,7 +501,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       yield* owner.exec(
         "CREATE TRIGGER stop_activation BEFORE UPDATE OF state ON forwarded_email_receipts WHEN NEW.state='queued' BEGIN SELECT RAISE(ABORT,'fixture'); END"
       );
-      expect((yield* Effect.exit(send(false)))._tag).toBe("Failure");
+      expect((yield* Effect.exit(send()))._tag).toBe("Failure");
 
       const [stage] = yield* owner.exec(
         "SELECT object_key FROM forwarded_email_receipts WHERE state='storing'"
@@ -472,22 +537,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
   test.effect(
-    "records one deterministic Email capture and unapproved structural candidate, then erases the original and candidate",
+    "records one deterministic Email capture from a supported Manual forward and unapproved structural candidate, then erases the original and candidate",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send } = yield* emailJourney();
-
-        const material =
-          "From: bank@example.test\r\nTo: mailbox@example.test\r\nSubject: Compra\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
-          `<!doctype html><html><body>
-      <p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
-      <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table></body></html>`;
+        const { runtime, owner, send, recipient } = yield* emailJourney();
+        const material = manualForward({ to: recipient, ...davibankPurchase });
 
         yield* owner.exec("UPDATE users SET time_zone='America/Lima' WHERE id=?", alice.user);
         yield* owner.exec(
           "CREATE TRIGGER stop_activation BEFORE UPDATE OF state ON forwarded_email_receipts WHEN NEW.state='queued' BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
-        expect((yield* Effect.exit(send(false, material)))._tag).toBe("Failure");
+        expect((yield* Effect.exit(send(material)))._tag).toBe("Failure");
 
         const [staged] = yield* owner.exec(
           "SELECT expires_at_ms,state,object_key FROM forwarded_email_receipts"
@@ -539,14 +599,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           yield* owner.exec("SELECT amount FROM transactions WHERE user_id=?", alice.user)
         ).toEqual([{ amount: "12500" }]);
-        expect((yield* send(false, material)).status).toBe(204);
+        expect((yield* send(material)).status).toBe(204);
         yield* owner.exec(
           "INSERT INTO consent_history(id,user_id,record_type,grant_record_id,session_id,occurred_at_ms) VALUES('withdraw',?,'processing_withdrawal','grant',?,?)",
           alice.user,
           alice.session,
           owner.now
         );
-        expect((yield* send(false, material + "new")).status).toBe(422);
+        expect((yield* send(material + "new")).status).toBe(422);
         yield* owner.exec(
           "UPDATE forwarded_email_receipts SET received_at_ms=0,expires_at_ms=7776000000"
         );

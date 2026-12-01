@@ -34,6 +34,52 @@ const bankEmail = (to: string, html: string = davibankHtml): string =>
     .join("\n")
     .replaceAll(/\r?\n/gu, "\r\n");
 
+const gmailConfirmation =
+  "https://mail-settings.google.com/mail/vf-%5BANGjdJ_fixture%5D-confirmacion-de-prueba";
+
+const gmailVerification = (to: string): string =>
+  [
+    "From: Equipo de Gmail <forwarding-noreply@google.com>",
+    "To: " + to,
+    "Subject: (#123456789) Confirmación de reenvío de Gmail - Recibir correo de persona@gmail.com",
+    "Date: Thu, 15 Jan 2026 10:15:30 -0500",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "persona@gmail.com solicitó reenviar correo automáticamente a tu dirección.",
+    "Para permitirlo, haz clic en el siguiente vínculo para confirmar la solicitud:",
+    "",
+    gmailConfirmation,
+    "",
+    "Código de confirmación: 123456789",
+    "",
+  ].join("\r\n");
+
+const whatsAppContact = Effect.fn(function* (owner: Effect.Success<ReturnType<typeof seed>>) {
+  yield* owner.exec(
+    "UPDATE users SET whatsapp_portfolio_id='123456789012345',whatsapp_bsuid='CO.alice',whatsapp_verified_at_ms=? WHERE id=?",
+    owner.now,
+    alice.user
+  );
+  yield* owner.exec(
+    "INSERT INTO hosted_agent_sessions(id,user_id,basis_json,start_ms,active_ms) VALUES('session',?,'{}',?,?)",
+    alice.user,
+    owner.now,
+    owner.now
+  );
+  yield* owner.exec(
+    "INSERT INTO hosted_turns(id,user_id,session_id,start_ms,deadline_ms,request_text,state) VALUES('turn',?,'session',?,?,'hola','completed')",
+    alice.user,
+    owner.now,
+    owner.now
+  );
+  yield* owner.exec(
+    "INSERT INTO hosted_whatsapp_inbound(turn_id,user_id,portfolio,bsuid,message,endpoint,occurred_ms,correlation) VALUES('turn',?,'123456789012345','CO.alice','wamid.hola','123456789012345',?,'correlation')",
+    alice.user,
+    owner.now
+  );
+});
+
 const providerState = Effect.fn(function* (runtime: Miniflare) {
   const namespace = yield* native(() =>
     runtime.getDurableObjectNamespace("PROVIDER_STATE", "wompi-fixture")
@@ -60,6 +106,19 @@ const providerRequests = Effect.fn(function* (runtime: Miniflare) {
   const response = yield* native(() => provider.fetch(emailProviderControl + "/requests"));
 
   return yield* Schema.decodeUnknownEffect(ProviderRequests)(yield* native(() => response.json()));
+});
+
+const googleSigner = Effect.fn(function* (runtime: Miniflare) {
+  const key = yield* generateDkimKey();
+  yield* publishKey(runtime, "20230601._domainkey.google.com", key);
+
+  return (message: string): ReturnType<typeof signDkim> =>
+    signDkim(message, {
+      key,
+      domain: "google.com",
+      selector: "20230601",
+      headers: ["from", "to", "subject", "date", "content-type"],
+    });
 });
 
 const forwardingJourney = Effect.fn(function* () {
@@ -189,6 +248,65 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             .filter((request) => request.kind === "dns")
             .map((request) => request.detail)
         ).not.toContain("mail._domainkey.attacker.example TXT");
+      })
+  );
+  test.effect(
+    "confirms a Google-signed Gmail forwarding verification once and tells the User on WhatsApp to continue with the filter",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner);
+        const signByGoogle = yield* googleSigner(runtime);
+        const verification = yield* signByGoogle(gmailVerification(recipient));
+
+        expect(yield* send(verification)).toBe(204);
+        expect(yield* send(verification)).toBe(204);
+
+        const requests = (yield* providerRequests(runtime)).filter(
+          (request) => request.kind !== "dns"
+        );
+
+        expect(requests).toEqual([
+          { kind: "gmail-confirmation", detail: gmailConfirmation },
+          {
+            kind: "whatsapp",
+            detail: expect.stringContaining("https://docs.fidyapp.com/correo/gmail"),
+          },
+        ]);
+
+        const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
+        expect((yield* native(() => bucket.list())).objects).toEqual([]);
+        expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
+      })
+  );
+  test.effect(
+    "refuses unsigned, forged and off-Google Gmail forwarding verifications without confirming or messaging",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner);
+        const signByGoogle = yield* googleSigner(runtime);
+        const genuine = yield* signByGoogle(gmailVerification(recipient));
+
+        const offGoogle = yield* signByGoogle(
+          gmailVerification(recipient).replace(
+            "https://mail-settings.google.com/",
+            "https://mail-settings.google.com.attacker.example/"
+          )
+        );
+
+        const forgeries = [
+          gmailVerification(recipient),
+          genuine.replace("vf-%5BANGjdJ_fixture", "vf-%5BANGjdJ_attacker"),
+          offGoogle,
+        ];
+
+        const statuses = yield* Effect.forEach(forgeries, send);
+        expect(statuses).toEqual(forgeries.map(() => 422));
+        expect(
+          (yield* providerRequests(runtime)).filter((request) => request.kind !== "dns")
+        ).toEqual([]);
+        expect(yield* owner.exec("SELECT digest FROM gmail_forwarding_confirmations")).toEqual([]);
       })
   );
 });

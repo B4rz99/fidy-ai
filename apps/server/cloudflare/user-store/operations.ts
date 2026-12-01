@@ -1309,6 +1309,14 @@ export const userStoreHistory: StoreHistory = {
          EXISTS(SELECT 1 FROM billing_attempts WHERE collection_sent_at_ms IS NOT NULL) OR EXISTS(SELECT 1 FROM payment_enrollments WHERE source_creation IS NOT NULL OR state IN ('creating','verifying','available')) OR EXISTS(SELECT 1 FROM payment_sources) AS wompi`,
       ],
     },
+    {
+      version: 43,
+      id: "gmail-forwarding-confirmations",
+      statements: [
+        "CREATE TABLE gmail_forwarding_confirmations(user_id TEXT NOT NULL REFERENCES users(id),digest TEXT NOT NULL,claimed_ms INTEGER NOT NULL,PRIMARY KEY(user_id,digest)) STRICT",
+        "CREATE INDEX gmail_forwarding_confirmation_expiry ON gmail_forwarding_confirmations(claimed_ms)",
+      ],
+    },
   ],
 };
 

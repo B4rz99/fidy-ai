@@ -60,11 +60,11 @@ const control = Effect.fn(function* (request: Request, db: SqlStorage) {
 });
 
 const kapsoText = Effect.fn(function* (request: Request, db: SqlStorage) {
+  const payload = yield* Effect.option(Effect.tryPromise(() => request.clone().json()));
+
   const text = Option.map(
-    Schema.decodeUnknownOption(KapsoText)(
-      yield* Effect.orDie(Effect.tryPromise(() => request.clone().json()))
-    ),
-    (payload) => payload.text.body
+    Option.flatMap(payload, Schema.decodeUnknownOption(KapsoText)),
+    (decoded) => decoded.text.body
   );
 
   record(

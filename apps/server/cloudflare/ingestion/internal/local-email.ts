@@ -36,6 +36,7 @@ import {
 } from "../contract";
 
 import { settleObservedOriginal, trackOriginalPut } from "./original-writers";
+import { confirmGmailForwarding } from "./gmail-forwarding";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "../../private-objects/operations";
 import { prepareSourcedCapture } from "../../transactions/operations";
 import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";
@@ -326,10 +327,66 @@ const readRequestMaterial = Effect.fn(function* (request: Request) {
   if (bytes.length !== size) return Option.none();
   const admission = yield* emailAdmission(bytes);
 
-  return EmailAdmission.$is("ManualForward")(admission) ||
-    EmailAdmission.$is("AutomaticForward")(admission)
-    ? Option.some(bytes)
-    : Option.none();
+  return EmailAdmission.$is("Refused")(admission)
+    ? Option.none()
+    : Option.some({ bytes, admission });
+});
+
+const retainEmail = Effect.fn(function* (
+  {
+    env,
+    userId,
+    id,
+    part,
+    storage,
+  }: {
+    env: LocalIngestionEnvironment;
+    userId: UserId;
+    id: string;
+    part: string;
+    storage: DurableObjectStorage;
+  },
+  { bytes, digest }: { bytes: Uint8Array; digest: string }
+) {
+  const reserved = yield* withStoreCapacity("growth")(
+    reserveEmail({ userId, id, part }, { digest, size: bytes.length }, storage)
+  );
+
+  if (isResponse(reserved)) return reserved;
+
+  if (
+    !(yield* claimIngestionCapacity(
+      { directory: env.DIRECTORY, purpose: "email" },
+      reserved.id,
+      storage
+    ))
+  ) {
+    return refused();
+  }
+
+  const { canWrite } = yield* storeEmail({ env, userId, id, part }, { bytes, digest }, reserved);
+
+  return yield* withStoreCapacity("required")(
+    Effect.gen(function* () {
+      const current = yield* Clock.currentTimeMillis;
+
+      if (!(yield* canWrite)) {
+        const sql = yield* SqliteClient;
+
+        const disposition =
+          yield* sql`UPDATE forwarded_email_receipts SET state='discarding' WHERE id=${reserved.id} AND user_id=${userId} AND state='storing' AND expires_at_ms>${current} RETURNING id`;
+
+        if (disposition.length > 0) yield* preserveStoreAlarm(storage, current);
+
+        return refused();
+      }
+
+      yield* activateLocalEmail(userId, reserved.id, current);
+      yield* preserveStoreAlarm(storage, current);
+
+      return nothing();
+    })
+  );
 });
 
 export const admitLocalEmail = Effect.fn(
@@ -346,7 +403,7 @@ export const admitLocalEmail = Effect.fn(
     const material = yield* readRequestMaterial(request);
 
     if (Option.isNone(material)) return refused();
-    const bytes = material.value;
+    const { bytes, admission } = material.value;
 
     const digest = Hex.encode(
       new Uint8Array(
@@ -354,45 +411,19 @@ export const admitLocalEmail = Effect.fn(
       )
     );
 
-    const reserved = yield* withStoreCapacity("growth")(
-      reserveEmail({ userId, id, part }, { digest, size: bytes.length }, storage)
-    );
+    if (EmailAdmission.$is("GmailForwardingVerification")(admission)) {
+      const confirmed = yield* confirmGmailForwarding({
+        user: userId,
+        digest,
+        confirmation: admission.confirmation,
+        env,
+        storage,
+      });
 
-    if (isResponse(reserved)) return reserved;
-
-    if (
-      !(yield* claimIngestionCapacity(
-        { directory: env.DIRECTORY, purpose: "email" },
-        reserved.id,
-        storage
-      ))
-    ) {
-      return refused();
+      return confirmed === "accepted" ? nothing() : refused();
     }
 
-    const { canWrite } = yield* storeEmail({ env, userId, id, part }, { bytes, digest }, reserved);
-
-    return yield* withStoreCapacity("required")(
-      Effect.gen(function* () {
-        const current = yield* Clock.currentTimeMillis;
-
-        if (!(yield* canWrite)) {
-          const sql = yield* SqliteClient;
-
-          const disposition =
-            yield* sql`UPDATE forwarded_email_receipts SET state='discarding' WHERE id=${reserved.id} AND user_id=${userId} AND state='storing' AND expires_at_ms>${current} RETURNING id`;
-
-          if (disposition.length > 0) yield* preserveStoreAlarm(storage, current);
-
-          return refused();
-        }
-
-        yield* activateLocalEmail(userId, reserved.id, current);
-        yield* preserveStoreAlarm(storage, current);
-
-        return nothing();
-      })
-    );
+    return yield* retainEmail({ env, userId, id, part, storage }, { bytes, digest });
   },
   Effect.mapError((cause) => new CanonicalAdmissionUnavailable({ cause }))
 );

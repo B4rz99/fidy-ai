@@ -1,0 +1,156 @@
+import { DateTime, Effect, Option, Predicate, Redacted, Result, Schema } from "effect";
+import { HttpClient } from "effect/http";
+import {
+  type WhatsAppInboundContent,
+  type WhatsAppInboundEvent,
+} from "../../../src/shell/channels/whatsapp/contract";
+import { onboardingReplySender } from "../../../src/shell/channels/whatsapp/runtime";
+import { whatsappSignupDisclosure } from "../../../src/shell/consent/operations";
+import {
+  WhatsAppBootstrapMessage,
+  WhatsAppSignupReply,
+  WhatsAppSignupSent,
+  directoryName,
+  whatsappBootstrapUrl,
+  whatsappSignupSentUrl,
+} from "../../directory/contract";
+import type { WhatsAppAuthenticatedInbound, WhatsAppIngressEnvironment } from "../contract";
+
+const okStatus = 200;
+
+const noContentStatus = 204;
+
+const unavailableStatus = 503;
+
+const declinedText =
+  "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras.";
+
+const welcomeText =
+  "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*";
+
+type Directory = Pick<Fetcher, "fetch">;
+
+const SignupContent = WhatsAppBootstrapMessage.fields.content.pipe(Schema.toTaggedUnion("_tag"));
+
+const signupContent = (content: WhatsAppInboundContent): typeof SignupContent.Type => {
+  if (Predicate.isTagged(content, "Text")) {
+    return SignupContent.cases.Text.make({ text: content.text });
+  }
+
+  if (Predicate.isTagged(content, "ConsentChoice")) {
+    return SignupContent.cases.ConsentChoice.make({ choice: content.choice });
+  }
+
+  return SignupContent.cases.Media.make({});
+};
+
+const makeSender = Effect.fn(function* (environment: WhatsAppIngressEnvironment) {
+  return onboardingReplySender({
+    apiKey: Redacted.make(environment.KAPSO_API_KEY),
+    httpClient: yield* HttpClient.HttpClient,
+    sandboxPhoneNumberId: Option.fromNullishOr(environment.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
+  });
+});
+
+const recordSend = Effect.fn(function* (
+  directory: Directory,
+  sent: typeof WhatsAppSignupSent.Type
+) {
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppSignupSent))(sent);
+
+  const recorded = yield* Effect.tryPromise((signal) =>
+    directory.fetch(whatsappSignupSentUrl, { method: "POST", body, signal })
+  );
+
+  return new Response(null, { status: recorded.ok ? okStatus : unavailableStatus });
+});
+
+const answerCaller = Effect.fn(function* (
+  environment: WhatsAppIngressEnvironment,
+  { event, directory }: Readonly<{ event: WhatsAppInboundEvent; directory: Directory }>,
+  { exchange, kind }: Readonly<{ exchange: string; kind: "invitation" | "declined" }>
+) {
+  const send = yield* makeSender(environment);
+
+  const reply =
+    kind === "invitation"
+      ? { text: whatsappSignupDisclosure().text, acceptButton: true }
+      : { text: declinedText, acceptButton: false };
+
+  const sent = yield* Effect.result(send(event, reply));
+  const inbound = event.messageEvidence.providerMessageId;
+
+  if (Result.isSuccess(sent)) {
+    const outbound = sent.success.messageEvidence.providerMessageId;
+
+    return yield* recordSend(directory, { exchange, inbound, outbound });
+  }
+
+  if (sent.failure.deliveryCertainty !== "rejected") {
+    return new Response(null, { status: unavailableStatus });
+  }
+
+  return yield* recordSend(directory, { exchange, inbound, outbound: null });
+});
+
+const welcome = Effect.fn(function* (
+  environment: WhatsAppIngressEnvironment,
+  event: WhatsAppInboundEvent
+) {
+  const send = yield* makeSender(environment);
+  const sent = yield* Effect.result(send(event, { text: welcomeText, acceptButton: false }));
+
+  if (Result.isFailure(sent)) {
+    yield* Effect.logWarning({
+      component: "whatsapp-signup",
+      outcome: "welcome_not_sent",
+      reason: sent.failure.safeReason,
+    });
+  }
+
+  return new Response(null, { status: okStatus });
+});
+
+export const routeWhatsAppSignup = Effect.fn(
+  function* (environment: WhatsAppIngressEnvironment, inbound: WhatsAppAuthenticatedInbound) {
+    const { event } = inbound;
+
+    if (environment.DIRECTORY === undefined) {
+      return new Response(null, { status: unavailableStatus });
+    }
+
+    const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppBootstrapMessage))({
+      portfolio: event.caller.businessPortfolioId,
+      bsuid: event.caller.businessScopedUserId,
+      endpoint: event.businessPhoneNumberId,
+      message: event.messageEvidence.providerMessageId,
+      digest: inbound.digest,
+      replyTo: Option.getOrNull(event.replyToMessageId),
+      content: signupContent(event.content),
+      receivedAt: inbound.receivedAtMs,
+      occurredAt: DateTime.toEpochMillis(event.occurredAt),
+    });
+
+    const directory = environment.DIRECTORY.getByName(directoryName);
+
+    const response = yield* Effect.tryPromise((signal) =>
+      directory.fetch(whatsappBootstrapUrl, { method: "POST", body, signal })
+    );
+
+    if (!response.ok || response.status === noContentStatus) {
+      return new Response(null, { status: response.ok ? okStatus : response.status });
+    }
+
+    const reply = yield* Schema.decodeUnknownEffect(WhatsAppSignupReply)(
+      yield* Effect.tryPromise(() => response.json())
+    );
+
+    if ("userId" in reply) return reply.userId;
+
+    if ("created" in reply) return yield* welcome(environment, event);
+
+    return yield* answerCaller(environment, { event, directory }, reply.send);
+  },
+  Effect.tapCause(Effect.logDebug),
+  Effect.catchCause(() => Effect.succeed(new Response(null, { status: unavailableStatus })))
+);

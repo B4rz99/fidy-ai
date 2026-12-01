@@ -7,6 +7,7 @@ import {
   InvalidWhatsAppPayload,
   InvalidWhatsAppSignature,
   WhatsAppBusinessPhoneNumberId,
+  WhatsAppConsentChoice,
   type WhatsAppDeliveryLookup,
   type WhatsAppDisclosureLifecycleEvidence,
   WhatsAppDocument,
@@ -25,6 +26,7 @@ import {
   WhatsAppText,
   WhatsAppUnusableVoiceTranscript,
   WhatsAppVoiceTranscript,
+  consentAcceptanceButtonId,
   maxWhatsAppFutureTimestampMinutes,
   maxWhatsAppWebhookBytes,
 } from "~/shell/channels/whatsapp/contract";
@@ -86,6 +88,18 @@ const RawConfirmationMessage = Schema.Struct({
   }),
 });
 
+const RawConsentChoiceMessage = Schema.Struct({
+  ...rawMessageFields,
+  type: Schema.Literal("interactive"),
+  interactive: Schema.Struct({
+    type: Schema.Literal("button_reply"),
+    button_reply: Schema.Struct({
+      id: Schema.Literal(consentAcceptanceButtonId),
+      title: Schema.String.check(Schema.isMaxLength(maximumReplyButtonTitleLength)),
+    }),
+  }),
+});
+
 const RawVoiceMessage = Schema.Struct({
   ...rawMessageFields,
   type: Schema.Literal("audio"),
@@ -116,6 +130,7 @@ const RawKapsoEvent = Schema.Struct({
   message: Schema.Union([
     RawTextMessage,
     RawConfirmationMessage,
+    RawConsentChoiceMessage,
     RawVoiceMessage,
     RawImageMessage,
     RawDocumentMessage,
@@ -311,13 +326,18 @@ const parseOccurredAt = Effect.fn(function* (timestamp: string, receivedAt: Date
   return occurredAt;
 });
 
+const projectButtonReply = (id: string): WhatsAppInboundContent =>
+  id === consentAcceptanceButtonId
+    ? WhatsAppConsentChoice.make({ choice: "accept" })
+    : WhatsAppText.make({ text: TranscriptText.make(id) });
+
 const projectInboundContent = (
   message: typeof RawKapsoEvent.Type.message
 ): WhatsAppInboundContent => {
   if (message.type === "text") return WhatsAppText.make({ text: message.text.body });
 
   if (message.type === "interactive") {
-    return WhatsAppText.make({ text: TranscriptText.make(message.interactive.button_reply.id) });
+    return projectButtonReply(message.interactive.button_reply.id);
   }
 
   if (message.type === "image") {

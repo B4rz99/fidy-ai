@@ -231,12 +231,21 @@ export const WhatsAppImage = Schema.TaggedStruct("Image", {
   caption: Schema.Option(TranscriptText),
 });
 
+export const consentAcceptanceButtonId = "fidy-consent-accept";
+
+export const WhatsAppConsentChoice = Schema.TaggedStruct("ConsentChoice", {
+  choice: Schema.Literal("accept"),
+});
+
+export const WhatsAppConsentAcceptance = Schema.TaggedStruct("ConsentAcceptance", {});
+
 export type WhatsAppInboundContent =
   | WhatsAppDocument
   | typeof WhatsAppText.Type
   | typeof WhatsAppVoiceTranscript.Type
   | typeof WhatsAppUnusableVoiceTranscript.Type
-  | typeof WhatsAppImage.Type;
+  | typeof WhatsAppImage.Type
+  | typeof WhatsAppConsentChoice.Type;
 
 export const HostedDeliveryCorrelationToken = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("HostedDeliveryCorrelationToken")
@@ -301,7 +310,9 @@ export type WhatsAppDelivery = {
     readonly businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
     readonly destination: WhatsAppDestination;
     readonly text: TranscriptText;
-    readonly confirmation: Option.Option<typeof HostedTurnConfirmation.Type>;
+    readonly confirmation: Option.Option<
+      typeof HostedTurnConfirmation.Type | typeof WhatsAppConsentAcceptance.Type
+    >;
     readonly opaqueCallbackData: Option.Option<
       DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken
     >;

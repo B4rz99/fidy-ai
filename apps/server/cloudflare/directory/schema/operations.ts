@@ -219,5 +219,29 @@ export const directoryHistory: StoreHistory = {
         "CREATE INDEX oauth_lease_source ON oauth_leases(source,expires_at_ms)",
       ],
     },
+    {
+      version: 15,
+      id: "whatsapp-consent-exchanges",
+      statements: [
+        `CREATE TABLE whatsapp_consent_exchanges(id TEXT PRIMARY KEY,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,endpoint TEXT NOT NULL,
+        initiating_message TEXT NOT NULL,initiating_digest TEXT NOT NULL,disclosure_json TEXT NOT NULL,created_at_ms INTEGER NOT NULL,expires_at_ms INTEGER NOT NULL,
+        decision TEXT CHECK(decision IN('accepted','declined')),decision_message TEXT,disclosure_message TEXT,decided_at_ms INTEGER,decision_received_at_ms INTEGER,user_id TEXT,
+        CHECK((decision IS NULL AND decision_message IS NULL AND user_id IS NULL)
+          OR (decision='declined' AND decision_message IS NOT NULL AND user_id IS NULL)
+          OR (decision='accepted' AND decision_message IS NOT NULL AND disclosure_message IS NOT NULL AND decided_at_ms IS NOT NULL AND decision_received_at_ms IS NOT NULL AND user_id IS NOT NULL))) STRICT`,
+        "CREATE UNIQUE INDEX whatsapp_consent_open ON whatsapp_consent_exchanges(portfolio,bsuid) WHERE decision IS NULL",
+        "CREATE INDEX whatsapp_consent_expiry ON whatsapp_consent_exchanges(expires_at_ms)",
+        "CREATE INDEX whatsapp_consent_user ON whatsapp_consent_exchanges(user_id) WHERE user_id IS NOT NULL",
+        `CREATE TABLE whatsapp_consent_sends(inbound TEXT PRIMARY KEY,exchange_id TEXT NOT NULL REFERENCES whatsapp_consent_exchanges(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN('invitation','declined')),outbound TEXT,sent_at_ms INTEGER,rejected INTEGER NOT NULL DEFAULT 0 CHECK(rejected IN(0,1)),
+        CHECK((outbound IS NULL)=(sent_at_ms IS NULL) AND NOT (rejected=1 AND outbound IS NOT NULL))) STRICT`,
+        "CREATE INDEX whatsapp_consent_send_exchange ON whatsapp_consent_sends(exchange_id,outbound)",
+        deletionWitness({
+          table: "whatsapp_consent_exchanges",
+          deadline: "OLD.expires_at_ms",
+          owner: "OLD.user_id",
+        }),
+      ],
+    },
   ],
 };

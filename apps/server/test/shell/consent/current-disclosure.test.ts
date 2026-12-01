@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Data, Effect } from "effect";
-import { currentDisclosure } from "~/shell/consent/operations";
+import { currentDisclosure, whatsappSignupDisclosure } from "~/shell/consent/operations";
 
 class PolicyFixtureUnavailable extends Data.TaggedError("PolicyFixtureUnavailable")<{}> {}
 
@@ -47,3 +47,12 @@ it.effect("uses the canonical stable policy URL and complete Colombia-first fact
     expect(disclosure.revocationMethod).toContain("obarboza@fidyapp.com");
   })
 );
+
+it("pins the exact WhatsApp signup disclosure within one reply-button body", () => {
+  const disclosure = whatsappSignupDisclosure();
+
+  expect(sha256(disclosure.text)).toBe(disclosure.contentSha256);
+  expect(disclosure.text.length).toBeLessThanOrEqual(1024);
+  expect(disclosure.text).toContain(disclosure.policy.publicUrl);
+  expect(disclosure.text).toContain("90 días");
+});

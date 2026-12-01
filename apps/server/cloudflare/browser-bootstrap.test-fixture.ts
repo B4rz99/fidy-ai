@@ -154,4 +154,4 @@ export const browser = (runtime: Miniflare): Browser => browserWithIntent(runtim
 export const loginOnlyBrowser = (runtime: Miniflare): Browser =>
   browserWithIntent(runtime, "login");
 
-export { chatWith, signedWebhook, signedChat } from "./signed-whatsapp.test-fixture";
+export { chatWith, signedWebhook } from "./signed-whatsapp.test-fixture";

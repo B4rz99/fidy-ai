@@ -11,6 +11,8 @@ const settledPairings = `SELECT p.ordinal,p.expires_at_ms FROM browser_pairings 
 
 const settledInvitations = `SELECT i.id,i.expires_at_ms FROM whatsapp_invitations i WHERE NOT EXISTS(SELECT 1 FROM provider_attempts a WHERE a.invitation=i.id AND a.state='bound' AND a.acknowledged=0)`;
 
+const settledConsentExchanges = `SELECT e.id,e.expires_at_ms FROM whatsapp_consent_exchanges e WHERE e.decision IS NULL OR e.decision='declined' OR EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=e.id AND w.user_id=e.user_id AND w.established=1)`;
+
 export const drainBootstrapExpiry = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
 
@@ -30,6 +32,10 @@ export const drainBootstrapExpiry = Effect.fn(function* (now: number) {
   yield* sql.unsafe(
     `DELETE FROM whatsapp_invitations WHERE id IN(SELECT id FROM (${settledInvitations}) WHERE expires_at_ms<=? ORDER BY expires_at_ms LIMIT ?)`,
     [now - retentionAfterExpiryMs, pageSize]
+  );
+  yield* sql.unsafe(
+    `DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM (${settledConsentExchanges}) WHERE expires_at_ms<=? ORDER BY expires_at_ms LIMIT ?)`,
+    [now, pageSize]
   );
   yield* sql`DELETE FROM oauth_public_clients WHERE id IN(SELECT id FROM oauth_public_clients WHERE last_used_at_ms<=${now - oauthClientIdleMs} OR (last_used_at_ms=created_at_ms AND created_at_ms<=${now - oauthClientUnusedMs}) ORDER BY last_used_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_review_requests WHERE id IN(SELECT id FROM oauth_review_requests WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
@@ -65,7 +71,8 @@ export const directoryDeadline = Effect.gen(function* () {
       ((SELECT min(expires_at_ms) FROM pat_bootstrap)),
       ((SELECT min(expires_at_ms) FROM bootstrap_admissions)),
       ((SELECT min(expires_at_ms) FROM (${settledPairings}))),
-      ((SELECT min(expires_at_ms)+? FROM (${settledInvitations})))
+      ((SELECT min(expires_at_ms)+? FROM (${settledInvitations}))),
+      ((SELECT min(expires_at_ms) FROM (${settledConsentExchanges})))
     )`,
     [oauthClientIdleMs, supportAdmissionHour, retentionAfterExpiryMs]
   );

@@ -1,0 +1,497 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { expect } from "vitest";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
+import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "../user-store.test-fixture";
+
+const secret = "callback-fixture-secret";
+
+const caller = "CO.Newcomer";
+
+const SentMessage = Schema.Union([
+  Schema.Struct({
+    id: Schema.String,
+    recipient: Schema.String,
+    type: Schema.Literal("text"),
+    text: Schema.Struct({ body: Schema.String }),
+  }),
+  Schema.Struct({
+    id: Schema.String,
+    recipient: Schema.String,
+    type: Schema.Literal("interactive"),
+    interactive: Schema.Struct({
+      body: Schema.Struct({ text: Schema.String }),
+      action: Schema.Struct({
+        buttons: Schema.Array(Schema.Struct({ reply: Schema.Struct({ title: Schema.String }) })),
+      }),
+    }),
+  }),
+]);
+
+const RecordedSend = Schema.Struct({
+  id: Schema.String,
+  body: Schema.Record(Schema.String, Schema.Json),
+});
+
+type SendOptions = Partial<Omit<Parameters<typeof inboundWith>[1], "content">>;
+
+type ShownMessage = Readonly<{ body: string; buttons: ReadonlyArray<string> }>;
+
+const setup = Effect.gen(function* () {
+  const runtime = yield* (yield* nativeHostedPlatform)();
+
+  const provider = (yield* native(() =>
+    runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
+  )).getByName("provider");
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const outbound = Effect.fn(function* (recipient: string) {
+    const recorded = yield* Schema.decodeUnknownEffect(Schema.Array(RecordedSend))(
+      yield* native(() =>
+        provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
+      )
+    );
+
+    const messages = yield* Effect.forEach(recorded, (sent) =>
+      Schema.decodeUnknownEffect(SentMessage)({ ...sent.body, id: sent.id })
+    );
+
+    return messages.filter((message) => message.recipient === recipient);
+  });
+
+  const send = Effect.fn(function* (content: InboundContent, options: SendOptions = {}) {
+    const response = yield* inboundWith(runtime, { caller, secret, ...options, content });
+    yield* native(() => response.arrayBuffer());
+
+    return response.status;
+  });
+
+  const routes = native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"));
+
+  return { runtime, provider, directory, outbound, send, routes };
+});
+
+const text = (body: string): InboundContent => ({ type: "text", text: { body } });
+
+const acepto: InboundContent = {
+  type: "interactive",
+  interactive: {
+    type: "button_reply",
+    button_reply: { id: "fidy-consent-accept", title: "Acepto" },
+  },
+};
+
+const RegisteredUser = Schema.Array(Schema.Struct({ user_id: Schema.String }));
+
+const registered = Effect.fn(function* (
+  { runtime, directory }: Effect.Success<typeof setup>,
+  bsuid: string = caller
+) {
+  const [route] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+    yield* native(() =>
+      directory.exec("SELECT user_id FROM whatsapp_routes WHERE bsuid=? AND established=1", bsuid)
+    )
+  );
+
+  if (route === undefined) return yield* Effect.die("Missing registered caller");
+
+  const store = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
+  );
+
+  return { userId: route.user_id, store };
+});
+
+const onboardingEvidence =
+  "SELECT (SELECT trial_ends_at_ms-trial_started_at_ms FROM users) AS trial,(SELECT whatsapp_bsuid FROM users) AS identity,(SELECT count(*) FROM provider_credentials) AS providers,(SELECT count(*) FROM backup_recovery_credentials) AS recovery,(SELECT json_extract(disclosure_json,'$.revision') FROM consent_history WHERE record_type='processing_grant') AS revision,(SELECT disclosure_message_id FROM consent_history) AS disclosure,(SELECT decision_message_id FROM consent_history) AS decision,(SELECT count(*) FROM transactions) AS transactions";
+
+const invitationOf = (message: typeof SentMessage.Type): ShownMessage =>
+  message.type === "interactive"
+    ? {
+        body: message.interactive.body.text,
+        buttons: message.interactive.action.buttons.map(({ reply }) => reply.title),
+      }
+    : { body: message.text.body, buttons: [] };
+
+const firstMessages: ReadonlyArray<readonly [string, InboundContent]> = [
+  ["photo", { type: "image", image: { id: "media.photo", caption: "almuerzo 25 mil" } }],
+  [
+    "voice note",
+    {
+      type: "audio",
+      audio: { id: "media.voice" },
+      kapso: { transcript: { text: "almuerzo 25 mil" } },
+    },
+  ],
+  ["unusable voice note", { type: "audio", audio: { id: "media.silent" } }],
+  ["document", { type: "document", document: { id: "media.pdf", filename: "extracto.pdf" } }],
+];
+
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect.each(firstMessages)(
+    "answers an unknown caller's first %s with the invitation without processing its content",
+    ([, content]) =>
+      Effect.gen(function* () {
+        const { send, outbound, routes } = yield* setup;
+
+        expect(yield* send(content)).toBe(200);
+        expect((yield* outbound(caller)).map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+        expect(yield* routes).toEqual([{ n: 0 }]);
+      })
+  );
+
+  test.effect(
+    "answers an unknown caller's first text with the WhatsApp Consent disclosure and an Acepto button, creating no User",
+    () =>
+      Effect.gen(function* () {
+        const { send, outbound, routes } = yield* setup;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+
+        const messages = yield* outbound(caller);
+        expect(messages.map(invitationOf)).toEqual([
+          { body: whatsappSignupDisclosure().text, buttons: ["Acepto"] },
+        ]);
+        expect(whatsappSignupDisclosure().text).toContain(
+          whatsappSignupDisclosure().policy.publicUrl
+        );
+        expect(yield* routes).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
+    "resends the invitation for each new message before acceptance but never for a redelivered one",
+    () =>
+      Effect.gen(function* () {
+        const { send, outbound } = yield* setup;
+        const first = { message: "wamid.first" };
+
+        expect(yield* send(text("Hola"), first)).toBe(200);
+        expect(yield* send(text("Hola"), first)).toBe(200);
+        expect(yield* send(firstMessages[0]?.[1] ?? text("Foto"))).toBe(200);
+        expect(yield* send(text("¿Hola?"))).toBe(200);
+
+        expect((yield* outbound(caller)).map(invitationOf)).toEqual(
+          Array.from({ length: 3 }, () => ({
+            body: whatsappSignupDisclosure().text,
+            buttons: ["Acepto"],
+          }))
+        );
+      })
+  );
+  test.effect(
+    "answers a typed acceptance with the instructions to tap Acepto and a typed refusal with an acknowledgement, creating no User",
+    () =>
+      Effect.gen(function* () {
+        const { send, outbound, routes } = yield* setup;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        expect(yield* send(text("Acepto"))).toBe(200);
+        expect(yield* send(text("No acepto"))).toBe(200);
+        expect(yield* send(text("Hola de nuevo"))).toBe(200);
+
+        const messages = yield* outbound(caller);
+        expect(messages.map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+          ["Acepto"],
+          ["Acepto"],
+          [],
+          ["Acepto"],
+        ]);
+        expect(messages.map(invitationOf)[1]?.body).toContain(
+          "Toca «Acepto» para crear tu cuenta. Escribir un mensaje no cuenta como aceptación."
+        );
+        expect(messages.map(invitationOf)[2]?.body).toBe(
+          "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras."
+        );
+        expect(yield* routes).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
+    "creates the User, ConsentRecord, TrialPeriod and WhatsAppIdentity from the Acepto button and invites a first expense",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(firstMessages[1]?.[1] ?? text("almuerzo 25 mil"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
+
+        const messages = yield* outbound(caller);
+        expect(messages).toHaveLength(2);
+        expect(messages.map(invitationOf)[1]?.body).toContain("Prueba: *almuerzo 25 mil*");
+
+        const { store } = yield* registered(subject);
+        expect(yield* native(() => store.exec(onboardingEvidence))).toEqual([
+          {
+            trial: 604800000,
+            identity: caller,
+            providers: 0,
+            recovery: 0,
+            revision: whatsappSignupDisclosure().revision,
+            disclosure: invitation.id,
+            decision: "wamid.accept",
+            transactions: 0,
+          },
+        ]);
+      })
+  );
+  test.effect(
+    "never starts signup again for a WhatsAppIdentity that already belongs to a User",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* send(acepto, { ...accepted, message: "wamid.again" })).toBe(200);
+        expect(yield* send(text("almuerzo 25 mil"), { occurredMs: now + 3000 })).toBe(202);
+
+        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+          ["Acepto"],
+          [],
+        ]);
+        const { store } = yield* registered(subject);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ users: 1, consents: 1 }]);
+      })
+  );
+  test.effect(
+    "creates nothing when acceptance fails part-way and completes exactly once on redelivery",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { runtime, directory, send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        const maintenance = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "Maintenance", {
+            name: "core-maintenance-v1",
+          })
+        );
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        yield* native(() =>
+          maintenance.exec(
+            "CREATE TRIGGER refuse_lifetime BEFORE INSERT ON lifetime_registry BEGIN SELECT RAISE(ABORT,'offline'); END"
+          )
+        );
+        expect(yield* send(acepto, accepted)).toBe(503);
+        yield* native(() => maintenance.exec("DROP TRIGGER refuse_lifetime"));
+
+        const [reserved] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+          yield* native(() =>
+            directory.exec("SELECT user_id FROM whatsapp_routes WHERE established=0")
+          )
+        );
+
+        if (reserved === undefined) return yield* Effect.die("Missing reservation");
+
+        const store = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: reserved.user_id })
+        );
+
+        const created = native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+          )
+        );
+
+        yield* native(() =>
+          store.exec(
+            "CREATE TRIGGER refuse_consent BEFORE INSERT ON consent_history BEGIN SELECT RAISE(ABORT,'offline'); END"
+          )
+        );
+        expect(yield* send(acepto, accepted)).toBe(503);
+        expect(yield* created).toEqual([{ users: 0, consents: 0 }]);
+        expect(yield* outbound(caller)).toHaveLength(1);
+
+        yield* native(() => store.exec("DROP TRIGGER refuse_consent"));
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(yield* created).toEqual([{ users: 1, consents: 1 }]);
+        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+          ["Acepto"],
+          [],
+        ]);
+        expect((yield* registered(subject)).userId).toBe(reserved.user_id);
+      })
+  );
+  test.effect.each([
+    ["per-caller", "wa:15:123456789012345" + caller, 6],
+    ["global", "whatsapp-sends", 1000],
+  ] as const)("refuses the invitation once the %s send limit is spent", ([, scope, limit]) =>
+    Effect.gen(function* () {
+      const { directory, send, outbound } = yield* setup;
+
+      yield* native(() =>
+        directory.exec(
+          "WITH RECURSIVE n(i) AS(VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<?) INSERT INTO bootstrap_admissions(scope,expires_at_ms) SELECT ?,4102444800000 FROM n",
+          limit,
+          scope
+        )
+      );
+
+      expect(yield* send(text("Hola"))).toBe(429);
+      expect(yield* outbound(caller)).toEqual([]);
+    })
+  );
+  test.effect(
+    "grants Consent only for the button on a delivered invitation, after it was sent, from its endpoint",
+    () =>
+      Effect.gen(function* () {
+        const { send, outbound, routes } = yield* setup;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        expect(yield* send(acepto, { reply: invitation.id, occurredMs: now - 60000 })).toBe(409);
+        expect(
+          yield* send(acepto, {
+            reply: invitation.id,
+            occurredMs: now + 2000,
+            endpoint: "999999999999999",
+          })
+        ).toBe(409);
+        expect(yield* send(acepto, { reply: "wamid.forged", occurredMs: now + 2000 })).toBe(200);
+        expect(yield* send(acepto, { occurredMs: now + 2000 })).toBe(200);
+        expect(yield* routes).toEqual([{ n: 0 }]);
+        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+          ["Acepto"],
+          ["Acepto"],
+          ["Acepto"],
+        ]);
+      })
+  );
+  test.effect.each([
+    ["CO.Uncertain", 503, 200],
+    ["CO.Rejected", 200, 409],
+  ] as const)(
+    "claims the invitation send for %s once and never resends it on redelivery",
+    ([source, first, redelivered]) =>
+      Effect.gen(function* () {
+        const { send, routes } = yield* setup;
+        const original = { caller: source, message: "wamid.unanswered" };
+
+        expect(yield* send(text("Hola"), original)).toBe(first);
+        expect(yield* send(text("Hola"), original)).toBe(redelivered);
+        expect(yield* routes).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
+    "records the next expense sentence after acceptance as the User's first Transaction",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { send, outbound, provider } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+        expect(yield* send(acepto, { reply: invitation.id, occurredMs: now + 2000 })).toBe(200);
+
+        const expense = {
+          direction: "outflow",
+          money: { amount: "25000", currency: "COP" },
+          occurredAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
+          notes: "Almuerzo",
+        };
+
+        yield* native(() =>
+          provider.fetch("https://fixture.invalid/tools", {
+            method: "POST",
+            body: JSON.stringify([
+              {
+                name: "transactions__createTransaction",
+                arguments: JSON.stringify({ payload: expense }),
+              },
+            ]),
+          })
+        );
+        expect(yield* send(text("almuerzo 25 mil"), { occurredMs: now + 3000 })).toBe(202);
+        yield* native(() => provider.fetch("https://fixture.invalid/release"));
+
+        const { store } = yield* registered(subject);
+
+        const recorded = yield* native(() =>
+          store.exec("SELECT amount,currency,direction,notes FROM transactions")
+        ).pipe(
+          Effect.repeat({
+            until: (rows) => rows.length > 0,
+            times: 60,
+            schedule: Schedule.spaced("100 millis"),
+          })
+        );
+
+        expect(recorded).toEqual([
+          { amount: "25000", currency: "COP", direction: "outflow", notes: "Almuerzo" },
+        ]);
+      })
+  );
+  test.effect("creates one User and one welcome under concurrent Acepto taps", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      const taps = yield* Effect.forEach(
+        ["wamid.tap-1", "wamid.tap-2"],
+        (message) => send(acepto, { reply: invitation.id, message, occurredMs: now + 2000 }),
+        { concurrency: 2 }
+      );
+
+      expect(taps).toEqual([200, 200]);
+      expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
+        ["Acepto"],
+        [],
+      ]);
+      const { store } = yield* registered(subject);
+      expect(
+        yield* native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+          )
+        )
+      ).toEqual([{ users: 1, consents: 1 }]);
+    })
+  );
+});

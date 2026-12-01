@@ -34,19 +34,15 @@ import {
   encodeLocalRejection,
   settleLocalPlan,
 } from "../../canonical-admission/operations";
-import { type HostedCatalog, type LocalTurn } from "./local-turn";
+import { type LocalTurn, type ToolRound } from "./local-turn";
 import { appendEntry, entryIdentity, liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "../contract";
 
-type Action = {
-  turn: LocalTurn;
-  iteration: number;
-  storage: DurableObjectStorage;
-  catalog: HostedCatalog;
-} & Partial<{
-  confirmed: LocalReviewFacts;
-  commercial: { origin: string; offers: Option.Option<Schema.Json> };
-}>;
+type Action = ToolRound &
+  Partial<{
+    confirmed: LocalReviewFacts;
+    commercial: { origin: string; offers: Option.Option<Schema.Json> };
+  }>;
 
 const Outcome = Data.taggedEnum<CanonicalToolOutcome>();
 

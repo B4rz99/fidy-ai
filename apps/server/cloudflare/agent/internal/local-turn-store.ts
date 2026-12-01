@@ -1,6 +1,6 @@
 import { HostedPauseNotice } from "../../insights/contract";
 import { withEmailCaptureOffer } from "../../identity/operations";
-import type { LocalTurn } from "./local-turn";
+import { type LocalTurn, turnChannel } from "./local-turn";
 import { visibleChallenge } from "./local-challenge";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
@@ -350,8 +350,8 @@ export const propose = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const noticed = yield* (yield* HostedPauseNotice).include(turn.id, text);
 
-  const offers =
-    Option.isNone(turn.browser_id) && Option.isNone(yield* visibleChallenge(turn.id, current));
+  const whatsapp = turnChannel(turn) === "whatsapp";
+  const offers = whatsapp && Option.isNone(yield* visibleChallenge(turn.id, current));
 
   const answer = offers
     ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: noticed })
@@ -359,12 +359,12 @@ export const propose = Effect.fn(function* (
 
   const until = current + deliveryAcknowledgmentWindowMs;
 
-  if (Option.isNone(turn.browser_id)) {
+  if (whatsapp) {
     const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(answer);
     yield* sql`UPDATE hosted_whatsapp_inbound SET offer_ms=${current},answer_digest=${yield* receiptHash(encoded)} WHERE user_id=${turn.user_id} AND turn_id=${turn.id}`;
   }
 
   yield* sql`UPDATE hosted_turns SET state='proposed',answer=${answer},deadline_ms=${until},proposal_iteration=${iteration} WHERE id=${turn.id} AND state='running'`;
 
-  return Option.isNone(turn.browser_id) ? current : until;
+  return whatsapp ? current : until;
 });

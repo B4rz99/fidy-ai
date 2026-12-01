@@ -18,7 +18,6 @@ import {
 } from "../../../src/core/agent/contract";
 import { MemoryText } from "../../../src/core/memory/contract";
 import {
-  type HostedConversationChannel,
   HostedInferenceError,
   type HostedInferenceFailureReason,
   type HostedInferenceService,
@@ -36,7 +35,13 @@ import {
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { AgentUnavailable, type WhatsAppNoticeEnvironment } from "../contract";
 import { assembleWorkingContext } from "./working-context";
-import { type HostedCatalog, type LocalTurn, hostedCatalog } from "./local-turn";
+import {
+  type HostedCatalog,
+  type LocalTurn,
+  type ToolRound,
+  hostedCatalog,
+  turnChannel,
+} from "./local-turn";
 import {
   channelReply,
   channelStatus,
@@ -55,9 +60,6 @@ type Environment = OpenAiEnvironment &
     PRICING: Pick<DurableObjectNamespace, "getByName">;
     BROWSER_ORIGIN: string;
   };
-
-const turnChannel = (turn: LocalTurn): HostedConversationChannel =>
-  Option.isNone(turn.browser_id) ? "whatsapp" : "web";
 
 const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "running") {
   const sql = yield* SqliteClient;
@@ -194,13 +196,6 @@ const confirm = Effect.fn(function* (
 
   yield* present(turn, { text, iteration: 1 }, storage);
 });
-
-type ToolRound = {
-  turn: LocalTurn;
-  iteration: number;
-  storage: DurableObjectStorage;
-  catalog: HostedCatalog;
-};
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
@@ -461,12 +456,7 @@ type RoundState = {
   previous: RoundProgress;
 };
 
-type RoundScope = {
-  turn: LocalTurn;
-  storage: DurableObjectStorage;
-  env: Environment;
-  catalog: HostedCatalog;
-};
+type RoundScope = Omit<ToolRound, "iteration"> & Readonly<{ env: Environment }>;
 
 const completeRound = Effect.fn(function* (
   result: HostedTextResult<LocalInferenceServices>,

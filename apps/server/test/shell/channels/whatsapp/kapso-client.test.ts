@@ -35,6 +35,7 @@ import {
   DisclosureDeliveryCorrelationToken,
   HostedDeliveryCorrelationToken,
   WhatsAppBusinessPhoneNumberId,
+  WhatsAppConsentAcceptance,
   type WhatsAppDelivery,
   WhatsAppSendFailed,
 } from "~/shell/channels/whatsapp/contract";
@@ -825,6 +826,49 @@ it.effect(
       });
       expect(body).not.toHaveProperty("text");
     })
+);
+
+it.effect("offers the Consent disclosure with one fixed Acepto reply button", () =>
+  Effect.gen(function* () {
+    let outboundRequest: Option.Option<OutboundHttpRequest> = Option.none();
+
+    const service = makeService({
+      execute: (request) => {
+        outboundRequest = Option.some(request);
+
+        return Effect.succeed({
+          status: 200,
+          headers: {},
+          body: new TextEncoder().encode(
+            JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: "wamid.consent" }] })
+          ),
+        });
+      },
+    });
+
+    yield* service.sendText(
+      sendInput({
+        text: TranscriptText.make("Toca Acepto para crear tu cuenta."),
+        confirmation: Option.some(WhatsAppConsentAcceptance.make({})),
+      })
+    );
+    const request = Option.getOrThrow(outboundRequest);
+
+    if (!Predicate.isTagged(request, "KapsoMessages")) {
+      return yield* Effect.die("Unexpected destination");
+    }
+
+    expect(yield* Schema.decodeEffect(UnknownJsonString)(request.body)).toMatchObject({
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: "Toca Acepto para crear tu cuenta." },
+        action: {
+          buttons: [{ type: "reply", reply: { id: "fidy-consent-accept", title: "Acepto" } }],
+        },
+      },
+    });
+  })
 );
 
 it.effect("refuses an oversized confirmation review before provider egress", () =>

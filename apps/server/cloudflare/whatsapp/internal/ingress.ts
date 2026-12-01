@@ -12,12 +12,11 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 import { OutboundHttpLive, installedProviderFetch } from "../../outbound-http/runtime";
 import { nativeStatusAdmission } from "./registered-send";
-import { routeNativeInvitation } from "../../provider-authentication/runtime";
+import { routeWhatsAppSignup } from "./signup";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { Sha256Digest } from "../../../src/shell/consent/contract";
 import {
   type WhatsAppDocument,
-  type WhatsAppInboundEvent,
   type WhatsAppText,
   type WhatsAppVoiceTranscript,
   maxWhatsAppFutureTimestampMinutes,
@@ -64,13 +63,6 @@ const dayMs = 86_400_000;
 
 const maxInitiatingEventAgeMs =
   dayMs - Duration.toMillis(Duration.minutes(maxWhatsAppFutureTimestampMinutes));
-
-type TextInbound = WebhookInbound &
-  Readonly<{
-    event: WhatsAppInboundEvent & {
-      content: typeof WhatsAppText.Type;
-    };
-  }>;
 
 const boundedBody = (request: Request): Effect.Effect<Option.Option<Uint8Array>, void> => {
   const stream = request.body;
@@ -192,62 +184,51 @@ const withHostedContent = (
     Match.orElse((spoken): WhatsAppTurnAdmission => ({ ...admission, text: spoken.text }))
   );
 
-const routeHostedInbound = (
+const routeKnownInbound = (
   environment: Environment,
   input: WebhookInbound,
-  resolved?: UserId
-): Effect.Effect<Option.Option<Response>, void, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const known =
-      resolved === undefined ? yield* findOwner(environment, input) : Option.some(resolved);
-
-    if (isResponse(known)) return Option.some(known);
-
-    if (Option.isNone(known)) {
-      return Predicate.isTagged(input.event.content, "Image")
-        ? Option.some(answer(HTTP_UNAVAILABLE))
-        : Option.none();
-    }
-
-    const userId = known.value;
-
-    const response = yield* Match.value(input.event.content).pipe(
-      Match.tag("Image", (image) =>
-        routeAttachment(environment, input, {
-          userId,
-          mediaId: image.mediaId,
-          caption: Option.some(Option.getOrElse(image.caption, () => "")),
-        })
-      ),
-      Match.tag("UnusableVoiceTranscript", () => refuseVoice(environment, input, userId)),
-      Match.orElse((content) =>
-        attempt(() =>
-          environment.onHostedText(
-            withHostedContent(hostedAdmission(environment, input, userId), content)
-          )
+  userId: UserId
+): Effect.Effect<Response, void, HttpClient.HttpClient> =>
+  Match.value(input.event.content).pipe(
+    Match.tag("ConsentChoice", () => Effect.succeed(answer(HTTP_OK))),
+    Match.tag("Document", (document) =>
+      routeAttachment(environment, input, {
+        userId,
+        mediaId: document.mediaId,
+        caption: Option.none(),
+      })
+    ),
+    Match.tag("Image", (image) =>
+      routeAttachment(environment, input, {
+        userId,
+        mediaId: image.mediaId,
+        caption: Option.some(Option.getOrElse(image.caption, () => "")),
+      })
+    ),
+    Match.tag("UnusableVoiceTranscript", () => refuseVoice(environment, input, userId)),
+    Match.orElse((content) =>
+      attempt(() =>
+        environment.onHostedText(
+          withHostedContent(hostedAdmission(environment, input, userId), content)
         )
       )
-    );
+    )
+  );
 
-    return Option.some(response);
-  });
-
-const routeTextInbound = (
+const resolveCaller = (
   environment: Environment,
-  input: TextInbound
-): Effect.Effect<
-  Response,
-  void,
-  Digest.Digest | SecureRandom.SecureRandom | HttpClient.HttpClient
-> =>
+  input: WebhookInbound
+): Effect.Effect<Response | UserId, void, HttpClient.HttpClient> =>
   Effect.gen(function* () {
-    const selected = yield* routeNativeInvitation(environment, input);
+    if (!Predicate.isTagged(input.event.content, "Text")) {
+      const owner = yield* findOwner(environment, input);
 
-    if (isResponse(selected)) return selected;
+      if (isResponse(owner)) return owner;
 
-    return Option.getOrElse(yield* routeHostedInbound(environment, input, selected), () =>
-      answer(HTTP_CONFLICT)
-    );
+      if (Option.isSome(owner)) return owner.value;
+    }
+
+    return yield* routeWhatsAppSignup(environment, input);
   });
 
 const missingRecipient = 404;
@@ -307,24 +288,6 @@ const routeAttachment = Effect.fn(function* (
       .getByName(userId)
       .fetch(Option.isNone(caption) ? localDocumentUrl : localMediaUrl, { method: "POST", body })
   );
-});
-
-const routeDocument = Effect.fn(function* (
-  environment: Environment,
-  input: WebhookInbound,
-  mediaId: string
-) {
-  const owner = yield* findOwner(environment, input);
-
-  if (isResponse(owner)) return owner;
-
-  return Option.isNone(owner)
-    ? answer(HTTP_UNPROCESSABLE)
-    : yield* routeAttachment(environment, input, {
-        userId: owner.value,
-        mediaId,
-        caption: Option.none(),
-      });
 });
 
 const routeIdentityChange = Effect.fn(function* (base: WebhookBase, environment: Environment) {
@@ -416,20 +379,11 @@ const handleInbound = (
       receivedAtMs: DateTime.toEpochMillis(base.receivedAt),
     };
 
-    if (Predicate.isTagged(input.event.content, "Document")) {
-      return yield* routeDocument(environment, input, input.event.content.mediaId);
-    }
+    const caller = yield* resolveCaller(environment, input);
 
-    if (!Predicate.isTagged(input.event.content, "Text")) {
-      const hosted = yield* routeHostedInbound(environment, input);
+    if (isResponse(caller)) return caller;
 
-      return Option.isSome(hosted) ? hosted.value : answer(HTTP_UNPROCESSABLE);
-    }
-
-    return yield* routeTextInbound(environment, {
-      ...input,
-      event: { ...input.event, content: input.event.content },
-    });
+    return yield* routeKnownInbound(environment, input, caller);
   });
 
 const handleHostedLifecycle = (

@@ -110,6 +110,9 @@ The Directory reserves a Wompi environment and billing reference, a WhatsApp bus
 and delivery correlation, or a forwarding local part at the configured domain. Each route names
 one User and one retained operation. The route must exist before a charge, message send, or
 forwarding-address disclosure. The Email Worker continues to refuse inbound forwarded messages.
+An unknown WhatsApp caller's pending Consent exchange stays in the Directory until the explicit
+«Acepto» decision reserves its identity route. The new User then commits its ConsentRecord,
+TrialPeriod and WhatsAppIdentity in one transaction before the Directory establishes the route.
 
 Core verifies provider proof before awaiting durable Queue acceptance. A billing Workflow looks up
 the signed Wompi transaction ID and routes its verified reference. The User checks the captured

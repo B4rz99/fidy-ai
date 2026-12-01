@@ -25,6 +25,7 @@ import {
   type InvalidWhatsAppSignature,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
+  WhatsAppConsentAcceptance,
   type WhatsAppDelivery,
   type WhatsAppDeliveryLookup,
   type WhatsAppDisclosureLifecycleEvidence,
@@ -142,6 +143,39 @@ export const makeHostedSender = ({
 export const makeWhatsAppDelivery: (
   input: Parameters<typeof buildDelivery>[0]
 ) => WhatsAppDelivery = (input) => buildDelivery(input);
+
+export type OnboardingReply = Readonly<{ text: string; acceptButton: boolean }>;
+
+export const onboardingReplySender = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): ((
+  event: WhatsAppInboundEvent,
+  reply: OnboardingReply
+) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+  const client = buildDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return (event, reply) =>
+    client.sendText({
+      businessPhoneNumberId: event.businessPhoneNumberId,
+      destination: {
+        recipient: event.caller.businessScopedUserId,
+        sandboxPhone: event.caller.phoneNumber,
+      },
+      text: TranscriptText.make(reply.text),
+      confirmation: reply.acceptButton
+        ? Option.some(WhatsAppConsentAcceptance.make({}))
+        : Option.none(),
+      opaqueCallbackData: Option.none(),
+    });
+};
 
 export const voiceUnavailableSender = (
   input: Readonly<{

@@ -99,6 +99,11 @@ export const cleanDirectoryCase = Effect.fn(function* (
 
   if (invitations.length === deletionPage) return false;
 
+  const exchanges =
+    yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE user_id=${user} LIMIT 32) RETURNING id`;
+
+  if (exchanges.length === deletionPage) return false;
+
   const unfinished = yield* Effect.findFirst(
     [
       "session_routes",

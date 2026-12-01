@@ -1,5 +1,5 @@
 import { TranscriptText } from "~/core/agent/contract";
-import { WhatsAppText } from "~/shell/channels/whatsapp/contract";
+import { WhatsAppConsentChoice, WhatsAppText } from "~/shell/channels/whatsapp/contract";
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect, Exit, Option, Redacted } from "effect";
 import { authenticateWhatsAppInbound } from "~/shell/channels/whatsapp/operations";
@@ -8,7 +8,11 @@ const secret = "kapso-confirmation-test-secret-32-characters";
 
 const command = `CONFIRMAR ${"a".repeat(64)}`;
 
-const decode = (id: string, signature?: string): ReturnType<typeof authenticateWhatsAppInbound> => {
+const decode = (
+  id: string,
+  signature?: string,
+  title = "Confirmar"
+): ReturnType<typeof authenticateWhatsAppInbound> => {
   const rawBody = new TextEncoder().encode(
     JSON.stringify({
       message: {
@@ -17,7 +21,7 @@ const decode = (id: string, signature?: string): ReturnType<typeof authenticateW
         type: "interactive",
         from_user_id: "CO.573001234567",
         context: { id: "wamid.confirm-button-outbound" },
-        interactive: { type: "button_reply", button_reply: { id, title: "Confirmar" } },
+        interactive: { type: "button_reply", button_reply: { id, title } },
       },
       conversation: { business_scoped_user_id: "CO.573001234567" },
       phone_number_id: "123456789012345",
@@ -58,5 +62,18 @@ it.effect(
       );
 
       expect(Exit.isFailure(yield* decode(command, "00".repeat(32)).pipe(Effect.exit))).toBe(true);
+    })
+);
+
+it.effect(
+  "projects only the fixed Acepto button as a consent choice bound to its replied message",
+  () =>
+    Effect.gen(function* () {
+      const receipt = yield* decode("fidy-consent-accept", undefined, "Acepto");
+      expect(receipt.events[0].content).toEqual(WhatsAppConsentChoice.make({ choice: "accept" }));
+      expect(receipt.events[0].replyToMessageId).toEqual(
+        Option.some("wamid.confirm-button-outbound")
+      );
+      expect(Exit.isFailure(yield* decode("fidy-consent-decline").pipe(Effect.exit))).toBe(true);
     })
 );

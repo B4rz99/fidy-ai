@@ -13,7 +13,7 @@ import {
   PendingConsentDraft,
   type PendingConsentInput,
 } from "./contract";
-import { acceptedReplies, declinedReplies, normalizeReply } from "~/core/consent/internal/replies";
+import { declinedReplies, normalizeReply } from "~/core/consent/internal/replies";
 
 const patRevocationRevision = "pat-revocation-2026-09";
 
@@ -42,13 +42,8 @@ const patRevocationDisclosures: PATRevocationDisclosures = {
   }),
 };
 
-const decideTextReply = (reply: string): ConsentReplyDecision => {
-  if (declinedReplies.has(reply)) return ConsentReplyDecision.Declined();
-
-  if (acceptedReplies.has(reply)) return ConsentReplyDecision.Accepted();
-
-  return ConsentReplyDecision.Clarify();
-};
+const decideTextReply = (reply: string): ConsentReplyDecision =>
+  declinedReplies.has(reply) ? ConsentReplyDecision.Declined() : ConsentReplyDecision.Clarify();
 
 export const decideConsentReply = (
   content: ConsentInboundContent
@@ -63,7 +58,7 @@ export const decideConsentReply = (
     )
   );
 
-export const makePendingConsentDraft = (
+export const draftPendingConsent = (
   input: PendingConsentInput
 ): Effect.Effect<PendingConsentDraft> =>
   Effect.succeed(

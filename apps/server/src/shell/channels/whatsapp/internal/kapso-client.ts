@@ -1,5 +1,5 @@
 import { HostedTurnConfirmation } from "~/shell/agent/contract";
-import { Config, Context, Data, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Config, Context, Data, DateTime, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
 import { type TranscriptText } from "~/core/agent/contract";
 import {
@@ -11,6 +11,7 @@ import {
   WhatsAppProviderMessageId,
   WhatsAppSendFailed,
   type WhatsAppSentMessage,
+  consentAcceptanceButtonId,
 } from "~/shell/channels/whatsapp/contract";
 import { TelemetryHttpStatus } from "~/shell/observability/contract";
 import { type OutboundHttpFailure, OutboundHttpRequest } from "~/shell/outbound-http/contract";
@@ -166,13 +167,21 @@ const encodeTextMessage = ({
     ...address,
     ...Option.match(confirmation, {
       onNone: () => ({ type: "text", text: { body: text } }),
-      onSome: ({ command }) => ({
+      onSome: (button) => ({
         type: "interactive",
         interactive: {
           type: "button",
           body: { text },
           action: {
-            buttons: [{ type: "reply", reply: { id: command, title: "Confirmar" } }],
+            buttons: [
+              {
+                type: "reply",
+                reply:
+                  "command" in button
+                    ? { id: button.command, title: "Confirmar" }
+                    : { id: consentAcceptanceButtonId, title: "Acepto" },
+              },
+            ],
           },
         },
       }),
@@ -242,7 +251,8 @@ export const makeWhatsAppDelivery = ({
 
     if (
       Option.isSome(input.confirmation) &&
-      (!Schema.is(HostedTurnConfirmation)(input.confirmation.value) ||
+      ((!Predicate.isTagged(input.confirmation.value, "ConsentAcceptance") &&
+        !Schema.is(HostedTurnConfirmation)(input.confirmation.value)) ||
         input.text.length > maximumReplyButtonBodyLength)
     ) {
       return yield* rejected("invalid_response");

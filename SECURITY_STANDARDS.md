@@ -158,8 +158,9 @@ Windows local-machine persistence verified against the pinned runtime; file/envi
 URLs, browser state, arguments and diagnostics are not bearer-storage channels. Local logout removes
 saved access without asserting server revocation.
 
-Google and Microsoft signup, on the web or through WhatsApp, require a ProviderCredential keyed by the validated canonical issuer
-and subject. WhatsApp-led signup additionally requires current versioned Consent and explicit confirmation of the exact reviewed association from that authenticated caller. Contact email never establishes identity, merges Users, creates a VerifiedEmailCredential,
+Google and Microsoft signup on the web requires a ProviderCredential keyed by the validated canonical issuer
+and subject. WhatsApp signup creates a User with only a WhatsAppIdentity, after current versioned Consent from that authenticated caller
+([ADR 0064](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md)). Contact email never establishes identity, merges Users, creates a VerifiedEmailCredential,
 or substitutes mailbox ownership proof. Missing/changed email claims preserve the same User.
 A VerifiedEmailCredential is globally unique after
 trim-and-lowercase normalization; provider-specific dot or plus-address folding is not proof of
@@ -186,26 +187,19 @@ Lost recovery responses cannot be redisclosed or recreated through completion re
 login can prove established ownership after an ambiguous signup, while ordinary work retains live
 Consent checks. Expired provider protocol state is removed after one day.
 
-WhatsApp invitation references and review identifiers are public correlation, never credential or session authority.
-A signed first message permits only a short first-party signup link and bounded source metadata, not
-Consent, a User or financial processing. Bind one ten-minute invitation to the authenticated Business
-Portfolio/BSUID, business phone endpoint and one browser-private pairing. The browser accepts the
-current versioned disclosure and verifies Google/Microsoft. Its private status supplies the selected
-provider account and a per-attempt prepared confirmation. Opening the fixed WhatsApp destination
-or clicking the browser button grants no authority. Only sending the exact prepared confirmation
-from the authenticated originating chat settles that review. Match the retained text/code, exact
-provider attempt, original caller/endpoint and post-review native timestamp; a provider retry must
-invalidate every earlier review. Keep browser-private proof in the mounted first-party controller,
-never in the return URL or WhatsApp. Recheck native confirmation, provider verification, private
-pairing, expiry and initial-association uniqueness in the completion batch; consume once.
-Existing provider Users retain their UserId, Consent, TrialPeriod and recovery credential. Initial linking
-refuses any established channel association, never replaces it. Chat sends claim once before provider I/O;
-ambiguous results never resend. Charge each send against the bounded native spend policy before egress.
-Required negative evidence covers first-claim forwarded invitations, caller/endpoint/text mismatch,
-pre-review messages, replaced attempts, denial, expiry, replay/concurrency, conflicts, rollback and
-ambiguous delivery, through authenticated Ingress, Core and the named User. Remove expired invitation metadata after
-one day and include associated invitations in credential erasure. Original accepted-chat handoffs
-retain their exact native reply and accepted exchange requirement until expiry; durable legal evidence remains.
+A signed message of any type from an unknown Business Portfolio/BSUID permits only the current WhatsApp
+disclosure with a fixed «Acepto» reply button, never Consent, a User or financial processing; its content
+is neither processed nor retained. Charge each send against the per-caller and global native spend
+windows before egress. Each inbound message claims at most one send before provider I/O; ambiguous
+results never resend and definitive rejections refuse redelivery. The pending exchange binds the
+caller, business phone endpoint and disclosure revision and expires after 24 hours. Only the button
+reply to an exact recorded invitation message from the same caller and endpoint, signed after that
+send, grants Consent; typed text, a forged or unknown replied-to message and stale exchanges do not.
+Acceptance reserves the identity route, then commits the User, its ConsentRecord with the disclosure
+snapshot and both provider message ids, TrialPeriod and WhatsAppIdentity in one User transaction
+before establishing the route. A failure leaves nothing at the User; redelivery resumes the same
+reservation and concurrent decisions create one User. An established WhatsAppIdentity never re-enters
+signup. Remove expired pre-Consent exchanges and include accepted ones in credential erasure.
 
 Microsoft accepts personal and work/school accounts from all public-cloud Entra tenants by explicit
 User decision in #1090. The common v2 authority is initiation policy, never a wildcard issuer.
@@ -290,10 +284,9 @@ anonymisation, provider payloads, reporting context, or personal-data deletion.
 
 **Invariant:** before onboarding Consent acceptance, Fidy performs no financial processing, answers
 no finance question, and persists no personal content beyond what is strictly required to present
-and record the pending decision. Acceptance permits the bounded first-party provider handoff,
-provider-account authentication and originating-chat association review. No stable User, WhatsAppIdentity,
-ConsentRecord, Transcript or financial processing exists until provider verification and exact chat
-confirmation atomically complete onboarding. Contact email is optional and creates no mailbox credential. Consent and revocation evidence is tied to the stable User and retains the exact historical
+and record the pending decision. No stable User, WhatsAppIdentity, ConsentRecord, Transcript or
+financial processing exists until onboarding atomically completes: on the web after provider
+verification, in WhatsApp after the explicit «Acepto» button decision. Contact email is optional and creates no mailbox credential. Consent and revocation evidence is tied to the stable User and retains the exact historical
 context needed to remain interpretable.
 
 Explicit Consent revocation does not block authentication needed to reach Fidy-owned
@@ -331,7 +324,7 @@ AuditLogEntries remain allowlisted and never record free-text bodies.
 trace retention and anonymisation states; verify deletion/expiry is executable and tested rather
 than documentary.
 
-**Violation examples:** creating a User before provider verification and required originating-chat confirmation;
+**Violation examples:** creating a User before the explicit Consent decision, or from typed WhatsApp text;
 forwarding an entire transcript when one message is needed; keeping raw emails indefinitely because
 anonymised fixtures also exist; saving a PDF password in the transcript.
 

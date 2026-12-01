@@ -110,7 +110,7 @@ export const EmailForwardingLocalPart = Schema.String.check(
 
 export type EmailForwardingLocalPart = typeof EmailForwardingLocalPart.Type;
 
-export const forwardingDomain = "in.fidyapp.com";
+export const forwardingDomain = "fidymail.com";
 
 export const EmailForwardingAddressId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("EmailForwardingAddressId"))

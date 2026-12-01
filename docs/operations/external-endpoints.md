@@ -12,8 +12,8 @@ Cloudflare-owned endpoint boundary.
 - `api.fidyapp.com` reaches the public ingress Worker. Its `/health` route delegates to the private
   Core Worker through the `CORE` service binding; Core has no public hostname.
 - Google Workspace remains authoritative for mail at `@fidyapp.com`; its root MX records never change.
-- Forwarding addresses live on the `in.fidyapp.com` subdomain, so their inbound route to the Email
-  Worker stays separate from Google Workspace mail.
+- Forwarding addresses live on the separate `fidymail.com` zone. Its Email Routing catch-all
+  delivers every address to the Email Worker; nothing changes mail for `fidyapp.com`.
 - Email Workers own inbound email admission and handoff. Resend is outbound-only and is never an
   inbound webhook authority.
 - Kapso/Meta and Wompi remain specialist callback and egress boundaries. Their credentials and

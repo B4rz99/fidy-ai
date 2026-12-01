@@ -110,7 +110,7 @@ I/O. A stalled shared owner runs after the User page budget on the next tick. A 
 restores shared-owner priority.
 
 The Directory reserves a Wompi environment and billing reference, a WhatsApp business endpoint
-and delivery correlation, or a forwarding local part at the `in.fidyapp.com` Forwarding address
+and delivery correlation, or a forwarding local part at the `fidymail.com` Forwarding address
 domain. Each route names one User and one retained operation. The route must exist before a
 charge, message send, or forwarding-address disclosure. The Email Worker refuses every inbound message while `EMAIL_INTAKE` is disabled, and refuses
 unsupported senders before any receipt, capacity claim or R2 write. The hosted agent catalog hides

@@ -162,6 +162,28 @@ const manualForward = ({
     "",
   ].join("\r\n");
 
+const textForward = ({
+  to,
+  quotedSender,
+  text,
+}: Readonly<{ to: string; quotedSender: string; text: string }>): string =>
+  [
+    "From: Persona <persona@example.com>",
+    "To: " + to,
+    "Subject: Fwd: Aviso",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "---------- Forwarded message ---------",
+    `From: Banco <${quotedSender}>`,
+    "Date: Thu, 15 Jan 2026 at 10:15",
+    "Subject: Aviso",
+    "To: <persona@example.com>",
+    "",
+    text,
+    "",
+  ].join("\r\n");
+
 const emailJourney = Effect.fn(function* () {
   return yield* emailRecipient(yield* (yield* nativeBillingPlatform)(), alice);
 });
@@ -802,6 +824,28 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(requests).toHaveLength(1);
         expect(requests[0]).toContain("TIENDA FICTICIA");
         expect(requests[0]).not.toMatch(/4111|0012345678901/u);
+      })
+  );
+  test.effect(
+    "retains a text-only supported email read by the model as a structural IngestSample without markup",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled } = yield* modelJourney(confidentPurchase, [
+          { confidence: "confident", category: "Compras" },
+        ]);
+
+        expect(
+          yield* settled(
+            textForward({
+              to: recipient,
+              quotedSender: unformattedPurchase.quotedSender,
+              text: "Registramos un consumo por $45.900 en TIENDA FICTICIA el 15/01/2026 a las 10:15.",
+            })
+          )
+        ).toEqual([{ outcome: "accepted", sampled: 1, retained: 1 }]);
+        expect(yield* owner.exec("SELECT structure FROM ingest_sample_candidates")).toEqual([
+          { structure: JSON.stringify({ table: 0, tr: 0, td: 0, p: 0, span: 0, div: 0 }) },
+        ]);
       })
   );
   test.effect(

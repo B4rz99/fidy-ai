@@ -547,8 +547,8 @@ const settleEmail = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const recorded = yield* recordEmailOutcome(owner, outcome);
 
-  if (retainSample && mime.html !== undefined) {
-    yield* sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${owner.user},${owner.receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${anonymizeStructure(mime.html)},${owner.receipt.expires_at_ms},'CO')`;
+  if (retainSample) {
+    yield* sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${owner.user},${owner.receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${anonymizeStructure(Option.fromUndefinedOr(mime.html))},${owner.receipt.expires_at_ms},'CO')`;
   }
 
   return recorded;

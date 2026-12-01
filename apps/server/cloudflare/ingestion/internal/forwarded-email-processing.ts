@@ -112,7 +112,7 @@ const maximumTagCount = 9999;
 
 const structuralTags = ["table", "tr", "td", "p", "span", "div"] as const;
 
-export const anonymizeStructure = (html: string): string => {
+export const anonymizeStructure = (markup: Option.Option<string>): string => {
   const counts: Record<(typeof structuralTags)[number], number> = {
     table: 0,
     tr: 0,
@@ -122,7 +122,9 @@ export const anonymizeStructure = (html: string): string => {
     div: 0,
   };
 
-  for (const match of html.matchAll(/<([a-z]+)(?=[\s/>])/giu)) {
+  for (const match of Option.toArray(markup).flatMap((html) => [
+    ...html.matchAll(/<([a-z]+)(?=[\s/>])/giu),
+  ])) {
     const tag = match[1]?.toLowerCase();
 
     for (const allowed of structuralTags) {

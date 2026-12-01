@@ -1,12 +1,13 @@
 import { readWhatsAppStatementMedia as readStatementMedia } from "~/shell/ingestion/internal/whatsapp-media";
-import { type StatementSourceFormat, maximumStatementBytes } from "~/core/ingestion/contract";
+import {
+  type ModelSafeText,
+  type StatementSourceFormat,
+  maximumStatementBytes,
+  toModelSafeText,
+} from "~/core/ingestion/contract";
 import { Array as Arr, Effect, Option, Predicate, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
 import type { Category, CategoryId } from "~/core/categories/contract";
-import type { RedactedEmailText } from "~/core/ingestion/contract";
-
-import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
 import { TransactionExtraction } from "~/core/transactions/contract";
 import {
   type HostedInferenceError,
@@ -18,15 +19,15 @@ import {
   type NotificationEmailModelInput,
   NotificationEmailModelOutcome,
   NotificationEmailModelOutput,
-  NotificationEmailOutcome,
   type ParsedStatement,
   StatementParseFailed,
   StatementParseFailureReason,
   notificationEmailModelRevision,
 } from "./contract";
-import { interpretNotificationEmail as interpretDecodedEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
-
+import { readNotificationEmail as readEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
 import { verifyEmailAuthentication as verifyAuthentication } from "~/shell/ingestion/internal/dkim-verification";
+
+export const readNotificationEmail: typeof readEmail = (input) => readEmail(input);
 
 export const verifyEmailAuthentication: typeof verifyAuthentication = (input) =>
   verifyAuthentication(input);
@@ -167,7 +168,7 @@ const chosenCategory = (
 export const categorizeNotificationEmail = <Requirements>(
   input: Readonly<{
     extraction: TransactionExtraction;
-    description: RedactedEmailText;
+    description: ModelSafeText;
     categories: ReadonlyArray<Category>;
     inference: Effect.Effect<HostedInferenceService<Requirements>, HostedInferenceError>;
   }>
@@ -177,7 +178,7 @@ export const categorizeNotificationEmail = <Requirements>(
       service.prepareStructured({
         purpose: "notification-email-categorization",
         context: {
-          counterparty: input.extraction.counterparty,
+          counterparty: Option.map(input.extraction.counterparty, toModelSafeText),
           amount: encodeMoneyAmount(input.extraction.money.amount),
           currency: input.extraction.money.currency,
           description: input.description,
@@ -191,19 +192,3 @@ export const categorizeNotificationEmail = <Requirements>(
     Effect.tapError(Effect.logDebug),
     Effect.catchTag("HostedInferenceError", () => Effect.succeedNone)
   );
-
-export const interpretNotificationEmail = (
-  input: Readonly<{
-    content: unknown;
-    context: CapturedInterpretationContext;
-  }>
-): Effect.Effect<NotificationEmailOutcome> =>
-  Effect.gen(function* () {
-    const content = Schema.decodeUnknownOption(ReceivedEmailContent)(input.content);
-
-    if (Option.isNone(content)) {
-      return NotificationEmailOutcome.NeedsReview({ reason: "canonical-validation-failed" });
-    }
-
-    return yield* interpretDecodedEmail({ content: content.value, context: input.context });
-  });

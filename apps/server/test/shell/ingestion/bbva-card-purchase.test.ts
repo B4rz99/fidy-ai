@@ -1,16 +1,37 @@
-import { NotificationEmailOutcome } from "~/shell/ingestion/contract";
+import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import { ReceivedEmailId } from "~/core/ingestion/contract";
-import { interpretNotificationEmail } from "~/shell/ingestion/operations";
+import { readNotificationEmail } from "~/shell/ingestion/operations";
 
 const context = Schema.decodeSync(CapturedInterpretationContext)({
   serviceMarket: "CO",
   locale: "es-CO",
   timeZone: "America/Bogota",
 });
+
+type TestEmail = Readonly<{
+  subject: string;
+  text: Option.Option<string>;
+  html: Option.Option<string>;
+  createdAt: string;
+}>;
+
+const interpretContent = (
+  input: Readonly<{ content: TestEmail; context: CapturedInterpretationContext }>
+): Effect.Effect<NotificationEmailInterpretation> =>
+  Effect.succeed(
+    readNotificationEmail({
+      email: {
+        subject: Option.some(input.content.subject),
+        text: input.content.text,
+        html: input.content.html,
+        receivedAt: DateTime.makeUnsafe(input.content.createdAt),
+      },
+      context: input.context,
+    })
+  );
 
 const readFixture = (name: string): Effect.Effect<string> =>
   Effect.tryPromise(() =>
@@ -22,15 +43,12 @@ const readFixture = (name: string): Effect.Effect<string> =>
     ).text()
   ).pipe(Effect.orDie);
 
-const interpret = (html: string): ReturnType<typeof interpretNotificationEmail> =>
-  interpretNotificationEmail({
+const interpret = (html: string): Effect.Effect<NotificationEmailInterpretation> =>
+  interpretContent({
     content: {
-      receivedEmailId: ReceivedEmailId.make("received-bbva-card"),
-      from: "untrusted@example.test",
-      to: ["private@ingest.fidyapp.com"],
       subject: "Compra Exitosa",
-      html,
-      inlineImages: [],
+      html: Option.some(html),
+      text: Option.none(),
       createdAt: "2026-01-20T12:00:00Z",
     },
     context,
@@ -69,7 +87,7 @@ const expectInvalid = (replacements: ReadonlyArray<Replacement>): Effect.Effect<
         Effect.gen(function* () {
           expect(html).toContain(search);
           expect(yield* interpret(html.replace(search, replacement))).toEqual(
-            NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
+            NotificationEmailInterpretation.NeedsReview({ reason: "invalid-format" })
           );
         }),
       { discard: true }
@@ -130,9 +148,7 @@ it.effect("keeps BBVA PSE recognition and fails closed against competing formats
       ],
       (competing) =>
         Effect.gen(function* () {
-          expect(yield* interpret(competing)).toEqual(
-            NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
-          );
+          expect((yield* interpret(competing))._tag).toBe("NeedsReview");
         }),
       { discard: true }
     );

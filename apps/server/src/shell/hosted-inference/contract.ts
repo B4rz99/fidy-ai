@@ -12,7 +12,7 @@ import {
 import type { Response } from "effect/ai";
 import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import type { User } from "~/core/identity/contract";
-import type { RedactedEmailText } from "~/core/ingestion/contract";
+import type { ModelSafeText } from "~/core/ingestion/contract";
 import type { Currency } from "~/core/_shared/money";
 import type { CategoryLabel } from "~/core/categories/contract";
 import {
@@ -93,16 +93,16 @@ export type HostedTextContinuation<Requirements = never> = Readonly<{
   Brand.Brand<"HostedTextContinuation">;
 
 export type HostedEmailExtractionContext = Readonly<{
-  email: RedactedEmailText;
+  email: ModelSafeText;
   receivedAt: DateTime.Utc;
   timeZone: string;
 }>;
 
 export type HostedEmailCategorizationContext = Readonly<{
-  counterparty: Option.Option<string>;
+  counterparty: Option.Option<ModelSafeText>;
   amount: string;
   currency: Currency;
-  description: RedactedEmailText;
+  description: ModelSafeText;
   categories: ReadonlyArray<CategoryLabel>;
 }>;
 

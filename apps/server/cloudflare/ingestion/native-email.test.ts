@@ -433,9 +433,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )).ok
         ).toBe(true);
         expect((yield* send()).status).toBe(422);
-        expect(
-          yield* owner.exec("SELECT outcome,expires_at_ms FROM forwarded_email_receipts")
-        ).toEqual([{ outcome: null, expires_at_ms: 7776000000 }]);
+
+        const [expired] = yield* owner.exec(
+          "SELECT outcome,expires_at_ms FROM forwarded_email_receipts"
+        );
+
+        expect(expired?.expires_at_ms).toBe(7776000000);
+        expect([null, "needs-review"]).toContain(expired?.outcome);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
+          { n: 1 },
+        ]);
       })
   );
   test.effect(

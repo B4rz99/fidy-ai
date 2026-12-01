@@ -1,17 +1,17 @@
 import { UtcTimestamp } from "~/core/_shared/time";
 import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
 import { Data, type DateTime, Schema } from "effect";
+import type { ModelSafeText } from "~/core/ingestion/contract";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import {
   EmailForwardingAddress,
   EmailForwardingStatus,
   type EmailModelReviewReason,
+  type EmailReviewReason,
   NeedsReviewItem,
   NeedsReviewItemId,
   NeedsReviewStatus,
-  NotificationEmailInterpretationReviewReason,
   type ParsedStatementRow,
-  type RedactedEmailText,
   ReviewCommand,
   ReviewDetail,
   ReviewEditResult,
@@ -333,9 +333,10 @@ export const statementParserLimits = {
   maximumReferencedTextBytes: maximumReferencedTextMebibytes * bytesPerKibibyte * bytesPerKibibyte,
 } as const;
 
-export const EmailInterpretationReviewReason = NotificationEmailInterpretationReviewReason;
-
-export type EmailInterpretationReviewReason = NotificationEmailInterpretationReviewReason;
+export type EmailInterpretationReviewReason = Extract<
+  EmailReviewReason,
+  "unsupported-content" | "ambiguous-format" | "invalid-format"
+>;
 
 export const NotificationEmailInterpretationEvidence = Schema.Struct({
   ...NotificationInterpretationEvidence.fields,
@@ -348,11 +349,11 @@ export type NotificationEmailInterpretationEvidence =
 type InterpretedNotificationEmail = {
   readonly extraction: TransactionExtraction;
   readonly evidence: NotificationEmailInterpretationEvidence;
-  readonly description: RedactedEmailText;
+  readonly description: ModelSafeText;
 };
 
 export type NotificationEmailModelInput = Readonly<{
-  text: RedactedEmailText;
+  text: ModelSafeText;
   receivedAt: DateTime.Utc;
 }>;
 
@@ -365,16 +366,6 @@ export type NotificationEmailInterpretation = Data.TaggedEnum<{
 }>;
 
 export const NotificationEmailInterpretation = Data.taggedEnum<NotificationEmailInterpretation>();
-
-export type NotificationEmailOutcome = Data.TaggedEnum<{
-  Interpreted: InterpretedNotificationEmail;
-  NeedsReview: {
-    readonly reason: EmailInterpretationReviewReason | "canonical-validation-failed";
-  };
-  Unrecognized: UnrecognizedNotificationEmail;
-}>;
-
-export const NotificationEmailOutcome = Data.taggedEnum<NotificationEmailOutcome>();
 
 export const notificationEmailModelRevision = InterpretationRevision.make("hosted-model-email-v1");
 

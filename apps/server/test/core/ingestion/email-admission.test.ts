@@ -57,6 +57,16 @@ it("recognizes a Manual forward whose first quoted sender is unsupported and ref
   ]);
 });
 
+it("reads a quoted sender with the same single-mailbox rule as a signed From header", () => {
+  expect(
+    [
+      "---------- Forwarded message ---------\nFrom: Banco <BBVA@bbvanet.com.co>, Otro <alertas@banco.example>\n",
+      "---------- Forwarded message ---------\nFrom: BBVA <BBVA@bbvanet.com.co> <alertas@banco.example>\n",
+      "---------- Forwarded message ---------\nFrom: Aviso BBVA@bbvanet.com.co <alertas@banco.example>\n",
+    ].map((text) => decideEmailAdmission(textEmail(text)))
+  ).toEqual([EmailAdmission.Refused(), EmailAdmission.Refused(), EmailAdmission.Refused()]);
+});
+
 const googleSigned = (from: string): Uint8Array =>
   new TextEncoder().encode(
     [

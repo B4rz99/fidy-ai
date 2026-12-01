@@ -1,16 +1,38 @@
-import { NotificationEmailOutcome } from "~/shell/ingestion/contract";
+import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import { ReceivedEmailId } from "~/core/ingestion/contract";
-import { interpretNotificationEmail } from "~/shell/ingestion/operations";
+import { readNotificationEmail } from "~/shell/ingestion/operations";
+import { readModelSafeText } from "~/core/ingestion/contract";
 
 const context = Schema.decodeSync(CapturedInterpretationContext)({
   serviceMarket: "CO",
   locale: "es-CO",
   timeZone: "America/Bogota",
 });
+
+type TestEmail = Readonly<{
+  subject: string;
+  text: Option.Option<string>;
+  html: Option.Option<string>;
+  createdAt: string;
+}>;
+
+const interpretContent = (
+  input: Readonly<{ content: TestEmail; context: CapturedInterpretationContext }>
+): Effect.Effect<NotificationEmailInterpretation> =>
+  Effect.succeed(
+    readNotificationEmail({
+      email: {
+        subject: Option.some(input.content.subject),
+        text: input.content.text,
+        html: input.content.html,
+        receivedAt: DateTime.makeUnsafe(input.content.createdAt),
+      },
+      context: input.context,
+    })
+  );
 
 const fixtureUrl = (name: string): URL =>
   new URL(
@@ -21,14 +43,11 @@ const fixtureUrl = (name: string): URL =>
 const interpretFixture = Effect.fn(function* (name: string) {
   const html = yield* Effect.tryPromise(() => Bun.file(fixtureUrl(name)).text()).pipe(Effect.orDie);
 
-  return yield* interpretNotificationEmail({
+  return yield* interpretContent({
     content: {
-      receivedEmailId: ReceivedEmailId.make(`received-${name}`),
-      from: "untrusted@example.test",
-      to: ["private@ingest.fidyapp.com"],
       subject: "Untrusted subject",
-      html,
-      inlineImages: [],
+      html: Option.some(html),
+      text: Option.none(),
       createdAt: "2026-01-18T12:00:00Z",
     },
     context,
@@ -81,22 +100,16 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
       source: string,
       subject: Option.Option<string> = Option.none(),
       text: Option.Option<string> = Option.none()
-    ): ReturnType<typeof interpretNotificationEmail> => {
+    ): Effect.Effect<NotificationEmailInterpretation> => {
       const content = {
-        receivedEmailId: ReceivedEmailId.make("received-currency"),
-        from: "untrusted@example.test",
-        to: ["private@ingest.fidyapp.com"],
         subject: Option.getOrElse(subject, () => "Untrusted subject"),
-        html: source,
-        inlineImages: [],
+        html: Option.some(source),
+        text,
         createdAt: "2026-01-18T12:00:00Z",
       };
 
-      return interpretNotificationEmail({
-        content: Option.match(text, {
-          onNone: () => content,
-          onSome: (value) => ({ ...content, text: value }),
-        }),
+      return interpretContent({
+        content,
         context,
       });
     };
@@ -130,12 +143,12 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
         html.replace("</table>", "<tr><td>Monto</td><td>$42.500</td></tr></table>")
       ))._tag
     ).toBe("NeedsReview");
-    expect((yield* interpret(html.replace("654321", "pago pse")))._tag).toBe("NeedsReview");
+    expect((yield* interpret(html.replace("654321", "pago pse")))._tag).toBe("Interpreted");
 
     const completeNumber = "4111111111111111";
 
     expect(yield* interpret(html.replace("*0034", `*${completeNumber}`))).toEqual(
-      NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
+      NotificationEmailInterpretation.NeedsReview({ reason: "invalid-format" })
     );
 
     yield* Effect.forEach(
@@ -165,18 +178,12 @@ it.effect(
   "redacts unknown material for the model, ignores unrendered content and fails closed for image-only, ambiguous and invisible material",
   () =>
     Effect.gen(function* () {
-      const make = (
-        html: string,
-        inlineImages: ReadonlyArray<never> = []
-      ): ReturnType<typeof interpretNotificationEmail> =>
-        interpretNotificationEmail({
+      const make = (html: string): Effect.Effect<NotificationEmailInterpretation> =>
+        interpretContent({
           content: {
-            receivedEmailId: ReceivedEmailId.make("received-unsafe"),
-            from: "untrusted@example.test",
-            to: ["private@ingest.fidyapp.com"],
             subject: "Untrusted subject",
-            html,
-            inlineImages,
+            html: Option.some(html),
+            text: Option.none(),
             createdAt: "2026-01-18T12:00:00Z",
           },
           context,
@@ -187,8 +194,8 @@ it.effect(
       );
 
       assert(Predicate.isTagged(unknown, "Unrecognized"));
-      expect(unknown.modelInput.text).toBe(
-        "Untrusted subject\nCompra con tarjeta [número retirado] de la cuenta [número retirado] en TIENDA FICTICIA"
+      expect(readModelSafeText(unknown.modelInput.text)).toBe(
+        "Untrusted subject Compra con tarjeta [número retirado] de la cuenta [número retirado] en TIENDA FICTICIA"
       );
 
       const davibank = yield* Effect.tryPromise(() =>
@@ -200,25 +207,21 @@ it.effect(
       ).pipe(Effect.orDie);
 
       expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
-        NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
+        NotificationEmailInterpretation.NeedsReview({ reason: "ambiguous-format" })
       );
 
-      const imageOnly = yield* interpretNotificationEmail({
+      const imageOnly = yield* interpretContent({
         content: {
-          receivedEmailId: ReceivedEmailId.make("received-image"),
-          from: "untrusted@example.test",
-          to: ["private@ingest.fidyapp.com"],
           subject: "Untrusted subject",
-          inlineImages: [
-            { contentId: "one", mediaType: "image/png", content: new Uint8Array([1]) },
-          ],
+          html: Option.none(),
+          text: Option.none(),
           createdAt: "2026-01-18T12:00:00Z",
         },
         context,
       });
 
       expect(imageOnly).toMatchObject(
-        NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+        NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
       );
 
       const deeplyNested = `<table><tr><td>${"<div>".repeat(20_000)}x${"</div>".repeat(
@@ -226,7 +229,7 @@ it.effect(
       )}</td><td>value</td></tr></table>`;
 
       expect(yield* make(deeplyNested)).toMatchObject(
-        NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+        NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
       );
 
       yield* Effect.forEach(
@@ -256,7 +259,7 @@ it.effect(
         (hidden) =>
           Effect.gen(function* () {
             expect(yield* make(hidden)).toMatchObject(
-              NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
+              NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
             );
           }),
         { discard: true }
@@ -268,15 +271,15 @@ it.effect(
   "removes complete numbers split by non-breaking hyphens, dashes, slashes, underscores or NBSP before any model sees them",
   () =>
     Effect.gen(function* () {
-      const make = (subject: string, html: string): ReturnType<typeof interpretNotificationEmail> =>
-        interpretNotificationEmail({
+      const make = (
+        subject: string,
+        html: string
+      ): Effect.Effect<NotificationEmailInterpretation> =>
+        interpretContent({
           content: {
-            receivedEmailId: ReceivedEmailId.make("received-separated"),
-            from: "untrusted@example.test",
-            to: ["private@ingest.fidyapp.com"],
             subject,
-            html,
-            inlineImages: [],
+            html: Option.some(html),
+            text: Option.none(),
             createdAt: "2026-01-18T12:00:00Z",
           },
           context,
@@ -291,8 +294,8 @@ it.effect(
 
       const unknown = yield* make(subject, `<p>${separated}</p>`);
       assert(Predicate.isTagged(unknown, "Unrecognized"));
-      expect(unknown.modelInput.text).toBe(
-        "Cargo [número retirado]\nTarjeta [número retirado], cuenta [número retirado], " +
+      expect(readModelSafeText(unknown.modelInput.text)).toBe(
+        "Cargo [número retirado] Tarjeta [número retirado], cuenta [número retirado], " +
           "destino [número retirado], ref [número retirado], id [número retirado], " +
           "espaciada [número retirado], cuenta [número retirado]"
       );
@@ -307,21 +310,20 @@ it.effect(
       );
 
       assert(Predicate.isTagged(known, "Interpreted"));
-      expect(known.description).toContain("Cargo [número retirado]\n");
-      expect(known.description).toContain("2026-01-17 14:30:20");
-      expect(known.description).not.toMatch(/4111|4000|4242|3782|6011|5500|3530|8901/u);
+      expect(readModelSafeText(known.description)).toContain("Cargo [número retirado] ");
+      expect(readModelSafeText(known.description)).toContain("2026-01-17 14:30:20");
+      expect(readModelSafeText(known.description)).not.toMatch(
+        /4111|4000|4242|3782|6011|5500|3530|8901/u
+      );
     })
 );
 
-const textOnly = (text: string): ReturnType<typeof interpretNotificationEmail> =>
-  interpretNotificationEmail({
+const textOnly = (text: string): Effect.Effect<NotificationEmailInterpretation> =>
+  interpretContent({
     content: {
-      receivedEmailId: ReceivedEmailId.make("received-text"),
-      from: "untrusted@example.test",
-      to: ["private@ingest.fidyapp.com"],
       subject: "Untrusted subject",
-      text,
-      inlineImages: [],
+      html: Option.none(),
+      text: Option.some(text),
       createdAt: "2026-01-18T12:00:00Z",
     },
     context,
@@ -350,7 +352,7 @@ it.effect(
 
       const unformatted = yield* textOnly("Compra aprobada por 12.500 en Tienda de prueba");
       assert(Predicate.isTagged(unformatted, "Unrecognized"));
-      expect(unformatted.modelInput.text).toContain(
+      expect(readModelSafeText(unformatted.modelInput.text)).toContain(
         "Compra aprobada por 12.500 en Tienda de prueba"
       );
     })

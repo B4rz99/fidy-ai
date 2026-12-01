@@ -1,6 +1,5 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
-import { Option } from "effect";
 import type { AuthenticationProvider } from "@/transport/client";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
@@ -66,16 +65,9 @@ type EditingFormProps = Readonly<{
   intent: "signup" | "login";
   setIntent: (intent: "signup" | "login") => void;
   start: Authentication["start"];
-  handoffReference: Option.Option<string>;
 }>;
 
-const EditingForm = ({
-  intent,
-  setIntent,
-  start,
-  handoffReference,
-  children,
-}: EditingFormProps): JSX.Element => {
+const EditingForm = ({ intent, setIntent, start, children }: EditingFormProps): JSX.Element => {
   const router = useRouter();
 
   const disclosure = useAtomValue(
@@ -105,7 +97,7 @@ const EditingForm = ({
         </AccessAction>
       ))}
       {intent === "login" ? children : null}
-      {Option.isNone(handoffReference) && router.state.location.search.resume === undefined && (
+      {router.state.location.search.resume === undefined && (
         <p data-access-join="">
           {intent === "login" ? "¿Es tu primera vez? " : "¿Ya tienes cuenta? "}
           <AccessAction
@@ -122,31 +114,6 @@ const EditingForm = ({
     </>
   );
 };
-
-const ConfirmingStatus = ({
-  authentication,
-}: Readonly<{ authentication: Authentication }>): JSX.Element => (
-  <>
-    {authentication.state.status === "confirming" && (
-      <>
-        <output>
-          Vuelve al chat de WhatsApp y escribe “Estado”. Revisa la cuenta y compara este
-          identificador de asociación:
-        </output>
-        <p aria-label="Identificador de asociación" className="font-mono">
-          {authentication.state.code}
-        </p>
-        <p>
-          Confirma respondiendo al mensaje de revisión en tu chat. Si la cuenta no es la tuya,
-          rechaza la asociación.
-        </p>
-        <Button variant="outline" onClick={authentication.cancel}>
-          Cancelar
-        </Button>
-      </>
-    )}
-  </>
-);
 
 const RecoveryStatus = ({
   authentication,
@@ -167,29 +134,6 @@ const RecoveryStatus = ({
   </>
 );
 
-const AssociationStatus = ({
-  authentication,
-}: Readonly<{ authentication: Authentication }>): JSX.Element => (
-  <>
-    {authentication.state.status === "associating" && (
-      <>
-        <p>
-          Vincula {authentication.state.review.accountLabel} con tu WhatsApp
-          {authentication.state.review.whatsappPhone === null
-            ? ""
-            : ` ${authentication.state.review.whatsappPhone}`}
-          .
-        </p>
-        <p>Este chat podrá acceder a tu cuenta. En WhatsApp, solo pulsa Enviar para confirmar.</p>
-        <Button onClick={authentication.approve}>Vincular y volver a WhatsApp</Button>
-        <Button variant="outline" onClick={authentication.cancel}>
-          Cancelar
-        </Button>
-      </>
-    )}
-  </>
-);
-
 const AttemptStatus = ({
   authentication,
   setIntent,
@@ -200,11 +144,6 @@ const AttemptStatus = ({
   setIntent: (intent: "signup" | "login") => void;
 }>): JSX.Element => (
   <>
-    <ConfirmingStatus authentication={authentication} />
-    <AssociationStatus authentication={authentication} />
-    {authentication.state.status === "awaiting_chat" && (
-      <p>En WhatsApp, envía el mensaje preparado. Mantén esta página abierta para terminar.</p>
-    )}
     <RecoveryStatus authentication={authentication} />
     {authentication.state.status === "waiting" && (
       <>
@@ -293,11 +232,9 @@ const ProviderBack = ({
 
 const ProviderIntroduction = ({
   intent,
-  webSignup,
   status,
 }: Readonly<{
   intent: "signup" | "login";
-  webSignup: boolean;
   status: Authentication["state"]["status"];
 }>): JSX.Element => {
   const router = useRouter();
@@ -311,7 +248,7 @@ const ProviderIntroduction = ({
       </AccessHeading>
       {status !== "popupBlocked" && (
         <p data-access-intro="">
-          {webSignup ? "Elige cómo crear tu cuenta." : "Elige cómo iniciar sesión."}
+          {intent === "signup" ? "Elige cómo crear tu cuenta." : "Elige cómo iniciar sesión."}
         </p>
       )}
       {confirmingToken && (
@@ -329,38 +266,20 @@ const ProviderIntroduction = ({
 };
 
 const ProviderAuthenticationView = ({
-  handoffReference,
   children,
   authentication,
 }: Readonly<{
-  handoffReference: Option.Option<string>;
   children: ReactNode;
   authentication: Authentication;
 }>): JSX.Element => {
-  const router = useRouter();
-  const confirmingIdentity = router.state.location.search.resume !== undefined;
-
-  const [intent, setIntent] = useState<"signup" | "login">(
-    Option.isSome(handoffReference) && !confirmingIdentity ? "signup" : "login"
-  );
-
-  const webSignup = intent === "signup" && Option.isNone(handoffReference);
+  const [intent, setIntent] = useState<"signup" | "login">("login");
 
   return (
-    <div data-access-principal="" data-access-signup={webSignup ? "" : undefined}>
+    <div data-access-principal="" data-access-signup={intent === "signup" ? "" : undefined}>
       <ProviderBack authentication={authentication} />
-      <ProviderIntroduction
-        intent={intent}
-        webSignup={webSignup}
-        status={authentication.state.status}
-      />
+      <ProviderIntroduction intent={intent} status={authentication.state.status} />
       {authentication.state.status === "editing" ? (
-        <EditingForm
-          handoffReference={handoffReference}
-          intent={intent}
-          setIntent={setIntent}
-          start={authentication.start}
-        >
+        <EditingForm intent={intent} setIntent={setIntent} start={authentication.start}>
           {children}
         </EditingForm>
       ) : (
@@ -381,13 +300,11 @@ export type ProviderAuthenticationPresentation = Readonly<{
 }>;
 
 export const ProviderAuthenticationFeature = ({
-  handoffReference,
   children,
 }: Readonly<{
-  handoffReference: Option.Option<string>;
   children: (presentation: ProviderAuthenticationPresentation) => ReactNode;
 }>): JSX.Element => {
-  const { mounted, ...authentication } = useProviderAuthentication({ handoffReference });
+  const { mounted, ...authentication } = useProviderAuthentication();
 
   return (
     <div ref={mounted}>
@@ -395,10 +312,7 @@ export const ProviderAuthenticationFeature = ({
         restart: authentication.restart,
         startLogin: (provider) => authentication.start(provider, "login", ""),
         render: (content) => (
-          <ProviderAuthenticationView
-            handoffReference={handoffReference}
-            authentication={authentication}
-          >
+          <ProviderAuthenticationView authentication={authentication}>
             {content}
           </ProviderAuthenticationView>
         ),

@@ -94,11 +94,6 @@ export const cleanDirectoryCase = Effect.fn(function* (
 
   if (admissions.length === deletionPage) return false;
 
-  const invitations =
-    yield* sql`DELETE FROM whatsapp_invitations WHERE id IN(SELECT i.id FROM browser_pairings p JOIN whatsapp_invitations i ON i.pairing_id=p.id WHERE p.user_id=${user} UNION ALL SELECT i.id FROM whatsapp_routes w JOIN whatsapp_invitations i ON i.portfolio=w.portfolio AND i.bsuid=w.bsuid WHERE w.user_id=${user} LIMIT 32) RETURNING id`;
-
-  if (invitations.length === deletionPage) return false;
-
   const exchanges =
     yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE user_id=${user} LIMIT 32) RETURNING id`;
 

@@ -286,13 +286,15 @@ it.effect(
 
       const separated =
         "Tarjeta 4111‑1111‑1111‑1111, cuenta 4000–0000–0000–0002, " +
-        "destino 4242—4242—4242—4242, ref 3782/822463/10005, id 6011_0000_0000_0004";
+        "destino 4242—4242—4242—4242, ref 3782/822463/10005, id 6011_0000_0000_0004, " +
+        "espaciada 3530 - 1113 - 3330 - 0000, cuenta 0123 / 4567 / 8901";
 
       const unknown = yield* make(subject, `<p>${separated}</p>`);
       assert(Predicate.isTagged(unknown, "Unrecognized"));
       expect(unknown.modelInput.text).toBe(
         "Cargo [número retirado]\nTarjeta [número retirado], cuenta [número retirado], " +
-          "destino [número retirado], ref [número retirado], id [número retirado]"
+          "destino [número retirado], ref [número retirado], id [número retirado], " +
+          "espaciada [número retirado], cuenta [número retirado]"
       );
 
       const rappicard = yield* Effect.tryPromise(() =>
@@ -307,7 +309,7 @@ it.effect(
       assert(Predicate.isTagged(known, "Interpreted"));
       expect(known.description).toContain("Cargo [número retirado]\n");
       expect(known.description).toContain("2026-01-17 14:30:20");
-      expect(known.description).not.toMatch(/4111|4000|4242|3782|6011|5500/u);
+      expect(known.description).not.toMatch(/4111|4000|4242|3782|6011|5500|3530|8901/u);
     })
 );
 

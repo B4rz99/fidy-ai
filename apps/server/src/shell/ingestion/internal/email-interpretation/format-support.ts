@@ -95,7 +95,7 @@ export const resolveCurrency = (input: {
   });
 };
 
-const numberRuns = /[0-9](?:[^\p{L}\p{N}]{0,2}[0-9])*/gu;
+const numberRuns = /[0-9](?:\s?[^\p{L}\p{N}\s]{0,2}\s?[0-9])*/gu;
 
 const isCompleteFinancialNumber = (run: string): boolean => {
   const candidate = run.trim();

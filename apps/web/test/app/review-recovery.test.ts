@@ -205,11 +205,7 @@ it("explains resubmission when the original expires before the history item's de
 
 it.each([
   ["media", "Vuelve a enviar la imagen", "https://wa.me/12056871742"],
-  [
-    "email",
-    "Reenvía otra vez el correo original de tu banco a tu dirección de correo de Fidy",
-    null,
-  ],
+  ["email", "Reenvía otra vez el correo original de tu banco a tu dirección de reenvío", null],
 ] as const)(
   "offers the supported resubmission route for expired %s material",
   (source, instruction, destination) =>

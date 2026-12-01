@@ -8,7 +8,7 @@ import {
 import { type Cause, DateTime, Effect, Layer, Schema, type Scope } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
-import { act, createElement } from "react";
+import { type ReactElement, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
@@ -49,7 +49,13 @@ const linked: Reply = {
   body: { status: "linked", backupRecoveryCode: recoveryCode },
 };
 
-const providerReplies = (link: Reply, now: DateTime.Utc): ReadonlyMap<string, Reply> =>
+type Verification = "pending" | "verified";
+
+const providerReplies = (
+  link: Reply,
+  verification: Verification,
+  now: DateTime.Utc
+): ReadonlyMap<string, Reply> =>
   new Map([
     [
       "/web/pairings",
@@ -68,7 +74,7 @@ const providerReplies = (link: Reply, now: DateTime.Utc): ReadonlyMap<string, Re
       "/web/providers/google/start",
       { status: 200, body: { authorizationUrl: "about:blank#authorize" } },
     ],
-    ["/web/providers/google/status", { status: 200, body: { status: "verified" } }],
+    ["/web/providers/google/status", { status: 200, body: { status: verification } }],
     ["/web/providers/google/link", link],
   ]);
 
@@ -99,6 +105,7 @@ const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause
     );
 
     if (button === undefined) throw new Error(`Missing ${label}`);
+    button.focus();
     button.click();
   });
 
@@ -111,17 +118,37 @@ const popupFrame = (): Window => {
   return frame.contentWindow;
 };
 
+const pageHeading = "Inicio";
+
+const workspace = (): ReactElement =>
+  createElement(
+    "div",
+    { className: "application-workspace" },
+    createElement(ProviderLinkPrompt),
+    createElement("main", null, createElement("h1", null, pageHeading))
+  );
+
+const focusedText = (): string =>
+  document.activeElement === null || document.activeElement === document.body
+    ? "nothing focused"
+    : `${document.activeElement.textContent}`;
+
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "clipboard");
 });
 
-const renderPrompt = Effect.fn(function* (standing: Standing, link: Reply = linked) {
+const renderPrompt = Effect.fn(function* (
+  standing: Standing,
+  link: Reply = linked,
+  verification: Verification = "verified"
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "open").mockReturnValue(popupFrame());
   const now = yield* DateTime.now;
-  const httpClient = fakeTransport(providerReplies(link, now));
+  const httpClient = fakeTransport(providerReplies(link, verification, now));
   const apiClient = makeFidyClient({ apiOrigin, httpClient });
   const webAuthClient = makeWebAuthClient({ apiOrigin, httpClient });
   const entry = sessionEntry(standing);
@@ -144,12 +171,13 @@ const renderPrompt = Effect.fn(function* (standing: Standing, link: Reply = link
   );
 
   const router = createRouter({
-    routeTree: createRootRoute({ component: ProviderLinkPrompt }),
+    routeTree: createRootRoute({ component: workspace }),
     context: { apiClient, webAuthClient },
     history: createMemoryHistory(),
   });
 
   const container = document.createElement("div");
+  document.body.append(container);
 
   const root = yield* Effect.acquireRelease(
     Effect.sync(() => createRoot(container)),
@@ -181,7 +209,19 @@ it("prompts a User without a ProviderCredential to link on first web access, and
     })
   ));
 
-it("hides the prompt for the mounted page when the User chooses Ahora no", () =>
+it("offers linking as a named note instead of an assertive announcement", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt("missing");
+      const offer = container.querySelector(`[role="note"][aria-labelledby]`);
+      const label = offer?.getAttribute("aria-labelledby");
+
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(document.getElementById(`${label}`)?.textContent).toBe(prompt);
+    })
+  ));
+
+it("hides the prompt for the mounted page and moves focus to the page heading when the User chooses Ahora no", () =>
   scenario(
     Effect.gen(function* () {
       const container = yield* renderPrompt("missing");
@@ -189,36 +229,99 @@ it("hides the prompt for the mounted page when the User chooses Ahora no", () =>
       yield* click(container, "Ahora no");
 
       expect(container.textContent).not.toContain(prompt);
+      expect(focusedText()).toBe(pageHeading);
     })
   ));
 
-it("shows the BackupRecoveryCode once after linking and removes it with the prompt once saved", () =>
+it("keeps the chosen provider focusable but unavailable while the User completes sign-in", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt("missing", linked, "pending");
+
+      yield* click(container, "Vincular con Google");
+      yield* reactAssertion(() => expect(container.textContent).toContain("Esperando"));
+
+      expect(focusedText()).toBe("Vincular con Google");
+      expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
+    })
+  ));
+
+it("focuses the BackupRecoveryCode shown once after linking, then the page heading once it is saved", () =>
   scenario(
     Effect.gen(function* () {
       const container = yield* renderPrompt("missing");
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
+      expect(focusedText()).toContain(recoveryCode);
       yield* click(container, "Ya lo guardé");
 
       expect(container.textContent).not.toContain(recoveryCode);
       expect(container.textContent).not.toContain(prompt);
+      expect(focusedText()).toBe(pageHeading);
+    })
+  ));
+
+it("copies the BackupRecoveryCode shown once after linking", () =>
+  scenario(
+    Effect.gen(function* () {
+      const clipboard = { text: "" };
+
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          readText: () => Promise.resolve(clipboard.text),
+          writeText: (value: string) => {
+            clipboard.text = value;
+
+            return Promise.resolve();
+          },
+        },
+      });
+      const container = yield* renderPrompt("missing");
+
+      yield* click(container, "Vincular con Google");
+      yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
+      yield* click(container, "Copiar código");
+      yield* reactAssertion(() => expect(container.textContent).toContain("Copiado"));
+
+      expect(clipboard.text).toBe(recoveryCode);
     })
   ));
 
 it.each([
   [409, "owned", "Esa cuenta ya pertenece a otro usuario de Fidy."],
-  [409, "linked", "Tu cuenta de Fidy ya tiene Google o Microsoft vinculado."],
   [403, "stale", "Por seguridad, inicia sesión de nuevo antes de vincular tu cuenta."],
-])("explains a %s %s link refusal without disclosing a code", (status, refusal, message) =>
+])(
+  "announces a %s %s link refusal and keeps focus on the chosen provider, without disclosing a code",
+  (status, refusal, message) =>
+    scenario(
+      Effect.gen(function* () {
+        const container = yield* renderPrompt("missing", { status, body: { status: refusal } });
+
+        yield* click(container, "Vincular con Google");
+        yield* reactAssertion(() =>
+          expect(container.querySelector('[role="alert"]')?.textContent).toContain(message)
+        );
+
+        expect(focusedText()).toBe("Vincular con Google");
+        expect(container.textContent).not.toContain(recoveryCode);
+      })
+    )
+);
+
+it("focuses an already linked explanation, then the page heading once the User acknowledges it", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", { status, body: { status: refusal } });
+      const container = yield* renderPrompt("missing", { status: 409, body: { status: "linked" } });
 
       yield* click(container, "Vincular con Google");
-      yield* reactAssertion(() => expect(container.textContent).toContain(message));
+      yield* reactAssertion(() =>
+        expect(focusedText()).toContain("Tu cuenta de Fidy ya tiene Google o Microsoft vinculado.")
+      );
+      yield* click(container, "Entendido");
 
-      expect(container.textContent).not.toContain(recoveryCode);
+      expect(container.textContent).not.toContain(prompt);
+      expect(focusedText()).toBe(pageHeading);
     })
-  )
-);
+  ));

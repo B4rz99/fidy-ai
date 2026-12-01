@@ -337,9 +337,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const before = yield* texts();
 
         const accepted = yield* turn("sí", [enableForwarding]);
-        expect(accepted).toContain(
-          "Ya te envié tu dirección de correo de Fidy en un mensaje aparte"
-        );
+        expect(accepted).toContain("Ya te envié tu dirección de reenvío en un mensaje aparte");
         expect(accepted).toContain("compra reciente de tu banco");
         expect(accepted).not.toContain("@fidymail.com");
 

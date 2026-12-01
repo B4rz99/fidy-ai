@@ -169,16 +169,23 @@
   font-weight: 400;
 }
 .application-workspace {
+  --application-controls-band: 90px;
   margin-left: 240px;
   min-width: 0;
 }
+.application-workspace:has(> .application-notice) {
+  --application-controls-band: 0px;
+}
 .application-workspace:not(:has(.dashboard-surface)) {
-  padding-top: 90px;
+  padding-top: var(--application-controls-band);
 }
 @media (min-width: 1024px) {
   .application-workspace:not(:has(.dashboard-surface)) .lg\:h-dvh {
-    height: calc(100dvh - 90px);
+    height: calc(100dvh - var(--application-controls-band));
   }
+}
+.application-notice {
+  padding: 13px 180px 12px 20px;
 }
 .application-theme-control {
   position: absolute;
@@ -215,7 +222,8 @@
   outline-offset: 4px;
 }
 @media (min-width: 901px) {
-  .application-shell:not(:has(.application-agent-trigger)) .workspace-page-header {
+  .application-shell:not(:has(.application-agent-trigger))
+    :is(.workspace-page-header, .application-notice) {
     padding-right: 122px;
   }
 }
@@ -247,6 +255,9 @@
   }
   .application-workspace:not(:has(.dashboard-surface)) {
     padding-top: 0;
+  }
+  .application-notice {
+    padding: 0 20px 12px;
   }
   .application-menu-control {
     display: block;

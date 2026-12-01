@@ -497,7 +497,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
     }
 
     yield* Effect.gen(function* () {
-      expect(proposal.text).toContain("Activar tu dirección de correo");
+      expect(proposal.text).toContain("Activar tu dirección de reenvío");
       expect(
         yield* owner.exec("SELECT count(*) AS n FROM user_documents WHERE kind='dashboard'")
       ).toEqual([{ n: 0 }]);

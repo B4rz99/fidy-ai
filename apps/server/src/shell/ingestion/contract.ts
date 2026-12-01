@@ -347,6 +347,7 @@ export type NotificationEmailInterpretationEvidence =
 type InterpretedNotificationEmail = {
   readonly extraction: TransactionExtraction;
   readonly evidence: NotificationEmailInterpretationEvidence;
+  readonly description: RedactedEmailText;
 };
 
 export type NotificationEmailModelInput = Readonly<{
@@ -391,6 +392,11 @@ export const NotificationEmailModelOutput = Schema.Struct({
   direction: Schema.NullOr(Schema.Literals(["inflow", "outflow"])),
   occurredAt: Schema.NullOr(Schema.String),
   counterparty: Schema.NullOr(Schema.String),
+});
+
+export const NotificationEmailCategoryOutput = Schema.Struct({
+  confidence: Schema.Literals(["confident", "uncertain"]),
+  category: Schema.NullOr(Schema.String),
 });
 
 export type NotificationEmailModelOutcome = Data.TaggedEnum<{

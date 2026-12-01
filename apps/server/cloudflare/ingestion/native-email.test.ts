@@ -17,7 +17,11 @@ import {
 import { expect } from "vitest";
 import { allowancePeriod } from "../../src/core/quotas/operations";
 import { freeForwardedEmailCap } from "../../src/core/ingestion/contract";
-import type { NotificationEmailModelOutput } from "../../src/shell/ingestion/contract";
+import type {
+  NotificationEmailCategoryOutput,
+  NotificationEmailModelOutput,
+} from "../../src/shell/ingestion/contract";
+import { categoryIds } from "../../src/core/categories/contract";
 import {
   type EmailCapacityCommand,
   directoryName,
@@ -167,7 +171,19 @@ const unformattedPurchase = {
   html: "<p>Registramos un consumo con la tarjeta 4111 1111 1111 1111 de la cuenta 0012345678901 por $45.900 en TIENDA FICTICIA el 15/01/2026 a las 10:15.</p>",
 };
 
-const modelJourney = Effect.fn(function* (reply: typeof NotificationEmailModelOutput.Encoded) {
+const confidentPurchase = {
+  confidence: "confident",
+  amount: "45900",
+  currency: "COP",
+  direction: "outflow",
+  occurredAt: "2026-01-15T10:15:00-05:00",
+  counterparty: "TIENDA FICTICIA",
+} as const;
+
+const modelJourney = Effect.fn(function* (
+  reply: typeof NotificationEmailModelOutput.Encoded,
+  categoryReplies: ReadonlyArray<typeof NotificationEmailCategoryOutput.Encoded>
+) {
   const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
     OPENAI_API_KEY: "fixture-openai",
     HOSTED_AI_MODEL: "gpt-6-luna",
@@ -184,6 +200,16 @@ const modelJourney = Effect.fn(function* (reply: typeof NotificationEmailModelOu
   );
   yield* native(() =>
     provider.exec("INSERT INTO email_model_replies VALUES(?)", JSON.stringify(reply))
+  );
+  yield* native(() =>
+    provider.exec(
+      "CREATE TABLE category_model_requests(body TEXT NOT NULL); CREATE TABLE category_model_replies(content TEXT NOT NULL)"
+    )
+  );
+  yield* Effect.forEach(categoryReplies, (categoryReply) =>
+    native(() =>
+      provider.exec("INSERT INTO category_model_replies VALUES(?)", JSON.stringify(categoryReply))
+    )
   );
 
   const journey = yield* emailRecipient(runtime, alice);
@@ -208,7 +234,11 @@ const modelJourney = Effect.fn(function* (reply: typeof NotificationEmailModelOu
     Effect.map((cursor) => Array.from(cursor, (row) => storedText(row.body)))
   );
 
-  return { ...journey, settled, modelRequests };
+  const categoryRequests = native(() =>
+    provider.exec("SELECT body FROM category_model_requests")
+  ).pipe(Effect.map((cursor) => Array.from(cursor, (row) => storedText(row.body))));
+
+  return { ...journey, settled, modelRequests, categoryRequests };
 });
 
 const fixtureControl = Effect.fn(function* (
@@ -626,7 +656,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "records one deterministic Email capture from a supported Manual forward and unapproved structural candidate, then erases the original and candidate",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send, recipient } = yield* emailJourney();
+        const { runtime, owner, send, recipient } = yield* modelJourney(confidentPurchase, [
+          { confidence: "confident", category: "Compras" },
+        ]);
+
         const material = manualForward({ to: recipient, ...davibankPurchase });
 
         yield* owner.exec("UPDATE users SET time_zone='America/Lima' WHERE id=?", alice.user);
@@ -721,21 +754,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a supported email without a format becomes a Transaction extracted by the model without complete card or account numbers, attested as model extraction and retained as an IngestSample",
     () =>
       Effect.gen(function* () {
-        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
-          confidence: "confident",
-          amount: "45900",
-          currency: "COP",
-          direction: "outflow",
-          occurredAt: "2026-01-15T10:15:00-05:00",
-          counterparty: "TIENDA FICTICIA",
-        });
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney(
+          confidentPurchase,
+          [{ confidence: "confident", category: "Compras" }]
+        );
 
         expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
           { outcome: "accepted", sampled: 1, retained: 1 },
         ]);
         expect(
           yield* owner.exec(
-            "SELECT amount,currency,direction,counterparty,occurred_at_ms FROM transactions WHERE user_id=?",
+            "SELECT amount,currency,direction,counterparty,occurred_at_ms,category_id FROM transactions WHERE user_id=?",
             alice.user
           )
         ).toEqual([
@@ -745,6 +774,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             direction: "outflow",
             counterparty: "TIENDA FICTICIA",
             occurred_at_ms: Date.parse("2026-01-15T15:15:00Z"),
+            category_id: categoryIds.compras,
           },
         ]);
 
@@ -772,11 +802,91 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(requests[0]).not.toMatch(/4111|0012345678901/u);
       })
   );
+  test.effect(
+    "without a matching keyword rule one non-reasoning model call chooses the Category from the active revision using only the Counterparty, amount and redacted description",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, categoryRequests } = yield* modelJourney(
+          confidentPurchase,
+          [{ confidence: "confident", category: "Restaurantes" }]
+        );
+
+        expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(yield* owner.exec("SELECT category_id,category_revision FROM transactions")).toEqual(
+          [{ category_id: categoryIds.restaurantes, category_revision: "co-1" }]
+        );
+
+        const requests = yield* categoryRequests;
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toContain('"reasoning_effort":"none"');
+        expect(requests[0]).toContain("TIENDA FICTICIA");
+        expect(requests[0]).toContain("45900");
+        expect(requests[0]).toContain("Retiros de efectivo");
+        expect(requests[0]).not.toMatch(/4111|0012345678901/u);
+        expect(requests[0]).not.toContain(alice.user);
+      })
+  );
+
+  test.effect(
+    "a keyword rule matching the Counterparty decides the Category without the model",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, categoryRequests } = yield* modelJourney(
+          confidentPurchase,
+          [{ confidence: "confident", category: "Restaurantes" }]
+        );
+
+        yield* owner.exec("INSERT INTO categories VALUES (?,'Mercado',2)", categoryIds.mercado);
+        yield* owner.exec(
+          "INSERT INTO keyword_rules(id,user_id,keyword,category_id,category_revision,created_at_ms,updated_at_ms) VALUES ('20000000-0000-4000-8000-000000000001',?,'tienda ficticia',?,'co-1',1,1)",
+          alice.user,
+          categoryIds.mercado
+        );
+
+        expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(yield* owner.exec("SELECT category_id FROM transactions")).toEqual([
+          { category_id: categoryIds.mercado },
+        ]);
+        expect(yield* categoryRequests).toEqual([]);
+      })
+  );
+
+  const uncategorizedCapture = Effect.fn(function* (
+    categoryReplies: ReadonlyArray<typeof NotificationEmailCategoryOutput.Encoded>
+  ) {
+    const { owner, recipient, settled, categoryRequests } = yield* modelJourney(
+      confidentPurchase,
+      categoryReplies
+    );
+
+    expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+      { outcome: "needs-review", sampled: 1, retained: 1 },
+    ]);
+    expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+      { reason: "canonical-validation-failed" },
+    ]);
+    expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
+    expect(yield* categoryRequests).toHaveLength(1);
+  });
+
+  test.effect("a Category outside the active revision sends the capture to review", () =>
+    uncategorizedCapture([{ confidence: "confident", category: "Mascotas" }])
+  );
+  test.effect("an uncertain Category sends the capture to review", () =>
+    uncategorizedCapture([{ confidence: "uncertain", category: null }])
+  );
+  test.effect("a categorization provider failure sends the capture to review", () =>
+    uncategorizedCapture([])
+  );
 
   const reviewedModelOutput = Effect.fn(function* (
     reply: typeof NotificationEmailModelOutput.Encoded
   ) {
-    const { owner, recipient, settled } = yield* modelJourney(reply);
+    const { owner, recipient, settled, categoryRequests } = yield* modelJourney(reply, []);
 
     expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
       { outcome: "needs-review", sampled: 1, retained: 1 },
@@ -785,6 +895,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       { reason: "unknown-format" },
     ]);
     expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
+    expect(yield* categoryRequests).toEqual([]);
   });
 
   test.effect(
@@ -811,40 +922,54 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         counterparty: null,
       })
   );
-  test.effect("a deterministic format captures its email without consulting the model", () =>
-    Effect.gen(function* () {
-      const { owner, recipient, settled, modelRequests } = yield* modelJourney({
-        confidence: "confident",
-        amount: "99999",
-        currency: "COP",
-        direction: "outflow",
-        occurredAt: "2026-01-15T10:15:00-05:00",
-        counterparty: "OTRO",
-      });
+  test.effect(
+    "a deterministic format captures its email without the extraction model and the model categorizes it from the redacted description",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, modelRequests, categoryRequests } = yield* modelJourney(
+          {
+            confidence: "confident",
+            amount: "99999",
+            currency: "COP",
+            direction: "outflow",
+            occurredAt: "2026-01-15T10:15:00-05:00",
+            counterparty: "OTRO",
+          },
+          [{ confidence: "confident", category: "Restaurantes" }]
+        );
 
-      expect(yield* settled(manualForward({ to: recipient, ...davibankPurchase }))).toEqual([
-        { outcome: "accepted", sampled: 1, retained: 1 },
-      ]);
-      expect(yield* owner.exec("SELECT amount FROM transactions")).toEqual([{ amount: "12500" }]);
-      expect(yield* owner.exec("SELECT interpretation_revision FROM source_attestations")).toEqual([
-        { interpretation_revision: "davibank-card-v1" },
-      ]);
-      expect(yield* modelRequests).toEqual([]);
-    })
+        expect(yield* settled(manualForward({ to: recipient, ...davibankPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(yield* owner.exec("SELECT amount,category_id FROM transactions")).toEqual([
+          { amount: "12500", category_id: categoryIds.restaurantes },
+        ]);
+        expect(
+          yield* owner.exec("SELECT interpretation_revision FROM source_attestations")
+        ).toEqual([{ interpretation_revision: "davibank-card-v1" }]);
+        expect(yield* modelRequests).toEqual([]);
+
+        const requests = yield* categoryRequests;
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toContain("COMERCIO FICTICIO");
+      })
   );
 
   test.effect(
     "a full BBVA card purchase email with styles, tracking links, hidden content and a phone footer becomes a Transaction through its format",
     () =>
       Effect.gen(function* () {
-        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
-          confidence: "uncertain",
-          amount: null,
-          currency: null,
-          direction: null,
-          occurredAt: null,
-          counterparty: null,
-        });
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney(
+          {
+            confidence: "uncertain",
+            amount: null,
+            currency: null,
+            direction: null,
+            occurredAt: null,
+            counterparty: null,
+          },
+          [{ confidence: "confident", category: "Restaurantes" }]
+        );
 
         expect(yield* settled(manualForward({ to: recipient, ...bbvaCardPurchase }))).toEqual([
           { outcome: "accepted", sampled: 1, retained: 1 },

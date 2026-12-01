@@ -252,11 +252,7 @@ export class ProviderState extends DurableObject {
     return Effect.runPromise(
       Effect.gen(function* () {
         if (request.url === "https://api.openai.com/v1/chat/completions") {
-          const body = yield* Effect.tryPromise(() => request.clone().text());
-
-          return body.includes('"notification_email_extraction"')
-            ? emailModel(body, db)
-            : yield* statementModel(request);
+          return yield* openAiModel(request, db);
         }
 
         if (new URL(request.url).hostname === "api.kapso.ai") {
@@ -281,13 +277,29 @@ export class ProviderState extends DurableObject {
   }
 }
 
-const emailModel = (body: string, db: SqlStorage): Response => {
-  db.exec("CREATE TABLE IF NOT EXISTS email_model_requests(body TEXT NOT NULL)");
-  db.exec("CREATE TABLE IF NOT EXISTS email_model_replies(content TEXT NOT NULL)");
-  db.exec("INSERT INTO email_model_requests VALUES(?)", body);
+const openAiModel = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
+  const body = yield* Effect.tryPromise(() => request.clone().text());
+
+  if (body.includes('"notification_email_extraction"')) {
+    return structuredModel(body, db, "email_model");
+  }
+
+  return body.includes('"notification_email_categorization"')
+    ? structuredModel(body, db, "category_model")
+    : yield* statementModel(request);
+});
+
+const structuredModel = (
+  body: string,
+  db: SqlStorage,
+  purpose: "email_model" | "category_model"
+): Response => {
+  db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_requests(body TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_replies(content TEXT NOT NULL)`);
+  db.exec(`INSERT INTO ${purpose}_requests VALUES(?)`, body);
 
   const [reply] = db
-    .exec("SELECT content FROM email_model_replies ORDER BY rowid LIMIT 1")
+    .exec(`SELECT content FROM ${purpose}_replies ORDER BY rowid LIMIT 1`)
     .toArray();
 
   if (reply === undefined) return new Response(null, { status: 503 });

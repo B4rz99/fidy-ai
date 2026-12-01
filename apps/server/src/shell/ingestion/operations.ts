@@ -1,6 +1,9 @@
 import { readWhatsAppStatementMedia as readStatementMedia } from "~/shell/ingestion/internal/whatsapp-media";
 import { type StatementSourceFormat, maximumStatementBytes } from "~/core/ingestion/contract";
-import { Effect, Option, Predicate, Schema } from "effect";
+import { Array as Arr, Effect, Option, Predicate, Schema } from "effect";
+import { encodeMoneyAmount } from "~/core/_shared/money";
+import type { Category, CategoryId } from "~/core/categories/contract";
+import type { RedactedEmailText } from "~/core/ingestion/contract";
 
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
@@ -11,6 +14,7 @@ import {
   approvedOpenAiModel,
 } from "~/shell/hosted-inference/contract";
 import {
+  NotificationEmailCategoryOutput,
   type NotificationEmailModelInput,
   NotificationEmailModelOutcome,
   NotificationEmailModelOutput,
@@ -142,6 +146,45 @@ export const extractNotificationEmail = <Requirements>(
     Effect.map(decodeModelOutput),
     Effect.tapError(Effect.logDebug),
     Effect.catchTag("HostedInferenceError", () => Effect.succeed(modelReview))
+  );
+
+const chosenCategory = (
+  output: typeof NotificationEmailCategoryOutput.Type,
+  categories: ReadonlyArray<Category>
+): Option.Option<CategoryId> =>
+  output.confidence === "uncertain"
+    ? Option.none()
+    : Option.map(
+        Arr.findFirst(categories, (category) => category.label === output.category),
+        (category) => category.id
+      );
+
+export const categorizeNotificationEmail = <Requirements>(
+  input: Readonly<{
+    extraction: TransactionExtraction;
+    description: RedactedEmailText;
+    categories: ReadonlyArray<Category>;
+    inference: Effect.Effect<HostedInferenceService<Requirements>, HostedInferenceError>;
+  }>
+): Effect.Effect<Option.Option<CategoryId>, never, Requirements> =>
+  input.inference.pipe(
+    Effect.flatMap((service) =>
+      service.prepareStructured({
+        purpose: "notification-email-categorization",
+        context: {
+          counterparty: input.extraction.counterparty,
+          amount: encodeMoneyAmount(input.extraction.money.amount),
+          currency: input.extraction.money.currency,
+          description: input.description,
+          categories: input.categories.map((category) => category.label),
+        },
+        outputSchema: NotificationEmailCategoryOutput,
+      })
+    ),
+    Effect.flatMap((prepared) => prepared.execute),
+    Effect.map((output) => chosenCategory(output, input.categories)),
+    Effect.tapError(Effect.logDebug),
+    Effect.catchTag("HostedInferenceError", () => Effect.succeedNone)
   );
 
 export const interpretNotificationEmail = (

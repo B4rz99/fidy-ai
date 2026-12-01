@@ -1,12 +1,20 @@
 import { PrivateObjectKey } from "../../private-objects/contract";
 import type {
+  NotificationEmailInterpretationEvidence,
+  NotificationEmailModelEvidence,
   NotificationEmailModelInput,
   NotificationEmailModelOutcome,
   NotificationEmailOutcome,
 } from "../../../src/shell/ingestion/contract";
-import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
+import { Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import type PostalMime from "postal-mime";
-import { ReceivedEmailId } from "../../../src/core/ingestion/contract";
+import {
+  type EmailRawSampleReviewReason,
+  ReceivedEmailId,
+  type RedactedEmailText,
+} from "../../../src/core/ingestion/contract";
+import type { CategoryId } from "../../../src/core/categories/contract";
+import type { TransactionExtraction } from "../../../src/core/transactions/contract";
 import { CapturedInterpretationContext } from "../../../src/core/interpretation-evidence/contract";
 import { interpretNotificationEmail } from "../../../src/shell/ingestion/operations";
 
@@ -24,15 +32,57 @@ export const Receipt = Schema.Struct({
 
 type Receipt = typeof Receipt.Type;
 
-type SettledEmailOutcome =
-  | Data.TaggedEnum.Value<NotificationEmailOutcome, "Interpreted" | "NeedsReview">
-  | NotificationEmailModelOutcome;
+type SettledEmailOutcome = Data.TaggedEnum<{
+  Captured: {
+    readonly extraction: TransactionExtraction;
+    readonly evidence: NotificationEmailInterpretationEvidence | NotificationEmailModelEvidence;
+    readonly categoryId: CategoryId;
+  };
+  NeedsReview: { readonly reason: EmailRawSampleReviewReason };
+}>;
+
+const SettledEmailOutcome = Data.taggedEnum<SettledEmailOutcome>();
 
 export type EmailDecision = Readonly<{ outcome: SettledEmailOutcome; retainSample: boolean }>;
 
 export type ModelExtraction<Requirements> = (
   input: Readonly<{ modelInput: NotificationEmailModelInput; timeZone: string }>
 ) => Effect.Effect<NotificationEmailModelOutcome, never, Requirements>;
+
+export type CategorizationInput = Readonly<{
+  extraction: TransactionExtraction;
+  description: RedactedEmailText;
+}>;
+
+type CaptureCategorization<Requirements, Failure> = (
+  input: CategorizationInput
+) => Effect.Effect<Option.Option<CategoryId>, Failure, Requirements>;
+
+type CategorizableOutcome =
+  | Data.TaggedEnum.Value<NotificationEmailOutcome, "Interpreted" | "NeedsReview">
+  | NotificationEmailModelOutcome;
+
+const categorizeOutcome = <Requirements, Failure>(
+  outcome: CategorizableOutcome,
+  description: RedactedEmailText,
+  categorize: CaptureCategorization<Requirements, Failure>
+): Effect.Effect<SettledEmailOutcome, Failure, Requirements> =>
+  Predicate.isTagged(outcome, "NeedsReview")
+    ? Effect.succeed(SettledEmailOutcome.NeedsReview({ reason: outcome.reason }))
+    : categorize({ extraction: outcome.extraction, description }).pipe(
+        Effect.map(
+          Option.match({
+            onNone: () =>
+              SettledEmailOutcome.NeedsReview({ reason: "canonical-validation-failed" }),
+            onSome: (categoryId) =>
+              SettledEmailOutcome.Captured({
+                extraction: outcome.extraction,
+                evidence: outcome.evidence,
+                categoryId,
+              }),
+          })
+        )
+      );
 
 const maximumTagCount = 9999;
 
@@ -59,15 +109,17 @@ export const anonymizeStructure = (html: string): string => {
   return JSON.stringify(counts);
 };
 
-export const decideEmail = <Requirements>({
+export const decideEmail = <Requirements, Failure>({
   parsed,
   receipt,
   extract,
+  categorize,
 }: {
   parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
   receipt: Receipt;
   extract: ModelExtraction<Requirements>;
-}): Effect.Effect<EmailDecision, Schema.SchemaError, Requirements> =>
+  categorize: CaptureCategorization<Requirements, Failure>;
+}): Effect.Effect<EmailDecision, Schema.SchemaError | Failure, Requirements> =>
   Effect.gen(function* () {
     const content = {
       receivedEmailId: ReceivedEmailId.make(receipt.id),
@@ -95,12 +147,27 @@ export const decideEmail = <Requirements>({
       }),
     });
 
-    if (!Predicate.isTagged(outcome, "Unrecognized")) {
-      return { outcome, retainSample: Predicate.isTagged(outcome, "Interpreted") };
+    if (Predicate.isTagged(outcome, "NeedsReview")) {
+      return {
+        outcome: SettledEmailOutcome.NeedsReview({ reason: outcome.reason }),
+        retainSample: false,
+      };
     }
 
+    if (Predicate.isTagged(outcome, "Interpreted")) {
+      return {
+        outcome: yield* categorizeOutcome(outcome, outcome.description, categorize),
+        retainSample: true,
+      };
+    }
+
+    const extracted = yield* extract({
+      modelInput: outcome.modelInput,
+      timeZone: receipt.time_zone,
+    });
+
     return {
-      outcome: yield* extract({ modelInput: outcome.modelInput, timeZone: receipt.time_zone }),
+      outcome: yield* categorizeOutcome(extracted, outcome.modelInput.text, categorize),
       retainSample: true,
     };
   });

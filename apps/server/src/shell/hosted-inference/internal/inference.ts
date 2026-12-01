@@ -4,6 +4,7 @@ import { freezeDeep } from "./deep-freeze";
 import {
   HostedActiveRequest,
   HostedContextSection,
+  type HostedEmailCategorizationContext,
   type HostedEmailExtractionContext,
   HostedInferenceError,
   HostedInferenceFailureReason,
@@ -37,6 +38,7 @@ import type {
 } from "./adapter";
 import { maximumActiveRequestTokens, maximumHostedProviderAttempts } from "./limits";
 import {
+  projectHostedEmailCategorizationInternal,
   projectHostedEmailExtractionInternal,
   projectHostedStructuredContextInternal,
   projectHostedTextContextInternal,
@@ -85,10 +87,29 @@ const isolateEmailExtractionContext = (
     timeZone: context.timeZone,
   });
 
-const structuredMessages = (input: HostedStructuredInput): ReadonlyArray<Prompt.MessageEncoded> =>
-  input.purpose === "conversation-compaction"
-    ? projectHostedStructuredContextInternal(isolateStructuredContext(input.context))
-    : projectHostedEmailExtractionInternal(isolateEmailExtractionContext(input.context));
+const isolateEmailCategorizationContext = (
+  context: HostedEmailCategorizationContext
+): HostedEmailCategorizationContext =>
+  freezeDeep({
+    counterparty: Option.map(context.counterparty, (counterparty) => counterparty),
+    amount: context.amount,
+    currency: context.currency,
+    description: context.description,
+    categories: [...context.categories],
+  });
+
+const structuredMessages = (input: HostedStructuredInput): ReadonlyArray<Prompt.MessageEncoded> => {
+  switch (input.purpose) {
+    case "conversation-compaction":
+      return projectHostedStructuredContextInternal(isolateStructuredContext(input.context));
+    case "notification-email-extraction":
+      return projectHostedEmailExtractionInternal(isolateEmailExtractionContext(input.context));
+    case "notification-email-categorization":
+      return projectHostedEmailCategorizationInternal(
+        isolateEmailCategorizationContext(input.context)
+      );
+  }
+};
 
 type ContinuationState<Continuation> = {
   guard: OneShotPreparation;
@@ -477,6 +498,7 @@ export const hostedStructuredCompactionObjectName = "compacted_conversation";
 const hostedStructuredObjectNames: Readonly<Record<HostedStructuredPurpose, string>> = {
   "conversation-compaction": hostedStructuredCompactionObjectName,
   "notification-email-extraction": "notification_email_extraction",
+  "notification-email-categorization": "notification_email_categorization",
 };
 
 const makeHostedStructuredRuntime = <Requirements>(

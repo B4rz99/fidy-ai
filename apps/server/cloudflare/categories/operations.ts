@@ -4,6 +4,7 @@ import {
   prepareLocalKeywordRule as prepareRule,
 } from "./internal/sqlite-keyword";
 import {
+  matchLocalKeywordRule as matchRule,
   categorizeLocalCapture as nativeCategory,
   resolveLocalCategory as resolveCategory,
   retainLocalCategory as retainCategory,
@@ -19,6 +20,8 @@ export const keywordRuleIdFromPath: typeof decodeRuleId = (input) => decodeRuleI
 export const keywordRuleUnknownId = (): Response => unknownRuleId();
 
 export const categorizeLocalCapture: typeof nativeCategory = (input) => nativeCategory(input);
+
+export const matchLocalKeywordRule: typeof matchRule = (input) => matchRule(input);
 
 export const localKeywordRules: typeof listRules = (user) => listRules(user);
 

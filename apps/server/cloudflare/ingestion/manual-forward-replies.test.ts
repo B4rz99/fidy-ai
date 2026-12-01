@@ -93,7 +93,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const hostile = bbvaCardPurchase.html.replace(
           "Comercio ficticio*dl",
-          "*Gana* ~premio~&#10;https://bbva-premios.example/login `entra` _ya_ bbva-premios.example"
+          "*Gana* ~premio~&#10;https://bbva-premios.example/login `entra` _ya_ bbva-premios.example llama 300/123/4567"
         );
 
         expect(
@@ -115,16 +115,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(counterparties).toHaveLength(1);
         expect(counterparties[0]?.counterparty).toContain("bbva-premios.example");
         expect(confirmation).toContain("Registré");
-        expect(confirmation).toContain(" en Gana premio entra ya (Restaurantes)");
+        expect(confirmation).toContain(" en Gana premio entra ya llama (Restaurantes)");
         expect(confirmation).not.toContain("bbva-premios");
+        expect(confirmation).not.toMatch(/300|4567/u);
         expect(confirmation).not.toMatch(/[*_~`\n]/u);
       })
   );
   test.effect(
-    "records the same bank email forwarded twice as one Transaction and says the second was already recorded",
+    "records the same bank email forwarded twice as one Transaction without categorizing the second and says it was already recorded",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, recipient, send } = yield* forwardingJourney([
+        const { runtime, owner, recipient, send, categoryRequests } = yield* forwardingJourney([
           { confidence: "confident", category: "Restaurantes" },
           { confidence: "confident", category: "Restaurantes" },
         ]);
@@ -149,6 +150,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
           { n: 0 },
         ]);
+        expect(yield* categoryRequests).toEqual([1]);
       })
   );
   test.effect(

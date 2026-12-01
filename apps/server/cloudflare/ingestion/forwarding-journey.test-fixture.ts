@@ -173,5 +173,9 @@ export const forwardingJourney = Effect.fn(function* (
       })
     ).pipe(Effect.map((response) => response.status));
 
-  return { runtime, owner, recipient, send };
+  const categoryRequests = native(() =>
+    provider.exec("SELECT count(*) AS n FROM category_model_requests")
+  ).pipe(Effect.map((cursor) => Array.from(cursor, (row) => row.n)));
+
+  return { runtime, owner, recipient, send, categoryRequests };
 });

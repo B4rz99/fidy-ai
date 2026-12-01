@@ -2,6 +2,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { emailProviderResponse } from "./email-provider.test-fixture";
+import { breaksModelSafety } from "./model-safety.test-fixture";
 
 type Environment = { PROVIDER_STATE: DurableObjectNamespace };
 
@@ -306,6 +307,13 @@ const structuredModel = (
   db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_requests(body TEXT NOT NULL)`);
   db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_replies(content TEXT NOT NULL)`);
   db.exec(`INSERT INTO ${purpose}_requests VALUES(?)`, body);
+
+  if (breaksModelSafety(body)) {
+    db.exec("CREATE TABLE IF NOT EXISTS model_safety_violations(body TEXT NOT NULL)");
+    db.exec("INSERT INTO model_safety_violations VALUES(?)", body);
+
+    return new Response(null, { status: 400 });
+  }
 
   const [reply] = db
     .exec(`SELECT content FROM ${purpose}_replies ORDER BY rowid LIMIT 1`)

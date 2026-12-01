@@ -21,8 +21,11 @@ const echoSafeName: unique symbol = Symbol("EchoSafeName");
 type EchoSafeName = Readonly<{ [echoSafeName]: string }>;
 
 const toEchoSafeName = (name: string): Option.Option<EchoSafeName> =>
-  Option.map(formatWhatsAppCounterparty(readModelSafeText(toModelSafeText(name))), (safe) =>
-    Object.freeze({ [echoSafeName]: safe })
+  Option.map(
+    formatWhatsAppCounterparty(
+      readModelSafeText(toModelSafeText(name)).replaceAll("[número retirado]", " ")
+    ),
+    (safe) => Object.freeze({ [echoSafeName]: safe })
   );
 
 const echoed = (name: Option.Option<EchoSafeName>): string =>

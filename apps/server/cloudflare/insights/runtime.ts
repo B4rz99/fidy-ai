@@ -15,6 +15,7 @@ import { withStoreCapacity } from "../runtime/sqlite/operations";
 import { activeChoiceText, handleChoice } from "./internal/local-reminder-choice";
 import { dispatchDisclosure } from "./internal/local-disclosure";
 import { offerNextDay, repairNextDayOffer } from "./internal/onboarding-offer";
+import { remindProviderLink, repairProviderLinkReminder } from "./internal/provider-link-reminder";
 import type { WhatsAppTurnAdmission } from "../whatsapp/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -43,6 +44,7 @@ import {
 } from "effect";
 import {
   InsightTemplateConfiguration,
+  ProviderLinkTemplateConfiguration,
   WeeklyQuestionTemplateConfiguration,
 } from "../../src/shell/channels/whatsapp/contract";
 import { TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
@@ -285,6 +287,14 @@ const weeklySummarySender = Effect.fn(function* (env: NativeReminderEnvironment)
   return (yield* templateSenders(env)).insight(configuration);
 });
 
+const providerLinkSender = Effect.fn(function* (env: NativeReminderEnvironment) {
+  const configuration = yield* Schema.decodeEffect(
+    Schema.fromJsonString(ProviderLinkTemplateConfiguration)
+  )(env.PROVIDER_LINK_TEMPLATE_JSON);
+
+  return (yield* templateSenders(env)).providerLink(configuration);
+});
+
 const recoverWeekly = Effect.fn(function* (
   environment: NativeReminderEnvironment,
   storage: DurableObjectStorage
@@ -375,8 +385,9 @@ export const repairLocalReminderAlarm = Effect.fn(function* (
   const category = yield* repairReminder(current, storage, flags.category);
   const weekly = flags.weekly ? yield* repairWeekly(current, storage) : false;
   const onboarding = yield* repairNextDayOffer(current, storage);
+  const linking = yield* repairProviderLinkReminder(current, storage);
 
-  return category || weekly || onboarding;
+  return category || weekly || onboarding || linking;
 });
 
 const offerOnboarding = Effect.fn(function* (
@@ -438,11 +449,18 @@ export const recoverLocalReminders = Effect.fn(function* (
 
   const onboarding = yield* offerOnboarding(environment, storage).pipe(Effect.result);
 
+  const linking = yield* Effect.scoped(
+    Effect.flatMap(providerLinkSender(environment), (sender) =>
+      remindProviderLink(environment, sender, storage)
+    )
+  ).pipe(Effect.result);
+
   return {
     attempted: category.attempted + (weekly?._tag === "Success" ? weekly.success.attempted : 0),
     failed:
       category.failed +
       Number(Result.isFailure(onboarding)) +
+      Number(Result.isFailure(linking)) +
       (weekly?._tag === "Success" ? weekly.success.failed : Number(weekly?._tag === "Failure")),
   };
 });

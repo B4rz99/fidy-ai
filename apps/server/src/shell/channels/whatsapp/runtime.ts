@@ -10,6 +10,7 @@ import {
   projectHostedStatus,
 } from "~/shell/channels/whatsapp/internal/kapso-webhook";
 import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/insight-template";
+import { buildProviderLinkTemplateSender } from "~/shell/channels/whatsapp/internal/provider-link-template";
 import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
 import { TranscriptText } from "~/core/agent/contract";
 import { makeWhatsAppDelivery as buildDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
@@ -23,6 +24,8 @@ import {
   type InsightTemplateSender,
   type InvalidWhatsAppPayload,
   type InvalidWhatsAppSignature,
+  type ProviderLinkTemplateConfiguration,
+  type ProviderLinkTemplateSender,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
   WhatsAppConsentAcceptance,
@@ -263,6 +266,7 @@ type TemplateSendersService = Readonly<{
   insight: (configuration: unknown) => InsightTemplateSender;
   proactivity: (configuration: unknown) => ProactivityTemplateSender;
   weeklyQuestion: (configuration: unknown) => WeeklyQuestionSender;
+  providerLink: (configuration: ProviderLinkTemplateConfiguration) => ProviderLinkTemplateSender;
 }>;
 
 export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
@@ -277,6 +281,8 @@ export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSe
         buildProactivityTemplateSender({ configuration, outboundHttp }),
       weeklyQuestion: (configuration: unknown) =>
         buildWeeklyQuestionSender({ configuration, outboundHttp }),
+      providerLink: (configuration: ProviderLinkTemplateConfiguration) =>
+        buildProviderLinkTemplateSender({ configuration, outboundHttp }),
     })
   );
 

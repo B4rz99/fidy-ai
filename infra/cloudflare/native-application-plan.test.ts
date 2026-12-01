@@ -56,6 +56,8 @@ const configuration = ConfigProvider.fromUnknown({
   WOMPI_INTEGRITY_SECRET: "test_integrity_fixture",
   WOMPI_EVENT_SECRET: "test_events_fixture",
   WHATSAPP_BUSINESS_PORTFOLIO_ID: "123456789012345",
+  PROVIDER_LINK_TEMPLATE_JSON:
+    '{"name":"fidy_provider_link_reminder","language":"es","approval":"approved","body":"Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."}',
 });
 
 const Environment = Schema.Struct({

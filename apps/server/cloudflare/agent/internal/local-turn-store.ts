@@ -1,5 +1,5 @@
 import { HostedPauseNotice } from "../../insights/contract";
-import { withEmailCaptureOffer, withProviderLinkRequest } from "../../identity/operations";
+import { withEmailCaptureOffer } from "../../identity/operations";
 import type { LocalTurn } from "./local-turn";
 import { visibleChallenge } from "./local-challenge";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -340,25 +340,6 @@ export const observeTurn = Effect.fn(function* (
   });
 });
 
-const withOnboardingRequests = Effect.fn(function* (
-  turn: LocalTurn,
-  answer: TranscriptText,
-  now: number
-) {
-  const challenged = Option.isSome(yield* visibleChallenge(turn.id, now));
-
-  const offered = challenged
-    ? answer
-    : yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer });
-
-  return yield* withProviderLinkRequest({
-    user: turn.user_id,
-    turn: turn.id,
-    answer: offered,
-    now,
-  });
-});
-
 export const propose = Effect.fn(function* (
   turn: LocalTurn,
   text: TranscriptText,
@@ -369,8 +350,11 @@ export const propose = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const noticed = yield* (yield* HostedPauseNotice).include(turn.id, text);
 
-  const answer = Option.isNone(turn.browser_id)
-    ? yield* withOnboardingRequests(turn, noticed, current)
+  const offers =
+    Option.isNone(turn.browser_id) && Option.isNone(yield* visibleChallenge(turn.id, current));
+
+  const answer = offers
+    ? yield* withEmailCaptureOffer({ user: turn.user_id, turn: turn.id, answer: noticed })
     : noticed;
 
   const until = current + deliveryAcknowledgmentWindowMs;

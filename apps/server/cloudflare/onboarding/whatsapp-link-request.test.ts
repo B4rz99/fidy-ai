@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
@@ -11,13 +11,9 @@ const caller = "CO.TrialEnding";
 
 const dayMs = 86_400_000;
 
-const linkRequest = "vincula tu cuenta de Google o Microsoft";
+const linkTemplate = "fidy_provider_link_reminder";
 
 const Recorded = Schema.Array(Schema.Struct({ id: Schema.String }));
-
-const Answers = Schema.Array(Schema.Struct({ answer: Schema.String }));
-
-const text = (body: string): InboundContent => ({ type: "text", text: { body } });
 
 const acepto: InboundContent = {
   type: "interactive",
@@ -27,7 +23,14 @@ const acepto: InboundContent = {
   },
 };
 
-const answerAfterSignup = Effect.fn(function* (trialDaysElapsed: number) {
+const dayAt = (start: number, days: number, time: string): number =>
+  DateTime.toEpochMillis(
+    DateTime.makeUnsafe(
+      DateTime.formatIsoDate(DateTime.makeUnsafe(start + days * dayMs)) + "T" + time + "Z"
+    )
+  );
+
+const signedUpUser = Effect.fn(function* () {
   const runtime = yield* (yield* nativeHostedPlatform)();
 
   const provider = (yield* native(() =>
@@ -38,18 +41,16 @@ const answerAfterSignup = Effect.fn(function* (trialDaysElapsed: number) {
     runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
   );
 
-  const send = Effect.fn(function* (
-    content: InboundContent,
-    options: Partial<Omit<Parameters<typeof inboundWith>[1], "content" | "caller">> = {}
-  ) {
-    const response = yield* inboundWith(runtime, { caller, secret, ...options, content });
-    yield* native(() => response.arrayBuffer());
+  const start = yield* Clock.currentTimeMillis;
 
-    return response.status;
+  const hola = yield* inboundWith(runtime, {
+    caller,
+    secret,
+    content: { type: "text", text: { body: "Hola" } },
+    occurredMs: start,
   });
 
-  expect(yield* send(text("Hola"))).toBe(200);
-  const now = yield* Clock.currentTimeMillis;
+  yield* native(() => hola.arrayBuffer());
 
   const [invitation] = yield* Schema.decodeUnknownEffect(Recorded)(
     yield* native(() =>
@@ -58,7 +59,16 @@ const answerAfterSignup = Effect.fn(function* (trialDaysElapsed: number) {
   );
 
   if (invitation === undefined) return yield* Effect.die("Missing invitation");
-  expect(yield* send(acepto, { reply: invitation.id, occurredMs: now + 2000 })).toBe(200);
+
+  const accepted = yield* inboundWith(runtime, {
+    caller,
+    secret,
+    content: acepto,
+    reply: invitation.id,
+    occurredMs: start + 2000,
+  });
+
+  yield* native(() => accepted.arrayBuffer());
 
   const [route] = yield* Schema.decodeUnknownEffect(
     Schema.Array(Schema.Struct({ user_id: Schema.String }))
@@ -70,45 +80,63 @@ const answerAfterSignup = Effect.fn(function* (trialDaysElapsed: number) {
     runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
   );
 
-  yield* native(() =>
-    store.exec(
-      "UPDATE users SET trial_started_at_ms=trial_started_at_ms-?,trial_ends_at_ms=trial_ends_at_ms-?",
-      trialDaysElapsed * dayMs,
-      trialDaysElapsed * dayMs
-    )
-  );
-  yield* native(() => provider.fetch("https://fixture.invalid/release"));
-  expect(yield* send(text("¿Qué gasté hoy?"), { occurredMs: now + 3000 })).toBe(202);
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(route.user_id);
 
-  const [answered] = yield* Schema.decodeUnknownEffect(Answers)(
-    yield* native(() =>
-      expect
-        .poll(() => store.exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL"), {
-          timeout: 10000,
-        })
-        .toHaveLength(1)
-        .then(() => store.exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL"))
-    )
-  );
+  const alarmAt = Effect.fn(function* (instant: number) {
+    const response = yield* native(() =>
+      user.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
+    );
 
-  if (answered === undefined) return yield* Effect.die("Missing answer");
+    expect(response.status).toBe(204);
+  });
 
-  return answered.answer;
+  const templates = Effect.fn(function* () {
+    return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
+      yield* native(() =>
+        provider.fetch("https://fixture.invalid/templates").then((reply) => reply.json())
+      )
+    );
+  });
+
+  return { start, store, alarmAt, templates };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
-    "asks a WhatsApp-only User to link Google or Microsoft in an answer before the TrialPeriod ends",
+    "sends the linking template once, inside the delivery window, in the last three days of the TrialPeriod",
     () =>
       Effect.gen(function* () {
-        const answer = yield* answerAfterSignup(5);
-        expect(answer).toContain(linkRequest);
-        expect(answer).toContain("https://app.fidyapp.com/login");
+        const { start, alarmAt, templates } = yield* signedUpUser();
+
+        yield* alarmAt(dayAt(start, 2, "15:00:00"));
+        expect(yield* templates()).toEqual([]);
+
+        yield* alarmAt(dayAt(start, 5, "05:00:00"));
+        expect(yield* templates()).toEqual([]);
+
+        yield* alarmAt(dayAt(start, 5, "15:00:00"));
+        expect(yield* templates()).toEqual([linkTemplate]);
+
+        yield* alarmAt(dayAt(start, 5, "15:05:00"));
+        yield* alarmAt(dayAt(start, 6, "15:00:00"));
+        expect(yield* templates()).toEqual([linkTemplate]);
       })
   );
-  test.effect("keeps answering a WhatsApp-only User early in the TrialPeriod without asking", () =>
+  test.effect("skips a WhatsApp-only User who linked Google or Microsoft meanwhile", () =>
     Effect.gen(function* () {
-      expect(yield* answerAfterSignup(0)).not.toContain(linkRequest);
+      const { start, store, alarmAt, templates } = yield* signedUpUser();
+
+      yield* native(() =>
+        store.exec(
+          "INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT 'https://accounts.google.com','linked-subject',id,'linked@example.com',? FROM users",
+          start
+        )
+      );
+
+      yield* alarmAt(dayAt(start, 5, "15:00:00"));
+      expect(yield* templates()).toEqual([]);
     })
   );
 });

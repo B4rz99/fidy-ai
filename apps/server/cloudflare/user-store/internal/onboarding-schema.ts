@@ -8,3 +8,8 @@ export const onboardingSequenceSchema = (): ReadonlyArray<string> => [
   "CREATE INDEX unsupported_sender_notice_expiry ON unsupported_sender_notices(claimed_ms)",
   `CREATE TRIGGER record_activation AFTER INSERT ON transactions BEGIN INSERT INTO onboarding_activations(user_id,activated_ms,next_offer_ms) VALUES(NEW.user_id,NEW.created_at_ms,NEW.created_at_ms+${dayMs}) ON CONFLICT DO NOTHING; END`,
 ];
+
+export const providerLinkReminderSchema = (): ReadonlyArray<string> => [
+  "ALTER TABLE users ADD COLUMN whatsapp_endpoint TEXT",
+  "CREATE TABLE provider_link_reminders(user_id TEXT PRIMARY KEY REFERENCES users(id),correlation TEXT NOT NULL UNIQUE,attempt_ms INTEGER NOT NULL,claimed_ms INTEGER) STRICT",
+];

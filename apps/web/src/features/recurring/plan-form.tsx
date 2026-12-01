@@ -1,12 +1,13 @@
-import { BigDecimal, Option, Schema } from "effect";
+import { Option, Schema } from "effect";
 import { type FormEvent, type JSX, useState } from "react";
 import { RecurringPlanInput } from "@/transport/client";
 import { Button } from "@/ui/components/button";
-import { Input } from "@/ui/components/input";
+import { formatMoneyInput } from "@/transport/money-input";
+import { AmountDraftInput } from "./amount-field";
 import { ChoiceField } from "./fields";
 import { Field, IdentityFields, ScheduleFields } from "./form-fields";
 import type { Category, PlanInput } from "./model";
-import { PlanFeedbackContext, type PlanProblem, findPlanProblems } from "./plan-validation";
+import { PlanFeedbackContext, findPlanProblems, usePlanProblems } from "./plan-validation";
 import { planDraft, planFields } from "./plan-fields";
 
 const parsePlan = (form: FormData, timeZone: PlanInput["timeZone"]): Option.Option<PlanInput> =>
@@ -24,15 +25,9 @@ export const PlanForm = ({
   onSubmit: (plan: PlanInput) => void;
 }>): JSX.Element => {
   const [amountMode, setAmountMode] = useState(initial.amountMode ?? "unknown");
+  const [currency, setCurrency] = useState<string>(initial.currency ?? "COP");
   const [invalid, setInvalid] = useState(false);
-  const [problems, setProblems] = useState<ReadonlyArray<PlanProblem>>([]);
-
-  const edited = (field: string): void =>
-    setProblems((current) =>
-      current.some((problem) => problem.clearedBy.includes(field))
-        ? current.filter((problem) => !problem.clearedBy.includes(field))
-        : current
-    );
+  const { problems, setProblems, edited, onFormChange } = usePlanProblems();
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -53,16 +48,19 @@ export const PlanForm = ({
   return (
     <form
       onSubmit={submit}
-      onChange={(event) => {
-        if (Schema.is(Schema.instanceOf(HTMLInputElement))(event.target)) edited(event.target.name);
-      }}
+      onChange={onFormChange}
       data-recurring-slot="plan-form"
       className="grid gap-4"
     >
       <PlanFeedbackContext value={{ problems, edited }}>
         <fieldset disabled={disabled} className="grid gap-4">
-          <IdentityFields initial={initial} />
-          <AmountFields initial={initial} amountMode={amountMode} setAmountMode={setAmountMode} />
+          <IdentityFields initial={initial} currency={currency} onCurrencyChange={setCurrency} />
+          <AmountFields
+            initial={initial}
+            currency={currency}
+            amountMode={amountMode}
+            setAmountMode={setAmountMode}
+          />
           <ScheduleFields initial={initial} categories={categories} />
           {invalid ? (
             <p role="alert">
@@ -80,10 +78,12 @@ export const PlanForm = ({
 
 const AmountFields = ({
   initial,
+  currency,
   amountMode,
   setAmountMode,
 }: Readonly<{
   initial: Partial<PlanInput>;
+  currency: string;
   amountMode: PlanInput["amountMode"];
   setAmountMode: (value: PlanInput["amountMode"]) => void;
 }>): JSX.Element => (
@@ -107,12 +107,10 @@ const AmountFields = ({
     </Field>
     {amountMode !== "unknown" ? (
       <Field label="Importe" name="amount">
-        <Input
-          id="recurring-amount"
-          name="amount"
-          required
-          inputMode="decimal"
-          defaultValue={initial.money === undefined ? "" : BigDecimal.format(initial.money.amount)}
+        <AmountDraftInput
+          field="amount"
+          currency={currency}
+          initial={initial.money === undefined ? "" : formatMoneyInput(initial.money)}
         />
       </Field>
     ) : null}

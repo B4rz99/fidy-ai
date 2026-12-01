@@ -122,7 +122,7 @@ explicit stable `UserId` and an applicable access policy, except a deliberately 
 point that verifies its own proof. Phone numbers, provider ids, message ids, object ids, and model
 claims are evidence or input, never authority.
 
-Ingress forwards to private Core. Directory resolves only pre-subject proofs or addressable routes. The named User checks live credentials and domain authority inside its SQLite transaction, including User and subject identity on every applicable read and mutation. The private forwarded Email Worker rejects unverified inbound mail. Eligible private receipt processing and retention belong to the addressed User. Each private operation validates its own Access audience and role. Each canonical operation declares one access requirement: a PAT scope for domain operations or an
+Ingress forwards to private Core. Directory resolves only pre-subject proofs or addressable routes. The named User checks live credentials and domain authority inside its SQLite transaction, including User and subject identity on every applicable read and mutation. The private forwarded Email Worker admits only supported senders, and only while `EMAIL_INTAKE` is enabled; a Manual forward's quoted sender is evidence, not authority (ADR 0064). Eligible private receipt processing and retention belong to the addressed User. Each private operation validates its own Access audience and role. Each canonical operation declares one access requirement: a PAT scope for domain operations or an
 eligible caller class for account-security operations. It governs HTTP
 authorization, MCP/tool visibility, CLI availability, hosted-agent calls, and suggested operations.
 The hosted agent uses the same authorization path as the User's own agents.

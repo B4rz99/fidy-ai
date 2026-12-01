@@ -7,10 +7,10 @@ Import `PostalMime` from `postal-mime`; the package owns its build paths and typ
 
 ## Bound hostile input before parsing
 
-The native Email Worker refuses new deliveries while operational institution verification and
-Connection admission are unavailable. The retained receipt/storage path resolves only an approved
-envelope recipient and collects at most 1 MiB of raw bytes. Those storage checks do not establish
-institution admission. MIME From/To headers, display names and the parsed OTP-Token header do not establish User
+The native Email Worker refuses every delivery while `EMAIL_INTAKE` is disabled. Otherwise the
+receipt path resolves only an approved envelope recipient, collects at most 1 MiB of raw bytes and,
+before any retention, requires a Manual forward whose quoted original sender is supported. Those
+checks do not establish institution authenticity. MIME From/To headers, display names and the parsed OTP-Token header do not establish User
 identity, mailbox verification, or permission to execute Work. Parser errors remain closed refusals;
 raw input, parser messages and financial content never enter diagnostics.
 

@@ -9,6 +9,7 @@ import { freeTierWorkerObservability } from "./worker-observability";
 import {
   type NativeRelease,
   bindPlannedText,
+  emailIntakeBinding,
   ingressBindings,
   nativeReleaseContext,
   operatingBindings,
@@ -157,7 +158,18 @@ export const nativeApplication = Effect.gen(function* () {
     ...workerPolicy,
     name: installationNames.ForwardedEmail,
     main: "../../apps/server/cloudflare/ingestion/email-worker.ts",
-    env: { RELEASE_GIT_SHA: release.release.gitRevision },
+    env: {
+      RELEASE_GIT_SHA: release.release.gitRevision,
+      EMAIL_INTAKE: yield* emailIntakeBinding,
+      DIRECTORY: Cloudflare.DurableObject("Directory", {
+        className: "Directory",
+        scriptName: core.workerName,
+      }),
+      USER_STORE: Cloudflare.DurableObject("UserStore", {
+        className: "UserStore",
+        scriptName: core.workerName,
+      }),
+    },
   });
 
   const ingress = yield* Cloudflare.Worker("Ingress", {

@@ -8,6 +8,7 @@ import { WhatsAppBusinessPhoneNumberId } from "@fidy/server/whatsapp-contract";
 import { installedOrigins } from "@fidy/server/browser-transport";
 import { resolveLocalCanonicalReadBearer } from "../../apps/server/cloudflare/runtime/operations";
 import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
+import { EmailIntake } from "../../apps/server/cloudflare/ingestion/contract";
 import { resolveDeploymentConfiguration } from "./deployment-configuration";
 
 const origins = {
@@ -118,12 +119,17 @@ export const ingressBindings = Effect.fn(function* (release: NativeRelease) {
   };
 });
 
+export const emailIntakeBinding = Config.schema(EmailIntake, "EMAIL_INTAKE").pipe(
+  Config.withDefault("disabled" as const)
+);
+
 export const operatingBindings = Effect.gen(function* () {
   const bound = (name: string, defaultValue = ""): Config.Config<string> =>
     Config.String(name).pipe(Config.withDefault(defaultValue));
 
   return yield* Effect.all({
     ASYNC_HEALTH_ENABLED: Effect.succeed("enabled" as const),
+    EMAIL_INTAKE: emailIntakeBinding,
     SQLITE_STORE_CAPACITY_BYTES: bound("SQLITE_STORE_CAPACITY_BYTES", "1000000000"),
     WEEKLY_SUMMARY_ENABLED: bound("WEEKLY_SUMMARY_ENABLED", "disabled"),
     WEEKLY_SUMMARY_TEMPLATE_JSON: bound("WEEKLY_SUMMARY_TEMPLATE_JSON"),

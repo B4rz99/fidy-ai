@@ -45,6 +45,7 @@ export const format: NotificationEmailFormat = {
   id: NotificationFormatId.make("bbva-card-purchase"),
   revision: InterpretationRevision.make("bbva-card-purchase-v1"),
   routingAnchors: ["tarjeta terminada en"],
+  recognize: (document) => document.text.includes("tarjeta terminada en:"),
   interpret: (document, context) =>
     Option.all({ details: readDetails(document.text), accountHints: decodeAccountHints({}) }).pipe(
       Option.flatMap(({ details, accountHints }) =>

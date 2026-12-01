@@ -99,6 +99,28 @@ const davibankPurchase = {
       <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`,
 };
 
+const trackedLink = (text: string): string =>
+  `<a href="https://links.correo.example.test/ls/click?upn=u001.9182736450918273645091827364509182736450-2B12345678901234" target="_blank" style="color:#1973b8">${text}</a>`;
+
+const bbvaCardPurchase = {
+  quotedSender: "BBVA@bbvanet.com.co",
+  html: `<html><head><meta name="ROBOTS" content="NOINDEX, NOFOLLOW"><meta name="viewport" content="width=device-width, initial-scale=1"><style type="text/css">.ExternalClass {width: 100%;} table td {border-collapse: collapse;}</style><style type="text/css">@media only screen and (max-width: 480px) { .desktop {display: none !important;} .preheader {display: none;} }</style></head>
+<body><table role="presentation" width="100%"><tr><td class="preheader">Si no puedes ver este correo ${trackedLink("accede a la versi&oacute;n Web")}</td></tr>
+<tr><td><img src="https://links.correo.example.test/img/cn1234567890123456/logo.png" alt=""></td></tr>
+<tr><td><span><b>Hola,</b></span><br><span><b>PERSONA DE EJEMPLO</b></span></td></tr>
+<tr><td><b>Ref:76543210</b><div>En BBVA nos transformamos para poner en tus manos todas las oportunidades del mundo. A continuaci&oacute;n encuentras el comprobante de la transacci&oacute;n que realizaste.</div>
+<div><b>Detalles de la operaci&oacute;n:</b></div><ul>
+<li><b>Tarjeta terminada en:</b>&nbsp;*0056</li>
+<li><b>Fecha de la operaci&oacute;n:</b>&nbsp;2026-01-19</li>
+<li><b>Establecimiento:</b>&nbsp;Comercio ficticio*dl</li>
+<li><b>Valor:</b>&nbsp;$36,900.00</li>
+<li><b>Hora:</b>&nbsp;18:45</li></ul></td></tr>
+<tr><td class="desktop" style="display:none">Valor: $1,000,000.00</td></tr>
+<tr><td>Gracias por utilizar nuestros Canales Transaccionales. Si no eres el destinatario de este mensaje comun&iacute;cate con nosotros en los siguientes tel&eacute;fonos: Bogot&aacute;: 401 00 00 Medell&iacute;n: 493 83 00 L&iacute;nea nacional: 01 8000 912227</td></tr>
+<tr><td>Estemos conectados: ${trackedLink("Facebook")} ${trackedLink("X")} L&iacute;nea BBVA 01 8000 912227 Entra a ${trackedLink("www.bbva.com.co")}</td></tr>
+<tr><td>******************** AVISO LEGAL ************************** Este mensaje es solamente para la persona a la que va dirigido.</td></tr></table></body></html>`,
+};
+
 const forwardBoundary = "fidy-forward";
 
 const unknownFormat = {
@@ -809,5 +831,33 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ]);
       expect(yield* modelRequests).toEqual([]);
     })
+  );
+
+  test.effect(
+    "a full BBVA card purchase email with styles, tracking links, hidden content and a phone footer becomes a Transaction through its format",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled, modelRequests } = yield* modelJourney({
+          confidence: "uncertain",
+          amount: null,
+          currency: null,
+          direction: null,
+          occurredAt: null,
+          counterparty: null,
+        });
+
+        expect(yield* settled(manualForward({ to: recipient, ...bbvaCardPurchase }))).toEqual([
+          { outcome: "accepted", sampled: 1, retained: 1 },
+        ]);
+        expect(
+          yield* owner.exec("SELECT amount,currency,occurred_at_ms FROM transactions")
+        ).toEqual([
+          { amount: "36900", currency: "COP", occurred_at_ms: Date.parse("2026-01-19T23:45:00Z") },
+        ]);
+        expect(
+          yield* owner.exec("SELECT interpretation_revision FROM source_attestations")
+        ).toEqual([{ interpretation_revision: "bbva-card-purchase-v1" }]);
+        expect(yield* modelRequests).toEqual([]);
+      })
   );
 });

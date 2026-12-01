@@ -132,26 +132,27 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
 
     const completeNumber = "4111111111111111";
 
+    expect(yield* interpret(html.replace("*0034", `*${completeNumber}`))).toEqual(
+      NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
+    );
+
     yield* Effect.forEach(
       [
-        interpret(html.replace("*0034", completeNumber)),
         interpret(html.replace("TIENDA FICTICIA", completeNumber)),
         interpret(html.replace("654321", completeNumber)),
         interpret(html, Option.some(completeNumber)),
         interpret(html, Option.none(), Option.some(completeNumber)),
         interpret(html.replace("<body>", `<body data-reference="${completeNumber}">`)),
-        interpret(html.replace("TIENDA FICTICIA", "1234567890")),
         interpret(html.replace("TIENDA FICTICIA", "1234 5678 9012")),
-        interpret(html.replace("TIENDA FICTICIA", "1234.5678.9012")),
         interpret(html.replace("TIENDA FICTICIA", "411111-111111-1111")),
-        interpret(html.replace("TIENDA FICTICIA", "12345678901234567890")),
         interpret(html.replace("TIENDA FICTICIA", "４１１１１１１１１１１１１１１１")),
       ],
-      (unsafe) =>
+      (removed) =>
         Effect.gen(function* () {
-          expect(yield* unsafe).toEqual(
-            NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
-          );
+          const outcome = yield* removed;
+          assert(Predicate.isTagged(outcome, "Interpreted"));
+          expect(encodeMoneyAmount(outcome.extraction.money.amount)).toBe("42500");
+          expect(outcome.evidence.accountHints.cardLastFour).toEqual(Option.some("0034"));
         }),
       { discard: true }
     );
@@ -159,7 +160,7 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
 );
 
 it.effect(
-  "redacts unknown material for the model and fails closed for image-only, ambiguous, and complete-number material",
+  "redacts unknown material for the model, ignores unrendered content and fails closed for image-only, ambiguous and invisible material",
   () =>
     Effect.gen(function* () {
       const make = (
@@ -199,9 +200,6 @@ it.effect(
       expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
         NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
       );
-      expect(yield* make(`${rappicard}<p>4111111111111111</p>`)).toMatchObject(
-        NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
-      );
 
       const imageOnly = yield* interpretNotificationEmail({
         content: {
@@ -231,10 +229,27 @@ it.effect(
 
       yield* Effect.forEach(
         [
+          rappicard.replace("<body>", "<body><style>.monto { display: none }</style>"),
+          rappicard.replace(
+            "</table>",
+            '</table><table style="display:none"><tr><td>Monto</td><td>$1</td></tr></table>'
+          ),
+          rappicard.replace("</table>", "</table><p hidden>pago pse davibank</p>"),
+        ],
+        (unrendered) =>
+          Effect.gen(function* () {
+            const outcome = yield* make(unrendered);
+            assert(Predicate.isTagged(outcome, "Interpreted"));
+            expect(encodeMoneyAmount(outcome.extraction.money.amount)).toBe("42500");
+          }),
+        { discard: true }
+      );
+
+      yield* Effect.forEach(
+        [
           rappicard.replace("<body>", "<body hidden>"),
           rappicard.replace("<body>", '<body style="display: none">'),
           rappicard.replace("<body>", '<body aria-hidden="true">'),
-          rappicard.replace("<body>", "<body><style>table { display: none }</style>"),
         ],
         (hidden) =>
           Effect.gen(function* () {

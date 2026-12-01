@@ -93,9 +93,6 @@ const isCompleteFinancialNumber = (run: string): boolean => {
   );
 };
 
-export const containsCompleteFinancialNumber = (text: string): boolean =>
-  Array.from(text.matchAll(numberRuns), (match) => match[0]).some(isCompleteFinancialNumber);
-
 export const removeCompleteFinancialNumbers = (text: string): RedactedEmailText =>
   RedactedEmailText.make(
     text.replaceAll(numberRuns, (run) =>

@@ -5,7 +5,7 @@ import { TransactionExtraction } from "~/core/transactions/contract";
 import { generatedFormats } from "./catalog.generated";
 import { type EmailDocument, normalizeDocumentText, parseEmailDocument } from "./document";
 import type { NotificationEmailFormat } from "./format-definition";
-import { containsCompleteFinancialNumber, removeCompleteFinancialNumbers } from "./format-support";
+import { removeCompleteFinancialNumbers } from "./format-support";
 import {
   type EmailInterpretationReviewReason,
   NotificationEmailInterpretation,
@@ -138,6 +138,12 @@ const finalizeInterpretation = (
   });
 };
 
+const withoutCompleteFinancialNumbers = (document: EmailDocument): EmailDocument => ({
+  text: removeCompleteFinancialNumbers(document.text),
+  readableText: removeCompleteFinancialNumbers(document.readableText),
+  rows: document.rows.map((row) => row.map(removeCompleteFinancialNumbers)),
+});
+
 const unrecognized = (
   input: InterpretationInput,
   document: EmailDocument
@@ -149,22 +155,14 @@ const unrecognized = (
     },
   });
 
-const interpretRecognized = (
+const interpretDocument = (
   input: InterpretationInput,
-  document: EmailDocument,
-  candidates: ReadonlyArray<NotificationEmailFormat>
+  document: EmailDocument
 ): NotificationEmailInterpretation => {
-  const suppliedText = [
-    input.content.subject,
-    Option.getOrElse(input.content.text, () => ""),
-    Option.getOrElse(input.content.html, () => ""),
-  ].join("\n");
+  const candidates = candidatesFor(document.text);
 
-  if (
-    containsCompleteFinancialNumber(suppliedText) ||
-    containsCompleteFinancialNumber(document.text)
-  ) {
-    return needsReview("invalid-format");
+  if (!candidates.some((format) => format.recognize(document))) {
+    return unrecognized(input, document);
   }
 
   const candidate = selectCandidate(candidates);
@@ -179,17 +177,14 @@ const interpret = (input: InterpretationInput): NotificationEmailInterpretation 
     return needsReview("unsupported-content");
   }
 
-  const document = parseEmailDocument(input.content.html.value);
+  const document = Option.map(
+    parseEmailDocument(input.content.html.value),
+    withoutCompleteFinancialNumbers
+  );
 
-  if (Option.isNone(document)) {
-    return needsReview("unsupported-content");
-  }
-
-  const candidates = candidatesFor(document.value.text);
-
-  return candidates.some((format) => format.recognize(document.value))
-    ? interpretRecognized(input, document.value, candidates)
-    : unrecognized(input, document.value);
+  return Option.isNone(document) || document.value.text === ""
+    ? needsReview("unsupported-content")
+    : interpretDocument(input, document.value);
 };
 
 export const interpretNotificationEmail = Effect.fn("interpretNotificationEmail")(function (

@@ -1,10 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, Redacted, Result } from "effect";
-import { HttpClient } from "effect/http";
+import { Clock, Effect, Result } from "effect";
+import { TranscriptText } from "../../../src/core/agent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
-import { gmailForwardingConfirmedSender } from "../../../src/shell/channels/whatsapp/runtime";
 import { GmailForwardingHttp } from "../../../src/shell/outbound-http/operations";
-import { latestWhatsAppContact } from "../../agent/operations";
+import type { WhatsAppNoticeEnvironment } from "../../agent/contract";
+import { sendWhatsAppNotice } from "../../agent/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 
 export const gmailConfirmationRetentionMs = 604_800_000;
@@ -13,14 +13,15 @@ const dayMs = 86_400_000;
 
 const dailyConfirmations = 5;
 
-type NoticeEnvironment = Readonly<{ KAPSO_API_KEY: string }> &
-  Partial<Readonly<{ WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string }>>;
+const gmailForwardingConfirmed = TranscriptText.make(
+  "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail"
+);
 
 type Confirmation = Readonly<{
   user: UserId;
   digest: string;
   confirmation: URL;
-  env: NoticeEnvironment;
+  env: WhatsAppNoticeEnvironment;
   storage: DurableObjectStorage;
 }>;
 
@@ -45,43 +46,6 @@ const release = Effect.fn(function* (user: UserId, digest: string) {
   );
 });
 
-const notify = Effect.fn(function* (user: UserId, env: NoticeEnvironment) {
-  const contact = yield* latestWhatsAppContact(user);
-
-  if (Option.isNone(contact)) {
-    return yield* Effect.logWarning({
-      component: "gmail-forwarding",
-      outcome: "notice_not_sent",
-      reason: "no_whatsapp_contact",
-    });
-  }
-
-  const send = gmailForwardingConfirmedSender({
-    apiKey: Redacted.make(env.KAPSO_API_KEY),
-    httpClient: yield* HttpClient.HttpClient,
-    sandboxPhoneNumberId: Option.filter(
-      Option.fromUndefinedOr(env.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
-      (id) => id.length > 0
-    ),
-  });
-
-  const sent = yield* Effect.result(
-    send({
-      recipient: contact.value.bsuid,
-      sandboxPhone: contact.value.sandbox_phone,
-      businessPhoneNumberId: contact.value.endpoint,
-    })
-  );
-
-  if (Result.isFailure(sent)) {
-    yield* Effect.logWarning({
-      component: "gmail-forwarding",
-      outcome: "notice_not_sent",
-      reason: sent.failure.safeReason,
-    });
-  }
-});
-
 export const confirmGmailForwarding = Effect.fn(function* ({
   user,
   digest,
@@ -103,7 +67,12 @@ export const confirmGmailForwarding = Effect.fn(function* ({
     return Result.isFailure(confirmed) ? yield* confirmed.failure : "refused";
   }
 
-  yield* notify(user, env);
+  yield* sendWhatsAppNotice({
+    user,
+    text: gmailForwardingConfirmed,
+    env,
+    component: "gmail-forwarding",
+  });
 
   return "accepted";
 });

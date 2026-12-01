@@ -29,6 +29,17 @@ const Routes = Schema.Array(Schema.Struct({ user_id: Schema.String }));
 
 const Correlations = Schema.Array(Schema.Struct({ correlation: Schema.String }));
 
+const DirectSend = Schema.Struct({
+  body: Schema.Struct({
+    recipient: Schema.String,
+    text: Schema.optionalKey(Schema.Struct({ body: Schema.String })),
+  }),
+});
+
+const enableForwarding: Tool = { name: "ingestion__enableEmailForwarding", arguments: {} };
+
+const forwardingAddress = /^[0-9a-f]{48}@fidyapp\.com$/u;
+
 type Tool = Readonly<{ name: string; arguments: unknown }>;
 
 const expense = (notes: string, amount: string, occurredMs: number): Tool => ({
@@ -191,7 +202,19 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     return prompts.join("\n");
   });
 
-  return { runtime, provider, store, start, turn, send, systemPrompt };
+  const texts = Effect.fn(function* () {
+    const sent = yield* Schema.decodeUnknownEffect(Schema.Array(DirectSend))(
+      yield* native(() =>
+        provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
+      )
+    );
+
+    return sent.flatMap(({ body }) =>
+      body.recipient === caller && body.text !== undefined ? [body.text.body] : []
+    );
+  });
+
+  return { runtime, provider, store, start, turn, send, systemPrompt, texts };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -207,6 +230,24 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(second).toContain("Registré un gasto de");
       expect(second).not.toContain(emailOffer);
     })
+  );
+  test.effect(
+    "sends the Forwarding address alone and asks for a Manual forward when the User accepts",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, texts } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        const before = yield* texts();
+
+        const accepted = yield* turn("sí", [enableForwarding]);
+        expect(accepted).toContain("en un mensaje aparte");
+        expect(accepted).toContain("compra reciente de tu banco");
+        expect(accepted).not.toContain("@fidyapp.com");
+
+        const standalone = (yield* texts()).slice(before.length);
+        expect(standalone).toHaveLength(1);
+        expect(standalone[0]).toMatch(forwardingAddress);
+      })
   );
   test.effect("describes the onboarding offers to the agent while email intake is enabled", () =>
     Effect.gen(function* () {

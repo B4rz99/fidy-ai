@@ -88,6 +88,7 @@ export const DeliveryFamily = Schema.Literals([
   "insight",
   "weekly-question",
   "disclosure",
+  "provider-link",
 ]);
 
 const maximumDeliveryOperationLength = 128;

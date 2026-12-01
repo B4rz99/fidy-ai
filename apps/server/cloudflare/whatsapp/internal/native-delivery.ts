@@ -1,6 +1,7 @@
 import { reconcileLocalHostedReceipt } from "../../agent/operations";
 import {
   claimLocalDisclosure,
+  claimLocalProviderLinkReminder,
   claimLocalReminderPurpose,
   isRetainedDisclosure,
   reconcileLocalReminder,
@@ -109,6 +110,23 @@ const reserve = Effect.fn(function* (work: Send, env: Pick<ExternalEventBindings
   return answer(ready.length === 1 ? noContentStatus : conflictStatus);
 });
 
+const claimFamily = Effect.fn(function* (
+  work: Send,
+  enabled: { category: boolean; weekly: boolean }
+) {
+  if (work.family === "disclosure") return yield* claimLocalDisclosure(work, enabled);
+
+  if (work.family === "provider-link") return yield* claimLocalProviderLinkReminder(work);
+
+  if (work.family !== "proactivity") return true;
+  const sql = yield* SqliteClient;
+
+  const [ready] =
+    yield* sql`SELECT 1 FROM whatsapp_deliveries WHERE user_id=${work.userId} AND family='proactivity' AND operation_id=${work.operationId} AND correlation=${work.correlation} AND route_ready=1 AND started_ms IS NULL AND state='staged'`;
+
+  return ready !== undefined && (yield* claimLocalReminderPurpose(work, enabled));
+});
+
 const start = Effect.fn(function* (work: Send, enabled: { category: boolean; weekly: boolean }) {
   return yield* withStoreCapacity("required")(
     Effect.gen(function* () {
@@ -119,18 +137,7 @@ const start = Effect.fn(function* (work: Send, enabled: { category: boolean; wee
 
       if (live === undefined) return answer(conflictStatus);
 
-      if (work.family === "disclosure" && !(yield* claimLocalDisclosure(work, enabled))) {
-        return answer(conflictStatus);
-      }
-
-      if (work.family === "proactivity") {
-        const [ready] =
-          yield* sql`SELECT 1 FROM whatsapp_deliveries WHERE user_id=${work.userId} AND family='proactivity' AND operation_id=${work.operationId} AND correlation=${work.correlation} AND route_ready=1 AND started_ms IS NULL AND state='staged'`;
-
-        if (ready === undefined || !(yield* claimLocalReminderPurpose(work, enabled))) {
-          return answer(conflictStatus);
-        }
-      }
+      if (!(yield* claimFamily(work, enabled))) return answer(conflictStatus);
 
       const result = yield* sql.unsafe(
         `UPDATE whatsapp_deliveries SET started_ms=?,state='sending' WHERE user_id=? AND family=? AND operation_id=? AND correlation=? AND endpoint=? AND state='staged' AND route_ready=1 AND portfolio=? AND bsuid=? AND sandbox_phone IS ? AND content_digest=? AND original_deadline_ms IS ? AND started_ms IS NULL AND (original_deadline_ms IS NULL OR original_deadline_ms>?) AND EXISTS(${guard.sql})

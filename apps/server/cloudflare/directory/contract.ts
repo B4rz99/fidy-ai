@@ -1,7 +1,7 @@
 import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
 import { Data, Schema } from "effect";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId, WhatsAppBusinessPhoneNumberId } from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
 
 export const directoryName = "directory-v1";
@@ -96,6 +96,7 @@ export const WhatsAppSignupReservation = Schema.Struct({
   userId: UserId,
   portfolio: Schema.String,
   bsuid: Schema.String,
+  endpoint: WhatsAppBusinessPhoneNumberId,
   disclosure: Schema.String,
   disclosureMessage: Schema.String,
   decisionMessage: Schema.String,
@@ -286,7 +287,14 @@ export const ExternalEventRoute = Schema.Union([
   Schema.Struct({
     ...whatsappKey.fields,
     ...destination,
-    family: Schema.Literals(["hosted", "proactivity", "insight", "weekly-question", "disclosure"]),
+    family: Schema.Literals([
+      "hosted",
+      "proactivity",
+      "insight",
+      "weekly-question",
+      "disclosure",
+      "provider-link",
+    ]),
   }),
 ]);
 

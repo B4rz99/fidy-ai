@@ -119,8 +119,9 @@ TrialPeriod and WhatsAppIdentity in one transaction before the Directory establi
 Linking Google or Microsoft later reserves the provider and recovery routes for the session's User in
 the Directory, commits the ProviderCredential and BackupRecoveryCode in one User transaction, then
 establishes the routes; a failed commit releases the reservation. While the User has no
-ProviderCredential, the application session context reports it and the last three days of the
-TrialPeriod add one linking request to a WhatsApp answer.
+ProviderCredential, the application session context reports it. Three days before the
+TrialPeriod ends, inside the delivery window, the User sends the approved linking template on
+WhatsApp once; the claim rechecks that no ProviderCredential was linked meanwhile.
 The User's first Transaction records Activation in the same SQLite transaction. The first
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
 from WhatsApp sends the Forwarding address as its own message. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic

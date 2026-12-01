@@ -218,6 +218,7 @@ const reserveUser = Effect.fn(function* (message: SignupMessage, replyTo: string
         userId,
         portfolio: message.portfolio,
         bsuid: message.bsuid,
+        endpoint: candidate.endpoint,
         disclosure: candidate.disclosure_json,
         disclosureMessage: candidate.outbound,
         decisionMessage: message.message,
@@ -232,7 +233,7 @@ const pendingReservation = Effect.fn(function* (message: SignupMessage) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT e.id AS exchange,e.user_id AS userId,e.portfolio,e.bsuid,e.disclosure_json AS disclosure,e.disclosure_message AS disclosureMessage,e.decision_message AS decisionMessage,e.decided_at_ms AS decidedAt,e.decision_received_at_ms AS receivedAt FROM whatsapp_consent_exchanges e JOIN whatsapp_routes w ON w.portfolio=e.portfolio AND w.bsuid=e.bsuid AND w.user_id=e.user_id AND w.attempt_id=e.id WHERE e.portfolio=${message.portfolio} AND e.bsuid=${message.bsuid} AND e.decision='accepted' AND w.established=0`;
+    yield* sql`SELECT e.id AS exchange,e.user_id AS userId,e.portfolio,e.bsuid,e.endpoint,e.disclosure_json AS disclosure,e.disclosure_message AS disclosureMessage,e.decision_message AS decisionMessage,e.decided_at_ms AS decidedAt,e.decision_received_at_ms AS receivedAt FROM whatsapp_consent_exchanges e JOIN whatsapp_routes w ON w.portfolio=e.portfolio AND w.bsuid=e.bsuid AND w.user_id=e.user_id AND w.attempt_id=e.id WHERE e.portfolio=${message.portfolio} AND e.bsuid=${message.bsuid} AND e.decision='accepted' AND w.established=0`;
 
   return raw === undefined
     ? Option.none<Reservation>()

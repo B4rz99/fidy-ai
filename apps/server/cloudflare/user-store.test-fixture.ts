@@ -474,6 +474,11 @@ const hostedOpenAi = {
       value:
         '{"name":"fidy_reminder","language":"es","approval":"approved","body":"Fidy te avisa: {{1}} Más en Fidy."}',
     },
+    PROVIDER_LINK_TEMPLATE_JSON: {
+      type: "text" as const,
+      value:
+        '{"name":"fidy_provider_link_reminder","language":"es","approval":"approved","body":"Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."}',
+    },
     WEEKLY_DELIVERY_QUEUE: { type: "queue" as const, name: "reminder-test" },
     WEEKLY_DELIVERY_WORKFLOW: {
       type: "workflow" as const,

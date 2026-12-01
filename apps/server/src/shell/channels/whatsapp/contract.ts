@@ -115,6 +115,27 @@ export type WeeklyQuestionSender = Readonly<{
   ) => Effect.Effect<WhatsAppSentMessage, InsightTemplateUnavailable | WhatsAppSendFailed>;
 }>;
 
+export const ProviderLinkTemplateConfiguration = Schema.Struct({
+  name: InsightTemplateConfiguration.fields.name,
+  language: Schema.Literal("es"),
+  approval: Schema.Literal("approved"),
+  body: Schema.Literal(
+    "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."
+  ),
+});
+
+export type ProviderLinkTemplateConfiguration = typeof ProviderLinkTemplateConfiguration.Type;
+
+export type ProviderLinkTemplateSender = Readonly<{
+  send: (
+    input: Readonly<{
+      recipient: WhatsAppBusinessScopedUserId;
+      businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+      correlationToken: HostedDeliveryCorrelationToken;
+    }>
+  ) => Effect.Effect<WhatsAppSentMessage, InsightTemplateUnavailable | WhatsAppSendFailed>;
+}>;
+
 const maximumTemplateLength = 1024;
 
 const SummaryPart = TranscriptText.check(

@@ -35,7 +35,7 @@ const createUser = Effect.fn(function* (reservation: Reservation) {
   if (occupied !== undefined) return refused();
   const now = yield* Clock.currentTimeMillis;
   yield* requireWrite(
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_verified_at_ms,lifetime_registered) VALUES(${reservation.userId},'CO','es-CO','America/Bogota',${now},${now},${now + trialLengthMs},${reservation.portfolio},${reservation.bsuid},${reservation.receivedAt},1) RETURNING 1`
+    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${reservation.userId},'CO','es-CO','America/Bogota',${now},${now},${now + trialLengthMs},${reservation.portfolio},${reservation.bsuid},${reservation.endpoint},${reservation.receivedAt},1) RETURNING 1`
   );
   yield* requireWrite(
     yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${reservation.exchange},${reservation.userId},'processing_grant',${reservation.decidedAt},${reservation.disclosure},${reservation.disclosureMessage},${reservation.decisionMessage},${reservation.receivedAt}) RETURNING 1`

@@ -4,7 +4,10 @@ import { type Output, map } from "alchemy/Output";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { ApprovedOpenAiModel } from "@fidy/server/hosted-inference-contract";
 import { EmailAddress } from "@fidy/server/email-authentication-contract";
-import { WhatsAppBusinessPhoneNumberId } from "@fidy/server/whatsapp-contract";
+import {
+  ProviderLinkTemplateConfiguration,
+  WhatsAppBusinessPhoneNumberId,
+} from "@fidy/server/whatsapp-contract";
 import { installedOrigins } from "@fidy/server/browser-transport";
 import { resolveLocalCanonicalReadBearer } from "../../apps/server/cloudflare/runtime/operations";
 import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
@@ -118,6 +121,14 @@ export const ingressBindings = Effect.fn(function* (release: NativeRelease) {
   };
 });
 
+const ProviderLinkTemplateJson = Schema.String.check(
+  Schema.makeFilter((text) =>
+    Option.isSome(
+      Schema.decodeOption(Schema.fromJsonString(ProviderLinkTemplateConfiguration))(text)
+    )
+  )
+);
+
 export const operatingBindings = Effect.gen(function* () {
   const bound = (name: string, defaultValue = ""): Config.Config<string> =>
     Config.String(name).pipe(Config.withDefault(defaultValue));
@@ -130,6 +141,10 @@ export const operatingBindings = Effect.gen(function* () {
     WEEKLY_QUESTION_TEMPLATE_JSON: bound("WEEKLY_QUESTION_TEMPLATE_JSON"),
     PROACTIVITY_ENABLED: bound("PROACTIVITY_ENABLED", "disabled"),
     PROACTIVITY_TEMPLATE_JSON: bound("PROACTIVITY_TEMPLATE_JSON"),
+    PROVIDER_LINK_TEMPLATE_JSON: Config.schema(
+      ProviderLinkTemplateJson,
+      "PROVIDER_LINK_TEMPLATE_JSON"
+    ),
     PROACTIVITY_ASK_AFTER: bound("PROACTIVITY_ASK_AFTER", "4"),
     PROACTIVITY_PAUSE_AFTER: bound("PROACTIVITY_PAUSE_AFTER", "2"),
     PRICING_PUBLISH_AUDIENCE: bound("PRICING_PUBLISH_AUDIENCE"),

@@ -1,10 +1,15 @@
 import { DateTime, Effect, Option, Predicate, Redacted, Result, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import {
+  WhatsAppConsentAcceptance,
   type WhatsAppInboundContent,
   type WhatsAppInboundEvent,
 } from "../../../src/shell/channels/whatsapp/contract";
-import { onboardingReplySender } from "../../../src/shell/channels/whatsapp/runtime";
+import {
+  type WhatsAppDirectMessage,
+  whatsAppDirectSender,
+} from "../../../src/shell/channels/whatsapp/runtime";
+import { TranscriptText } from "../../../src/core/agent/contract";
 import { whatsappSignupDisclosure } from "../../../src/shell/consent/operations";
 import {
   WhatsAppBootstrapMessage,
@@ -22,11 +27,13 @@ const noContentStatus = 204;
 
 const unavailableStatus = 503;
 
-const declinedText =
-  "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras.";
+const declinedText = TranscriptText.make(
+  "Entendido, no creé tu cuenta. Si cambias de opinión, escríbeme cuando quieras."
+);
 
-const welcomeText =
-  "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*";
+const welcomeText = TranscriptText.make(
+  "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*"
+);
 
 type Directory = Pick<Fetcher, "fetch">;
 
@@ -45,11 +52,24 @@ const signupContent = (content: WhatsAppInboundContent): typeof SignupContent.Ty
 };
 
 const makeSender = Effect.fn(function* (environment: WhatsAppIngressEnvironment) {
-  return onboardingReplySender({
+  const send = whatsAppDirectSender({
     apiKey: Redacted.make(environment.KAPSO_API_KEY),
     httpClient: yield* HttpClient.HttpClient,
     sandboxPhoneNumberId: Option.fromNullishOr(environment.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
   });
+
+  return (
+    event: WhatsAppInboundEvent,
+    reply: Omit<WhatsAppDirectMessage, "contact">
+  ): ReturnType<typeof send> =>
+    send({
+      ...reply,
+      contact: {
+        recipient: event.caller.businessScopedUserId,
+        sandboxPhone: event.caller.phoneNumber,
+        businessPhoneNumberId: event.businessPhoneNumberId,
+      },
+    });
 });
 
 const recordSend = Effect.fn(function* (
@@ -74,8 +94,11 @@ const answerCaller = Effect.fn(function* (
 
   const reply =
     kind === "invitation"
-      ? { text: whatsappSignupDisclosure().text, acceptButton: true }
-      : { text: declinedText, acceptButton: false };
+      ? {
+          text: TranscriptText.make(whatsappSignupDisclosure().text),
+          confirmation: Option.some(WhatsAppConsentAcceptance.make({})),
+        }
+      : { text: declinedText, confirmation: Option.none() };
 
   const sent = yield* Effect.result(send(event, reply));
   const inbound = event.messageEvidence.providerMessageId;
@@ -98,7 +121,10 @@ const welcome = Effect.fn(function* (
   event: WhatsAppInboundEvent
 ) {
   const send = yield* makeSender(environment);
-  const sent = yield* Effect.result(send(event, { text: welcomeText, acceptButton: false }));
+
+  const sent = yield* Effect.result(
+    send(event, { text: welcomeText, confirmation: Option.none() })
+  );
 
   if (Result.isFailure(sent)) {
     yield* Effect.logWarning({

@@ -28,7 +28,7 @@ import {
   type ProviderLinkTemplateSender,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
-  WhatsAppConsentAcceptance,
+  type WhatsAppConsentAcceptance,
   type WhatsAppDelivery,
   type WhatsAppDeliveryLookup,
   type WhatsAppDisclosureLifecycleEvidence,
@@ -147,67 +147,37 @@ export const makeWhatsAppDelivery: (
   input: Parameters<typeof buildDelivery>[0]
 ) => WhatsAppDelivery = (input) => buildDelivery(input);
 
-export type OnboardingReply = Readonly<{ text: string; acceptButton: boolean }>;
-
-export const onboardingReplySender = (
-  input: Readonly<{
-    apiKey: Redacted.Redacted<string>;
-    httpClient: HttpClient.HttpClient;
-    sandboxPhoneNumberId: Option.Option<string>;
-  }>
-): ((
-  event: WhatsAppInboundEvent,
-  reply: OnboardingReply
-) => ReturnType<WhatsAppDelivery["sendText"]>) => {
-  const client = buildDelivery({
-    deliveryMode: "bsuid",
-    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
-    outboundHttp: makeKapsoOutboundHttp(input),
-  });
-
-  return (event, reply) =>
-    client.sendText({
-      businessPhoneNumberId: event.businessPhoneNumberId,
-      destination: {
-        recipient: event.caller.businessScopedUserId,
-        sandboxPhone: event.caller.phoneNumber,
-      },
-      text: TranscriptText.make(reply.text),
-      confirmation: reply.acceptButton
-        ? Option.some(WhatsAppConsentAcceptance.make({}))
-        : Option.none(),
-      opaqueCallbackData: Option.none(),
-    });
-};
-
-export type WhatsAppNoticeContact = Readonly<{
+export type WhatsAppDirectContact = Readonly<{
   recipient: WhatsAppBusinessScopedUserId;
   sandboxPhone: Option.Option<E164PhoneNumber>;
   businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
 }>;
 
-export const whatsAppNoticeSender = (
+export type WhatsAppDirectMessage = Readonly<{
+  contact: WhatsAppDirectContact;
+  text: TranscriptText;
+  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
+}>;
+
+export const whatsAppDirectSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;
     httpClient: HttpClient.HttpClient;
     sandboxPhoneNumberId: Option.Option<string>;
   }>
-): ((
-  contact: WhatsAppNoticeContact,
-  text: TranscriptText
-) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+): ((message: WhatsAppDirectMessage) => ReturnType<WhatsAppDelivery["sendText"]>) => {
   const client = buildDelivery({
     deliveryMode: "bsuid",
-    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
+    sandboxPhoneNumberId: Option.filter(input.sandboxPhoneNumberId, (id) => id.length > 0),
     outboundHttp: makeKapsoOutboundHttp(input),
   });
 
-  return (contact, text) =>
+  return ({ contact, text, confirmation }) =>
     client.sendText({
       businessPhoneNumberId: contact.businessPhoneNumberId,
       destination: { recipient: contact.recipient, sandboxPhone: contact.sandboxPhone },
       text,
-      confirmation: Option.none(),
+      confirmation,
       opaqueCallbackData: Option.none(),
     });
 };

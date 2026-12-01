@@ -1,6 +1,10 @@
 import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
-import type { PendingConsentExchangeId, Sha256Digest } from "~/core/consent/contract";
+import type {
+  DisclosureRevision,
+  PendingConsentExchangeId,
+  Sha256Digest,
+} from "~/core/consent/contract";
 import type { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
 import type { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
 
@@ -46,7 +50,7 @@ export type CallerState = Data.TaggedEnum<{
   Invited: {
     readonly exchange: PendingConsentExchangeId;
     readonly purpose: ExchangePurpose;
-    readonly revision: string;
+    readonly revision: DisclosureRevision;
     readonly endpoint: WhatsAppBusinessPhoneNumberId;
     readonly expiresAt: number;
     readonly invitation: Option.Option<SentInvitation>;
@@ -58,7 +62,10 @@ export type CallerState = Data.TaggedEnum<{
 
 export const CallerState = Data.taggedEnum<CallerState>();
 
-export type DisclosureRevisions = Readonly<{ signup: string; connect: string }>;
+export type DisclosureRevisions = Readonly<{
+  signup: DisclosureRevision;
+  connect: DisclosureRevision;
+}>;
 
 export type CallerContext = Readonly<{ now: number; revisions: DisclosureRevisions }>;
 

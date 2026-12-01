@@ -3,6 +3,7 @@ import { Clock, Data, Duration, Effect, Option, Predicate, Schema } from "effect
 import { dayMs, hourMs } from "../../../src/core/_shared/time";
 import {
   ConsentInboundContent,
+  DisclosureRevision,
   DisclosureSnapshot,
   PendingConsentExchangeId,
   Sha256Digest,
@@ -181,7 +182,7 @@ const routedPurpose = Effect.fn(function* (attempt: string) {
 const ExchangeRow = Schema.Struct({
   id: PendingConsentExchangeId,
   endpoint: WhatsAppBusinessPhoneNumberId,
-  revision: Schema.String,
+  revision: DisclosureRevision,
   expires_at_ms: Schema.Int,
   ...ConnectColumns,
   decision: Schema.OptionFromNullOr(Schema.Literal("accepted")),

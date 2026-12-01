@@ -1,4 +1,4 @@
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Redacted, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { UserId } from "../../../src/core/identity/contract";
@@ -7,8 +7,12 @@ import {
   type AuthenticationProvider,
   ProviderBrowserProof,
   ProviderLinkConflict,
+  ProviderLinked,
+  ProviderLinkStale as StaleLink,
   providerLinkConflictStatus,
+  providerLinkInvalidStatus,
   providerLinkPaths,
+  providerLinkStaleStatus,
 } from "../../../src/shell/provider-authentication/contract";
 import { freshSessionConditions } from "../../../src/shell/web-session/operations";
 import { proofPolicy } from "../../browser-login/contract";
@@ -48,16 +52,21 @@ class ProviderLinkInvalid extends Data.TaggedError("ProviderLinkInvalid") {}
 
 const noStore = { "cache-control": "no-store" };
 
-const invalidStatus = 400;
+const okStatus = 200;
 
-const stale = (): Response => Response.json({ status: "stale" }, { status: 403, headers: noStore });
+const respond = <Body extends Schema.Top>(
+  schema: Body,
+  value: Body["Type"],
+  status: number
+): Effect.Effect<Response, Schema.SchemaError, Body["EncodingServices"]> =>
+  Effect.map(Schema.encodeEffect(schema)(value), (body) =>
+    Response.json(body, { status, headers: noStore })
+  );
 
-const refused = Effect.fn(function* (status: ProviderLinkRefused["status"]) {
-  return Response.json(yield* Schema.encodeEffect(ProviderLinkConflict)({ status }), {
-    status: providerLinkConflictStatus,
-    headers: noStore,
-  });
-});
+const refused = (
+  status: ProviderLinkRefused["status"]
+): Effect.Effect<Response, Schema.SchemaError> =>
+  respond(ProviderLinkConflict, { status }, providerLinkConflictStatus);
 
 const linkedProvider = (path: string): Option.Option<AuthenticationProvider> => {
   if (path === providerLinkPaths.google) return Option.some("google");
@@ -208,7 +217,7 @@ const reserve = Effect.fn(function* (
     return yield* new ProviderLinkRefused({ status: conflict.status });
   }
 
-  if (response.status === invalidStatus) return yield* new ProviderLinkInvalid();
+  if (response.status === providerLinkInvalidStatus) return yield* new ProviderLinkInvalid();
 
   if (!response.ok) return yield* new ProviderLinkWriteUnavailable();
 
@@ -245,7 +254,11 @@ const establish = Effect.fn(function* (
 
   yield* settle(directory, { ...settlement, decision: "committed" });
 
-  return Response.json({ status: "linked", backupRecoveryCode: code }, { headers: noStore });
+  return yield* respond(
+    ProviderLinked,
+    { status: "linked", backupRecoveryCode: Redacted.make(code) },
+    okStatus
+  );
 });
 
 const repairEstablished = Effect.fn(function* (directory: Directory, user: UserId) {
@@ -296,7 +309,7 @@ export const linkLocalProvider = Effect.fn(
   },
   Effect.catchTags({
     ProviderLinkUnauthorized: () => Effect.succeed(noAuthority()),
-    ProviderLinkStale: () => Effect.succeed(stale()),
+    ProviderLinkStale: () => respond(StaleLink, { status: "stale" }, providerLinkStaleStatus),
     ProviderLinkRefused: ({ status }) => refused(status),
     ProviderLinkInvalid: () => Effect.succeed(invalidProvider()),
   }),

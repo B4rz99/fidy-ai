@@ -2,6 +2,7 @@ import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { listLaunchCategories } from "../../../../src/core/categories/operations";
 import { UserId } from "../../../../src/core/identity/contract";
+import { EmailInterpretationReviewReason } from "../../../../src/core/ingestion/contract";
 import { CapturedInterpretationContext } from "../../../../src/core/interpretation-evidence/contract";
 import {
   HostedInferenceError,
@@ -130,14 +131,13 @@ const categorizeEmail = Effect.fnUntraced(function* <Requirements>(
   });
 });
 
+const isInterpretationReason = Schema.is(EmailInterpretationReviewReason);
+
 const sampleOf = (
   email: Option.Option<ReadableEmail>,
   reading: EmailReading
 ): Option.Option<string> =>
-  EmailReading.$is("Unread")(reading) &&
-  (reading.reason === "unsupported-content" ||
-    reading.reason === "ambiguous-format" ||
-    reading.reason === "invalid-format")
+  EmailReading.$is("Unread")(reading) && isInterpretationReason(reading.reason)
     ? Option.none()
     : Option.some(anonymizeStructure(Option.flatMap(email, ({ html }) => html)));
 

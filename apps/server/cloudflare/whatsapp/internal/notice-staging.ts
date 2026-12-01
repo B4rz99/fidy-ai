@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice, type NoticeAdmission } from "../../../src/core/notices/contract";
-import { decideCap, scheduleNotice } from "../../../src/core/notices/operations";
+import { decideNoticeAdmission, scheduleNotice } from "../../../src/core/notices/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
 
@@ -19,7 +19,7 @@ const admission = Effect.fn(function* (user: UserId, notice: Notice, now: number
     yield* sql`SELECT staged_ms FROM whatsapp_notices WHERE user_id=${user} AND kind=${notice._tag}`
   );
 
-  return decideCap({
+  return decideNoticeAdmission({
     notice,
     now,
     repeated: repeated !== undefined,

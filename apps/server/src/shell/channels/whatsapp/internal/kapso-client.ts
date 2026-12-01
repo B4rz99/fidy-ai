@@ -148,6 +148,21 @@ const resolveRecipientAddress = (
         onSome: (phoneNumber) => Effect.succeed({ to: phoneNumber.slice(1) }),
       });
 
+type ReplyButton = Readonly<{ id: string; title: string }>;
+
+type Confirmation =
+  KapsoSendInput["confirmation"] extends Option.Option<infer Button> ? Button : never;
+
+const replyButtonOf = (button: Confirmation): Effect.Effect<ReplyButton, WhatsAppSendFailed> => {
+  if (Predicate.isTagged(button, "ConsentAcceptance")) {
+    return Effect.succeed({ id: consentAcceptanceButtonId, title: "Acepto" });
+  }
+
+  return Schema.is(HostedTurnConfirmation)(button)
+    ? Effect.succeed({ id: button.command, title: "Confirmar" })
+    : Effect.fail(rejected("invalid_response"));
+};
+
 const encodeTextMessage = ({
   address,
   text,
@@ -159,7 +174,7 @@ const encodeTextMessage = ({
   opaqueCallbackData: Option.Option<
     DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken
   >;
-  confirmation: KapsoSendInput["confirmation"];
+  confirmation: Option.Option<ReplyButton>;
 }>): Effect.Effect<string> =>
   Schema.encodeEffect(UnknownJsonString)({
     messaging_product: "whatsapp",
@@ -176,10 +191,7 @@ const encodeTextMessage = ({
             buttons: [
               {
                 type: "reply",
-                reply:
-                  "command" in button
-                    ? { id: button.command, title: "Confirmar" }
-                    : { id: consentAcceptanceButtonId, title: "Acepto" },
+                reply: button,
               },
             ],
           },
@@ -249,12 +261,12 @@ export const makeWhatsAppDelivery = ({
       input.destination
     );
 
-    if (
-      Option.isSome(input.confirmation) &&
-      ((!Predicate.isTagged(input.confirmation.value, "ConsentAcceptance") &&
-        !Schema.is(HostedTurnConfirmation)(input.confirmation.value)) ||
-        input.text.length > maximumReplyButtonBodyLength)
-    ) {
+    const button = yield* Option.match(input.confirmation, {
+      onNone: () => Effect.succeedNone,
+      onSome: (confirmation) => Effect.asSome(replyButtonOf(confirmation)),
+    });
+
+    if (Option.isSome(button) && input.text.length > maximumReplyButtonBodyLength) {
       return yield* rejected("invalid_response");
     }
 
@@ -262,7 +274,7 @@ export const makeWhatsAppDelivery = ({
       address,
       text: input.text,
       opaqueCallbackData: input.opaqueCallbackData,
-      confirmation: input.confirmation,
+      confirmation: button,
     });
 
     return yield* sendKapsoMessage({

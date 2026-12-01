@@ -6,6 +6,7 @@ import type { TranscriptText } from "../../../src/core/agent/contract";
 import {
   E164PhoneNumber,
   UserId,
+  type WhatsAppAddress,
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
@@ -67,12 +68,7 @@ const Recipient = Schema.Struct({
 
 type Recipient = typeof Recipient.Type;
 
-type Contact = Readonly<{
-  portfolio: WhatsAppBusinessPortfolioId;
-  bsuid: WhatsAppBusinessScopedUserId;
-  endpoint: WhatsAppBusinessPhoneNumberId;
-  sandboxPhone: Option.Option<E164PhoneNumber>;
-}>;
+type Contact = WhatsAppAddress & Readonly<{ sandboxPhone: Option.Option<E164PhoneNumber> }>;
 
 type Body = Data.TaggedEnum<{
   Text: { readonly text: TranscriptText };
@@ -135,8 +131,14 @@ const decide = (
     timeZone: facts.recipient.time_zone,
   });
 
-const logRetry = (notice: Notice, reason: string): Effect.Effect<void> =>
-  Effect.logWarning({ component: "whatsapp-notice", kind: notice._tag, outcome: "retry", reason });
+const logRetry = (notice: Notice, reason: string, cause?: unknown): Effect.Effect<void> =>
+  Effect.logWarning({
+    component: "whatsapp-notice",
+    kind: notice._tag,
+    outcome: "retry",
+    reason,
+    cause,
+  });
 
 const settle = Effect.fn(function* ({ row, notice }: Staged, outcome: NoticeOutcome) {
   const sql = yield* SqliteClient;
@@ -317,7 +319,9 @@ const dispatch = Effect.fn(function* (
   const work = yield* deliveryOf(due);
   const reserved = yield* Effect.result(reserveDelivery(work, env));
 
-  if (Result.isFailure(reserved)) return yield* logRetry(due.notice, "route_unavailable");
+  if (Result.isFailure(reserved)) {
+    return yield* logRetry(due.notice, "route_unavailable", reserved.failure);
+  }
 
   if (!reserved.success) return yield* logRetry(due.notice, "delivery_conflict");
 
@@ -353,7 +357,7 @@ const bodyOf = Effect.fn(function* (ready: Ready, env: NoticeEnvironment) {
         env.NOTICE_TEMPLATES_JSON
       ).pipe(
         Effect.map((configuration) => Option.some(Body.Template({ template, configuration }))),
-        Effect.tapError(() => logRetry(ready.notice, "template_unavailable")),
+        Effect.tapError((cause) => logRetry(ready.notice, "template_unavailable", cause)),
         Effect.orElseSucceed(() => Option.none<Body>())
       ),
   });

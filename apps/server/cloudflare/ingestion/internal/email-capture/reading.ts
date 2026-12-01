@@ -6,7 +6,10 @@ import type {
 import { Data, DateTime, Option, Schema } from "effect";
 import type { EmailReviewReason, ModelSafeText } from "../../../../src/core/ingestion/contract";
 import type { CategoryId } from "../../../../src/core/categories/contract";
-import type { TransactionExtraction } from "../../../../src/core/transactions/contract";
+import type {
+  TransactionExtraction,
+  TransactionId,
+} from "../../../../src/core/transactions/contract";
 import { encodeMoneyAmount } from "../../../../src/core/_shared/money";
 
 const maximumTimeZoneCharacters = 128;
@@ -45,7 +48,10 @@ export type EmailOutcome = Data.TaggedEnum<{
     readonly evidence: EmailEvidence;
     readonly categoryId: CategoryId;
   };
-  Duplicate: { readonly extraction: TransactionExtraction; readonly transactionId: string };
+  Duplicate: {
+    readonly extraction: TransactionExtraction;
+    readonly transactionId: TransactionId;
+  };
   NeedsReview: { readonly reason: EmailReviewReason };
 }>;
 
@@ -57,7 +63,7 @@ export const decideEmailOutcome = ({
   category,
 }: Readonly<{
   reading: EmailReading;
-  prior: Option.Option<string>;
+  prior: Option.Option<TransactionId>;
   category: Option.Option<CategoryId>;
 }>): EmailOutcome =>
   EmailReading.$match(reading, {

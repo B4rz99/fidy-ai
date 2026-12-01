@@ -4,7 +4,12 @@ import { IanaTimeZone } from "~/core/_shared/context";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
-import { decideCap, decideNotice, noticeMessage, scheduleNotice } from "~/core/notices/operations";
+import {
+  composeNoticeMessage,
+  decideNotice,
+  decideNoticeAdmission,
+  scheduleNotice,
+} from "~/core/notices/operations";
 
 const hourMs = 3_600_000;
 
@@ -138,17 +143,19 @@ it("caps unsupported-sender Notices at three and Gmail verifications at five in 
 
   const cap = { now, repeated: false };
 
-  expect(decideCap({ ...cap, notice: unsupported, staged: recent(2) })).toBe("staged");
-  expect(decideCap({ ...cap, notice: unsupported, staged: recent(3) })).toBe("limited");
-  expect(decideCap({ ...cap, notice: unsupported, staged: [...recent(2), now - dayMs] })).toBe(
+  expect(decideNoticeAdmission({ ...cap, notice: unsupported, staged: recent(2) })).toBe("staged");
+  expect(decideNoticeAdmission({ ...cap, notice: unsupported, staged: recent(3) })).toBe("limited");
+  expect(
+    decideNoticeAdmission({ ...cap, notice: unsupported, staged: [...recent(2), now - dayMs] })
+  ).toBe("staged");
+  expect(decideNoticeAdmission({ ...cap, notice: verified, staged: recent(4) })).toBe("staged");
+  expect(decideNoticeAdmission({ ...cap, notice: verified, staged: recent(5) })).toBe("limited");
+  expect(decideNoticeAdmission({ ...cap, notice: facts().notice, staged: recent(40) })).toBe(
     "staged"
   );
-  expect(decideCap({ ...cap, notice: verified, staged: recent(4) })).toBe("staged");
-  expect(decideCap({ ...cap, notice: verified, staged: recent(5) })).toBe("limited");
-  expect(decideCap({ ...cap, notice: facts().notice, staged: recent(40) })).toBe("staged");
-  expect(decideCap({ now, repeated: true, notice: unsupported, staged: recent(3) })).toBe(
-    "repeated"
-  );
+  expect(
+    decideNoticeAdmission({ now, repeated: true, notice: unsupported, staged: recent(3) })
+  ).toBe("repeated");
 });
 
 it("sends the Forwarding address alone and Fidy's own welcome and connection copy as window text", () => {
@@ -159,15 +166,15 @@ it("sends the Forwarding address alone and Fidy's own welcome and connection cop
     address,
   });
 
-  expect(noticeMessage(forwarding)).toEqual(NoticeMessage.Text({ text: address }));
-  expect(noticeMessage(Notice.cases.Welcome.make({}))).toEqual(
+  expect(composeNoticeMessage(forwarding)).toEqual(NoticeMessage.Text({ text: address }));
+  expect(composeNoticeMessage(Notice.cases.Welcome.make({}))).toEqual(
     NoticeMessage.Text({
       text: TranscriptText.make(
         "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*"
       ),
     })
   );
-  expect(noticeMessage(Notice.cases.WhatsAppConnected.make({}))).toEqual(
+  expect(composeNoticeMessage(Notice.cases.WhatsAppConnected.make({}))).toEqual(
     NoticeMessage.Text({
       text: TranscriptText.make(
         "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"

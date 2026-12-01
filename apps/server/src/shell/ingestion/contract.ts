@@ -6,8 +6,8 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/ht
 import {
   EmailForwardingAddress,
   EmailForwardingStatus,
+  type EmailInterpretationReviewReason,
   type EmailModelReviewReason,
-  type EmailReviewReason,
   NeedsReviewItem,
   NeedsReviewItemId,
   NeedsReviewStatus,
@@ -332,11 +332,6 @@ export const statementParserLimits = {
   maximumXlsxCells: 100_000,
   maximumReferencedTextBytes: maximumReferencedTextMebibytes * bytesPerKibibyte * bytesPerKibibyte,
 } as const;
-
-export type EmailInterpretationReviewReason = Extract<
-  EmailReviewReason,
-  "unsupported-content" | "ambiguous-format" | "invalid-format"
->;
 
 export const NotificationEmailInterpretationEvidence = Schema.Struct({
   ...NotificationInterpretationEvidence.fields,

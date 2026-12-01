@@ -1,5 +1,9 @@
 import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
+import {
+  BrowserLoginPairingId,
+  BrowserLoginPrivateVerifier,
+} from "../../src/core/browser-login/contract";
 import { Data, Schema } from "effect";
 import {
   UserId,
@@ -120,8 +124,8 @@ export const settleProviderLinkUrl = "https://directory.invalid/provider-link/se
 export const ProviderLinkReservation = Schema.Struct({
   user: UserId,
   provider: AuthenticationProvider,
-  pairingId: Schema.String,
-  privateVerifier: Schema.String,
+  pairingId: BrowserLoginPairingId,
+  privateVerifier: BrowserLoginPrivateVerifier,
   digest: recoveryDigest,
 });
 

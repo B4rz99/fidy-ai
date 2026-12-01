@@ -1,18 +1,16 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { UserId } from "../../../src/core/identity/contract";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
 import { decideNextDay, scheduleRetry } from "../../../src/core/onboarding/operations";
-import type { ConsentSubject as Subject } from "../../../src/shell/consent/contract";
+import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { findWhatsAppContact } from "../../agent/operations";
 import type { ProactivityOffer, ProactivityOfferOutcome } from "../../insights/contract";
 import { findUnansweredDisclosure } from "../../insights/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { getForwardingStanding } from "./progress";
-
-const ConsentSubject = Data.taggedEnum<Subject>();
 
 const Due = Schema.Struct({ user_id: UserId, next_offer_ms: Schema.Int, time_zone: IanaTimeZone });
 

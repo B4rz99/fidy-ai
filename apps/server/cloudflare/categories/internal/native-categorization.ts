@@ -10,7 +10,7 @@ import {
   categorizeCapture,
   currentCategoryRelease,
   interpretCategory,
-  keywordRuleCategory,
+  matchKeywordCategory,
 } from "../../../src/core/categories/operations";
 import type { UserId } from "../../../src/core/identity/contract";
 import { type CaptureCategoryInput, CategoriesUnavailable } from "../contract";
@@ -83,7 +83,7 @@ export const matchLocalKeywordRule = Effect.fn(function* ({
 }: Readonly<{ userId: UserId; counterparty: Option.Option<string> }>) {
   if (Option.isNone(counterparty)) return Option.none<CategoryId>();
 
-  return yield* keywordRuleCategory({
+  return yield* matchKeywordCategory({
     counterparty: counterparty.value,
     rules: yield* localKeywordRules(userId),
   });

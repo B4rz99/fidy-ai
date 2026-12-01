@@ -2,12 +2,7 @@ import { Data, Schema, type Types } from "effect";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
 import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboarding/contract";
 import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
-import {
-  UserId,
-  WhatsAppBusinessPhoneNumberId,
-  WhatsAppBusinessPortfolioId,
-  WhatsAppBusinessScopedUserId,
-} from "../../src/core/identity/contract";
+import { UserId, WhatsAppAddress } from "../../src/core/identity/contract";
 import { CallerRefusal } from "../../src/core/onboarding/contract";
 import { WhatsAppProviderMessageId } from "../../src/core/provider-evidence/contract";
 import { reservedAttempt } from "../directory/contract";
@@ -47,14 +42,6 @@ export const localConnectionOfferUrl = "https://user.invalid/onboarding/connecti
 
 export const localConnectionSetbackUrl = "https://user.invalid/onboarding/connection/setback";
 
-export const WhatsAppCaller = Schema.Struct({
-  portfolio: WhatsAppBusinessPortfolioId,
-  bsuid: WhatsAppBusinessScopedUserId,
-  endpoint: WhatsAppBusinessPhoneNumberId,
-});
-
-export type WhatsAppCaller = typeof WhatsAppCaller.Type;
-
 export const CallerInboundContent = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Accept: {},
@@ -62,7 +49,7 @@ export const CallerInboundContent = Schema.TaggedUnion({
 });
 
 export const CallerInbound = Schema.Struct({
-  caller: WhatsAppCaller,
+  caller: WhatsAppAddress,
   message: WhatsAppProviderMessageId,
   digest: Sha256Digest,
   replyTo: Schema.OptionFromNullOr(WhatsAppProviderMessageId),
@@ -122,14 +109,14 @@ export const ConsentEvidence = Schema.Struct({
 
 export const SignupReservation = Schema.Struct({
   user: UserId,
-  caller: WhatsAppCaller,
+  caller: WhatsAppAddress,
   consent: ConsentEvidence,
 });
 
 export const ConnectionOffer = Schema.Struct({
   user: UserId,
   code: Sha256Digest,
-  caller: WhatsAppCaller,
+  caller: WhatsAppAddress,
   phoneSuffix: PhoneSuffix,
   consent: ConsentEvidence,
 });
@@ -149,7 +136,7 @@ export const ConnectCodeRegistration = Schema.Struct({
 export const ConnectionReservation = Schema.Struct({
   user: UserId,
   exchange: PendingConsentExchangeId,
-  caller: WhatsAppCaller,
+  caller: WhatsAppAddress,
 });
 
 export const ConnectionSettlement = Schema.TaggedUnion({

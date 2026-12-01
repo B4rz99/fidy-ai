@@ -39,7 +39,7 @@ type Reservation = typeof ProviderLinkReservation.Type;
 
 type Verified = typeof VerifiedLink.Type;
 
-const verifiedLink = Effect.fn(function* (input: Reservation) {
+const findVerifiedLink = Effect.fn(function* (input: Reservation) {
   const sql = yield* SqliteClient;
   const now = yield* Clock.currentTimeMillis;
 
@@ -81,7 +81,7 @@ export const reserveProviderLink = Effect.fn(function* (request: Request) {
   const sql = yield* SqliteClient;
 
   return yield* Effect.gen(function* () {
-    const attempt = yield* verifiedLink(input);
+    const attempt = yield* findVerifiedLink(input);
 
     if (Option.isNone(attempt)) return invalidProvider();
     const { id, issuer, subject } = attempt.value;

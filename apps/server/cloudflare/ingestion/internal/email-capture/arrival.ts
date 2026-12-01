@@ -28,7 +28,7 @@ import { emailStageRetryMs, isResponse, nothing, parseReadableEmail, refused } f
 import { Sha256Digest } from "../../../../src/core/consent/contract";
 import { confirmGmailForwarding, explainUnsupportedSender } from "./notices";
 import { Receipt } from "./reading";
-import { activateEmail, findForwardingAddress } from "./receipts";
+import { activateEmail, findAddressTimeZone } from "./receipts";
 
 const authenticatedSender = Effect.fn(function* (bytes: Uint8Array) {
   const claim = claimEmailAuthentication({ raw: bytes, now: yield* Clock.currentTimeMillis });
@@ -68,7 +68,7 @@ const reserveEmail = Effect.fn(function* (
 ) {
   const sql = yield* SqliteClient;
   const now = yield* Clock.currentTimeMillis;
-  const active = yield* findForwardingAddress(userId, id, part);
+  const active = yield* findAddressTimeZone(userId, id, part);
 
   if (Option.isNone(active)) return refused();
 
@@ -116,7 +116,7 @@ const storeEmail = Effect.fn(function* (
   const canWrite = Effect.gen(function* () {
     const sql = yield* SqliteClient;
 
-    if (Option.isNone(yield* findForwardingAddress(userId, id, part))) return false;
+    if (Option.isNone(yield* findAddressTimeZone(userId, id, part))) return false;
     const now = yield* Clock.currentTimeMillis;
 
     const [stored] =
@@ -255,7 +255,7 @@ export const admitEmail = Effect.fn(
 
     if (Option.isNone(route)) return refused();
     const { userId, id, part } = route.value;
-    const before = yield* findForwardingAddress(userId, id, part);
+    const before = yield* findAddressTimeZone(userId, id, part);
 
     if (Option.isNone(before)) return refused();
     const material = yield* readRequestMaterial(request);

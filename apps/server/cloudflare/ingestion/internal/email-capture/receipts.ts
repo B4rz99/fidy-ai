@@ -1,3 +1,4 @@
+import { TransactionId } from "../../../../src/core/transactions/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, type Data, DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "../../../../src/core/identity/contract";
@@ -22,7 +23,7 @@ import {
   decideEmailOutcome,
 } from "./reading";
 
-export const findForwardingAddress = Effect.fn(function* (user: UserId, id: string, part: string) {
+export const findAddressTimeZone = Effect.fn(function* (user: UserId, id: string, part: string) {
   const sql = yield* SqliteClient;
 
   const authority = protectConsentStatement({
@@ -87,14 +88,14 @@ export const findLiveReceipt = Effect.fn(function* (user: UserId, id: string, cu
 });
 
 export const findPriorCapture = Effect.fn(function* (user: UserId, reading: EmailReading) {
-  if (!EmailReading.$is("Extracted")(reading)) return Option.none<string>();
+  if (!EmailReading.$is("Extracted")(reading)) return Option.none<TransactionId>();
   const sql = yield* SqliteClient;
 
   const [original] =
     yield* sql`SELECT outcome_transaction_id AS id FROM forwarded_email_receipts WHERE user_id=${user} AND capture_fingerprint=${captureFingerprint(reading.extraction)}`;
 
   return yield* Schema.decodeUnknownEffect(
-    Schema.OptionFromUndefinedOr(Schema.Struct({ id: Schema.String }))
+    Schema.OptionFromUndefinedOr(Schema.Struct({ id: TransactionId }))
   )(original).pipe(Effect.map(Option.map(({ id }) => id)));
 });
 

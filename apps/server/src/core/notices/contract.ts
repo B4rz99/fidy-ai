@@ -17,7 +17,10 @@ export type Notice = typeof Notice.Type;
 
 export type NoticeKind = Notice["_tag"];
 
-export type TemplateNoticeKind = "GmailForwardingVerified" | "ProviderLinkReminder";
+export type TemplateNoticeKind = Extract<
+  NoticeKind,
+  "GmailForwardingVerified" | "ProviderLinkReminder"
+>;
 
 export type NoticeMessage = Data.TaggedEnum<{
   Text: { readonly text: TranscriptText };
@@ -58,7 +61,7 @@ export type NoticeFacts = Readonly<{
 export type NoticeDecision = Data.TaggedEnum<{
   Send: { readonly message: NoticeMessage };
   Defer: { readonly until: number };
-  Drop: { readonly outcome: "window_closed" | "unreachable" | "expired" };
+  Drop: { readonly outcome: Extract<NoticeOutcome, "window_closed" | "unreachable" | "expired"> };
 }>;
 
 export const NoticeDecision = Data.taggedEnum<NoticeDecision>();

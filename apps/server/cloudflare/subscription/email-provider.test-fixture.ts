@@ -27,8 +27,11 @@ const quoted = (txt: string): string =>
   (txt.match(/.{1,255}/gsu) ?? []).map((part) => `"${part.replaceAll('"', '\\"')}"`).join(" ");
 
 const dnsAnswer = (db: SqlStorage, url: URL): Response => {
-  const name = url.searchParams.get("name") ?? "";
-  record(db, "dns", name + " " + (url.searchParams.get("type") ?? ""));
+  const name = url.searchParams.get("name");
+  const type = url.searchParams.get("type");
+
+  if (name === null || type === null) return new Response(null, { status: 400 });
+  record(db, "dns", name + " " + type);
   const rows = db.exec("SELECT txt FROM dkim_records WHERE name=?", name).toArray();
 
   return Response.json(

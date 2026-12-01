@@ -424,12 +424,17 @@ export const EmailRawSampleReviewReason = Schema.Literals([
 
 export type EmailRawSampleReviewReason = typeof EmailRawSampleReviewReason.Type;
 
-export const EmailReviewReason = Schema.Literals([
+export const EmailInterpretationReviewReason = NotificationEmailInterpretationReviewReason.pick([
   "unsupported-content",
   "ambiguous-format",
   "invalid-format",
-  "model-uncertain",
-  "category-uncertain",
+]);
+
+export type EmailInterpretationReviewReason = typeof EmailInterpretationReviewReason.Type;
+
+export const EmailReviewReason = Schema.Literals([
+  ...EmailInterpretationReviewReason.literals,
+  ...EmailModelReviewReason.literals,
   "processing-interrupted",
 ]);
 

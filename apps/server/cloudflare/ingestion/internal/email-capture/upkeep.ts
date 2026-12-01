@@ -12,7 +12,7 @@ import { settleSharedEmailCapacity, updateSharedCapacity } from "../email-capaci
 import { settleBeforeDisposal, settleObservedOriginal } from "../original-writers";
 import { emailStageRetryMs, fail } from "./hops";
 import { Receipt } from "./reading";
-import { activateEmail, findForwardingAddress, recordInterruptedEmail } from "./receipts";
+import { activateEmail, findAddressTimeZone, recordInterruptedEmail } from "./receipts";
 
 const pageSize = 32;
 
@@ -29,7 +29,7 @@ const countTrue = (outcomes: ReadonlyArray<boolean>): number => outcomes.filter(
 const activeForwardingRoute = Effect.fn(function* (user: UserId, id: unknown, localPart: unknown) {
   if (!Predicate.isString(id) || !Predicate.isString(localPart)) return false;
 
-  return Option.isSome(yield* findForwardingAddress(user, id, localPart));
+  return Option.isSome(yield* findAddressTimeZone(user, id, localPart));
 });
 
 const recoverEmailStages = Effect.fn(function* (current: number, env: LocalIngestionEnvironment) {

@@ -14,10 +14,8 @@ import {
   FormatReading,
   type NotificationEmailFormat,
 } from "./format-definition";
-import {
-  type EmailInterpretationReviewReason,
-  NotificationEmailInterpretation,
-} from "~/shell/ingestion/contract";
+import type { EmailInterpretationReviewReason } from "~/core/ingestion/contract";
+import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 
 const maximumCandidates = 8;
 

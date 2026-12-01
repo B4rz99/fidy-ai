@@ -6,22 +6,14 @@ import {
   ProactivityThresholds,
   ScheduleId,
 } from "../../src/core/insights/contract";
-import {
-  UserId,
-  type WhatsAppBusinessPhoneNumberId,
-  type WhatsAppBusinessPortfolioId,
-  type WhatsAppBusinessScopedUserId,
-} from "../../src/core/identity/contract";
+import { UserId, type WhatsAppAddress } from "../../src/core/identity/contract";
+import type { NextDayOffer } from "../../src/core/onboarding/contract";
 import { type TranscriptText } from "../../src/core/agent/contract";
 
 export type ProactivityOffer = Readonly<{
   user: UserId;
-  kind: "weekly-summary" | "manual-entry-reminder";
-  contact: Readonly<{
-    portfolio: WhatsAppBusinessPortfolioId;
-    bsuid: WhatsAppBusinessScopedUserId;
-    endpoint: WhatsAppBusinessPhoneNumberId;
-  }>;
+  kind: NextDayOffer;
+  contact: WhatsAppAddress;
   now: number;
 }>;
 

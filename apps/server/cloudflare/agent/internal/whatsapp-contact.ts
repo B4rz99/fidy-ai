@@ -1,17 +1,9 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import {
-  E164PhoneNumber,
-  type UserId,
-  WhatsAppBusinessPhoneNumberId,
-  WhatsAppBusinessPortfolioId,
-  WhatsAppBusinessScopedUserId,
-} from "../../../src/core/identity/contract";
+import { E164PhoneNumber, type UserId, WhatsAppAddress } from "../../../src/core/identity/contract";
 
 const WhatsAppContact = Schema.Struct({
-  portfolio: WhatsAppBusinessPortfolioId,
-  bsuid: WhatsAppBusinessScopedUserId,
-  endpoint: WhatsAppBusinessPhoneNumberId,
+  ...WhatsAppAddress.fields,
   sandbox_phone: Schema.OptionFromNullOr(E164PhoneNumber),
 });
 

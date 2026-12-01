@@ -97,7 +97,7 @@ const policyOf = (notice: Notice): Policy =>
     }),
   });
 
-export const noticeMessage = (notice: Notice): NoticeMessage => policyOf(notice).message;
+export const composeNoticeMessage = (notice: Notice): NoticeMessage => policyOf(notice).message;
 
 export const scheduleNotice = ({ notice, stagedAt }: StagedNotice): NoticeSchedule => {
   const policy = policyOf(notice);
@@ -105,7 +105,7 @@ export const scheduleNotice = ({ notice, stagedAt }: StagedNotice): NoticeSchedu
   return { naturalKey: policy.naturalKey, ...policy.timing(stagedAt) };
 };
 
-export const decideCap = (facts: CapFacts): NoticeAdmission => {
+export const decideNoticeAdmission = (facts: CapFacts): NoticeAdmission => {
   if (facts.repeated) return "repeated";
   const today = facts.staged.filter((stagedAt) => stagedAt > facts.now - dayMs).length;
 
@@ -119,9 +119,12 @@ export const retryNoticeAt = ({ now, attempts }: Attempt): number =>
   now + Math.min(firstRetryMs * 2 ** attempts, longestRetryMs);
 
 const sendText = (facts: NoticeFacts, message: NoticeMessage): NoticeDecision => {
-  const close = Option.getOrElse(facts.lastInboundAt, () => 0) + dayMs;
+  const windowClosed = Option.match(facts.lastInboundAt, {
+    onNone: () => true,
+    onSome: (lastInboundAt) => lastInboundAt + dayMs <= facts.now,
+  });
 
-  return close <= facts.now
+  return windowClosed
     ? NoticeDecision.Drop({ outcome: "window_closed" })
     : NoticeDecision.Send({ message });
 };

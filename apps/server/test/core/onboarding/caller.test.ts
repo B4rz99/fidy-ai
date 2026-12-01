@@ -8,7 +8,11 @@ import {
   ConnectCodeLookup,
   ExchangePurpose,
 } from "~/core/onboarding/contract";
-import { PendingConsentExchangeId, Sha256Digest } from "~/core/consent/contract";
+import {
+  DisclosureRevision,
+  PendingConsentExchangeId,
+  Sha256Digest,
+} from "~/core/consent/contract";
 import { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
 import { decideCaller } from "~/core/onboarding/operations";
 import { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
@@ -25,7 +29,10 @@ const message = (overrides: Partial<CallerMessage> = {}): CallerMessage => ({
   ...overrides,
 });
 
-const revisions = { signup: "whatsapp-signup-2026-11-30", connect: "whatsapp-connect-2026-12-01" };
+const revisions = {
+  signup: DisclosureRevision.make("whatsapp-signup-2026-11-30"),
+  connect: DisclosureRevision.make("whatsapp-connect-2026-12-01"),
+};
 
 const context = { now, revisions };
 
@@ -104,7 +111,10 @@ it("accepts an «Acepto» on a live connection invitation that showed the connec
 });
 
 it.each([
-  ["the disclosure revision changed", invited({ revision: "whatsapp-signup-2026-01-01" })],
+  [
+    "the disclosure revision changed",
+    invited({ revision: DisclosureRevision.make("whatsapp-signup-2026-01-01") }),
+  ],
   ["the exchange expired", invited({ expiresAt: now })],
 ])("answers an «Acepto» with a fresh invitation instead of accepting it when %s", (_, stale) => {
   expect(decide(stale, acepto, context)).toEqual(
@@ -190,7 +200,10 @@ it.each([
     "the code expired",
     invited({ purpose: { ...connection, expiresAt: now }, revision: revisions.connect }),
   ],
-  ["the disclosure revision changed", invited({ purpose: connection, revision: "older" })],
+  [
+    "the disclosure revision changed",
+    invited({ purpose: connection, revision: DisclosureRevision.make("older") }),
+  ],
   ["the confirmation window closed", CallerState.Confirming({ user: other, expiresAt: now })],
 ])(
   "answers an «Acepto» on a connection invitation whose %s with an expiry reply, never a signup invitation",

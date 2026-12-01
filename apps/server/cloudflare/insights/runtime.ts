@@ -14,6 +14,7 @@ import { recordReminderReply } from "./internal/local-reminder-attention";
 import { withStoreCapacity } from "../runtime/sqlite/operations";
 import { activeChoiceText, handleChoice } from "./internal/local-reminder-choice";
 import { dispatchDisclosure } from "./internal/local-disclosure";
+import { offerNextDay, repairNextDayOffer } from "./internal/onboarding-offer";
 import type { WhatsAppTurnAdmission } from "../whatsapp/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -373,8 +374,31 @@ export const repairLocalReminderAlarm = Effect.fn(function* (
 ) {
   const category = yield* repairReminder(current, storage, flags.category);
   const weekly = flags.weekly ? yield* repairWeekly(current, storage) : false;
+  const onboarding = yield* repairNextDayOffer(current, storage);
 
-  return category || weekly;
+  return category || weekly || onboarding;
+});
+
+const offerOnboarding = Effect.fn(function* (
+  environment: NativeReminderEnvironment,
+  storage: DurableObjectStorage
+) {
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const senders = {
+        category:
+          environment.PROACTIVITY_ENABLED === "enabled"
+            ? yield* Effect.option(localSender(environment))
+            : Option.none(),
+        weekly:
+          environment.WEEKLY_SUMMARY_ENABLED === "enabled"
+            ? yield* Effect.option(weeklyQuestionSender(environment))
+            : Option.none(),
+      };
+
+      yield* offerNextDay(senders, storage).pipe(withStoreCapacity("growth"));
+    })
+  );
 });
 
 export const recoverLocalReminders = Effect.fn(function* (
@@ -412,10 +436,13 @@ export const recoverLocalReminders = Effect.fn(function* (
           )
         );
 
+  const onboarding = yield* offerOnboarding(environment, storage).pipe(Effect.result);
+
   return {
     attempted: category.attempted + (weekly?._tag === "Success" ? weekly.success.attempted : 0),
     failed:
       category.failed +
+      Number(Result.isFailure(onboarding)) +
       (weekly?._tag === "Success" ? weekly.success.failed : Number(weekly?._tag === "Failure")),
   };
 });

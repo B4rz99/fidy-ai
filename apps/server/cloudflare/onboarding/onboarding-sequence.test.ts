@@ -1,6 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schema } from "effect";
+import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import type { DurableObjectStorageHandle } from "miniflare";
 import { expect } from "vitest";
 import { type InboundContent, inboundWith, signedWebhook } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
@@ -8,6 +9,8 @@ import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 const secret = "callback-fixture-secret";
 
 const caller = "CO.Activated";
+
+const dayMs = 86_400_000;
 
 const emailOffer = "¿Quieres que se registren automáticamente los gastos que llegan a tu correo?";
 
@@ -214,8 +217,57 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     );
   });
 
-  return { runtime, provider, store, start, turn, send, systemPrompt, texts };
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(route.user_id);
+
+  const alarmAt = Effect.fn(function* (instant: number) {
+    const response = yield* native(() =>
+      user.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
+    );
+
+    expect(response.status).toBe(204);
+  });
+
+  const templates = Effect.fn(function* () {
+    return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
+      yield* native(() =>
+        provider.fetch("https://fixture.invalid/templates").then((reply) => reply.json())
+      )
+    );
+  });
+
+  return {
+    runtime,
+    provider,
+    store,
+    start,
+    turn,
+    send,
+    systemPrompt,
+    texts,
+    alarmAt,
+    templates,
+  };
 });
+
+const confirmGmailForwarding = (
+  store: DurableObjectStorageHandle,
+  at: number
+): Effect.Effect<unknown> =>
+  native(() =>
+    store.exec(
+      "INSERT INTO gmail_forwarding_confirmations(user_id,digest,claimed_ms) SELECT id,'verification',? FROM users",
+      at
+    )
+  );
+
+const nextDaytime = (start: number): number =>
+  DateTime.toEpochMillis(
+    DateTime.makeUnsafe(
+      DateTime.formatIsoDate(DateTime.makeUnsafe(start + 2 * dayMs)) + "T15:00:00Z"
+    )
+  );
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("asks for email capture once, right after the User's first Transaction", () =>
@@ -247,6 +299,45 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const standalone = (yield* texts()).slice(before.length);
         expect(standalone).toHaveLength(1);
         expect(standalone[0]).toMatch(forwardingAddress);
+      })
+  );
+  test.effect(
+    "offers the daily reminder the next day through its own disclosure when no Automatic forwarding is active",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, alarmAt, templates } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+        yield* alarmAt(start + dayMs / 2);
+        expect(yield* templates()).toEqual([]);
+
+        yield* alarmAt(nextDaytime(start));
+        yield* alarmAt(nextDaytime(start) + 1000);
+        expect(yield* templates()).toEqual(["fidy_reminder"]);
+      })
+  );
+  test.effect(
+    "offers the weekly summary the next day instead when Automatic forwarding is active",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser({
+          WEEKLY_SUMMARY_ENABLED: "enabled",
+        });
+
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        yield* confirmGmailForwarding(store, start);
+        yield* alarmAt(nextDaytime(start));
+        yield* alarmAt(nextDaytime(start) + 1000);
+
+        const offered = yield* templates().pipe(
+          Effect.filterOrFail(
+            (names) => names.length > 0,
+            () => "pending" as const
+          ),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") })
+        );
+
+        expect(offered).toEqual(["fidy_weekly_question"]);
       })
   );
   test.effect("describes the onboarding offers to the agent while email intake is enabled", () =>

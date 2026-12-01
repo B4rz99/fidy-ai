@@ -142,8 +142,11 @@ The User's first Transaction records Activation in the same SQLite transaction. 
 committed WhatsApp answer after Activation asks once about email capture, and enabling forwarding
 from WhatsApp stages the Forwarding address as its own Notice. Each forwarded Email receipt records whether it arrived as a Manual forward or Automatic
 forwarding; only a Manual forward gets a Notice with its capture or NeedsReview outcome.
-A capture whose direction, Money, minute and Counterparty match an earlier accepted Email capture of
-the User links that Transaction as a duplicate instead of creating another. A
+Email capture is one ingestion module entered only through the Email Worker's reception, the User's
+private arrival and work hops, and the User alarm. A capture whose direction, Money, minute and
+Counterparty match an earlier accepted Email capture of the User links that Transaction as a
+duplicate before any categorization, instead of creating another. A signed bank email Fidy cannot
+read becomes a NeedsReviewItem. A
 Manual forward from an unsupported sender is refused unretained; its explanation is one Notice per
 email digest, at most three a day, and the digest expires after a day. A Gmail forwarding
 verification is confirmed with Google only while the User has a Notice slot left for that day. A day after

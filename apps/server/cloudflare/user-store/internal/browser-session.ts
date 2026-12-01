@@ -104,6 +104,13 @@ const contextPage = Effect.fn(function* (
   return transactions;
 });
 
+const providerCredentialOf = Effect.fn(function* (user: UserId) {
+  const sql = yield* SqliteClient;
+  const [credential] = yield* sql`SELECT 1 FROM provider_credentials WHERE user_id=${user} LIMIT 1`;
+
+  return credential === undefined ? ("missing" as const) : ("established" as const);
+});
+
 const observe = Effect.fn(function* (input: Observation) {
   const { session, url, now } = input;
   const sql = yield* SqliteClient;
@@ -139,7 +146,8 @@ const observe = Effect.fn(function* (input: Observation) {
 
   if (!binding) return json(yield* Schema.encodeEffect(CurrentUserMetadata)(profile));
   const transactions = yield* contextPage(input, profile);
-  const initial = { ...consent.value, profile, transactions };
+  const providerCredential = yield* providerCredentialOf(session.user_id);
+  const initial = { ...consent.value, profile, providerCredential, transactions };
 
   const response = yield* Schema.encodeEffect(BrowserSessionBinding)({
     binding: session.id,

@@ -39,9 +39,11 @@ import {
   rejectInvitationSendUrl,
   releaseSessionUrl,
   replaceIdentityUrl,
+  reserveProviderLinkUrl,
   reserveRecoveryUrl,
   rotateRecoveryRouteUrl,
   sessionRouteUrl,
+  settleProviderLinkUrl,
   sourcePressureUrl,
   statusLookupAdmissionUrl,
   supportAdmissionUrl,
@@ -76,6 +78,7 @@ import {
 } from "./internal/reservations";
 
 import { inspectHandoff, providerRequest } from "./internal/provider";
+import { reserveProviderLink, settleProviderLink } from "./internal/provider-link";
 
 import { ownsProviderAuthenticationPath } from "../provider-authentication/operations";
 import type { ProviderConfiguration } from "../provider-authentication/contract";
@@ -479,7 +482,11 @@ const routingCommands = new Map<
   | typeof rejectInvitationSend
   | typeof recordSignupSend
   | typeof whatsappOwner
+  | typeof reserveProviderLink
+  | typeof settleProviderLink
 >([
+  [reserveProviderLinkUrl, reserveProviderLink],
+  [settleProviderLinkUrl, settleProviderLink],
   [releaseSessionUrl, releaseBrowserSession],
   [whatsappOwnerUrl, whatsappOwner],
   [rejectInvitationSendUrl, rejectInvitationSend],

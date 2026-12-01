@@ -38,6 +38,7 @@ export const BrowserSessionInitialContext = Schema.Union([
   Schema.Struct({
     ...GrantedProcessingConsent.fields,
     profile: CurrentUserMetadata,
+    providerCredential: Schema.Literals(["established", "missing"]),
     transactions: Schema.OptionFromOptionalKey(InitialTransactionPage),
   }),
   MissingProcessingConsent,

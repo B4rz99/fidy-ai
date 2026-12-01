@@ -71,7 +71,7 @@ const transport = (runtime: Miniflare): Pick<Browser, "api" | "headers" | "post"
   return { api, headers, post };
 };
 
-const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login"): Browser => {
+const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login" | "link"): Browser => {
   const { api, headers, post } = transport(runtime);
 
   const pair = Effect.gen(function* () {
@@ -153,5 +153,7 @@ export const browser = (runtime: Miniflare): Browser => browserWithIntent(runtim
 
 export const loginOnlyBrowser = (runtime: Miniflare): Browser =>
   browserWithIntent(runtime, "login");
+
+export const linkingBrowser = (runtime: Miniflare): Browser => browserWithIntent(runtime, "link");
 
 export { chatWith, signedWebhook } from "./signed-whatsapp.test-fixture";

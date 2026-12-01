@@ -39,7 +39,7 @@ const json = (body: unknown): Response =>
     headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 
-const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
+export const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
   const digest = yield* digestVerifier(verifier);
   const sql = yield* SqliteClient;
   const current = yield* Clock.currentTimeMillis;
@@ -74,6 +74,8 @@ const start = Effect.fn(function* (
   const disclosure = webSignupDisclosure();
 
   if (intent === "signup" && consentRevision !== disclosure.revision) return invalidProvider();
+
+  if (intent === "link" && handoffReference !== undefined) return invalidProvider();
   const prepared = yield* prepareAttempt(disclosure);
   const sql = yield* SqliteClient;
 
@@ -205,8 +207,11 @@ const checkedInvitation = Effect.fn(function* (
   return { valid: true as const, invitation };
 });
 
-const verifiedSubject = (attempt: typeof Attempt.Type): boolean =>
-  attempt.state === "verified" && attempt.issuer !== null && attempt.subject !== null;
+const completableSubject = (attempt: typeof Attempt.Type): boolean =>
+  attempt.state === "verified" &&
+  attempt.intent !== "link" &&
+  attempt.issuer !== null &&
+  attempt.subject !== null;
 
 const reserveProvider = Effect.fn(function* (
   attempt: typeof Attempt.Type,
@@ -215,9 +220,7 @@ const reserveProvider = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const { pairingId } = proof;
 
-  if (!verifiedSubject(attempt)) {
-    return invalidProvider();
-  }
+  if (!completableSubject(attempt)) return invalidProvider();
 
   const checked = yield* checkedInvitation(attempt, proof);
 

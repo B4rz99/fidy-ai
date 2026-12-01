@@ -46,7 +46,7 @@ const sessionEntry = (standing: Standing): typeof BrowserSessionBindingSchema.Ty
       withdrawal: null,
       profile,
       providerCredential: standing,
-      whatsapp: "connected",
+      whatsapp: { status: "connected" },
     },
   });
 

@@ -1,4 +1,5 @@
-import { Effect, type Redacted } from "effect";
+import { Effect, type Redacted, type Schema } from "effect";
+import type { HttpClientError } from "effect/http";
 import {
   type ProviderEndpoints,
   type ProviderPairing,
@@ -14,9 +15,10 @@ export type LinkOutcome =
   | Readonly<{ status: "disclosed"; code: Redacted.Redacted<BackupRecoveryCode> }>
   | Readonly<{ status: "owned" | "linked" | "stale" | "refused" | "cancelled" | "uncertain" }>;
 
-type LinkRefusal = Readonly<{
-  status: "invalid" | "unavailable" | "stale" | "owned" | "linked";
-}>;
+type LinkRefusal = Exclude<
+  Effect.Error<ReturnType<ProviderEndpoints["link"]>>,
+  HttpClientError.HttpClientError | Schema.SchemaError
+>;
 
 const refusal = (error: LinkRefusal): LinkOutcome =>
   error.status === "invalid" || error.status === "unavailable"

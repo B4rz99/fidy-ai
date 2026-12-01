@@ -1,5 +1,9 @@
 import { Atom } from "effect/reactivity";
 
-export type WhatsAppStanding = "connected" | "missing" | "unobserved";
+export type WhatsAppStanding =
+  | Readonly<{ status: "connected" | "missing" | "unobserved" }>
+  | Readonly<{ status: "confirming"; phoneSuffix: string }>;
 
-export const whatsappStanding = Atom.make<WhatsAppStanding>("unobserved").pipe(Atom.keepAlive);
+export const whatsappStanding = Atom.make<WhatsAppStanding>({ status: "unobserved" }).pipe(
+  Atom.keepAlive
+);

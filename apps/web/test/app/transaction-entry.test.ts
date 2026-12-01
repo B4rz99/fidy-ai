@@ -38,7 +38,7 @@ const initial = Schema.decodeUnknownSync(BrowserSessionBindingSchema)({
     withdrawal: null,
     profile,
     providerCredential: "established",
-    whatsapp: "connected",
+    whatsapp: { status: "connected" },
   },
 });
 

@@ -27,6 +27,8 @@ export type {
   EnrollmentAvailability,
   DaviplataOtpPolicy,
   SubmitPaymentEnrollmentPayload,
+  WhatsAppConnectionSetback,
+  WhatsAppConnectionStanding,
 } from "@fidy/server/client";
 
 export {

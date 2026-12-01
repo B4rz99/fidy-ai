@@ -10,7 +10,8 @@ import { type JSX, type RefCallback, useId, useState } from "react";
 import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
 import type { AuthenticationProvider, BackupRecoveryCode } from "@/transport/client";
-import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { Link } from "@tanstack/react-router";
+import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 import { ProviderIcon } from "@/ui/components/provider-icon";
 import { Spinner } from "@/ui/components/spinner";
@@ -25,14 +26,14 @@ export type FeedbackStatus =
   | "uncertain";
 
 type Feedback = Readonly<{
-  variant: "pending" | "warning" | "destructive" | "information";
+  variant: "warning" | "destructive" | "information";
   title: string;
   description: string;
 }>;
 
 const feedback: Readonly<Record<FeedbackStatus, Feedback>> = {
   waiting: {
-    variant: "pending",
+    variant: "information",
     title: "Esperando el inicio de sesión",
     description: "Completa el inicio de sesión en la ventana que abrimos.",
   },
@@ -70,7 +71,7 @@ const feedback: Readonly<Record<FeedbackStatus, Feedback>> = {
   },
 };
 
-const feedbackIcons: Readonly<Record<Exclude<Feedback["variant"], "pending">, IconSvgElement>> = {
+const feedbackIcons: Readonly<Record<Feedback["variant"], IconSvgElement>> = {
   warning: Alert02Icon,
   destructive: AlertCircleIcon,
   information: InformationCircleIcon,
@@ -106,26 +107,26 @@ export const RecoveryCodeDisclosure = ({
               no lo compartas.
             </span>
             <code className="break-all text-base font-semibold">{Redacted.value(code)}</code>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                contentLayout="wrap"
-                onClick={() => {
-                  clipboard.copy(Redacted.value(code), () => setCopied(true));
-                }}
-                type="button"
-                variant="outline"
-              >
-                {copied ? "Copiado" : "Copiar código"}
-              </Button>
-              <Button
-                contentLayout="wrap"
-                onClick={(event) => onSaved(event.currentTarget)}
-                type="button"
-              >
-                Ya lo guardé
-              </Button>
-            </div>
           </AlertDescription>
+          <AlertActions>
+            <Button
+              contentLayout="wrap"
+              onClick={() => {
+                clipboard.copy(Redacted.value(code), () => setCopied(true));
+              }}
+              type="button"
+              variant="outline"
+            >
+              {copied ? "Copiado" : "Copiar código"}
+            </Button>
+            <Button
+              contentLayout="wrap"
+              onClick={(event) => onSaved(event.currentTarget)}
+              type="button"
+            >
+              Ya lo guardé
+            </Button>
+          </AlertActions>
         </Alert>
       )}
     </SensitiveClipboardBoundary>
@@ -138,19 +139,17 @@ export const AlreadyLinked = ({
   <Alert ref={focusOutcome} role="note" tabIndex={-1} variant="information">
     <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.5} aria-hidden="true" />
     <AlertTitle>Cuenta vinculada</AlertTitle>
-    <AlertDescription className="flex flex-col gap-3">
-      <span>Tu cuenta de Fidy ya tiene Google o Microsoft vinculado.</span>
-      <div>
-        <Button
-          contentLayout="wrap"
-          onClick={(event) => onAcknowledged(event.currentTarget)}
-          type="button"
-          variant="outline"
-        >
-          Entendido
-        </Button>
-      </div>
-    </AlertDescription>
+    <AlertDescription>Tu cuenta de Fidy ya tiene Google o Microsoft vinculado.</AlertDescription>
+    <AlertActions>
+      <Button
+        contentLayout="wrap"
+        onClick={(event) => onAcknowledged(event.currentTarget)}
+        type="button"
+        variant="outline"
+      >
+        Entendido
+      </Button>
+    </AlertActions>
   </Alert>
 );
 
@@ -158,14 +157,26 @@ const LinkFeedback = ({ status }: Readonly<{ status: FeedbackStatus }>): JSX.Ele
   const { variant, title, description } = feedback[status];
 
   return (
-    <Alert variant={variant}>
-      {variant === "pending" ? (
-        <Spinner />
+    <Alert role={status === "waiting" ? "status" : "alert"} variant={variant}>
+      {status === "waiting" ? (
+        <Spinner className="size-4" />
       ) : (
         <HugeiconsIcon icon={feedbackIcons[variant]} strokeWidth={1.5} aria-hidden="true" />
       )}
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{description}</AlertDescription>
+      {status === "stale" ? (
+        <AlertActions>
+          <Button
+            contentLayout="wrap"
+            nativeButton={false}
+            render={<Link to="/login" reloadDocument />}
+            variant="outline"
+          >
+            Iniciar sesión de nuevo
+          </Button>
+        </AlertActions>
+      ) : null}
     </Alert>
   );
 };
@@ -185,39 +196,38 @@ export const LinkOffer = ({
   return (
     <Alert aria-labelledby={title} role="note">
       <AlertTitle id={title}>Protege tu cuenta</AlertTitle>
-      <AlertDescription className="flex flex-col gap-3">
-        <span>
-          Vincula Google o Microsoft para iniciar sesión en la web y recuperar tu cuenta si pierdes
-          tu WhatsApp.
-        </span>
-        {status === "idle" ? null : <LinkFeedback key={status} status={status} />}
-        <div className="flex flex-wrap gap-2">
-          {providers.map(({ provider, label }) => (
-            <Button
-              contentLayout="wrap"
-              disabled={waiting}
-              focusableWhenDisabled
-              key={provider}
-              onClick={() => onStart(provider)}
-              type="button"
-              variant="outline"
-            >
-              <ProviderIcon provider={provider} />
-              {label}
-            </Button>
-          ))}
+      <AlertDescription>
+        Vincula Google o Microsoft para iniciar sesión en la web y recuperar tu cuenta si pierdes tu
+        WhatsApp.
+      </AlertDescription>
+      {status === "idle" ? null : <LinkFeedback key={status} status={status} />}
+      <AlertActions>
+        {providers.map(({ provider, label }) => (
           <Button
             contentLayout="wrap"
             disabled={waiting}
             focusableWhenDisabled
-            onClick={(event) => onDismiss(event.currentTarget)}
+            key={provider}
+            onClick={() => onStart(provider)}
             type="button"
-            variant="link"
+            variant="outline"
           >
-            Ahora no
+            <ProviderIcon provider={provider} />
+            {label}
           </Button>
-        </div>
-      </AlertDescription>
+        ))}
+        <Button
+          aria-label="Ahora no vincular una cuenta"
+          contentLayout="wrap"
+          disabled={waiting}
+          focusableWhenDisabled
+          onClick={(event) => onDismiss(event.currentTarget)}
+          type="button"
+          variant="link"
+        >
+          Ahora no
+        </Button>
+      </AlertActions>
     </Alert>
   );
 };

@@ -12,7 +12,7 @@ import { type ReactElement, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
-import { WhatsAppConnectionPrompt } from "@/features/whatsapp-connection/feature";
+import { WhatsAppFirstPrompt } from "@/features/whatsapp-connection/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
 
 const apiOrigin = "https://api.test.fidyapp.com";
@@ -21,11 +21,15 @@ const code = "ABCDEFGHJKMNPQRSTVWXYZ2345";
 
 const prompt = "Conecta tu WhatsApp";
 
-type Standing = "connected" | "missing";
+type Standing =
+  | Readonly<{ status: "connected" | "missing" }>
+  | Readonly<{ status: "confirming"; phoneSuffix: string }>;
+
+const missing: Standing = { status: "missing" };
 
 type Reply = Readonly<{ status: number; body: unknown }>;
 
-type Replies = Readonly<{ issue: Reply; standing: Reply; decision: Reply }>;
+type Replies = Readonly<{ issue: Reply | "unanswered"; standing: Reply; decision: Reply }>;
 
 const profile = {
   data: {
@@ -70,6 +74,8 @@ const fakeTransport = (replies: Replies): Layer.Layer<HttpClient.HttpClient> =>
 
       if (reply === undefined) return Effect.die(`Unexpected request ${request.url}`);
 
+      if (reply === "unanswered") return Effect.never;
+
       return Effect.succeed(
         HttpClientResponse.fromWeb(request, Response.json(reply.body, { status: reply.status }))
       );
@@ -95,11 +101,18 @@ const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause
 
 const pageHeading = "Inicio";
 
+const otherPrompt = "Protege tu cuenta";
+
 const workspace = (): ReactElement =>
   createElement(
     "div",
     { className: "application-workspace" },
-    createElement(WhatsAppConnectionPrompt),
+    createElement(WhatsAppFirstPrompt, null, createElement("p", null, otherPrompt)),
+    createElement(
+      "section",
+      { hidden: true, inert: true },
+      createElement("h1", null, "Por revisar")
+    ),
     createElement("main", null, createElement("h1", null, pageHeading))
   );
 
@@ -168,18 +181,23 @@ const renderPrompt = Effect.fn(function* (standing: Standing, replies: Replies =
 const scenario = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
   Effect.runPromise(Effect.scoped(body));
 
-it("offers Conectar WhatsApp to a User without WhatsApp, and not to one who has it", () =>
+it("offers Conectar WhatsApp to a User without WhatsApp, and shows the next prompt only to one who has it", () =>
   scenario(
     Effect.gen(function* () {
-      expect((yield* renderPrompt("missing")).textContent).toContain(prompt);
-      expect((yield* renderPrompt("connected")).textContent).not.toContain(prompt);
+      const withoutWhatsApp = yield* renderPrompt(missing);
+      const withWhatsApp = yield* renderPrompt({ status: "connected" });
+
+      expect(withoutWhatsApp.textContent).toContain(prompt);
+      expect(withoutWhatsApp.textContent).not.toContain(otherPrompt);
+      expect(withWhatsApp.textContent).not.toContain(prompt);
+      expect(withWhatsApp.textContent).toContain(otherPrompt);
     })
   ));
 
 it("opens WhatsApp with the code in a prefilled message and waits for it", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", {
+      const container = yield* renderPrompt(missing, {
         ...confirming,
         standing: { status: 200, body: { status: "waiting", expiresAt: 4_102_444_800_000 } },
       });
@@ -199,7 +217,7 @@ it("opens WhatsApp with the code in a prefilled message and waits for it", () =>
 it("asks to confirm the masked number after «Acepto» and connects only once the User confirms it", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing");
+      const container = yield* renderPrompt(missing);
 
       yield* click(container, "Conectar WhatsApp");
       yield* reactAssertion(() =>
@@ -222,7 +240,7 @@ it.each([
   (choice, decision, message) =>
     scenario(
       Effect.gen(function* () {
-        const container = yield* renderPrompt("missing", { ...confirming, decision });
+        const container = yield* renderPrompt(missing, { ...confirming, decision });
 
         yield* click(container, "Conectar WhatsApp");
         yield* reactAssertion(() =>
@@ -242,7 +260,7 @@ it.each([
 it("asks a stale session to sign in again before issuing a code", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", {
+      const container = yield* renderPrompt(missing, {
         ...confirming,
         issue: { status: 403, body: { status: "stale" } },
       });
@@ -252,6 +270,95 @@ it("asks a stale session to sign in again before issuing a code", () =>
         expect(container.querySelector('[role="alert"]')?.textContent).toContain(
           "inicia sesión de nuevo antes de conectar tu WhatsApp"
         )
+      );
+    })
+  ));
+
+it("restores the masked-number confirmation from the server standing when the page reloads", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt({ status: "confirming", phoneSuffix: "4567" });
+
+      expect(container.textContent).toContain("¿Conectar el WhatsApp terminado en 4567?");
+      yield* click(container, "Sí, conectar");
+      yield* reactAssertion(() => expect(focusedText()).toContain("WhatsApp conectado"));
+    })
+  ));
+
+it("withdraws a waiting code when the User cancels it", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt(missing, {
+        ...confirming,
+        standing: { status: 200, body: { status: "waiting", expiresAt: 4_102_444_800_000 } },
+        decision: { status: 200, body: { status: "withdrawn" } },
+      });
+
+      yield* click(container, "Conectar WhatsApp");
+      yield* reactAssertion(() => expect(container.textContent).toContain("Cancelar"));
+      yield* click(container, "Cancelar");
+      yield* reactAssertion(() => expect(focusedText()).toContain("Cancelaste el código"));
+
+      expect(container.textContent).toContain(prompt);
+    })
+  ));
+
+it.each([
+  ["declined", "Rechazaste la conexión en WhatsApp"],
+  ["already_connected", "Ese WhatsApp ya tiene una cuenta"],
+  ["phone_missing", "WhatsApp no compartió tu número"],
+] as const)(
+  "reports a WhatsApp-side %s as its own outcome and moves focus to it",
+  (setback, message) =>
+    scenario(
+      Effect.gen(function* () {
+        const container = yield* renderPrompt(missing, {
+          ...confirming,
+          standing: { status: 200, body: { status: setback } },
+        });
+
+        yield* click(container, "Conectar WhatsApp");
+        yield* reactAssertion(() => expect(focusedText()).toContain(message));
+
+        expect(container.textContent).not.toContain("El código venció");
+      })
+    )
+);
+
+it("announces that the code is being created without changing the Conectar WhatsApp label", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt(missing, {
+        ...confirming,
+        issue: "unanswered",
+      });
+
+      yield* click(container, "Conectar WhatsApp");
+
+      expect(container.querySelector("output")?.textContent).toBe("Creando tu código…");
+      expect(
+        Array.from(container.querySelectorAll("button")).some(
+          (button) => button.textContent === "Conectar WhatsApp"
+        )
+      ).toBe(true);
+    })
+  ));
+
+it("gives a stale session a way to sign in again", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt(missing, {
+        ...confirming,
+        issue: { status: 403, body: { status: "stale" } },
+      });
+
+      yield* click(container, "Conectar WhatsApp");
+      yield* reactAssertion(() =>
+        expect(
+          Array.from(container.querySelectorAll("a"))
+            .find((link) => link.textContent === "Iniciar sesión de nuevo")
+            ?.getAttribute("href")
+        ).toBe("/login")
       );
     })
   ));

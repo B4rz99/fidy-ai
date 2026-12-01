@@ -21,7 +21,7 @@ export const buttonVariants = cva(
           "border-error-foreground bg-transparent text-error-foreground hover:bg-error-subtle active:bg-error-subtle",
         "destructive-text":
           "bg-transparent text-error-foreground hover:bg-error-subtle active:bg-error-subtle",
-        link: "text-foreground underline underline-offset-4 hover:text-muted-foreground",
+        link: "text-foreground underline underline-offset-4 hover:text-muted-foreground disabled:border-transparent disabled:bg-transparent aria-disabled:border-transparent aria-disabled:bg-transparent",
       },
       contentLayout: {
         singleLine: "",

@@ -1,8 +1,12 @@
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
+
+const isShown = (heading: HTMLElement): boolean => heading.closest("[hidden],[inert]") === null;
 
 export const focusWorkspaceHeading = (origin: Element): void => {
-  const heading = Option.fromNullishOr(
-    origin.closest(".application-workspace")?.querySelector("h1")
+  const workspace = Option.fromNullishOr(origin.closest(".application-workspace"));
+
+  const heading = Option.flatMap(workspace, (shown) =>
+    Arr.findFirst(Array.from(shown.querySelectorAll("h1")), isShown)
   );
 
   if (Option.isNone(heading)) return;

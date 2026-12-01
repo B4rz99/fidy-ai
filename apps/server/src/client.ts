@@ -203,6 +203,11 @@ export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
 
 export { connectCommand } from "~/shell/onboarding/contract";
 
+export type {
+  WhatsAppConnectionSetback,
+  WhatsAppConnectionStanding,
+} from "~/shell/onboarding/contract";
+
 export { BudgetMonth } from "~/core/budgets/contract";
 
 export { Currency, currencyMetadata } from "~/core/_shared/money";

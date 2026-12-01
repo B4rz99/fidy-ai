@@ -1,25 +1,28 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
 import { Effect, Option } from "effect";
-import type { Atom } from "effect/reactivity";
-import { type JSX, useState } from "react";
+import { Atom } from "effect/reactivity";
+import { type JSX, type ReactNode, useState } from "react";
 import type { WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import {
+  type Decision,
   type Issued,
   type Refusal,
   type Standing,
   decideConnection,
   startConnection,
 } from "./connection";
-import { whatsappStanding } from "./state";
+import { type WhatsAppStanding, whatsappStanding } from "./state";
 import { ConnectConfirmation, ConnectOffer, ConnectWaiting, Connected } from "./view";
+
+type Answer = Exclude<Decision, "withdraw">;
 
 type ConnectionView =
   | Readonly<{ step: "offer"; refusal: Option.Option<Refusal>; issuing: boolean }>
-  | Readonly<{ step: "waiting"; issued: Issued }>
-  | Readonly<{ step: "confirming"; phoneSuffix: Option.Option<string>; deciding: boolean }>
+  | Readonly<{ step: "waiting"; issued: Issued; withdrawing: boolean }>
+  | Readonly<{ step: "confirming"; phoneSuffix: string; deciding: Option.Option<Answer> }>
   | Readonly<{ step: "connected" }>;
 
 type StartCommand = Readonly<{
@@ -28,7 +31,7 @@ type StartCommand = Readonly<{
 }>;
 
 type DecideCommand = Readonly<{
-  decision: "confirm" | "reject";
+  decision: Decision;
   onSettled: (standing: Standing) => void;
 }>;
 
@@ -56,20 +59,23 @@ const offer = (refusal: Option.Option<Refusal>): ConnectionView => ({
   issuing: false,
 });
 
-const initialView = offer(Option.none());
+const restoredView = (standing: WhatsAppStanding): ConnectionView =>
+  standing.status === "confirming"
+    ? { step: "confirming", phoneSuffix: standing.phoneSuffix, deciding: Option.none() }
+    : offer(Option.none());
 
 const viewOf = (standing: Standing): ConnectionView => {
   if (standing.status === "connected") return { step: "connected" };
 
   if (standing.status === "confirming") {
-    return { step: "confirming", phoneSuffix: standing.phoneSuffix, deciding: false };
+    return { step: "confirming", phoneSuffix: standing.phoneSuffix, deciding: Option.none() };
   }
 
   return offer(Option.some(standing.refusal));
 };
 
 type Commands = Readonly<{
-  start: (input: StartCommand) => void;
+  start: (input: StartCommand | typeof Atom.Interrupt) => void;
   decide: (input: DecideCommand) => void;
 }>;
 
@@ -90,13 +96,27 @@ type StepProps = Readonly<{
 
 const PendingStep = ({ view, setView, settle, commands, onDismiss }: StepProps): JSX.Element => {
   if (view.step === "waiting") {
-    return <ConnectWaiting link={view.issued.link} message={view.issued.message} />;
+    const withdraw = (): void => {
+      if (view.withdrawing) return;
+      commands.start(Atom.Interrupt);
+      setView({ ...view, withdrawing: true });
+      commands.decide({ decision: "withdraw", onSettled: settle });
+    };
+
+    return (
+      <ConnectWaiting
+        link={view.issued.link}
+        message={view.issued.message}
+        withdrawing={view.withdrawing}
+        onWithdraw={withdraw}
+      />
+    );
   }
 
   if (view.step === "confirming") {
-    const choose = (decision: "confirm" | "reject"): void => {
-      if (view.deciding) return;
-      setView({ ...view, deciding: true });
+    const choose = (decision: Answer): void => {
+      if (Option.isSome(view.deciding)) return;
+      setView({ ...view, deciding: Option.some(decision) });
       commands.decide({ decision, onSettled: settle });
     };
 
@@ -113,7 +133,7 @@ const PendingStep = ({ view, setView, settle, commands, onDismiss }: StepProps):
     if (view.issuing) return;
     setView({ ...view, issuing: true });
     commands.start({
-      onIssued: (issued) => setView({ step: "waiting", issued }),
+      onIssued: (issued) => setView({ step: "waiting", issued, withdrawing: false }),
       onSettled: settle,
     });
   };
@@ -133,13 +153,14 @@ export const WhatsAppConnectionPrompt = (): JSX.Element => {
   const standing = useAtomValue(whatsappStanding);
   const setStanding = useAtomSet(whatsappStanding);
   const [dismissed, setDismissed] = useState(false);
-  const [view, setView] = useState<ConnectionView>(initialView);
+  const [view, setView] = useState<ConnectionView>(() => restoredView(standing));
   const commands = useCommands(router.options.context.webAuthClient);
 
   if (view.step === "connected") {
     const acknowledged = (origin: Element): void => {
       focusWorkspaceHeading(origin);
-      setView(initialView);
+      setStanding({ status: "connected" });
+      setView(offer(Option.none()));
     };
 
     return (
@@ -149,12 +170,11 @@ export const WhatsAppConnectionPrompt = (): JSX.Element => {
     );
   }
 
-  if (standing !== "missing" || dismissed) return <></>;
+  if (standing.status === "connected" || standing.status === "unobserved" || dismissed) {
+    return <></>;
+  }
 
-  const settle = (settled: Standing): void => {
-    if (settled.status === "connected") setStanding("connected");
-    setView(viewOf(settled));
-  };
+  const settle = (settled: Standing): void => setView(viewOf(settled));
 
   const dismiss = (origin: Element): void => {
     focusWorkspaceHeading(origin);
@@ -174,6 +194,13 @@ export const WhatsAppConnectionPrompt = (): JSX.Element => {
   );
 };
 
+export const WhatsAppFirstPrompt = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element =>
+  useAtomValue(whatsappStanding).status === "connected" ? (
+    <>{children}</>
+  ) : (
+    <WhatsAppConnectionPrompt />
+  );
+
 WhatsAppConnectionPrompt.initialValue = (
-  standing: "connected" | "missing"
+  standing: WhatsAppStanding
 ): readonly [Atom.Atom<unknown>, unknown] => [whatsappStanding, standing];

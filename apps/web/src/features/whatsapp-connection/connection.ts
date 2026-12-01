@@ -1,16 +1,32 @@
-import { Effect, type Option, Redacted, Schedule } from "effect";
-import { type WebAuthClient, connectCommand, fidyWhatsAppUrl } from "@/transport/client";
+import { Effect, Predicate, Redacted, Schedule } from "effect";
+import {
+  type WhatsAppConnectionStanding as ServerStanding,
+  type WebAuthClient,
+  type WhatsAppConnectionSetback,
+  connectCommand,
+  fidyWhatsAppUrl,
+} from "@/transport/client";
 
-export type Refusal = "expired" | "cancelled" | "stale" | "refused";
+type Client = Effect.Success<WebAuthClient>;
+
+export type Refusal =
+  | "expired"
+  | "cancelled"
+  | "withdrawn"
+  | "stale"
+  | "refused"
+  | WhatsAppConnectionSetback;
 
 export type Issued = Readonly<{ status: "issued"; link: string; message: string }>;
 
 export type Standing =
-  | Readonly<{ status: "confirming"; phoneSuffix: Option.Option<string> }>
+  | Readonly<{ status: "confirming"; phoneSuffix: string }>
   | Readonly<{ status: "connected" }>
   | Readonly<{ status: "refused"; refusal: Refusal }>;
 
 type Settled = Exclude<Standing, Readonly<{ status: "confirming" }>>;
+
+type Observed = Standing | Readonly<{ status: "waiting" }>;
 
 const pollInterval = "3 seconds";
 
@@ -25,20 +41,24 @@ const messageUrl = (message: string): string => {
   return destination.href;
 };
 
-const observeStanding = (
-  client: Effect.Success<WebAuthClient>
-): Effect.Effect<Standing | Readonly<{ status: "waiting" }>> =>
+const observedOf = (standing: ServerStanding): Observed => {
+  if (standing.status === "confirming") return standing;
+
+  if (standing.status === "waiting" || standing.status === "connected") {
+    return { status: standing.status };
+  }
+
+  return refused(standing.status);
+};
+
+const observeStanding = (client: Client): Effect.Effect<Observed> =>
   client.whatsappConnection.standing().pipe(
-    Effect.retry({ times: transportRetries, schedule: Schedule.spaced(pollInterval) }),
-    Effect.map((standing): Standing | Readonly<{ status: "waiting" }> => {
-      if (standing.status === "confirming") return standing;
-
-      if (standing.status === "waiting" || standing.status === "connected") {
-        return { status: standing.status };
-      }
-
-      return refused("expired");
+    Effect.retry({
+      times: transportRetries,
+      schedule: Schedule.spaced(pollInterval),
+      while: (error) => !Predicate.isTagged(error, "SchemaError"),
     }),
+    Effect.map(observedOf),
     Effect.tapError(Effect.logDebug),
     Effect.orElseSucceed(() => refused("refused"))
   );
@@ -89,14 +109,23 @@ export const startConnection = Effect.fn("startWhatsAppConnection")(
     )
 );
 
+export type Decision = "confirm" | "reject" | "withdraw";
+
+const decidedOf = (
+  decision: Decision,
+  status: "connected" | "cancelled" | "withdrawn"
+): Standing => {
+  if (status === "connected") return { status };
+
+  return refused(decision === "withdraw" ? "withdrawn" : "cancelled");
+};
+
 export const decideConnection = Effect.fn("decideWhatsAppConnection")(
-  function* (webAuthClient: WebAuthClient, decision: "confirm" | "reject") {
+  function* (webAuthClient: WebAuthClient, decision: Decision) {
     const client = yield* webAuthClient;
 
     return yield* client.whatsappConnection.decide({ payload: { decision } }).pipe(
-      Effect.map(({ status }): Standing =>
-        status === "connected" ? { status } : refused("cancelled")
-      ),
+      Effect.map(({ status }) => decidedOf(decision, status)),
       Effect.catchTags({
         HttpClientError: () => observeStanding(client),
         SchemaError: () => observeStanding(client),

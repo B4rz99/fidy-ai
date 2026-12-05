@@ -16,6 +16,7 @@
   },
   "overrides": {
     "@hono/node-server": "2.1.9",
+    "cross-spawn": "7.1.1",
     "hono": "4.13.19",
     "ws": "8.23.1"
   }

@@ -18,6 +18,8 @@ const webOrigin = "http://127.0.0.1:5173";
 
 const HTTP_OK = 200;
 
+const HTTP_SERVICE_UNAVAILABLE = 503;
+
 class UnexpectedHttpStatus extends Data.TaggedError("UnexpectedHttpStatus")<{
   readonly actual: number;
   readonly url: string;
@@ -77,9 +79,17 @@ layer(LocalEmulationServices, {
         status: "available",
       });
 
-      const categoriesResponse = yield* HttpClient.get(`${ingressOrigin}/categories`, {
+      const categoriesUrl = `${ingressOrigin}/categories`;
+
+      const categoriesResponse = yield* HttpClient.get(categoriesUrl, {
         headers: { authorization: `Bearer ${localCanonicalReadBearer}` },
-      });
+      }).pipe(
+        Effect.filterOrFail(
+          (response) => response.status !== HTTP_SERVICE_UNAVAILABLE,
+          (response) => new UnexpectedHttpStatus({ actual: response.status, url: categoriesUrl })
+        ),
+        Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 40 })
+      );
 
       expect(categoriesResponse.status).toBe(401);
       expect(yield* categoriesResponse.json).toEqual({

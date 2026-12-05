@@ -1,10 +1,27 @@
-import { Effect, Result } from "effect";
+import { Effect, Option, Redacted, Result } from "effect";
+import { HttpClient } from "effect/http";
+import { whatsAppDirectSender } from "../../src/shell/channels/whatsapp/runtime";
+import type {
+  WhatsAppAuthenticatedInbound,
+  WhatsAppIngressEnvironment,
+} from "../whatsapp/contract";
 import type { NativeReminderEnvironment } from "../insights/contract";
 import { offerLocalProactivity } from "../insights/runtime";
 import { admitWhatsAppCaller as admitCaller } from "./internal/caller-ingress";
 import { advanceNextDayOffer } from "./internal/next-day";
 
-export const admitWhatsAppCaller: typeof admitCaller = (...args) => admitCaller(...args);
+export const admitWhatsAppCaller = Effect.fn(function* (
+  environment: WhatsAppIngressEnvironment,
+  inbound: WhatsAppAuthenticatedInbound
+) {
+  const send = whatsAppDirectSender({
+    apiKey: Redacted.make(environment.KAPSO_API_KEY),
+    httpClient: yield* HttpClient.HttpClient,
+    sandboxPhoneNumberId: Option.fromNullishOr(environment.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
+  });
+
+  return yield* admitCaller(environment, inbound, send);
+});
 
 export const advanceOnboarding = Effect.fn(function* (
   environment: NativeReminderEnvironment,

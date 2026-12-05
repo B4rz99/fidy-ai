@@ -28,9 +28,9 @@ import {
   type NoticeTemplateSender,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
-  type WhatsAppConsentAcceptance,
   type WhatsAppDelivery,
   type WhatsAppDeliveryLookup,
+  type WhatsAppDirectSender,
   type WhatsAppDisclosureLifecycleEvidence,
   type WhatsAppHostedLifecycleEvidence,
   type WhatsAppInboundEvent,
@@ -147,25 +147,13 @@ export const makeWhatsAppDelivery: (
   input: Parameters<typeof buildDelivery>[0]
 ) => WhatsAppDelivery = (input) => buildDelivery(input);
 
-export type WhatsAppDirectContact = Readonly<{
-  recipient: WhatsAppBusinessScopedUserId;
-  sandboxPhone: Option.Option<E164PhoneNumber>;
-  businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
-}>;
-
-export type WhatsAppDirectMessage = Readonly<{
-  contact: WhatsAppDirectContact;
-  text: TranscriptText;
-  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
-}>;
-
 export const whatsAppDirectSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;
     httpClient: HttpClient.HttpClient;
     sandboxPhoneNumberId: Option.Option<string>;
   }>
-): ((message: WhatsAppDirectMessage) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+): WhatsAppDirectSender => {
   const client = buildDelivery({
     deliveryMode: "bsuid",
     sandboxPhoneNumberId: Option.filter(input.sandboxPhoneNumberId, (id) => id.length > 0),

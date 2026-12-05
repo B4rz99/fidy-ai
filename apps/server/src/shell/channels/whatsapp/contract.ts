@@ -343,6 +343,22 @@ export type WhatsAppDestination = Readonly<{
   readonly sandboxPhone: Option.Option<E164PhoneNumber>;
 }>;
 
+export type WhatsAppDirectContact = Readonly<{
+  recipient: WhatsAppBusinessScopedUserId;
+  sandboxPhone: Option.Option<E164PhoneNumber>;
+  businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+}>;
+
+export type WhatsAppDirectMessage = Readonly<{
+  contact: WhatsAppDirectContact;
+  text: TranscriptText;
+  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
+}>;
+
+export type WhatsAppDirectSender = (
+  message: WhatsAppDirectMessage
+) => ReturnType<WhatsAppDelivery["sendText"]>;
+
 export type WhatsAppDelivery = {
   readonly sendText: (input: {
     readonly businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;

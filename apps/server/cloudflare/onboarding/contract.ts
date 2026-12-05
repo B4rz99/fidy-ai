@@ -1,11 +1,22 @@
 import { Data, Schema, type Types } from "effect";
+import type { SqlClient } from "effect/sql";
+import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
+import type { StoreCapacity } from "../runtime/sqlite/contract";
 import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboarding/contract";
 import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
 import { UserId, WhatsAppAddress } from "../../src/core/identity/contract";
 import { CallerRefusal } from "../../src/core/onboarding/contract";
 import { WhatsAppProviderMessageId } from "../../src/core/provider-evidence/contract";
 import { reservedAttempt } from "../directory/contract";
+
+export class CallerUnavailable extends Data.TaggedError("CallerUnavailable")<{
+  readonly cause: unknown;
+}> {}
+
+export class RegistrationRefused extends Data.TaggedError("RegistrationRefused") {}
+
+export type CallerAdmissionServices = SqliteClient | SqlClient.SqlClient | StoreCapacity;
 
 export const onboardingSchema = (): ReadonlyArray<string> => [
   "CREATE TABLE onboarding_progress(user_id TEXT PRIMARY KEY REFERENCES users(id),activated_ms INTEGER NOT NULL,email_offer_turn TEXT,next_offer_ms INTEGER NOT NULL,next_offer TEXT CHECK(next_offer IN('weekly-summary','manual-entry-reminder','none'))) STRICT",

@@ -584,9 +584,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       {
         type: "image",
         image: { id: "media.photo", caption: "almuerzo 25 mil" },
-      } satisfies InboundContent,
+      },
     ],
-  ])(
+  ] satisfies ReadonlyArray<readonly [string, InboundContent]>)(
     "answers %s after an expired connection attempt with the expiry reply and creates no second User",
     ([, content]) =>
       Effect.gen(function* () {

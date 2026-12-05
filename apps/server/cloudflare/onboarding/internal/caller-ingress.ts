@@ -1,12 +1,11 @@
-import { DateTime, Effect, Match, Option, Redacted, Result, Schema } from "effect";
-import { HttpClient } from "effect/http";
+import { DateTime, Effect, Match, Option, Result, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import {
   WhatsAppConsentAcceptance,
+  type WhatsAppDirectSender,
   type WhatsAppInboundContent,
 } from "../../../src/shell/channels/whatsapp/contract";
-import { whatsAppDirectSender } from "../../../src/shell/channels/whatsapp/runtime";
 import { PhoneSuffix } from "../../../src/shell/onboarding/contract";
 import { directoryName } from "../../directory/contract";
 import type {
@@ -105,15 +104,18 @@ const recordReply = Effect.fn(function* (directory: Directory, sent: typeof Call
 
 const sendReply = Effect.fn(function* (
   environment: WhatsAppIngressEnvironment,
-  { inbound, directory }: Readonly<{ inbound: WhatsAppAuthenticatedInbound; directory: Directory }>,
-  kind: CallerReplyKind
+  {
+    inbound,
+    directory,
+    kind,
+    send,
+  }: Readonly<{
+    inbound: WhatsAppAuthenticatedInbound;
+    directory: Directory;
+    kind: CallerReplyKind;
+    send: WhatsAppDirectSender;
+  }>
 ) {
-  const send = whatsAppDirectSender({
-    apiKey: Redacted.make(environment.KAPSO_API_KEY),
-    httpClient: yield* HttpClient.HttpClient,
-    sandboxPhoneNumberId: Option.fromNullishOr(environment.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
-  });
-
   const reply =
     kind === "invitation" || kind === "connection_invitation"
       ? {
@@ -163,7 +165,11 @@ const memberAdmission = (inbound: WhatsAppAuthenticatedInbound, user: UserId): C
   );
 
 export const admitWhatsAppCaller = Effect.fn(
-  function* (environment: WhatsAppIngressEnvironment, inbound: WhatsAppAuthenticatedInbound) {
+  function* (
+    environment: WhatsAppIngressEnvironment,
+    inbound: WhatsAppAuthenticatedInbound,
+    send: WhatsAppDirectSender
+  ) {
     if (environment.DIRECTORY === undefined) return retry;
     const { event } = inbound;
 
@@ -197,7 +203,7 @@ export const admitWhatsAppCaller = Effect.fn(
     return yield* CallerAnswer.match(answer, {
       Routed: ({ user }) => Effect.succeed(memberAdmission(inbound, user)),
       Answered: ({ outcome }) => Effect.succeed(CallerAdmission.Answered({ outcome })),
-      Reply: ({ kind }) => sendReply(environment, { inbound, directory }, kind),
+      Reply: ({ kind }) => sendReply(environment, { inbound, directory, kind, send }),
     });
   },
   Effect.tapCause(Effect.logDebug),

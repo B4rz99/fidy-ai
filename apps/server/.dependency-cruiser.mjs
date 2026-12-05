@@ -129,7 +129,7 @@ export default {
         pathNot: "^cloudflare/onboarding/runtime\\.ts$|\\.test\\.ts$",
       },
       to: {
-        path: "^cloudflare/(?!onboarding/)[^/]+/runtime\\.ts$",
+        path: "^(cloudflare/(?!onboarding/)[^/]+/runtime\\.ts|src/shell/.*/runtime\\.ts)$",
       },
     },
     {

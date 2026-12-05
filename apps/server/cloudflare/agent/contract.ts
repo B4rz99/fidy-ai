@@ -1,7 +1,11 @@
-import { Data } from "effect";
+import { Data, Schema } from "effect";
 import { HostedTurnRequest } from "../../src/shell/agent/contract";
 import { type ProactiveTranscriptEntry } from "../../src/core/agent/contract";
-import { type UserId } from "../../src/core/identity/contract";
+import { type UserId, WhatsAppAddress } from "../../src/core/identity/contract";
+
+export const WhatsAppContact = Schema.Struct({ ...WhatsAppAddress.fields });
+
+export type WhatsAppContact = typeof WhatsAppContact.Type;
 
 export type ProactiveReplyContext = Readonly<{ userId: UserId; entry: ProactiveTranscriptEntry }>;
 

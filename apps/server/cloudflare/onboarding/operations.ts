@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import type { CallerInbound } from "./contract";
 import {
   admitDirectoryCaller as admitCaller,
   recordCallerReply as recordReply,
@@ -45,7 +47,12 @@ export const registerWhatsAppUser: typeof registerWhatsApp = (...args) => regist
 
 export const isCurrentSignup: typeof currentSignup = (reservation) => currentSignup(reservation);
 
-export const admitDirectoryCaller: typeof admitCaller = (...args) => admitCaller(...args);
+export const admitDirectoryCaller = Effect.fn("admitDirectoryCaller")(function* (
+  inbound: CallerInbound,
+  users: Pick<DurableObjectNamespace, "getByName">
+) {
+  return yield* admitCaller(inbound, users);
+});
 
 export const recordCallerReply: typeof recordReply = (request) => recordReply(request);
 

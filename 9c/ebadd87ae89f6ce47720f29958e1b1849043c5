@@ -1,0 +1,29 @@
+bun.lock
+  s_0a1387c8ccf49e::t_41711c1b725e15 209,1280
+package.json
+  s_0a1387c8ccf49e::t_b52acc410904a0 116
+tools/mcp-inspector/bun.lock
+  s_0a1387c8ccf49e::t_1aa1706aded7a5 16,135
+tools/mcp-inspector/package.json
+  s_0a1387c8ccf49e::t_29ce21346c52cb 19
+tools/mutation/bun.lock
+  s_0a1387c8ccf49e::t_e274a37dcc55de 30,249
+tools/mutation/package.json
+  s_0a1387c8ccf49e::t_d47f84ee48de1a 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9cebadd87ae89f6ce47720f29958e1b1849043c5",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

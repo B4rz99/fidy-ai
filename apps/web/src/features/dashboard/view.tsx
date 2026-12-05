@@ -1042,9 +1042,12 @@ const DashboardEditingActions = ({
   };
 
   const save = (): void => {
-    editor.save().then((applied) => {
-      if (applied) onEditingChange(false);
-    });
+    editor
+      .save()
+      .then((applied) => {
+        if (applied) onEditingChange(false);
+      })
+      .catch(() => undefined);
   };
 
   return (

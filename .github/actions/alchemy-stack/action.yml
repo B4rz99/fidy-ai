@@ -62,15 +62,21 @@ runs:
         STACK: ${{ inputs.stack }}
         OPERATION: ${{ inputs.operation }}
       run: |
-        revision() {
-          curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --retry-delay 10 "$1" | jq -er "$2"
+        served() {
+          for _ in $(seq 30); do
+            actual=$(curl --silent --max-time 30 --header 'cache-control: no-cache' "$1?revision=$RELEASE_GIT_SHA" | jq -r "$2" 2>/dev/null || true)
+            [[ "$actual" == "$RELEASE_GIT_SHA" ]] && return 0
+            sleep 10
+          done
+          echo "$1 still reports ${actual:-nothing} instead of $RELEASE_GIT_SHA" >&2
+          return 1
         }
         case "$STACK" in
           app)
-            test "$(revision https://api.fidyapp.com/health .gitRevision)" = "$RELEASE_GIT_SHA"
-            test "$(revision https://app.fidyapp.com/deployment-metadata.json .gitRevision)" = "$RELEASE_GIT_SHA"
+            served https://api.fidyapp.com/health .gitRevision
+            served https://app.fidyapp.com/deployment-metadata.json .gitRevision
             ;;
           site)
-            test "$(revision https://fidyapp.com/deployment-metadata.json .gitRevision)" = "$RELEASE_GIT_SHA"
+            served https://fidyapp.com/deployment-metadata.json .gitRevision
             ;;
         esac

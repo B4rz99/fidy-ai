@@ -1,0 +1,60 @@
+apps/web/src/features/dashboard/placement-preview.ts
+  s_1e2b4744deafe9::t_5337ac0d576519 296-301,303,306,329-332,334-335,338-341
+  s_1e2b4744deafe9::t_3e4980e40cd019 9,252-254,336,342
+  s_1e2b4744deafe9::t_af65c8bda50592 5,201
+  s_1e2b4744deafe9::t_4fbe514eecd5d6 234
+  s_1e2b4744deafe9::t_bf26b7ee36e2b9 173-179,187,193,195,197-198,200,202-203,205-226,228-230,232-233,235,237-239,241-246,251,255-265,284-289,328
+  s_1e2b4744deafe9::t_a8f9740bbf1707 2-4,6-8,146,162,180-186,188-192,194,196,199,204,227,231,236,240,247-250,267-283,290-295,302,319,321,323-324,337
+  s_1e2b4744deafe9::t_23dcf48bb4fc3b 11
+  s_1e2b4744deafe9::t_2e76de34acf6ba 333
+  s_1e2b4744deafe9::t_5cb36b8072d23f 266
+apps/web/src/features/dashboard/editing.ts
+  s_1e2b4744deafe9::t_c7f5676efd09f9 200-203,205,332-333,338,358,360-361,363-364,367,372-376
+  s_1e2b4744deafe9::t_d6ef7e7a13c0d8 3
+  s_1e2b4744deafe9::t_3e4980e40cd019 128,268-273
+  s_1e2b4744deafe9::t_9bf34f25ad95d7 116-118,120-125,129-130,143-144,146,148,150,152-159,162-166,170-171,180,182-185,187-190,192
+  s_1e2b4744deafe9::t_453ff77b5b4dfe 213-267,274-314,345-348,350-352,354-357,369-371
+  s_1e2b4744deafe9::t_cba6507ae995ad 132-142,172-179
+apps/web/test/features/dashboard/draft-editing.test.ts
+  s_1e2b4744deafe9::t_445818fe1d163f 1-125,129-141,143-144,146-168,170-177,181-212
+  s_1e2b4744deafe9::t_9b27b047127d70 169
+  s_1e2b4744deafe9::t_3e4980e40cd019 126-128,142,145,178-180
+apps/web/src/features/dashboard/FEATURE.md
+  s_1e2b4744deafe9::t_494eb1e630cf1d 70,81
+  s_1e2b4744deafe9::t_f9c96c5b397f84 56-65
+apps/web/src/features/dashboard/view.tsx
+  s_1e2b4744deafe9::t_148ff5b1187dd6 486-492,499-527,538-545,572,574,822
+  s_1e2b4744deafe9::t_994f9354bac0c9 1017-1061,1096-1105
+  s_1e2b4744deafe9::t_0f18fe44ce2bbd 915-934,936-946,1063-1064
+  s_1e2b4744deafe9::t_02b8ddff86c904 571,573,575,817-821,823
+  s_1e2b4744deafe9::t_3e4980e40cd019 53,493-498
+  s_1e2b4744deafe9::t_43043f63d12dd7 1079-1082,1088,1091,1109-1110,1112
+  s_1e2b4744deafe9::t_833144f2a60c93 42,867-870,872
+  s_1e2b4744deafe9::t_e3dafd7d59c90c 314,317,319-320,323,325,333-334,338,483,587,592,768,814
+  s_1e2b4744deafe9::t_efe4332f2c1fec 1062,1065
+apps/web/test/features/dashboard/draft-application.node.test.ts
+  s_1e2b4744deafe9::t_3e4980e40cd019 22-23,26,39-42,52-60,63-73,82,99-100,179-184
+  s_1e2b4744deafe9::t_7034a600e04909 33-34
+  s_1e2b4744deafe9::t_bb7d626bfe42ca 1-16,18,20-21,38,43,45-48,50-51,61-62,74-81,83-98,101-174,176-178,185-193,195-200,215-218,220-311
+  s_1e2b4744deafe9::t_769dd701dba5e9 175,194,201-214,219
+  s_1e2b4744deafe9::t_decda2419c2722 44,49
+  s_1e2b4744deafe9::t_9b27b047127d70 17,19
+  s_1e2b4744deafe9::t_19a062c839f876 24-25,27-30,32
+  s_1e2b4744deafe9::t_2e76de34acf6ba 31,35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "375f08506a1c2abf6208f92315026a3c64bfd1f2",
+  "prompts": {},
+  "sessions": {
+    "s_1e2b4744deafe9": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "flaxen-cheese",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

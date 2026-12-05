@@ -4,7 +4,7 @@ import type { LocalMutationPlan, LocalMutationResult } from "../canonical-admiss
 import { prepareLocalWrite } from "../canonical-admission/operations";
 import { prepareCurrentUser } from "../../src/shell/identity/operations";
 import { IdentityUnavailable } from "./contract";
-import { Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import {
   User,
   type UserId,
@@ -13,7 +13,7 @@ import {
   type WhatsAppBusinessPortfolioId,
   type WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
-import type { TrialPeriodWindow } from "../../src/core/onboarding/contract";
+import { trialPeriodStartingAt } from "../../src/core/identity/operations";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
@@ -65,12 +65,12 @@ export const registerUser = Effect.fn(function* (
   registration: Readonly<{
     user: UserId;
     now: number;
-    trial: TrialPeriodWindow;
     whatsapp: Option.Option<WhatsAppIdentity>;
   }>
 ) {
   const sql = yield* SqliteClient;
-  const { user, now, trial } = registration;
+  const { user, now } = registration;
+  const trial = trialPeriodStartingAt(DateTime.makeUnsafe(now));
 
   const [portfolio, bsuid, endpoint, verifiedAt] = Option.match(registration.whatsapp, {
     onNone: () => [null, null, null, null] as const,
@@ -79,9 +79,9 @@ export const registerUser = Effect.fn(function* (
   });
 
   const created =
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${trial.startsAt},${trial.endsAt},${portfolio},${bsuid},${endpoint},${verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
+    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${DateTime.toEpochMillis(trial.startedAt)},${DateTime.toEpochMillis(trial.endsAt)},${portfolio},${bsuid},${endpoint},${verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
 
-  return created.length === 1;
+  return created.length === 1 ? Option.some(trial) : Option.none();
 });
 
 export const attachWhatsAppIdentity = Effect.fn(function* (

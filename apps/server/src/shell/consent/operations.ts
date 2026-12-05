@@ -9,6 +9,7 @@ import { PATScopes } from "~/core/tokens/contract";
 import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
 import { proactivityDisclosure } from "~/shell/consent/internal/proactivity-disclosure";
 import { DisclosureSnapshot } from "~/core/consent/contract";
+import type { UserId } from "~/core/identity/contract";
 import { decidePATRevocation } from "~/core/consent/operations";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 import {
@@ -227,3 +228,10 @@ export const whatsappConnectDisclosure = (): DisclosureSnapshot =>
 
 export const recordWhatsAppGrant = (grant: WhatsAppGrant): OwnedStatement =>
   whatsappGrantStatement(grant);
+
+export const recordedWhatsAppGrantQuery = (
+  grant: Readonly<{ exchange: string; user: UserId }>
+): OwnedStatement => ({
+  sql: "SELECT 1 FROM consent_history WHERE id=? AND user_id=? AND record_type='processing_grant'",
+  params: [grant.exchange, grant.user],
+});

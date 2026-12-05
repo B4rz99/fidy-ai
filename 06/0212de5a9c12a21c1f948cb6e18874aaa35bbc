@@ -1,0 +1,27 @@
+.patterns/INDEX.md
+  s_0a1387c8ccf49e::t_2e11a12c26431f 6,9
+.patterns/effect-4-stable.md
+  s_0a1387c8ccf49e::t_4ff9e397fb0e54 3-4,23
+.patterns/react.md
+  s_0a1387c8ccf49e::t_ff2ca82ebb8528 4
+.patterns/sources.json
+  s_0a1387c8ccf49e::t_28aa1eb26824c3 17,22,92
+infra/cloudflare/local-emulation.test.ts
+  s_0a1387c8ccf49e::t_9a36c09c98dd31 21-22,82-84,86-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "060212de5a9c12a21c1f948cb6e18874aaa35bbc",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

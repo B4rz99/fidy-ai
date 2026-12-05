@@ -1,0 +1,21 @@
+.github/actions/alchemy-stack/action.yml
+  s_0a1387c8ccf49e::t_80cafc1c71d654 65-72,76-77,80
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_0a1387c8ccf49e::t_2e71be7b90607f 1-10,14-20,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b111ae1ec6d3be9e7e6a511e48785bb70f4c7fc2",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

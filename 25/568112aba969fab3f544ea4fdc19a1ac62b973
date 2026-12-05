@@ -1,0 +1,19 @@
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_0a1387c8ccf49e::t_dc70448d96df47 15-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "25568112aba969fab3f544ea4fdc19a1ac62b973",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

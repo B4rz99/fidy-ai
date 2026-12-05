@@ -1,9 +1,23 @@
-import { Clock, DateTime, Effect, FileSystem, Schema, type Scope } from "effect";
+import {
+  type Cause,
+  Clock,
+  DateTime,
+  Effect,
+  FileSystem,
+  Predicate,
+  Schema,
+  type Scope,
+} from "effect";
 import { Miniflare, type MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "./runtime/contract";
 
+const resetLocalProxy = (error: Cause.UnknownError): boolean =>
+  Predicate.isError(error.cause) &&
+  ((Predicate.hasProperty(error.cause, "code") && error.cause.code === "ECONNRESET") ||
+    error.cause.message.startsWith("ECONNRESET"));
+
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
-  Effect.tryPromise(run).pipe(Effect.orDie);
+  Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const result = yield* native(() =>

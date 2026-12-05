@@ -376,7 +376,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const subject = yield* setup;
-        const { send, outbound } = subject;
+        const { send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(text("Hola"))).toBe(200);
@@ -390,10 +390,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(acepto, { ...accepted, message: "wamid.again" })).toBe(200);
         expect(yield* send(text("almuerzo 25 mil"), { occurredMs: now + 3000 })).toBe(202);
 
-        expect((yield* outbound(caller)).map(invitationOf).map(({ buttons }) => buttons)).toEqual([
-          ["Acepto"],
-          [],
-        ]);
+        expect(
+          (yield* outboundAfter(caller, 2)).map(invitationOf).map(({ buttons }) => buttons)
+        ).toEqual([["Acepto"], []]);
         const { store } = yield* registered(subject);
         expect(
           yield* native(() =>

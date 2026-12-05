@@ -3,6 +3,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
 } from "@tanstack/react-router";
 import { act, createElement } from "react";
@@ -95,24 +96,25 @@ const render = (
     document.body.append(container);
     const root = createRoot(container);
 
+    const rootRoute = createRootRoute();
+
+    const indexRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/",
+      component: () =>
+        createElement(DashboardViewComponent, {
+          editor: Option.some(harness.editor),
+          view,
+          initialEditing,
+        }),
+    });
+
     const router = createRouter({
-      routeTree: createRootRoute(),
+      routeTree: rootRoute.addChildren([indexRoute]),
       history: createMemoryHistory({ initialEntries: ["/"] }),
     });
 
-    yield* flushReact(() =>
-      root.render(
-        createElement(
-          RouterProvider,
-          { router },
-          createElement(DashboardViewComponent, {
-            editor: Option.some(harness.editor),
-            view,
-            initialEditing,
-          })
-        )
-      )
-    );
+    yield* flushReact(() => root.render(createElement(RouterProvider, { router })));
 
     return container;
   });
@@ -120,15 +122,29 @@ const render = (
 const click = (element: Element): Effect.Effect<void, Cause.UnknownError> =>
   flushReact(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
-const button = (container: HTMLElement, label: string): HTMLElement => {
-  const found = [...container.querySelectorAll("button")].find(
-    (candidate) => candidate.textContent.trim() === label
+const findButton = (container: HTMLElement, label: string): Option.Option<HTMLElement> =>
+  Option.fromUndefinedOr(
+    [...container.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent.trim() === label
+    )
   );
 
-  if (found === undefined) throw new Error(`missing button: ${label}`);
+const button = (
+  container: HTMLElement,
+  label: string
+): Effect.Effect<HTMLElement, Cause.UnknownError> =>
+  Effect.tryPromise(() =>
+    vi.waitFor(() => {
+      const found = findButton(container, label);
 
-  return found;
-};
+      if (Option.isNone(found)) throw new Error(`missing button: ${label}`);
+
+      return found.value;
+    })
+  );
+
+const absent = (container: HTMLElement, label: string): boolean =>
+  Option.isNone(findButton(container, label));
 
 it("shows Personalizar outside editing and Guardar/Cancelar inside it", () =>
   Effect.runPromise(
@@ -154,10 +170,12 @@ it("keeps Guardar disabled without draft edits and enables it with a draft", () 
   Effect.runPromise(
     Effect.gen(function* () {
       const clean = yield* render(makeEditor({ dirty: false, draftEdits: [] }), true);
-      expect(button(clean, "Guardar").hasAttribute("disabled")).toBe(true);
+      const cleanSave = yield* button(clean, "Guardar");
+      expect(cleanSave.hasAttribute("disabled")).toBe(true);
 
       const dirty = yield* render(makeEditor({ draftEdits: [addWidgetEdit] }), true);
-      expect(button(dirty, "Guardar").hasAttribute("disabled")).toBe(false);
+      const dirtySave = yield* button(dirty, "Guardar");
+      expect(dirtySave.hasAttribute("disabled")).toBe(false);
     })
   ));
 
@@ -167,10 +185,11 @@ it("commits the draft through save and exits editing when the batch applies", ()
       const harness = makeEditor({ draftEdits: [addWidgetEdit] });
       const container = yield* render(harness, true);
 
-      yield* click(button(container, "Guardar"));
+      const control = yield* button(container, "Guardar");
+      yield* click(control);
       yield* Effect.tryPromise(() => vi.waitFor(() => expect(harness.saved.count).toBe(1)));
 
-      expect(button(container, "Personalizar")).toBeDefined();
+      yield* button(container, "Personalizar");
     })
   ));
 
@@ -184,16 +203,17 @@ it("stays in editing when the batch is rejected", () =>
 
       const container = yield* render(harness, true);
 
-      yield* click(button(container, "Guardar"));
+      const control = yield* button(container, "Guardar");
+      yield* click(control);
       yield* Effect.tryPromise(() =>
-        vi.waitFor(() => expect(button(container, "Guardar")).toBeDefined())
+        vi.waitFor(() => {
+          if (Option.isNone(findButton(container, "Guardar"))) {
+            throw new Error("Guardar disappeared");
+          }
+        })
       );
 
-      expect(
-        [...container.querySelectorAll("button")].some(
-          (control) => control.textContent === "Personalizar"
-        )
-      ).toBe(false);
+      expect(absent(container, "Personalizar")).toBe(true);
     })
   ));
 
@@ -203,10 +223,11 @@ it("discards the draft and exits editing through Cancelar", () =>
       const harness = makeEditor({ draftEdits: [addWidgetEdit] });
       const container = yield* render(harness, true);
 
-      yield* click(button(container, "Cancelar"));
+      const control = yield* button(container, "Cancelar");
+      yield* click(control);
 
       expect(harness.discarded.count).toBe(1);
-      expect(button(container, "Personalizar")).toBeDefined();
+      yield* button(container, "Personalizar");
     })
   ));
 

@@ -39,18 +39,18 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
 import { Input } from "@/ui/components/input";
 import { presentCanonicalQuery } from "@/transport/canonical-query";
 import { maximumSplitWeight, minimumSplitWeight } from "@/transport/dashboard-contract";
+import type { DashboardEdit } from "@/transport/client";
 import { CanonicalQueryRetry } from "@/ui/canonical-query-feedback";
 import { formatMoney, moneyProgressGeometry, moneyUtilizationLabel } from "./money-presentation";
 import { type DashboardCatalogEntry, type DashboardGesture } from "./editor-model";
 import {
-  type DashboardLayout,
   type DashboardView,
   type DashboardWidget,
   type DashboardWidgetView,
   responsiveSplitClass,
   weightedChildStyle,
 } from "./presentation";
-import { type PlacementLayout } from "./placement-preview";
+import { type PlacementLayout, applyDraftToLayout, applyDraftToTitle } from "./placement-preview";
 
 import { periodLabel } from "./period-presentation";
 
@@ -311,18 +311,18 @@ const RenderWidget = ({
   );
 };
 
-const layoutKey = (layout: DashboardLayout): string =>
+const layoutKey = (layout: PlacementLayout): string =>
   layout.kind === "leaf" ? layout.widget.widget.id : layoutKey(layout.children[0].node);
 
-const collectWidgetViews = (layout: DashboardLayout): ReadonlyArray<DashboardWidgetView> =>
+const collectWidgetConfigs = (layout: PlacementLayout): ReadonlyArray<DashboardWidget> =>
   layout.kind === "leaf"
-    ? [layout.widget]
-    : layout.children.flatMap(({ node }) => collectWidgetViews(node));
+    ? [layout.widget.widget]
+    : layout.children.flatMap(({ node }) => collectWidgetConfigs(node));
 
 const regionWidgetIds = (
-  layout: DashboardLayout
+  layout: PlacementLayout
 ): Extract<DashboardGesture, { readonly kind: "resize-region" }>["widgetIds"] => {
-  const ids = collectWidgetViews(layout).map(({ widget }) => widget.id);
+  const ids = collectWidgetConfigs(layout).map((widget) => widget.id);
   const first = ids[0];
 
   if (first === undefined) throw new Error("A Dashboard region must contain a Widget");
@@ -330,12 +330,12 @@ const regionWidgetIds = (
   return [first, ...ids.slice(1)];
 };
 
-const regionLabel = (layout: DashboardLayout): string => {
-  const first = collectWidgetViews(layout)[0];
+const regionLabel = (layout: PlacementLayout): string => {
+  const first = collectWidgetConfigs(layout)[0];
 
   if (first === undefined) throw new Error("A Dashboard region must contain a Widget");
 
-  return titleFor(first.widget);
+  return titleFor(first);
 };
 
 const WidgetActions = ({
@@ -480,8 +480,50 @@ type EditableLeafProps = Readonly<{
   context: DashboardView["context"];
   depth: number;
   editor: DashboardEditor;
-  layout: Extract<DashboardLayout, { readonly kind: "leaf" }>;
+  layout: Extract<PlacementLayout, { readonly kind: "leaf" }>;
 }>;
+
+type PendingLeaf = Readonly<{ widget: DashboardWidget }>;
+
+const pendingWidgetFrame = (
+  editing: boolean,
+  leaf: PendingLeaf,
+  titleEditor: Option.Option<JSX.Element>
+): JSX.Element => (
+  <WidgetFrame
+    editing={editing}
+    kind={leaf.widget.type}
+    title={titleFor(leaf.widget)}
+    titleEditor={titleEditor}
+  >
+    <p className="text-muted-foreground">Los datos se calculan al guardar.</p>
+  </WidgetFrame>
+);
+
+const widgetTitleEditor = ({
+  disabled,
+  label,
+  renaming,
+  onCancel,
+  onSave,
+}: Readonly<{
+  disabled: boolean;
+  label: string;
+  renaming: boolean;
+  onCancel: () => void;
+  onSave: (title: string) => void;
+}>): Option.Option<JSX.Element> =>
+  renaming
+    ? Option.some(
+        <TitleEditor
+          disabled={disabled}
+          initialTitle={label}
+          target="Widget"
+          onCancel={onCancel}
+          onSave={onSave}
+        />
+      )
+    : Option.none();
 
 const EditableLeaf = ({ context, depth, editor, layout }: EditableLeafProps): JSX.Element => {
   const { widget } = layout.widget;
@@ -492,6 +534,14 @@ const EditableLeaf = ({ context, depth, editor, layout }: EditableLeafProps): JS
     editor.onGesture({ kind: "retitle-widget", title, widget });
     setRenaming(false);
   };
+
+  const titleEditor = widgetTitleEditor({
+    disabled: editor.disabled,
+    label,
+    renaming,
+    onCancel: () => setRenaming(false),
+    onSave: saveTitle,
+  });
 
   return (
     <div
@@ -518,24 +568,11 @@ const EditableLeaf = ({ context, depth, editor, layout }: EditableLeafProps): JS
           label={label}
           widgetId={widget.id}
         />
-        <RenderWidget
-          editing
-          view={layout.widget}
-          context={context}
-          titleEditor={
-            renaming
-              ? Option.some(
-                  <TitleEditor
-                    disabled={editor.disabled}
-                    initialTitle={label}
-                    target="Widget"
-                    onCancel={() => setRenaming(false)}
-                    onSave={saveTitle}
-                  />
-                )
-              : Option.none()
-          }
-        />
+        {"kind" in layout.widget ? (
+          pendingWidgetFrame(true, layout.widget, titleEditor)
+        ) : (
+          <RenderWidget editing view={layout.widget} context={context} titleEditor={titleEditor} />
+        )}
       </div>
     </div>
   );
@@ -547,12 +584,12 @@ type ResizeBoundaryProps = Readonly<{
   disabled: boolean;
   label: string;
   onResize: (weight: number) => void;
-  siblings: Extract<DashboardLayout, { readonly kind: "split" }>["children"];
+  siblings: Extract<PlacementLayout, { readonly kind: "split" }>["children"];
   current: ResizeSibling;
   following: ResizeSibling;
 }>;
 
-type ResizeSibling = Extract<DashboardLayout, { readonly kind: "split" }>["children"][number];
+type ResizeSibling = Extract<PlacementLayout, { readonly kind: "split" }>["children"][number];
 
 type ResizeBoundaryEvent = PointerEvent<HTMLHRElement>;
 
@@ -728,7 +765,7 @@ const DashboardResizeBoundary = (props: ResizeBoundaryProps): JSX.Element => {
   );
 };
 
-type SplitLayout = Extract<DashboardLayout, { readonly kind: "split" }>;
+type SplitLayout = Extract<PlacementLayout, { readonly kind: "split" }>;
 
 const SplitResizeBoundary = ({
   childIndex,
@@ -774,18 +811,22 @@ const ResponsiveLayout = ({
   context: DashboardView["context"];
   depth: number;
   editor: Option.Option<DashboardEditor>;
-  layout: DashboardLayout;
+  layout: PlacementLayout;
 }>): JSX.Element => {
   if (layout.kind === "leaf") {
-    return Option.isNone(editor) ? (
+    if (Option.isSome(editor)) {
+      return <EditableLeaf context={context} depth={depth} editor={editor.value} layout={layout} />;
+    }
+
+    return "kind" in layout.widget ? (
+      pendingWidgetFrame(false, layout.widget, Option.none())
+    ) : (
       <RenderWidget
         editing={false}
         view={layout.widget}
         context={context}
         titleEditor={Option.none()}
       />
-    ) : (
-      <EditableLeaf context={context} depth={depth} editor={editor.value} layout={layout} />
     );
   }
 
@@ -823,9 +864,12 @@ export type DashboardEditor = Readonly<{
   catalog: ReadonlyArray<DashboardCatalogEntry>;
   error: Option.Option<DashboardEditorError>;
   onGesture: (gesture: DashboardGesture) => void;
-  submitting: boolean;
+  save: () => Promise<boolean>;
+  discard: () => void;
+  saving: boolean;
+  dirty: boolean;
   disabled: boolean;
-  pendingPlacement: Option.Option<PlacementLayout>;
+  draftEdits: ReadonlyArray<DashboardEdit>;
 }>;
 
 const CatalogDragSources = ({
@@ -862,89 +906,44 @@ const DashboardCatalogTray = ({ editor }: Readonly<{ editor: DashboardEditor }>)
   </section>
 );
 
-const PlacementPreview = ({
-  layout,
-  context,
-}: Readonly<{ layout: PlacementLayout; context: DashboardView["context"] }>): JSX.Element => {
-  if (layout.kind === "leaf") {
-    return "kind" in layout.widget ? (
-      <WidgetFrame
-        editing
-        kind={layout.widget.widget.type}
-        title={titleFor(layout.widget.widget)}
-        titleEditor={Option.none()}
-      >
-        <p className="text-muted-foreground">Los datos se calculan al guardar.</p>
-      </WidgetFrame>
-    ) : (
-      <RenderWidget editing view={layout.widget} context={context} titleEditor={Option.none()} />
-    );
-  }
-
-  return (
-    <div className={`flex min-h-0 min-w-0 flex-1 gap-4 ${responsiveSplitClass(layout.axis)}`}>
-      {layout.children.map(({ node, weight }) => (
-        <div
-          key={placementKey(node)}
-          className="relative flex min-h-0 min-w-0 flex-none flex-col md:[flex:var(--dashboard-weight)_1_0%]"
-          style={weightedChildStyle(weight)}
-        >
-          <PlacementPreview layout={node} context={context} />
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const placementKey = (layout: PlacementLayout): string =>
-  layout.kind === "leaf"
-    ? layout.widget.widget.id
-    : layout.children.map(({ node }) => placementKey(node)).join(":");
-
 const DashboardCanvas = ({
   editor,
-  preview,
   view,
 }: Readonly<{
   editor: Option.Option<DashboardEditor>;
-  preview: Option.Option<PlacementLayout>;
   view: DashboardView;
-}>): JSX.Element => (
-  <section
-    aria-label="Diseño responsivo del tablero"
-    className="relative flex min-h-[calc(100svh-11.25rem)] flex-col"
-  >
-    {Option.isNone(editor) ? null : (
-      <DashboardDropZone
-        depth={0}
-        disabled={editor.value.disabled}
-        label="Colocar al inicio del tablero"
-        target={{ kind: "dashboard-edge", edge: "top" }}
-      />
-    )}
-    <div className={`flex min-h-0 flex-1 flex-col ${Option.isSome(preview) ? "opacity-20" : ""}`}>
-      <ResponsiveLayout context={view.context} depth={0} editor={editor} layout={view.layout} />
-    </div>
-    {Option.isSome(preview) ? (
-      <div
-        aria-hidden="true"
-        inert
-        aria-label="Vista previa de la distribución"
-        className="pointer-events-none absolute inset-x-0 top-0 flex min-h-full flex-col"
-      >
-        <PlacementPreview context={view.context} layout={preview.value} />
+}>): JSX.Element => {
+  const layout = Option.isSome(editor)
+    ? applyDraftToLayout({ layout: view.layout, edits: editor.value.draftEdits })
+    : view.layout;
+
+  return (
+    <section
+      aria-label="Diseño responsivo del tablero"
+      className="relative flex min-h-[calc(100svh-11.25rem)] flex-col"
+    >
+      {Option.isNone(editor) ? null : (
+        <DashboardDropZone
+          depth={0}
+          disabled={editor.value.disabled}
+          label="Colocar al inicio del tablero"
+          target={{ kind: "dashboard-edge", edge: "top" }}
+        />
+      )}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ResponsiveLayout context={view.context} depth={0} editor={editor} layout={layout} />
       </div>
-    ) : null}
-    {Option.isNone(editor) ? null : (
-      <DashboardDropZone
-        depth={0}
-        disabled={editor.value.disabled}
-        label="Colocar al final del tablero"
-        target={{ kind: "dashboard-edge", edge: "bottom" }}
-      />
-    )}
-  </section>
-);
+      {Option.isNone(editor) ? null : (
+        <DashboardDropZone
+          depth={0}
+          disabled={editor.value.disabled}
+          label="Colocar al final del tablero"
+          target={{ kind: "dashboard-edge", edge: "bottom" }}
+        />
+      )}
+    </section>
+  );
+};
 
 const DashboardEditorNotice = ({
   error,
@@ -1015,6 +1014,55 @@ const EditableDashboardTitle = ({
   );
 };
 
+const DashboardEditingActions = ({
+  editor,
+  editing,
+  onEditingChange,
+}: Readonly<{
+  editor: DashboardEditor;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}>): JSX.Element => {
+  if (!editing) {
+    return (
+      <DashboardCustomizeAction
+        disabled={editor.disabled}
+        onClick={() => onEditingChange(true)}
+        type="button"
+      >
+        <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
+        Personalizar
+      </DashboardCustomizeAction>
+    );
+  }
+
+  const cancel = (): void => {
+    editor.discard();
+    onEditingChange(false);
+  };
+
+  const save = (): void => {
+    editor.save().then((applied) => {
+      if (applied) onEditingChange(false);
+    });
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <DashboardCustomizeAction disabled={editor.disabled} onClick={cancel} type="button">
+        Cancelar
+      </DashboardCustomizeAction>
+      <DashboardCustomizeAction
+        disabled={editor.disabled || !editor.dirty}
+        onClick={save}
+        type="button"
+      >
+        Guardar
+      </DashboardCustomizeAction>
+    </div>
+  );
+};
+
 export const DashboardViewComponent = ({
   editor,
   view,
@@ -1026,39 +1074,42 @@ export const DashboardViewComponent = ({
 }>): JSX.Element => {
   const [editing, setEditing] = useState(initialEditing);
   const activeEditor = Option.filter(editor, () => editing);
-  const pending = Option.flatMap(activeEditor, (current) => current.pendingPlacement);
   const editorError = Option.flatMap(editor, (current) => current.error);
+
+  const title = Option.isSome(activeEditor)
+    ? applyDraftToTitle({ title: view.title, edits: activeEditor.value.draftEdits })
+    : view.title;
 
   const content = (
     <main className="dashboard-surface">
       <header className="dashboard-header">
         <div className="min-w-0 max-w-full">
           {Option.match(activeEditor, {
-            onSome: (current) => <EditableDashboardTitle editor={current} title={view.title} />,
+            onSome: (current) => <EditableDashboardTitle editor={current} title={title} />,
             onNone: () => (
               <h1 className="font-heading text-2xl font-semibold tracking-tight break-words">
-                {view.title}
+                {title}
               </h1>
             ),
           })}
         </div>
-        {Option.isNone(editor) ? null : (
-          <DashboardCustomizeAction
-            disabled={editor.value.disabled}
-            onClick={() => setEditing((current) => !current)}
-            type="button"
-          >
-            <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
-            {editing ? "Guardar" : "Personalizar"}
-          </DashboardCustomizeAction>
-        )}
+        {Option.match(editor, {
+          onNone: () => null,
+          onSome: (current) => (
+            <DashboardEditingActions
+              editor={current}
+              editing={editing}
+              onEditingChange={setEditing}
+            />
+          ),
+        })}
       </header>
       {Option.isNone(editorError) ? null : <DashboardEditorNotice error={editorError.value} />}
       {Option.isNone(activeEditor) ? null : <DashboardCatalogTray editor={activeEditor.value} />}
-      {Option.exists(editor, (current) => current.submitting) ? (
-        <output>Guardando cambio…</output>
+      {Option.exists(editor, (current) => current.saving) ? (
+        <output>Guardando cambios…</output>
       ) : null}
-      <DashboardCanvas editor={activeEditor} preview={pending} view={view} />
+      <DashboardCanvas editor={activeEditor} view={view} />
     </main>
   );
 

@@ -1,8 +1,14 @@
 import { BigInt as EffectBigInt, Option } from "effect";
-import { type DashboardEdit, type LayoutNodeFor, SplitWeight } from "@/transport/client";
-import type { DashboardLayout, DashboardWidget, DashboardWidgetView } from "./presentation";
+import {
+  type DashboardEdit,
+  type LayoutNodeFor,
+  SplitWeight,
+  maximumSplitWeight,
+  minimumSplitWeight,
+} from "@/transport/client";
+import type { DashboardWidget, DashboardWidgetView } from "./presentation";
 
-type PendingWidget = Readonly<{ kind: "pending-widget"; widget: DashboardWidget }>;
+export type PendingWidget = Readonly<{ kind: "pending-widget"; widget: DashboardWidget }>;
 
 export type PlacementLayout = LayoutNodeFor<DashboardWidgetView | PendingWidget>;
 
@@ -137,7 +143,7 @@ const insert = (
 };
 
 const projectSwap = (
-  layout: DashboardLayout,
+  layout: PlacementLayout,
   edit: Extract<DashboardEdit, { op: "swap-widgets" }>
 ): PlacementLayout => {
   const first = find(layout, edit.widgetId);
@@ -153,7 +159,7 @@ const projectSwap = (
 };
 
 const projectMove = (
-  layout: DashboardLayout,
+  layout: PlacementLayout,
   edit: Extract<DashboardEdit, { op: "move-widget" }>
 ): PlacementLayout => {
   const source = find(layout, edit.widgetId);
@@ -164,10 +170,140 @@ const projectMove = (
     : layout;
 };
 
-export const previewDashboardPlacement = ({
+const ratioParts = {
+  "one-quarter": { numerator: 1, denominator: 4 },
+  "one-third": { numerator: 1, denominator: 3 },
+  "one-half": { numerator: 1, denominator: 2 },
+  "two-thirds": { numerator: 2, denominator: 3 },
+  "three-quarters": { numerator: 3, denominator: 4 },
+} as const;
+
+const leafWidgetIds = (node: PlacementLayout): ReadonlyArray<string> => {
+  if (node.kind === "leaf") return [node.widget.widget.id];
+
+  return node.children.flatMap(({ node: child }) => leafWidgetIds(child));
+};
+
+const regionMatches = (node: PlacementLayout, widgetIds: ReadonlyArray<string>): boolean => {
+  const ids = leafWidgetIds(node);
+
+  return ids.length === widgetIds.length && ids.every((id, index) => id === widgetIds[index]);
+};
+
+const withChildren = (
+  children: Split["children"],
+  adjust: (child: Child, index: number) => Child
+): Split["children"] => {
+  const next = children.map((child, index) => adjust(child, index));
+  const [first, second, ...rest] = next;
+
+  if (first === undefined || second === undefined) return children;
+
+  return [first, second, ...rest];
+};
+
+const resizeWeighted = (
+  children: Split["children"],
+  resizedIndex: number,
+  weight: number
+): Split["children"] => {
+  const adjacentIndex = resizedIndex < children.length - 1 ? resizedIndex + 1 : resizedIndex - 1;
+  const resized = children[resizedIndex];
+  const adjacent = children[adjacentIndex];
+
+  if (resized === undefined || adjacent === undefined) return children;
+
+  const pairWeight = resized.weight + adjacent.weight;
+
+  const resizedWeight = SplitWeight.make(
+    Math.round(
+      Math.min(
+        maximumSplitWeight,
+        pairWeight - minimumSplitWeight,
+        Math.max(minimumSplitWeight, pairWeight - maximumSplitWeight, weight)
+      ) * weightPrecision
+    ) / weightPrecision
+  );
+
+  const adjacentWeight = SplitWeight.make(
+    Math.round((pairWeight - resizedWeight) * weightPrecision) / weightPrecision
+  );
+
+  return withChildren(children, (child, index) => {
+    if (index === resizedIndex) return { ...child, weight: resizedWeight };
+
+    if (index === adjacentIndex) return { ...child, weight: adjacentWeight };
+
+    return child;
+  });
+};
+
+const resizeRatio = (
+  children: Split["children"],
+  resizedIndex: number,
+  ratio: keyof typeof ratioParts
+): Split["children"] => {
+  const parts = ratioParts[ratio];
+  const siblingCount = children.length - 1;
+  const targetWeight = SplitWeight.make(parts.numerator * siblingCount);
+  const siblingWeight = SplitWeight.make(parts.denominator - parts.numerator);
+
+  return withChildren(children, (child, index) =>
+    index === resizedIndex
+      ? { ...child, weight: targetWeight }
+      : { ...child, weight: siblingWeight }
+  );
+};
+
+const resizeChildren = (
+  children: Split["children"],
+  resizedIndex: number,
+  size: Extract<DashboardEdit, { readonly op: "resize-region" }>["size"]
+): Split["children"] =>
+  size.kind === "weight"
+    ? resizeWeighted(children, resizedIndex, size.weight)
+    : resizeRatio(children, resizedIndex, size.ratio);
+
+const resizeRegion = (
+  node: PlacementLayout,
+  edit: Extract<DashboardEdit, { readonly op: "resize-region" }>
+): Option.Option<PlacementLayout> => {
+  if (node.kind === "leaf") return Option.none();
+
+  for (const [index, child] of node.children.entries()) {
+    if (regionMatches(child.node, edit.widgetIds)) {
+      return Option.some({
+        ...node,
+        children: resizeChildren(node.children, index, edit.size),
+      });
+    }
+
+    const replacement = resizeRegion(child.node, edit);
+
+    if (Option.isSome(replacement)) {
+      return Option.some({
+        ...node,
+        children: withChildren(node.children, (current, childIndex) =>
+          childIndex === index ? { ...current, node: replacement.value } : current
+        ),
+      });
+    }
+  }
+
+  return Option.none();
+};
+
+const replaceWidget = (layout: PlacementLayout, widget: DashboardWidget): PlacementLayout =>
+  map(layout, (leaf) =>
+    leaf.widget.widget.id === widget.id
+      ? { kind: "leaf", widget: { kind: "pending-widget", widget } }
+      : leaf
+  );
+
+export const applyDashboardEditToLayout = ({
   layout,
   edit,
-}: Readonly<{ layout: DashboardLayout; edit: DashboardEdit }>): PlacementLayout => {
+}: Readonly<{ layout: PlacementLayout; edit: DashboardEdit }>): PlacementLayout => {
   switch (edit.op) {
     case "swap-widgets":
       return projectSwap(layout, edit);
@@ -180,9 +316,27 @@ export const previewDashboardPlacement = ({
         edit.at
       );
     case "remove-widget":
+      return Option.getOrElse(remove(layout, edit.widgetId), () => layout);
     case "resize-region":
-    case "set-title":
+      return Option.getOrElse(resizeRegion(layout, edit), () => layout);
     case "update-widget":
+      return replaceWidget(layout, edit.widget);
+    case "set-title":
       return layout;
   }
 };
+
+export const applyDraftToLayout = ({
+  layout,
+  edits,
+}: Readonly<{
+  layout: PlacementLayout;
+  edits: ReadonlyArray<DashboardEdit>;
+}>): PlacementLayout =>
+  edits.reduce((current, edit) => applyDashboardEditToLayout({ layout: current, edit }), layout);
+
+export const applyDraftToTitle = ({
+  title,
+  edits,
+}: Readonly<{ title: string; edits: ReadonlyArray<DashboardEdit> }>): string =>
+  edits.reduce((current, edit) => (edit.op === "set-title" ? edit.title : current), title);

@@ -1,0 +1,26 @@
+tools/mutation/package.json
+  s_1e2b4744deafe9::t_c3fe5054d883f2 7,18,23
+  s_1e2b4744deafe9::t_8d7367243cca94 32
+tools/mcp-inspector/package.json
+  s_1e2b4744deafe9::t_e04d1353eac8d7 15
+tools/mcp-inspector/bun.lock
+  s_1e2b4744deafe9::t_fd66c6b276a760 10,31,307
+tools/mutation/bun.lock
+  s_1e2b4744deafe9::t_cce467ae00003f 8,19,30,212,214,286,470
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ad34137ac0f88b9c7d6261486c14e444eee824db",
+  "prompts": {},
+  "sessions": {
+    "s_1e2b4744deafe9": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "flaxen-cheese",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

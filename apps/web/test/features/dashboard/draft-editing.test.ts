@@ -1,4 +1,10 @@
 import { type Cause, Effect, Option, Schema } from "effect";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -13,7 +19,7 @@ const decodeEdit = Schema.decodeUnknownSync(DashboardEdit);
 
 const firstId = WidgetId.make("f1d1a000-0000-4000-8000-000000000801");
 
-const view = Schema.decodeUnknownSync(DashboardView)({
+const view = Schema.decodeSync(DashboardView)({
   title: "Tablero",
   context: {
     serviceMarket: "CO",
@@ -89,13 +95,22 @@ const render = (
     document.body.append(container);
     const root = createRoot(container);
 
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+
     yield* flushReact(() =>
       root.render(
-        createElement(DashboardViewComponent, {
-          editor: Option.some(harness.editor),
-          view,
-          initialEditing,
-        })
+        createElement(
+          RouterProvider,
+          { router },
+          createElement(DashboardViewComponent, {
+            editor: Option.some(harness.editor),
+            view,
+            initialEditing,
+          })
+        )
       )
     );
 
@@ -107,7 +122,7 @@ const click = (element: Element): Effect.Effect<void, Cause.UnknownError> =>
 
 const button = (container: HTMLElement, label: string): HTMLElement => {
   const found = [...container.querySelectorAll("button")].find(
-    (candidate) => candidate.textContent?.trim() === label
+    (candidate) => candidate.textContent.trim() === label
   );
 
   if (found === undefined) throw new Error(`missing button: ${label}`);

@@ -141,7 +141,7 @@ describe("Dashboard draft application", () => {
       },
     ]);
 
-    const pending = added.kind === "split" ? added.children[0]?.node : undefined;
+    const pending = added.kind === "split" ? added.children[0].node : undefined;
 
     expect(pending).toMatchObject({
       kind: "leaf",

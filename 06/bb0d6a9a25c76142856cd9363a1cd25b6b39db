@@ -1,0 +1,19 @@
+dependency-policy.json
+  s_0a1387c8ccf49e::t_c427b737186e76 71-72,77-78,83-84,89-90,95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06bb0d6a9a25c76142856cd9363a1cd25b6b39db",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

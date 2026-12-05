@@ -2,7 +2,11 @@ import { Brand, Clock, Effect, Option, Result } from "effect";
 import { TranscriptText } from "../../../../src/core/agent/contract";
 import type { Sha256Digest } from "../../../../src/core/consent/contract";
 import type { UserId } from "../../../../src/core/identity/contract";
-import { readModelSafeText, toModelSafeText } from "../../../../src/core/ingestion/contract";
+import {
+  readModelSafeText,
+  toModelSafeText,
+  withoutRedactions,
+} from "../../../../src/core/ingestion/contract";
 import { Notice } from "../../../../src/core/notices/contract";
 import {
   formatWhatsAppCategory,
@@ -24,9 +28,7 @@ const brandEchoSafe = Brand.nominal<EchoSafeName>();
 
 const toEchoSafeName = (name: string): Option.Option<EchoSafeName> =>
   Option.map(
-    formatWhatsAppCounterparty(
-      readModelSafeText(toModelSafeText(name)).replaceAll("[número retirado]", " ")
-    ),
+    formatWhatsAppCounterparty(withoutRedactions(readModelSafeText(toModelSafeText(name)))),
     brandEchoSafe
   );
 

@@ -63,7 +63,7 @@ type ReceiptAdmission = Receipt["admission"];
 
 const reserveEmail = Effect.fn(function* (
   { userId, id, part }: { userId: UserId; id: string; part: string },
-  { digest, size, admission }: { digest: string; size: number; admission: ReceiptAdmission },
+  { digest, size, admission }: { digest: Sha256Digest; size: number; admission: ReceiptAdmission },
   storage: DurableObjectStorage
 ) {
   const sql = yield* SqliteClient;
@@ -110,7 +110,7 @@ const storeEmail = Effect.fn(function* (
     id,
     part,
   }: { env: LocalIngestionEnvironment; userId: UserId; id: string; part: string },
-  { bytes, digest }: { bytes: Uint8Array; digest: string },
+  { bytes, digest }: { bytes: Uint8Array; digest: Sha256Digest },
   reserved: Receipt
 ) {
   const canWrite = Effect.gen(function* () {
@@ -190,7 +190,11 @@ const retainEmail = Effect.fn(function* (
     part: string;
     storage: DurableObjectStorage;
   },
-  { bytes, digest, admission }: { bytes: Uint8Array; digest: string; admission: ReceiptAdmission }
+  {
+    bytes,
+    digest,
+    admission,
+  }: { bytes: Uint8Array; digest: Sha256Digest; admission: ReceiptAdmission }
 ) {
   const reserved = yield* withStoreCapacity("growth")(
     reserveEmail({ userId, id, part }, { digest, size: bytes.length, admission }, storage)

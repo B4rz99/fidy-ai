@@ -844,7 +844,7 @@ export const SampleReviewResult = Schema.Union([
 
 export const sampleReviewPath = "/internal/sample-review";
 
-const retiredNumber = "[número retirado]";
+export const redactionMarker = "[número retirado]";
 
 const completeDigits = 10;
 
@@ -877,7 +877,7 @@ const isExempt = (core: string): boolean => dateOrDateTime.test(core) || isSmall
 const withoutCompleteNumber = (span: string): string =>
   countDigits(span) < completeDigits
     ? span
-    : span.replace(exposedCore, (core) => (isExempt(core) ? core : retiredNumber));
+    : span.replace(exposedCore, (core) => (isExempt(core) ? core : redactionMarker));
 
 const removeCompleteNumbers = (text: string): string =>
   text
@@ -898,3 +898,5 @@ export const toModelSafeText = (text: string): ModelSafeText => {
 };
 
 export const readModelSafeText = (text: ModelSafeText): string => text.read();
+
+export const withoutRedactions = (text: string): string => text.replaceAll(redactionMarker, " ");

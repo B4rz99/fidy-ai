@@ -43,18 +43,18 @@ const readDetails = (document: EmailDocument): Option.Option<Details> => {
   const match = detailsPattern.exec(readableText);
 
   if (match === null) return Option.none();
-  const [, dateText, merchant, amountText, timeText] = match;
+  const [, dateText, counterpartyText, amountText, timeText] = match;
 
   if (
     dateText === undefined ||
-    merchant === undefined ||
+    counterpartyText === undefined ||
     amountText === undefined ||
     timeText === undefined
   ) {
     throw new Error("BBVA card purchase pattern captures every field");
   }
 
-  return Option.map(Schema.decodeOption(Counterparty)(merchant), (counterparty) => ({
+  return Option.map(Schema.decodeOption(Counterparty)(counterpartyText), (counterparty) => ({
     dateText,
     amountText,
     timeText,

@@ -4,6 +4,8 @@ import type {
   NotificationEmailModelEvidence,
 } from "../../../../src/shell/ingestion/contract";
 import { Data, DateTime, Option, Schema } from "effect";
+import { IanaTimeZone } from "../../../../src/core/_shared/context";
+import { Sha256Digest } from "../../../../src/core/consent/contract";
 import type { EmailReviewReason, ModelSafeText } from "../../../../src/core/ingestion/contract";
 import type { CategoryId } from "../../../../src/core/categories/contract";
 import type {
@@ -12,16 +14,14 @@ import type {
 } from "../../../../src/core/transactions/contract";
 import { encodeMoneyAmount } from "../../../../src/core/_shared/money";
 
-const maximumTimeZoneCharacters = 128;
-
 export const Receipt = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   object_key: PrivateObjectKey,
-  delivery_digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u)),
+  delivery_digest: Sha256Digest,
   byte_length: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_048_576 })),
   received_at_ms: Schema.Int,
   expires_at_ms: Schema.Int,
-  time_zone: Schema.String.check(Schema.isBetweenLength(1, maximumTimeZoneCharacters)),
+  time_zone: IanaTimeZone,
   admission: Schema.Literals(["manual", "automatic"]),
 });
 

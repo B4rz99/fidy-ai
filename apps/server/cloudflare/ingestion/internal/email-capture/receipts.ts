@@ -1,4 +1,5 @@
 import { TransactionId } from "../../../../src/core/transactions/contract";
+import { CreateTransactionResponse } from "../../../../src/shell/transactions/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, type Data, DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "../../../../src/core/identity/contract";
@@ -139,9 +140,9 @@ const captureEmail = Effect.fn(function* (
 
   const response = yield* plan.commit;
 
-  const { data } = yield* Schema.decodeUnknownEffect(
-    Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })
-  )(response.body);
+  const { data } = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(CreateTransactionResponse))(
+    response.body
+  );
 
   yield* sql`UPDATE forwarded_email_receipts SET outcome='accepted',outcome_transaction_id=${data.id},capture_fingerprint=${captureFingerprint(outcome.extraction)} WHERE id=${receipt.id}`;
 });

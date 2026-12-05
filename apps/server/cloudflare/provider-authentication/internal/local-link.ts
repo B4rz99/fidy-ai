@@ -26,7 +26,12 @@ import {
   settleProviderLinkUrl,
 } from "../../directory/contract";
 import { boundedJsonBody } from "../../http/operations";
-import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
+import {
+  backupRecoveryCodeQuery,
+  installBackupRecoveryCode,
+  recoveryCodeDigest,
+  sampleRecoveryCode,
+} from "../../recovery/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
 
@@ -88,6 +93,13 @@ const freshSession = Effect.fn(function* (proof: SessionProof, owns: (id: string
   return session.value.user;
 });
 
+const EstablishedCredential = Schema.Struct({
+  issuer: Schema.String,
+  subject: Schema.String,
+});
+
+const RecoveryDigest = Schema.Struct({ digest: Schema.NullOr(Schema.String) });
+
 const EstablishedLink = Schema.Struct({
   issuer: Schema.String,
   subject: Schema.String,
@@ -97,10 +109,22 @@ const EstablishedLink = Schema.Struct({
 const establishedLink = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
 
-  const [raw] =
-    yield* sql`SELECT c.issuer,c.subject,lower(hex(r.code_digest)) AS digest FROM provider_credentials c LEFT JOIN backup_recovery_credentials r ON r.user_id=c.user_id WHERE c.user_id=${user} LIMIT 1`;
+  const [credential] =
+    yield* sql`SELECT issuer,subject FROM provider_credentials WHERE user_id=${user} LIMIT 1`;
 
-  return yield* Schema.decodeUnknownEffect(Schema.UndefinedOr(EstablishedLink))(raw);
+  if (credential === undefined) return undefined;
+  const { issuer, subject } = yield* Schema.decodeUnknownEffect(EstablishedCredential)(credential);
+  const recovery = backupRecoveryCodeQuery(user);
+  const [digest] = yield* sql.unsafe(recovery.sql, recovery.params);
+
+  return yield* Schema.decodeUnknownEffect(EstablishedLink)({
+    issuer,
+    subject,
+    digest:
+      digest === undefined
+        ? null
+        : (yield* Schema.decodeUnknownEffect(RecoveryDigest)(digest)).digest,
+  });
 });
 
 const directoryCall = Effect.fn(function* (directory: Directory, url: string, body: unknown) {
@@ -167,29 +191,38 @@ const commitLink = Effect.fn(function* (
     current: now,
   });
 
-  const inserted = yield* sql.unsafe(
-    `INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AND ${fresh.sql} AND EXISTS(SELECT 1 FROM web_sessions WHERE id=? AND token_digest=?) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`,
-    [
-      reserved.issuer,
-      reserved.subject,
-      user,
-      reserved.contactEmail,
-      now,
-      user,
-      ...fresh.params,
-      proof.binding,
-      proof.digest,
-      user,
-      user,
-    ]
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const inserted = yield* sql.unsafe(
+        `INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AND ${fresh.sql} AND EXISTS(SELECT 1 FROM web_sessions WHERE id=? AND token_digest=?) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`,
+        [
+          reserved.issuer,
+          reserved.subject,
+          user,
+          reserved.contactEmail,
+          now,
+          user,
+          ...fresh.params,
+          proof.binding,
+          proof.digest,
+          user,
+          user,
+        ]
+      );
+
+      if (inserted.length !== 1) return yield* refusedCommit(proof, user);
+
+      const recovery = installBackupRecoveryCode({
+        user,
+        digest: input.digest,
+        createdAt: now,
+      });
+
+      if ((yield* sql.unsafe(recovery.sql, recovery.params)).length !== 1) {
+        return yield* new ProviderLinkWriteUnavailable();
+      }
+    })
   );
-
-  if (inserted.length !== 1) return yield* refusedCommit(proof, user);
-
-  const recovery =
-    yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${user},${input.digest},${now},1) RETURNING 1`;
-
-  if (recovery.length !== 1) return yield* new ProviderLinkWriteUnavailable();
 });
 
 const reserve = Effect.fn(function* (

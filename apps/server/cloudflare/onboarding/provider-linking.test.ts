@@ -318,6 +318,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(failed.status).toBe(503);
         yield* native(() => failed.arrayBuffer());
+        expect(yield* linkEvidence(runtime)).toEqual(nothingLinked);
 
         const login = loginOnlyBrowser(runtime);
         const { proof } = yield* login.login("retry", { provider: "google", scenario: "valid" });

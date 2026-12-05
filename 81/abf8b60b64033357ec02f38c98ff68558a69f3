@@ -1,0 +1,24 @@
+apps/web/test/features/dashboard/draft-application.node.test.ts
+  s_1e2b4744deafe9::t_4ae491175b3fbb 144
+apps/web/src/features/dashboard/view.tsx
+  s_1e2b4744deafe9::t_c013004e809b77 1045-1050
+apps/web/test/features/dashboard/draft-editing.test.ts
+  s_1e2b4744deafe9::t_026db7dea52eb1 2-7,98-102,105-113
+  s_1e2b4744deafe9::t_4ae491175b3fbb 22,125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "81abf8b60b64033357ec02f38c98ff68558a69f3",
+  "prompts": {},
+  "sessions": {
+    "s_1e2b4744deafe9": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "flaxen-cheese",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+apps/server/cloudflare/budgets/budgets.test.ts
+  s_0a1387c8ccf49e::t_b2d5f55a5d1652 10,869-871,959
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9ba7690af23006581e0177a1d4fa18eb7e266829",
+  "prompts": {},
+  "sessions": {
+    "s_0a1387c8ccf49e": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "violet-moonstone",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

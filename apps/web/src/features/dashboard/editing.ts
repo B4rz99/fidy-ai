@@ -1,12 +1,10 @@
 import { useAtomSet } from "@effect/atom-react";
 import { Cause, Effect, Exit, Option, Predicate, Result } from "effect";
-import { type Dispatch, type RefCallback, type SetStateAction, useState } from "react";
+import { type RefCallback, useState } from "react";
 import type { CanonicalQueryState } from "@/transport/canonical-query";
 import type { DashboardEdit, FidyClient } from "@/transport/client";
 import { type DashboardGesture, compileDashboardGesture } from "./editor-model";
 import type { DashboardRead, DashboardReadAttempt } from "./query";
-import type { DashboardView } from "./presentation";
-import { type PlacementLayout, previewDashboardPlacement } from "./placement-preview";
 
 export type DashboardEditorError = Readonly<{
   message: string;
@@ -15,8 +13,6 @@ export type DashboardEditorError = Readonly<{
 }>;
 
 type DashboardState = CanonicalQueryState<DashboardRead, unknown>;
-
-type PendingPlacement = Readonly<{ edit: DashboardEdit; baseline: DashboardView }>;
 
 type Recovery = Readonly<{ attempt: Option.Option<DashboardReadAttempt> }>;
 
@@ -95,13 +91,6 @@ const editOutcomeError = (
   );
 };
 
-const awaitingCanonicalRead = (
-  dashboard: CanonicalQueryState<Readonly<{ data: DashboardView }>, unknown>,
-  baseline: DashboardView
-): boolean =>
-  !Predicate.isTagged(dashboard, "Ready") ||
-  (dashboard.value.data === baseline && Option.isNone(dashboard.refreshFailure));
-
 type EditQueue = Readonly<{
   owner: { active: boolean; generation: number; halted: boolean; tail: Promise<void> };
   lifecycleRef: RefCallback<HTMLDivElement>;
@@ -124,83 +113,83 @@ const makeEditQueue = (): EditQueue => {
   };
 };
 
-type Submission = Readonly<{
-  queue: EditQueue;
-  recovered: boolean;
-  dashboard: DashboardState;
-  setRecovery: Dispatch<SetStateAction<Option.Option<Recovery>>>;
-  setEditError: Dispatch<SetStateAction<Option.Option<DashboardEditorError>>>;
-  setPendingPlacement: Dispatch<SetStateAction<Option.Option<PendingPlacement>>>;
-  setPendingEdits: Dispatch<SetStateAction<number>>;
-  refresh: () => void;
+type DraftSave = Readonly<{
+  owner: { active: boolean; generation: number; halted: boolean; tail: Promise<void> };
+  edits: ReadonlyArray<DashboardEdit>;
   applyEdit: (edit: DashboardEdit) => Promise<Exit.Exit<unknown, unknown>>;
+  refresh: () => void;
+  setDraftEdits: (
+    update: (draft: ReadonlyArray<DashboardEdit>) => ReadonlyArray<DashboardEdit>
+  ) => void;
+  setEditError: (error: Option.Option<DashboardEditorError>) => void;
+  setRecovery: (recovery: Option.Option<Recovery>) => void;
 }>;
 
-const submitGesture = (
-  {
-    queue,
-    recovered,
-    dashboard,
-    setRecovery,
-    setEditError,
-    setPendingPlacement,
-    setPendingEdits,
-    refresh,
-    applyEdit,
-  }: Submission,
-  gesture: DashboardGesture
-): void => {
-  const owner = queue.owner;
+const dropDraftEdit = (setDraftEdits: DraftSave["setDraftEdits"], edit: DashboardEdit): void => {
+  setDraftEdits((draft) => draft.filter((candidate) => candidate !== edit));
+};
 
-  if (!owner.active || (owner.halted && !recovered) || !Predicate.isTagged(dashboard, "Ready")) {
-    return;
+const settleEdit = ({
+  save,
+  generation,
+  edit,
+  outcome,
+}: Readonly<{
+  save: DraftSave;
+  generation: number;
+  edit: DashboardEdit;
+  outcome: Exit.Exit<unknown, unknown>;
+}>): boolean => {
+  const { owner } = save;
+  const current = owner.active && owner.generation === generation;
+
+  if (!current) return false;
+
+  dropDraftEdit(save.setDraftEdits, edit);
+
+  if (Exit.isSuccess(outcome)) return true;
+
+  const error = editOutcomeError(outcome, save.refresh);
+
+  if (Option.isSome(error)) save.setEditError(error);
+
+  if (Option.isSome(error) && Option.isSome(error.value.onRefresh)) {
+    owner.halted = true;
+    owner.generation += 1;
+    save.setRecovery(Option.some({ attempt: Option.none() }));
   }
 
-  if (recovered) {
-    owner.halted = false;
-    setRecovery(Option.none());
-    setEditError(Option.none());
-  }
+  return false;
+};
 
-  const compiled = compileDashboardGesture(gesture);
-
-  if (Result.isFailure(compiled)) {
-    setEditError(Option.some(rejectedEditError));
-
-    return;
-  }
-
-  setEditError(Option.none());
+const saveDraft = (save: DraftSave): Promise<boolean> => {
+  const { owner } = save;
   const generation = owner.generation;
-  const baseline = dashboard.value.data;
-  setPendingPlacement(Option.some({ edit: compiled.success, baseline }));
-  setPendingEdits((pending) => pending + 1);
   const current = (): boolean => owner.active && owner.generation === generation;
 
-  const complete = (outcome: Exit.Exit<unknown, unknown>): void => {
-    if (!current()) return;
-    const error = editOutcomeError(outcome, refresh);
+  const applyOne = (edit: DashboardEdit): Promise<boolean> =>
+    save.applyEdit(edit).then(
+      (outcome) => settleEdit({ save, generation, edit, outcome }),
+      () =>
+        settleEdit({
+          save,
+          generation,
+          edit,
+          outcome: Exit.die("Dashboard edit acknowledgment unavailable"),
+        })
+    );
 
-    if (Option.isSome(error)) setEditError(error);
+  const applied = save.edits.reduce(
+    (chain, edit) => chain.then((ok) => (ok && current() ? applyOne(edit) : false)),
+    owner.tail.then(() => true)
+  );
 
-    if (Option.isSome(error) && Option.isSome(error.value.onRefresh)) {
-      owner.halted = true;
-      owner.generation += 1;
-      setPendingEdits(0);
-      setPendingPlacement(Option.none());
-      setRecovery(Option.some({ attempt: Option.none() }));
-    }
-  };
+  owner.tail = applied.then(
+    () => undefined,
+    () => undefined
+  );
 
-  owner.tail = owner.tail.then(() => {
-    if (!current()) return;
-
-    return applyEdit(compiled.success)
-      .then(complete, () => complete(Exit.die("Dashboard edit acknowledgment unavailable")))
-      .finally(() => {
-        if (current()) setPendingEdits((pending) => pending - 1);
-      });
-  });
+  return applied;
 };
 
 type DashboardEditing = Readonly<{
@@ -208,15 +197,120 @@ type DashboardEditing = Readonly<{
   refresh: () => void;
   editError: Option.Option<DashboardEditorError>;
   onGesture: (gesture: DashboardGesture) => void;
-  submitting: boolean;
+  save: () => Promise<boolean>;
+  discard: () => void;
+  saving: boolean;
+  dirty: boolean;
   disabled: boolean;
-  pendingPlacement: Option.Option<PlacementLayout>;
+  draftEdits: ReadonlyArray<DashboardEdit>;
 }>;
 
 const hasRecovered = (recovery: Option.Option<Recovery>): boolean =>
   Option.exists(recovery, ({ attempt }) =>
     Option.exists(attempt, (requested) => requested.completed())
   );
+
+const compileGestureEdit = (
+  gesture: DashboardGesture,
+  setEditError: (error: Option.Option<DashboardEditorError>) => void
+): Option.Option<DashboardEdit> => {
+  const compiled = compileDashboardGesture(gesture);
+
+  if (Result.isFailure(compiled)) {
+    setEditError(Option.some(rejectedEditError));
+
+    return Option.none();
+  }
+
+  return Option.some(compiled.success);
+};
+
+type EditingRun = Readonly<{
+  owner: EditQueue["owner"];
+  blocked: boolean;
+  saving: boolean;
+  recovered: boolean;
+  dashboard: DashboardState;
+  draftEdits: ReadonlyArray<DashboardEdit>;
+  applyEdit: DraftSave["applyEdit"];
+  refresh: () => void;
+  setDraftEdits: DraftSave["setDraftEdits"];
+  setEditError: (error: Option.Option<DashboardEditorError>) => void;
+  setRecovery: (recovery: Option.Option<Recovery>) => void;
+  setSaving: (active: boolean) => void;
+}>;
+
+const runGesture = (run: EditingRun, gesture: DashboardGesture): void => {
+  const { owner } = run;
+
+  if (!owner.active || run.blocked || run.saving || !Predicate.isTagged(run.dashboard, "Ready")) {
+    return;
+  }
+
+  if (run.recovered) {
+    owner.halted = false;
+    run.setRecovery(Option.none());
+  }
+
+  const edit = compileGestureEdit(gesture, run.setEditError);
+
+  if (Option.isNone(edit)) return;
+
+  run.setEditError(Option.none());
+  run.setDraftEdits((draft) => [...draft, edit.value]);
+};
+
+const runSave = (run: EditingRun): Promise<boolean> => {
+  const edits = run.draftEdits;
+
+  if (edits.length === 0) return Promise.resolve(true);
+
+  if (
+    !run.owner.active ||
+    run.blocked ||
+    run.saving ||
+    !Predicate.isTagged(run.dashboard, "Ready")
+  ) {
+    return Promise.resolve(false);
+  }
+
+  run.setSaving(true);
+  run.setEditError(Option.none());
+
+  return saveDraft({
+    owner: run.owner,
+    edits,
+    applyEdit: run.applyEdit,
+    refresh: run.refresh,
+    setDraftEdits: run.setDraftEdits,
+    setEditError: run.setEditError,
+    setRecovery: run.setRecovery,
+  }).then(
+    (applied) => {
+      run.setSaving(false);
+
+      return applied;
+    },
+    () => {
+      run.setSaving(false);
+
+      return false;
+    }
+  );
+};
+
+const presentedError = (
+  editError: Option.Option<DashboardEditorError>,
+  recovered: boolean,
+  refresh: () => void
+): Option.Option<DashboardEditorError> => {
+  if (recovered) return Option.none();
+
+  return Option.map(editError, (error) => ({
+    ...error,
+    onRefresh: Option.map(error.onRefresh, () => refresh),
+  }));
+};
 
 export const useDashboardEditing = ({
   apiClient,
@@ -235,90 +329,50 @@ export const useDashboardEditing = ({
   );
 
   const applyEdit = useAtomSet(editAtom, { mode: "promiseExit" });
-  const [pendingEdits, setPendingEdits] = useState(0);
+  const [draftEdits, setDraftEdits] = useState<ReadonlyArray<DashboardEdit>>([]);
+  const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState(() => Option.none<DashboardEditorError>());
-  const [pendingPlacement, setPendingPlacement] = useState(() => Option.none<PendingPlacement>());
   const [recovery, setRecovery] = useState(() => Option.none<Recovery>());
   const [queue] = useState(makeEditQueue);
   const recovered = hasRecovered(recovery);
+  const blocked = Option.isSome(recovery) && !recovered;
 
   const refresh = (): void => {
     const attempt = onRefresh();
     setRecovery(Option.some({ attempt: Option.some(attempt) }));
   };
 
-  const onGesture = (gesture: DashboardGesture): void =>
-    submitGesture(
-      {
-        queue,
-        recovered,
-        dashboard,
-        setRecovery,
-        setEditError,
-        setPendingPlacement,
-        setPendingEdits,
-        refresh,
-        applyEdit,
-      },
-      gesture
-    );
-
-  return projectEditing({
-    pendingPlacement,
-    editError,
-    dashboard,
-    pendingEdits,
-    recovery,
+  const run: EditingRun = {
+    owner: queue.owner,
+    blocked,
+    saving,
     recovered,
-    lifecycleRef: queue.lifecycleRef,
-    onGesture,
+    dashboard,
+    draftEdits,
+    applyEdit,
     refresh,
-  });
-};
+    setDraftEdits,
+    setEditError,
+    setRecovery,
+    setSaving,
+  };
 
-const projectEditing = ({
-  pendingPlacement,
-  editError,
-  dashboard,
-  pendingEdits,
-  recovery,
-  recovered,
-  lifecycleRef,
-  onGesture,
-  refresh,
-}: Readonly<{
-  pendingPlacement: Option.Option<PendingPlacement>;
-  editError: Option.Option<DashboardEditorError>;
-  dashboard: DashboardState;
-  pendingEdits: number;
-  recovery: Option.Option<Recovery>;
-  recovered: boolean;
-  lifecycleRef: RefCallback<HTMLDivElement>;
-  onGesture: (gesture: DashboardGesture) => void;
-  refresh: () => void;
-}>): DashboardEditing => {
-  const pending = Option.filter(
-    pendingPlacement,
-    ({ baseline }) => Option.isNone(editError) && awaitingCanonicalRead(dashboard, baseline)
-  );
+  const discard = (): void => {
+    if (saving) return;
 
-  const submitting = pendingEdits > 0 || Option.isSome(pending);
-  const blocked = Option.isSome(recovery) && !recovered;
+    setDraftEdits([]);
+  };
 
   return {
-    lifecycleRef,
+    lifecycleRef: queue.lifecycleRef,
     refresh,
-    editError: recovered
-      ? Option.none()
-      : Option.map(editError, (error) => ({
-          ...error,
-          onRefresh: Option.map(error.onRefresh, () => refresh),
-        })),
-    onGesture,
-    submitting,
-    disabled: submitting || blocked,
-    pendingPlacement: Option.map(pending, ({ edit, baseline }) =>
-      previewDashboardPlacement({ layout: baseline.layout, edit })
-    ),
+    editError: presentedError(editError, recovered, refresh),
+    onGesture: (gesture) => runGesture(run, gesture),
+    save: () => runSave(run),
+    discard,
+    saving,
+    dirty: draftEdits.length > 0,
+    disabled: saving || blocked,
+    draftEdits,
   };
 };

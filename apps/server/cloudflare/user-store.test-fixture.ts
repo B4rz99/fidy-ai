@@ -12,11 +12,9 @@ import { Miniflare, type MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "./runtime/contract";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
-  Predicate.hasProperty(error.cause, "code") &&
-  error.cause.code === "ECONNRESET" &&
-  Predicate.hasProperty(error.cause, "path") &&
-  Predicate.isString(error.cause.path) &&
-  error.cause.path.includes("/cdn-cgi/local/platform-proxy");
+  Predicate.isError(error.cause) &&
+  ((Predicate.hasProperty(error.cause, "code") && error.cause.code === "ECONNRESET") ||
+    error.cause.message.startsWith("ECONNRESET"));
 
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);

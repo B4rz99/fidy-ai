@@ -26,6 +26,7 @@ export const drainBootstrapExpiry = Effect.fn(function* (now: number) {
     [now, pageSize]
   );
   yield* drainCallerExpiry(now);
+  yield* sql`DELETE FROM whatsapp_routes WHERE rowid IN(SELECT r.rowid FROM whatsapp_routes r WHERE r.established=0 AND NOT EXISTS(SELECT 1 FROM whatsapp_consent_exchanges e WHERE e.id=r.attempt_id) AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id) ORDER BY r.rowid LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_public_clients WHERE id IN(SELECT id FROM oauth_public_clients WHERE last_used_at_ms<=${now - oauthClientIdleMs} OR (last_used_at_ms=created_at_ms AND created_at_ms<=${now - oauthClientUnusedMs}) ORDER BY last_used_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_review_requests WHERE id IN(SELECT id FROM oauth_review_requests WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_routes WHERE rowid IN(SELECT rowid FROM oauth_routes WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;

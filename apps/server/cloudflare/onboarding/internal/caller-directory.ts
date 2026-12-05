@@ -212,7 +212,7 @@ const invitedState = (row: typeof ExchangeRow.Type): CallerState =>
       expiresAt: row.connect_expires_at_ms,
     }),
     {
-      onSome: (confirming) => CallerState.Confirming(confirming),
+      onSome: (confirming) => CallerState.Confirming({ ...confirming, exchange: row.id }),
       onNone: () =>
         CallerState.Invited({
           exchange: row.id,
@@ -395,38 +395,42 @@ const SignupRow = Schema.Struct({
   id: PendingConsentExchangeId,
 });
 
-const getReservedAttempt = Effect.fn(function* (inbound: CallerInbound, user: UserId) {
+const findReservedAttempt = Effect.fn(function* (inbound: CallerInbound, user: UserId) {
   const route = Option.filter(
     yield* findWhatsAppRoute(inbound.caller),
     (held) => held.user === user && !held.established
   );
 
-  return Option.isSome(route)
-    ? route.value.attempt
-    : yield* new CallerUnavailable({ cause: "reservation_missing" });
+  return Option.map(route, (held) => held.attempt);
 });
 
-const getReservation = Effect.fn(function* (inbound: CallerInbound, user: UserId) {
+const getReservation = Effect.fn(function* (
+  inbound: CallerInbound,
+  user: UserId,
+  attempt: PendingConsentExchangeId
+) {
   const sql = yield* SqliteClient;
-  const attempt = yield* getReservedAttempt(inbound, user);
 
   const [raw] =
-    yield* sql`SELECT id,user_id,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${attempt} AND user_id=${user} AND decision='accepted'`;
+    yield* sql`SELECT id,user_id,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${attempt} AND user_id=${user} AND decision='accepted' AND expires_at_ms>${inbound.receivedAt}`;
 
+  if (raw === undefined) return Option.none<typeof SignupReservation.Type>();
   const row = yield* Schema.decodeUnknownEffect(SignupRow)(raw);
 
-  return yield* Schema.decodeEffect(SignupReservation)({
-    user: row.user_id,
-    caller: { ...inbound.caller, endpoint: row.endpoint },
-    consent: {
-      exchange: row.id,
-      disclosure: row.disclosure_json,
-      disclosureMessage: row.disclosure_message,
-      decisionMessage: row.decision_message,
-      decidedAt: row.decided_at_ms,
-      receivedAt: row.decision_received_at_ms,
-    },
-  });
+  return Option.some(
+    yield* Schema.decodeEffect(SignupReservation)({
+      user: row.user_id,
+      caller: { ...inbound.caller, endpoint: row.endpoint },
+      consent: {
+        exchange: row.id,
+        disclosure: row.disclosure_json,
+        disclosureMessage: row.disclosure_message,
+        decisionMessage: row.decision_message,
+        decidedAt: row.decided_at_ms,
+        receivedAt: row.decision_received_at_ms,
+      },
+    })
+  );
 });
 
 const establish = (
@@ -453,23 +457,39 @@ const post = Effect.fn(function* (store: Pick<Fetcher, "fetch">, url: string, bo
 });
 
 const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, users: Users) {
-  const reservation = yield* getReservation(inbound, user);
+  const attempt = yield* findReservedAttempt(inbound, user);
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))(reservation);
+  const reservation = yield* Option.match(attempt, {
+    onNone: () => Effect.succeedNone,
+    onSome: (exchange) => getReservation(inbound, user, exchange),
+  });
+
+  if (Option.isNone(reservation)) {
+    yield* Option.match(attempt, {
+      onNone: () => Effect.void,
+      onSome: (exchange) => release(user, exchange),
+    });
+
+    return "released" as const;
+  }
+
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))(
+    reservation.value
+  );
 
   const created = yield* post(users.getByName(user), localSignupUrl, body);
 
   if (created.status === refusedStatus) {
-    yield* release(user, reservation.consent.exchange);
+    yield* release(user, reservation.value.consent.exchange);
 
-    return Option.none<UserId>();
+    return "released" as const;
   }
 
   if (!created.ok) return yield* new CallerUnavailable({ cause: created.status });
 
-  return (yield* establish(user, reservation.consent.exchange))
-    ? Option.some(user)
-    : Option.none<UserId>();
+  return (yield* establish(user, reservation.value.consent.exchange))
+    ? ("routed" as const)
+    : ("released" as const);
 });
 
 const reserveSignup = Effect.fn(function* (
@@ -481,10 +501,22 @@ const reserveSignup = Effect.fn(function* (
   const user = UserId.make(newId());
 
   return yield* Effect.gen(function* () {
-    const reserved = yield* reserveWhatsAppRoute({ ...inbound.caller, user, attempt: exchange });
+    const reserved = yield* reserveWhatsAppRoute({
+      ...inbound.caller,
+      user,
+      attempt: exchange,
+    });
 
     if (!reserved) return Option.none<UserId>();
-    yield* sql`UPDATE whatsapp_consent_exchanges SET decision='accepted',decision_message=${consent.decisionMessage},disclosure_message=${consent.disclosureMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt},user_id=${user} WHERE id=${exchange} AND decision IS NULL`;
+
+    const accepted =
+      yield* sql`UPDATE whatsapp_consent_exchanges SET decision='accepted',decision_message=${consent.decisionMessage},disclosure_message=${consent.disclosureMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt},user_id=${user} WHERE id=${exchange} AND decision IS NULL RETURNING 1`;
+
+    if (accepted.length !== 1) {
+      yield* releaseWhatsAppRoute({ user, attempt: exchange });
+
+      return Option.none<UserId>();
+    }
 
     return Option.some(user);
   }).pipe(withStoreCapacity("growth"));
@@ -601,13 +633,15 @@ const resumeConnection = Effect.fn(function* (
 ) {
   const sql = yield* SqliteClient;
 
-  const reserved = yield* getReservedAttempt(inbound, user);
+  const reserved = yield* findReservedAttempt(inbound, user);
+
+  if (Option.isNone(reserved)) return Option.none<UserId>();
 
   const [attempt] = yield* Schema.decodeUnknownEffect(Schema.Array(ConnectAttempt))(
-    yield* sql`SELECT id,connect_expires_at_ms FROM whatsapp_consent_exchanges WHERE id=${reserved}`
+    yield* sql`SELECT id,connect_expires_at_ms FROM whatsapp_consent_exchanges WHERE id=${reserved.value}`
   );
 
-  if (attempt === undefined) return yield* new CallerUnavailable({ cause: "reservation_missing" });
+  if (attempt === undefined) return Option.none<UserId>();
 
   if (yield* checkAttached(inbound, user, users)) {
     if (yield* establish(user, attempt.id)) {
@@ -626,7 +660,12 @@ const resumeConnection = Effect.fn(function* (
 
 const closeExchange = Effect.fn(function* (close: PendingConsentExchangeId) {
   const sql = yield* SqliteClient;
-  yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${close}`;
+  yield* sql`DELETE FROM whatsapp_consent_sends WHERE exchange_id=${close}`;
+});
+
+const deleteExchange = Effect.fn(function* (close: PendingConsentExchangeId) {
+  const sql = yield* SqliteClient;
+  yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${close} AND NOT EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${close} AND w.established=0)`;
 });
 
 const routeMember = Effect.fn(function* (inbound: CallerInbound, user: UserId, users: Users) {
@@ -667,6 +706,23 @@ const setbacks: Readonly<Record<CallerRefusal, Option.Option<WhatsAppConnectionS
   already_connected: Option.some("already_connected"),
 };
 
+const applyAccept = (
+  inbound: CallerInbound,
+  { exchange, purpose }: Readonly<{ exchange: PendingConsentExchangeId; purpose: ExchangePurpose }>,
+  context: Readonly<{ users: Users; now: number }>
+): Effect.Effect<Response, CallerUnavailable, Admission> =>
+  ExchangePurpose.$match(purpose, {
+    Signup: () =>
+      Effect.flatMap(contain(reserveSignup(inbound, exchange)), (reserved) =>
+        Option.match(reserved, {
+          onNone: () => admit(inbound, context),
+          onSome: (user) => resumeSignup(inbound, user, context),
+        })
+      ),
+    Connect: ({ user, code }) =>
+      contain(offerConnection(inbound, { exchange, user, code }, context.users)),
+  });
+
 const applyStep = (
   inbound: CallerInbound,
   step: CallerStep,
@@ -685,11 +741,11 @@ const applyStep = (
           return yield* reply(inbound, {
             kind: ExchangePurpose.$is("Signup")(purpose) ? "declined" : "connection_declined",
             exchange: Option.none(),
-            before: closeExchange(close).pipe(contain),
+            before: deleteExchange(close).pipe(contain),
           });
         })
       ),
-    Refuse: ({ reply: kind, connection }) =>
+    Refuse: ({ reply: kind, connection, close }) =>
       contain(
         Effect.gen(function* () {
           yield* Option.match(setbacks[kind], {
@@ -697,25 +753,21 @@ const applyStep = (
             onSome: (setback) => reportSetback(context.users, connection, setback),
           });
 
-          return yield* reply(inbound, { kind, exchange: Option.none(), before: Effect.void });
+          return yield* reply(inbound, {
+            kind,
+            exchange: Option.none(),
+            before: Option.match(close, {
+              onNone: () => Effect.void,
+              onSome: (exchange) => closeExchange(exchange),
+            }),
+          });
         })
       ),
     AwaitConfirmation: () =>
       contain(
         reply(inbound, { kind: "confirm_on_web", exchange: Option.none(), before: Effect.void })
       ),
-    Accept: ({ exchange, purpose }) =>
-      ExchangePurpose.$match(purpose, {
-        Signup: () =>
-          Effect.flatMap(contain(reserveSignup(inbound, exchange)), (reserved) =>
-            Option.match(reserved, {
-              onNone: () => admit(inbound, context),
-              onSome: (user) => resumeSignup(inbound, user, context),
-            })
-          ),
-        Connect: ({ user, code }) =>
-          contain(offerConnection(inbound, { exchange, user, code }, context.users)),
-      }),
+    Accept: (accepted) => applyAccept(inbound, accepted, context),
     Resume: ({ user, purpose }) =>
       ExchangePurpose.$match(purpose, {
         Signup: () => resumeSignup(inbound, user, context),
@@ -734,15 +786,13 @@ const resumeSignup = (
   context: Readonly<{ users: Users; now: number }>
 ): Effect.Effect<Response, CallerUnavailable, Admission> =>
   Effect.flatMap(contain(commitSignup(inbound, user, context.users)), (created) =>
-    Option.match(created, {
-      onSome: (routedUser) => contain(routed(routedUser)),
-      onNone: () =>
-        Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
+    created === "routed"
+      ? contain(routed(user))
+      : Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
           CallerStep.$is("Resume")(step)
             ? contain(answered("conflict"))
             : applyStep(inbound, step, context)
-        ),
-    })
+        )
   );
 
 const replayable = (step: CallerStep): boolean =>

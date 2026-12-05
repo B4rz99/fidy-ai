@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { type NextDayFacts, NextDayStep } from "~/core/onboarding/contract";
-import { decideNextDay, startTrialPeriod } from "~/core/onboarding/operations";
+import { decideNextDay } from "~/core/onboarding/operations";
 
 const hourMs = 3_600_000;
 
@@ -27,13 +27,6 @@ it("offers the weekly summary instead when Automatic forwarding is active", () =
   expect(decideNextDay(facts({ automaticForwarding: true }))).toEqual(
     NextDayStep.Offer({ kind: "weekly-summary" })
   );
-});
-
-it("starts a TrialPeriod that ends exactly 168 hours after onboarding", () => {
-  expect(startTrialPeriod(afternoon)).toEqual({
-    startsAt: afternoon,
-    endsAt: Date.parse("2026-03-18T20:00:00Z"),
-  });
 });
 
 it("sleeps until the offer is due", () => {

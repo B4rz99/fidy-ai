@@ -577,6 +577,67 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* routesOf(subject.directory)).toEqual([{ n: 0 }]);
       })
   );
+  test.effect.each([
+    ["text", text("Hola")],
+    [
+      "a photo",
+      {
+        type: "image",
+        image: { id: "media.photo", caption: "almuerzo 25 mil" },
+      } satisfies InboundContent,
+    ],
+  ])(
+    "answers %s after an expired connection attempt with the expiry reply and creates no second User",
+    ([, content]) =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const session = yield* signUpOnWeb(subject.runtime, "web-person");
+        const { code } = yield* subject.issue(session);
+        const store = yield* subject.ownerOf;
+
+        expect(yield* subject.send(text(command(code)))).toBe(200);
+        yield* native(() =>
+          subject.directory.exec("UPDATE whatsapp_consent_exchanges SET connect_expires_at_ms=1")
+        );
+
+        expect(yield* subject.send(content)).toBe(200);
+        expect(yield* subject.sentAfter(2)).toEqual([
+          whatsappConnectDisclosure().text,
+          connectionExpired,
+        ]);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM users) AS users,(SELECT trial_ends_at_ms-trial_started_at_ms FROM users) AS trial,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ users: 1, trial: 604_800_000, consents: 1 }]);
+        expect(yield* routesOf(subject.directory)).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
+    "answers a message after the web confirmation window closed with the expiry reply, never a signup invitation",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { store } = yield* offerConnection(subject);
+
+        yield* native(() =>
+          subject.directory.exec("UPDATE whatsapp_consent_exchanges SET connect_expires_at_ms=1")
+        );
+
+        expect(yield* subject.send(text("Hola"))).toBe(200);
+        expect((yield* subject.sentAfter(3))[2]).toBe(connectionExpired);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ users: 1, consents: 1 }]);
+        expect(yield* routesOf(subject.directory)).toEqual([{ n: 0 }]);
+      })
+  );
   test.effect(
     "records the connection disclosure revision and its digest as the WhatsApp ConsentRecord",
     () =>

@@ -55,7 +55,11 @@ export type CallerState = Data.TaggedEnum<{
     readonly expiresAt: number;
     readonly invitation: Option.Option<SentInvitation>;
   };
-  Confirming: { readonly user: UserId; readonly expiresAt: number };
+  Confirming: {
+    readonly user: UserId;
+    readonly exchange: PendingConsentExchangeId;
+    readonly expiresAt: number;
+  };
   Reserved: { readonly user: UserId; readonly purpose: ExchangePurpose };
   Member: { readonly user: UserId };
 }>;
@@ -89,15 +93,17 @@ export type CallerStep = Data.TaggedEnum<{
     readonly reuse: Option.Option<PendingConsentExchangeId>;
   };
   Decline: { readonly close: PendingConsentExchangeId; readonly purpose: ExchangePurpose };
-  Refuse: { readonly reply: CallerRefusal; readonly connection: Option.Option<ConnectionRef> };
+  Refuse: {
+    readonly reply: CallerRefusal;
+    readonly connection: Option.Option<ConnectionRef>;
+    readonly close: Option.Option<PendingConsentExchangeId>;
+  };
   AwaitConfirmation: {};
   Accept: { readonly exchange: PendingConsentExchangeId; readonly purpose: ExchangePurpose };
   Resume: { readonly user: UserId; readonly purpose: ExchangePurpose };
 }>;
 
 export const CallerStep = Data.taggedEnum<CallerStep>();
-
-export type TrialPeriodWindow = Readonly<{ startsAt: number; endsAt: number }>;
 
 export type NextDayOffer = "weekly-summary" | "manual-entry-reminder";
 

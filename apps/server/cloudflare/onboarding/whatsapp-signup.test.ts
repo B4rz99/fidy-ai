@@ -119,6 +119,16 @@ const registered = Effect.fn(function* (
   return { userId: route.user_id, store };
 });
 
+const signupEvidence = Effect.fn(function* (subject: Effect.Success<typeof setup>) {
+  const { store } = yield* registered(subject);
+
+  return yield* native(() =>
+    store.exec(
+      "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+    )
+  );
+});
+
 const onboardingEvidence =
   "SELECT (SELECT trial_ends_at_ms-trial_started_at_ms FROM users) AS trial,(SELECT whatsapp_bsuid FROM users) AS identity,(SELECT count(*) FROM provider_credentials) AS providers,(SELECT count(*) FROM backup_recovery_credentials) AS recovery,(SELECT json_extract(disclosure_json,'$.revision') FROM consent_history WHERE record_type='processing_grant') AS revision,(SELECT disclosure_message_id FROM consent_history) AS disclosure,(SELECT decision_message_id FROM consent_history) AS decision,(SELECT count(*) FROM transactions) AS transactions";
 
@@ -404,6 +414,45 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "invites signup again and releases the route when a reservation disappears before the User commit",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { directory, send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        yield* native(() =>
+          directory.exec(
+            "CREATE TRIGGER refuse_established BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END"
+          )
+        );
+        expect(
+          yield* send(acepto, {
+            reply: invitation.id,
+            message: "wamid.accept",
+            occurredMs: now + 2000,
+          })
+        ).toBe(503);
+        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
+        yield* native(() => directory.exec("DELETE FROM whatsapp_consent_exchanges"));
+
+        expect(yield* send(text("Hola"), { occurredMs: now + 3000 })).toBe(200);
+        const messages = (yield* outbound(caller)).map(invitationOf);
+        expect(messages.at(-1)).toEqual({
+          body: whatsappSignupDisclosure().text,
+          buttons: ["Acepto"],
+        });
+        expect(
+          yield* native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"))
+        ).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
     "creates nothing when acceptance fails part-way and completes exactly once on redelivery",
     () =>
       Effect.gen(function* () {
@@ -627,6 +676,53 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { amount: "25000", currency: "COP", direction: "outflow", notes: "Almuerzo" },
         ]);
       })
+  );
+  test.effect("keeps one consistent outcome when «Acepto» and a typed refusal race", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { directory, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      const [accepted, declined] = yield* Effect.all(
+        [
+          send(acepto, { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 }),
+          send(text("no"), { reply: invitation.id, message: "wamid.no", occurredMs: now + 2000 }),
+        ],
+        { concurrency: 2 }
+      );
+
+      expect(accepted).toBe(200);
+      expect([200, 202]).toContain(declined);
+
+      const [counts] = yield* Schema.decodeUnknownEffect(
+        Schema.Array(
+          Schema.Struct({
+            routes: Schema.Int,
+            established: Schema.Int,
+            orphans: Schema.Int,
+          })
+        )
+      )(
+        yield* native(() =>
+          directory.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established,(SELECT count(*) FROM whatsapp_routes r WHERE NOT EXISTS(SELECT 1 FROM whatsapp_consent_exchanges e WHERE e.id=r.attempt_id)) AS orphans"
+          )
+        )
+      );
+
+      if (counts === undefined) return yield* Effect.die("Missing route counts");
+      expect(counts.orphans).toBe(0);
+      expect(counts.established).toBe(counts.routes);
+
+      const identity = counts.established === 1 ? yield* signupEvidence(subject) : [];
+
+      expect(identity).toEqual(counts.established === 1 ? [{ users: 1, consents: 1 }] : []);
+    })
   );
   test.effect("creates one User and one welcome under concurrent Acepto taps", () =>
     Effect.gen(function* () {

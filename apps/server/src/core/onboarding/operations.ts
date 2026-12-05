@@ -17,7 +17,6 @@ import {
   type NextDayFacts,
   NextDayStep,
   type SentInvitation,
-  type TrialPeriodWindow,
 } from "./contract";
 
 type Invited = Types.ExtractTag<CallerState, "Invited">;
@@ -28,9 +27,14 @@ const invite = (purpose: ExchangePurpose): CallerStep =>
 const connect = (lookup: ConnectCodeLookup): CallerStep =>
   ConnectCodeLookup.$match(lookup, {
     Live: (live) => invite(ExchangePurpose.Connect(live)),
-    Unusable: () => CallerStep.Refuse({ reply: "code_refused", connection: Option.none() }),
+    Unusable: () =>
+      CallerStep.Refuse({ reply: "code_refused", connection: Option.none(), close: Option.none() }),
     Unverified: ({ user, code }) =>
-      CallerStep.Refuse({ reply: "phone_missing", connection: Option.some({ user, code }) }),
+      CallerStep.Refuse({
+        reply: "phone_missing",
+        connection: Option.some({ user, code }),
+        close: Option.none(),
+      }),
   });
 
 const stranger = (message: CallerMessage): CallerStep =>
@@ -52,7 +56,11 @@ const connectionOf = (lookup: ConnectCodeLookup): Option.Option<ConnectionRef> =
 const member = (user: UserId, message: CallerMessage): CallerStep =>
   CallerContent.$match(message.content, {
     Connect: ({ lookup }) =>
-      CallerStep.Refuse({ reply: "already_connected", connection: connectionOf(lookup) }),
+      CallerStep.Refuse({
+        reply: "already_connected",
+        connection: connectionOf(lookup),
+        close: Option.none(),
+      }),
     Accept: () => CallerStep.Ignore(),
     Text: () => CallerStep.Route({ user }),
     Decline: () => CallerStep.Route({ user }),
@@ -97,18 +105,30 @@ const isLive = (invited: Invited, context: CallerContext): boolean =>
       invited.revision === context.revisions.connect && expiresAt > context.now,
   });
 
-const expiredConnection = (message: CallerMessage): CallerStep =>
-  CallerContent.$is("Accept")(message.content)
-    ? CallerStep.Refuse({ reply: "connection_expired", connection: Option.none() })
-    : stranger(message);
+const expiredConnection = (
+  close: Option.Option<PendingConsentExchangeId>,
+  message: CallerMessage
+): CallerStep =>
+  CallerContent.$match(message.content, {
+    Connect: ({ lookup }) => connect(lookup),
+    Accept: () =>
+      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none(), close }),
+    Decline: () =>
+      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none(), close }),
+    Text: () =>
+      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none(), close }),
+    Other: () =>
+      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none(), close }),
+  });
 
 const staleCaller = (invited: Invited, message: CallerMessage): CallerStep =>
-  CallerContent.$is("Decline")(message.content)
-    ? CallerStep.Decline({ close: invited.exchange, purpose: invited.purpose })
-    : ExchangePurpose.$match(invited.purpose, {
-        Signup: () => stranger(message),
-        Connect: () => expiredConnection(message),
-      });
+  ExchangePurpose.$match(invited.purpose, {
+    Signup: () =>
+      CallerContent.$is("Decline")(message.content)
+        ? CallerStep.Decline({ close: invited.exchange, purpose: invited.purpose })
+        : stranger(message),
+    Connect: () => expiredConnection(Option.some(invited.exchange), message),
+  });
 
 export const decideCaller = ({ state, message, ...context }: CallerFacts): CallerStep =>
   CallerState.$match(state, {
@@ -116,18 +136,13 @@ export const decideCaller = ({ state, message, ...context }: CallerFacts): Calle
     Fenced: () => CallerStep.Ignore(),
     Invited: (invited) =>
       isLive(invited, context) ? invitedCaller(invited, message) : staleCaller(invited, message),
-    Confirming: ({ expiresAt }) =>
-      expiresAt > context.now ? CallerStep.AwaitConfirmation() : expiredConnection(message),
+    Confirming: ({ exchange, expiresAt }) =>
+      expiresAt > context.now
+        ? CallerStep.AwaitConfirmation()
+        : expiredConnection(Option.some(exchange), message),
     Reserved: ({ user, purpose }) => CallerStep.Resume({ user, purpose }),
     Member: ({ user }) => member(user, message),
   });
-
-const trialDays = 7;
-
-export const startTrialPeriod = (now: number): TrialPeriodWindow => ({
-  startsAt: now,
-  endsAt: now + trialDays * dayMs,
-});
 
 const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): number => {
   const decision = decideInsightDelivery({

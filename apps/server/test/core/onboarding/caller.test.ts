@@ -75,6 +75,7 @@ it("refuses a known caller's connection code instead of moving their WhatsApp to
     CallerStep.Refuse({
       reply: "already_connected",
       connection: Option.some({ user: other, code }),
+      close: Option.none(),
     })
   );
 });
@@ -172,12 +173,16 @@ it.each([
   [
     "an unknown, expired or used code",
     ConnectCodeLookup.Unusable(),
-    CallerStep.Refuse({ reply: "code_refused", connection: Option.none() }),
+    CallerStep.Refuse({ reply: "code_refused", connection: Option.none(), close: Option.none() }),
   ],
   [
     "a code from a caller whose phone number WhatsApp withheld",
     ConnectCodeLookup.Unverified({ user: other, code }),
-    CallerStep.Refuse({ reply: "phone_missing", connection: Option.some({ user: other, code }) }),
+    CallerStep.Refuse({
+      reply: "phone_missing",
+      connection: Option.some({ user: other, code }),
+      close: Option.none(),
+    }),
   ],
 ])("refuses %s without inviting the caller to sign up", (_, lookup, refused) => {
   const content = CallerContent.Connect({ lookup });
@@ -187,11 +192,47 @@ it.each([
 });
 
 it("asks a caller who accepted a connection to confirm it on the web until it expires", () => {
-  const confirming = CallerState.Confirming({ user: other, expiresAt: now + 60_000 });
+  const confirming = CallerState.Confirming({
+    user: other,
+    exchange,
+    expiresAt: now + 60_000,
+  });
 
   expect(decide(confirming, message(), context)).toEqual(CallerStep.AwaitConfirmation());
   expect(decide(confirming, message(), { ...context, now: now + 60_000 })).toEqual(
-    CallerStep.Invite({ purpose: ExchangePurpose.Signup(), reuse: Option.none() })
+    CallerStep.Refuse({
+      reply: "connection_expired",
+      connection: Option.none(),
+      close: Option.some(exchange),
+    })
+  );
+});
+
+it.each([
+  ["text", CallerContent.Text()],
+  ["a sticker or photo", CallerContent.Other()],
+  ["a typed refusal", CallerContent.Decline()],
+  ["an «Acepto»", CallerContent.Accept()],
+])(
+  "answers %s after a connection attempt with the expiry reply and closes the exchange, never a signup invitation",
+  (_, content) => {
+    const stale = invited({ purpose: connection, revision: revisions.connect, expiresAt: now });
+
+    expect(decide(stale, message({ content }), context)).toEqual(
+      CallerStep.Refuse({
+        reply: "connection_expired",
+        connection: Option.none(),
+        close: Option.some(exchange),
+      })
+    );
+  }
+);
+
+it("invites a stale connection caller who sends a fresh valid code", () => {
+  const stale = invited({ purpose: connection, revision: revisions.connect, expiresAt: now });
+
+  expect(decide(stale, message({ content: live }), context)).toEqual(
+    CallerStep.Invite({ purpose: connection, reuse: Option.none() })
   );
 });
 
@@ -204,12 +245,19 @@ it.each([
     "the disclosure revision changed",
     invited({ purpose: connection, revision: DisclosureRevision.make("older") }),
   ],
-  ["the confirmation window closed", CallerState.Confirming({ user: other, expiresAt: now })],
+  [
+    "the confirmation window closed",
+    CallerState.Confirming({ user: other, exchange, expiresAt: now }),
+  ],
 ])(
   "answers an «Acepto» on a connection invitation whose %s with an expiry reply, never a signup invitation",
   (_, stale) => {
     expect(decide(stale, acepto, context)).toEqual(
-      CallerStep.Refuse({ reply: "connection_expired", connection: Option.none() })
+      CallerStep.Refuse({
+        reply: "connection_expired",
+        connection: Option.none(),
+        close: Option.some(exchange),
+      })
     );
   }
 );

@@ -31,6 +31,7 @@ const facts = (overrides: Partial<NoticeFacts> = {}): NoticeFacts => ({
   reachable: true,
   lastInboundAt: Option.some(now - 2 * hourMs),
   timeZone: IanaTimeZone.make("America/Bogota"),
+  window: { status: "ready" },
   ...overrides,
 });
 
@@ -73,20 +74,33 @@ it("waits for a Notice's earliest instant and drops it once it expires", () => {
   );
 });
 
-it("delivers the trial-end linking reminder only inside the User's local delivery hours", () => {
+it("follows the shell's delivery window for the trial-end linking reminder", () => {
   const trialEndsAt = Date.parse("2026-03-12T12:00:00Z");
   const reminder = Notice.cases.ProviderLinkReminder.make({ trialEndsAt });
   const midnight = Date.parse("2026-03-10T05:00:00Z");
+  const nextMorning = Date.parse("2026-03-10T14:00:00Z");
   const reminderFacts = { notice: reminder, notBefore: midnight, expiresAt: trialEndsAt };
 
-  expect(decideNotice(facts({ ...reminderFacts, now: midnight }))).toEqual(
-    NoticeDecision.Defer({ until: Date.parse("2026-03-10T14:00:00Z") })
-  );
+  expect(
+    decideNotice(
+      facts({
+        ...reminderFacts,
+        now: midnight,
+        window: { status: "deferred", until: nextMorning },
+      })
+    )
+  ).toEqual(NoticeDecision.Defer({ until: nextMorning }));
   expect(decideNotice(facts({ ...reminderFacts, now }))).toEqual(
     NoticeDecision.Send({ message: NoticeMessage.Template({ template: "ProviderLinkReminder" }) })
   );
   expect(
-    decideNotice(facts({ ...reminderFacts, now: Date.parse("2026-03-12T01:00:00Z") }))
+    decideNotice(
+      facts({
+        ...reminderFacts,
+        now: Date.parse("2026-03-12T01:00:00Z"),
+        window: { status: "expired" },
+      })
+    )
   ).toEqual(NoticeDecision.Drop({ outcome: "expired" }));
 });
 

@@ -1,7 +1,6 @@
-import { DateTime, Match, Option } from "effect";
+import { Match, Option } from "effect";
 import { dayMs } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
-import { decideInsightDelivery } from "~/core/insights/operations";
 import {
   type CapFacts,
   Notice,
@@ -134,20 +133,10 @@ const sendInHours = (facts: NoticeFacts, policy: Policy): NoticeDecision => {
 
   if (!policy.daytime) return send;
 
-  const hours = decideInsightDelivery({
-    now: DateTime.makeUnsafe(facts.now),
-    scheduledAt: DateTime.makeUnsafe(facts.now),
-    expiresAt: DateTime.makeUnsafe(facts.expiresAt),
-    timeZone: facts.timeZone,
-  });
-
-  return Match.value(hours).pipe(
-    Match.tagsExhaustive({
-      Deferred: ({ nextEligibleAt }) =>
-        NoticeDecision.Defer({ until: nextEligibleAt.epochMilliseconds }),
-      Expired: () => NoticeDecision.Drop({ outcome: "expired" }),
-      Ready: () => send,
-    })
+  return Match.value(facts.window).pipe(
+    Match.when({ status: "deferred" }, ({ until }) => NoticeDecision.Defer({ until })),
+    Match.when({ status: "expired" }, () => NoticeDecision.Drop({ outcome: "expired" })),
+    Match.orElse(() => send)
   );
 };
 

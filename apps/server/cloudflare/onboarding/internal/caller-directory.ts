@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Data, Duration, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Predicate, Schema } from "effect";
 import { dayMs, hourMs } from "../../../src/core/_shared/time";
 import {
   ConsentInboundContent,
@@ -8,7 +8,11 @@ import {
   PendingConsentExchangeId,
   Sha256Digest,
 } from "../../../src/core/consent/contract";
-import { decideConsentReply, pendingConsentLifetime } from "../../../src/core/consent/operations";
+import {
+  decideConsentReply,
+  followsDisclosure,
+  pendingConsentLifetime,
+} from "../../../src/core/consent/operations";
 import { UserId, WhatsAppBusinessPhoneNumberId } from "../../../src/core/identity/contract";
 import {
   CallerContent,
@@ -40,12 +44,14 @@ import {
 } from "../../../src/shell/onboarding/contract";
 import { connectCodeDigest } from "./connect-code";
 import {
+  type CallerAdmissionServices,
   CallerAnswer,
   type CallerInbound,
   CallerInboundContent,
   type CallerOutcome,
   type CallerReplyKind,
   CallerReplySent,
+  CallerUnavailable,
   ConnectionOffer,
   ConnectionSetback,
   SignupReservation,
@@ -57,16 +63,10 @@ import {
   whatsappConnectDisclosure,
   whatsappSignupDisclosure,
 } from "../../../src/shell/consent/operations";
-import type { SqlClient } from "effect/sql";
-import type { StoreCapacity } from "../../runtime/sqlite/contract";
 
 type Users = Pick<DurableObjectNamespace, "getByName">;
 
-type Admission = SqliteClient | SqlClient.SqlClient | StoreCapacity;
-
-export class CallerUnavailable extends Data.TaggedError("CallerUnavailable")<{
-  readonly cause: unknown;
-}> {}
+type Admission = CallerAdmissionServices;
 
 const contain = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, CallerUnavailable, R> =>
   Effect.mapError(effect, (cause) => new CallerUnavailable({ cause }));
@@ -401,7 +401,7 @@ const findReservedAttempt = Effect.fn(function* (inbound: CallerInbound, user: U
     (held) => held.user === user && !held.established
   );
 
-  return Option.map(route, (held) => held.attempt);
+  return Option.map(route, (held) => PendingConsentExchangeId.make(held.attempt));
 });
 
 const getReservation = Effect.fn(function* (
@@ -675,15 +675,35 @@ const routeMember = Effect.fn(function* (inbound: CallerInbound, user: UserId, u
 });
 
 const decide = Effect.fn(function* (inbound: CallerInbound, now: number) {
+  const state = yield* getCallerState(inbound);
+
+  const afterDisclosure = CallerState.$match(state, {
+    Invited: ({ endpoint, invitation }) =>
+      Option.match(invitation, {
+        onNone: () => false,
+        onSome: (sent) =>
+          followsDisclosure({
+            disclosure: { endpoint, at: sent.sentAt },
+            decision: { endpoint: inbound.caller.endpoint, at: inbound.occurredAt },
+          }),
+      }),
+    Stranger: () => false,
+    Fenced: () => false,
+    Confirming: () => false,
+    Reserved: () => false,
+    Member: () => false,
+  });
+
   const message: CallerMessage = {
     content: yield* contentOf(inbound, now),
     replyTo: inbound.replyTo,
     endpoint: inbound.caller.endpoint,
     occurredAt: inbound.occurredAt,
+    followsDisclosure: afterDisclosure,
   };
 
   return decideCaller({
-    state: yield* getCallerState(inbound),
+    state,
     message,
     now,
     revisions: {
@@ -756,10 +776,12 @@ const applyStep = (
           return yield* reply(inbound, {
             kind,
             exchange: Option.none(),
-            before: Option.match(close, {
-              onNone: () => Effect.void,
-              onSome: (exchange) => closeExchange(exchange),
-            }),
+            before: contain(
+              Option.match(close, {
+                onNone: () => Effect.void,
+                onSome: (exchange) => closeExchange(exchange),
+              })
+            ),
           });
         })
       ),

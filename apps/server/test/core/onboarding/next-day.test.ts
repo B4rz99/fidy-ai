@@ -16,6 +16,7 @@ const facts = (overrides: Partial<NextDayFacts> = {}): NextDayFacts => ({
   automaticForwarding: false,
   unansweredSince: Option.none(),
   timeZone: IanaTimeZone.make("America/Bogota"),
+  window: { status: "ready" },
   ...overrides,
 });
 
@@ -35,12 +36,19 @@ it("sleeps until the offer is due", () => {
   );
 });
 
-it("waits for the next morning in the User's time zone when due at night", () => {
+it("waits for the delivery window the shell computed when due at night", () => {
   const night = Date.parse("2026-03-12T04:00:00Z");
+  const nextMorning = Date.parse("2026-03-12T14:00:00Z");
 
-  expect(decideNextDay(facts({ now: night, due: night - hourMs }))).toEqual(
-    NextDayStep.Sleep({ until: Date.parse("2026-03-12T14:00:00Z") })
-  );
+  expect(
+    decideNextDay(
+      facts({
+        now: night,
+        due: night - hourMs,
+        window: { status: "deferred", until: nextMorning },
+      })
+    )
+  ).toEqual(NextDayStep.Sleep({ until: nextMorning }));
 });
 
 it("waits a day after another disclosure the User has not answered", () => {

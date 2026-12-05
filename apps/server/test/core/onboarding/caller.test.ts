@@ -26,6 +26,7 @@ const message = (overrides: Partial<CallerMessage> = {}): CallerMessage => ({
   replyTo: Option.none(),
   endpoint,
   occurredAt: now,
+  followsDisclosure: false,
   ...overrides,
 });
 
@@ -95,7 +96,11 @@ const invited = (overrides: Partial<Parameters<typeof CallerState.Invited>[0]> =
     ...overrides,
   });
 
-const acepto = message({ content: CallerContent.Accept(), replyTo: Option.some(outbound) });
+const acepto = message({
+  content: CallerContent.Accept(),
+  replyTo: Option.some(outbound),
+  followsDisclosure: true,
+});
 
 it("accepts an «Acepto» that replies to the caller's delivered invitation from its endpoint", () => {
   expect(decide(invited(), acepto, context)).toEqual(

@@ -63,6 +63,11 @@ const canonicalUtcDateTime = Schema.DateTimeUtc.check(
   })
 );
 
+export type DeliveryWindow =
+  | Readonly<{ status: "ready" }>
+  | Readonly<{ status: "deferred"; until: number }>
+  | Readonly<{ status: "expired" }>;
+
 export const UtcTimestamp = Schema.String.annotate({ format: "date-time" })
   .check(Schema.isPattern(rfc3339), existingCalendarDate)
   .annotate({ identifier: "UtcTimestamp" })

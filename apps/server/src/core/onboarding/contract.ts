@@ -1,5 +1,6 @@
 import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
+import type { DeliveryWindow } from "~/core/_shared/time";
 import type {
   DisclosureRevision,
   PendingConsentExchangeId,
@@ -33,6 +34,7 @@ export type CallerMessage = Readonly<{
   replyTo: Option.Option<WhatsAppProviderMessageId>;
   endpoint: WhatsAppBusinessPhoneNumberId;
   occurredAt: number;
+  followsDisclosure: boolean;
 }>;
 
 export type ExchangePurpose = Data.TaggedEnum<{
@@ -113,6 +115,7 @@ export type NextDayFacts = Readonly<{
   automaticForwarding: boolean;
   unansweredSince: Option.Option<number>;
   timeZone: IanaTimeZone;
+  window: DeliveryWindow;
 }>;
 
 export type NextDayStep = Data.TaggedEnum<{

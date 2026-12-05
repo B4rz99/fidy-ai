@@ -1,5 +1,6 @@
 import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
+import type { DeliveryWindow } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 
@@ -56,6 +57,7 @@ export type NoticeFacts = Readonly<{
   reachable: boolean;
   lastInboundAt: Option.Option<number>;
   timeZone: IanaTimeZone;
+  window: DeliveryWindow;
 }>;
 
 export type NoticeDecision = Data.TaggedEnum<{

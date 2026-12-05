@@ -1,9 +1,7 @@
-import { DateTime, Option, Predicate, type Types } from "effect";
+import { Option, type Types } from "effect";
 import { dayMs } from "~/core/_shared/time";
-import type { IanaTimeZone } from "~/core/_shared/context";
-import { followsDisclosure } from "~/core/consent/operations";
+import type { PendingConsentExchangeId } from "~/core/consent/contract";
 import type { UserId } from "~/core/identity/contract";
-import { decideInsightDelivery } from "~/core/insights/operations";
 import {
   CallerContent,
   type CallerContext,
@@ -79,11 +77,8 @@ const repliesTo = (invited: Invited, message: CallerMessage): Option.Option<Sent
 const accepted = (invited: Invited, message: CallerMessage): CallerStep =>
   Option.match(repliesTo(invited, message), {
     onNone: () => resend(invited),
-    onSome: (invitation) =>
-      followsDisclosure({
-        disclosure: { endpoint: invited.endpoint, at: invitation.sentAt },
-        decision: { endpoint: message.endpoint, at: message.occurredAt },
-      })
+    onSome: () =>
+      message.followsDisclosure
         ? CallerStep.Accept({ exchange: invited.exchange, purpose: invited.purpose })
         : CallerStep.Conflict(),
   });
@@ -144,33 +139,22 @@ export const decideCaller = ({ state, message, ...context }: CallerFacts): Calle
     Member: ({ user }) => member(user, message),
   });
 
-const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): number => {
-  const decision = decideInsightDelivery({
-    now: DateTime.makeUnsafe(at),
-    scheduledAt: DateTime.makeUnsafe(at),
-    expiresAt: DateTime.makeUnsafe(at + dayMs),
-    timeZone,
-  });
-
-  return Predicate.isTagged(decision, "Deferred") ? decision.nextEligibleAt.epochMilliseconds : at;
-};
-
 export const nextDayDue = (activatedAt: number): number => activatedAt + dayMs;
 
-export const scheduleRetry = (facts: Pick<NextDayFacts, "now" | "timeZone">): number =>
-  deliveryWindowAt(facts.now + dayMs, facts.timeZone);
-
-export const decideNextDay = (facts: NextDayFacts): NextDayStep => {
-  const earliest = Math.max(
+export const nextDayEarliest = (
+  facts: Pick<NextDayFacts, "now" | "due" | "unansweredSince">
+): number =>
+  Math.max(
     facts.due,
     facts.now,
     Option.match(facts.unansweredSince, { onNone: () => 0, onSome: (since) => since + dayMs })
   );
 
-  const window = deliveryWindowAt(earliest, facts.timeZone);
+export const decideNextDay = (facts: NextDayFacts): NextDayStep => {
+  const until = facts.window.status === "deferred" ? facts.window.until : nextDayEarliest(facts);
 
-  return window > facts.now
-    ? NextDayStep.Sleep({ until: window })
+  return until > facts.now
+    ? NextDayStep.Sleep({ until })
     : NextDayStep.Offer({
         kind: facts.automaticForwarding ? "weekly-summary" : "manual-entry-reminder",
       });

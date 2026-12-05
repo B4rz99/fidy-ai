@@ -1,7 +1,21 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Cause, Clock, Data, Effect, Exit, Match, Option, Predicate, Result, Schema } from "effect";
+import {
+  Cause,
+  Clock,
+  Data,
+  DateTime,
+  Effect,
+  Exit,
+  Match,
+  Option,
+  Predicate,
+  Result,
+  Schema,
+} from "effect";
 import { Hex } from "effect/encoding";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
+import type { DeliveryWindow } from "../../../src/core/_shared/time";
+import { decideInsightDelivery } from "../../../src/core/insights/operations";
 import type { TranscriptText } from "../../../src/core/agent/contract";
 import {
   E164PhoneNumber,
@@ -116,6 +130,23 @@ const contactOf = (recipient: Recipient): Option.Option<Contact> =>
         sandboxPhone: Option.fromNullOr(recipient.sandbox_phone),
       });
 
+const deliveryWindowAt = (
+  facts: Readonly<{ now: number; expiresAt: number; timeZone: IanaTimeZone }>
+): DeliveryWindow => {
+  const decision = decideInsightDelivery({
+    now: DateTime.makeUnsafe(facts.now),
+    scheduledAt: DateTime.makeUnsafe(facts.now),
+    expiresAt: DateTime.makeUnsafe(facts.expiresAt),
+    timeZone: facts.timeZone,
+  });
+
+  if (Predicate.isTagged(decision, "Deferred")) {
+    return { status: "deferred", until: decision.nextEligibleAt.epochMilliseconds };
+  }
+
+  return Predicate.isTagged(decision, "Expired") ? { status: "expired" } : { status: "ready" };
+};
+
 const decide = (
   { row, notice }: Staged,
   facts: Readonly<{ recipient: Recipient; now: number }>
@@ -129,6 +160,11 @@ const decide = (
     reachable: Option.isSome(contactOf(facts.recipient)),
     lastInboundAt: Option.fromNullOr(facts.recipient.last_inbound_ms),
     timeZone: facts.recipient.time_zone,
+    window: deliveryWindowAt({
+      now: facts.now,
+      expiresAt: row.expires_ms,
+      timeZone: facts.recipient.time_zone,
+    }),
   });
 
 const logRetry = (notice: Notice, reason: string, cause?: unknown): Effect.Effect<void> =>

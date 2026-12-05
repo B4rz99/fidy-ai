@@ -22,8 +22,3 @@ sca:
         - tools/depcruise/bun.lock
         - tools/mcp-inspector/bun.lock
         - tools/mutation/bun.lock
-    - CVE: CVE-2026-137199
-      paths:
-        - bun.lock
-        - tools/mcp-inspector/bun.lock
-        - tools/mutation/bun.lock

@@ -78,7 +78,7 @@ import { unavailable } from "../browser-login/operations";
 import { channelApprovalEvidence } from "./internal/channel";
 
 import { externalEventRequest } from "./internal/external-events";
-import { admitWhatsAppCaller } from "./internal/whatsapp";
+import { whatsappCallerRequest } from "./internal/whatsapp";
 
 import { admitBootstrap } from "./internal/admission";
 import {
@@ -557,7 +557,7 @@ const internalRequest = Effect.fn(function* (request: Request, environment: Dire
       );
 
     case callerAdmissionUrl:
-      return yield* admitWhatsAppCaller(request, environment.USER_STORE);
+      return yield* whatsappCallerRequest(request, environment.USER_STORE);
     default:
       return yield* identityRequest(request, environment);
   }

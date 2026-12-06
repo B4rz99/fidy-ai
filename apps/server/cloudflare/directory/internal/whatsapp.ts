@@ -19,7 +19,7 @@ const approvalCode = (inbound: CallerInbound): Option.Option<string> =>
     Other: () => Option.none(),
   });
 
-export const admitWhatsAppCaller = Effect.fn(function* (
+export const whatsappCallerRequest = Effect.fn(function* (
   request: Request,
   users: Pick<DurableObjectNamespace, "getByName">
 ) {

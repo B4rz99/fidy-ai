@@ -171,7 +171,6 @@ const executeStart = (
     yield* awaitProviderVerification({
       status: endpoints.status,
       pairing: started,
-      popup: staged.value.popup,
       poll: active.poll,
     });
 

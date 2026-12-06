@@ -51,6 +51,7 @@ const unsupportedSender = TranscriptText.make(
 const manualForwardText = (outcome: EmailOutcome): TranscriptText =>
   EmailOutcome.$match(outcome, {
     NeedsReview: () => reviewReply,
+    Uncategorized: () => reviewReply,
     Duplicate: ({ extraction }) =>
       TranscriptText.make(
         `El gasto de ${formatWhatsAppMoney(extraction.money)}${echoed(Option.flatMap(extraction.counterparty, toEchoSafeName))} ya estaba registrado, así que no lo registré otra vez.`

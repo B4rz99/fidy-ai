@@ -270,5 +270,10 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE provider_attempts DROP COLUMN invitation",
       ],
     },
+    {
+      version: 17,
+      id: "committed-whatsapp-routes",
+      statements: ["ALTER TABLE whatsapp_routes ADD COLUMN committed INTEGER NOT NULL DEFAULT 0"],
+    },
   ],
 };

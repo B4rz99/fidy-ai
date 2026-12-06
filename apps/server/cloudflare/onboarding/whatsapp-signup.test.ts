@@ -315,7 +315,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             "CREATE TRIGGER refuse_established BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END"
           )
         );
-        expect(yield* send(acepto, accepted)).toBe(503);
+        expect(yield* send(acepto, accepted)).toBe(200);
+        expect(
+          yield* native(() =>
+            directory.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_routes WHERE committed=1) AS committed,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established"
+            )
+          )
+        ).toEqual([{ committed: 1, established: 0 }]);
 
         const [reserved] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
           yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
@@ -327,6 +334,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: reserved.user_id })
         );
 
+        expect(yield* outbound(caller)).toHaveLength(1);
+        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
+        expect(yield* send(text("Hola"), { message: "wamid.member", occurredMs: now + 2500 })).toBe(
+          202
+        );
+
         yield* native(() =>
           store.exec("SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0")
         ).pipe(
@@ -336,9 +349,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           ),
           Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
         );
-        expect(yield* outbound(caller)).toHaveLength(1);
 
-        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
         expect(yield* send(acepto, accepted)).toBe(200);
         expect(yield* send(acepto, accepted)).toBe(200);
 
@@ -414,11 +425,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "invites signup again and releases the route when a reservation disappears before the User commit",
+    "keeps a committed signup reservation bound and routes the caller to the existing User when establishment fails",
     () =>
       Effect.gen(function* () {
         const subject = yield* setup;
-        const { directory, send, outbound } = subject;
+        const { runtime, directory, send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(text("Hola"))).toBe(200);
@@ -431,25 +442,55 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             "CREATE TRIGGER refuse_established BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END"
           )
         );
-        expect(
-          yield* send(acepto, {
-            reply: invitation.id,
-            message: "wamid.accept",
-            occurredMs: now + 2000,
-          })
-        ).toBe(503);
-        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
-        yield* native(() => directory.exec("DELETE FROM whatsapp_consent_exchanges"));
 
-        expect(yield* send(text("Hola"), { occurredMs: now + 3000 })).toBe(200);
-        const messages = (yield* outbound(caller)).map(invitationOf);
-        expect(messages.at(-1)).toEqual({
-          body: whatsappSignupDisclosure().text,
-          buttons: ["Acepto"],
-        });
+        const accepted = { reply: invitation.id, message: "wamid.accept", occurredMs: now + 2000 };
+        expect(yield* send(acepto, accepted)).toBe(200);
         expect(
-          yield* native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"))
-        ).toEqual([{ n: 0 }]);
+          yield* native(() =>
+            directory.exec(
+              "SELECT count(*) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE committed=1) AS committed,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established FROM whatsapp_routes"
+            )
+          )
+        ).toEqual([{ routes: 1, committed: 1, established: 0 }]);
+
+        const [reserved] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+          yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
+        );
+
+        if (reserved === undefined) return yield* Effect.die("Missing reservation");
+
+        const store = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: reserved.user_id })
+        );
+
+        const evidence =
+          "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents,(SELECT trial_ends_at_ms-trial_started_at_ms FROM users) AS trial,(SELECT whatsapp_bsuid FROM users) AS identity";
+
+        expect(yield* native(() => store.exec(evidence))).toEqual([
+          { users: 1, consents: 1, trial: 604800000, identity: caller },
+        ]);
+
+        yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
+        yield* native(() =>
+          directory.exec("UPDATE whatsapp_consent_exchanges SET expires_at_ms=1")
+        );
+
+        expect(yield* send(text("Hola de nuevo"), { occurredMs: now + 3000 })).toBe(202);
+        expect(
+          yield* native(() =>
+            directory.exec(
+              "SELECT count(*) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established FROM whatsapp_routes"
+            )
+          )
+        ).toEqual([{ routes: 1, established: 1 }]);
+
+        const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
+        expect(
+          messages.filter(({ body }) => body === whatsappSignupDisclosure().text)
+        ).toHaveLength(1);
+        expect(yield* native(() => store.exec(evidence))).toEqual([
+          { users: 1, consents: 1, trial: 604800000, identity: caller },
+        ]);
       })
   );
   test.effect("removes an expired unattached connection and its phone evidence on the alarm", () =>

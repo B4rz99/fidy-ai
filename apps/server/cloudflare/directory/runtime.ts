@@ -53,12 +53,14 @@ import {
   callerReplySentUrl,
   registerConnectCodeUrl,
   reserveConnectionUrl,
+  restoreConnectionUrl,
   settleConnectionUrl,
 } from "../onboarding/contract";
 import {
   recordCallerReply,
   registerConnectCode,
   reserveConnection,
+  restoreConnection,
   settleConnection,
 } from "../onboarding/operations";
 import { directoryIdentityRequest, reconcileIdentityReplacements } from "./internal/replacement";
@@ -490,6 +492,7 @@ const routingCommands = new Map<
   | typeof recordCallerReply
   | typeof registerConnectCode
   | typeof reserveConnection
+  | typeof restoreConnection
   | typeof settleConnection
   | typeof reserveProviderLink
   | typeof settleProviderLink
@@ -500,6 +503,7 @@ const routingCommands = new Map<
   [callerReplySentUrl, recordCallerReply],
   [registerConnectCodeUrl, registerConnectCode],
   [reserveConnectionUrl, reserveConnection],
+  [restoreConnectionUrl, restoreConnection],
   [settleConnectionUrl, settleConnection],
   [sessionRouteUrl, credentialLookup],
   [patRouteUrl, credentialLookup],

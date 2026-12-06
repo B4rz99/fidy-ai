@@ -94,3 +94,12 @@ export const attachWhatsAppIdentity = Effect.fn(function* (
 
   return attached.length === 1;
 });
+
+export const detachWhatsAppIdentity = Effect.fn(function* (user: UserId) {
+  const sql = yield* SqliteClient;
+
+  const detached =
+    yield* sql`UPDATE users SET whatsapp_portfolio_id=NULL,whatsapp_bsuid=NULL,whatsapp_endpoint=NULL,whatsapp_verified_at_ms=NULL WHERE id=${user} AND whatsapp_bsuid IS NOT NULL AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`;
+
+  return detached.length === 1;
+});

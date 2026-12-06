@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Duration, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Predicate, Result, Schema } from "effect";
 import { dayMs, hourMs } from "../../../src/core/_shared/time";
 import {
   ConsentInboundContent,
@@ -34,8 +34,10 @@ import {
 } from "../../directory/contract";
 import {
   chargeBootstrapWindows,
+  commitWhatsAppRoute,
   establishWhatsAppRoute,
   findWhatsAppRoute,
+  findWhatsAppRouteForAttempt,
   holdsWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
@@ -240,13 +242,19 @@ const getCallerState = Effect.fn(function* (inbound: CallerInbound) {
   const route = yield* findWhatsAppRoute(inbound.caller);
 
   if (Option.isSome(route)) {
-    const { user, attempt, established, fenced } = route.value;
+    const { user, attempt, established, committed, fenced } = route.value;
 
     if (fenced) return CallerState.Fenced();
 
-    return established
-      ? CallerState.Member({ user })
-      : CallerState.Reserved({ user, purpose: yield* routedPurpose(attempt) });
+    if (established) return CallerState.Member({ user });
+
+    if (committed) {
+      yield* establishWhatsAppRoute({ user, attempt });
+
+      return CallerState.Member({ user });
+    }
+
+    return CallerState.Reserved({ user, purpose: yield* routedPurpose(attempt) });
   }
 
   const replyTo = Option.getOrNull(inbound.replyTo);
@@ -461,6 +469,18 @@ const post = Effect.fn(function* (store: Pick<Fetcher, "fetch">, url: string, bo
   });
 });
 
+const keepSignupRoute = Effect.fn(function* (
+  inbound: CallerInbound,
+  user: UserId,
+  exchange: PendingConsentExchangeId
+) {
+  const route = yield* findWhatsAppRouteForAttempt({ user, attempt: exchange });
+
+  if (Option.isSome(route)) return true;
+
+  return yield* reserveWhatsAppRoute({ ...inbound.caller, user, attempt: exchange });
+});
+
 const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, users: Users) {
   const attempt = yield* findReservedAttempt(inbound, user);
 
@@ -470,6 +490,12 @@ const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, 
   });
 
   if (Option.isNone(reservation)) {
+    const route = yield* findWhatsAppRoute(inbound.caller);
+
+    if (Option.exists(route, (held) => held.user === user && held.committed)) {
+      return "committed" as const;
+    }
+
     yield* Option.match(attempt, {
       onNone: () => Effect.void,
       onSome: (exchange) => release(user, exchange),
@@ -491,10 +517,18 @@ const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, 
   }
 
   if (!created.ok) return yield* new CallerUnavailable({ cause: created.status });
+  const exchange = reservation.value.consent.exchange;
 
-  return (yield* establish(user, reservation.value.consent.exchange))
+  if (!(yield* keepSignupRoute(inbound, user, exchange))) {
+    return yield* new CallerUnavailable({ cause: "route_missing" });
+  }
+
+  yield* commitWhatsAppRoute({ user, attempt: exchange });
+  const established = yield* Effect.result(establish(user, exchange));
+
+  return Result.isSuccess(established) && established.success
     ? ("routed" as const)
-    : ("released" as const);
+    : ("committed" as const);
 });
 
 const reserveSignup = Effect.fn(function* (
@@ -818,13 +852,13 @@ const resumeSignup = (
   context: Readonly<{ users: Users; now: number }>
 ): Effect.Effect<Response, CallerUnavailable, Admission> =>
   Effect.flatMap(contain(commitSignup(inbound, user, context.users)), (created) =>
-    created === "routed"
-      ? contain(routed(user))
-      : Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
+    created === "released"
+      ? Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
           CallerStep.$is("Resume")(step)
             ? contain(answered("conflict"))
             : applyStep(inbound, step, context)
         )
+      : contain(routed(user))
   );
 
 const replayable = (step: CallerStep): boolean =>

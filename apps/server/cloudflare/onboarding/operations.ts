@@ -9,6 +9,7 @@ import {
   forgetCallers as forget,
   registerConnectCode as registerCode,
   reserveConnection as reserve,
+  restoreConnection as restore,
   settleConnection as settle,
 } from "./internal/connection-directory";
 import {
@@ -65,6 +66,8 @@ export const registerConnectCode: typeof registerCode = (request) => registerCod
 export const reserveConnection: typeof reserve = (request) => reserve(request);
 
 export const settleConnection: typeof settle = (request) => settle(request);
+
+export const restoreConnection: typeof restore = (request) => restore(request);
 
 export const drainCallerExpiry: typeof drainExpiry = (now) => drainExpiry(now);
 

@@ -46,6 +46,8 @@ export const reserveConnectionUrl = "https://directory.invalid/onboarding/connec
 
 export const settleConnectionUrl = "https://directory.invalid/onboarding/connection/settle";
 
+export const restoreConnectionUrl = "https://directory.invalid/onboarding/connection/restore";
+
 export const localSignupUrl = "https://user.invalid/onboarding/signup";
 
 export const localConnectionOfferUrl = "https://user.invalid/onboarding/connection/offer";

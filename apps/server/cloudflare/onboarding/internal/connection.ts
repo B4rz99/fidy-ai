@@ -29,7 +29,7 @@ import { proofPolicy } from "../../browser-login/contract";
 import { noAuthority } from "../../canonical-admission/operations";
 import { type ExternalEventNamespace, directoryName } from "../../directory/contract";
 import { boundedJsonBody } from "../../http/operations";
-import { attachWhatsAppIdentity } from "../../identity/operations";
+import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../identity/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
 import { stageNotice } from "../../whatsapp/operations";
@@ -41,6 +41,7 @@ import {
   ConnectionSettlement,
   registerConnectCodeUrl,
   reserveConnectionUrl,
+  restoreConnectionUrl,
   settleConnectionUrl,
 } from "../contract";
 import { connectCodeDigest, connectionLifetimeMs, sampleConnectCode } from "./connect-code";
@@ -330,6 +331,40 @@ const cancelSettlement = Effect.fn(function* (input: {
   }
 });
 
+const WhatsAppIdentityRow = Schema.Struct({
+  portfolio: WhatsAppBusinessPortfolioId,
+  bsuid: WhatsAppBusinessScopedUserId,
+  endpoint: WhatsAppBusinessPhoneNumberId,
+});
+
+const repairCommittedRoute = Effect.fn(function* (
+  directory: Directory,
+  user: UserId,
+  exchange: PendingConsentExchangeId
+) {
+  const sql = yield* SqliteClient;
+
+  const [identity] = yield* Schema.decodeUnknownEffect(Schema.Array(WhatsAppIdentityRow))(
+    yield* sql`SELECT whatsapp_portfolio_id AS portfolio,whatsapp_bsuid AS bsuid,whatsapp_endpoint AS endpoint FROM users WHERE id=${user} AND whatsapp_bsuid IS NOT NULL AND whatsapp_portfolio_id IS NOT NULL AND whatsapp_endpoint IS NOT NULL`
+  );
+
+  if (identity === undefined) return "detached" as const;
+
+  const restored = yield* callDirectory(directory, {
+    url: restoreConnectionUrl,
+    schema: ConnectionReservation,
+    body: { user, exchange, caller: identity },
+  }).pipe(Effect.catchTag("ConnectionUnavailable", () => Effect.succeed("deferred" as const)));
+
+  if (restored === "deferred") return "deferred" as const;
+
+  if (restored.ok) return "repaired" as const;
+
+  if (!(yield* detachWhatsAppIdentity(user))) return "deferred" as const;
+
+  return "detached" as const;
+});
+
 const repairSettlement = Effect.fn(function* (directory: Directory, row: SettlementRow) {
   const sql = yield* SqliteClient;
 
@@ -344,11 +379,15 @@ const repairSettlement = Effect.fn(function* (directory: Directory, row: Settlem
   if (standing === "deferred") return;
 
   if (standing === "missing" && row.protocol === "committed") {
+    const repaired = yield* repairCommittedRoute(directory, row.user_id, row.exchange_id);
+
     yield* Effect.logWarning({
       component: "onboarding",
       operation: "settleConnection",
-      outcome: "missing",
+      outcome: repaired === "deferred" ? "missing" : repaired,
     });
+
+    if (repaired === "deferred") return;
   }
 
   if (row.protocol === "cancelled") {
@@ -455,15 +494,21 @@ const attachConnection = Effect.fn(function* (input: {
     return;
   }
 
-  yield* clearSettlement(user).pipe(withStoreCapacity("required"));
-
   if (committed.success === "missing") {
+    const repaired = yield* repairCommittedRoute(directory, user, exchange);
+
     yield* Effect.logWarning({
       component: "onboarding",
       operation: "settleConnection",
-      outcome: "missing",
+      outcome: repaired === "deferred" ? "missing" : repaired,
     });
+
+    if (repaired === "deferred") return;
+
+    if (repaired === "detached") return yield* new ConnectionUnavailable({ cause: "missing" });
   }
+
+  yield* clearSettlement(user).pipe(withStoreCapacity("required"));
 });
 
 export const repairWhatsAppConnectionSettlements = Effect.fn(function* (

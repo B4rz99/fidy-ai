@@ -774,6 +774,35 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ).toEqual([{ n: 1 }]);
     })
   );
+  test.effect("keeps the reserved route while an erasure barrier fences the User", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { session, store } = yield* offerConnection(subject);
+
+      const [owner] = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String }))
+      )(yield* native(() => store.exec("SELECT id FROM users")));
+
+      if (owner === undefined) return yield* Effect.die("Missing web User");
+      yield* native(() =>
+        subject.directory.exec(
+          "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id) SELECT portfolio,bsuid,?,id FROM whatsapp_consent_exchanges WHERE connect_user=?",
+          owner.id,
+          owner.id
+        )
+      );
+      yield* native(() =>
+        subject.directory.exec(
+          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
+          owner.id,
+          "20000000-0000-4000-8000-000000000901"
+        )
+      );
+
+      expect((yield* subject.decide(session, "reject")).status).toBe(200);
+      expect(yield* routesOf(subject.directory)).toEqual([{ n: 1 }]);
+    })
+  );
   test.effect(
     "refuses the standing and the decision to any session other than the one that issued the code",
     () =>
@@ -992,5 +1021,54 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* native(() => store.exec("SELECT count(*) AS n FROM whatsapp_connection_settlements"))
       ).toEqual([{ n: 0 }]);
     })
+  );
+  test.effect(
+    "repairs a committed connection whose Directory route went missing instead of leaving the User falsely connected",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+        const { session, store } = yield* offerConnection(subject);
+
+        const [owner] = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ id: Schema.String }))
+        )(yield* native(() => store.exec("SELECT id FROM users")));
+
+        if (owner === undefined) return yield* Effect.die("Missing web User");
+
+        const userStore = (yield* native(() =>
+          subject.runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(owner.id);
+
+        yield* native(() =>
+          subject.directory.exec(
+            "CREATE TRIGGER fail_establish BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'establish'); END"
+          )
+        );
+
+        expect((yield* subject.decide(session, "confirm")).status).toBe(200);
+        expect(yield* establishedRoutes(subject.directory)).toEqual([{ n: 0 }]);
+        expect(
+          yield* native(() => store.exec("SELECT protocol FROM whatsapp_connection_settlements"))
+        ).toEqual([{ protocol: "committed" }]);
+
+        yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_routes"));
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_consent_exchanges"));
+
+        const now = yield* Clock.currentTimeMillis;
+        yield* native(() =>
+          userStore.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 1000))
+        );
+
+        expect(yield* establishedRoutes(subject.directory)).toEqual([{ n: 1 }]);
+        expect((yield* subject.standing(session)).body).toEqual({ status: "connected" });
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_connection_settlements) AS intents,(SELECT count(*) FROM users WHERE whatsapp_bsuid IS NOT NULL) AS identity"
+            )
+          )
+        ).toEqual([{ intents: 0, identity: 1 }]);
+      })
   );
 });

@@ -17,6 +17,7 @@ const RouteRow = Schema.Struct({
   user_id: UserId,
   attempt_id: Schema.String,
   established: Schema.Literals([0, 1]),
+  committed: Schema.Literals([0, 1]),
   fenced: Schema.Literals([0, 1]),
 });
 
@@ -24,7 +25,7 @@ export const findWhatsAppRoute = Effect.fn(function* (caller: Caller) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT w.user_id,w.attempt_id,w.established,EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=w.user_id) AS fenced FROM whatsapp_routes w WHERE w.portfolio=${caller.portfolio} AND w.bsuid=${caller.bsuid}`;
+    yield* sql`SELECT w.user_id,w.attempt_id,w.established,w.committed,EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=w.user_id) AS fenced FROM whatsapp_routes w WHERE w.portfolio=${caller.portfolio} AND w.bsuid=${caller.bsuid}`;
 
   if (raw === undefined) return Option.none();
   const row = yield* Schema.decodeUnknownEffect(RouteRow)(raw);
@@ -33,6 +34,25 @@ export const findWhatsAppRoute = Effect.fn(function* (caller: Caller) {
     user: row.user_id,
     attempt: row.attempt_id,
     established: row.established === 1,
+    committed: row.committed === 1,
+    fenced: row.fenced === 1,
+  });
+});
+
+export const findWhatsAppRouteForAttempt = Effect.fn(function* ({ user, attempt }: Attempt) {
+  const sql = yield* SqliteClient;
+
+  const [raw] =
+    yield* sql`SELECT w.user_id,w.attempt_id,w.established,w.committed,EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=w.user_id) AS fenced FROM whatsapp_routes w WHERE w.user_id=${user} AND w.attempt_id=${attempt}`;
+
+  if (raw === undefined) return Option.none();
+  const row = yield* Schema.decodeUnknownEffect(RouteRow)(raw);
+
+  return Option.some({
+    user: row.user_id,
+    attempt: row.attempt_id,
+    established: row.established === 1,
+    committed: row.committed === 1,
     fenced: row.fenced === 1,
   });
 });
@@ -55,6 +75,15 @@ export const reserveWhatsAppRoute = Effect.fn(function* (route: Caller & Attempt
   return reserved.length === 1;
 });
 
+export const commitWhatsAppRoute = Effect.fn(function* ({ user, attempt }: Attempt) {
+  const sql = yield* SqliteClient;
+
+  const committed =
+    yield* sql`UPDATE whatsapp_routes SET committed=1 WHERE user_id=${user} AND attempt_id=${attempt} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user}) RETURNING 1`;
+
+  return committed.length === 1;
+});
+
 export const establishWhatsAppRoute = Effect.fn(function* ({ user, attempt }: Attempt) {
   const sql = yield* SqliteClient;
 
@@ -64,7 +93,32 @@ export const establishWhatsAppRoute = Effect.fn(function* ({ user, attempt }: At
   return established.length === 1;
 });
 
+export const establishCommittedWhatsAppRoutes = Effect.fn(function* () {
+  const sql = yield* SqliteClient;
+
+  const established =
+    yield* sql`UPDATE whatsapp_routes SET established=1 WHERE committed=1 AND established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=whatsapp_routes.user_id) RETURNING 1`;
+
+  return established.length;
+});
+
 export const releaseWhatsAppRoute = Effect.fn(function* ({ user, attempt }: Attempt) {
   const sql = yield* SqliteClient;
-  yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${user} AND attempt_id=${attempt} AND established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user})`;
+
+  yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${user} AND attempt_id=${attempt} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user})`;
+});
+
+export const releaseUnestablishedWhatsAppRoute = Effect.fn(function* (user: UserId) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${user} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user})`;
+});
+
+export const releaseStaleWhatsAppRoute = Effect.fn(function* ({
+  user,
+  now,
+}: Readonly<{ user: UserId; now: number }>) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${user} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user}) AND NOT EXISTS(SELECT 1 FROM whatsapp_consent_exchanges e WHERE e.id=whatsapp_routes.attempt_id AND e.expires_at_ms>${now})`;
 });

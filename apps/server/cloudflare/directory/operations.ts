@@ -24,10 +24,15 @@ import { absentSessionResponse, sessionCookie, sessionDigest } from "../web-sess
 import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import {
+  commitWhatsAppRoute as commitRoute,
+  establishCommittedWhatsAppRoutes as establishCommittedRoutes,
   establishWhatsAppRoute as establishRoute,
   findWhatsAppRoute as findRoute,
+  findWhatsAppRouteForAttempt as findRouteForAttempt,
   holdsWhatsAppRoute as holdsRoute,
   releaseWhatsAppRoute as releaseRoute,
+  releaseStaleWhatsAppRoute as releaseStaleRoute,
+  releaseUnestablishedWhatsAppRoute as releaseUnestablishedRoute,
   reserveWhatsAppRoute as reserveRoute,
 } from "./internal/whatsapp-route";
 import { Clock, Effect, Option, Schema } from "effect";
@@ -41,13 +46,27 @@ export const chargeBootstrapWindows: typeof chargeWindows = (windows) => chargeW
 
 export const findWhatsAppRoute: typeof findRoute = (caller) => findRoute(caller);
 
+export const findWhatsAppRouteForAttempt: typeof findRouteForAttempt = (attempt) =>
+  findRouteForAttempt(attempt);
+
 export const holdsWhatsAppRoute: typeof holdsRoute = (user) => holdsRoute(user);
 
 export const reserveWhatsAppRoute: typeof reserveRoute = (route) => reserveRoute(route);
 
+export const commitWhatsAppRoute: typeof commitRoute = (attempt) => commitRoute(attempt);
+
 export const establishWhatsAppRoute: typeof establishRoute = (attempt) => establishRoute(attempt);
 
+export const establishCommittedWhatsAppRoutes: typeof establishCommittedRoutes = () =>
+  establishCommittedRoutes();
+
 export const releaseWhatsAppRoute: typeof releaseRoute = (attempt) => releaseRoute(attempt);
+
+export const releaseUnestablishedWhatsAppRoute: typeof releaseUnestablishedRoute = (user) =>
+  releaseUnestablishedRoute(user);
+
+export const releaseStaleWhatsAppRoute: typeof releaseStaleRoute = (route) =>
+  releaseStaleRoute(route);
 
 const noContentStatus = 204;
 

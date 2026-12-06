@@ -143,6 +143,7 @@ export const systemPromptInternal = ({
   `Las categorías canónicas disponibles son ${listLaunchCategories()
     .map(({ id, label }) => `${label}: ${id}`)
     .join(", ")}. ` +
+  `Al registrar una Transaction envía siempre categoryId con la categoría que mejor describe el gasto o ingreso; por ejemplo, un almuerzo o una cena fuera de casa es Restaurantes y un taxi es Transporte. Usa Otros solo cuando ninguna otra categoría corresponda. ` +
   `Usa operaciones canónicas para consultar hechos financieros del Usuario; no los inventes. ` +
   `Distingue los datos aportados por el Usuario de los hechos verificados por operaciones canónicas. ` +
   `Describe capacidades solamente según las herramientas disponibles en esta ronda y sus esquemas; ` +

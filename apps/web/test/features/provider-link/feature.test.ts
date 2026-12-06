@@ -10,7 +10,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { type ReactElement, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
@@ -107,7 +107,8 @@ const reactAssertion = (assertion: () => void): Effect.Effect<void, Cause.Unknow
 const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause.UnknownError> =>
   reactWork(() => {
     const button = Array.from(container.querySelectorAll("button")).find(
-      (candidate) => candidate.textContent === label
+      (candidate) =>
+        candidate.textContent === label || candidate.getAttribute("aria-label") === label
     );
 
     if (button === undefined) throw new Error(`Missing ${label}`);
@@ -137,10 +138,22 @@ const workspace = (): ReactElement =>
 const focusedText = (): string =>
   document.activeElement === null || document.activeElement === document.body
     ? "nothing focused"
-    : `${document.activeElement.textContent}`;
+    : (document.activeElement.getAttribute("aria-label") ??
+      `${document.activeElement.textContent}`);
+
+const viewport = (desktop: boolean): void => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: desktop,
+    addEventListener: (): void => undefined,
+    removeEventListener: (): void => undefined,
+  }));
+};
+
+beforeEach(() => viewport(false));
 
 afterEach(() => {
   document.body.replaceChildren();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "clipboard");
@@ -230,6 +243,26 @@ it("offers linking as a named note instead of an assertive announcement", () =>
     })
   ));
 
+it("keeps the desktop layout in place and offers linking from a header control", () =>
+  scenario(
+    Effect.gen(function* () {
+      viewport(true);
+      const container = yield* renderPrompt("missing");
+
+      expect(container.querySelector('[role="note"]')).toBeNull();
+      yield* click(container, prompt);
+
+      yield* reactAssertion(() =>
+        expect(document.body.textContent).toContain("Vincula Google o Microsoft")
+      );
+      expect(
+        Array.from(document.querySelectorAll("button")).map((button) =>
+          button.getAttribute("aria-label")
+        )
+      ).toEqual(expect.arrayContaining(["Vincular con Google", "Vincular con Microsoft"]));
+    })
+  ));
+
 it("hides the prompt for the mounted page and moves focus to the page heading when the User chooses Ahora no", () =>
   scenario(
     Effect.gen(function* () {
@@ -239,6 +272,21 @@ it("hides the prompt for the mounted page and moves focus to the page heading wh
 
       expect(container.textContent).not.toContain(prompt);
       expect(focusedText()).toBe(pageHeading);
+    })
+  ));
+
+it("keeps the prompt hidden after Ahora no for the browser session, and offers it again in a new one", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* click(yield* renderPrompt("missing"), "Ahora no");
+      document.body.replaceChildren();
+
+      expect((yield* renderPrompt("missing")).textContent).not.toContain(prompt);
+
+      sessionStorage.clear();
+      document.body.replaceChildren();
+
+      expect((yield* renderPrompt("missing")).textContent).toContain(prompt);
     })
   ));
 

@@ -11,7 +11,7 @@ import { completeLogoutNavigation, createLogoutOperation } from "./logout";
 import { SignedInBrand, SignedInNavigation } from "./navigation";
 import { LogoutFailure } from "./logout-failure";
 import { CompactNavigation } from "./compact-navigation";
-import { useDesktopNavigation } from "./navigation-viewport";
+import { useDesktopViewport } from "@/browser/desktop-viewport";
 
 export const AccessRefused = ({ withdrawn }: Readonly<{ withdrawn: boolean }>): JSX.Element => (
   <main className="mx-auto flex max-w-3xl flex-col items-start gap-6 px-5 py-12">
@@ -72,7 +72,7 @@ export const ApplicationShell = ({
   reviewPendingCount,
   prepareNavigation,
 }: ApplicationShellProps): JSX.Element => {
-  const desktop = useDesktopNavigation();
+  const desktop = useDesktopViewport();
   const router = useRouter();
   const { completeLogout } = useSession();
 

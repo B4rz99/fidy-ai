@@ -13,6 +13,8 @@ import {
 } from "@/ui/components/alert-feedback";
 import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
+import { AccountProtectionControl } from "@/ui/components/application";
+import { PopoverDescription, PopoverHeader, PopoverTitle } from "@/ui/components/popover";
 import { ProviderIcon } from "@/ui/components/provider-icon";
 
 export type FeedbackStatus =
@@ -151,6 +153,50 @@ const LinkFeedback = ({ status }: Readonly<{ status: FeedbackStatus }>): JSX.Ele
   <AlertFeedback feedback={feedback[status]} presentation={linkPresentation[status]} />
 );
 
+const LinkActions = ({
+  waiting,
+  onStart,
+  onCancel,
+  onDismiss,
+}: Readonly<{
+  waiting: boolean;
+  onStart: (provider: AuthenticationProvider) => void;
+  onCancel: () => void;
+  onDismiss: (origin: Element) => void;
+}>): JSX.Element => (
+  <AlertActions className="items-center">
+    {providers.map(({ provider, label }) => (
+      <Button
+        aria-label={label}
+        disabled={waiting}
+        focusableWhenDisabled
+        key={provider}
+        onClick={() => onStart(provider)}
+        size="icon-round"
+        type="button"
+        variant="outline"
+      >
+        <ProviderIcon provider={provider} />
+      </Button>
+    ))}
+    {waiting ? (
+      <Button onClick={onCancel} size="inline" type="button" variant="link">
+        Cancelar
+      </Button>
+    ) : (
+      <Button
+        aria-label="Ahora no vincular una cuenta"
+        onClick={(event) => onDismiss(event.currentTarget)}
+        size="inline"
+        type="button"
+        variant="link"
+      >
+        Ahora no
+      </Button>
+    )}
+  </AlertActions>
+);
+
 export const LinkOffer = ({
   status,
   onStart,
@@ -163,48 +209,52 @@ export const LinkOffer = ({
   onDismiss: (origin: Element) => void;
 }>): JSX.Element => {
   const title = useId();
-  const waiting = status === "waiting";
 
   return (
     <Alert aria-labelledby={title} role="note">
-      <AlertTitle id={title}>Protege tu cuenta</AlertTitle>
-      <AlertDescription>
-        Vincula Google o Microsoft para iniciar sesión en la web y recuperar tu cuenta si pierdes tu
-        WhatsApp.
-      </AlertDescription>
-      {status === "idle" ? null : <LinkFeedback key={status} status={status} />}
-      <AlertActions>
-        {providers.map(({ provider, label }) => (
-          <Button
-            className="w-full sm:w-auto"
-            contentLayout="wrap"
-            disabled={waiting}
-            focusableWhenDisabled
-            key={provider}
-            onClick={() => onStart(provider)}
-            type="button"
-            variant="outline"
-          >
-            <ProviderIcon provider={provider} />
-            {label}
-          </Button>
-        ))}
-        {waiting ? (
-          <Button contentLayout="wrap" onClick={onCancel} type="button" variant="link">
-            Cancelar
-          </Button>
-        ) : (
-          <Button
-            aria-label="Ahora no vincular una cuenta"
-            contentLayout="wrap"
-            onClick={(event) => onDismiss(event.currentTarget)}
-            type="button"
-            variant="link"
-          >
-            Ahora no
-          </Button>
-        )}
-      </AlertActions>
+      <AlertTitle id={title}>{offerTitle}</AlertTitle>
+      <AlertDescription>{offerDescription}</AlertDescription>
+      {status === "idle" ? null : (
+        <div className="lg:order-last lg:basis-full">
+          <LinkFeedback key={status} status={status} />
+        </div>
+      )}
+      <LinkActions
+        waiting={status === "waiting"}
+        onStart={onStart}
+        onCancel={onCancel}
+        onDismiss={onDismiss}
+      />
     </Alert>
   );
 };
+
+const offerTitle = "Protege tu cuenta";
+
+const offerDescription = "Vincula Google o Microsoft para recuperarla si pierdes tu WhatsApp.";
+
+export const LinkOfferControl = ({
+  status,
+  onStart,
+  onCancel,
+  onDismiss,
+}: Readonly<{
+  status: "idle" | FeedbackStatus;
+  onStart: (provider: AuthenticationProvider) => void;
+  onCancel: () => void;
+  onDismiss: (origin: Element) => void;
+}>): JSX.Element => (
+  <AccountProtectionControl label={offerTitle}>
+    <PopoverHeader>
+      <PopoverTitle>{offerTitle}</PopoverTitle>
+      <PopoverDescription>{offerDescription}</PopoverDescription>
+    </PopoverHeader>
+    {status === "idle" ? null : <LinkFeedback key={status} status={status} />}
+    <LinkActions
+      waiting={status === "waiting"}
+      onStart={onStart}
+      onCancel={onCancel}
+      onDismiss={onDismiss}
+    />
+  </AccountProtectionControl>
+);

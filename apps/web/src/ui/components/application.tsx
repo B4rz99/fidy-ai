@@ -1,9 +1,10 @@
 import "./settings.css";
-import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { Moon02Icon, Shield01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type ComponentProps, type JSX, type ReactNode } from "react";
 import { fidyLogoUrl } from "@/ui/brand";
 import { Button } from "./button";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { useTheme } from "./theme";
 import "./application.css";
 
@@ -59,6 +60,33 @@ export const ApplicationSurface = ({
     </div>
   );
 };
+
+export const AccountProtectionControl = ({
+  label,
+  children,
+}: Readonly<{ label: string; children: ReactNode }>): JSX.Element => (
+  <div className="application-link-control">
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={label}
+            className="application-link-button"
+            size="icon"
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <HugeiconsIcon icon={Shield01Icon} size={22} strokeWidth={1.5} aria-hidden="true" />
+        <span className="application-link-dot" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8}>
+        {children}
+      </PopoverContent>
+    </Popover>
+  </div>
+);
 
 export const ApplicationNotice = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
   <div className="application-notice">{children}</div>

@@ -11,4 +11,4 @@ const subscribe = (onChange: () => void): (() => void) => {
   return () => media.removeEventListener("change", onChange);
 };
 
-export const useDesktopNavigation = (): boolean => useSyncExternalStore(subscribe, isDesktop);
+export const useDesktopViewport = (): boolean => useSyncExternalStore(subscribe, isDesktop);

@@ -218,12 +218,12 @@
   }
 }
 .application-notice {
-  padding: 13px 180px 12px 20px;
+  padding: 13px 158px 12px 20px;
 }
 .application-theme-control {
   position: absolute;
   z-index: 40;
-  right: 42px;
+  right: 20px;
   top: 13px;
 }
 .application-theme-button {
@@ -240,7 +240,7 @@
 }
 .application-agent-trigger {
   position: absolute;
-  right: 100px;
+  right: 78px;
   top: 13px;
   width: 46px;
   height: 46px;
@@ -257,7 +257,7 @@
 @media (min-width: 901px) {
   .application-shell:not(:has(.application-agent-trigger))
     :is(.workspace-page-header, .application-notice) {
-    padding-right: 122px;
+    padding-right: 100px;
   }
 }
 @media (max-width: 900px) {
@@ -375,5 +375,42 @@
     animation: none;
     transition: none;
     scroll-behavior: auto;
+  }
+}
+.application-link-control {
+  position: absolute;
+  z-index: 40;
+  right: 136px;
+  top: 13px;
+}
+.application-shell:not(:has(.application-agent-trigger)) .application-link-control {
+  right: 78px;
+}
+.application-link-button {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--application-line);
+  background: transparent;
+  color: var(--fidy-text-primary);
+}
+.application-link-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fidy-lime);
+  box-shadow: 0 0 0 2px var(--fidy-surface, var(--background));
+}
+@media (min-width: 901px) {
+  .application-shell:has(.application-link-control) :is(.workspace-page-header, .dashboard-header) {
+    padding-right: 216px;
+  }
+  .application-shell:not(:has(.application-agent-trigger)):has(.application-link-control)
+    :is(.workspace-page-header, .dashboard-header) {
+    padding-right: 158px;
   }
 }

@@ -176,6 +176,7 @@ export const LinkOffer = ({
       <AlertActions>
         {providers.map(({ provider, label }) => (
           <Button
+            className="w-full sm:w-auto"
             contentLayout="wrap"
             disabled={waiting}
             focusableWhenDisabled

@@ -1,30 +1,36 @@
 [data-review="workspace"],
 [data-review="mobile-detail"] {
-  --review-height: 100%;
+  --review-height: calc(100dvh - 221px);
   --review-soft: #f5f2ee;
   --review-line: #e9e2da;
   --muted: var(--review-soft);
   --border: var(--review-line);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
   min-width: 0;
   padding: 0;
 }
-[data-review="panel"] {
-  flex: 1;
-  min-height: 0;
-}
-[data-review="grid"] {
-  flex: 1;
-  min-height: 0;
-}
-[data-review="inbox"],
-[data-review="detail"],
-[data-review="expired"],
-[data-review="empty"] {
-  min-height: 0;
+@media (min-width: 901px) {
+  [data-review="workspace"],
+  [data-review="mobile-detail"] {
+    --review-height: 100%;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  [data-review="panel"] {
+    flex: 1;
+    min-height: 0;
+  }
+  [data-review="grid"] {
+    flex: 1;
+    min-height: 0;
+  }
+  [data-review="inbox"],
+  [data-review="detail"],
+  [data-review="expired"],
+  [data-review="empty"] {
+    min-height: 0;
+  }
 }
 .dark :is([data-review="workspace"], [data-review="mobile-detail"]) {
   --review-soft: #292a25;
@@ -143,9 +149,9 @@
   color: var(--muted-foreground);
 }
 [data-review="inbox-rows"] {
-  position: relative;
   flex: 1;
   overflow: auto;
+  max-height: calc(100dvh - 353px);
   min-height: 0;
 }
 [data-review="inbox-row"] {
@@ -511,6 +517,11 @@
 @media (min-width: 901px) {
   .application-workspace [data-review="workspace"] {
     margin-top: calc(-1 * var(--application-controls-band));
+  }
+
+  [data-review="inbox-rows"] {
+    position: relative;
+    max-height: none;
   }
 
   [data-review="panel"]:has(> [data-review="bulk"]) {

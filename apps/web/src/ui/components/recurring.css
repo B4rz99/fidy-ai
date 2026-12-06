@@ -4,14 +4,17 @@
   --recurring-context: light-dark(#ffffff, #191a18);
   color: var(--fidy-text-primary);
   background: var(--fidy-background-canvas);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
   font-size: 13px;
   min-width: 0;
-  min-height: 0;
+  min-height: 100svh;
 }
 @media (min-width: 901px) {
+  [data-recurring-slot="workspace"] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
   .application-workspace [data-recurring-slot="workspace"] {
     margin-top: calc(-1 * var(--application-controls-band));
     display: flow-root;
@@ -278,7 +281,12 @@
   border-radius: 0;
   background: var(--recurring-context);
   color: inherit;
-  min-height: 0;
+  min-height: calc(100svh - 154px);
+}
+@media (min-width: 901px) {
+  [data-recurring-slot="workspace"] [data-recurring-slot="context-panel"] {
+    min-height: 0;
+  }
 }
 [data-recurring-slot="panel-body"] {
   min-width: 0;

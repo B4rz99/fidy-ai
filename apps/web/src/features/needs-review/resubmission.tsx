@@ -37,9 +37,21 @@ export const ReviewResubmission = ({
       </Button>
     </div>
     <p className="mt-3">
-      {source === "email"
-        ? "Abre el chat; ahí puedes pedir tu dirección de reenvío o la guía de Gmail."
-        : `Abre el chat; tú adjuntas y envías ${source === "statement" ? "el extracto" : "la imagen"}.`}
+      {source === "email" ? (
+        <>
+          Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp.{" "}
+          <a
+            className="underline underline-offset-4"
+            href="https://docs.fidyapp.com/correo/gmail"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Guía para configurar el reenvío automático en Gmail
+          </a>
+        </>
+      ) : (
+        `Abre el chat; tú adjuntas y envías ${source === "statement" ? "el extracto" : "la imagen"}.`
+      )}
     </p>
   </div>
 );

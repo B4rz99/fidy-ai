@@ -251,11 +251,15 @@ it("tells the User how to get the Forwarding address for expired email material"
         yield* Effect.tryPromise(() =>
           vi.waitFor(() => {
             expect(page.container.textContent).toContain(
-              "Abre el chat; ahí puedes pedir tu dirección de reenvío o la guía de Gmail."
+              "Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp."
             );
             expect(
               page.container.querySelector('a[aria-label="Abrir WhatsApp"]')?.getAttribute("href")
             ).toBe("https://wa.me/12056871742");
+            expect(
+              page.container.querySelector('a[href="https://docs.fidyapp.com/correo/gmail"]')
+                ?.textContent
+            ).toBe("Guía para configurar el reenvío automático en Gmail");
           })
         );
       } finally {

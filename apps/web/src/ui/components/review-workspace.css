@@ -26,9 +26,6 @@
 [data-review="empty"] {
   min-height: 0;
 }
-[data-review="inbox-rows"] {
-  max-height: none;
-}
 .dark :is([data-review="workspace"], [data-review="mobile-detail"]) {
   --review-soft: #292a25;
   --review-line: #373831;
@@ -148,7 +145,6 @@
 [data-review="inbox-rows"] {
   flex: 1;
   overflow: auto;
-  max-height: calc(100dvh - 353px);
   min-height: 0;
 }
 [data-review="inbox-row"] {

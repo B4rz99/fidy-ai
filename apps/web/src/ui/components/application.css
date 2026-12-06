@@ -189,6 +189,10 @@
 .application-workspace:has(> [data-slot="alert"]) > [data-slot="alert"] ~ * {
   margin-top: 0;
 }
+.application-workspace:has(> [data-slot="alert"]) [data-transaction-slot~="transaction-workspace"] {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
 .application-workspace > [data-application-retained]:not([hidden]) {
   display: contents;
 }

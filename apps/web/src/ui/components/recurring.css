@@ -568,3 +568,29 @@
   min-width: 0;
   white-space: pre-wrap;
 }
+
+@media (min-width: 901px) {
+  .application-workspace [data-recurring-route] {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    margin-top: calc(-1 * var(--application-controls-band));
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .application-workspace [data-recurring-route] > div {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .application-workspace [data-recurring-route] [data-recurring-slot="workspace"] {
+    flex: 1 1 auto;
+    margin-top: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

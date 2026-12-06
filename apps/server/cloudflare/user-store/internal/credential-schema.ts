@@ -23,7 +23,7 @@ export const whatsappGrantConsentSchema = (): ReadonlyArray<string> => [
   widenedConsentTypes(
     userPATSchema().filter((statement) => statement.startsWith("CREATE TABLE consent_history ("))
   ),
-  `INSERT INTO consent_history(${consentColumns}) SELECT ${consentColumns} FROM previous_whatsapp_consent`,
+  `INSERT INTO consent_history(rowid,${consentColumns}) SELECT rowid,${consentColumns} FROM previous_whatsapp_consent`,
   "DROP TABLE previous_whatsapp_consent",
   ...userPATSchema().filter((statement) =>
     /^CREATE (UNIQUE INDEX|TRIGGER) .* ON consent_history\b/u.test(statement)

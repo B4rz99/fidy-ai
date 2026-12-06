@@ -199,7 +199,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             "INSERT INTO users(id,service_market,locale,time_zone,created_at_ms) VALUES('10000000-0000-4000-8000-000000000052','CO','es-CO','America/Bogota',0)"
           );
           yield* store.exec(
-            "INSERT INTO consent_history(user_id,record_type,occurred_at_ms) SELECT id,'processing_grant',0 FROM users"
+            "INSERT INTO consent_history(rowid,user_id,record_type,occurred_at_ms) SELECT 41,id,'processing_grant',0 FROM users"
           );
         })
       );
@@ -226,6 +226,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           expect(
             yield* store.exec("SELECT record_type FROM consent_history ORDER BY record_type")
           ).toEqual([{ record_type: "processing_grant" }, { record_type: "whatsapp_grant" }]);
+          expect(
+            yield* store.exec(
+              "SELECT rowid FROM consent_history WHERE record_type='processing_grant'"
+            )
+          ).toEqual([{ rowid: 41 }]);
           yield* store.exec("DELETE FROM forwarding_addresses");
           yield* store.exec(
             "INSERT INTO consent_history(user_id,record_type,occurred_at_ms) SELECT id,'processing_grant',0 FROM users"

@@ -1,7 +1,7 @@
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option, Redacted } from "effect";
-import { type JSX, type RefCallback, useId, useState } from "react";
+import { type JSX, useId, useState } from "react";
 import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
 import type { AuthenticationProvider, BackupRecoveryCode } from "@/transport/client";
@@ -11,6 +11,7 @@ import {
   type Feedback,
   type FeedbackPresentation,
 } from "@/ui/components/alert-feedback";
+import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
 import { ProviderIcon } from "@/ui/components/provider-icon";
 
@@ -69,10 +70,6 @@ const providers: ReadonlyArray<Readonly<{ provider: AuthenticationProvider; labe
   { provider: "microsoft", label: "Vincular con Microsoft" },
 ];
 
-const focusOutcome: RefCallback<HTMLDivElement> = (outcome) => {
-  outcome?.focus();
-};
-
 export const RecoveryCodeDisclosure = ({
   code,
   onSaved,
@@ -85,7 +82,7 @@ export const RecoveryCodeDisclosure = ({
   return (
     <SensitiveClipboardBoundary className={Option.none()} lifetime={sensitiveClipboardLifetime}>
       {(clipboard) => (
-        <Alert ref={focusOutcome} role="note" tabIndex={-1} variant="success">
+        <Alert ref={focusAlert} role="note" tabIndex={-1} variant="success">
           <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />
           <AlertTitle>Cuenta vinculada</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
@@ -123,7 +120,7 @@ export const RecoveryCodeDisclosure = ({
 export const AlreadyLinked = ({
   onAcknowledged,
 }: Readonly<{ onAcknowledged: (origin: Element) => void }>): JSX.Element => (
-  <Alert ref={focusOutcome} role="note" tabIndex={-1} variant="information">
+  <Alert ref={focusAlert} role="note" tabIndex={-1} variant="information">
     <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.5} aria-hidden="true" />
     <AlertTitle>Cuenta vinculada</AlertTitle>
     <AlertDescription>Tu cuenta de Fidy ya tiene Google o Microsoft vinculado.</AlertDescription>
@@ -146,7 +143,7 @@ const linkPresentation: Readonly<Record<FeedbackStatus, FeedbackPresentation>> =
   owned: "plain",
   stale: "stale",
   refused: "plain",
-  cancelled: "plain",
+  cancelled: "focused",
   uncertain: "plain",
 };
 

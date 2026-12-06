@@ -1,9 +1,10 @@
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
-import { type JSX, type ReactNode, type RefCallback, useId } from "react";
+import { type JSX, type ReactNode, useId } from "react";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { AlertFeedback, type Feedback } from "@/ui/components/alert-feedback";
+import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
 import { Spinner } from "@/ui/components/spinner";
 import type { Decision, Refusal } from "./connection";
@@ -58,10 +59,6 @@ const feedback: Readonly<Record<Refusal, Feedback>> = {
     title: "No pudimos confirmar si tu WhatsApp quedó conectado",
     description: "Vuelve a abrir esta página para revisar el estado antes de crear otro código.",
   },
-};
-
-const focusOutcome: RefCallback<HTMLDivElement> = (outcome) => {
-  outcome?.focus();
 };
 
 const PendingStatus = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
@@ -143,7 +140,7 @@ export const ConnectWaiting = ({
   withdrawing: boolean;
   onWithdraw: () => void;
 }>): JSX.Element => (
-  <Alert ref={focusOutcome} role="note" tabIndex={-1} variant="information">
+  <Alert ref={focusAlert} role="note" tabIndex={-1} variant="information">
     <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.5} aria-hidden="true" />
     <AlertTitle>Envía el código desde WhatsApp</AlertTitle>
     <AlertDescription className="flex flex-col gap-3">
@@ -192,7 +189,7 @@ export const ConnectConfirmation = ({
   deciding: Option.Option<Exclude<Decision, "withdraw">>;
   onDecide: (decision: Exclude<Decision, "withdraw">) => void;
 }>): JSX.Element => (
-  <Alert ref={focusOutcome} role="note" tabIndex={-1}>
+  <Alert ref={focusAlert} role="note" tabIndex={-1}>
     <AlertTitle>Confirma tu WhatsApp</AlertTitle>
     <AlertDescription className="flex flex-col gap-3">
       <span>¿Conectar el WhatsApp terminado en {phoneSuffix}?</span>
@@ -228,7 +225,7 @@ export const ConnectConfirmation = ({
 export const Connected = ({
   onAcknowledged,
 }: Readonly<{ onAcknowledged: (origin: Element) => void }>): JSX.Element => (
-  <Alert ref={focusOutcome} role="note" tabIndex={-1} variant="success">
+  <Alert ref={focusAlert} role="note" tabIndex={-1} variant="success">
     <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />
     <AlertTitle>WhatsApp conectado</AlertTitle>
     <AlertDescription>

@@ -1,9 +1,10 @@
 import { Alert02Icon, AlertCircleIcon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { type JSX, type RefCallback } from "react";
+import type { JSX } from "react";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
+import { focusAlert } from "@/ui/components/focus-alert";
 import { Spinner } from "@/ui/components/spinner";
 
 export type Feedback = Readonly<{
@@ -18,10 +19,6 @@ const feedbackIcons: Readonly<Record<Feedback["variant"], IconSvgElement>> = {
   warning: Alert02Icon,
   destructive: AlertCircleIcon,
   information: InformationCircleIcon,
-};
-
-const focusOutcome: RefCallback<HTMLDivElement> = (outcome) => {
-  outcome?.focus();
 };
 
 type PresentationFlags = Readonly<{ focus: boolean; pending: boolean; stale: boolean }>;
@@ -43,7 +40,7 @@ export const AlertFeedback = ({
 
   return (
     <Alert
-      ref={focus ? focusOutcome : undefined}
+      ref={focus ? focusAlert : undefined}
       role={pending ? "status" : "alert"}
       tabIndex={focus ? -1 : undefined}
       variant={feedback.variant}

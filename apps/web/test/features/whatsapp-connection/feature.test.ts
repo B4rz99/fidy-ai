@@ -194,6 +194,19 @@ it("offers Conectar WhatsApp to a User without WhatsApp, and shows the next prom
     })
   ));
 
+it("moves focus to the main landmark when the User declines while the page has no heading", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt(missing);
+
+      container.querySelector("main h1")?.remove();
+      yield* click(container, "Ahora no");
+
+      expect(container.textContent).not.toContain(prompt);
+      expect(document.activeElement?.tagName).toBe("MAIN");
+    })
+  ));
+
 it("opens WhatsApp with the code in a prefilled message and waits for it", () =>
   scenario(
     Effect.gen(function* () {

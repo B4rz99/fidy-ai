@@ -59,26 +59,20 @@ const offer = (refusal: Option.Option<Refusal>): ConnectionView => ({
   issuing: false,
 });
 
-const viewFor = (
-  standing: WhatsAppStanding | Standing,
-  refusal: Option.Option<Refusal>
-): ConnectionView => {
+const restoredView = (standing: WhatsAppStanding): ConnectionView =>
+  standing.status === "confirming"
+    ? { step: "confirming", phoneSuffix: standing.phoneSuffix, deciding: Option.none() }
+    : offer(Option.none());
+
+const viewOf = (standing: Standing): ConnectionView => {
   if (standing.status === "connected") return { step: "connected" };
 
   if (standing.status === "confirming") {
     return { step: "confirming", phoneSuffix: standing.phoneSuffix, deciding: Option.none() };
   }
 
-  return offer(refusal);
+  return offer(Option.some(standing.refusal));
 };
-
-const restoredView = (standing: WhatsAppStanding): ConnectionView =>
-  viewFor(standing, Option.none());
-
-const viewOf = (standing: Standing): ConnectionView =>
-  standing.status === "refused"
-    ? viewFor(standing, Option.some(standing.refusal))
-    : viewFor(standing, Option.none());
 
 type Commands = Readonly<{
   start: (input: StartCommand | typeof Atom.Interrupt) => void;

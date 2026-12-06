@@ -268,7 +268,7 @@ it("reports the User's cancellation after Cancelar", () =>
         expect(container.textContent).toContain("Cancelaste la vinculación")
       );
       expect(container.textContent).toContain("código de recuperación nuevo en Cuenta");
-      expect(focusedText()).toContain("Cancelaste la vinculación");
+      expect(focusedText()).toContain("Ahora no");
     })
   ));
 

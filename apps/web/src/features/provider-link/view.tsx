@@ -143,7 +143,7 @@ const linkPresentation: Readonly<Record<FeedbackStatus, FeedbackPresentation>> =
   owned: "plain",
   stale: "stale",
   refused: "plain",
-  cancelled: "focused",
+  cancelled: "plain",
   uncertain: "plain",
 };
 

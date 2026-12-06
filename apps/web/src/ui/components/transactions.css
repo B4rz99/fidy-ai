@@ -756,7 +756,7 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
 }
 @media (min-width: 901px) {
   [data-transaction-slot~="transaction-workspace"] > .workspace-page-header {
-    padding-right: 180px;
+    padding-right: 158px;
   }
 }
 [data-transaction-slot~="transaction-columns"] {
@@ -792,6 +792,9 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   [data-transaction-slot~="transaction-records"],
   [data-transaction-slot~="transaction-context-panel"] {
     min-height: 0;
+  }
+  [data-transaction-slot~="transaction-context-panel"] {
+    align-self: stretch;
   }
 }
 [data-transaction-slot~="transaction-context-panel"] h2 {

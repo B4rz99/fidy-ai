@@ -47,6 +47,8 @@ export const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-12",
+        "icon-round": "size-11 rounded-full lg:size-9",
+        inline: "min-h-11 gap-2 px-3 py-2.5 lg:min-h-9 lg:py-1",
       },
     },
     compoundVariants: [

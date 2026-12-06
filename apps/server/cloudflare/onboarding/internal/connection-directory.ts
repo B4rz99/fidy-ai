@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type Cause, Clock, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { callersRoutedTo, routedAttempt } from "../../directory/contract";
+import { callersRoutedTo, committedPendingAttempt, routedAttempt } from "../../directory/contract";
 import {
   establishWhatsAppRoute,
   findWhatsAppRoute,
@@ -185,8 +185,14 @@ const pageSize = 32;
 
 export const drainCallerExpiry = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
+  const pending = committedPendingAttempt("whatsapp_consent_exchanges.id");
 
-  yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
+  yield* sql.unsafe(
+    "DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE expires_at_ms<=? AND NOT " +
+      pending.sql +
+      " ORDER BY expires_at_ms LIMIT ?)",
+    [now, ...pending.params, pageSize]
+  );
   yield* sql`DELETE FROM whatsapp_consent_sends WHERE inbound IN(SELECT inbound FROM whatsapp_consent_sends WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM whatsapp_connect_codes WHERE digest IN(SELECT digest FROM whatsapp_connect_codes WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
 });

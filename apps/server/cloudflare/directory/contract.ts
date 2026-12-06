@@ -346,6 +346,11 @@ export const routedAttempt = (column: string): OwnedStatement => ({
   params: [],
 });
 
+export const committedPendingAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column} AND w.committed=1 AND w.established=0)`,
+  params: [],
+});
+
 export const callersRoutedTo = (user: string): OwnedStatement => ({
   sql: "SELECT portfolio,bsuid FROM whatsapp_routes WHERE user_id=?",
   params: [user],

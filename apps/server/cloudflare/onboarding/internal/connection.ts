@@ -360,6 +360,8 @@ const repairCommittedRoute = Effect.fn(function* (
 
   if (restored.ok) return "repaired" as const;
 
+  if (restored.status !== refusedStatus) return "deferred" as const;
+
   if (!(yield* detachWhatsAppIdentity(user))) return "deferred" as const;
 
   return "detached" as const;

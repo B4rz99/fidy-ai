@@ -35,10 +35,12 @@ import {
 import {
   chargeBootstrapWindows,
   commitWhatsAppRoute,
+  confirmWhatsAppRoute,
   establishWhatsAppRoute,
   findWhatsAppRoute,
   findWhatsAppRouteForAttempt,
   holdsWhatsAppRoute,
+  releaseCommittedWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
 } from "../../directory/operations";
@@ -242,17 +244,13 @@ const getCallerState = Effect.fn(function* (inbound: CallerInbound) {
   const route = yield* findWhatsAppRoute(inbound.caller);
 
   if (Option.isSome(route)) {
-    const { user, attempt, established, committed, fenced } = route.value;
+    const { user, attempt, established, committed, confirmed, fenced } = route.value;
 
     if (fenced) return CallerState.Fenced();
 
-    if (established) return CallerState.Member({ user });
+    if (established || (committed && confirmed)) return CallerState.Member({ user });
 
-    if (committed) {
-      yield* establishWhatsAppRoute({ user, attempt });
-
-      return CallerState.Member({ user });
-    }
+    if (committed) return CallerState.Reserved({ user, purpose: ExchangePurpose.Signup() });
 
     return CallerState.Reserved({ user, purpose: yield* routedPurpose(attempt) });
   }
@@ -456,7 +454,7 @@ const release = Effect.fn(function* (user: UserId, exchange: PendingConsentExcha
 
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      yield* releaseWhatsAppRoute({ user, attempt: exchange });
+      yield* releaseCommittedWhatsAppRoute({ user, attempt: exchange });
       yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${exchange}`;
     })
   );
@@ -479,6 +477,28 @@ const keepSignupRoute = Effect.fn(function* (
   if (Option.isSome(route)) return true;
 
   return yield* reserveWhatsAppRoute({ ...inbound.caller, user, attempt: exchange });
+});
+
+const establishSignupRoute = Effect.fn(function* (
+  user: UserId,
+  exchange: PendingConsentExchangeId
+) {
+  const established = yield* establish(user, exchange).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning({ component: "onboarding", operation: "establishSignupRoute", cause })
+    ),
+    Effect.result
+  );
+
+  if (Result.isSuccess(established) && established.success) return true;
+
+  yield* Effect.logWarning({
+    component: "onboarding",
+    operation: "establishSignupRoute",
+    outcome: "deferred",
+  });
+
+  return false;
 });
 
 const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, users: Users) {
@@ -504,19 +524,6 @@ const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, 
     return "released" as const;
   }
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))(
-    reservation.value
-  );
-
-  const created = yield* post(users.getByName(user), localSignupUrl, body);
-
-  if (created.status === refusedStatus) {
-    yield* release(user, reservation.value.consent.exchange);
-
-    return "released" as const;
-  }
-
-  if (!created.ok) return yield* new CallerUnavailable({ cause: created.status });
   const exchange = reservation.value.consent.exchange;
 
   if (!(yield* keepSignupRoute(inbound, user, exchange))) {
@@ -524,9 +531,24 @@ const commitSignup = Effect.fn(function* (inbound: CallerInbound, user: UserId, 
   }
 
   yield* commitWhatsAppRoute({ user, attempt: exchange });
-  const established = yield* Effect.result(establish(user, exchange));
 
-  return Result.isSuccess(established) && established.success
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))(
+    reservation.value
+  );
+
+  const created = yield* post(users.getByName(user), localSignupUrl, body);
+
+  if (created.status === refusedStatus) {
+    yield* release(user, exchange);
+
+    return "released" as const;
+  }
+
+  if (!created.ok) return yield* new CallerUnavailable({ cause: created.status });
+
+  yield* confirmWhatsAppRoute({ user, attempt: exchange });
+
+  return (yield* establishSignupRoute(user, exchange))
     ? ("routed" as const)
     : ("committed" as const);
 });

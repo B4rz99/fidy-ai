@@ -475,14 +475,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           directory.exec("UPDATE whatsapp_consent_exchanges SET expires_at_ms=1")
         );
 
-        expect(yield* send(text("Hola de nuevo"), { occurredMs: now + 3000 })).toBe(202);
+        const owner = (yield* native(() =>
+          runtime.getDurableObjectNamespace("DIRECTORY", "core")
+        )).getByName("directory-v1");
+
+        expect(
+          (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+        ).toBe(204);
         expect(
           yield* native(() =>
             directory.exec(
-              "SELECT count(*) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established FROM whatsapp_routes"
+              "SELECT count(*) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE committed=1) AS committed,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established FROM whatsapp_routes"
             )
           )
-        ).toEqual([{ routes: 1, established: 1 }]);
+        ).toEqual([{ routes: 1, committed: 1, established: 1 }]);
+
+        expect(yield* send(text("Hola de nuevo"), { occurredMs: now + 3000 })).toBe(202);
 
         const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
         expect(
@@ -491,6 +499,60 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* native(() => store.exec(evidence))).toEqual([
           { users: 1, consents: 1, trial: 604800000, identity: caller },
         ]);
+      })
+  );
+  test.effect(
+    "recovers a committed route whose User creation response was lost without another signup",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { directory, send, outbound, outboundAfter } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        expect(
+          yield* send(acepto, {
+            reply: invitation.id,
+            message: "wamid.accept",
+            occurredMs: now + 2000,
+          })
+        ).toBe(200);
+        const { userId, store } = yield* registered(subject);
+
+        yield* native(() =>
+          directory.exec(
+            "UPDATE whatsapp_routes SET established=0,confirmed=0 WHERE user_id=?",
+            userId
+          )
+        );
+
+        expect(
+          yield* send(text("Hola otra vez"), {
+            message: "wamid.recover",
+            occurredMs: now + 3000,
+          })
+        ).toBe(202);
+        expect(
+          yield* native(() =>
+            directory.exec("SELECT count(*) AS n FROM whatsapp_routes WHERE established=1")
+          )
+        ).toEqual([{ n: 1 }]);
+
+        const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
+        expect(
+          messages.filter(({ body }) => body === whatsappSignupDisclosure().text)
+        ).toHaveLength(1);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ users: 1, consents: 1 }]);
       })
   );
   test.effect("removes an expired unattached connection and its phone evidence on the alarm", () =>

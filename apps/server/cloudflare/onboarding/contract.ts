@@ -1,6 +1,7 @@
 import { Data, Schema, type Types } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import { committedPendingAttempt } from "../directory/contract";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
 import type { StoreCapacity } from "../runtime/sqlite/contract";
 import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboarding/contract";
@@ -30,8 +31,10 @@ export const whatsappConnectionSchema = (): ReadonlyArray<string> => [
   "CREATE TABLE whatsapp_connection_settlements(user_id TEXT PRIMARY KEY REFERENCES users(id),protocol TEXT NOT NULL CHECK(protocol IN('committed','cancelled')),exchange_id TEXT NOT NULL,expires_at_ms INTEGER NOT NULL) STRICT",
 ];
 
+const pendingSignup = committedPendingAttempt("e.id");
+
 export const callerExpiryDeadlines = (): ReadonlyArray<string> => [
-  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e",
+  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e WHERE NOT " + pendingSignup.sql,
   "SELECT min(expires_at_ms) FROM whatsapp_consent_sends",
   "SELECT min(expires_at_ms) FROM whatsapp_connect_codes",
 ];

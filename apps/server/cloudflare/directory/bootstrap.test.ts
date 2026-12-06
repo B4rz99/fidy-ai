@@ -1,6 +1,7 @@
 import { handoffCancelUrl } from "./contract";
 import { browser } from "../browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
+import { ownerCheckUrl } from "../maintenance/contract";
+import { native, nativeBrowserPlatform, nativeHostedPlatform } from "../user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
@@ -426,5 +427,60 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"))
         ).toEqual([{ n: active ? 1 : 0 }]);
       })
+  );
+  test.effect("schedules the Directory alarm for a committed unestablished route", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeHostedPlatform)();
+
+      const directory = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+      );
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      yield* native(() =>
+        directory.exec(
+          "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,committed,confirmed) VALUES('portfolio','bsuid','10000000-0000-4000-8000-000000000901','attempt',1,1)"
+        )
+      );
+
+      expect(
+        (yield* native(() => owner.fetch(ownerCheckUrl, { method: "POST" }))).headers.get(
+          "fidy-alarm-repaired"
+        )
+      ).toBe("1");
+    })
+  );
+  test.effect("ignores a committed route fenced by erasure when scheduling the alarm", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeHostedPlatform)();
+
+      const directory = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+      );
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      yield* native(() =>
+        directory.exec(
+          "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,committed,confirmed) VALUES('portfolio','bsuid','10000000-0000-4000-8000-000000000901','attempt',1,1)"
+        )
+      );
+      yield* native(() =>
+        directory.exec(
+          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES('10000000-0000-4000-8000-000000000901','20000000-0000-4000-8000-000000000901',1)"
+        )
+      );
+
+      expect(
+        (yield* native(() => owner.fetch(ownerCheckUrl, { method: "POST" }))).headers.get(
+          "fidy-alarm-repaired"
+        )
+      ).toBe("0");
+    })
   );
 });

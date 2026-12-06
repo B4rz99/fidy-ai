@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { UserStore as NativeUserStore } from "../core-worker";
+import { Directory as NativeDirectory, UserStore as NativeUserStore } from "../core-worker";
 
 const statusUnavailable = 503;
 
@@ -163,5 +163,15 @@ export class UserStore extends NativeUserStore {
       .then((held) =>
         held === true ? this.ctx.storage.put("fixture-missed-alarm", true) : super.alarm()
       );
+  }
+}
+
+export class Directory extends NativeDirectory {
+  override fetch(request: Request): Promise<Response> {
+    if (request.url === "https://fixture.invalid/clocked-alarm") {
+      return this.alarm().then(() => new Response(null, { status: 204 }));
+    }
+
+    return super.fetch(request);
   }
 }

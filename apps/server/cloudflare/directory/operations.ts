@@ -25,11 +25,13 @@ import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import {
   commitWhatsAppRoute as commitRoute,
+  confirmWhatsAppRoute as confirmRoute,
   establishCommittedWhatsAppRoutes as establishCommittedRoutes,
   establishWhatsAppRoute as establishRoute,
   findWhatsAppRoute as findRoute,
   findWhatsAppRouteForAttempt as findRouteForAttempt,
   holdsWhatsAppRoute as holdsRoute,
+  releaseCommittedWhatsAppRoute as releaseCommittedRoute,
   releaseWhatsAppRoute as releaseRoute,
   releaseStaleWhatsAppRoute as releaseStaleRoute,
   releaseUnestablishedWhatsAppRoute as releaseUnestablishedRoute,
@@ -55,12 +57,17 @@ export const reserveWhatsAppRoute: typeof reserveRoute = (route) => reserveRoute
 
 export const commitWhatsAppRoute: typeof commitRoute = (attempt) => commitRoute(attempt);
 
+export const confirmWhatsAppRoute: typeof confirmRoute = (attempt) => confirmRoute(attempt);
+
 export const establishWhatsAppRoute: typeof establishRoute = (attempt) => establishRoute(attempt);
 
 export const establishCommittedWhatsAppRoutes: typeof establishCommittedRoutes = () =>
   establishCommittedRoutes();
 
 export const releaseWhatsAppRoute: typeof releaseRoute = (attempt) => releaseRoute(attempt);
+
+export const releaseCommittedWhatsAppRoute: typeof releaseCommittedRoute = (attempt) =>
+  releaseCommittedRoute(attempt);
 
 export const releaseUnestablishedWhatsAppRoute: typeof releaseUnestablishedRoute = (user) =>
   releaseUnestablishedRoute(user);

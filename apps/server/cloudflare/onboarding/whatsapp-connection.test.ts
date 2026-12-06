@@ -1071,4 +1071,122 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toEqual([{ intents: 0, identity: 1 }]);
       })
   );
+  test.effect(
+    "detaches the identity when another User holds the number of a missing committed connection",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+        const { session, store } = yield* offerConnection(subject);
+
+        const [owner] = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ id: Schema.String }))
+        )(yield* native(() => store.exec("SELECT id FROM users")));
+
+        if (owner === undefined) return yield* Effect.die("Missing web User");
+
+        const userStore = (yield* native(() =>
+          subject.runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(owner.id);
+
+        yield* native(() => userStore.fetch("https://fixture.invalid/hold-alarm"));
+        yield* native(() =>
+          subject.directory.exec(
+            "CREATE TRIGGER fail_establish BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'establish'); END"
+          )
+        );
+        expect((yield* subject.decide(session, "confirm")).status).toBe(200);
+        yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
+
+        const [identity] = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ portfolio: Schema.String, bsuid: Schema.String }))
+        )(
+          yield* native(() =>
+            store.exec(
+              "SELECT whatsapp_portfolio_id AS portfolio,whatsapp_bsuid AS bsuid FROM users"
+            )
+          )
+        );
+
+        if (identity === undefined) return yield* Effect.die("Missing WhatsApp identity");
+
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_routes"));
+        yield* native(() =>
+          subject.directory.exec(
+            "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,committed) VALUES(?,?,?, 'held',1)",
+            identity.portfolio,
+            identity.bsuid,
+            "10000000-0000-4000-8000-000000000902"
+          )
+        );
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_consent_exchanges"));
+
+        const now = yield* Clock.currentTimeMillis;
+        yield* native(() => userStore.fetch("https://fixture.invalid/resume-alarm"));
+        yield* native(() =>
+          userStore.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 1000))
+        );
+        expect((yield* subject.standing(session)).body).toEqual({ status: "expired" });
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_connection_settlements) AS intents,(SELECT count(*) FROM users WHERE whatsapp_bsuid IS NOT NULL) AS identity"
+            )
+          )
+        ).toEqual([{ intents: 0, identity: 0 }]);
+      })
+  );
+  test.effect.each([
+    [
+      "503",
+      "CREATE TRIGGER fail_restore BEFORE INSERT ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END",
+    ],
+    [
+      "404",
+      "CREATE TRIGGER skip_restore BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(IGNORE); END",
+    ],
+  ] as const)(
+    "defers a missing committed connection when the Directory restore answers %s",
+    ([, trigger]) =>
+      Effect.gen(function* () {
+        const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+        const { session, store } = yield* offerConnection(subject);
+
+        const [owner] = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ id: Schema.String }))
+        )(yield* native(() => store.exec("SELECT id FROM users")));
+
+        if (owner === undefined) return yield* Effect.die("Missing web User");
+
+        const userStore = (yield* native(() =>
+          subject.runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(owner.id);
+
+        yield* native(() => userStore.fetch("https://fixture.invalid/hold-alarm"));
+        yield* native(() =>
+          subject.directory.exec(
+            "CREATE TRIGGER fail_establish BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'establish'); END"
+          )
+        );
+        expect((yield* subject.decide(session, "confirm")).status).toBe(200);
+        yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_routes"));
+        yield* native(() => subject.directory.exec("DELETE FROM whatsapp_consent_exchanges"));
+        yield* native(() => subject.directory.exec(trigger));
+
+        const now = yield* Clock.currentTimeMillis;
+        yield* native(() => userStore.fetch("https://fixture.invalid/resume-alarm"));
+        yield* native(() =>
+          userStore.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 1000))
+        );
+
+        expect((yield* subject.standing(session)).body).toEqual({ status: "connected" });
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_connection_settlements) AS intents,(SELECT count(*) FROM users WHERE whatsapp_bsuid IS NOT NULL) AS identity"
+            )
+          )
+        ).toEqual([{ intents: 1, identity: 1 }]);
+      })
+  );
 });

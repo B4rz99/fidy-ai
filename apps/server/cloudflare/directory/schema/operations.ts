@@ -275,5 +275,10 @@ export const directoryHistory: StoreHistory = {
       id: "committed-whatsapp-routes",
       statements: ["ALTER TABLE whatsapp_routes ADD COLUMN committed INTEGER NOT NULL DEFAULT 0"],
     },
+    {
+      version: 18,
+      id: "confirmed-whatsapp-routes",
+      statements: ["ALTER TABLE whatsapp_routes ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0"],
+    },
   ],
 };

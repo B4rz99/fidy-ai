@@ -62,7 +62,7 @@ export const directoryDeadline = Effect.gen(function* () {
       ((SELECT min(expires_at_ms) FROM pat_routes)),
       ((SELECT min(expires_at_ms) FROM pat_bootstrap)),
       ((SELECT min(expires_at_ms) FROM bootstrap_admissions)),
-      ((SELECT CASE WHEN EXISTS(SELECT 1 FROM whatsapp_routes WHERE committed=1 AND established=0) THEN 0 END)),
+      ((SELECT CASE WHEN EXISTS(SELECT 1 FROM whatsapp_routes r WHERE r.committed=1 AND r.confirmed=1 AND r.established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id)) THEN 0 END)),
       ((SELECT min(expires_at_ms) FROM (${settledPairings}))),
       ${callerExpiryDeadlines()
         .map((deadline) => `((${deadline}))`)

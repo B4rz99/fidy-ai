@@ -194,6 +194,7 @@ import {
 } from "../whatsapp/contract";
 import {
   deliverLocalNotices,
+  hasUnsettledForwardingAddress,
   nativeDeliveryRequest,
   nativeVoiceRefusal,
   repairLocalNoticeAlarm,
@@ -371,6 +372,10 @@ const deliverThenOffer = Effect.fn(
         deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
       )
     );
+
+    if (yield* hasUnsettledForwardingAddress()) {
+      return { attempted: delivered.attempted, failed: delivered.failed };
+    }
 
     const offered = yield* offerLocalHostedReply(env, storage, owns);
 

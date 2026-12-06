@@ -67,7 +67,9 @@ export const amendOnboardingAnswer = Effect.fn(function* (
   const offered =
     yield* sql`UPDATE onboarding_progress SET email_offer_turn=${input.turn} WHERE user_id=${input.user} AND email_offer_turn IS NULL RETURNING 1`;
 
-  return offered.length === 1 ? asked.value : input.answer;
+  if (offered.length !== 1) return input.answer;
+
+  return input.answer.includes(emailCaptureOffer) ? input.answer : asked.value;
 });
 
 const NextOffer = Schema.Tuple([Schema.Struct({ due: Schema.OptionFromNullOr(Schema.Int) })]);

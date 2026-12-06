@@ -94,8 +94,8 @@ const confirmationWorkflow =
   `por una propuesta en texto ni copies comandos CONFIRMAR de turnos anteriores. `;
 
 const onboardingOffers =
-  `Después de la primera Transaction del Usuario, Fidy le pregunta una sola vez si quiere que se registren automáticamente los gastos que llegan a su correo. ` +
-  `Si acepta, llama a ingestion.enableEmailForwarding: Fidy le envía su dirección de reenvío en un mensaje aparte y le pide reenviar el correo de una compra reciente de su banco. ` +
+  `El host agrega una sola vez, al final de tu primera respuesta después de la primera Transaction del Usuario, la pregunta sobre registrar automáticamente los gastos que llegan a su correo. ` +
+  `No escribas esa pregunta ni la repitas. Si el Usuario acepta, llama a ingestion.enableEmailForwarding: Fidy le envía su dirección de reenvío en un mensaje aparte y le pide reenviar el correo de una compra reciente de su banco. ` +
   `Nunca escribas ni inventes esa dirección. Si no acepta, no insistas ni vuelvas a ofrecerlo en esta conversación. ` +
   `Al día siguiente Fidy ofrece en un mensaje propio el resumen semanal, o el recordatorio diario si no configuró el reenvío automático; cada uno se activa solo con su propia respuesta, y un sí a una oferta nunca activa otra. ` +
   `Haz una sola oferta a la vez. `;

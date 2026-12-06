@@ -8,6 +8,7 @@ import type {
 import type { NativeReminderEnvironment } from "../insights/contract";
 import { offerLocalProactivity } from "../insights/runtime";
 import { admitWhatsAppCaller as admitCaller } from "./internal/caller-ingress";
+import { expireWhatsAppConnections } from "./internal/connection";
 import { advanceNextDayOffer } from "./internal/next-day";
 
 export const admitWhatsAppCaller = Effect.fn(function* (
@@ -27,6 +28,8 @@ export const advanceOnboarding = Effect.fn(function* (
   environment: NativeReminderEnvironment,
   storage: DurableObjectStorage
 ) {
+  yield* expireWhatsAppConnections();
+
   const advanced = yield* advanceNextDayOffer(
     (offer) => offerLocalProactivity(environment, offer),
     storage

@@ -448,6 +448,16 @@ export const deliverNotices = Effect.fn(function* (
   return { attempted: rows.length, failed: failures.reduce((sum, failed) => sum + failed, 0) };
 });
 
+export const hasUnsettledForwardingAddress = Effect.fn(function* () {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const [pending] =
+    yield* sql`SELECT 1 FROM whatsapp_notices WHERE kind='ForwardingAddress' AND outcome IS NULL AND not_before_ms<=${now} AND expires_ms>${now} LIMIT 1`;
+
+  return pending !== undefined;
+});
+
 const NextDue = Schema.Struct({ due: Schema.NullOr(Schema.Int) });
 
 export const repairNoticeAlarm = Effect.fn(function* (

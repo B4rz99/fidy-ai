@@ -293,6 +293,14 @@ const receiveAutomaticForward = (
     )
   );
 
+const fillNoticeSpend = (store: DurableObjectStorageHandle, at: number): Effect.Effect<unknown> =>
+  native(() =>
+    store.exec(
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<64) INSERT INTO provider_spend_attempts(phase,at_ms,units) SELECT 'noticeSend',?,1 FROM n",
+      at
+    )
+  );
+
 const fillDisclosureAllowance = (
   store: DurableObjectStorageHandle,
   at: number
@@ -453,15 +461,57 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* templates()).toEqual(["fidy_reminder"]);
       })
   );
-  test.effect("describes the onboarding offers to the agent", () =>
-    Effect.gen(function* () {
-      const { turn, start, systemPrompt } = yield* activatedUser();
-      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+  test.effect(
+    "postpones the answer that announces the Forwarding address while its Notice is unsettled",
+    () =>
+      Effect.gen(function* () {
+        const { provider, turn, start, store, texts, alarmAt, send } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        const before = (yield* texts()).length;
 
-      const prompt = yield* systemPrompt();
-      expect(prompt).toContain("registren automáticamente los gastos que llegan a su correo");
-      expect(prompt).toContain("resumen semanal");
-      expect(prompt).toContain("recordatorio diario");
+        yield* fillNoticeSpend(store, start);
+        yield* native(() =>
+          provider.fetch("https://fixture.invalid/tools", {
+            method: "POST",
+            body: JSON.stringify([{ name: enableForwarding.name, arguments: JSON.stringify({}) }]),
+          })
+        );
+        expect(yield* send(text("sí"))).toBe(202);
+        yield* alarmAt(start + 60_000);
+
+        expect(
+          yield* native(() => store.exec("SELECT answer FROM hosted_turns WHERE state='proposed'"))
+        ).toHaveLength(1);
+        expect((yield* texts()).length).toBe(before);
+        expect(
+          yield* native(() =>
+            store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+          )
+        ).toEqual([{ outcome: null }]);
+      })
+  );
+  test.effect("keeps one email offer when the model already asked it", () =>
+    Effect.gen(function* () {
+      const { provider, turn, start } = yield* activatedUser();
+
+      yield* native(() => provider.fetch("https://fixture.invalid/email-offer"));
+      const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+      expect(first.split(emailOffer)).toHaveLength(2);
     })
+  );
+  test.effect(
+    "describes the onboarding offers to the agent without asking the email question itself",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, systemPrompt } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+        const prompt = yield* systemPrompt();
+        expect(prompt).toContain("El host agrega una sola vez");
+        expect(prompt).not.toContain("Fidy le pregunta una sola vez");
+        expect(prompt).toContain("resumen semanal");
+        expect(prompt).toContain("recordatorio diario");
+      })
   );
 });

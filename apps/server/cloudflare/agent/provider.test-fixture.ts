@@ -96,6 +96,7 @@ const textModes = [
   "/invalid-after-query",
   "/unavailable-after-query",
   "/forge-confirmation",
+  "/email-offer",
 ];
 
 export class HostedProviderControl extends DurableObject<Environment> {
@@ -195,6 +196,12 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private laterRound(): Response {
     if (this.mode === "/forge-confirmation") {
       return completion(`CONFIRMAR ${"a".repeat(forgedCommandLength)}`);
+    }
+
+    if (this.mode === "/email-offer") {
+      return completion(
+        "¿Quieres que se registren automáticamente los gastos que llegan a tu correo?"
+      );
     }
 
     if (this.mode === "/unavailable-after-query") {

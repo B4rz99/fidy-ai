@@ -452,6 +452,122 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toEqual([{ n: 0 }]);
       })
   );
+  test.effect("removes an expired unattached connection and its phone evidence on the alarm", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(200);
+      const { userId, store } = yield* registered(subject);
+
+      yield* native(() =>
+        store.exec(
+          "UPDATE users SET whatsapp_portfolio_id=NULL,whatsapp_bsuid=NULL,whatsapp_endpoint=NULL,whatsapp_verified_at_ms=NULL"
+        )
+      );
+      yield* native(() =>
+        store.exec(
+          "INSERT INTO whatsapp_connections(user_id,session_id,code_digest,expires_at_ms,exchange_id,portfolio,bsuid,endpoint,phone_suffix,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms) VALUES(?,'session',? ,1,'exchange','portfolio','bsuid','endpoint','4567','{}','wamid.disclosure','wamid.decision',?,?)",
+          userId,
+          "a".repeat(64),
+          now,
+          now
+        )
+      );
+
+      const user = (yield* native(() =>
+        runtime.getDurableObjectNamespace("USER_STORE", "core")
+      )).getByName(userId);
+
+      const alarm = yield* native(() =>
+        user.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 7_200_000))
+      );
+
+      expect(alarm.status).toBe(204);
+      expect(
+        yield* native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_connections) AS connections,(SELECT count(*) FROM users WHERE whatsapp_bsuid IS NOT NULL) AS attached"
+          )
+        )
+      ).toEqual([{ connections: 0, attached: 0 }]);
+    })
+  );
+  test.effect.each([
+    ["Processing Consent is withdrawn", "processing"],
+    ["an erasure starts", "erasure"],
+  ] as const)("sends no Notice when %s before its delivery", ([, kind]) =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(200);
+      const { userId, store } = yield* registered(subject);
+      const before = (yield* outbound(caller)).length;
+
+      yield* native(() =>
+        store.exec(
+          'INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(\'guard-notice\',?,\'ManualForwardOutcome\',\'guard\',\'{"_tag":"ManualForwardOutcome","receipt":"10000000-0000-4000-8000-000000000902","text":"Mensaje de prueba"}\',\'10000000-0000-4000-8000-000000000901\',?,?,?,?,?)',
+          userId,
+          now,
+          now,
+          now + 3_600_000,
+          now + 3_600_000,
+          now
+        )
+      );
+      yield* native(() =>
+        kind === "erasure"
+          ? store.exec(
+              "INSERT INTO erasure_requests(id,user_id,state) VALUES('guard-erasure',?,'Draining')",
+              userId
+            )
+          : store.exec(
+              "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('guard-withdrawal',?,'processing_withdrawal',?)",
+              userId,
+              now
+            )
+      );
+
+      const user = (yield* native(() =>
+        runtime.getDurableObjectNamespace("USER_STORE", "core")
+      )).getByName(userId);
+
+      const alarm = yield* native(() =>
+        user.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 1000))
+      );
+
+      expect(alarm.status).toBe(204);
+      expect((yield* outbound(caller)).length).toBe(before);
+      expect(
+        yield* native(() =>
+          store.exec("SELECT outcome FROM whatsapp_notices WHERE id='guard-notice'")
+        )
+      ).toEqual([{ outcome: kind === "erasure" ? "withdrawn" : null }]);
+    })
+  );
   test.effect(
     "creates nothing when acceptance fails part-way and completes exactly once on redelivery",
     () =>

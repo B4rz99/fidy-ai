@@ -57,6 +57,9 @@ after.
   masked number before the WhatsAppIdentity is attached. A caller whose phone number WhatsApp
   withholds is refused, and an expired or stale connection attempt is answered as expired, never
   with the signup invitation. Fidy never merges two Users.
+- **Retired pending-consent draft.** The unused `draftPendingConsent` and `PendingConsentDraft`
+  policy are retired. The Directory's WhatsApp consent exchange and its explicit decision,
+  disclosure and expiry state carry the pending decision the draft used to describe.
 - **One onboarding owner.** Activation, the email offer, the next-day offer, the welcome and the
   trial-end linking reminder belong to one onboarding owner. It changes other owners' data only
   through their published operations: Directory WhatsApp routes, Users and WhatsAppIdentities

@@ -459,6 +459,17 @@ export const recordConnectionSetback = Effect.fn(function* (
 
 const ConfirmingRow = Schema.Array(Schema.Struct({ phone_suffix: PhoneSuffix }));
 
+const connectionRetentionGraceMs = 3_600_000;
+
+export const expireWhatsAppConnections = Effect.fn(function* () {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* sql`DELETE FROM whatsapp_connections WHERE expires_at_ms<=${now - connectionRetentionGraceMs} AND NOT EXISTS(SELECT 1 FROM users WHERE id=whatsapp_connections.user_id AND whatsapp_bsuid IS NOT NULL)`.pipe(
+    withStoreCapacity("required")
+  );
+});
+
 export const getWhatsAppStanding = Effect.fn(function* (user: UserId, session: WebSessionId) {
   if (yield* isConnected(user)) return { status: "connected" } satisfies WhatsAppStanding;
   const sql = yield* SqliteClient;

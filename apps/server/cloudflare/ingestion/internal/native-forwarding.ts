@@ -160,6 +160,12 @@ export const readForwarding = Effect.fnUntraced(function* (userId: UserId, curre
   });
 });
 
+export const forwardingAddressOf = Effect.fn(function* (userId: UserId) {
+  const address = yield* addressFor(userId);
+
+  return forwardingAddress(address.local_part);
+});
+
 export const dispatchLocalForwarding = Effect.fn(
   function* (unit: {
     request: Request;

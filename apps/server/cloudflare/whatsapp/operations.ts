@@ -2,10 +2,14 @@ import {
   admitNotice as admitNoticeOwned,
   stageNotice as stageNoticeOwned,
 } from "./internal/notice-staging";
+import { forwardingAddressStanding as forwardingAddressStandingOwned } from "./internal/notice-standing";
 import {
   claimRegisteredSend as claimRegisteredSendOwned,
   recordRegisteredSend as recordRegisteredSendOwned,
 } from "./internal/registered-send";
+
+export const forwardingAddressStanding: typeof forwardingAddressStandingOwned = (...args) =>
+  forwardingAddressStandingOwned(...args);
 
 export const claimRegisteredSend: typeof claimRegisteredSendOwned = (...args) =>
   claimRegisteredSendOwned(...args);

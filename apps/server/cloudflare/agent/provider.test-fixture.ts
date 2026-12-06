@@ -296,7 +296,24 @@ export class HostedProviderControl extends DurableObject<Environment> {
     )(raw);
 
     if (body.template !== undefined) this.templates.push(body.template.name);
+
+    if (this.kapsoRejects > 0) {
+      this.kapsoRejects -= 1;
+
+      return Response.json({ error: "invalid recipient" }, { status: 403 });
+    }
+
     this.kapsoMessages.push({ id: "wamid.outbound-" + (this.kapsoMessages.length + 1), body: raw });
+
+    if (this.kapsoAccepts > 0) {
+      this.kapsoAccepts -= 1;
+
+      return Response.json({
+        messaging_product: "whatsapp",
+        messages: [{ id: "wamid.outbound-" + this.kapsoMessages.length }],
+      });
+    }
+
     this.sends += 1;
     this.correlation = body.biz_opaque_callback_data;
 
@@ -316,13 +333,31 @@ export class HostedProviderControl extends DurableObject<Environment> {
       : Option.none();
   }
   private kapsoOutages = 0;
+  private kapsoRejects = 0;
+  private kapsoAccepts = 0;
   private armKapsoOutage(): Promise<Response> {
     this.kapsoOutages += 1;
 
     return Promise.resolve(new Response(null, { status: 204 }));
   }
+  private armKapsoReject(): Promise<Response> {
+    this.kapsoRejects += 1;
+
+    return Promise.resolve(new Response(null, { status: 204 }));
+  }
+  private armKapsoAccept(): Promise<Response> {
+    this.kapsoAccepts += 1;
+
+    return Promise.resolve(new Response(null, { status: 204 }));
+  }
   private directSend(body: unknown, recipient: string): Response {
     if (recipient.includes("Uncertain")) return new Response(null, { status: 503 });
+
+    if (this.kapsoRejects > 0) {
+      this.kapsoRejects -= 1;
+
+      return Response.json({ error: "invalid recipient" }, { status: 403 });
+    }
 
     if (this.kapsoOutages > 0) {
       this.kapsoOutages -= 1;
@@ -339,12 +374,29 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return Response.json({ messaging_product: "whatsapp", messages: [{ id }] });
   }
+  private kapsoControl(request: Request): Option.Option<Promise<Response>> {
+    if (request.url === "https://fixture.invalid/kapso-outage") {
+      return Option.some(this.armKapsoOutage());
+    }
+
+    if (request.url === "https://fixture.invalid/kapso-reject") {
+      return Option.some(this.armKapsoReject());
+    }
+
+    if (request.url === "https://fixture.invalid/kapso-accept") {
+      return Option.some(this.armKapsoAccept());
+    }
+
+    return Option.none();
+  }
   override fetch(request: Request): Promise<Response> {
     const recorded = this.recordedSends(request.url);
 
     if (Option.isSome(recorded)) return Promise.resolve(recorded.value);
 
-    if (request.url === "https://fixture.invalid/kapso-outage") return this.armKapsoOutage();
+    const kapso = this.kapsoControl(request);
+
+    if (Option.isSome(kapso)) return kapso.value;
 
     if (request.url === "https://fixture.invalid/compaction") {
       return Effect.runPromise(this.configureCompaction(request));

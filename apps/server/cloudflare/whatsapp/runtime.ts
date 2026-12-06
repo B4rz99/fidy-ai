@@ -1,6 +1,5 @@
 import {
   deliverNotices as deliverNoticesOwned,
-  hasUnsettledForwardingAddress as hasUnsettledOwned,
   repairNoticeAlarm as repairNoticeAlarmOwned,
 } from "./internal/notice-delivery";
 import { refuseVoice } from "./internal/voice-refusal";
@@ -26,6 +25,3 @@ export const deliverLocalNotices: typeof deliverNoticesOwned = (...args) =>
 
 export const repairLocalNoticeAlarm: typeof repairNoticeAlarmOwned = (...args) =>
   repairNoticeAlarmOwned(...args);
-
-export const hasUnsettledForwardingAddress: typeof hasUnsettledOwned = (...args) =>
-  hasUnsettledOwned(...args);

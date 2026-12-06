@@ -6,6 +6,7 @@ import type {
   HostedContinuationEvent,
   HostedConversationChannel,
 } from "../../../src/shell/hosted-inference/contract";
+import { forwardingAddressPromise } from "../contract";
 import { transactionReceipt } from "./capture-reply";
 
 type HostedToolEvent = Data.TaggedEnum.Value<HostedContinuationEvent, "ToolResult">;
@@ -40,9 +41,21 @@ export const failedQueryReply = (
       )
     : Option.none();
 
+const ForwardingRead = Schema.Struct({
+  data: Schema.Struct({ address: Schema.Struct({ address: Schema.String }) }),
+});
+
 const manualForwardRequest = TranscriptText.make(
-  "Te envío tu dirección de reenvío en un mensaje aparte. Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre."
+  forwardingAddressPromise +
+    " Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre."
 );
+
+export const forwardingReadReply = (output: unknown): Option.Option<TranscriptText> =>
+  Option.map(Schema.decodeUnknownOption(ForwardingRead)(output), ({ data }) =>
+    TranscriptText.make(
+      `Tu dirección de reenvío es ${data.address.address}. Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre.`
+    )
+  );
 
 type ReplyContext = Readonly<{ timeZone: string; channel: HostedConversationChannel }>;
 

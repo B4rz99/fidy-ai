@@ -3,6 +3,7 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import type { DurableObjectStorageHandle } from "miniflare";
 import { expect } from "vitest";
+import { pendingExecutionRecoveryMs } from "../agent/contract";
 import { type InboundContent, inboundWith, signedWebhook } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 
@@ -293,6 +294,31 @@ const receiveAutomaticForward = (
     )
   );
 
+const proposedAnswers = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
+  expect.poll(
+    () => store.exec("SELECT answer FROM hosted_turns WHERE state='proposed' ORDER BY start_ms"),
+    { timeout: 10000 }
+  );
+
+const emailOfferFound = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
+  expect.poll(
+    () =>
+      store.exec(
+        "SELECT instr(answer,?) > 0 AS found FROM hosted_turns WHERE state='proposed' ORDER BY start_ms DESC LIMIT 1",
+        emailOffer
+      ),
+    { timeout: 10000 }
+  );
+
+const latestDelivery = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
+  expect.poll(
+    () =>
+      store.exec(
+        "SELECT state,(SELECT email_offer_turn IS NULL FROM onboarding_progress) AS pending FROM whatsapp_deliveries WHERE family='hosted' ORDER BY rowid DESC LIMIT 1"
+      ),
+    { timeout: 10000 }
+  );
+
 const fillNoticeSpend = (store: DurableObjectStorageHandle, at: number): Effect.Effect<unknown> =>
   native(() =>
     store.exec(
@@ -357,20 +383,91 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* turn("¿qué más puedes hacer?", [])).not.toContain(emailOffer);
       })
   );
+  test.effect(
+    "keeps the email offer pending when its answer is rejected and asks again on the next answer",
+    () =>
+      Effect.gen(function* () {
+        const { provider, store, start, send, alarmAt } = yield* activatedUser();
+        yield* activateOutsideWhatsApp(store, start);
+
+        yield* native(() =>
+          provider.fetch("https://fixture.invalid/tools", {
+            method: "POST",
+            body: JSON.stringify([]),
+          })
+        );
+        yield* native(() => provider.fetch("https://fixture.invalid/kapso-reject"));
+        yield* native(() => provider.fetch("https://fixture.invalid/kapso-reject"));
+        expect(yield* send(text("hola"))).toBe(202);
+
+        yield* native(() => latestDelivery(store).toEqual([{ state: "rejected", pending: 1 }]));
+
+        yield* alarmAt(start + pendingExecutionRecoveryMs + 1_000);
+        yield* native(() =>
+          provider.fetch("https://fixture.invalid/tools", {
+            method: "POST",
+            body: JSON.stringify([]),
+          })
+        );
+        expect(yield* send(text("hola otra vez"))).toBe(202);
+
+        yield* native(() => emailOfferFound(store).toEqual([{ found: 1 }]));
+      })
+  );
   test.effect("sends the Forwarding address alone in its own message when the User accepts", () =>
     Effect.gen(function* () {
-      const { turn, start, texts } = yield* activatedUser();
+      const { provider, turn, start, texts } = yield* activatedUser();
       yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
       const before = yield* texts();
 
+      yield* native(() => provider.fetch("https://fixture.invalid/kapso-accept"));
       const accepted = yield* turn("sí", [enableForwarding]);
-      expect(accepted).toContain("Te envío tu dirección de reenvío en un mensaje aparte");
+      expect(accepted).toContain("Te envié tu dirección de reenvío en un mensaje aparte");
       expect(accepted).toContain("compra reciente de tu banco");
       expect(accepted).not.toContain("@fidymail.com");
 
       const sent = (yield* texts()).slice(before.length);
       const addresses = sent.filter((body) => forwardingAddress.test(body));
       expect(addresses).toHaveLength(1);
+    })
+  );
+  test.effect("includes the Forwarding address inline when its Notice is rejected", () =>
+    Effect.gen(function* () {
+      const { provider, turn, start, texts, store } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      const before = (yield* texts()).length;
+
+      yield* native(() => provider.fetch("https://fixture.invalid/kapso-reject"));
+      const answer = yield* turn("sí", [enableForwarding]);
+
+      expect(answer).toContain("Tu dirección de reenvío es");
+      expect(answer).toMatch(/Tu dirección de reenvío es [0-9a-f]{48}@fidymail\.com/);
+      expect(answer).not.toContain("en un mensaje aparte");
+      expect(
+        yield* native(() =>
+          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+        )
+      ).toEqual([{ outcome: "rejected" }]);
+
+      const sent = (yield* texts()).slice(before);
+      expect(sent.filter((body) => body.includes("@fidymail.com"))).toHaveLength(1);
+    })
+  );
+  test.effect("includes the Forwarding address inline when its Notice is ambiguous", () =>
+    Effect.gen(function* () {
+      const { turn, start, store } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+      const answer = yield* turn("sí", [enableForwarding]);
+
+      expect(answer).toContain("Tu dirección de reenvío es");
+      expect(answer).toMatch(/Tu dirección de reenvío es [0-9a-f]{48}@fidymail\.com/);
+      expect(answer).not.toContain("en un mensaje aparte");
+      expect(
+        yield* native(() =>
+          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+        )
+      ).toEqual([{ outcome: "ambiguous" }]);
     })
   );
   test.effect(
@@ -477,6 +574,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         );
         expect(yield* send(text("sí"))).toBe(202);
+        yield* native(() => proposedAnswers(store).toHaveLength(1));
         yield* alarmAt(start + 60_000);
 
         expect(

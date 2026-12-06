@@ -6,6 +6,7 @@ import {
 import { retainDocumentOrigin as retainOrigin } from "./internal/local-document";
 import {
   dispatchLocalForwarding as dispatchLocalForwardingOwned,
+  forwardingAddressOf as forwardingAddressOfOwned,
   isLocalForwardingOperation as isLocalForwardingOperationOwned,
   prepareLocalForwardingEnable as prepareAddress,
   readForwarding,
@@ -71,6 +72,9 @@ export const readLocalReviewWorkspace: typeof reviewWorkspace = (...args) =>
   reviewWorkspace(...args);
 
 export const readLocalForwarding: typeof readForwarding = (...args) => readForwarding(...args);
+
+export const forwardingAddressOf: typeof forwardingAddressOfOwned = (...args) =>
+  forwardingAddressOfOwned(...args);
 
 export const readLocalDocumentPublication: typeof observeDocumentPublication = (...args) =>
   observeDocumentPublication(...args);

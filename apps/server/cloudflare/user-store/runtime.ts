@@ -18,7 +18,7 @@ import { handleLocalProcessingConsent } from "../consent/runtime";
 import { processingConsentTransport } from "../../src/shell/processing-consent/runtime";
 import { recoverLocalAudit, repairLocalAuditAlarm } from "../audit/operations";
 import { inspectUncertainty } from "./internal/uncertainty";
-import { pendingExecutionRecoveryMs } from "../agent/contract";
+import { forwardingAddressPromise, pendingExecutionRecoveryMs } from "../agent/contract";
 import {
   nativeReminderActivity,
   recoverLocalReminders,
@@ -34,6 +34,7 @@ import {
   onboardingWake,
   ownsWhatsAppConnectionPath,
   recordConnectionSetback,
+  recordEmailOfferDelivered,
 } from "../onboarding/operations";
 import {
   localConnectionOfferUrl,
@@ -50,6 +51,8 @@ import {
   recoverLocalHosted,
   repairLocalHostedAlarm,
 } from "../agent/runtime";
+import { replaceLocalProposedAnswer } from "../agent/operations";
+import { forwardingAddressStanding } from "../whatsapp/operations";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
 import { confirmHandoffUrl, localDrainUrl, localPurgeUrl } from "../erasure-store/contract";
 import {
@@ -71,6 +74,9 @@ import {
   Result,
   Schema,
 } from "effect";
+import { TranscriptText } from "../../src/core/agent/contract";
+import { UserId } from "../../src/core/identity/contract";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
 import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
@@ -194,7 +200,6 @@ import {
 } from "../whatsapp/contract";
 import {
   deliverLocalNotices,
-  hasUnsettledForwardingAddress,
   nativeDeliveryRequest,
   nativeVoiceRefusal,
   repairLocalNoticeAlarm,
@@ -224,6 +229,7 @@ import {
 import {
   dispatchLocalForwarding,
   dispatchLocalReview,
+  forwardingAddressOf,
   isLocalForwardingOperation,
   isLocalReviewOperation,
 } from "../ingestion/operations";
@@ -335,6 +341,8 @@ const completedAlarm = (summary: { failedFamilies: number }): Effect.Effect<void
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
+const StoreUser = Schema.Array(Schema.Struct({ id: UserId }));
+
 const unavailableOnFailure = <A, E, R>(
   work: Effect.Effect<A, E, R>
 ): Effect.Effect<A | Response, never, R> =>
@@ -373,11 +381,40 @@ const deliverThenOffer = Effect.fn(
       )
     );
 
-    if (yield* hasUnsettledForwardingAddress()) {
+    const sql = yield* SqliteClient;
+
+    const [held] = yield* Schema.decodeUnknownEffect(StoreUser)(
+      yield* sql`SELECT id FROM users LIMIT 1`
+    );
+
+    if (held === undefined) {
       return { attempted: delivered.attempted, failed: delivered.failed };
     }
 
+    const user = held.id;
+    const forwarding = yield* forwardingAddressStanding(user);
+
+    if (forwarding.status === "unsettled") {
+      return { attempted: delivered.attempted, failed: delivered.failed };
+    }
+
+    if (forwarding.status === "uncertain" || forwarding.status === "failed") {
+      const address = yield* forwardingAddressOf(user);
+
+      yield* replaceLocalProposedAnswer({
+        promise: forwardingAddressPromise,
+        replacement: TranscriptText.make("Tu dirección de reenvío es " + address + "."),
+      });
+    }
+
     const offered = yield* offerLocalHostedReply(env, storage, owns);
+
+    if (
+      offered.attempted === 1 &&
+      (offered.delivery === "accepted" || offered.delivery === "ambiguous")
+    ) {
+      yield* recordEmailOfferDelivered({ user: offered.user, turn: offered.turn });
+    }
 
     return {
       attempted: delivered.attempted + offered.attempted,
@@ -1249,12 +1286,14 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     }
 
     if (request.url === localConnectionOfferUrl || request.url === localConnectionSetbackUrl) {
-      const handle =
-        request.url === localConnectionOfferUrl ? offerWhatsAppConnection : recordConnectionSetback;
+      const work =
+        request.url === localConnectionOfferUrl
+          ? offerWhatsAppConnection(request, owns, this.ctx.storage)
+          : recordConnectionSetback(request, owns);
 
       return Option.some(
         this.runtime.runPromise(
-          handle(request, owns).pipe(
+          work.pipe(
             Effect.tapCause(Effect.logDebug),
             Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
           )

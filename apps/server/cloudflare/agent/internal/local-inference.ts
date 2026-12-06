@@ -2,7 +2,12 @@ import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
-import { HostedToolAction, committedAnswer, failedQueryReply } from "./tool-reply";
+import {
+  HostedToolAction,
+  committedAnswer,
+  failedQueryReply,
+  forwardingReadReply,
+} from "./tool-reply";
 import { documentReply } from "./local-document-reply";
 import { takeChallenge, visibleChallenge } from "./local-challenge";
 import { guardModelConfirmationReply, isHostedConfirmationAttempt } from "./hosted-confirmation";
@@ -197,10 +202,40 @@ const confirm = Effect.fn(function* (
 
 type ToolResult = Data.TaggedEnum.Value<HostedToolAction, "Result">;
 
-const finishActions = Effect.fn(function* (
+const presentForwardingRead = Effect.fn(function* (
   actions: ReadonlyArray<ToolResult>,
-  { turn, iteration, storage }: ToolRound
+  { turn, iteration, storage }: Pick<ToolRound, "turn" | "iteration" | "storage">
 ) {
+  const read = actions.find(
+    (action) =>
+      action.event.operation === "ingestion.getEmailForwarding" &&
+      Predicate.isTagged(action.event.outcome, "Succeeded")
+  );
+
+  if (read === undefined || !Predicate.isTagged(read.event.outcome, "Succeeded")) return false;
+
+  const reply = forwardingReadReply(read.event.outcome.output);
+
+  if (Option.isNone(reply)) return false;
+
+  yield* present(turn, { text: reply.value, iteration }, storage).pipe(
+    withStoreCapacity("required")
+  );
+
+  return true;
+});
+
+const finishActions = Effect.fn(function* (actions: ReadonlyArray<ToolResult>, round: ToolRound) {
+  const { turn, iteration, storage } = round;
+
+  if (
+    turnChannel(turn) === "whatsapp" &&
+    !actions.some((action) => action.mutationSucceeded) &&
+    (yield* presentForwardingRead(actions, round))
+  ) {
+    return true;
+  }
+
   if (actions.some((action) => action.mutationSucceeded)) {
     yield* Effect.gen(function* () {
       const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis);

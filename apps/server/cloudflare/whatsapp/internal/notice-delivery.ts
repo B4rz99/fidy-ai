@@ -15,7 +15,7 @@ import {
 import { Hex } from "effect/encoding";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import type { DeliveryWindow } from "../../../src/core/_shared/time";
-import { decideInsightDelivery } from "../../../src/core/insights/operations";
+import { decideInsightDelivery, deliveryWindowOf } from "../../../src/core/insights/operations";
 import type { TranscriptText } from "../../../src/core/agent/contract";
 import {
   E164PhoneNumber,
@@ -132,20 +132,15 @@ const contactOf = (recipient: Recipient): Option.Option<Contact> =>
 
 const deliveryWindowAt = (
   facts: Readonly<{ now: number; expiresAt: number; timeZone: IanaTimeZone }>
-): DeliveryWindow => {
-  const decision = decideInsightDelivery({
-    now: DateTime.makeUnsafe(facts.now),
-    scheduledAt: DateTime.makeUnsafe(facts.now),
-    expiresAt: DateTime.makeUnsafe(facts.expiresAt),
-    timeZone: facts.timeZone,
-  });
-
-  if (Predicate.isTagged(decision, "Deferred")) {
-    return { status: "deferred", until: decision.nextEligibleAt.epochMilliseconds };
-  }
-
-  return Predicate.isTagged(decision, "Expired") ? { status: "expired" } : { status: "ready" };
-};
+): DeliveryWindow =>
+  deliveryWindowOf(
+    decideInsightDelivery({
+      now: DateTime.makeUnsafe(facts.now),
+      scheduledAt: DateTime.makeUnsafe(facts.now),
+      expiresAt: DateTime.makeUnsafe(facts.expiresAt),
+      timeZone: facts.timeZone,
+    })
+  );
 
 const decide = (
   { row, notice }: Staged,
@@ -446,16 +441,6 @@ export const deliverNotices = Effect.fn(function* (
   yield* repairNoticeAlarm(now, storage);
 
   return { attempted: rows.length, failed: failures.reduce((sum, failed) => sum + failed, 0) };
-});
-
-export const hasUnsettledForwardingAddress = Effect.fn(function* () {
-  const sql = yield* SqliteClient;
-  const now = yield* Clock.currentTimeMillis;
-
-  const [pending] =
-    yield* sql`SELECT 1 FROM whatsapp_notices WHERE kind='ForwardingAddress' AND outcome IS NULL AND not_before_ms<=${now} AND expires_ms>${now} LIMIT 1`;
-
-  return pending !== undefined;
 });
 
 const NextDue = Schema.Struct({ due: Schema.NullOr(Schema.Int) });

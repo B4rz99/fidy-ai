@@ -149,13 +149,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const settled = (): Promise<ReadonlyArray<unknown>> =>
           owner.local.exec(
-            "SELECT state,answer,(SELECT count(*) FROM hosted_tool_calls) AS calls,(SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id) AS deliveries FROM hosted_turns t"
+            "SELECT state,instr(answer,'Te envié tu dirección de reenvío en un mensaje aparte')>0 AS promised,instr(answer,'@fidymail.com')>0 AS disclosed,(SELECT count(*) FROM hosted_tool_calls) AS calls,(SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id) AS deliveries FROM hosted_turns t"
           );
 
         yield* native(() =>
           expect
             .poll(settled, { timeout: 10000 })
-            .toEqual([{ state: "proposed", answer: "Listo.", calls: 1, deliveries: 1 }])
+            .toEqual([{ state: "proposed", promised: 0, disclosed: 1, calls: 1, deliveries: 1 }])
         );
 
         const tools = (): Promise<ReadonlyArray<string>> =>

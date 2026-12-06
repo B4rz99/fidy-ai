@@ -1,16 +1,17 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Schedule } from "effect";
+import { Clock, Effect, Schedule } from "effect";
 import { expect } from "vitest";
 import { alice } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { generateDkimKey, signDkim } from "./dkim-signing.test-fixture";
+import { generateDkimKey, signDkim, signDkimWithTags } from "./dkim-signing.test-fixture";
 import {
   forwardingJourney,
   providerRequests,
   publishKey,
   whatsAppContact,
+  whatsAppMessages,
 } from "./forwarding-journey.test-fixture";
 
 const davibankHtml = `<p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
@@ -240,6 +241,37 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "refuses a Gmail forwarding verification without asking Google when the shared confirmation window is spent",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+        const signByGoogle = yield* googleSigner(runtime);
+        const verification = yield* signByGoogle(gmailVerification(recipient));
+
+        const directory = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+        );
+
+        const now = yield* Clock.currentTimeMillis;
+
+        yield* native(() =>
+          directory.exec(
+            "INSERT INTO provider_spend_attempts(phase,at_ms,units) SELECT 'gmailConfirmation',?,100000",
+            now
+          )
+        );
+
+        expect(yield* send(verification)).toBe(422);
+        expect(
+          (yield* providerRequests(runtime)).filter(
+            (request) => request.kind === "gmail-confirmation"
+          )
+        ).toEqual([]);
+        expect(yield* whatsAppMessages(runtime)).toEqual([]);
+      })
+  );
+  test.effect(
     "refuses unsigned, forged, off-Google and display-name-spoofed Gmail forwarding verifications without confirming or messaging",
     () =>
       Effect.gen(function* () {
@@ -275,6 +307,64 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (yield* providerRequests(runtime)).filter((request) => request.kind !== "dns")
         ).toEqual([]);
       })
+  );
+  test.effect(
+    "refuses a bank signature with a body-length, expired expiry, misaligned identity, missing From, duplicate or non-DNS tag",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+        const key = yield* generateDkimKey();
+        yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
+        const headers = ["from", "to", "subject", "date", "content-type"] as const;
+
+        const variants: ReadonlyArray<{
+          headers: ReadonlyArray<string>;
+          extraTags: ReadonlyArray<readonly [string, string]>;
+        }> = [
+          { headers, extraTags: [["l", "1"]] },
+          { headers, extraTags: [["x", "1000000000"]] },
+          { headers, extraTags: [["i", "attacker@evil.example"]] },
+          { headers, extraTags: [["d", "davibank.com"]] },
+          { headers, extraTags: [["q", "http"]] },
+          { headers: ["to", "subject", "date", "content-type"], extraTags: [] },
+        ];
+
+        const signatures = yield* Effect.forEach(variants, (variant) =>
+          signDkimWithTags(bankEmail(recipient), {
+            key,
+            domain: "davibank.com",
+            selector: "bank2026",
+            headers: variant.headers,
+            extraTags: variant.extraTags,
+          })
+        );
+
+        expect(yield* Effect.forEach(signatures, send)).toEqual(variants.map(() => 422));
+        expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
+        expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
+      })
+  );
+  test.effect("accepts a bank signature with a future expiry", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, recipient, send } = yield* forwardingJourney();
+      yield* whatsAppContact(owner, runtime);
+      const key = yield* generateDkimKey();
+      yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
+
+      const signed = yield* signDkimWithTags(bankEmail(recipient), {
+        key,
+        domain: "davibank.com",
+        selector: "bank2026",
+        headers: ["from", "to", "subject", "date", "content-type"],
+        extraTags: [["x", "4102444800"]],
+      });
+
+      expect(yield* send(signed)).toBe(204);
+      expect(yield* owner.exec("SELECT count(*) AS n FROM forwarded_email_receipts")).toEqual([
+        { n: 1 },
+      ]);
+    })
   );
   test.effect(
     "confirms at most five distinct Gmail forwarding verifications a day and refuses the sixth without asking Google",

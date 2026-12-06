@@ -44,13 +44,14 @@ const relaxedBody = (body: string): string => {
 const headerFields = (block: string): ReadonlyArray<string> =>
   block.split(/\r\n(?![ \t])/u).filter((field) => field.length > 0);
 
-export const signDkim = Effect.fn(function* (
+const signWithTags = Effect.fn(function* (
   message: string,
   signer: Readonly<{
     key: DkimKey;
     domain: string;
     selector: string;
     headers: ReadonlyArray<string>;
+    extraTags: ReadonlyArray<readonly [string, string]>;
   }>
 ) {
   const split = message.indexOf("\r\n\r\n");
@@ -63,7 +64,8 @@ export const signDkim = Effect.fn(function* (
     )
   );
 
-  const unsigned = ` v=1; a=rsa-sha256; c=relaxed/relaxed; d=${signer.domain}; s=${signer.selector}; h=${signer.headers.join(":")}; bh=${bodyHash.toBase64()}; b=`;
+  const extra = signer.extraTags.map(([name, value]) => `; ${name}=${value}`).join("");
+  const unsigned = ` v=1; a=rsa-sha256; c=relaxed/relaxed; d=${signer.domain}; s=${signer.selector}; h=${signer.headers.join(":")}${extra}; bh=${bodyHash.toBase64()}; b=`;
 
   const signed = [
     ...signer.headers.flatMap((name) => {
@@ -82,3 +84,13 @@ export const signDkim = Effect.fn(function* (
 
   return "DKIM-Signature:" + unsigned + signature.toBase64() + "\r\n" + message;
 });
+
+export const signDkim = (
+  message: string,
+  signer: Omit<Parameters<typeof signWithTags>[1], "extraTags">
+): ReturnType<typeof signWithTags> => signWithTags(message, { ...signer, extraTags: [] });
+
+export const signDkimWithTags = (
+  message: string,
+  signer: Parameters<typeof signWithTags>[1]
+): ReturnType<typeof signWithTags> => signWithTags(message, signer);

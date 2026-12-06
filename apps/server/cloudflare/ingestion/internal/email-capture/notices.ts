@@ -15,9 +15,13 @@ import {
 } from "../../../../src/shell/channels/whatsapp/operations";
 import { GmailForwardingHttp } from "../../../../src/shell/outbound-http/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { chargeLocalProvider } from "../../../resource-admission/operations";
+import {
+  chargeLocalProvider,
+  reserveSharedProviderSpend,
+} from "../../../resource-admission/operations";
 import { withStoreCapacity } from "../../../runtime/sqlite/operations";
 import { admitNotice, stageNotice } from "../../../whatsapp/operations";
+import type { LocalIngestionEnvironment } from "../../contract";
 import { EmailOutcome } from "./reading";
 
 const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
@@ -101,11 +105,13 @@ export const confirmGmailForwarding = Effect.fn(function* ({
   user,
   digest,
   confirmation,
+  directory,
   storage,
 }: Readonly<{
   user: UserId;
   digest: Sha256Digest;
   confirmation: URL;
+  directory: LocalIngestionEnvironment["DIRECTORY"];
   storage: DurableObjectStorage;
 }>) {
   const notice = Notice.cases.GmailForwardingVerified.make({
@@ -123,6 +129,11 @@ export const confirmGmailForwarding = Effect.fn(function* ({
     .pipe(withStoreCapacity("growth"));
 
   if (!reserved) return "refused";
+
+  if (!(yield* reserveSharedProviderSpend(directory, { phase: "gmailConfirmation", units: 1 }))) {
+    return "refused";
+  }
+
   const gmail = yield* GmailForwardingHttp;
   const confirmed = yield* Effect.result(gmail.confirm(confirmation));
 

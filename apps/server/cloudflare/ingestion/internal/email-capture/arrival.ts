@@ -279,9 +279,13 @@ export const admitEmail = Effect.fn(
 
     return yield* EmailAdmission.$match(admission, {
       GmailForwardingVerification: ({ confirmation }) =>
-        confirmGmailForwarding({ user: userId, digest, confirmation, storage }).pipe(
-          Effect.map((confirmed) => (confirmed === "accepted" ? nothing() : refused()))
-        ),
+        confirmGmailForwarding({
+          user: userId,
+          digest,
+          confirmation,
+          directory: env.DIRECTORY,
+          storage,
+        }).pipe(Effect.map((confirmed) => (confirmed === "accepted" ? nothing() : refused()))),
       ManualForward: () => retainEmail(owner, { bytes, digest, admission: "manual" }),
       AutomaticForward: () => retainEmail(owner, { bytes, digest, admission: "automatic" }),
       UnsupportedManualForward: () =>

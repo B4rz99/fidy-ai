@@ -9,7 +9,9 @@ import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import { type LinkOutcome, linkProvider } from "./link";
 import { providerCredentialStanding } from "./state";
-import { AlreadyLinked, LinkOffer, RecoveryCodeDisclosure } from "./view";
+import { useDesktopViewport } from "@/browser/desktop-viewport";
+import { readLinkOfferDismissed, rememberLinkOfferDismissed } from "@/browser/link-offer-dismissal";
+import { AlreadyLinked, LinkOffer, LinkOfferControl, RecoveryCodeDisclosure } from "./view";
 
 type LinkViewState =
   | Readonly<{ status: "idle" | "popupBlocked" }>
@@ -83,6 +85,7 @@ const useLinkActions = ({
 
   const dismiss = (origin: Element): void => {
     focusWorkspaceHeading(origin);
+    rememberLinkOfferDismissed();
     setDismissed(true);
   };
 
@@ -93,7 +96,8 @@ export const ProviderLinkPrompt = (): JSX.Element => {
   const router = useRouter();
   const standing = useAtomValue(providerCredentialStanding);
   const setStanding = useAtomSet(providerCredentialStanding);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(readLinkOfferDismissed);
+  const desktop = useDesktopViewport();
   const [state, setState] = useState<LinkViewState>({ status: "idle" });
   const [command] = useState(() => createLinkCommand(router.options.context.webAuthClient));
   const run = useAtomSet(command);
@@ -135,6 +139,17 @@ export const ProviderLinkPrompt = (): JSX.Element => {
   }
 
   if (standing !== "missing" || dismissed) return <></>;
+
+  if (desktop) {
+    return (
+      <LinkOfferControl
+        status={state.status}
+        onStart={start}
+        onCancel={cancel}
+        onDismiss={dismiss}
+      />
+    );
+  }
 
   return (
     <ApplicationNotice>

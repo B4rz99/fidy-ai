@@ -27,7 +27,7 @@
 }
 @media (min-width: 901px) {
   [data-recurring-slot="workspace"] > .workspace-page-header {
-    padding-right: 180px;
+    padding-right: 158px;
   }
 }
 [data-recurring-slot="workspace"] [data-recurring-slot="tabs"] {
@@ -56,7 +56,7 @@
 }
 [data-recurring-slot="workspace"] [data-recurring-slot="content"] {
   min-width: 0;
-  padding: 22px 42px 40px 20px;
+  padding: 22px 20px 40px;
   display: grid;
   align-content: start;
   gap: 24px;

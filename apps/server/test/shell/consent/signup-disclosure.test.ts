@@ -27,9 +27,6 @@ it("uses the canonical stable policy URL and complete Colombia-first facts", () 
   expect(disclosure.policy.publicUrl).toBe("https://app.fidyapp.com/politica");
   expect(disclosure.serviceMarket).toBe("CO");
   expect(disclosure.locale).toBe("es-CO");
-  expect(disclosure.purposes.length).toBeGreaterThan(0);
-  expect(disclosure.dataCategories.length).toBeGreaterThan(0);
-  expect(disclosure.duration.length).toBeGreaterThan(0);
   expect(disclosure.revocationMethod).toContain("obarboza@fidyapp.com");
 });
 

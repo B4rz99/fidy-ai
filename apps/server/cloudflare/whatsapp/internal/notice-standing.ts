@@ -1,19 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-
-const ForwardingAddressOutcome = Schema.Literals([
-  "accepted",
-  "rejected",
-  "ambiguous",
-  "window_closed",
-  "withdrawn",
-  "unreachable",
-  "expired",
-]);
+import { NoticeOutcome } from "../../../src/core/notices/contract";
 
 const ForwardingAddressRow = Schema.Struct({
-  outcome: Schema.NullOr(ForwardingAddressOutcome),
+  outcome: Schema.NullOr(NoticeOutcome),
 });
 
 export type ForwardingAddressStanding = Readonly<{

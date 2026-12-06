@@ -61,6 +61,21 @@ export const invalidKapsoPayload = (_cause: unknown): InvalidWhatsAppPayload =>
 const invalidKapsoInvariant = (_reason: string): InvalidWhatsAppPayload =>
   new InvalidWhatsAppPayload();
 
+const messageType = {
+  system: "system",
+  text: "text",
+  interactive: "interactive",
+  audio: "audio",
+  image: "image",
+  document: "document",
+} as const;
+
+const otherMessageType = Schema.String.check(
+  Schema.isPattern(
+    new RegExp(`^(?!(?:${Object.values(messageType).join("|")})$)[a-z_]{1,32}$`, "u")
+  )
+);
+
 const rawMessageFields = {
   id: WhatsAppProviderMessageId,
   context: Model.optionalOption(Schema.Struct({ id: WhatsAppProviderMessageId })),
@@ -73,13 +88,13 @@ const rawMessageFields = {
 
 const RawTextMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("text"),
+  type: Schema.Literal(messageType.text),
   text: Schema.Struct({ body: TranscriptText }),
 });
 
 const RawConfirmationMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("interactive"),
+  type: Schema.Literal(messageType.interactive),
   interactive: Schema.Struct({
     type: Schema.Literal("button_reply"),
     button_reply: Schema.Struct({
@@ -91,7 +106,7 @@ const RawConfirmationMessage = Schema.Struct({
 
 const RawConsentChoiceMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("interactive"),
+  type: Schema.Literal(messageType.interactive),
   interactive: Schema.Struct({
     type: Schema.Literal("button_reply"),
     button_reply: Schema.Struct({
@@ -103,14 +118,14 @@ const RawConsentChoiceMessage = Schema.Struct({
 
 const RawVoiceMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("audio"),
+  type: Schema.Literal(messageType.audio),
   audio: Schema.Struct({ id: WhatsAppMediaId }),
   kapso: Schema.optional(Schema.Unknown),
 });
 
 const RawImageMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("image"),
+  type: Schema.Literal(messageType.image),
   image: Schema.Struct({
     id: WhatsAppMediaId,
     caption: Model.optionalOption(TranscriptText),
@@ -119,7 +134,7 @@ const RawImageMessage = Schema.Struct({
 
 const RawDocumentMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.Literal("document"),
+  type: Schema.Literal(messageType.document),
   document: Schema.Struct({
     id: WhatsAppMediaId,
     filename: Model.optionalOption(WhatsAppDocumentFileName),
@@ -138,9 +153,7 @@ const RawKnownMessage = Schema.Union([
 
 const RawOtherMessage = Schema.Struct({
   ...rawMessageFields,
-  type: Schema.String.check(
-    Schema.isPattern(/^(?!(?:system|text|interactive|audio|image|document)$)[a-z_]{1,32}$/u)
-  ),
+  type: otherMessageType,
 });
 
 const isKnownMessage = Schema.is(RawKnownMessage);

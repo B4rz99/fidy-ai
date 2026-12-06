@@ -32,14 +32,17 @@ export const NoticeMessage = Data.taggedEnum<NoticeMessage>();
 
 export type NoticeAdmission = "staged" | "repeated" | "limited";
 
-export type NoticeOutcome =
-  | "accepted"
-  | "rejected"
-  | "ambiguous"
-  | "window_closed"
-  | "withdrawn"
-  | "unreachable"
-  | "expired";
+export const NoticeOutcome = Schema.Literals([
+  "accepted",
+  "rejected",
+  "ambiguous",
+  "window_closed",
+  "withdrawn",
+  "unreachable",
+  "expired",
+]);
+
+export type NoticeOutcome = typeof NoticeOutcome.Type;
 
 export type NoticeSchedule = Readonly<{
   naturalKey: string;

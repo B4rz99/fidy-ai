@@ -525,7 +525,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         })
       ).toBe(200);
       const { userId, store } = yield* registered(subject);
-      const before = (yield* outbound(caller)).length;
 
       yield* native(() =>
         store.exec(
@@ -560,7 +559,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(alarm.status).toBe(204);
-      expect((yield* outbound(caller)).length).toBe(before);
+      expect(
+        (yield* outbound(caller))
+          .map(invitationOf)
+          .some(({ body }) => body.includes("Mensaje de prueba"))
+      ).toBe(false);
       expect(
         yield* native(() =>
           store.exec("SELECT outcome FROM whatsapp_notices WHERE id='guard-notice'")

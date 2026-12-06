@@ -2,7 +2,11 @@ import { browserSessionBindingHeader } from "~/shell/browser-transport/contract"
 import { Option, Schema } from "effect";
 import { WebSessionId } from "../../src/core/web-session/contract";
 import { type AuthenticatedWebSession, type BoundWebSessionLookup } from "./contract";
-import { decodeSessionLookup, sessionDigestLookup } from "./internal/authentication";
+import {
+  decodeSessionLookup,
+  findBoundSession,
+  sessionDigestLookup,
+} from "./internal/authentication";
 import {
   sessionCookie as nativeSessionCookie,
   sessionDigest as nativeSessionDigest,
@@ -26,6 +30,8 @@ export const readBoundWebSessionProof = (
     Option.some({ digest, binding: binding.value })
   );
 };
+
+export const findBoundWebSession: typeof findBoundSession = (proof) => findBoundSession(proof);
 
 type BoundProof = Readonly<{ digest: Uint8Array; binding: WebSessionId; current: number }>;
 

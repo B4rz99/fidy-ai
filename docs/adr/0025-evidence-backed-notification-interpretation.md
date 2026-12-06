@@ -1,5 +1,7 @@
 # Evidence-backed notification interpretation
 
+- **Amended:** 2026-12-01 by [ADR 0064](0064-whatsapp-first-onboarding-and-email-capture.md): emails without a deterministic format get a model fallback over model-safe text.
+
 Notification-email interpretation uses one deterministic, in-process interface over bounded email
 content and captured interpretation context. Independently authored, evidence-backed format modules
 are discovered at build time into a generated static catalog; callers do not supply format lists,

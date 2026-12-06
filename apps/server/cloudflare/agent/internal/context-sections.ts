@@ -24,7 +24,10 @@ const Section = Data.taggedEnum<HostedContextSection>();
 export const hostedContextSections = (
   input: HostedContextSectionInput
 ): ReadonlyArray<HostedContextSection> => [
-  Section.AssistantPolicy({ user: input.user, channel: input.channel }),
+  Section.AssistantPolicy({
+    user: input.user,
+    channel: input.channel,
+  }),
   Section.TurnStarted({ startedAt: input.startedAt, timeZone: input.user.timeZone }),
   Section.ContinuityBoundary({ boundary: "open" }),
   ...input.memories.map(({ text }) => Section.Memory({ text })),

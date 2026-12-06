@@ -6,7 +6,7 @@ import * as Alchemist from "alchemy/Alchemist";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { AuthProviders } from "alchemy/Auth";
 import { evalStack } from "alchemy/EvalStack";
-import { evaluate } from "alchemy/Output";
+import { evaluate, isPropExpr, isResourceExpr } from "alchemy/Output";
 import { FetchHttpClient } from "effect/http";
 import { ConfigProvider, Effect, Schema } from "effect";
 import { nativeApplication } from "./native-application";
@@ -56,6 +56,20 @@ const configuration = ConfigProvider.fromUnknown({
   WOMPI_INTEGRITY_SECRET: "test_integrity_fixture",
   WOMPI_EVENT_SECRET: "test_events_fixture",
   WHATSAPP_BUSINESS_PORTFOLIO_ID: "123456789012345",
+  NOTICE_TEMPLATES_JSON: JSON.stringify({
+    ProviderLinkReminder: {
+      name: "fidy_provider_link_reminder",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy está por terminar. Entra a app.fidyapp.com y vincula Google o Microsoft para recuperar tu cuenta de Fidy si cambias o pierdes tu WhatsApp.",
+    },
+    GmailForwardingVerified: {
+      name: "fidy_gmail_forwarding_verified",
+      language: "es",
+      approval: "approved",
+      body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
+    },
+  }),
 });
 
 const Environment = Schema.Struct({
@@ -72,6 +86,20 @@ const destinationHost = ({ uri }: { readonly uri: string }): string =>
   new URL("https://" + uri).host;
 
 const Domain = Schema.Struct({ domain: Schema.optional(Schema.Unknown) });
+
+const attribute = (value: unknown): string =>
+  isPropExpr(value) && isResourceExpr(value.expr)
+    ? value.expr.src.LogicalId + "." + String(value.identifier)
+    : "unresolved";
+
+const RuleAction = Schema.Struct({ type: Schema.String, value: Schema.Array(Schema.Unknown) });
+
+type PlannedAction = Readonly<{ type: string; value: ReadonlyArray<string> }>;
+
+const workerAction = ({ type, value }: typeof RuleAction.Type): PlannedAction => ({
+  type,
+  value: value.map(attribute),
+});
 
 it.effect("plans the production application on its canonical hosts with live providers", () => {
   const stack = Alchemy.Stack(
@@ -134,6 +162,63 @@ it.effect("plans the production application on its canonical hosts with live pro
         expect(core.GOOGLE_CLIENT_ID).toBe("fixture-google");
         expect(core.GOOGLE_REDIRECT_URI).toBe("https://api.fidyapp.com/providers/google/callback");
         expect(resources.some((node) => node.LogicalId.startsWith("ReleaseSmoke"))).toBe(false);
+      }),
+    { stage: "production" }
+  ).pipe(
+    Effect.provideService(AuthProviders, {}),
+    Effect.provide([Alchemist.layer(), Alchemy.inMemoryState()])
+  );
+});
+
+it.effect("routes every fidymail.com address to the Email Worker on its own zone", () => {
+  const stack = Alchemy.Stack(
+    "NativeForwardingPlanFixture",
+    { providers: Cloudflare.providers(), state: Alchemy.inMemoryState() },
+    nativeApplication.pipe(Effect.provideService(ConfigProvider.ConfigProvider, configuration))
+  );
+
+  return evalStack(
+    stack,
+    (compiled) =>
+      Effect.gen(function* () {
+        const resources = Object.values(compiled.resources);
+
+        const ofType = (type: string): typeof resources =>
+          resources.filter((node) => node.Type === type);
+
+        const zones = yield* Effect.forEach(ofType("Cloudflare.Zone.Zone"), (zone) =>
+          Schema.decodeUnknownEffect(Schema.Struct({ name: Schema.String }))(zone.Props)
+        );
+
+        expect(zones).toEqual([{ name: "fidymail.com" }]);
+        expect(ofType("Cloudflare.Email.Rule")).toEqual([]);
+
+        const routings = yield* Effect.forEach(ofType("Cloudflare.Email.Routing"), (routing) =>
+          Schema.decodeUnknownEffect(Schema.Struct({ zone: Schema.Unknown }))(routing.Props)
+        );
+
+        expect(routings.map(({ zone }) => attribute(zone))).toEqual(["ForwardingZone.zoneId"]);
+
+        const catchAlls = yield* Effect.forEach(ofType("Cloudflare.Email.CatchAll"), (rule) =>
+          Schema.decodeUnknownEffect(
+            Schema.Struct({
+              zone: Schema.Unknown,
+              actions: Schema.Array(RuleAction),
+            })
+          )(rule.Props)
+        );
+
+        expect(
+          catchAlls.map(({ zone, actions }) => ({
+            zone: attribute(zone),
+            actions: actions.map(workerAction),
+          }))
+        ).toEqual([
+          {
+            zone: "ForwardingRouting.zoneId",
+            actions: [{ type: "worker", value: ["ForwardedEmail.workerName"] }],
+          },
+        ]);
       }),
     { stage: "production" }
   ).pipe(

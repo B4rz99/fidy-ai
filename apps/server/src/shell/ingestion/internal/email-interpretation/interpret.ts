@@ -1,15 +1,21 @@
-import { DateTime, Effect, Option, Predicate, Schema } from "effect";
+import { DateTime, Option, Schema } from "effect";
 import { type CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import type { ReceivedEmailContent } from "~/shell/ingestion/internal/material";
+import { type ModelSafeText, readModelSafeText, toModelSafeText } from "~/core/ingestion/contract";
 import { TransactionExtraction } from "~/core/transactions/contract";
 import { generatedFormats } from "./catalog.generated";
-import { type EmailDocument, normalizeDocumentText, parseEmailDocument } from "./document";
-import type { NotificationEmailFormat } from "./format-definition";
-import { containsCompleteFinancialNumber } from "./format-support";
 import {
-  type EmailInterpretationReviewReason,
-  NotificationEmailInterpretation,
-} from "~/shell/ingestion/contract";
+  type EmailDocument,
+  type EmailText,
+  normalizeDocumentText,
+  parseEmailDocument,
+} from "./document";
+import {
+  type FormatInterpretation,
+  FormatReading,
+  type NotificationEmailFormat,
+} from "./format-definition";
+import type { EmailInterpretationReviewReason } from "~/core/ingestion/contract";
+import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 
 const maximumCandidates = 8;
 
@@ -90,96 +96,131 @@ const candidatesFor = (text: string): ReadonlyArray<NotificationEmailFormat> => 
   return [...candidates];
 };
 
+export type RenderableEmail = Readonly<{
+  subject: Option.Option<string>;
+  text: Option.Option<string>;
+  html: Option.Option<string>;
+  receivedAt: DateTime.Utc;
+}>;
+
 type InterpretationInput = Readonly<{
-  content: ReceivedEmailContent;
+  email: RenderableEmail;
   context: CapturedInterpretationContext;
+}>;
+
+type Claim = Readonly<{
+  format: NotificationEmailFormat;
+  interpretation: Option.Option<FormatInterpretation>;
 }>;
 
 const needsReview = (reason: EmailInterpretationReviewReason): NotificationEmailInterpretation =>
   NotificationEmailInterpretation.NeedsReview({ reason });
 
-const selectCandidate = (
-  document: EmailDocument
-): NotificationEmailFormat | EmailInterpretationReviewReason => {
-  const candidates = candidatesFor(document.text);
+const modelSafeDescription = (input: InterpretationInput, document: EmailDocument): ModelSafeText =>
+  toModelSafeText([...Option.toArray(input.email.subject), document.text.readable].join(" "));
 
-  if (candidates.length === 0) {
-    return "unknown-format";
-  }
+const interpreted = (
+  {
+    format,
+    interpretation,
+  }: Readonly<{ format: NotificationEmailFormat; interpretation: FormatInterpretation }>,
+  document: EmailDocument,
+  input: InterpretationInput
+): NotificationEmailInterpretation => {
+  const extraction = Schema.decodeOption(TransactionExtraction)({
+    money: { amount: interpretation.amount, currency: interpretation.currency },
+    direction: "outflow",
+    occurredAt: DateTime.formatIso(interpretation.occurredAt),
+    ...Option.match(interpretation.counterparty, {
+      onNone: () => ({}),
+      onSome: (counterparty) => ({ counterparty }),
+    }),
+  });
 
-  if (candidates.length !== 1) {
-    return "ambiguous-format";
-  }
-
-  return Option.getOrElse(Option.fromNullishOr(candidates[0]), () => "unknown-format");
+  return Option.match(extraction, {
+    onNone: () => needsReview("invalid-format"),
+    onSome: (value) =>
+      NotificationEmailInterpretation.Interpreted({
+        extraction: value,
+        evidence: {
+          formatId: format.id,
+          revision: format.revision,
+          currencyBasis: interpretation.currencyBasis,
+          accountHints: interpretation.accountHints,
+        },
+        description: modelSafeDescription(input, document),
+      }),
+  });
 };
 
-const finalizeInterpretation = (
-  format: NotificationEmailFormat,
+const modelSafe = (text: EmailText): EmailText => {
+  const readable = readModelSafeText(toModelSafeText(text.readable));
+
+  return { normalized: readable.toLowerCase(), readable };
+};
+
+const modelSafeDocument = (document: EmailDocument): EmailDocument => ({
+  text: modelSafe(document.text),
+  rows: document.rows.map((row) => ({ label: modelSafe(row.label), value: modelSafe(row.value) })),
+});
+
+const claimsOf = (
   document: EmailDocument,
   context: CapturedInterpretationContext
+): ReadonlyArray<Claim> =>
+  candidatesFor(document.text.normalized).flatMap((format) =>
+    FormatReading.$match(format.read(document, context), {
+      NotMine: () => [],
+      Malformed: () => [{ format, interpretation: Option.none() }],
+      Read: ({ interpretation }) => [{ format, interpretation: Option.some(interpretation) }],
+    })
+  );
+
+const interpretDocument = (
+  input: InterpretationInput,
+  document: EmailDocument
 ): NotificationEmailInterpretation => {
-  const interpreted = format.interpret(document, context);
+  const claims = claimsOf(document, input.context);
+  const [claim] = claims;
 
-  if (Option.isNone(interpreted)) {
-    return needsReview("invalid-format");
+  if (claim === undefined) {
+    return NotificationEmailInterpretation.Unrecognized({
+      modelInput: {
+        text: modelSafeDescription(input, document),
+        receivedAt: input.email.receivedAt,
+      },
+    });
   }
 
-  const extraction = Schema.decodeOption(TransactionExtraction)({
-    money: { amount: interpreted.value.amount, currency: interpreted.value.currency },
-    direction: "outflow",
-    occurredAt: DateTime.formatIso(interpreted.value.occurredAt),
-  });
+  if (claims.length > 1) return needsReview("ambiguous-format");
 
-  if (Option.isNone(extraction)) {
-    return needsReview("invalid-format");
-  }
-
-  return NotificationEmailInterpretation.Interpreted({
-    extraction: extraction.value,
-    evidence: {
-      formatId: format.id,
-      revision: format.revision,
-      currencyBasis: interpreted.value.currencyBasis,
-      accountHints: interpreted.value.accountHints,
-    },
+  return Option.match(claim.interpretation, {
+    onNone: () => needsReview("invalid-format"),
+    onSome: (interpretation) =>
+      interpreted({ format: claim.format, interpretation }, document, input),
   });
 };
 
-const interpret = (input: InterpretationInput): NotificationEmailInterpretation => {
-  const suppliedText = [
-    input.content.subject,
-    Option.getOrElse(input.content.text, () => ""),
-    Option.getOrElse(input.content.html, () => ""),
-  ].join("\n");
+const plainTextHtml = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .split(/\r?\n/u)
+    .join("<br>");
 
-  if (containsCompleteFinancialNumber(suppliedText)) {
-    return needsReview("invalid-format");
-  }
-
-  if (Option.isNone(input.content.html)) {
-    return needsReview("unsupported-content");
-  }
-
-  const document = parseEmailDocument(input.content.html.value);
-
-  if (Option.isNone(document)) {
-    return needsReview("unsupported-content");
-  }
-
-  if (containsCompleteFinancialNumber(document.value.text)) {
-    return needsReview("invalid-format");
-  }
-
-  const candidate = selectCandidate(document.value);
-
-  return Predicate.isString(candidate)
-    ? needsReview(candidate)
-    : finalizeInterpretation(candidate, document.value, input.context);
-};
-
-export const interpretNotificationEmail = Effect.fn("interpretNotificationEmail")(function (
+export const readNotificationEmail = (
   input: InterpretationInput
-): Effect.Effect<NotificationEmailInterpretation> {
-  return Effect.sync(() => interpret(input));
-});
+): NotificationEmailInterpretation => {
+  const html = Option.orElse(input.email.html, () => Option.map(input.email.text, plainTextHtml));
+
+  const document = Option.map(Option.flatMap(html, parseEmailDocument), modelSafeDocument);
+
+  return Option.match(
+    Option.filter(document, ({ text }) => text.normalized !== ""),
+    {
+      onNone: () => needsReview("unsupported-content"),
+      onSome: (readable) => interpretDocument(input, readable),
+    }
+  );
+};

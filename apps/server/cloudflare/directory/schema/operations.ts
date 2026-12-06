@@ -219,5 +219,74 @@ export const directoryHistory: StoreHistory = {
         "CREATE INDEX oauth_lease_source ON oauth_leases(source,expires_at_ms)",
       ],
     },
+    {
+      version: 15,
+      id: "whatsapp-consent-exchanges",
+      statements: [
+        `CREATE TABLE whatsapp_consent_exchanges(id TEXT PRIMARY KEY,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,endpoint TEXT NOT NULL,
+        initiating_message TEXT NOT NULL,disclosure_json TEXT NOT NULL,created_at_ms INTEGER NOT NULL,expires_at_ms INTEGER NOT NULL,connect_user TEXT,connect_code TEXT,connect_expires_at_ms INTEGER,
+        decision TEXT CHECK(decision='accepted'),decision_message TEXT,disclosure_message TEXT,decided_at_ms INTEGER,decision_received_at_ms INTEGER,user_id TEXT,
+        CHECK((connect_user IS NULL)=(connect_code IS NULL) AND (connect_user IS NULL)=(connect_expires_at_ms IS NULL)),
+        CHECK((decision IS NULL AND decision_message IS NULL AND user_id IS NULL)
+          OR (decision='accepted' AND decision_message IS NOT NULL AND disclosure_message IS NOT NULL AND decided_at_ms IS NOT NULL AND decision_received_at_ms IS NOT NULL AND user_id IS NOT NULL AND (connect_user IS NULL OR connect_user=user_id)))) STRICT`,
+        "CREATE UNIQUE INDEX whatsapp_consent_open ON whatsapp_consent_exchanges(portfolio,bsuid) WHERE decision IS NULL",
+        "CREATE INDEX whatsapp_consent_caller ON whatsapp_consent_exchanges(portfolio,bsuid)",
+        "CREATE INDEX whatsapp_consent_expiry ON whatsapp_consent_exchanges(expires_at_ms)",
+        "CREATE INDEX whatsapp_consent_user ON whatsapp_consent_exchanges(user_id) WHERE user_id IS NOT NULL",
+        "CREATE INDEX whatsapp_consent_connect_user ON whatsapp_consent_exchanges(connect_user) WHERE connect_user IS NOT NULL",
+        `CREATE TABLE whatsapp_consent_sends(inbound TEXT PRIMARY KEY,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,exchange_id TEXT REFERENCES whatsapp_consent_exchanges(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN('invitation','connection_invitation','declined','connection_declined','confirm_on_web','code_refused','phone_missing','connection_expired','already_connected')),outbound TEXT,sent_at_ms INTEGER,rejected INTEGER NOT NULL DEFAULT 0 CHECK(rejected IN(0,1)),expires_at_ms INTEGER NOT NULL,
+        CHECK((outbound IS NULL)=(sent_at_ms IS NULL) AND NOT (rejected=1 AND outbound IS NOT NULL))) STRICT`,
+        "CREATE INDEX whatsapp_consent_send_exchange ON whatsapp_consent_sends(exchange_id,outbound)",
+        "CREATE INDEX whatsapp_consent_send_caller ON whatsapp_consent_sends(portfolio,bsuid)",
+        "CREATE INDEX whatsapp_consent_send_expiry ON whatsapp_consent_sends(expires_at_ms)",
+        `CREATE TABLE whatsapp_connect_codes(digest TEXT PRIMARY KEY CHECK(length(digest)=64),user_id TEXT NOT NULL UNIQUE,expires_at_ms INTEGER NOT NULL,portfolio TEXT,bsuid TEXT,
+        CHECK((portfolio IS NULL)=(bsuid IS NULL))) STRICT`,
+        "CREATE INDEX whatsapp_connect_code_expiry ON whatsapp_connect_codes(expires_at_ms)",
+        "CREATE TRIGGER fence_whatsapp_connect_codes_insert BEFORE INSERT ON whatsapp_connect_codes WHEN EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=NEW.user_id) BEGIN SELECT RAISE(ABORT,'user_erasure_fence'); END",
+        deletionWitness({
+          table: "whatsapp_consent_exchanges",
+          deadline: "OLD.expires_at_ms",
+          owner: "coalesce(OLD.user_id,OLD.connect_user)",
+        }),
+        deletionWitness({
+          table: "whatsapp_consent_sends",
+          deadline: "OLD.expires_at_ms",
+          owner:
+            "(SELECT user_id FROM whatsapp_routes WHERE portfolio=OLD.portfolio AND bsuid=OLD.bsuid)",
+        }),
+        deletionWitness({
+          table: "whatsapp_connect_codes",
+          deadline: "OLD.expires_at_ms",
+          owner: "OLD.user_id",
+        }),
+      ],
+    },
+    {
+      version: 16,
+      id: "retire-whatsapp-browser-handoff",
+      statements: [
+        "DROP TABLE whatsapp_invitations",
+        "ALTER TABLE provider_attempts DROP COLUMN invitation",
+      ],
+    },
+    {
+      version: 17,
+      id: "committed-whatsapp-routes",
+      statements: ["ALTER TABLE whatsapp_routes ADD COLUMN committed INTEGER NOT NULL DEFAULT 0"],
+    },
+    {
+      version: 18,
+      id: "confirmed-whatsapp-routes",
+      statements: ["ALTER TABLE whatsapp_routes ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0"],
+    },
+    {
+      version: 19,
+      id: "pinned-signup-retry",
+      statements: [
+        "ALTER TABLE whatsapp_routes ADD COLUMN retry_at_ms INTEGER",
+        "ALTER TABLE whatsapp_routes ADD COLUMN retry_attempts INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };

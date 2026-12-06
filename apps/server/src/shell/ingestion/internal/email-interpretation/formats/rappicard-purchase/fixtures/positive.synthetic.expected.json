@@ -1,0 +1,9 @@
+{
+  "formatId": "rappicard-purchase",
+  "revision": "rappicard-purchase-v2",
+  "amount": "42500",
+  "currency": "COP",
+  "occurredAt": "2026-01-17T19:30:20.000Z",
+  "counterparty": "TIENDA FICTICIA",
+  "accountHints": { "cardLastFour": "0034", "instrumentLabel": "rappicard" }
+}

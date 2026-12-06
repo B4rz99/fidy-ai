@@ -139,8 +139,10 @@ No full-stack destroy command belongs in ordinary release or rollback tooling.
       Leave unsupported Email Routing disabled; do not label the full email requirement complete.
 - [ ] After enablement, verify the first approved provider onboarding atomically establishes its
       ProviderCredential, accepted Consent, one stable User, TrialPeriod and BackupRecoveryCode.
-      WhatsApp-led signup also requires exact originating-chat association confirmation. Use the
-      approved product journey, never a fabricated proof; provider contact email grants no mailbox authority.
+      Verify the first WhatsApp signup atomically establishes one User, the accepted Consent with
+      its WhatsApp disclosure revision and «Acepto» button evidence, TrialPeriod and WhatsAppIdentity,
+      with no ProviderCredential. Use the approved product journey, never a fabricated proof;
+      provider contact email grants no mailbox authority.
 
 **After approval to admit real Users, destructive baseline replacement is prohibited**, even if no
 User has arrived yet. Future changes are additive and forward-only; Worker rollback is code traffic

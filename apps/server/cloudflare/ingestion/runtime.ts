@@ -2,11 +2,8 @@ import { admitLocalMedia as publishMedia } from "./internal/local-media";
 import { drainIngestion } from "./internal/drain-originals";
 import { reviewRequest } from "./internal/sample-operator";
 import { reviewLocal } from "./internal/sample-review";
-import {
-  admitLocalEmail as acceptLocalEmail,
-  receivePrivateEmail as acceptPrivateEmail,
-  processLocalEmail as completeLocalEmail,
-} from "./internal/local-email";
+import { receiveEmail } from "./internal/email-capture/reception";
+import { serveEmailCapture as serveEmail } from "./internal/email-capture/serve";
 import { type ForwardedEmailMessage, type NativeEmailEnvironment } from "./contract";
 import { admitLocalDocument as admitDocument } from "./internal/local-document";
 import {
@@ -76,8 +73,8 @@ export const receiveForwardedEmail = ({
 }: Readonly<{
   message: ForwardedEmailMessage;
   environment: NativeEmailEnvironment;
-}>): ReturnType<typeof acceptPrivateEmail> =>
-  acceptPrivateEmail(message, environment).pipe(Effect.withSpan("forwarded-email.receive"));
+}>): ReturnType<typeof receiveEmail> =>
+  receiveEmail(message, environment).pipe(Effect.withSpan("forwarded-email.receive"));
 
 export const admitLocalDocument: typeof admitDocument = (...args) => admitDocument(...args);
 
@@ -93,10 +90,7 @@ export const recoverLocalIngestion: typeof recoverIngestion = (...args) =>
 export const repairLocalIngestionAlarm: typeof repairIngestionAlarm = (...args) =>
   repairIngestionAlarm(...args);
 
-export const admitLocalEmail: typeof acceptLocalEmail = (...args) => acceptLocalEmail(...args);
-
-export const processLocalEmail: typeof completeLocalEmail = (...args) =>
-  completeLocalEmail(...args);
+export const serveEmailCapture: typeof serveEmail = (scope) => serveEmail(scope);
 
 export const drainLocalIngestion: typeof drainIngestion = (...args) => drainIngestion(...args);
 

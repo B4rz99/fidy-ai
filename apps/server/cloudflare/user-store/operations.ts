@@ -1,7 +1,14 @@
 import { auditRetentionSchema } from "../audit/contract";
 import { sampleSchema } from "./internal/sample-schema";
 import { hostedSchema } from "./internal/hosted-schema";
-import { ingestionSchema } from "./internal/ingestion-schema";
+import { emailModelReviewReasonSchema, ingestionSchema } from "./internal/ingestion-schema";
+import {
+  emailCaptureFingerprintSchema,
+  forwardedEmailAdmissionSchema,
+  whatsappEndpointSchema,
+} from "./internal/onboarding-schema";
+import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
+import { whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -10,6 +17,7 @@ import {
   mediaAuditSchema,
   oauthUserSchema,
   userPATSchema,
+  whatsappGrantConsentSchema,
 } from "./internal/credential-schema";
 import { externalEventSchema, issueForwardingAddress } from "./internal/external-event-schema";
 import { registerUserLifetime as registerReservedLifetime } from "./internal/registration";
@@ -1308,6 +1316,41 @@ export const userStoreHistory: StoreHistory = {
          EXISTS(SELECT 1 FROM login_email_proofs WHERE delivery_key IS NOT NULL OR selector IS NOT NULL) OR EXISTS(SELECT 1 FROM email_replacements WHERE public_code IS NOT NULL) AS resend,
          EXISTS(SELECT 1 FROM billing_attempts WHERE collection_sent_at_ms IS NOT NULL) OR EXISTS(SELECT 1 FROM payment_enrollments WHERE source_creation IS NOT NULL OR state IN ('creating','verifying','available')) OR EXISTS(SELECT 1 FROM payment_sources) AS wompi`,
       ],
+    },
+    {
+      version: 43,
+      id: "whatsapp-notices",
+      statements: whatsappNoticeSchema(),
+    },
+    {
+      version: 44,
+      id: "onboarding-sequence",
+      statements: [...forwardedEmailAdmissionSchema(), ...onboardingSchema()],
+    },
+    {
+      version: 45,
+      id: "whatsapp-endpoint",
+      statements: whatsappEndpointSchema(),
+    },
+    {
+      version: 46,
+      id: "email-capture-fingerprints",
+      statements: emailCaptureFingerprintSchema(),
+    },
+    {
+      version: 47,
+      id: "email-model-review-reasons",
+      statements: emailModelReviewReasonSchema(),
+    },
+    {
+      version: 48,
+      id: "whatsapp-connection",
+      statements: whatsappConnectionSchema(),
+    },
+    {
+      version: 49,
+      id: "whatsapp-grant-consent",
+      statements: whatsappGrantConsentSchema(),
     },
   ],
 };

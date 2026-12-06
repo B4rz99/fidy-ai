@@ -14,6 +14,8 @@ import { recordReminderReply } from "./internal/local-reminder-attention";
 import { withStoreCapacity } from "../runtime/sqlite/operations";
 import { activeChoiceText, handleChoice } from "./internal/local-reminder-choice";
 import { dispatchDisclosure } from "./internal/local-disclosure";
+import { type ProactivitySenders, offerProactivity } from "./internal/proactivity-offer";
+import type { ProactivityOffer } from "./contract";
 import type { WhatsAppTurnAdmission } from "../whatsapp/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -322,6 +324,33 @@ const weeklyQuestionSender = Effect.fn(function* (env: NativeReminderEnvironment
   return (yield* templateSenders(env)).weeklyQuestion(configuration);
 });
 
+const configuredSender = <A, E, R>(
+  enabled: boolean,
+  sender: Effect.Effect<A, E, R>
+): Effect.Effect<Option.Option<A>, E, R> =>
+  enabled
+    ? sender.pipe(
+        Effect.tapError((error) => Effect.logError("Reminder template sender unavailable", error)),
+        Effect.asSome
+      )
+    : Effect.succeedNone;
+
+type SenderConstruction = ReturnType<typeof localSender> | ReturnType<typeof weeklyQuestionSender>;
+
+const offerSenders = (
+  environment: NativeReminderEnvironment,
+  offering: boolean
+): ProactivitySenders<Effect.Error<SenderConstruction>, Effect.Services<SenderConstruction>> => ({
+  category: configuredSender(
+    offering && environment.PROACTIVITY_ENABLED === "enabled",
+    localSender(environment)
+  ),
+  weekly: configuredSender(
+    offering && environment.WEEKLY_SUMMARY_ENABLED === "enabled",
+    weeklyQuestionSender(environment)
+  ),
+});
+
 export const observedReminderChoice = Effect.fn(function* (
   event: WhatsAppTurnAdmission,
   environment: NativeReminderEnvironment,
@@ -348,15 +377,11 @@ export const observedReminderChoice = Effect.fn(function* (
 
   return yield* Effect.scoped(
     Effect.gen(function* () {
+      const { category, weekly } = offerSenders(environment, !negative);
+
       const senders = {
-        category:
-          !negative && environment.PROACTIVITY_ENABLED === "enabled"
-            ? yield* Effect.option(localSender(environment))
-            : Option.none(),
-        weekly:
-          !negative && environment.WEEKLY_SUMMARY_ENABLED === "enabled"
-            ? yield* Effect.option(weeklyQuestionSender(environment))
-            : Option.none(),
+        category: yield* Effect.orElseSucceed(category, () => Option.none()),
+        weekly: yield* Effect.orElseSucceed(weekly, () => Option.none()),
       };
 
       return yield* handleChoice(event, senders, storage).pipe(
@@ -375,6 +400,15 @@ export const repairLocalReminderAlarm = Effect.fn(function* (
   const weekly = flags.weekly ? yield* repairWeekly(current, storage) : false;
 
   return category || weekly;
+});
+
+export const offerLocalProactivity = Effect.fn(function* (
+  environment: NativeReminderEnvironment,
+  offer: ProactivityOffer
+) {
+  return yield* Effect.scoped(
+    offerProactivity(offer, offerSenders(environment, true)).pipe(withStoreCapacity("growth"))
+  );
 });
 
 export const recoverLocalReminders = Effect.fn(function* (

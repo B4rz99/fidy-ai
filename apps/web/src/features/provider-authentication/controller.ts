@@ -2,29 +2,23 @@ import { browserRuntime } from "@/transport/browser-runtime";
 import { destinationAfterLogin } from "@/session/login-destination";
 import { useAtomSet } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
-import { Cause, Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { Cause, Clock, DateTime, Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type RefCallback, useCallback, useState } from "react";
 import { useSession } from "@/session/session-context";
+import { type AuthenticationProvider, type WebAuthClient } from "@/transport/client";
 import {
-  type AuthenticationProvider,
-  type WebAuthClient,
-  type WebAuthSuccess,
-  fidyWhatsAppUrl,
-} from "@/transport/client";
+  type ProviderPairing,
+  type ProviderPoll,
+  awaitProviderVerification,
+  closeProviderPopup,
+  makeProviderPoller,
+  openProviderPopup,
+  pairingProof,
+  providerEndpoints,
+} from "@/browser/provider-popup";
 
 type Client = WebAuthClient["Service"];
-
-type Pairing = WebAuthSuccess<"browserLogin", "startPairing">;
-
-type AssociationReview = Extract<
-  WebAuthSuccess<"providerAuthentication", "status">,
-  { status: "awaiting_association" }
->;
-
-type WhatsAppReturn = NonNullable<
-  WebAuthSuccess<"providerAuthentication", "complete">["whatsappReturnUrl"]
->;
 
 type CommandError =
   | Effect.Error<ReturnType<Client["browserLogin"]["startPairing"]>>
@@ -35,9 +29,6 @@ type CommandError =
 export type ProviderViewState =
   | Readonly<{ status: "editing" }>
   | Readonly<{ status: "waiting" }>
-  | Readonly<{ status: "confirming"; code: string }>
-  | Readonly<{ status: "associating"; review: AssociationReview }>
-  | Readonly<{ status: "awaiting_chat" }>
   | Readonly<{ status: "recovery"; code: string }>
   | Readonly<{ status: "uncertain" }>
   | Readonly<{ status: "popupBlocked" }>
@@ -53,146 +44,20 @@ type Submission = Readonly<{
 
 type RetryInput = Pick<Submission, "provider" | "intent" | "revision">;
 
-const providerClient = (
-  client: Client,
-  provider: AuthenticationProvider
-): Pick<Client["providerAuthentication"], "start" | "status" | "complete"> => {
-  const api = client.providerAuthentication;
-
-  return provider === "google"
-    ? api
-    : { start: api.startMicrosoft, status: api.statusMicrosoft, complete: api.completeMicrosoft };
-};
-
-type ProviderPoll = (
-  client: Client,
-  input: Readonly<{
-    provider: AuthenticationProvider;
-    pairing: Pairing;
-    beforeRequest: Option.Option<() => void>;
-  }>
-) => Effect.Effect<
-  WebAuthSuccess<"providerAuthentication", "status">,
-  Effect.Error<ReturnType<Client["providerAuthentication"]["status"]>>
->;
-
-const makeProviderPoller = (): ProviderPoll => {
-  const intervalMilliseconds = 1_000;
-  let readyAt = 0;
-
-  return (client, { provider, pairing, beforeRequest }): ReturnType<ProviderPoll> =>
-    Effect.gen(function* () {
-      const current = yield* Clock.currentTimeMillis;
-
-      if (readyAt > current) yield* Effect.sleep(readyAt - current);
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
-
-      if (Option.isSome(beforeRequest)) beforeRequest.value();
-      const result = yield* providerClient(client, provider).status({ payload: proof(pairing) });
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
-
-      return result;
-    });
-};
-
-const withinPairingLifetime = <Value, Error>(
-  pairing: Pairing,
-  work: Effect.Effect<Value, Error>
-): Effect.Effect<Value, Error | "rejected"> =>
-  Effect.gen(function* () {
-    const remaining = DateTime.toEpochMillis(pairing.expiresAt) - (yield* Clock.currentTimeMillis);
-
-    if (remaining <= 0) return yield* Effect.fail("rejected" as const);
-
-    return yield* work.pipe(
-      Effect.timeoutOrElse({ duration: remaining, orElse: () => Effect.fail("rejected" as const) })
-    );
-  });
-
-type ProviderVerificationInput = Pick<ControllerInput, "setState"> &
-  Readonly<{
-    popup: Window;
-    provider: AuthenticationProvider;
-    poll: ProviderPoll;
-  }>;
-
-const pollProviderVerification = (
-  client: Client,
-  pairing: Pairing,
-  input: ProviderVerificationInput
-): Effect.Effect<
-  Option.Option<AssociationReview>,
-  Effect.Error<ReturnType<ProviderPoll>> | "rejected" | "cancelled"
-> =>
-  Effect.gen(function* () {
-    let popupClosed = input.popup.closed;
-
-    const observePopup = (): void => {
-      popupClosed = input.popup.closed;
-    };
-
-    const result = yield* input
-      .poll(client, {
-        provider: input.provider,
-        pairing,
-        beforeRequest: Option.some(observePopup),
-      })
-      .pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          () => Effect.fail(input.popup.closed ? ("cancelled" as const) : ("rejected" as const))
-        )
-      );
-
-    if (result.status === "verified") return Option.none();
-
-    if (result.status === "awaiting_association") return Option.some(result);
-
-    if (result.status === "awaiting_confirmation") {
-      input.setState({ status: "confirming", code: result.associationCode });
-    }
-
-    if (result.status === "rejected") return yield* Effect.fail("rejected" as const);
-
-    if (result.status === "pending" && popupClosed) return yield* Effect.fail("cancelled" as const);
-
-    return yield* pollProviderVerification(client, pairing, input);
-  });
-
-const awaitProviderVerification = (
-  client: Client,
-  pairing: Pairing,
-  input: ProviderVerificationInput
-): Effect.Effect<Option.Option<AssociationReview>, "rejected" | "cancelled"> =>
-  withinPairingLifetime(pairing, pollProviderVerification(client, pairing, input)).pipe(
-    Effect.mapError((error) => (error === "cancelled" ? error : ("rejected" as const)))
-  );
-
-type PairingProof = Readonly<{
-  pairingId: Pairing["pairingId"];
-  privateVerifier: Redacted.Redacted.Value<Pairing["privateVerifier"]>;
-}>;
-
-const proof = (pairing: Pairing): PairingProof => ({
-  pairingId: pairing.pairingId,
-  privateVerifier: Redacted.value(pairing.privateVerifier),
-});
-
 const redeem = (
   input: Readonly<{
     client: Client;
-    pairing: Pairing;
-    authenticated: (destination: Option.Option<WhatsAppReturn>) => void;
-    destination: Option.Option<WhatsAppReturn>;
+    pairing: ProviderPairing;
+    authenticated: () => void;
     isCurrent: () => boolean;
   }>
 ): Effect.Effect<void, "rejected"> =>
-  input.client.browserLogin.redeemPairing({ payload: proof(input.pairing) }).pipe(
+  input.client.browserLogin.redeemPairing({ payload: pairingProof(input.pairing) }).pipe(
     Effect.mapError(() => "rejected" as const),
     Effect.flatMap((result) =>
       result.status === "authenticated"
         ? Effect.sync(() => {
-            if (input.isCurrent()) input.authenticated(input.destination);
+            if (input.isCurrent()) input.authenticated();
           })
         : Effect.fail("rejected" as const)
     )
@@ -200,21 +65,17 @@ const redeem = (
 
 type AttemptCommand = Readonly<{ generation: number }>;
 
-type AssociationCommand = AttemptCommand & Readonly<{ code: string }>;
-
 type AttemptBinding = Readonly<{ generation: number; phase: ActiveAttempt["phase"] }>;
 
 type ProviderController = Readonly<{
   start: Atom.AtomResultFn<AttemptCommand, void>;
   acknowledge: Atom.AtomResultFn<AttemptCommand, void>;
-  approve: Atom.AtomResultFn<AssociationCommand, void>;
-  clear: (restartable?: boolean) => void;
+  clear: () => void;
   cancellation: () => ProviderViewState;
   stage: (submission: Submission, binding: AttemptBinding) => boolean;
   binding: () => AttemptBinding;
   matches: (binding: AttemptBinding) => boolean;
   reserveStart: (binding: AttemptBinding) => Option.Option<AttemptBinding>;
-  reserveApproval: (binding: AttemptBinding) => Option.Option<AttemptBinding>;
   reserveAcknowledgement: (binding: AttemptBinding) => boolean;
   attach: () => void;
   show: ControllerInput["setState"];
@@ -223,18 +84,16 @@ type ProviderController = Readonly<{
 type ControllerInput = Readonly<{
   webAuthClient: WebAuthClient;
   setState: (state: ProviderViewState) => void;
-  authenticated: (destination: Option.Option<WhatsAppReturn>) => void;
-  handoffReference: Option.Option<string>;
+  authenticated: () => void;
 }>;
 
 type ActiveAttempt = {
   phase: ProviderViewState["status"] | "starting" | "disposed";
   submission: Option.Option<Submission>;
-  pairing: Option.Option<Pairing>;
+  pairing: Option.Option<ProviderPairing>;
   popup: Option.Option<Window>;
   generation: number;
   completionRequested: boolean;
-  destination: Option.Option<WhatsAppReturn>;
   provider: AuthenticationProvider;
   poll: ProviderPoll;
 };
@@ -242,41 +101,11 @@ type ActiveAttempt = {
 const canRetryProvider = (phase: ActiveAttempt["phase"]): boolean =>
   phase === "popupBlocked" || phase === "refused" || phase === "cancelled";
 
-const isDOMException = Schema.is(Schema.instanceOf(DOMException));
-
-const closeProviderPopup = (popup: Window): void => {
-  if (popup.closed) return;
-  let location: string;
-
-  try {
-    location = popup.location.href;
-  } catch (cause) {
-    if (isDOMException(cause) && cause.name === "SecurityError") return;
-    throw cause;
-  }
-
-  if (location === "about:blank" || new URL(location).origin === window.location.origin) {
-    popup.close();
-  }
-};
-
-const retainedHandoffPairing = (
-  input: ControllerInput,
-  active: ActiveAttempt
-): Option.Option<Pairing> =>
-  Option.isSome(input.handoffReference) && !active.completionRequested
-    ? active.pairing
-    : Option.none();
-
-const clearAttempt = (
-  active: ActiveAttempt,
-  pairing: Option.Option<Pairing> = Option.none()
-): void => {
+const clearAttempt = (active: ActiveAttempt): void => {
   active.generation += 1;
   active.phase = "disposed";
   active.submission = Option.none();
-  active.pairing = pairing;
-  active.destination = Option.none();
+  active.pairing = Option.none();
   Option.map(active.popup, closeProviderPopup);
   active.popup = Option.none();
 };
@@ -322,48 +151,33 @@ const executeStart = (
     const client = yield* input.webAuthClient;
     yield* requireCurrentAttempt(active, current);
 
-    const started = Option.isSome(active.pairing)
-      ? active.pairing.value
-      : yield* client.browserLogin.startPairing();
+    const started = yield* client.browserLogin.startPairing();
 
     yield* requireCurrentAttempt(active, current);
     active.pairing = Option.some(started);
 
-    const authorization = yield* providerClient(client, staged.value.provider).start({
-      payload: {
-        ...proof(started),
-        intent: staged.value.intent,
-        consentRevision: staged.value.revision,
-        ...Option.match(staged.value.intent === "signup" ? input.handoffReference : Option.none(), {
-          onNone: () => ({}),
-          onSome: (handoffReference) => ({ handoffReference }),
-        }),
-      },
+    const endpoints = providerEndpoints({ client, provider: staged.value.provider });
+
+    const authorization = yield* endpoints.start({
+      payload:
+        staged.value.intent === "signup"
+          ? { ...pairingProof(started), intent: "signup", consentRevision: staged.value.revision }
+          : { ...pairingProof(started), intent: "login" },
     });
 
     yield* requireCurrentAttempt(active, current);
     yield* navigateProviderPopup(staged.value.popup, authorization.authorizationUrl);
 
-    const review = yield* awaitProviderVerification(client, started, {
-      ...input,
-      setState: (state) => {
-        if (active.generation === current) input.setState(state);
-      },
-      provider: staged.value.provider,
+    yield* awaitProviderVerification({
+      status: endpoints.status,
+      pairing: started,
       popup: staged.value.popup,
       poll: active.poll,
     });
 
     yield* requireCurrentAttempt(active, current);
     closeProviderPopup(staged.value.popup);
-
-    if (Option.isSome(review)) {
-      input.setState({ status: "associating", review: review.value });
-
-      return;
-    }
-
-    yield* executeCompletion(input, active, Option.none());
+    yield* executeCompletion(input, active);
   });
 
 const claimCompletion = (active: ActiveAttempt): boolean => {
@@ -375,8 +189,7 @@ const claimCompletion = (active: ActiveAttempt): boolean => {
 
 const executeCompletion = (
   input: ControllerInput,
-  active: ActiveAttempt,
-  associationCode: Option.Option<string>
+  active: ActiveAttempt
 ): Effect.Effect<void, CommandError> =>
   Effect.gen(function* () {
     const pairing = active.pairing;
@@ -391,18 +204,11 @@ const executeCompletion = (
     if (!claimCompletion(active)) return;
     const provider = active.provider;
 
-    const result = yield* providerClient(client, provider).complete({
-      payload: {
-        ...proof(pairing.value),
-        ...Option.match(associationCode, {
-          onNone: () => ({}),
-          onSome: (code) => ({ associationCode: code }),
-        }),
-      },
+    const result = yield* providerEndpoints({ client, provider }).complete({
+      payload: pairingProof(pairing.value),
     });
 
     if (active.generation !== current) return;
-    active.destination = Option.fromUndefinedOr(result.whatsappReturnUrl);
 
     if (result.status === "created") {
       input.setState({ status: "recovery", code: Redacted.value(result.backupRecoveryCode) });
@@ -411,67 +217,11 @@ const executeCompletion = (
         client,
         pairing: pairing.value,
         authenticated: input.authenticated,
-        destination: active.destination,
         isCurrent: () => active.generation === current,
       });
 
       if (active.generation === current) clearAttempt(active);
     }
-  });
-
-const awaitChatVerification = (
-  client: Client,
-  active: ActiveAttempt,
-  attempt: Readonly<{ pairing: Pairing; generation: number; code: string }>
-): Effect.Effect<boolean, "rejected"> =>
-  Effect.gen(function* () {
-    const result = yield* active
-      .poll(client, {
-        provider: active.provider,
-        pairing: attempt.pairing,
-        beforeRequest: Option.none(),
-      })
-      .pipe(Effect.mapError(() => "rejected" as const));
-
-    if (active.generation !== attempt.generation) return false;
-
-    if (result.status === "verified") return true;
-
-    if (result.status !== "awaiting_association" || result.associationCode !== attempt.code) {
-      return yield* Effect.fail("rejected" as const);
-    }
-
-    return yield* awaitChatVerification(client, active, attempt);
-  });
-
-const awaitChatApproval = (
-  input: ControllerInput,
-  active: ActiveAttempt,
-  code: string
-): Effect.Effect<void, CommandError> =>
-  Effect.gen(function* () {
-    const pairing = active.pairing;
-
-    if (Option.isNone(pairing)) return;
-    const current = active.generation;
-    input.setState({ status: "awaiting_chat" });
-    const client = yield* input.webAuthClient;
-
-    if (active.generation !== current) return;
-    yield* withinPairingLifetime(
-      pairing.value,
-      Effect.gen(function* () {
-        const verified = yield* awaitChatVerification(client, active, {
-          pairing: pairing.value,
-          generation: current,
-          code,
-        });
-
-        if (verified && active.generation === current) {
-          yield* executeCompletion(input, active, Option.some(code));
-        }
-      })
-    );
   });
 
 const executeAcknowledgement = (
@@ -494,7 +244,6 @@ const executeAcknowledgement = (
       client,
       pairing: pairing.value,
       authenticated: input.authenticated,
-      destination: active.destination,
       isCurrent: () => active.generation === current,
     });
 
@@ -518,7 +267,7 @@ const guardedCommand = <Value extends AttemptCommand>(
             ? Effect.void
             : Effect.sync(() => {
                 const state = failureState(active, cause);
-                clearAttempt(active, retainedHandoffPairing(input, active));
+                clearAttempt(active);
                 input.setState(state);
               })
         )
@@ -540,7 +289,7 @@ const refuseExpiredAttempt = (input: ControllerInput, active: ActiveAttempt): bo
     status: active.completionRequested ? "uncertain" : "refused",
   };
 
-  clearAttempt(active, retainedHandoffPairing(input, active));
+  clearAttempt(active);
   input.setState(state);
 
   return true;
@@ -551,7 +300,7 @@ const providerAdmission = (
   active: ActiveAttempt
 ): Pick<
   ProviderController,
-  "binding" | "matches" | "show" | "reserveApproval" | "reserveAcknowledgement" | "reserveStart"
+  "binding" | "matches" | "show" | "reserveAcknowledgement" | "reserveStart"
 > => {
   const matches = (binding: AttemptBinding): boolean =>
     active.generation === binding.generation && active.phase === binding.phase;
@@ -560,19 +309,6 @@ const providerAdmission = (
     binding: () => ({ generation: active.generation, phase: active.phase }),
     matches,
     show: input.setState,
-    reserveApproval: (binding) => {
-      if (
-        !matches(binding) ||
-        active.phase !== "associating" ||
-        refuseExpiredAttempt(input, active)
-      ) {
-        return Option.none();
-      }
-
-      input.setState({ status: "awaiting_chat" });
-
-      return Option.some({ generation: active.generation, phase: active.phase });
-    },
     reserveAcknowledgement: (binding) => {
       if (!matches(binding) || active.phase !== "recovery" || refuseExpiredAttempt(input, active)) {
         return false;
@@ -589,7 +325,7 @@ const providerAdmission = (
         return Option.none();
       }
 
-      clearAttempt(active, retainedHandoffPairing(input, active));
+      clearAttempt(active);
       active.completionRequested = false;
       active.phase = "starting";
 
@@ -606,7 +342,6 @@ const makeProviderController = (originalInput: ControllerInput): ProviderControl
     popup: Option.none(),
     generation: 0,
     completionRequested: false,
-    destination: Option.none(),
     provider: "google",
     poll: makeProviderPoller(),
   };
@@ -628,11 +363,7 @@ const makeProviderController = (originalInput: ControllerInput): ProviderControl
     },
     start: guardedCommand(input, active, () => executeStart(input, active)),
     acknowledge: guardedCommand(input, active, () => executeAcknowledgement(input, active)),
-    approve: guardedCommand(input, active, ({ code }: AssociationCommand) =>
-      awaitChatApproval(input, active, code)
-    ),
-    clear: (restartable = false) =>
-      clearAttempt(active, restartable ? retainedHandoffPairing(input, active) : Option.none()),
+    clear: () => clearAttempt(active),
     cancellation: () => ({ status: active.completionRequested ? "uncertain" : "cancelled" }),
     stage: (value, binding) => {
       if (!admission.matches(binding) || active.phase !== "starting") return false;
@@ -654,7 +385,6 @@ type ProviderAuthentication = Readonly<{
   restart: () => void;
   cancel: () => void;
   acknowledge: () => void;
-  approve: () => void;
 }>;
 
 const startProvider = ({
@@ -673,19 +403,17 @@ const startProvider = ({
   const reservation = controller.reserveStart(binding);
 
   if (Option.isNone(reservation)) return false;
-  const popup = window.open("about:blank", "_blank", "popup,width=500,height=700");
+  const popup = openProviderPopup();
 
-  if (popup === null) {
+  if (Option.isNone(popup)) {
     if (!controller.matches(reservation.value)) return false;
     controller.show({ status: "popupBlocked" });
 
     return true;
   }
 
-  popup.opener = null;
-
-  if (!controller.stage({ provider, intent, revision, popup }, reservation.value)) {
-    closeProviderPopup(popup);
+  if (!controller.stage({ provider, intent, revision, popup: popup.value }, reservation.value)) {
+    closeProviderPopup(popup.value);
 
     return false;
   }
@@ -698,25 +426,19 @@ const startProvider = ({
 type ProviderCommands = Readonly<{
   runStart: (value: AttemptCommand | typeof Atom.Interrupt) => void;
   runAcknowledgement: (value: AttemptCommand | typeof Atom.Interrupt) => void;
-  runApproval: (value: AssociationCommand | typeof Atom.Interrupt) => void;
-  clear: (restartable?: boolean) => void;
+  clear: () => void;
   mounted: RefCallback<HTMLElement>;
 }>;
 
 const useProviderCommands = (controller: ProviderController): ProviderCommands => {
   const runStart = useAtomSet(controller.start);
   const runAcknowledgement = useAtomSet(controller.acknowledge);
-  const runApproval = useAtomSet(controller.approve);
 
-  const clear = useCallback(
-    (restartable = false): void => {
-      controller.clear(restartable);
-      runStart(Atom.Interrupt);
-      runAcknowledgement(Atom.Interrupt);
-      runApproval(Atom.Interrupt);
-    },
-    [controller, runStart, runAcknowledgement, runApproval]
-  );
+  const clear = useCallback((): void => {
+    controller.clear();
+    runStart(Atom.Interrupt);
+    runAcknowledgement(Atom.Interrupt);
+  }, [controller, runStart, runAcknowledgement]);
 
   const mounted = useCallback(
     (node: Parameters<RefCallback<HTMLElement>>[0]) => {
@@ -728,34 +450,7 @@ const useProviderCommands = (controller: ProviderController): ProviderCommands =
     [clear, controller]
   );
 
-  return { runStart, runAcknowledgement, runApproval, clear, mounted };
-};
-
-const openWhatsAppConfirmation = (text: string): void => {
-  const destination = new URL(fidyWhatsAppUrl);
-  destination.searchParams.set("text", text);
-  window.open(destination.href, "_blank", "noopener,noreferrer");
-};
-
-const approveAssociation = ({
-  controller,
-  binding,
-  review,
-  runApproval,
-}: Readonly<{
-  controller: ProviderController;
-  binding: AttemptBinding;
-  review: AssociationReview;
-  runApproval: ProviderCommands["runApproval"];
-}>): void => {
-  const reservation = controller.reserveApproval(binding);
-
-  if (Option.isNone(reservation)) return;
-  openWhatsAppConfirmation(review.confirmationText);
-
-  if (controller.matches(reservation.value)) {
-    runApproval({ generation: reservation.value.generation, code: review.associationCode });
-  }
+  return { runStart, runAcknowledgement, clear, mounted };
 };
 
 const providerActions = ({
@@ -765,7 +460,6 @@ const providerActions = ({
   setRetryInput,
   runStart,
   runAcknowledgement,
-  runApproval,
   clear,
   mounted,
 }: Readonly<{
@@ -798,12 +492,12 @@ const providerActions = ({
     cancel: (): void => {
       if (!controller.matches(binding)) return;
       const cancellation = controller.cancellation();
-      clear(true);
+      clear();
       controller.show(cancellation);
     },
     restart: (): void => {
       if (!controller.matches(binding)) return;
-      clear(true);
+      clear();
       setRetryInput(Option.none());
       controller.show({ status: "editing" });
     },
@@ -812,19 +506,10 @@ const providerActions = ({
         runAcknowledgement({ generation: binding.generation });
       }
     },
-    approve: (): void => {
-      if (state.status === "associating") {
-        approveAssociation({ controller, binding, review: state.review, runApproval });
-      }
-    },
   };
 };
 
-export const useProviderAuthentication = ({
-  handoffReference,
-}: Readonly<{
-  handoffReference: Option.Option<string>;
-}>): ProviderAuthentication => {
+export const useProviderAuthentication = (): ProviderAuthentication => {
   const router = useRouter();
   const session = useSession();
   const [state, setState] = useState<ProviderViewState>({ status: "editing" });
@@ -834,18 +519,14 @@ export const useProviderAuthentication = ({
     makeProviderController({
       webAuthClient: router.options.context.webAuthClient,
       setState,
-      handoffReference,
-      authenticated: (destination) => {
+      authenticated: () => {
         session.completeLogin();
-        window.location.assign(
-          Option.getOrElse(destination, () => destinationAfterLogin(router.state.location.search))
-        );
+        window.location.assign(destinationAfterLogin(router.state.location.search));
       },
     })
   );
 
-  const { runStart, runAcknowledgement, runApproval, clear, mounted } =
-    useProviderCommands(controller);
+  const { runStart, runAcknowledgement, clear, mounted } = useProviderCommands(controller);
 
   return providerActions({
     controller,
@@ -854,7 +535,6 @@ export const useProviderAuthentication = ({
     setRetryInput,
     runStart,
     runAcknowledgement,
-    runApproval,
     clear,
     mounted,
   });

@@ -8,8 +8,7 @@ import {
   proactivityTemplateBody,
 } from "~/shell/channels/whatsapp/contract";
 import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
-import { sendKapsoMessage } from "./kapso-client";
+import { sendKapsoMessage, templateMessage } from "./kapso-client";
 
 const maximumQuestionLength = 1024;
 
@@ -54,15 +53,12 @@ export const buildWeeklyQuestionSender = (
           return yield* new InsightTemplateUnavailable({ cause: undefined });
         }
 
-        const body = yield* Schema.encodeEffect(UnknownJsonString)({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
+        const body = yield* templateMessage({
           recipient: request.recipient,
-          type: "template",
-          biz_opaque_callback_data: request.correlationToken,
+          correlationToken: request.correlationToken,
           template: {
             name: configuration.value.name,
-            language: "es",
+            language: configuration.value.language,
             components: [
               { type: "body", parameters: [{ type: "text", text: prepared.parameter }] },
             ],

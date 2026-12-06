@@ -18,6 +18,7 @@
     "**/coverage",
     "apps/server/contracts",
     "apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json",
+    "apps/server/src/shell/ingestion/internal/email-interpretation/catalog.generated.ts",
     "apps/server/src/shell/observability/canonical-metadata.generated.json",
     "apps/server/evaluation-results",
     ".claude",

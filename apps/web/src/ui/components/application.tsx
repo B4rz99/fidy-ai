@@ -60,6 +60,10 @@ export const ApplicationSurface = ({
   );
 };
 
+export const ApplicationNotice = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
+  <div className="application-notice">{children}</div>
+);
+
 export const ApplicationWordmark = (): JSX.Element => (
   <img className="application-logo" src={fidyLogoUrl} alt="Fidy" />
 );

@@ -27,25 +27,22 @@ import type {
 import type { ConsentSubject } from "../../../src/shell/consent/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
-import {
-  localHostedCatalog,
-  prepareHostedBatchOwner,
-  prepareHostedOwner,
-} from "../../canonical-operations/operations";
+import { prepareHostedBatchOwner, prepareHostedOwner } from "../../canonical-operations/operations";
 import {
   admitLocalRequest,
   commitLocalPlan,
   encodeLocalRejection,
   settleLocalPlan,
 } from "../../canonical-admission/operations";
-import { type LocalTurn, channelAuthority } from "./local-turn";
+import { type LocalTurn, type ToolRound } from "./local-turn";
 import { appendEntry, entryIdentity, liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "../contract";
 
-type Action = { turn: LocalTurn; iteration: number; storage: DurableObjectStorage } & Partial<{
-  confirmed: LocalReviewFacts;
-  commercial: { origin: string; offers: Option.Option<Schema.Json> };
-}>;
+type Action = ToolRound &
+  Partial<{
+    confirmed: LocalReviewFacts;
+    commercial: { origin: string; offers: Option.Option<Schema.Json> };
+  }>;
 
 const Outcome = Data.taggedEnum<CanonicalToolOutcome>();
 
@@ -137,12 +134,10 @@ const channelContext = (
 };
 
 const describeBatchChild = Effect.fnUntraced(function* (
-  turn: LocalTurn,
-  storage: DurableObjectStorage,
+  { turn, storage, catalog: allowed }: Action,
   current: number
 ) {
   const user = yield* liveTurn(turn, current);
-  const allowed = localHostedCatalog(channelAuthority(turn));
 
   const read: ConfirmationRead = (id, args) =>
     Effect.gen(function* () {
@@ -210,8 +205,8 @@ const ownerForTool = Effect.fnUntraced(function* (
           ...context,
           turnId: turn.id,
           toolCallId: tool.id,
-          describe: yield* describeBatchChild(turn, action.storage, now),
-          authorityRoot: channelAuthority(turn),
+          describe: yield* describeBatchChild(action, now),
+          allowed: (child) => action.catalog.some((op) => op.id === child.id),
         })
       )
     : yield* prepareHostedOwner(operation, input, context);
@@ -246,9 +241,7 @@ const admitTool = Effect.fn(function* (
     return { kind: "failed" as const, outcome: failure("consent_required") };
   }
 
-  const operation = localHostedCatalog(channelAuthority(turn)).find(
-    ({ id }) => id === tool.operation
-  );
+  const operation = action.catalog.find(({ id }) => id === tool.operation);
 
   if (operation === undefined) {
     return { kind: "failed" as const, outcome: failure("scope_missing") };

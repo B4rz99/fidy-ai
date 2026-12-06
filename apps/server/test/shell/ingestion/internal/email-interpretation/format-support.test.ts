@@ -5,11 +5,13 @@ import { Currency } from "~/core/_shared/money";
 import { AccountHints } from "~/core/transactions/contract";
 import {
   type EmailDocument,
+  type EmailRow,
+  type EmailText,
   parseEmailDocument,
 } from "~/shell/ingestion/internal/email-interpretation/document";
 import {
-  containsCompleteFinancialNumber,
   decodeAccountHints,
+  findCounterparty,
   findField,
   makeInterpretation,
   parseAmount,
@@ -32,10 +34,38 @@ const defaultRule = {
   basis: "format-cop-default-v1",
 } as const;
 
-const document = (rows: EmailDocument["rows"], text = ""): EmailDocument => ({ rows, text });
+const emailText = (value: string): EmailText => ({ normalized: value, readable: value });
+
+const fixtureRow = (cells: ReadonlyArray<string>): EmailRow => {
+  const [label, value] = cells;
+
+  if (label === undefined || value === undefined) throw new Error("Fixture rows have two cells");
+
+  return { label: emailText(label), value: emailText(value) };
+};
+
+const document = (rows: ReadonlyArray<ReadonlyArray<string>>, text = ""): EmailDocument => ({
+  rows: rows.map(fixtureRow),
+  text: emailText(text),
+});
 
 it("exercises strict shared field, Currency, amount, date, and privacy rejection seams", () => {
   expect(findField(document([]), ["monto"])).toEqual(Option.none());
+  expect(
+    findCounterparty(
+      {
+        ...document([]),
+        rows: [
+          {
+            label: { normalized: "comercio", readable: "Comercio" },
+            value: { normalized: "tienda ficticia", readable: "Tienda Ficticia" },
+          },
+        ],
+      },
+      ["comercio"]
+    )
+  ).toEqual(Option.some("Tienda Ficticia"));
+  expect(findCounterparty(document([["comercio", " "]]), ["comercio"])).toEqual(Option.none());
   expect(findField(document([["monto", ""]]), ["monto"])).toEqual(Option.none());
   expect(
     findField(
@@ -77,10 +107,6 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
     value: { currency: "COP", numericText: "1" },
   });
 
-  expect(containsCompleteFinancialNumber("2026-01-15 15")).toBe(false);
-  expect(containsCompleteFinancialNumber("4111 1111 1111 1111")).toBe(true);
-  expect(containsCompleteFinancialNumber("reference 1234")).toBe(false);
-
   expect(parseAmount("1,234", "comma-grouped")).toEqual(Option.some("1234"));
   expect(parseAmount("1,234.50", "comma-grouped-decimal")).toEqual(Option.some("1234.50"));
   expect(parseAmount("1.234", "dot-grouped")).toEqual(Option.some("1234"));
@@ -95,6 +121,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
     dateStyle: "slash",
     context,
     accountHints: hints,
+    counterparty: Option.none(),
     currencyDefault: defaultRule,
   });
 
@@ -109,6 +136,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
       dateStyle: "dash",
       context,
       accountHints: hints,
+      counterparty: Option.none(),
       currencyDefault: defaultRule,
     })
   ).toEqual(Option.none());
@@ -122,6 +150,7 @@ it("exercises strict shared field, Currency, amount, date, and privacy rejection
       dateStyle: "dash",
       context,
       accountHints: hints,
+      counterparty: Option.none(),
       currencyDefault: defaultRule,
     })
   ).toEqual(Option.none());
@@ -140,15 +169,25 @@ it("projects only visible direct table cells across inert HTML node shapes", () 
     )
   ).toBe(true);
   expect(Option.isSome(parseEmailDocument("<table><tr><div>x</div></tr></table>"))).toBe(true);
-  expect(Option.isNone(parseEmailDocument('<link rel="stylesheet"><p>visible</p>'))).toBe(true);
   expect(
-    Option.isNone(
-      parseEmailDocument("<table><tr><td><span hidden>x</span></td><td>B</td></tr></table>")
+    Option.map(
+      parseEmailDocument(
+        '<head><title>T</title><style>p{color:red}</style></head><link rel="stylesheet"><p>visible</p>'
+      ),
+      (document) => document.text.normalized
     )
-  ).toBe(true);
+  ).toEqual(Option.some("visible"));
+  expect(
+    Option.map(
+      parseEmailDocument(
+        '<table><tr><td><span hidden>x</span>A<i style="display:none">y</i></td><td>B</td></tr></table>'
+      ),
+      (document) => document.rows.map(({ label, value }) => [label.normalized, value.normalized])
+    )
+  ).toEqual(Option.some([["a", "b"]]));
 });
 
-it("requires every format-owned structural field after routing nomination", () => {
+it("reads a format's own email as malformed when a required field is missing and leaves other email unclaimed", () => {
   const rappiRows = [
     ["método de pago", "*0034"],
     ["monto", "$42.500"],
@@ -157,55 +196,18 @@ it("requires every format-owned structural field after routing nomination", () =
     ["comercio", "tienda ficticia"],
   ];
 
-  expect(Option.isNone(rappicardPurchase.interpret(document(rappiRows, "other"), context))).toBe(
-    true
-  );
+  const rappi = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
+    rappicardPurchase.read(document(rows, "realizaste una compra con tu rappicard"), context)._tag;
+
+  expect(rappicardPurchase.read(document(rappiRows, "other"), context)._tag).toBe("NotMine");
   expect(
-    Option.isNone(
-      rappicardPurchase.interpret(
-        document(
-          rappiRows.filter(([label]) => label !== "método de pago"),
-          "realizaste una compra con tu rappicard"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
-  expect(
-    Option.isNone(
-      rappicardPurchase.interpret(
-        document(
-          rappiRows.map((row) => (row[0] === "método de pago" ? [row[0], "0034"] : row)),
-          "realizaste una compra con tu rappicard"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
-  expect(
-    Option.isNone(
-      rappicardPurchase.interpret(
-        document(
-          rappiRows.filter(([label]) => label !== "fecha de la transacción"),
-          "realizaste una compra con tu rappicard"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
-  expect(
-    Option.isNone(
-      rappicardPurchase.interpret(
-        document(
-          rappiRows.map((row) =>
-            row[0] === "fecha de la transacción" ? [row[0], "yesterday"] : row
-          ),
-          "realizaste una compra con tu rappicard"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
+    [
+      rappiRows.filter(([label]) => label !== "método de pago"),
+      rappiRows.map((row) => (row[0] === "método de pago" ? [row[0], "0034"] : row)),
+      rappiRows.filter(([label]) => label !== "fecha de la transacción"),
+      rappiRows.map((row) => (row[0] === "fecha de la transacción" ? [row[0], "yesterday"] : row)),
+    ].map(rappi)
+  ).toEqual(["Malformed", "Malformed", "Malformed", "Malformed"]);
 
   const bbvaRows = [
     ["tipo de transacción", "pago pse"],
@@ -216,28 +218,15 @@ it("requires every format-owned structural field after routing nomination", () =
     ["establecimiento", "comercio"],
   ];
 
-  expect(Option.isNone(bbvaPse.interpret(document([], "pago pse"), context))).toBe(true);
+  const bbva = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
+    bbvaPse.read(document(rows, "pago pse"), context)._tag;
+
   expect(
-    Option.isNone(
-      bbvaPse.interpret(
-        document(
-          bbvaRows.filter(([label]) => label !== "cuenta terminada en"),
-          "pago pse"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
-  expect(
-    Option.isNone(
-      bbvaPse.interpret(
-        document(
-          bbvaRows.map((row) => (row[0] === "cuenta terminada en" ? [row[0], "0012"] : row)),
-          "pago pse"
-        ),
-        context
-      )
-    )
-  ).toBe(true);
-  expect(Option.isNone(davibankCard.interpret(document([], "davibank"), context))).toBe(true);
+    [
+      [],
+      bbvaRows.filter(([label]) => label !== "cuenta terminada en"),
+      bbvaRows.map((row) => (row[0] === "cuenta terminada en" ? [row[0], "0012"] : row)),
+    ].map(bbva)
+  ).toEqual(["NotMine", "Malformed", "Malformed"]);
+  expect(davibankCard.read(document([], "davibank"), context)._tag).toBe("NotMine");
 });

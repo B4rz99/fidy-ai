@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { alice, bob, category, seed } from "../financial-user-store.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 import { chatWith } from "../signed-whatsapp.test-fixture";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
 
 const setup = Effect.gen(function* () {
@@ -44,7 +44,7 @@ const setup = Effect.gen(function* () {
   );
 
   const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    currentDisclosureFor()
+    whatsappSignupDisclosure()
   );
 
   yield* owner.exec(

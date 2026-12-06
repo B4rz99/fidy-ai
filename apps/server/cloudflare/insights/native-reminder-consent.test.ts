@@ -7,7 +7,7 @@ import { expect } from "vitest";
 import { alice, category, seed } from "../financial-user-store.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 import { DisclosureSnapshot, type ProactivityOptInKind } from "../../src/shell/consent/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 
 type OfferKind = ProactivityOptInKind | "weekly-summary";
 
@@ -58,7 +58,9 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     alice.user,
     alice.user,
     owner.now,
-    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+    yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+      whatsappSignupDisclosure()
+    )
   );
   yield* native(() =>
     owner.directory.exec(

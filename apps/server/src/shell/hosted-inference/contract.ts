@@ -12,6 +12,9 @@ import {
 import type { Response } from "effect/ai";
 import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import type { User } from "~/core/identity/contract";
+import type { ModelSafeText } from "~/core/ingestion/contract";
+import type { Currency } from "~/core/_shared/money";
+import type { CategoryLabel } from "~/core/categories/contract";
 import {
   type ProactiveTranscriptEntry,
   type TranscriptEntry,
@@ -89,16 +92,34 @@ export type HostedTextContinuation<Requirements = never> = Readonly<{
 }> &
   Brand.Brand<"HostedTextContinuation">;
 
-export type HostedStructuredPurpose = "conversation-compaction";
+export type HostedEmailExtractionContext = Readonly<{
+  email: ModelSafeText;
+  receivedAt: DateTime.Utc;
+  timeZone: string;
+}>;
+
+export type HostedEmailCategorizationContext = Readonly<{
+  counterparty: Option.Option<ModelSafeText>;
+  amount: string;
+  currency: Currency;
+  description: ModelSafeText;
+  categories: ReadonlyArray<CategoryLabel>;
+}>;
+
+export type HostedStructuredInput =
+  | Readonly<{ purpose: "conversation-compaction"; context: HostedStructuredContext }>
+  | Readonly<{ purpose: "notification-email-extraction"; context: HostedEmailExtractionContext }>
+  | Readonly<{
+      purpose: "notification-email-categorization";
+      context: HostedEmailCategorizationContext;
+    }>;
+
+export type HostedStructuredPurpose = HostedStructuredInput["purpose"];
 
 export type HostedStructuredRequest<
   Output,
   Encoded extends Readonly<Record<string, unknown>>,
-> = Readonly<{
-  context: HostedStructuredContext;
-  purpose: HostedStructuredPurpose;
-  outputSchema: Schema.Codec<Output, Encoded, never, never>;
-}>;
+> = HostedStructuredInput & Readonly<{ outputSchema: Schema.Codec<Output, Encoded, never, never> }>;
 
 export type HostedInvalidOutputDescription =
   | "Semantic hosted text projection was invalid"

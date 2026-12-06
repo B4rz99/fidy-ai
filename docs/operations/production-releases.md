@@ -2,12 +2,12 @@
 
 Every push to `trunk` deploys the Alchemy stacks whose inputs changed. Nothing is dispatched by hand, there is no staged traffic and there is no separate acceptance host. [Decision](../adr/0063-deploy-every-trunk-push-directly.md)
 
-| Stack | Entrypoint                         | Serves                                                          | Workflow               | Deploys when these change                                    |
-| ----- | ---------------------------------- | --------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
-| App   | `infra/cloudflare/alchemy.run.ts`  | `api.fidyapp.com`, `app.fidyapp.com`, Core, Email Worker        | `deploy-app.yml`       | `apps/server`, `apps/web`, `infra/cloudflare`                |
-| Site  | `infra/cloudflare/alchemy.site.ts` | `fidyapp.com`, the zone edge policy and the Access PIN provider | `deploy-site.yml`      | `apps/site`, `apps/server` (edge routes), `infra/cloudflare` |
-| Docs  | `infra/docs/alchemy.run.ts`        | `docs.fidyapp.com`                                              | `docs-publication.yml` | `apps/docs`, `infra/docs`, `design`, `tools/astro`           |
-| CLI   | `scripts/cli-release/release.py`   | GitHub Releases                                                 | `cli-release.yml`      | resolved CLI inputs                                          |
+| Stack | Entrypoint                         | Serves                                                                                 | Workflow               | Deploys when these change                                    |
+| ----- | ---------------------------------- | -------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
+| App   | `infra/cloudflare/alchemy.run.ts`  | `api.fidyapp.com`, `app.fidyapp.com`, Core, Email Worker, `fidymail.com` Email Routing | `deploy-app.yml`       | `apps/server`, `apps/web`, `infra/cloudflare`                |
+| Site  | `infra/cloudflare/alchemy.site.ts` | `fidyapp.com`, the zone edge policy and the Access PIN provider                        | `deploy-site.yml`      | `apps/site`, `apps/server` (edge routes), `infra/cloudflare` |
+| Docs  | `infra/docs/alchemy.run.ts`        | `docs.fidyapp.com`                                                                     | `docs-publication.yml` | `apps/docs`, `infra/docs`, `design`, `tools/astro`           |
+| CLI   | `scripts/cli-release/release.py`   | GitHub Releases                                                                        | `cli-release.yml`      | resolved CLI inputs                                          |
 
 Shared inputs (`bun.lock`, `package.json`, `patches/`, `tsconfig*.json`, `.github/actions/`, `scripts/install-*.sh`) and each stack's own workflow file redeploy every stack that depends on them. Each stack has its own concurrency group, so deploys of the same stack queue in push order.
 
@@ -18,6 +18,8 @@ Shared inputs (`bun.lock`, `package.json`, `patches/`, `tsconfig*.json`, `.githu
 ## Deploy and verify
 
 The shared `alchemy-stack` action installs the workspace, derives `HOSTED_AI_MODEL` and `CONTRACT_DIGEST`, and runs a plain `alchemy deploy --stage production`. It then requires `https://api.fidyapp.com/health` and `https://app.fidyapp.com/deployment-metadata.json` (app) or `https://fidyapp.com/deployment-metadata.json` (site) to report the pushed commit.
+
+The `production` environment variable `NOTICE_TEMPLATES_JSON` holds one JSON object with the approved WhatsApp template of every template Notice: `ProviderLinkReminder` (the trial-end linking reminder) and `GmailForwardingVerified` (the Gmail forwarding verification). Each entry has its approved name, language `es`, approval `approved` and the exact body the server contract fixes. Production plans fail without a valid value; local development uses development-only values named `fidy_provider_link_reminder` and `fidy_gmail_forwarding_verified`.
 
 ## Rollback
 

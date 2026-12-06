@@ -73,7 +73,7 @@ export const RecurringDataPreview = (props: PreviewProps): JSX.Element => {
 
   return (
     <>
-      <div className="pb-24">
+      <div className="pb-24" data-recurring-preview="">
         {dataset === "demo" ? (
           <RecurringWorkspace {...props} />
         ) : (

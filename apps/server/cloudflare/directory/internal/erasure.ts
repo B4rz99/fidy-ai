@@ -9,6 +9,8 @@ import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
+import { forgetCallers } from "../../onboarding/operations";
+import { UserId } from "../../../src/core/identity/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 
 const pageSize = 8;
@@ -94,10 +96,7 @@ export const cleanDirectoryCase = Effect.fn(function* (
 
   if (admissions.length === deletionPage) return false;
 
-  const invitations =
-    yield* sql`DELETE FROM whatsapp_invitations WHERE id IN(SELECT i.id FROM browser_pairings p JOIN whatsapp_invitations i ON i.pairing_id=p.id WHERE p.user_id=${user} UNION ALL SELECT i.id FROM whatsapp_routes w JOIN whatsapp_invitations i ON i.portfolio=w.portfolio AND i.bsuid=w.bsuid WHERE w.user_id=${user} LIMIT 32) RETURNING id`;
-
-  if (invitations.length === deletionPage) return false;
+  if (!(yield* forgetCallers(yield* Schema.decodeEffect(UserId)(user)))) return false;
 
   const unfinished = yield* Effect.findFirst(
     [

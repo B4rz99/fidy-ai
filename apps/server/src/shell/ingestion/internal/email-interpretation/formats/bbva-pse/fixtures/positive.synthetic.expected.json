@@ -1,0 +1,9 @@
+{
+  "formatId": "bbva-pse",
+  "revision": "bbva-pse-v2",
+  "amount": "125000",
+  "currency": "COP",
+  "occurredAt": "2026-01-16T14:25:00.000Z",
+  "counterparty": "ESTABLECIMIENTO FICTICIO",
+  "accountHints": { "accountLastFour": "0012" }
+}

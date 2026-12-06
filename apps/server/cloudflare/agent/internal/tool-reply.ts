@@ -2,7 +2,11 @@ import { Data, Option, Predicate, Schema } from "effect";
 import { type CanonicalToolOutcome, TranscriptText } from "../../../src/core/agent/contract";
 import { ConnectInstitutionResult } from "../../../src/core/connections/contract";
 import { operationCatalog } from "../../../src/shell/api";
-import type { HostedContinuationEvent } from "../../../src/shell/hosted-inference/contract";
+import type {
+  HostedContinuationEvent,
+  HostedConversationChannel,
+} from "../../../src/shell/hosted-inference/contract";
+import { forwardingAddressPromise } from "../contract";
 import { transactionReceipt } from "./capture-reply";
 
 type HostedToolEvent = Data.TaggedEnum.Value<HostedContinuationEvent, "ToolResult">;
@@ -37,12 +41,39 @@ export const failedQueryReply = (
       )
     : Option.none();
 
-const toolReceipt = (action: HostedToolAction, timeZone: string): Option.Option<TranscriptText> => {
+const ForwardingRead = Schema.Struct({
+  data: Schema.Struct({ address: Schema.Struct({ address: Schema.String }) }),
+});
+
+const manualForwardInstruction =
+  "Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre.";
+
+const manualForwardRequest = TranscriptText.make(
+  forwardingAddressPromise + " " + manualForwardInstruction
+);
+
+export const forwardingReadReply = (output: unknown): Option.Option<TranscriptText> =>
+  Option.map(Schema.decodeUnknownOption(ForwardingRead)(output), ({ data }) =>
+    TranscriptText.make(
+      `Tu dirección de reenvío es ${data.address.address}. ${manualForwardInstruction}`
+    )
+  );
+
+type ReplyContext = Readonly<{ timeZone: string; channel: HostedConversationChannel }>;
+
+const toolReceipt = (
+  action: HostedToolAction,
+  { timeZone, channel }: ReplyContext
+): Option.Option<TranscriptText> => {
   if (
     !HostedToolAction.$is("Result")(action) ||
     !Predicate.isTagged(action.event.outcome, "Succeeded")
   ) {
     return Option.none();
+  }
+
+  if (action.event.operation === "ingestion.enableEmailForwarding" && channel === "whatsapp") {
+    return Option.some(manualForwardRequest);
   }
 
   if (action.event.operation === "connections.connectInstitution") {
@@ -68,10 +99,9 @@ const toolReceipt = (action: HostedToolAction, timeZone: string): Option.Option<
 
 export const committedAnswer = ({
   actions,
-  timeZone,
-}: {
+  ...context
+}: ReplyContext & {
   actions: Option.Option<ReadonlyArray<HostedToolAction>>;
-  timeZone: string;
 }): TranscriptText => {
   if (Option.isNone(actions)) {
     return TranscriptText.make(
@@ -88,7 +118,7 @@ export const committedAnswer = ({
 
   if (!partial) {
     for (const action of actions.value) {
-      const receipt = toolReceipt(action, timeZone);
+      const receipt = toolReceipt(action, context);
 
       if (Option.isSome(receipt)) return receipt.value;
     }

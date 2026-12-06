@@ -1,7 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { Effect, Option, Schema } from "effect";
-import type { CanonicalAuthorityRoot } from "../../../src/shell/canonical-policy/contract";
-import { isHostedVisible } from "../../../src/shell/canonical-policy/operations";
 import { grantsRequiredTier } from "../../../src/shell/canonical-operations/operations";
 import { AtomicBatchAdmission } from "../../../src/shell/operations/contract";
 import {
@@ -30,7 +29,7 @@ type HostedContext = Context & {
     operation: string,
     input: Schema.Json
   ) => Effect.Effect<Option.Option<string>, never, SqliteClient>;
-  authorityRoot: CanonicalAuthorityRoot;
+  allowed: (operation: CatalogOperation) => boolean;
 };
 
 const hostedAudit = (context: HostedContext): Audit =>
@@ -107,7 +106,7 @@ export const prepareHostedBatch = Effect.fn(function* (
   const selected = selectChildren({
     calls: wire.value,
     owners,
-    allowed: (op) => isHostedVisible(op.policy.access, context.authorityRoot),
+    allowed: context.allowed,
   });
 
   if ("invalid" in selected) {

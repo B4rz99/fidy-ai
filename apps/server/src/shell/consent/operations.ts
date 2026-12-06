@@ -1,12 +1,17 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
-import { Config, Schema } from "effect";
+import { whatsappGrantStatement } from "~/shell/consent/internal/whatsapp-grant";
+import {
+  whatsappConnectDisclosureFacts,
+  whatsappDisclosureFacts,
+} from "~/shell/consent/internal/whatsapp-disclosure";
+import { Schema } from "effect";
 import { PATScopes } from "~/core/tokens/contract";
 import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
 import { proactivityDisclosure } from "~/shell/consent/internal/proactivity-disclosure";
 import { DisclosureSnapshot } from "~/core/consent/contract";
+import type { UserId } from "~/core/identity/contract";
 import { decidePATRevocation } from "~/core/consent/operations";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
-import { currentDisclosureFacts } from "~/shell/consent/internal/current-disclosure";
 import {
   expirePATConsentsStatement,
   expirePairingConsentsStatement,
@@ -40,6 +45,7 @@ import {
   type RevokeAllPATConsentsInput,
   type RevokeAllPairingConsentsInput,
   type RevokeOnePATConsentInput,
+  type WhatsAppGrant,
 } from "./contract";
 
 export const proactivityDisclosureFor = (kind: ProactivityOptInKind): DisclosureSnapshot =>
@@ -129,12 +135,6 @@ export const protectOAuthGrantConsentAuthority = <Authority extends ConsentAutho
   bindings: [...input.authority.bindings, input.subject.connectionId, input.subject.userId],
 });
 
-export const currentDisclosureFor = (): DisclosureSnapshot =>
-  Schema.decodeSync(DisclosureSnapshot)(currentDisclosureFacts);
-
-export const currentDisclosure: Config.Config<DisclosureSnapshot> =
-  Config.succeed(currentDisclosureFor());
-
 export const revokeOnePATConsent = (input: RevokeOnePATConsentInput): OwnedStatement =>
   revokeOnePATConsentStatement({ ...input, disclosure: decidePATRevocation("user-revoke-one") });
 
@@ -219,3 +219,19 @@ export const expiredPairingConsentIdentities = (current: number): OwnedStatement
 
 export const webSignupDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)(webDisclosureFacts);
+
+export const whatsappSignupDisclosure = (): DisclosureSnapshot =>
+  Schema.decodeSync(DisclosureSnapshot)(whatsappDisclosureFacts);
+
+export const whatsappConnectDisclosure = (): DisclosureSnapshot =>
+  Schema.decodeSync(DisclosureSnapshot)(whatsappConnectDisclosureFacts);
+
+export const recordWhatsAppGrant = (grant: WhatsAppGrant): OwnedStatement =>
+  whatsappGrantStatement(grant);
+
+export const recordedWhatsAppGrantQuery = (
+  grant: Readonly<{ exchange: string; user: UserId }>
+): OwnedStatement => ({
+  sql: "SELECT 1 FROM consent_history WHERE id=? AND user_id=? AND record_type='processing_grant'",
+  params: [grant.exchange, grant.user],
+});

@@ -63,3 +63,18 @@ await test("missing pages contain one recovery heading instead of the default 40
   assert.equal(Array.from(html.matchAll(/<h1\b/gu)).length, 1);
   assert.match(html, /Esta página no está aquí\./u);
 });
+
+await test("publishes the Gmail guide with a ready-to-copy supported-sender filter", async () => {
+  const html = await readFile(new URL("../dist/correo/gmail/index.html", import.meta.url), "utf8");
+  const markdown = await readFile(new URL("../dist/correo/gmail.md", import.meta.url), "utf8");
+
+  for (const content of [html, markdown]) {
+    assert.match(
+      content,
+      /from:\(BBVA@bbvanet\.com\.co OR DAVIbankInforma@davibank\.com OR noreply@rappicard\.co\)/u
+    );
+    assert.match(content, /Reenviarlo a/u);
+    assert.match(content, /Gmail en un computador/u);
+    assert.match(content, /WhatsApp/u);
+  }
+});

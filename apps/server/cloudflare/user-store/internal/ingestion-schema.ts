@@ -1,3 +1,5 @@
+export const issueForwardingAddressTrigger = `CREATE TRIGGER issue_forwarding_address AFTER INSERT ON consent_history WHEN NEW.record_type='processing_grant' BEGIN INSERT INTO forwarding_addresses(id,user_id,local_part,issued_at_ms) SELECT lower(hex(randomblob(4)))||'-'||lower(hex(randomblob(2)))||'-4'||substr(lower(hex(randomblob(2))),2)||'-8'||substr(lower(hex(randomblob(2))),2)||'-'||lower(hex(randomblob(6))),NEW.user_id,lower(hex(randomblob(24))),NEW.occurred_at_ms WHERE NOT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=NEW.user_id); END`;
+
 const history = [
   `ALTER TABLE forwarded_email_receipts ADD COLUMN capacity_slot INTEGER`,
   `ALTER TABLE forwarded_email_receipts ADD COLUMN capacity_generation INTEGER`,
@@ -132,7 +134,41 @@ const history = [
   `CREATE TABLE ingest_sample_candidates(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),receipt_id TEXT NOT NULL UNIQUE REFERENCES forwarded_email_receipts(id),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),service_market TEXT NOT NULL CHECK(service_market='CO'),source_format TEXT NOT NULL,source_provider TEXT NOT NULL,parser_revision TEXT NOT NULL,anonymization_revision TEXT NOT NULL,structure TEXT NOT NULL,expires_at_ms INTEGER NOT NULL) STRICT`,
   `ALTER TABLE forwarding_addresses ADD COLUMN route_registered INTEGER NOT NULL DEFAULT 0 CHECK(route_registered IN (0,1))`,
   `DROP TRIGGER issue_forwarding_address`,
-  `CREATE TRIGGER issue_forwarding_address AFTER INSERT ON consent_history WHEN NEW.record_type='processing_grant' BEGIN INSERT INTO forwarding_addresses(id,user_id,local_part,issued_at_ms) SELECT lower(hex(randomblob(4)))||'-'||lower(hex(randomblob(2)))||'-4'||substr(lower(hex(randomblob(2))),2)||'-8'||substr(lower(hex(randomblob(2))),2)||'-'||lower(hex(randomblob(6))),NEW.user_id,lower(hex(randomblob(24))),NEW.occurred_at_ms WHERE NOT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=NEW.user_id); END`,
+  issueForwardingAddressTrigger,
 ] as const;
 
 export const ingestionSchema = (): ReadonlyArray<string> => history;
+
+const reviewColumns =
+  "rowid,id,user_id,source_kind,email_receipt_id,media_submission_id,statement_submission_id,record_number,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,source_format,parser_revision,extractor_revision,original_evidence,known_money_json,issues_json,evidence_state,suggestions_json,workspace_state,workspace_revision,draft_json,transaction_id,workspace_updated_at_ms,workspace_archive_row_ref";
+
+const priorEmailReasons = "(source_kind='email' AND reason IN ('canonical-validation-failed',";
+
+const dependsOnReviewItems = (statement: string): boolean =>
+  /^CREATE (VIEW|INDEX) /u.test(statement) && /(FROM|ON) ingestion_review_items\b/u.test(statement);
+
+const widenedEmailReasons = (tables: ReadonlyArray<string>): string => {
+  const [table] = tables;
+
+  if (tables.length !== 1 || table === undefined || !table.includes(priorEmailReasons)) {
+    throw new Error("ingestion_review_items no longer declares the prior email review reasons");
+  }
+
+  return table.replace(
+    priorEmailReasons,
+    "(source_kind='email' AND reason IN ('model-uncertain','category-uncertain','canonical-validation-failed',"
+  );
+};
+
+export const emailModelReviewReasonSchema = (): ReadonlyArray<string> => [
+  "DROP VIEW ingestion_review_sources",
+  "DROP VIEW statement_review_context",
+  "DROP VIEW ingestion_statement_review_decisions",
+  "ALTER TABLE ingestion_review_items RENAME TO previous_review_items",
+  widenedEmailReasons(
+    history.filter((statement) => statement.startsWith("CREATE TABLE ingestion_review_items ("))
+  ),
+  `INSERT INTO ingestion_review_items(${reviewColumns}) SELECT ${reviewColumns} FROM previous_review_items`,
+  "DROP TABLE previous_review_items",
+  ...history.filter(dependsOnReviewItems),
+];

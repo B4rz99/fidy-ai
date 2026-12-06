@@ -149,3 +149,11 @@ export type BancolombiaSandboxHttpService = Readonly<{
 export type OpenAiHttpService = Readonly<{
   execute: (body: string) => Effect.Effect<OutboundHttpResponse, OutboundHttpFailure>;
 }>;
+
+export type DkimKeyLookupService = Readonly<{
+  txt: (name: string) => Effect.Effect<ReadonlyArray<string>, OutboundHttpFailure>;
+}>;
+
+export type GmailForwardingHttpService = Readonly<{
+  confirm: (confirmation: URL) => Effect.Effect<boolean, OutboundHttpFailure>;
+}>;

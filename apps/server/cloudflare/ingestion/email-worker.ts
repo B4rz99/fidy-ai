@@ -1,19 +1,20 @@
-import { Effect } from "effect";
 import type { TelemetryService } from "../../src/shell/observability/contract";
-import type { ForwardedEmailMessage } from "./contract";
+import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./contract";
+import { receiveForwardedEmail } from "./runtime";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,
   workerRelease,
 } from "../runtime/telemetry/operations";
+import { Effect } from "effect";
 
 type EmailWorker = Readonly<{
-  email: (message: ForwardedEmailMessage, environment: unknown) => Promise<void>;
+  email: (message: ForwardedEmailMessage, environment: NativeEmailEnvironment) => Promise<void>;
 }>;
 
 export const makeEmailWorker = (telemetry: TelemetryService): EmailWorker => ({
   email: (message, environment) =>
-    Effect.sync(() => message.setReject("Mailbox unavailable")).pipe(
+    receiveForwardedEmail({ message, environment }).pipe(
       observeWorkerExecution({
         telemetry,
         environment: workerRelease(environment),

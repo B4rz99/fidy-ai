@@ -13,6 +13,7 @@ import { writeClipboardText } from "@/browser/clipboard";
 import { fidyLogoUrl } from "@/ui/brand";
 import { Button } from "./button";
 import { Input } from "./input";
+import { ProviderIcon } from "./provider-icon";
 import { useTheme } from "./theme";
 import "./access.css";
 
@@ -20,15 +21,11 @@ const mascot = new URL("../assets/access/mascot.webp", import.meta.url).href;
 
 const habitat = new URL("../assets/access/habitat-ceiba.webp", import.meta.url).href;
 
-const google = new URL("../assets/access/google.svg", import.meta.url).href;
-
-const microsoft = new URL("../assets/access/microsoft.svg", import.meta.url).href;
-
 export type AccessMethod = "google" | "microsoft" | "email" | "whatsapp";
 
 export const AccessMethodIcon = ({ method }: Readonly<{ method: AccessMethod }>): JSX.Element =>
   method === "google" || method === "microsoft" ? (
-    <img src={method === "google" ? google : microsoft} alt="" aria-hidden="true" />
+    <ProviderIcon provider={method} />
   ) : (
     <HugeiconsIcon
       aria-hidden="true"

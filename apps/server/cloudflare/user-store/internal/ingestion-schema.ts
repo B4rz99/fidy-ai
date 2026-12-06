@@ -1,3 +1,5 @@
+export const issueForwardingAddressTrigger = `CREATE TRIGGER issue_forwarding_address AFTER INSERT ON consent_history WHEN NEW.record_type='processing_grant' BEGIN INSERT INTO forwarding_addresses(id,user_id,local_part,issued_at_ms) SELECT lower(hex(randomblob(4)))||'-'||lower(hex(randomblob(2)))||'-4'||substr(lower(hex(randomblob(2))),2)||'-8'||substr(lower(hex(randomblob(2))),2)||'-'||lower(hex(randomblob(6))),NEW.user_id,lower(hex(randomblob(24))),NEW.occurred_at_ms WHERE NOT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=NEW.user_id); END`;
+
 const history = [
   `ALTER TABLE forwarded_email_receipts ADD COLUMN capacity_slot INTEGER`,
   `ALTER TABLE forwarded_email_receipts ADD COLUMN capacity_generation INTEGER`,
@@ -132,7 +134,7 @@ const history = [
   `CREATE TABLE ingest_sample_candidates(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),receipt_id TEXT NOT NULL UNIQUE REFERENCES forwarded_email_receipts(id),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),service_market TEXT NOT NULL CHECK(service_market='CO'),source_format TEXT NOT NULL,source_provider TEXT NOT NULL,parser_revision TEXT NOT NULL,anonymization_revision TEXT NOT NULL,structure TEXT NOT NULL,expires_at_ms INTEGER NOT NULL) STRICT`,
   `ALTER TABLE forwarding_addresses ADD COLUMN route_registered INTEGER NOT NULL DEFAULT 0 CHECK(route_registered IN (0,1))`,
   `DROP TRIGGER issue_forwarding_address`,
-  `CREATE TRIGGER issue_forwarding_address AFTER INSERT ON consent_history WHEN NEW.record_type='processing_grant' BEGIN INSERT INTO forwarding_addresses(id,user_id,local_part,issued_at_ms) SELECT lower(hex(randomblob(4)))||'-'||lower(hex(randomblob(2)))||'-4'||substr(lower(hex(randomblob(2))),2)||'-8'||substr(lower(hex(randomblob(2))),2)||'-'||lower(hex(randomblob(6))),NEW.user_id,lower(hex(randomblob(24))),NEW.occurred_at_ms WHERE NOT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=NEW.user_id); END`,
+  issueForwardingAddressTrigger,
 ] as const;
 
 export const ingestionSchema = (): ReadonlyArray<string> => history;

@@ -35,10 +35,10 @@ import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session
 import { stageNotice } from "../../whatsapp/operations";
 import {
   ConnectCodeRegistration,
-  ConnectionOffer,
-  ConnectionReservation,
-  ConnectionSetback,
-  ConnectionSettlement,
+  WhatsAppConnectionOffer,
+  WhatsAppConnectionReservation,
+  WhatsAppConnectionSetbackReport,
+  WhatsAppConnectionSettlement,
   registerConnectCodeUrl,
   reserveConnectionUrl,
   restoreConnectionUrl,
@@ -258,11 +258,11 @@ const connectionRetentionGraceMs = 3_600_000;
 
 const settle = Effect.fn(function* (
   directory: Directory,
-  settlement: typeof ConnectionSettlement.Type
+  settlement: typeof WhatsAppConnectionSettlement.Type
 ) {
   const settled = yield* callDirectory(directory, {
     url: settleConnectionUrl,
-    schema: ConnectionSettlement,
+    schema: WhatsAppConnectionSettlement,
     body: settlement,
   });
 
@@ -282,10 +282,13 @@ const SettlementRow = Schema.Struct({
 
 type SettlementRow = typeof SettlementRow.Type;
 
-const settlementFor = (row: SettlementRow): typeof ConnectionSettlement.Type =>
+const settlementFor = (row: SettlementRow): typeof WhatsAppConnectionSettlement.Type =>
   row.protocol === "committed"
-    ? ConnectionSettlement.cases.Committed.make({ user: row.user_id, exchange: row.exchange_id })
-    : ConnectionSettlement.cases.Cancelled.make({
+    ? WhatsAppConnectionSettlement.cases.Committed.make({
+        user: row.user_id,
+        exchange: row.exchange_id,
+      })
+    : WhatsAppConnectionSettlement.cases.Cancelled.make({
         user: row.user_id,
         exchange: Option.some(row.exchange_id),
       });
@@ -328,7 +331,7 @@ const cancelSettlement = Effect.fn(function* (input: {
 }) {
   const cancelled = yield* settle(
     input.directory,
-    ConnectionSettlement.cases.Cancelled.make({
+    WhatsAppConnectionSettlement.cases.Cancelled.make({
       user: input.user,
       exchange: Option.some(input.exchange),
     })
@@ -364,9 +367,15 @@ const repairCommittedRoute = Effect.fn(function* (
 
   const restored = yield* callDirectory(directory, {
     url: restoreConnectionUrl,
-    schema: ConnectionReservation,
+    schema: WhatsAppConnectionReservation,
     body: { user, exchange, caller: identity },
-  }).pipe(Effect.catchTag("ConnectionUnavailable", () => Effect.succeed("deferred" as const)));
+  }).pipe(
+    Effect.catchTag("ConnectionUnavailable", (cause) =>
+      Effect.logWarning({ component: "onboarding", operation: "repairCommittedRoute", cause }).pipe(
+        Effect.as("deferred" as const)
+      )
+    )
+  );
 
   if (restored === "deferred") return "deferred" as const;
 
@@ -421,7 +430,7 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
 
   const cancelled = yield* settle(
     input.directory,
-    ConnectionSettlement.cases.Cancelled.make({
+    WhatsAppConnectionSettlement.cases.Cancelled.make({
       user: input.user,
       exchange: Option.some(input.exchange),
     })
@@ -429,7 +438,7 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
 
   const cleared = yield* settle(
     input.directory,
-    ConnectionSettlement.cases.Cancelled.make({
+    WhatsAppConnectionSettlement.cases.Cancelled.make({
       user: input.user,
       exchange: Option.none(),
     })
@@ -445,6 +454,14 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
 
   yield* sql`DELETE FROM whatsapp_connections WHERE user_id=${input.user} AND exchange_id=${input.exchange}`;
 });
+
+const logDeferredSettlement = (cause: unknown): Effect.Effect<void> =>
+  Effect.logWarning({
+    component: "onboarding",
+    operation: "settleConnection",
+    outcome: "deferred",
+    cause,
+  });
 
 const attachConnection = Effect.fn(function* (input: {
   directory: Directory;
@@ -489,15 +506,11 @@ const attachConnection = Effect.fn(function* (input: {
 
   const committed = yield* settle(
     directory,
-    ConnectionSettlement.cases.Committed.make({ user, exchange })
+    WhatsAppConnectionSettlement.cases.Committed.make({ user, exchange })
   ).pipe(Effect.result);
 
   if (Result.isFailure(committed)) {
-    yield* Effect.logWarning({
-      component: "onboarding",
-      operation: "settleConnection",
-      outcome: "deferred",
-    });
+    yield* logDeferredSettlement(committed.failure);
 
     return;
   }
@@ -588,7 +601,7 @@ const confirm = Effect.fn(function* (
 
   const reserved = yield* callDirectory(directory, {
     url: reserveConnectionUrl,
-    schema: ConnectionReservation,
+    schema: WhatsAppConnectionReservation,
     body: {
       user,
       exchange,
@@ -633,7 +646,7 @@ const release = Effect.fn(function* (
 
   const cancelled = yield* settle(
     directory,
-    ConnectionSettlement.cases.Cancelled.make({
+    WhatsAppConnectionSettlement.cases.Cancelled.make({
       user: session.user,
       exchange: released.exchange_id,
     })
@@ -714,7 +727,7 @@ export const offerWhatsAppConnection = Effect.fn(function* (
   owns: (user: string) => boolean,
   storage: DurableObjectStorage
 ) {
-  const offer = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionOffer))(
+  const offer = yield* Schema.decodeEffect(Schema.fromJsonString(WhatsAppConnectionOffer))(
     yield* Effect.tryPromise(() => request.text())
   );
 
@@ -740,9 +753,9 @@ export const recordConnectionSetback = Effect.fn(function* (
   request: Request,
   owns: (user: string) => boolean
 ) {
-  const reported = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionSetback))(
-    yield* Effect.tryPromise(() => request.text())
-  );
+  const reported = yield* Schema.decodeEffect(
+    Schema.fromJsonString(WhatsAppConnectionSetbackReport)
+  )(yield* Effect.tryPromise(() => request.text()));
 
   if (!owns(reported.user)) return new Response(null, { status: refusedStatus });
   const sql = yield* SqliteClient;

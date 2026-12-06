@@ -180,7 +180,6 @@ export const admitWhatsAppCaller = Effect.fn(
         endpoint: event.businessPhoneNumberId,
       },
       message: event.messageEvidence.providerMessageId,
-      digest: inbound.digest,
       replyTo: event.replyToMessageId,
       content: inboundContent(event.content),
       phoneSuffix: phoneSuffix(inbound),

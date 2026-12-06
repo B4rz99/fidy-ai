@@ -30,9 +30,9 @@ import {
 import {
   CallerUnavailable,
   ConnectCodeRegistration,
-  ConnectionReservation,
-  ConnectionSettlement,
   SignupReservation,
+  WhatsAppConnectionReservation,
+  WhatsAppConnectionSettlement,
   localSignupUrl,
 } from "../contract";
 
@@ -81,9 +81,9 @@ export const registerConnectCode = Effect.fn(function* (request: Request) {
 });
 
 export const reserveConnection = Effect.fn(function* (request: Request) {
-  const reservation = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionReservation))(
-    yield* requestText(request)
-  );
+  const reservation = yield* Schema.decodeEffect(
+    Schema.fromJsonString(WhatsAppConnectionReservation)
+  )(yield* requestText(request));
 
   const sql = yield* SqliteClient;
   const now = yield* Clock.currentTimeMillis;
@@ -120,9 +120,9 @@ export const reserveConnection = Effect.fn(function* (request: Request) {
 });
 
 export const settleConnection = Effect.fn(function* (request: Request) {
-  const settlement = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionSettlement))(
-    yield* requestText(request)
-  );
+  const settlement = yield* Schema.decodeEffect(
+    Schema.fromJsonString(WhatsAppConnectionSettlement)
+  )(yield* requestText(request));
 
   const sql = yield* SqliteClient;
 
@@ -130,7 +130,7 @@ export const settleConnection = Effect.fn(function* (request: Request) {
     Effect.gen(function* () {
       yield* sql`DELETE FROM whatsapp_connect_codes WHERE user_id=${settlement.user}`;
 
-      return yield* ConnectionSettlement.match(settlement, {
+      return yield* WhatsAppConnectionSettlement.match(settlement, {
         Committed: ({ user, exchange }) =>
           Effect.gen(function* () {
             if (yield* establishWhatsAppRoute({ user, attempt: exchange })) return noContent();
@@ -168,9 +168,9 @@ export const settleConnection = Effect.fn(function* (request: Request) {
 });
 
 export const restoreConnection = Effect.fn(function* (request: Request) {
-  const restoration = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionReservation))(
-    yield* requestText(request)
-  );
+  const restoration = yield* Schema.decodeEffect(
+    Schema.fromJsonString(WhatsAppConnectionReservation)
+  )(yield* requestText(request));
 
   const sql = yield* SqliteClient;
 
@@ -292,6 +292,13 @@ const retryPinnedSignup = Effect.fn(function* (
 
     return;
   }
+
+  yield* Effect.logWarning({
+    component: "onboarding",
+    operation: "retryPinnedSignup",
+    outcome: "deferred",
+    cause: Result.isFailure(created) ? created.failure : created.success.status,
+  });
 
   yield* deferPinned(route, now);
 });

@@ -17,6 +17,7 @@ import {
   mediaAuditSchema,
   oauthUserSchema,
   userPATSchema,
+  whatsappGrantConsentSchema,
 } from "./internal/credential-schema";
 import { externalEventSchema, issueForwardingAddress } from "./internal/external-event-schema";
 import { registerUserLifetime as registerReservedLifetime } from "./internal/registration";
@@ -1345,6 +1346,11 @@ export const userStoreHistory: StoreHistory = {
       version: 48,
       id: "whatsapp-connection",
       statements: whatsappConnectionSchema(),
+    },
+    {
+      version: 49,
+      id: "whatsapp-grant-consent",
+      statements: whatsappGrantConsentSchema(),
     },
   ],
 };

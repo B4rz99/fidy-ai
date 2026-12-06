@@ -45,15 +45,17 @@ const ForwardingRead = Schema.Struct({
   data: Schema.Struct({ address: Schema.Struct({ address: Schema.String }) }),
 });
 
+const manualForwardInstruction =
+  "Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre.";
+
 const manualForwardRequest = TranscriptText.make(
-  forwardingAddressPromise +
-    " Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre."
+  forwardingAddressPromise + " " + manualForwardInstruction
 );
 
 export const forwardingReadReply = (output: unknown): Option.Option<TranscriptText> =>
   Option.map(Schema.decodeUnknownOption(ForwardingRead)(output), ({ data }) =>
     TranscriptText.make(
-      `Tu dirección de reenvío es ${data.address.address}. Desde tu correo, reenvíale el correo de una compra reciente de tu banco y te aviso cuando la registre.`
+      `Tu dirección de reenvío es ${data.address.address}. ${manualForwardInstruction}`
     )
   );
 

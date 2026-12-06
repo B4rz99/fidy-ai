@@ -61,9 +61,9 @@ import {
   type CallerReplyKind,
   CallerReplySent,
   CallerUnavailable,
-  ConnectionOffer,
-  ConnectionSetback,
   SignupReservation,
+  WhatsAppConnectionOffer,
+  WhatsAppConnectionSetbackReport,
   localConnectionOfferUrl,
   localConnectionSetbackUrl,
   localSignupUrl,
@@ -597,7 +597,7 @@ const reportSetback = Effect.fn(function* (
   if (Option.isNone(connection)) return;
   const { user, code } = connection.value;
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(ConnectionSetback))({
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppConnectionSetbackReport))({
     user,
     code,
     setback,
@@ -633,7 +633,7 @@ const offerConnection = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const consent = yield* consentEvidence(inbound, step.exchange);
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(ConnectionOffer))({
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(WhatsAppConnectionOffer))({
     user: step.user,
     code: step.code,
     caller: inbound.caller,
@@ -719,7 +719,7 @@ const resumeConnection = Effect.fn(function* (
   return Option.none<UserId>();
 });
 
-const closeExchange = Effect.fn(function* (close: PendingConsentExchangeId) {
+const forgetExchangeSends = Effect.fn(function* (close: PendingConsentExchangeId) {
   const sql = yield* SqliteClient;
   yield* sql`DELETE FROM whatsapp_consent_sends WHERE exchange_id=${close}`;
 });
@@ -845,7 +845,7 @@ const applyStep = (
             before: contain(
               Option.match(close, {
                 onNone: () => Effect.void,
-                onSome: (exchange) => closeExchange(exchange),
+                onSome: (exchange) => forgetExchangeSends(exchange),
               })
             ),
           });

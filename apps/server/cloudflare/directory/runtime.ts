@@ -59,10 +59,10 @@ import {
 import {
   recordCallerReply,
   registerConnectCode,
-  reserveConnection,
-  restoreConnection,
+  reserveWhatsAppConnection,
+  restoreWhatsAppConnection,
   retryPinnedSignups,
-  settleConnection,
+  settleWhatsAppConnection,
 } from "../onboarding/operations";
 import { directoryIdentityRequest, reconcileIdentityReplacements } from "./internal/replacement";
 
@@ -78,7 +78,7 @@ import { unavailable } from "../browser-login/operations";
 import { channelApprovalEvidence } from "./internal/channel";
 
 import { externalEventRequest } from "./internal/external-events";
-import { whatsappBootstrap } from "./internal/whatsapp";
+import { admitWhatsAppCaller } from "./internal/whatsapp";
 
 import { admitBootstrap } from "./internal/admission";
 import {
@@ -495,9 +495,9 @@ const routingCommands = new Map<
   | typeof credentialLookup
   | typeof recordCallerReply
   | typeof registerConnectCode
-  | typeof reserveConnection
-  | typeof restoreConnection
-  | typeof settleConnection
+  | typeof reserveWhatsAppConnection
+  | typeof restoreWhatsAppConnection
+  | typeof settleWhatsAppConnection
   | typeof reserveProviderLink
   | typeof settleProviderLink
 >([
@@ -506,9 +506,9 @@ const routingCommands = new Map<
   [releaseSessionUrl, releaseBrowserSession],
   [callerReplySentUrl, recordCallerReply],
   [registerConnectCodeUrl, registerConnectCode],
-  [reserveConnectionUrl, reserveConnection],
-  [restoreConnectionUrl, restoreConnection],
-  [settleConnectionUrl, settleConnection],
+  [reserveConnectionUrl, reserveWhatsAppConnection],
+  [restoreConnectionUrl, restoreWhatsAppConnection],
+  [settleConnectionUrl, settleWhatsAppConnection],
   [sessionRouteUrl, credentialLookup],
   [patRouteUrl, credentialLookup],
   [oauthRouteCommandUrl, handleOAuthRouteCommand],
@@ -557,7 +557,7 @@ const internalRequest = Effect.fn(function* (request: Request, environment: Dire
       );
 
     case callerAdmissionUrl:
-      return yield* whatsappBootstrap(request, environment.USER_STORE);
+      return yield* admitWhatsAppCaller(request, environment.USER_STORE);
     default:
       return yield* identityRequest(request, environment);
   }

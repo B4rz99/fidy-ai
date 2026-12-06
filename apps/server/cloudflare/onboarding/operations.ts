@@ -67,11 +67,11 @@ export const recordCallerReply: typeof recordReply = (request) => recordReply(re
 
 export const registerConnectCode: typeof registerCode = (request) => registerCode(request);
 
-export const reserveConnection: typeof reserve = (request) => reserve(request);
+export const reserveWhatsAppConnection: typeof reserve = (request) => reserve(request);
 
-export const settleConnection: typeof settle = (request) => settle(request);
+export const settleWhatsAppConnection: typeof settle = (request) => settle(request);
 
-export const restoreConnection: typeof restore = (request) => restore(request);
+export const restoreWhatsAppConnection: typeof restore = (request) => restore(request);
 
 export const retryPinnedSignups: typeof retryPinned = (users) => retryPinned(users);
 

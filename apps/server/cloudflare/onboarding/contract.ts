@@ -66,7 +66,6 @@ export const CallerInboundContent = Schema.TaggedUnion({
 export const CallerInbound = Schema.Struct({
   caller: WhatsAppAddress,
   message: WhatsAppProviderMessageId,
-  digest: Sha256Digest,
   replyTo: Schema.OptionFromNullOr(WhatsAppProviderMessageId),
   content: CallerInboundContent,
   phoneSuffix: Schema.OptionFromNullOr(PhoneSuffix),
@@ -128,7 +127,7 @@ export const SignupReservation = Schema.Struct({
   consent: ConsentEvidence,
 });
 
-export const ConnectionOffer = Schema.Struct({
+export const WhatsAppConnectionOffer = Schema.Struct({
   user: UserId,
   code: Sha256Digest,
   caller: WhatsAppAddress,
@@ -136,7 +135,7 @@ export const ConnectionOffer = Schema.Struct({
   consent: ConsentEvidence,
 });
 
-export const ConnectionSetback = Schema.Struct({
+export const WhatsAppConnectionSetbackReport = Schema.Struct({
   user: UserId,
   code: Sha256Digest,
   setback: WhatsAppConnectionSetback,
@@ -148,13 +147,13 @@ export const ConnectCodeRegistration = Schema.Struct({
   expiresAt: Schema.Int,
 });
 
-export const ConnectionReservation = Schema.Struct({
+export const WhatsAppConnectionReservation = Schema.Struct({
   user: UserId,
   exchange: PendingConsentExchangeId,
   caller: WhatsAppAddress,
 });
 
-export const ConnectionSettlement = Schema.TaggedUnion({
+export const WhatsAppConnectionSettlement = Schema.TaggedUnion({
   Committed: { user: UserId, exchange: PendingConsentExchangeId },
   Cancelled: { user: UserId, exchange: Schema.OptionFromNullOr(PendingConsentExchangeId) },
 });

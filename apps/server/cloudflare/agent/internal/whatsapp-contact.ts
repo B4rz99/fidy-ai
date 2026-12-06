@@ -1,7 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import type { UserId } from "../../../src/core/identity/contract";
-import { WhatsAppContact } from "../contract";
+import { type UserId, WhatsAppAddress } from "../../../src/core/identity/contract";
 
 export const findWhatsAppContact = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
@@ -11,5 +10,5 @@ export const findWhatsAppContact = Effect.fn(function* (user: UserId) {
 
   return row === undefined
     ? Option.none()
-    : Option.some(yield* Schema.decodeUnknownEffect(WhatsAppContact)(row));
+    : Option.some(yield* Schema.decodeUnknownEffect(WhatsAppAddress)(row));
 });

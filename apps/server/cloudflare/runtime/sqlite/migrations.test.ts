@@ -3,7 +3,7 @@ import { maintenanceStoreHistory } from "../../maintenance/operations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
-import { Config, Effect, FileSystem, Schema } from "effect";
+import { Config, Effect, Exit, FileSystem, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { Miniflare } from "miniflare";
 import { native } from "../../user-store.test-fixture";
@@ -184,6 +184,57 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             },
           ]);
           expect(yield* store.exec("PRAGMA foreign_key_check")).toEqual([]);
+        })
+      );
+    })
+  );
+  test.effect("widens consent_history for a store migrated at trunk's history", () =>
+    Effect.gen(function* () {
+      const activate = yield* probe;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const store = yield* activate("userAtTrunk", "trunk");
+          expect(yield* store.request).toBe(200);
+          yield* store.exec(
+            "INSERT INTO users(id,service_market,locale,time_zone,created_at_ms) VALUES('10000000-0000-4000-8000-000000000052','CO','es-CO','America/Bogota',0)"
+          );
+          yield* store.exec(
+            "INSERT INTO consent_history(user_id,record_type,occurred_at_ms) SELECT id,'processing_grant',0 FROM users"
+          );
+        })
+      );
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const store = yield* activate("userCurrent", "branch");
+          expect(yield* store.request).toBe(200);
+          expect(
+            yield* store.exec(
+              "SELECT name FROM sqlite_schema WHERE tbl_name='consent_history' AND type IN ('index','trigger') AND name NOT GLOB 'sqlite_*' ORDER BY name"
+            )
+          ).toEqual([
+            { name: "consent_history_no_delete" },
+            { name: "credential_consent_immutable" },
+            { name: "granted_manual_pat" },
+            { name: "granted_paired_pat" },
+            { name: "issue_forwarding_address" },
+            { name: "oauth_consent_per_decision" },
+            { name: "revoked_pat_grant" },
+          ]);
+          yield* store.exec(
+            "INSERT INTO consent_history(user_id,record_type,occurred_at_ms) SELECT id,'whatsapp_grant',0 FROM users"
+          );
+          expect(
+            yield* store.exec("SELECT record_type FROM consent_history ORDER BY record_type")
+          ).toEqual([{ record_type: "processing_grant" }, { record_type: "whatsapp_grant" }]);
+          yield* store.exec("DELETE FROM forwarding_addresses");
+          yield* store.exec(
+            "INSERT INTO consent_history(user_id,record_type,occurred_at_ms) SELECT id,'processing_grant',0 FROM users"
+          );
+          expect(
+            yield* store.exec("SELECT count(*) AS addresses FROM forwarding_addresses")
+          ).toEqual([{ addresses: 1 }]);
+          const deleted = yield* Effect.exit(store.exec("DELETE FROM consent_history"));
+          expect(Exit.isFailure(deleted)).toBe(true);
         })
       );
     })

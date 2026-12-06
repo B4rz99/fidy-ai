@@ -1,7 +1,9 @@
 @media (min-width: 901px) {
   .application-workspace [data-transaction-slot~="transaction-workspace"] {
+    flex: 1 1 auto;
     contain: layout;
     margin-top: calc(-1 * var(--application-controls-band));
+    min-height: 0;
   }
 }
 [data-transaction-slot~="transaction-workspace"] {

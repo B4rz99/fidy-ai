@@ -143,6 +143,7 @@
   color: var(--muted-foreground);
 }
 [data-review="inbox-rows"] {
+  position: relative;
   flex: 1;
   overflow: auto;
   min-height: 0;
@@ -795,6 +796,7 @@
     height: var(--review-height);
   }
   [data-review="columns"] {
+    position: relative;
     min-height: 0;
     overflow-y: auto;
   }

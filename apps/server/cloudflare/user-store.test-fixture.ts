@@ -306,6 +306,7 @@ type NativeFixture =
   | "health"
   | "fleet"
   | "hosted"
+  | "browser-alarm"
   | "user"
   | "billing"
   | "browser"
@@ -394,6 +395,7 @@ const connectionPlatformOptions = Effect.fnUntraced(function* (enabled: boolean)
 const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "lost-read": "./core-http/lost-read.test-fixture.ts",
   hosted: "./agent/hosted-alarm.test-fixture.ts",
+  "browser-alarm": "./agent/hosted-alarm.test-fixture.ts",
   health: "./maintenance/native-monitor.test-fixture.ts",
   fleet: "./maintenance/native-fleet.test-fixture.ts",
   "addressed-read": "./transactions/addressed-read.test-fixture.ts",
@@ -430,7 +432,7 @@ type FixtureWorkers = Readonly<{
 
 const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
   const withBilling = ["billing", "erasure", "custody"].includes(mode);
-  const withOidc = ["browser", "login", "custody"].includes(mode);
+  const withOidc = ["browser", "browser-alarm", "login", "custody"].includes(mode);
 
   return {
     withBilling,
@@ -693,6 +695,8 @@ export const nativePurgePlatform = createUserPlatform("erasure");
 export const nativeLoginPlatform = createUserPlatform("login");
 
 export const nativeBrowserPlatform = createUserPlatform("browser");
+
+export const nativeBrowserAlarmPlatform = createUserPlatform("browser-alarm");
 
 export const nativeConnectionPlatform = createUserPlatform("connection");
 

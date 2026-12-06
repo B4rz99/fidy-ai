@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Data, Effect, Option, Redacted, Schema } from "effect";
+import { Clock, Data, Effect, Option, Redacted, Result, Schema } from "effect";
 import { PendingConsentExchangeId } from "../../../src/core/consent/contract";
 import {
-  type UserId,
+  UserId,
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
@@ -27,10 +27,10 @@ import {
 } from "../../../src/shell/onboarding/contract";
 import { proofPolicy } from "../../browser-login/contract";
 import { noAuthority } from "../../canonical-admission/operations";
-import { directoryName } from "../../directory/contract";
+import { type ExternalEventNamespace, directoryName } from "../../directory/contract";
 import { boundedJsonBody } from "../../http/operations";
 import { attachWhatsAppIdentity } from "../../identity/operations";
-import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
 import { stageNotice } from "../../whatsapp/operations";
 import {
@@ -45,9 +45,9 @@ import {
 } from "../contract";
 import { connectCodeDigest, connectionLifetimeMs, sampleConnectCode } from "./connect-code";
 
-type Directory = Pick<DurableObjectNamespace, "getByName">;
+type Directory = ExternalEventNamespace;
 
-type Connection = Readonly<{
+type ConnectionRequest = Readonly<{
   request: Request;
   directory: Directory;
   owns: (user: string) => boolean;
@@ -81,6 +81,8 @@ const staleStatus = 403;
 const unavailableStatus = 503;
 
 const refusedStatus = 409;
+
+const missingStatus = 404;
 
 const okStatus = 200;
 
@@ -134,8 +136,13 @@ const isConnected = Effect.fn(function* (user: UserId) {
   return row.connected === 1;
 });
 
-const issue = Effect.fn(function* (session: Session, directory: Directory) {
+const issue = Effect.fn(function* (
+  session: Session,
+  { directory, storage }: Readonly<{ directory: Directory; storage: DurableObjectStorage }>
+) {
   if (!session.fresh) return yield* new ConnectionStale();
+
+  yield* repairWhatsAppConnectionSettlements(directory, storage);
 
   if (yield* isConnected(session.user)) {
     return yield* new ConnectionRefused({ status: "connected" });
@@ -162,6 +169,7 @@ const issue = Effect.fn(function* (session: Session, directory: Directory) {
   yield* sql`INSERT INTO whatsapp_connections(user_id,session_id,code_digest,expires_at_ms) VALUES(${session.user},${session.id},${digest},${expiresAt}) ON CONFLICT(user_id) DO UPDATE SET session_id=excluded.session_id,code_digest=excluded.code_digest,expires_at_ms=excluded.expires_at_ms,setback=NULL,exchange_id=NULL,portfolio=NULL,bsuid=NULL,endpoint=NULL,phone_suffix=NULL,disclosure_json=NULL,disclosure_message=NULL,decision_message=NULL,decided_at_ms=NULL,decision_received_at_ms=NULL`.pipe(
     withStoreCapacity("growth")
   );
+  yield* preserveStoreAlarm(storage, expiresAt + connectionRetentionGraceMs);
 
   return yield* respond(
     WhatsAppConnectionIssued,
@@ -212,6 +220,7 @@ const readStanding = Effect.fn(function* (session: Session) {
 
 const Pending = Schema.Struct({
   exchange_id: PendingConsentExchangeId,
+  expires_at_ms: Schema.Int,
   portfolio: WhatsAppBusinessPortfolioId,
   bsuid: WhatsAppBusinessScopedUserId,
   endpoint: WhatsAppBusinessPhoneNumberId,
@@ -235,12 +244,16 @@ const findPending = Effect.fn(function* (session: Session) {
   const now = yield* Clock.currentTimeMillis;
 
   const [raw] =
-    yield* sql`SELECT exchange_id,portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_connections WHERE user_id=${session.user} AND session_id=${session.id} AND exchange_id IS NOT NULL AND expires_at_ms>${now}`;
+    yield* sql`SELECT exchange_id,expires_at_ms,portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_connections WHERE user_id=${session.user} AND session_id=${session.id} AND exchange_id IS NOT NULL AND expires_at_ms>${now}`;
 
   return raw === undefined
     ? yield* refusal(session.user)
     : yield* Schema.decodeUnknownEffect(Pending)(raw);
 });
+
+const settlementRetryMs = 60_000;
+
+const connectionRetentionGraceMs = 3_600_000;
 
 const settle = Effect.fn(function* (
   directory: Directory,
@@ -252,7 +265,229 @@ const settle = Effect.fn(function* (
     body: settlement,
   });
 
+  if (settled.status === missingStatus) return "missing" as const;
+
   if (!settled.ok) return yield* new ConnectionUnavailable({ cause: settled.status });
+
+  return "settled" as const;
+});
+
+const SettlementRow = Schema.Struct({
+  user_id: UserId,
+  protocol: Schema.Literals(["committed", "cancelled"]),
+  exchange_id: PendingConsentExchangeId,
+  expires_at_ms: Schema.Int,
+});
+
+type SettlementRow = typeof SettlementRow.Type;
+
+const settlementFor = (row: SettlementRow): typeof ConnectionSettlement.Type =>
+  row.protocol === "committed"
+    ? ConnectionSettlement.cases.Committed.make({ user: row.user_id, exchange: row.exchange_id })
+    : ConnectionSettlement.cases.Cancelled.make({
+        user: row.user_id,
+        exchange: Option.some(row.exchange_id),
+      });
+
+const saveSettlement = Effect.fn(function* (row: SettlementRow) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`INSERT INTO whatsapp_connection_settlements(user_id,protocol,exchange_id,expires_at_ms) VALUES(${row.user_id},${row.protocol},${row.exchange_id},${row.expires_at_ms}) ON CONFLICT(user_id) DO UPDATE SET protocol=excluded.protocol,exchange_id=excluded.exchange_id,expires_at_ms=excluded.expires_at_ms`;
+});
+
+const clearSettlement = Effect.fn(function* (user: UserId) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`DELETE FROM whatsapp_connection_settlements WHERE user_id=${user}`;
+});
+
+const cancelSettlement = Effect.fn(function* (input: {
+  directory: Directory;
+  user: UserId;
+  exchange: PendingConsentExchangeId;
+  expiresAt: number;
+}) {
+  const cancelled = yield* settle(
+    input.directory,
+    ConnectionSettlement.cases.Cancelled.make({
+      user: input.user,
+      exchange: Option.some(input.exchange),
+    })
+  ).pipe(Effect.result);
+
+  if (Result.isFailure(cancelled)) {
+    yield* saveSettlement({
+      user_id: input.user,
+      protocol: "cancelled",
+      exchange_id: input.exchange,
+      expires_at_ms: input.expiresAt,
+    }).pipe(withStoreCapacity("required"));
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "deferred",
+    });
+  }
+});
+
+const repairSettlement = Effect.fn(function* (directory: Directory, row: SettlementRow) {
+  const sql = yield* SqliteClient;
+
+  const standing = yield* settle(directory, settlementFor(row)).pipe(
+    Effect.catchTag("ConnectionUnavailable", (cause) =>
+      Effect.logWarning({ component: "onboarding", operation: "settleConnection", cause }).pipe(
+        Effect.as("deferred" as const)
+      )
+    )
+  );
+
+  if (standing === "deferred") return;
+
+  if (standing === "missing" && row.protocol === "committed") {
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "missing",
+    });
+  }
+
+  if (row.protocol === "cancelled") {
+    yield* sql`DELETE FROM whatsapp_connections WHERE user_id=${row.user_id} AND exchange_id=${row.exchange_id}`;
+  }
+
+  yield* clearSettlement(row.user_id);
+});
+
+const releaseRefusedConnection = Effect.fn(function* (input: {
+  directory: Directory;
+  user: UserId;
+  exchange: PendingConsentExchangeId;
+  expiresAt: number;
+}) {
+  const sql = yield* SqliteClient;
+
+  const cancelled = yield* settle(
+    input.directory,
+    ConnectionSettlement.cases.Cancelled.make({
+      user: input.user,
+      exchange: Option.some(input.exchange),
+    })
+  ).pipe(Effect.result);
+
+  const cleared = yield* settle(
+    input.directory,
+    ConnectionSettlement.cases.Cancelled.make({
+      user: input.user,
+      exchange: Option.none(),
+    })
+  ).pipe(Effect.result);
+
+  if (Result.isFailure(cancelled) || Result.isFailure(cleared)) {
+    yield* saveSettlement({
+      user_id: input.user,
+      protocol: "cancelled",
+      exchange_id: input.exchange,
+      expires_at_ms: input.expiresAt,
+    }).pipe(withStoreCapacity("required"));
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "deferred",
+    });
+  }
+
+  yield* sql`DELETE FROM whatsapp_connections WHERE user_id=${input.user} AND exchange_id=${input.exchange}`;
+});
+
+const attachConnection = Effect.fn(function* (input: {
+  directory: Directory;
+  storage: DurableObjectStorage;
+  user: UserId;
+  pending: Pending;
+}) {
+  const sql = yield* SqliteClient;
+  const { directory, storage, user, pending } = input;
+  const exchange = pending.exchange_id;
+
+  const cancelAfterFailure = Effect.gen(function* () {
+    const [still] =
+      yield* sql`SELECT 1 FROM whatsapp_connections WHERE user_id=${user} AND exchange_id=${exchange}`;
+
+    if (still === undefined) return;
+
+    yield* cancelSettlement({
+      directory,
+      user,
+      exchange,
+      expiresAt: pending.expires_at_ms,
+    });
+  });
+
+  yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* attach(user, pending, storage);
+        yield* saveSettlement({
+          user_id: user,
+          protocol: "committed",
+          exchange_id: exchange,
+          expires_at_ms: pending.expires_at_ms,
+        });
+      })
+    )
+    .pipe(
+      withStoreCapacity("growth"),
+      Effect.tapError(() => cancelAfterFailure)
+    );
+
+  const committed = yield* settle(
+    directory,
+    ConnectionSettlement.cases.Committed.make({ user, exchange })
+  ).pipe(Effect.result);
+
+  if (Result.isFailure(committed)) {
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "deferred",
+    });
+
+    return;
+  }
+
+  yield* clearSettlement(user).pipe(withStoreCapacity("required"));
+
+  if (committed.success === "missing") {
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "missing",
+    });
+  }
+});
+
+export const repairWhatsAppConnectionSettlements = Effect.fn(function* (
+  directory: Directory,
+  storage: DurableObjectStorage
+) {
+  const sql = yield* SqliteClient;
+
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(SettlementRow))(
+    yield* sql`SELECT user_id,protocol,exchange_id,expires_at_ms FROM whatsapp_connection_settlements ORDER BY expires_at_ms LIMIT 8`
+  );
+
+  if (rows.length === 0) return;
+
+  yield* Effect.forEach(rows, (row) => repairSettlement(directory, row), {
+    concurrency: 1,
+    discard: true,
+  });
+
+  const [pending] = yield* sql`SELECT 1 FROM whatsapp_connection_settlements LIMIT 1`;
+
+  if (pending !== undefined) {
+    yield* preserveStoreAlarm(storage, (yield* Clock.currentTimeMillis) + settlementRetryMs);
+  }
 });
 
 const requireWrite = (written: boolean): Effect.Effect<void, ConnectionUnavailable> =>
@@ -308,31 +543,20 @@ const confirm = Effect.fn(function* (
     },
   });
 
-  const sql = yield* SqliteClient;
-
   if (reserved.status === refusedStatus) {
-    yield* sql`DELETE FROM whatsapp_connections WHERE user_id=${user} AND exchange_id=${exchange}`;
+    yield* releaseRefusedConnection({
+      directory,
+      user,
+      exchange,
+      expiresAt: pending.expires_at_ms,
+    });
 
     return yield* new ConnectionRefused({ status: "expired" });
   }
 
   if (!reserved.ok) return yield* new ConnectionUnavailable({ cause: reserved.status });
 
-  yield* sql.withTransaction(attach(user, pending, storage)).pipe(
-    withStoreCapacity("growth"),
-    Effect.tapError(() =>
-      settle(
-        directory,
-        ConnectionSettlement.cases.Cancelled.make({ user, exchange: Option.some(exchange) })
-      )
-    )
-  );
-
-  yield* settle(directory, ConnectionSettlement.cases.Committed.make({ user, exchange })).pipe(
-    Effect.catchTag("ConnectionUnavailable", (cause) =>
-      Effect.logWarning({ component: "onboarding", operation: "settleConnection", cause })
-    )
-  );
+  yield* attachConnection({ directory, storage, user, pending });
 
   return yield* respond(WhatsAppConnectionDecided, { status: "connected" }, okStatus);
 });
@@ -354,16 +578,30 @@ const release = Effect.fn(function* (
 
   if (released === undefined) return yield* refusal(session.user);
 
-  yield* settle(
+  const cancelled = yield* settle(
     directory,
     ConnectionSettlement.cases.Cancelled.make({
       user: session.user,
       exchange: released.exchange_id,
     })
-  );
+  ).pipe(Effect.result);
+
+  if (Result.isFailure(cancelled) && Option.isSome(released.exchange_id)) {
+    yield* saveSettlement({
+      user_id: session.user,
+      protocol: "cancelled",
+      exchange_id: released.exchange_id.value,
+      expires_at_ms: now + connectionRetentionGraceMs,
+    }).pipe(withStoreCapacity("required"));
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "settleConnection",
+      outcome: "deferred",
+    });
+  }
 });
 
-const decide = Effect.fn(function* (session: Session, input: Connection) {
+const decide = Effect.fn(function* (session: Session, input: ConnectionRequest) {
   const decision = yield* boundedJsonBody({
     request: input.request,
     policy: proofPolicy,
@@ -390,10 +628,12 @@ const unavailable = (): Effect.Effect<Response, Schema.SchemaError> =>
 type Endpoint = "issue" | "standing" | "decide";
 
 const serve = Effect.fn(
-  function* (input: Connection, endpoint: Endpoint) {
+  function* (input: ConnectionRequest, endpoint: Endpoint) {
     const session = yield* findSession(input.request, input.owns);
 
-    if (endpoint === "issue") return yield* issue(session, input.directory);
+    if (endpoint === "issue") {
+      return yield* issue(session, { directory: input.directory, storage: input.storage });
+    }
 
     if (endpoint === "decide") return yield* decide(session, input);
 
@@ -411,18 +651,21 @@ const serve = Effect.fn(
   Effect.catchCause(() => unavailable().pipe(Effect.orDie))
 );
 
-export const issueConnectCode = (input: Connection): ReturnType<typeof serve> =>
+export const issueConnectCode = (input: ConnectionRequest): ReturnType<typeof serve> =>
   serve(input, "issue");
 
-export const connectionStanding = (input: Connection): ReturnType<typeof serve> =>
+export const connectionStanding = (input: ConnectionRequest): ReturnType<typeof serve> =>
   serve(input, "standing");
 
-export const decideConnection = (input: Connection): ReturnType<typeof serve> =>
+export const decideConnection = (input: ConnectionRequest): ReturnType<typeof serve> =>
   serve(input, "decide");
+
+const OfferedConnection = Schema.Array(Schema.Struct({ expires_at_ms: Schema.Int }));
 
 export const offerWhatsAppConnection = Effect.fn(function* (
   request: Request,
-  owns: (user: string) => boolean
+  owns: (user: string) => boolean,
+  storage: DurableObjectStorage
 ) {
   const offer = yield* Schema.decodeEffect(Schema.fromJsonString(ConnectionOffer))(
     yield* Effect.tryPromise(() => request.text())
@@ -433,10 +676,15 @@ export const offerWhatsAppConnection = Effect.fn(function* (
   const now = yield* Clock.currentTimeMillis;
   const { caller, consent } = offer;
 
-  const offered =
-    yield* sql`UPDATE whatsapp_connections SET exchange_id=${consent.exchange},portfolio=${caller.portfolio},bsuid=${caller.bsuid},endpoint=${caller.endpoint},phone_suffix=${offer.phoneSuffix},disclosure_json=${consent.disclosure},disclosure_message=${consent.disclosureMessage},decision_message=${consent.decisionMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt} WHERE user_id=${offer.user} AND code_digest=${offer.code} AND expires_at_ms>${now} AND setback IS NULL AND (exchange_id IS NULL OR exchange_id=${consent.exchange}) AND NOT EXISTS(SELECT 1 FROM users WHERE id=${offer.user} AND whatsapp_bsuid IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`.pipe(
+  const offered = yield* Schema.decodeUnknownEffect(OfferedConnection)(
+    yield* sql`UPDATE whatsapp_connections SET exchange_id=${consent.exchange},portfolio=${caller.portfolio},bsuid=${caller.bsuid},endpoint=${caller.endpoint},phone_suffix=${offer.phoneSuffix},disclosure_json=${consent.disclosure},disclosure_message=${consent.disclosureMessage},decision_message=${consent.decisionMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt} WHERE user_id=${offer.user} AND code_digest=${offer.code} AND expires_at_ms>${now} AND setback IS NULL AND (exchange_id IS NULL OR exchange_id=${consent.exchange}) AND NOT EXISTS(SELECT 1 FROM users WHERE id=${offer.user} AND whatsapp_bsuid IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING expires_at_ms`.pipe(
       withStoreCapacity("growth")
-    );
+    )
+  );
+
+  if (offered.length === 1 && offered[0] !== undefined) {
+    yield* preserveStoreAlarm(storage, offered[0].expires_at_ms + connectionRetentionGraceMs);
+  }
 
   return new Response(null, { status: offered.length === 1 ? recordedStatus : refusedStatus });
 });
@@ -459,8 +707,6 @@ export const recordConnectionSetback = Effect.fn(function* (
 
 const ConfirmingRow = Schema.Array(Schema.Struct({ phone_suffix: PhoneSuffix }));
 
-const connectionRetentionGraceMs = 3_600_000;
-
 export const expireWhatsAppConnections = Effect.fn(function* () {
   const sql = yield* SqliteClient;
   const now = yield* Clock.currentTimeMillis;
@@ -468,6 +714,22 @@ export const expireWhatsAppConnections = Effect.fn(function* () {
   yield* sql`DELETE FROM whatsapp_connections WHERE expires_at_ms<=${now - connectionRetentionGraceMs} AND NOT EXISTS(SELECT 1 FROM users WHERE id=whatsapp_connections.user_id AND whatsapp_bsuid IS NOT NULL)`.pipe(
     withStoreCapacity("required")
   );
+});
+
+const NextConnectionCleanup = Schema.Struct({ due: Schema.NullOr(Schema.Int) });
+
+export const scheduleWhatsAppConnectionCleanup = Effect.fn(function* (
+  storage: DurableObjectStorage
+) {
+  const sql = yield* SqliteClient;
+
+  const [next] = yield* Schema.decodeUnknownEffect(Schema.Array(NextConnectionCleanup))(
+    yield* sql`SELECT min(expires_at_ms) AS due FROM whatsapp_connections WHERE NOT EXISTS(SELECT 1 FROM users WHERE id=whatsapp_connections.user_id AND whatsapp_bsuid IS NOT NULL)`
+  );
+
+  if (next !== undefined && next.due !== null) {
+    yield* preserveStoreAlarm(storage, next.due + connectionRetentionGraceMs);
+  }
 });
 
 export const getWhatsAppStanding = Effect.fn(function* (user: UserId, session: WebSessionId) {

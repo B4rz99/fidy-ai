@@ -8,7 +8,6 @@ import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/c
 import { UserId, WhatsAppAddress } from "../../src/core/identity/contract";
 import { CallerRefusal } from "../../src/core/onboarding/contract";
 import { WhatsAppProviderMessageId } from "../../src/core/provider-evidence/contract";
-import { reservedAttempt } from "../directory/contract";
 
 export class CallerUnavailable extends Data.TaggedError("CallerUnavailable")<{
   readonly cause: unknown;
@@ -28,11 +27,11 @@ export const whatsappConnectionSchema = (): ReadonlyArray<string> => [
   setback TEXT CHECK(setback IN('declined','already_connected','phone_missing')),
   exchange_id TEXT,portfolio TEXT,bsuid TEXT,endpoint TEXT,phone_suffix TEXT,disclosure_json TEXT,disclosure_message TEXT,decision_message TEXT,decided_at_ms INTEGER,decision_received_at_ms INTEGER,
   CHECK((exchange_id IS NULL)=(decision_message IS NULL) AND (exchange_id IS NULL)=(portfolio IS NULL) AND (exchange_id IS NULL)=(disclosure_json IS NULL) AND (exchange_id IS NULL)=(phone_suffix IS NULL) AND (setback IS NULL OR exchange_id IS NULL))) STRICT`,
+  "CREATE TABLE whatsapp_connection_settlements(user_id TEXT PRIMARY KEY REFERENCES users(id),protocol TEXT NOT NULL CHECK(protocol IN('committed','cancelled')),exchange_id TEXT NOT NULL,expires_at_ms INTEGER NOT NULL) STRICT",
 ];
 
 export const callerExpiryDeadlines = (): ReadonlyArray<string> => [
-  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e WHERE NOT " +
-    reservedAttempt("e.id").sql,
+  "SELECT min(e.expires_at_ms) FROM whatsapp_consent_exchanges e",
   "SELECT min(expires_at_ms) FROM whatsapp_consent_sends",
   "SELECT min(expires_at_ms) FROM whatsapp_connect_codes",
 ];

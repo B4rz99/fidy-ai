@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type Cause, Clock, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { callersRoutedTo, reservedAttempt, routedAttempt } from "../../directory/contract";
+import { callersRoutedTo, routedAttempt } from "../../directory/contract";
 import {
   establishWhatsAppRoute,
   holdsWhatsAppRoute,
@@ -14,6 +14,8 @@ const noContent = (): Response => new Response(null, { status: 204 });
 
 const refused = (): Response => new Response(null, { status: 409 });
 
+const missing = (): Response => new Response(null, { status: 404 });
+
 const requestText = (request: Request): Effect.Effect<string, Cause.UnknownError> =>
   Effect.tryPromise(() => request.text());
 
@@ -23,9 +25,12 @@ export const registerConnectCode = Effect.fn(function* (request: Request) {
   );
 
   const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
+      yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${code.user} AND established=0 AND NOT EXISTS(SELECT 1 FROM whatsapp_consent_exchanges e WHERE e.id=whatsapp_routes.attempt_id AND e.expires_at_ms>${now})`;
+
       if (yield* holdsWhatsAppRoute(code.user)) return refused();
       const routed = routedAttempt("whatsapp_consent_exchanges.id");
 
@@ -57,6 +62,11 @@ export const reserveConnection = Effect.fn(function* (request: Request) {
 
       if (accepted.length !== 1) return refused();
 
+      const [existing] =
+        yield* sql`SELECT 1 FROM whatsapp_routes WHERE user_id=${reservation.user} AND attempt_id=${reservation.exchange} AND portfolio=${portfolio} AND bsuid=${bsuid}`;
+
+      if (existing !== undefined) return noContent();
+
       const reserved = yield* reserveWhatsAppRoute({
         portfolio,
         bsuid,
@@ -82,20 +92,29 @@ export const settleConnection = Effect.fn(function* (request: Request) {
 
       return yield* ConnectionSettlement.match(settlement, {
         Committed: ({ user, exchange }) =>
-          Effect.map(establishWhatsAppRoute({ user, attempt: exchange }), (established) =>
-            established ? noContent() : refused()
-          ),
+          Effect.gen(function* () {
+            if (yield* establishWhatsAppRoute({ user, attempt: exchange })) return noContent();
+
+            const [held] =
+              yield* sql`SELECT 1 FROM whatsapp_routes WHERE user_id=${user} AND attempt_id=${exchange}`;
+
+            return held === undefined ? missing() : refused();
+          }),
         Cancelled: ({ user, exchange }) =>
           Option.match(exchange, {
             onNone: () =>
-              Effect.as(
-                sql.unsafe(
+              Effect.gen(function* () {
+                const routed = routedAttempt("whatsapp_consent_exchanges.id");
+
+                yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${user} AND established=0`;
+                yield* sql.unsafe(
                   "DELETE FROM whatsapp_consent_exchanges WHERE connect_user=? AND NOT " +
-                    routedAttempt("whatsapp_consent_exchanges.id").sql,
-                  [user]
-                ),
-                noContent()
-              ),
+                    routed.sql,
+                  [user, ...routed.params]
+                );
+
+                return noContent();
+              }),
             onSome: (attempt) =>
               Effect.gen(function* () {
                 yield* releaseWhatsAppRoute({ user, attempt });
@@ -113,14 +132,9 @@ const pageSize = 32;
 
 export const drainCallerExpiry = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
-  const reserved = reservedAttempt("e.id");
 
-  yield* sql.unsafe(
-    "DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT e.id FROM whatsapp_consent_exchanges e WHERE e.expires_at_ms<=? AND NOT " +
-      reserved.sql +
-      " ORDER BY e.expires_at_ms LIMIT ?)",
-    [now, ...reserved.params, pageSize]
-  );
+  yield* sql`DELETE FROM whatsapp_routes WHERE established=0 AND attempt_id IN(SELECT id FROM whatsapp_consent_exchanges WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
+  yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id IN(SELECT id FROM whatsapp_consent_exchanges WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM whatsapp_consent_sends WHERE inbound IN(SELECT inbound FROM whatsapp_consent_sends WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM whatsapp_connect_codes WHERE digest IN(SELECT digest FROM whatsapp_connect_codes WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
 });

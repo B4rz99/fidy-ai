@@ -23,6 +23,10 @@ export class UserStore extends NativeUserStore {
       return Option.some(Promise.resolve(Response.json(this.checks)));
     }
 
+    if (request.url === "https://fixture.invalid/alarm") {
+      return Option.some(this.ctx.storage.getAlarm().then((alarm) => Response.json({ alarm })));
+    }
+
     if (!this.holdChecks || request.url !== "https://owner.internal/work/check") {
       return Option.none();
     }

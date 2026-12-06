@@ -28,6 +28,7 @@ import {
   recordActivation as activation,
   amendOnboardingAnswer as amendAnswer,
   isLinkReminderWanted as linkReminderWanted,
+  recordEmailOfferDelivered as recordEmailOffer,
   onboardingStanding as standingOf,
   onboardingWake as wake,
 } from "./internal/progress";
@@ -35,6 +36,9 @@ import {
 export const recordActivation: typeof activation = (...args) => activation(...args);
 
 export const amendOnboardingAnswer: typeof amendAnswer = (input) => amendAnswer(input);
+
+export const recordEmailOfferDelivered: typeof recordEmailOffer = (input) =>
+  recordEmailOffer(input);
 
 export const onboardingWake: typeof wake = (...args) => wake(...args);
 

@@ -13,7 +13,11 @@ import { participantCleanupUrl } from "../erasure-store/contract";
 import { whatsappConnectionPaths } from "../../src/shell/onboarding/contract";
 import { browser } from "../browser-bootstrap.test-fixture";
 import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";
-import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
+import {
+  native,
+  nativeBrowserAlarmPlatform,
+  nativeBrowserPlatform,
+} from "../user-store.test-fixture";
 
 const caller = "CO.WebPerson";
 
@@ -66,8 +70,8 @@ const signUpOnWeb = Effect.fn(function* (runtime: Miniflare, subject: string) {
   return { cookie, binding } satisfies WebSession;
 });
 
-const setup = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+const setupWith = Effect.fn("setupWith")(function* (platform: typeof nativeBrowserPlatform) {
+  const runtime = yield* (yield* platform)();
   const web = browser(runtime);
 
   const directory = yield* native(() =>
@@ -167,6 +171,8 @@ const setup = Effect.gen(function* () {
 
   return { runtime, directory, call, issue, standing, decide, send, sent, sentAfter, ownerOf };
 });
+
+const setup = setupWith(nativeBrowserPlatform);
 
 const codeRefused =
   "Ese código no sirve: ya se usó o venció. Crea uno nuevo en la web de Fidy con «Conectar WhatsApp».";
@@ -862,6 +868,129 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect((yield* subject.standing(session)).body).toEqual({ status: "expired" });
       expect(yield* subject.send(text(command(code)))).toBe(200);
       expect(yield* subject.sentAfter(1)).toEqual([codeRefused]);
+    })
+  );
+
+  test.effect("schedules abandoned connection cleanup at the row's own deadline", () =>
+    Effect.gen(function* () {
+      const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+      const session = yield* signUpOnWeb(subject.runtime, "web-person");
+      const { expiresAt } = yield* subject.issue(session);
+      const store = yield* subject.ownerOf;
+
+      const [owner] = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String }))
+      )(yield* native(() => store.exec("SELECT id FROM users")));
+
+      if (owner === undefined) return yield* Effect.die("Missing web User");
+
+      const userStore = (yield* native(() =>
+        subject.runtime.getDurableObjectNamespace("USER_STORE", "core")
+      )).getByName(owner.id);
+
+      const Alarm = Schema.Struct({ alarm: Schema.NullOr(Schema.Int) });
+
+      const alarm = (): Promise<typeof Alarm.Type> =>
+        userStore
+          .fetch("https://fixture.invalid/alarm")
+          .then((response) => response.json())
+          .then(Schema.decodeUnknownSync(Alarm));
+
+      expect(yield* native(alarm)).toEqual({ alarm: expiresAt + 3_600_000 });
+
+      yield* native(() =>
+        userStore.fetch("https://fixture.invalid/clocked-alarm?now=" + (expiresAt + 3_600_001))
+      );
+      expect(
+        yield* native(() => store.exec("SELECT count(*) AS n FROM whatsapp_connections"))
+      ).toEqual([{ n: 0 }]);
+    })
+  );
+  test.effect("repairs a cancelled connection settlement before issuing a new code", () =>
+    Effect.gen(function* () {
+      const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+      const { session, store } = yield* offerConnection(subject);
+
+      yield* native(() =>
+        store.exec(
+          "CREATE TRIGGER fail_attach BEFORE UPDATE OF whatsapp_bsuid ON users WHEN NEW.whatsapp_bsuid IS NOT NULL BEGIN SELECT RAISE(ABORT,'attach'); END"
+        )
+      );
+      yield* native(() =>
+        subject.directory.exec(
+          "CREATE TRIGGER fail_settle BEFORE DELETE ON whatsapp_consent_exchanges BEGIN SELECT RAISE(ABORT,'settle'); END"
+        )
+      );
+
+      expect((yield* subject.decide(session, "confirm")).status).toBe(503);
+      expect(
+        yield* native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_connection_settlements) AS intents,(SELECT count(*) FROM whatsapp_connection_settlements WHERE protocol='cancelled') AS cancelled"
+          )
+        )
+      ).toEqual([{ intents: 1, cancelled: 1 }]);
+      expect(yield* routesOf(subject.directory)).toEqual([{ n: 1 }]);
+
+      yield* native(() => store.exec("DROP TRIGGER fail_attach"));
+      yield* native(() => subject.directory.exec("DROP TRIGGER fail_settle"));
+
+      const issued = yield* subject.call(session, whatsappConnectionPaths.issue, {});
+      expect(issued.status).toBe(200);
+      expect(yield* routesOf(subject.directory)).toEqual([{ n: 0 }]);
+      expect(
+        yield* native(() =>
+          subject.directory.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges"
+          )
+        )
+      ).toEqual([{ exchanges: 0 }]);
+      expect(
+        yield* native(() => store.exec("SELECT count(*) AS n FROM whatsapp_connection_settlements"))
+      ).toEqual([{ n: 0 }]);
+    })
+  );
+  test.effect("retries a committed connection settlement on the User alarm", () =>
+    Effect.gen(function* () {
+      const subject = yield* setupWith(nativeBrowserAlarmPlatform);
+      const { session, store } = yield* offerConnection(subject);
+
+      const [owner] = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String }))
+      )(yield* native(() => store.exec("SELECT id FROM users")));
+
+      if (owner === undefined) return yield* Effect.die("Missing web User");
+
+      const userStore = (yield* native(() =>
+        subject.runtime.getDurableObjectNamespace("USER_STORE", "core")
+      )).getByName(owner.id);
+
+      yield* native(() =>
+        subject.directory.exec(
+          "CREATE TRIGGER fail_establish BEFORE UPDATE OF established ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'establish'); END"
+        )
+      );
+
+      expect((yield* subject.decide(session, "confirm")).status).toBe(200);
+      expect(yield* establishedRoutes(subject.directory)).toEqual([{ n: 0 }]);
+      expect(
+        yield* native(() =>
+          store.exec(
+            "SELECT count(*) AS n FROM whatsapp_connection_settlements WHERE protocol='committed'"
+          )
+        )
+      ).toEqual([{ n: 1 }]);
+
+      yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
+      const now = yield* Clock.currentTimeMillis;
+      yield* native(() =>
+        userStore.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 1000))
+      );
+
+      expect(yield* establishedRoutes(subject.directory)).toEqual([{ n: 1 }]);
+      expect(
+        yield* native(() => store.exec("SELECT count(*) AS n FROM whatsapp_connection_settlements"))
+      ).toEqual([{ n: 0 }]);
     })
   );
 });

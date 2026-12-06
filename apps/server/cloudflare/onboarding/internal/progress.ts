@@ -64,12 +64,21 @@ export const amendOnboardingAnswer = Effect.fn(function* (
   if ((yield* getForwardingStanding(input.user)).registered) return input.answer;
   const sql = yield* SqliteClient;
 
-  const offered =
-    yield* sql`UPDATE onboarding_progress SET email_offer_turn=${input.turn} WHERE user_id=${input.user} AND email_offer_turn IS NULL RETURNING 1`;
+  const [pending] =
+    yield* sql`SELECT 1 FROM onboarding_progress WHERE user_id=${input.user} AND email_offer_turn IS NULL`;
 
-  if (offered.length !== 1) return input.answer;
+  if (pending === undefined) return input.answer;
 
   return input.answer.includes(emailCaptureOffer) ? input.answer : asked.value;
+});
+
+export const recordEmailOfferDelivered = Effect.fn(function* (
+  input: Readonly<{ user: UserId; turn: TranscriptTurnId }>
+) {
+  const sql = yield* SqliteClient;
+  const offer = emailCaptureOffer;
+
+  yield* sql`UPDATE onboarding_progress SET email_offer_turn=${input.turn} WHERE user_id=${input.user} AND email_offer_turn IS NULL AND EXISTS(SELECT 1 FROM hosted_turns WHERE id=${input.turn} AND user_id=${input.user} AND instr(answer,${offer})>0)`;
 });
 
 const NextOffer = Schema.Tuple([Schema.Struct({ due: Schema.OptionFromNullOr(Schema.Int) })]);

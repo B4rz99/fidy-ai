@@ -70,37 +70,21 @@ const hostedSender = Effect.fn(function* (env: ChannelEnvironment) {
   });
 });
 
-export const offerChannel = Effect.fn(function* (
+type OfferRow = typeof channel.Type;
+
+const sendOffer = Effect.fn(function* (
   env: ChannelEnvironment,
-  storage: DurableObjectStorage,
-  owns: (id: string) => boolean
+  {
+    row,
+    binding,
+    sender,
+  }: Readonly<{
+    row: OfferRow;
+    binding: OfferBinding;
+    sender: Effect.Success<ReturnType<typeof hostedSender>>;
+  }>
 ) {
-  const offered = yield* takeOffer(storage, owns).pipe(withStoreCapacity("required"));
-
-  if (Option.isNone(offered)) return { attempted: 0, failed: 0 };
-  const row = offered.value;
-
-  const binding = {
-    userId: row.user_id,
-    operationId: row.id,
-    family: "hosted" as const,
-    endpoint: row.endpoint,
-    correlation: row.correlation,
-  };
-
-  const claim = yield* claimRegisteredSend(env, {
-    ...binding,
-    bsuid: row.bsuid,
-    portfolio: row.portfolio,
-    sandboxPhone: row.sandbox_phone,
-    deadline: row.deadline_ms,
-    content: row.answer,
-  });
-
-  const sender = yield* hostedSender(env);
-
   const challenge = yield* visibleChallenge(row.id, yield* Clock.currentTimeMillis);
-  yield* claim.claim;
 
   const result = yield* Effect.exit(
     sender({
@@ -119,18 +103,66 @@ export const offerChannel = Effect.fn(function* (
       state: "accepted",
       message: result.value.messageEvidence.providerMessageId,
     });
-  } else {
-    const reason = Option.map(
-      Cause.findErrorOption(result.cause),
-      (error) => error.deliveryCertainty
-    );
 
-    yield* recordRegisteredSend(env, {
-      ...binding,
-      state: Option.getOrElse(reason, () => "ambiguous" as const),
-      message: null,
-    });
+    return {
+      attempted: 1,
+      failed: 0,
+      delivery: "accepted",
+      user: row.user_id,
+      turn: row.id,
+    } as const;
   }
 
-  return { attempted: 1, failed: 0 };
+  const delivery = Option.getOrElse(
+    Option.map(Cause.findErrorOption(result.cause), (error) => error.deliveryCertainty),
+    () => "ambiguous" as const
+  );
+
+  yield* recordRegisteredSend(env, { ...binding, state: delivery, message: null });
+
+  return { attempted: 1, failed: 0, delivery, user: row.user_id, turn: row.id } as const;
+});
+
+type OfferBinding = Readonly<{
+  userId: OfferRow["user_id"];
+  operationId: OfferRow["id"];
+  family: "hosted";
+  endpoint: OfferRow["endpoint"];
+  correlation: OfferRow["correlation"];
+}>;
+
+const bindingOf = (row: OfferRow): OfferBinding => ({
+  userId: row.user_id,
+  operationId: row.id,
+  family: "hosted" as const,
+  endpoint: row.endpoint,
+  correlation: row.correlation,
+});
+
+export const offerChannel = Effect.fn(function* (
+  env: ChannelEnvironment,
+  storage: DurableObjectStorage,
+  owns: (id: string) => boolean
+) {
+  const offered = yield* takeOffer(storage, owns).pipe(withStoreCapacity("required"));
+
+  if (Option.isNone(offered)) return { attempted: 0, failed: 0 } as const;
+  const row = offered.value;
+
+  const binding = bindingOf(row);
+
+  const claim = yield* claimRegisteredSend(env, {
+    ...binding,
+    bsuid: row.bsuid,
+    portfolio: row.portfolio,
+    sandboxPhone: row.sandbox_phone,
+    deadline: row.deadline_ms,
+    content: row.answer,
+  });
+
+  const sender = yield* hostedSender(env);
+
+  yield* claim.claim;
+
+  return yield* sendOffer(env, { row, binding, sender });
 }, Effect.scoped);

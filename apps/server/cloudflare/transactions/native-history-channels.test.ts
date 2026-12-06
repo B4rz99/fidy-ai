@@ -4,7 +4,7 @@ import { Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import {
   alice,
   bob,
@@ -25,7 +25,7 @@ const setup = Effect.fn(function* (corrupt: boolean = false) {
   const current = yield* Clock.currentTimeMillis;
 
   const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    currentDisclosureFor()
+    whatsappSignupDisclosure()
   );
 
   yield* native(() =>

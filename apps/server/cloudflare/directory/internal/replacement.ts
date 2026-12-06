@@ -62,7 +62,7 @@ const reserve = Effect.fn(function* (input: typeof ReplacementInput.Type) {
   const claimed =
     input.kind === "email"
       ? yield* sql`INSERT INTO verified_email_routes VALUES(${record.next_key},${record.user_id},${record.id},${record.revision + 1}) ON CONFLICT DO NOTHING RETURNING 1`
-      : yield* sql`INSERT INTO whatsapp_routes VALUES(${record.scope},${record.next_key},${record.user_id},${record.id},1,${record.revision + 1}) ON CONFLICT DO NOTHING RETURNING 1`;
+      : yield* sql`INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established,committed,confirmed,revision) VALUES(${record.scope},${record.next_key},${record.user_id},${record.id},1,1,1,${record.revision + 1}) ON CONFLICT DO NOTHING RETURNING 1`;
 
   if (claimed.length !== 1) return refusal();
   yield* sql`INSERT INTO identity_replacements(id,kind,scope,prior_key,next_key,occurred_at_ms,expires_at_ms,expected_user,user_id,revision,prior_reservation,state) VALUES(${record.id},${record.kind},${record.scope},${record.prior_key},${record.next_key},${record.occurred_at_ms},${record.expires_at_ms},${record.expected_user},${record.user_id},${record.revision},${record.prior_reservation},'reserved') RETURNING 1`.pipe(

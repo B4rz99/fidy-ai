@@ -204,11 +204,21 @@ it("explains resubmission when the original expires before the history item's de
   ));
 
 it.each([
-  ["media", "Vuelve a enviar la imagen", "https://wa.me/12056871742"],
-  ["email", "El reenvío de correos a Fidy no está disponible por ahora", null],
+  {
+    source: "media",
+    instruction: "Vuelve a enviar la imagen",
+    destination: "https://wa.me/12056871742",
+    revision: "inicias una nueva revisión",
+  },
+  {
+    source: "email",
+    instruction: "Reenvía otra vez el correo original de tu banco a tu dirección de reenvío",
+    destination: "https://wa.me/12056871742",
+    revision: "pasa a una nueva revisión",
+  },
 ] as const)(
-  "offers the supported resubmission route for expired %s material",
-  (source, instruction, destination) =>
+  "offers the supported resubmission route for expired $source material",
+  ({ source, instruction, destination, revision }) =>
     Effect.runPromise(
       Effect.gen(function* () {
         const page = expiredReview(source);
@@ -221,12 +231,7 @@ it.each([
               const link = page.container.querySelector('a[aria-label="Abrir WhatsApp"]');
               expect(link?.getAttribute("href") ?? null).toBe(destination);
               expect(page.container.textContent).toContain("Este elemento seguirá vencido");
-
-              const text = page.container.textContent;
-              expect(source !== "email" || text.includes("manualmente en Transacciones")).toBe(
-                true
-              );
-              expect(source !== "email" || !text.includes("inicias una nueva revisión")).toBe(true);
+              expect(page.container.textContent).toContain(revision);
             })
           );
         } finally {
@@ -235,6 +240,33 @@ it.each([
       })
     )
 );
+
+it("tells the User how to get the Forwarding address for expired email material", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const page = expiredReview("email");
+
+      try {
+        yield* Effect.tryPromise(page.render);
+        yield* Effect.tryPromise(() =>
+          vi.waitFor(() => {
+            expect(page.container.textContent).toContain(
+              "Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp."
+            );
+            expect(
+              page.container.querySelector('a[aria-label="Abrir WhatsApp"]')?.getAttribute("href")
+            ).toBe("https://wa.me/12056871742");
+            expect(
+              page.container.querySelector('a[href="https://docs.fidyapp.com/correo/gmail"]')
+                ?.textContent
+            ).toBe("Guía para configurar el reenvío automático en Gmail");
+          })
+        );
+      } finally {
+        yield* Effect.tryPromise(page.dispose);
+      }
+    })
+  ));
 
 it("keeps the created Transaction reachable after expiry without inviting a duplicate submission", () =>
   Effect.runPromise(

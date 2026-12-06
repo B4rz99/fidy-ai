@@ -24,6 +24,7 @@ import {
 } from "~/core/provider-evidence/contract";
 import { TranscriptText } from "~/core/agent/contract";
 import { ConsentRecordId, DisclosureSnapshot } from "~/core/consent/contract";
+import type { TemplateNoticeKind } from "~/core/notices/contract";
 import { Currency } from "~/core/_shared/money";
 import { type TelemetryHttpStatus } from "~/shell/observability/contract";
 
@@ -111,6 +112,40 @@ export type WeeklyQuestionSender = Readonly<{
       businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
       correlationToken: HostedDeliveryCorrelationToken;
       offer: typeof WeeklyQuestionOffer.Type;
+    }>
+  ) => Effect.Effect<WhatsAppSentMessage, InsightTemplateUnavailable | WhatsAppSendFailed>;
+}>;
+
+const approvedTemplate = {
+  name: InsightTemplateConfiguration.fields.name,
+  language: Schema.Literal("es"),
+  approval: Schema.Literal("approved"),
+};
+
+export const NoticeTemplateConfiguration = Schema.Struct({
+  ProviderLinkReminder: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."
+    ),
+  }),
+  GmailForwardingVerified: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail"
+    ),
+  }),
+});
+
+export type NoticeTemplateConfiguration = typeof NoticeTemplateConfiguration.Type;
+
+export type NoticeTemplateSender = Readonly<{
+  send: (
+    input: Readonly<{
+      template: TemplateNoticeKind;
+      recipient: WhatsAppBusinessScopedUserId;
+      businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+      correlationToken: HostedDeliveryCorrelationToken;
     }>
   ) => Effect.Effect<WhatsAppSentMessage, InsightTemplateUnavailable | WhatsAppSendFailed>;
 }>;
@@ -231,12 +266,24 @@ export const WhatsAppImage = Schema.TaggedStruct("Image", {
   caption: Schema.Option(TranscriptText),
 });
 
+export const consentAcceptanceButtonId = "fidy-consent-accept";
+
+export const WhatsAppConsentChoice = Schema.TaggedStruct("ConsentChoice", {
+  choice: Schema.Literal("accept"),
+});
+
+export const WhatsAppConsentAcceptance = Schema.TaggedStruct("ConsentAcceptance", {});
+
+export const WhatsAppOther = Schema.TaggedStruct("Other", {});
+
 export type WhatsAppInboundContent =
   | WhatsAppDocument
   | typeof WhatsAppText.Type
   | typeof WhatsAppVoiceTranscript.Type
   | typeof WhatsAppUnusableVoiceTranscript.Type
-  | typeof WhatsAppImage.Type;
+  | typeof WhatsAppImage.Type
+  | typeof WhatsAppConsentChoice.Type
+  | typeof WhatsAppOther.Type;
 
 export const HostedDeliveryCorrelationToken = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("HostedDeliveryCorrelationToken")
@@ -296,12 +343,30 @@ export type WhatsAppDestination = Readonly<{
   readonly sandboxPhone: Option.Option<E164PhoneNumber>;
 }>;
 
+export type WhatsAppDirectContact = Readonly<{
+  recipient: WhatsAppBusinessScopedUserId;
+  sandboxPhone: Option.Option<E164PhoneNumber>;
+  businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+}>;
+
+export type WhatsAppDirectMessage = Readonly<{
+  contact: WhatsAppDirectContact;
+  text: TranscriptText;
+  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
+}>;
+
+export type WhatsAppDirectSender = (
+  message: WhatsAppDirectMessage
+) => ReturnType<WhatsAppDelivery["sendText"]>;
+
 export type WhatsAppDelivery = {
   readonly sendText: (input: {
     readonly businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
     readonly destination: WhatsAppDestination;
     readonly text: TranscriptText;
-    readonly confirmation: Option.Option<typeof HostedTurnConfirmation.Type>;
+    readonly confirmation: Option.Option<
+      typeof HostedTurnConfirmation.Type | typeof WhatsAppConsentAcceptance.Type
+    >;
     readonly opaqueCallbackData: Option.Option<
       DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken
     >;

@@ -1,8 +1,18 @@
-import { EmailForwardingLocalPart } from "../../src/core/ingestion/contract";
+import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
+import {
+  BrowserLoginPairingId,
+  BrowserLoginPrivateVerifier,
+} from "../../src/core/browser-login/contract";
 import { Data, Schema } from "effect";
-import { UserId } from "../../src/core/identity/contract";
+import {
+  UserId,
+  WhatsAppBusinessPortfolioId,
+  WhatsAppBusinessScopedUserId,
+} from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
+import type { OwnedStatement } from "../../src/shell/owner-write/contract";
+import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
 
 export const directoryName = "directory-v1";
 
@@ -40,17 +50,6 @@ export const FrozenBrowserHandoff = Schema.Struct({
   creation_attempt: Schema.String,
   established: Schema.Int,
   disclosure: Schema.NullOr(Schema.String),
-  invitation: Schema.NullOr(Schema.String),
-  portfolio: Schema.NullOr(Schema.String),
-  bsuid: Schema.NullOr(Schema.String),
-  endpoint: Schema.NullOr(Schema.String),
-  review_code: Schema.NullOr(Schema.String),
-  review_attempt: Schema.NullOr(Schema.String),
-  review_text: Schema.NullOr(Schema.String),
-  decision: Schema.NullOr(Schema.String),
-  decision_message: Schema.NullOr(Schema.String),
-  confirmed_ms: Schema.NullOr(Schema.Int),
-  invitation_expiry: Schema.NullOr(Schema.Int),
   accepted_at_ms: Schema.NullOr(Schema.Int),
   intent: Schema.Literals(["signup", "login"]),
 });
@@ -67,26 +66,16 @@ export const releaseSessionUrl = "https://directory.invalid/bootstrap/session/re
 
 export const registerSessionUrl = "https://directory.invalid/bootstrap/session";
 
-export const whatsappBootstrapUrl = "https://directory.invalid/bootstrap/whatsapp";
-
-export const rejectInvitationSendUrl = "https://directory.invalid/bootstrap/whatsapp/rejected";
-
-export const WhatsAppBootstrapText = Schema.Struct({
-  portfolio: Schema.String,
-  bsuid: Schema.String,
-  endpoint: Schema.String,
-  message: Schema.String,
-  phone: Schema.NullOr(Schema.String),
-  text: Schema.String,
-  occurredAt: Schema.Int,
-  receivedAt: Schema.Int,
-});
-
 export const channelInspectUrl = "https://directory.invalid/bootstrap/channel";
 
 export const localChannelApprovalUrl = "https://user.invalid/browser/channel-approval";
 
 export const localCallerUrl = "https://user.invalid/browser/channel-caller";
+
+export const ChannelCallerCheck = Schema.Struct({
+  portfolio: WhatsAppBusinessPortfolioId,
+  bsuid: WhatsAppBusinessScopedUserId,
+});
 
 export const FrozenChannelApproval = Schema.Struct({
   id: Schema.String,
@@ -126,6 +115,32 @@ export const RecoveryRotation = Schema.Struct({
 export const RecoveryRouteDecision = Schema.Struct({
   ...RecoveryRotation.fields,
   decision: Schema.Literals(["reserve", "committed", "cancelled"]),
+});
+
+export const reserveProviderLinkUrl = "https://directory.invalid/provider-link/reserve";
+
+export const settleProviderLinkUrl = "https://directory.invalid/provider-link/settle";
+
+export const ProviderLinkReservation = Schema.Struct({
+  user: UserId,
+  provider: AuthenticationProvider,
+  pairingId: BrowserLoginPairingId,
+  privateVerifier: BrowserLoginPrivateVerifier,
+  digest: recoveryDigest,
+});
+
+export const ReservedProviderLink = Schema.Struct({
+  issuer: Schema.String,
+  subject: Schema.String,
+  contactEmail: Schema.NullOr(Schema.String),
+});
+
+export const ProviderLinkSettlement = Schema.Struct({
+  user: UserId,
+  issuer: Schema.String,
+  subject: Schema.String,
+  digest: recoveryDigest,
+  decision: Schema.Literals(["committed", "cancelled"]),
 });
 
 export const supportAdmissionUrl = "https://directory.invalid/recovery/operator";
@@ -209,7 +224,7 @@ const callbackIdentifier = Schema.NonEmptyString.check(
 
 const forwardingKey = Schema.Struct({
   kind: Schema.Literal("forwarding"),
-  endpoint: Schema.Literal("fidyapp.com"),
+  endpoint: Schema.Literal(forwardingDomain),
   lookup: EmailForwardingLocalPart,
 });
 
@@ -229,13 +244,22 @@ export const ExternalEventKey = Schema.Union([forwardingKey, wompiKey, whatsappK
 
 const destination = { userId: UserId, operationId: callbackIdentifier };
 
+export const DeliveryFamily = Schema.Literals([
+  "hosted",
+  "proactivity",
+  "insight",
+  "weekly-question",
+  "disclosure",
+  "notice",
+]);
+
 export const ExternalEventRoute = Schema.Union([
   Schema.Struct({ ...forwardingKey.fields, ...destination, family: Schema.Literal("forwarding") }),
   Schema.Struct({ ...wompiKey.fields, ...destination, family: Schema.Literal("billing") }),
   Schema.Struct({
     ...whatsappKey.fields,
     ...destination,
-    family: Schema.Literals(["hosted", "proactivity", "insight", "weekly-question", "disclosure"]),
+    family: DeliveryFamily,
   }),
 ]);
 
@@ -259,8 +283,6 @@ export const StatusLookupCoordinates = Schema.Struct({
   messageId: callbackIdentifier,
   status: Schema.Literals(["sent", "delivered", "failed"]),
 });
-
-export const whatsappOwnerUrl = "https://directory.invalid/whatsapp/owner";
 
 export const emailCapacityUrl = "https://directory.invalid/forwarded-email/capacity";
 
@@ -313,3 +335,23 @@ export const currentRouteReservation = ({
     now - issued < routeReservationTransportMs
   );
 };
+
+export const reservedAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column} AND w.established=0)`,
+  params: [],
+});
+
+export const routedAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column})`,
+  params: [],
+});
+
+export const committedPendingAttempt = (column: string): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${column} AND w.committed=1 AND w.established=0)`,
+  params: [],
+});
+
+export const callersRoutedTo = (user: string): OwnedStatement => ({
+  sql: "SELECT portfolio,bsuid FROM whatsapp_routes WHERE user_id=?",
+  params: [user],
+});

@@ -25,7 +25,7 @@ export const userPATSchema = (): ReadonlyArray<string> =>
   grant_record_id TEXT,session_id TEXT,occurred_at_ms INTEGER NOT NULL,withdrawal_id TEXT,
   disclosure_json TEXT,disclosure_message_id TEXT,decision_message_id TEXT,decision_received_at_ms INTEGER,
   request_id TEXT,pairing_id TEXT,grant_consent_id TEXT,pat_id TEXT,reason TEXT,connection_id TEXT,
-  CHECK(record_type IN ('processing_grant','processing_withdrawal','processing_renewal','pat_grant','pat_revocation','oauth_grant','oauth_replay_revocation','oauth_user_revocation'))
+  CHECK(record_type IN ('processing_grant','processing_withdrawal','processing_renewal','whatsapp_grant','pat_grant','pat_revocation','oauth_grant','oauth_replay_revocation','oauth_user_revocation'))
   ) STRICT`,
     `INSERT INTO consent_history(id,user_id,record_type,grant_record_id,session_id,occurred_at_ms,withdrawal_id,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms)
   SELECT id,user_id,record_type,grant_record_id,session_id,occurred_at_ms,withdrawal_id,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms FROM previous_credential_consent`,

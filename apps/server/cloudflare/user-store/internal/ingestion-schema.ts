@@ -136,3 +136,37 @@ const history = [
 ] as const;
 
 export const ingestionSchema = (): ReadonlyArray<string> => history;
+
+const reviewColumns =
+  "rowid,id,user_id,source_kind,email_receipt_id,media_submission_id,statement_submission_id,record_number,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,source_format,parser_revision,extractor_revision,original_evidence,known_money_json,issues_json,evidence_state,suggestions_json,workspace_state,workspace_revision,draft_json,transaction_id,workspace_updated_at_ms,workspace_archive_row_ref";
+
+const priorEmailReasons = "(source_kind='email' AND reason IN ('canonical-validation-failed',";
+
+const dependsOnReviewItems = (statement: string): boolean =>
+  /^CREATE (VIEW|INDEX) /u.test(statement) && /(FROM|ON) ingestion_review_items\b/u.test(statement);
+
+const widenedEmailReasons = (tables: ReadonlyArray<string>): string => {
+  const [table] = tables;
+
+  if (tables.length !== 1 || table === undefined || !table.includes(priorEmailReasons)) {
+    throw new Error("ingestion_review_items no longer declares the prior email review reasons");
+  }
+
+  return table.replace(
+    priorEmailReasons,
+    "(source_kind='email' AND reason IN ('model-uncertain','category-uncertain','canonical-validation-failed',"
+  );
+};
+
+export const emailModelReviewReasonSchema = (): ReadonlyArray<string> => [
+  "DROP VIEW ingestion_review_sources",
+  "DROP VIEW statement_review_context",
+  "DROP VIEW ingestion_statement_review_decisions",
+  "ALTER TABLE ingestion_review_items RENAME TO previous_review_items",
+  widenedEmailReasons(
+    history.filter((statement) => statement.startsWith("CREATE TABLE ingestion_review_items ("))
+  ),
+  `INSERT INTO ingestion_review_items(${reviewColumns}) SELECT ${reviewColumns} FROM previous_review_items`,
+  "DROP TABLE previous_review_items",
+  ...history.filter(dependsOnReviewItems),
+];

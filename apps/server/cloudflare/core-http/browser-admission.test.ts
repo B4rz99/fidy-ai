@@ -7,7 +7,7 @@ import { oauthPaths } from "../../src/shell/oauth-agents/contract";
 import { operationCatalog } from "../../src/shell/api";
 import { canonicalAllowanceHeaders } from "../../src/shell/quotas/contract";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { native, nativeLostReadPlatform } from "../user-store.test-fixture";
 import { alice, bob, makeNativeTransactionJourney } from "../financial-user-store.test-fixture";
 
@@ -194,7 +194,7 @@ const refusedStanding = Effect.fnUntraced(function* (mode: "revoked" | "expired"
 
   if (mode === "withdrawn") {
     const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-      currentDisclosureFor()
+      whatsappSignupDisclosure()
     );
 
     yield* subject.sql(

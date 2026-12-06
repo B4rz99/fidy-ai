@@ -41,6 +41,14 @@ export const WhatsAppBusinessPhoneNumberId = Schema.String.check(
 
 export type WhatsAppBusinessPhoneNumberId = typeof WhatsAppBusinessPhoneNumberId.Type;
 
+export const WhatsAppAddress = Schema.Struct({
+  portfolio: WhatsAppBusinessPortfolioId,
+  bsuid: WhatsAppBusinessScopedUserId,
+  endpoint: WhatsAppBusinessPhoneNumberId,
+});
+
+export type WhatsAppAddress = typeof WhatsAppAddress.Type;
+
 export const WhatsAppParentBusinessScopedUserId = Schema.String.check(
   Schema.isPattern(/^[A-Z]{2}\.ENT\.[A-Za-z0-9]{1,128}$/iu)
 )

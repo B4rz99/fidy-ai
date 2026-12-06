@@ -1,6 +1,7 @@
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { protectConsentAuthority } from "../../../src/shell/consent/operations";
-import { Option, Schema } from "effect";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import { Clock, Effect, Option, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
 import { WebSessionId } from "../../../src/core/web-session/contract";
 import type { AuthenticatedWebSession, BoundWebSessionLookup } from "../contract";
@@ -19,6 +20,9 @@ export const decodeSessionLookup = ({
     digest: lookup.digest,
   }));
 
+const liveSessionPredicate = (fresh: boolean): string =>
+  `token_digest = ? AND revoked_at_ms IS NULL ${fresh ? "AND fresh_until_ms > ?" : ""} AND idle_expires_at_ms > ? AND hard_expires_at_ms > ?`;
+
 export const sessionDigestLookup = ({
   digest,
   current,
@@ -34,9 +38,7 @@ export const sessionDigestLookup = ({
 }>): BoundWebSessionLookup => {
   const requested = {
     table: "web_sessions" as const,
-    predicate: `token_digest = ? AND revoked_at_ms IS NULL ${freshness === "fresh" ? "AND fresh_until_ms > ?" : ""}
-          AND idle_expires_at_ms > ? AND hard_expires_at_ms > ?
-          ${Option.isSome(binding) ? "AND id = ?" : ""}`,
+    predicate: `${liveSessionPredicate(freshness === "fresh")} ${Option.isSome(binding) ? "AND id = ?" : ""}`,
     bindings: [
       [digest],
       freshness === "fresh" ? [current] : [],
@@ -62,3 +64,34 @@ export const sessionDigestLookup = ({
     },
   };
 };
+
+const BoundSession = Schema.Struct({
+  id: WebSessionId,
+  user_id: UserId,
+  fresh: Schema.Literals([0, 1]),
+});
+
+export const findBoundSession = Effect.fn(function* (
+  proof: Readonly<{ binding: WebSessionId; digest: Uint8Array }>
+) {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const lookup = sessionDigestLookup({
+    digest: proof.digest,
+    current: now,
+    freshness: "live",
+    requireConsent: false,
+    binding: Option.some(proof.binding),
+  });
+
+  const [raw] = yield* sql.unsafe(
+    `SELECT id,user_id,fresh_until_ms>? AS fresh FROM web_sessions WHERE ${lookup.authority.predicate} AND NOT EXISTS(SELECT 1 FROM erasure_requests)`,
+    [now, ...lookup.authority.bindings]
+  );
+
+  if (raw === undefined) return Option.none();
+  const session = yield* Schema.decodeUnknownEffect(BoundSession)(raw);
+
+  return Option.some({ id: session.id, user: session.user_id, fresh: session.fresh === 1 });
+});

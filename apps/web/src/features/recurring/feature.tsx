@@ -76,7 +76,7 @@ const Resources = (props: Props): JSX.Element => {
   });
 
   return (
-    <div ref={mounted}>
+    <div data-recurring-route="" ref={mounted}>
       <div
         ref={(node) => {
           admit(node);

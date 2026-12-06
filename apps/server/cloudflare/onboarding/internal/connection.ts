@@ -302,6 +302,24 @@ const clearSettlement = Effect.fn(function* (user: UserId) {
   yield* sql`DELETE FROM whatsapp_connection_settlements WHERE user_id=${user}`;
 });
 
+const deferCancelledSettlement = Effect.fn(function* (input: {
+  user: UserId;
+  exchange: PendingConsentExchangeId;
+  expiresAt: number;
+}) {
+  yield* saveSettlement({
+    user_id: input.user,
+    protocol: "cancelled",
+    exchange_id: input.exchange,
+    expires_at_ms: input.expiresAt,
+  }).pipe(withStoreCapacity("required"));
+  yield* Effect.logWarning({
+    component: "onboarding",
+    operation: "settleConnection",
+    outcome: "deferred",
+  });
+});
+
 const cancelSettlement = Effect.fn(function* (input: {
   directory: Directory;
   user: UserId;
@@ -317,16 +335,10 @@ const cancelSettlement = Effect.fn(function* (input: {
   ).pipe(Effect.result);
 
   if (Result.isFailure(cancelled)) {
-    yield* saveSettlement({
-      user_id: input.user,
-      protocol: "cancelled",
-      exchange_id: input.exchange,
-      expires_at_ms: input.expiresAt,
-    }).pipe(withStoreCapacity("required"));
-    yield* Effect.logWarning({
-      component: "onboarding",
-      operation: "settleConnection",
-      outcome: "deferred",
+    yield* deferCancelledSettlement({
+      user: input.user,
+      exchange: input.exchange,
+      expiresAt: input.expiresAt,
     });
   }
 });
@@ -424,16 +436,10 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
   ).pipe(Effect.result);
 
   if (Result.isFailure(cancelled) || Result.isFailure(cleared)) {
-    yield* saveSettlement({
-      user_id: input.user,
-      protocol: "cancelled",
-      exchange_id: input.exchange,
-      expires_at_ms: input.expiresAt,
-    }).pipe(withStoreCapacity("required"));
-    yield* Effect.logWarning({
-      component: "onboarding",
-      operation: "settleConnection",
-      outcome: "deferred",
+    yield* deferCancelledSettlement({
+      user: input.user,
+      exchange: input.exchange,
+      expiresAt: input.expiresAt,
     });
   }
 
@@ -634,16 +640,10 @@ const release = Effect.fn(function* (
   ).pipe(Effect.result);
 
   if (Result.isFailure(cancelled) && Option.isSome(released.exchange_id)) {
-    yield* saveSettlement({
-      user_id: session.user,
-      protocol: "cancelled",
-      exchange_id: released.exchange_id.value,
-      expires_at_ms: now + connectionRetentionGraceMs,
-    }).pipe(withStoreCapacity("required"));
-    yield* Effect.logWarning({
-      component: "onboarding",
-      operation: "settleConnection",
-      outcome: "deferred",
+    yield* deferCancelledSettlement({
+      user: session.user,
+      exchange: released.exchange_id.value,
+      expiresAt: now + connectionRetentionGraceMs,
     });
   }
 });

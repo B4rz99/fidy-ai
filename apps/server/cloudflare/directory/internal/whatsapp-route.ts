@@ -6,13 +6,14 @@ import {
   type WhatsAppBusinessPortfolioId,
   type WhatsAppBusinessScopedUserId,
 } from "../../../src/core/identity/contract";
+import type { DuePinnedSignup } from "../contract";
 
 type Caller = Readonly<{
   portfolio: WhatsAppBusinessPortfolioId;
   bsuid: WhatsAppBusinessScopedUserId;
 }>;
 
-type Attempt = Readonly<{ user: UserId; attempt: string }>;
+type Attempt = Readonly<{ user: UserId; attempt: PendingConsentExchangeId }>;
 
 const RouteRow = Schema.Struct({
   user_id: UserId,
@@ -130,20 +131,24 @@ export const establishCommittedWhatsAppRoutes = Effect.fn(function* () {
   return established.length;
 });
 
-const PinnedSignup = Schema.Struct({
+const PinnedSignupRow = Schema.Struct({
   user_id: UserId,
   attempt_id: PendingConsentExchangeId,
   retry_attempts: Schema.Int,
 });
 
-export type PinnedSignup = typeof PinnedSignup.Type;
-
 export const duePinnedSignups = Effect.fn(function* (now: number, limit: number) {
   const sql = yield* SqliteClient;
 
-  return yield* Schema.decodeUnknownEffect(Schema.Array(PinnedSignup))(
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(PinnedSignupRow))(
     yield* sql`SELECT r.user_id,r.attempt_id,r.retry_attempts FROM whatsapp_routes r WHERE r.committed=1 AND r.confirmed=0 AND r.established=0 AND (r.retry_at_ms IS NULL OR r.retry_at_ms<=${now}) AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id) ORDER BY r.retry_at_ms,r.rowid LIMIT ${limit}`
   );
+
+  return rows.map((row): DuePinnedSignup => ({
+    user: row.user_id,
+    attempt: row.attempt_id,
+    attempts: row.retry_attempts,
+  }));
 });
 
 export const deferPinnedSignup = Effect.fn(function* ({

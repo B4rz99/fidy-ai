@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, DateTime, Effect, Option, Schema } from "effect";
+import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { type DeliveryWindow, dayMs } from "../../../src/core/_shared/time";
 import { UserId } from "../../../src/core/identity/contract";
@@ -36,6 +36,11 @@ const scheduleRetry = ({
 };
 
 type Due = typeof Due.Type;
+
+class NextDayOfferUnavailable extends Data.TaggedError("NextDayOfferUnavailable")<{
+  readonly retryAt: number;
+  readonly cause: unknown;
+}> {}
 
 const findDueOffer = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
@@ -121,7 +126,16 @@ export const advanceNextDayOffer = Effect.fn(function* <E, R>(
   storage: DurableObjectStorage
 ) {
   const now = yield* Clock.currentTimeMillis;
-  const due = yield* findDueOffer(now);
 
-  if (Option.isSome(due)) yield* offerDue(due.value, { offer, storage, now });
+  const due = yield* findDueOffer(now).pipe(
+    Effect.mapError((cause) => new NextDayOfferUnavailable({ retryAt: now + dayMs, cause }))
+  );
+
+  if (Option.isNone(due)) return;
+
+  const retryAt = scheduleRetry({ now, timeZone: due.value.time_zone });
+
+  yield* offerDue(due.value, { offer, storage, now }).pipe(
+    Effect.mapError((cause) => new NextDayOfferUnavailable({ retryAt, cause }))
+  );
 });

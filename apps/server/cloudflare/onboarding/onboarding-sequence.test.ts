@@ -33,6 +33,8 @@ const Routes = Schema.Array(Schema.Struct({ user_id: Schema.String }));
 
 const Correlations = Schema.Array(Schema.Struct({ correlation: Schema.String }));
 
+const Alarm = Schema.Struct({ alarm: Schema.NullOr(Schema.Int) });
+
 const DirectSend = Schema.Struct({
   body: Schema.Struct({
     recipient: Schema.String,
@@ -236,6 +238,13 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     expect(response.status).toBe(204);
   });
 
+  const scheduledAlarm = Effect.fn(function* () {
+    const reply = yield* native(() => user.fetch("https://fixture.invalid/alarm"));
+    const { alarm } = yield* Schema.decodeUnknownEffect(Alarm)(yield* native(() => reply.json()));
+
+    return alarm;
+  });
+
   const templates = Effect.fn(function* () {
     return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
       yield* native(() =>
@@ -248,12 +257,14 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     runtime,
     provider,
     store,
+    user,
     start,
     turn,
     send,
     systemPrompt,
     texts,
     alarmAt,
+    scheduledAlarm,
     templates,
   };
 });
@@ -573,6 +584,47 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* alarmAt(nextDaytime(start) + dayMs + 1000);
         expect(yield* templates()).toEqual(["fidy_reminder"]);
       })
+  );
+  test.effect("reschedules an unexpected next-day offer failure instead of settling it", () =>
+    Effect.gen(function* () {
+      const { turn, start, alarmAt, scheduledAlarm, templates, store, user } =
+        yield* activatedUser();
+
+      yield* activateOutsideWhatsApp(store, start);
+      yield* turn("hola", []);
+
+      const [inbound] = yield* native(() =>
+        store.exec("SELECT endpoint FROM hosted_whatsapp_inbound ORDER BY occurred_ms DESC LIMIT 1")
+      );
+
+      if (inbound === undefined) return yield* Effect.die("Missing inbound message");
+      const endpoint = yield* Schema.decodeUnknownEffect(Schema.String)(inbound.endpoint);
+
+      yield* native(() =>
+        store.exec(
+          "UPDATE hosted_whatsapp_inbound SET endpoint='invalid-endpoint' WHERE endpoint=?",
+          endpoint
+        )
+      );
+      yield* native(() => store.exec("DELETE FROM whatsapp_notices"));
+      yield* native(() => user.fetch("https://fixture.invalid/clear-alarm"));
+
+      const due = nextDaytime(start);
+      yield* alarmAt(due);
+
+      expect(yield* scheduledAlarm()).toBe(due + dayMs);
+
+      yield* native(() =>
+        store.exec(
+          "UPDATE hosted_whatsapp_inbound SET endpoint=? WHERE endpoint='invalid-endpoint'",
+          endpoint
+        )
+      );
+      yield* alarmAt(due + dayMs);
+      yield* alarmAt(due + dayMs + 1000);
+
+      expect(yield* templates()).toEqual(["fidy_reminder"]);
+    })
   );
   test.effect(
     "postpones the answer that announces the Forwarding address while its Notice is unsettled",

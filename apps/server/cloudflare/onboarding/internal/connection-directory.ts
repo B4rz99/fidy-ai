@@ -7,7 +7,12 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "../../../src/core/identity/contract";
 import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
-import { callersRoutedTo, committedPendingAttempt, routedAttempt } from "../../directory/contract";
+import {
+  type DuePinnedSignup,
+  callersRoutedTo,
+  committedPendingAttempt,
+  routedAttempt,
+} from "../../directory/contract";
 import {
   confirmWhatsAppRoute,
   deferPinnedSignup,
@@ -217,27 +222,25 @@ const PinnedExchange = Schema.Struct({
   decision_received_at_ms: Schema.Int,
 });
 
-type PinnedSignup = Effect.Success<ReturnType<typeof duePinnedSignups>>[number];
-
 const retryDelay = (attempts: number): number =>
   Math.min(retryMaxMs, retryBaseMs * 2 ** Math.min(attempts, retryAttemptCap));
 
-const deferPinned = (route: PinnedSignup, now: number): ReturnType<typeof deferPinnedSignup> =>
+const deferPinned = (route: DuePinnedSignup, now: number): ReturnType<typeof deferPinnedSignup> =>
   deferPinnedSignup({
-    user: route.user_id,
-    attempt: route.attempt_id,
-    retryAt: now + retryDelay(route.retry_attempts),
+    user: route.user,
+    attempt: route.attempt,
+    retryAt: now + retryDelay(route.attempts),
   });
 
 const retryPinnedSignup = Effect.fn(function* (
   users: Pick<DurableObjectNamespace, "getByName">,
-  route: PinnedSignup,
+  route: DuePinnedSignup,
   now: number
 ) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id} AND user_id=${route.user_id} AND decision='accepted'`;
+    yield* sql`SELECT portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${route.attempt} AND user_id=${route.user} AND decision='accepted'`;
 
   if (raw === undefined) {
     yield* Effect.logWarning({
@@ -246,16 +249,18 @@ const retryPinnedSignup = Effect.fn(function* (
       outcome: "exchange_missing",
     });
 
+    yield* deferPinned(route, now);
+
     return;
   }
 
   const exchange = yield* Schema.decodeUnknownEffect(PinnedExchange)(raw);
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))({
-    user: route.user_id,
+    user: route.user,
     caller: { portfolio: exchange.portfolio, bsuid: exchange.bsuid, endpoint: exchange.endpoint },
     consent: {
-      exchange: route.attempt_id,
+      exchange: route.attempt,
       disclosure: exchange.disclosure_json,
       disclosureMessage: exchange.disclosure_message,
       decisionMessage: exchange.decision_message,
@@ -266,13 +271,13 @@ const retryPinnedSignup = Effect.fn(function* (
 
   const created = yield* Effect.tryPromise({
     try: (signal) =>
-      users.getByName(route.user_id).fetch(localSignupUrl, { method: "POST", body, signal }),
+      users.getByName(route.user).fetch(localSignupUrl, { method: "POST", body, signal }),
     catch: (cause) => new CallerUnavailable({ cause }),
   }).pipe(Effect.result);
 
   if (Result.isSuccess(created) && created.success.ok) {
-    yield* confirmWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
-    yield* establishWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+    yield* confirmWhatsAppRoute({ user: route.user, attempt: route.attempt });
+    yield* establishWhatsAppRoute({ user: route.user, attempt: route.attempt });
 
     return;
   }
@@ -280,8 +285,8 @@ const retryPinnedSignup = Effect.fn(function* (
   if (Result.isSuccess(created) && created.success.status === refusedStatus) {
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
-        yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id}`;
+        yield* releaseCommittedWhatsAppRoute({ user: route.user, attempt: route.attempt });
+        yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${route.attempt}`;
       })
     );
 
@@ -292,7 +297,7 @@ const retryPinnedSignup = Effect.fn(function* (
 });
 
 const deferAfterFailure = Effect.fn(function* (
-  route: PinnedSignup,
+  route: DuePinnedSignup,
   now: number,
   cause: Cause.Cause<unknown>
 ) {

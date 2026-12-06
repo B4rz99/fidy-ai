@@ -792,10 +792,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           yield* native(() =>
             directory.exec(
-              "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established,(SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges FROM whatsapp_routes"
+              "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established,(SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges,(SELECT retry_attempts FROM whatsapp_routes) AS retry_attempts,(SELECT retry_at_ms>? FROM whatsapp_routes) AS later FROM whatsapp_routes",
+              now
             )
           )
-        ).toEqual([{ routes: 1, established: 0, exchanges: 0 }]);
+        ).toEqual([{ routes: 1, established: 0, exchanges: 0, retry_attempts: 1, later: 1 }]);
       })
   );
   test.effect("defers a failed pinned signup create with backoff", () =>

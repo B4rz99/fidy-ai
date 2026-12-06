@@ -7,6 +7,7 @@ import type {
 } from "../whatsapp/contract";
 import type { NativeReminderEnvironment } from "../insights/contract";
 import { offerLocalProactivity } from "../insights/runtime";
+import { preserveStoreAlarm } from "../runtime/sqlite/operations";
 import { admitWhatsAppCaller as admitCaller } from "./internal/caller-ingress";
 import {
   expireWhatsAppConnections,
@@ -40,11 +41,19 @@ export const advanceOnboarding = Effect.fn(function* (
     (offer) => offerLocalProactivity(environment, offer),
     storage
   ).pipe(
-    Effect.tapError((cause) =>
-      Effect.logWarning({ component: "onboarding", operation: "nextDayOffer", cause })
+    Effect.tapError((error) =>
+      Effect.logWarning({
+        component: "onboarding",
+        operation: "nextDayOffer",
+        cause: error.cause,
+      })
     ),
     Effect.result
   );
+
+  if (Result.isFailure(advanced)) {
+    yield* preserveStoreAlarm(storage, advanced.failure.retryAt);
+  }
 
   return { attempted: 1, failed: Number(Result.isFailure(advanced)) };
 });

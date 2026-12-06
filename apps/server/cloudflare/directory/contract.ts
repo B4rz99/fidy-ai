@@ -1,3 +1,4 @@
+import type { PendingConsentExchangeId } from "../../src/core/consent/contract";
 import { EmailForwardingLocalPart, forwardingDomain } from "../../src/core/ingestion/contract";
 import { PATId } from "../../src/core/tokens/contract";
 import {
@@ -19,6 +20,12 @@ export const directoryName = "directory-v1";
 export const sessionRouteUrl = "https://directory.invalid/session-route";
 
 export const SessionRoute = Schema.Struct({ userId: UserId, sessionId: WebSessionId });
+
+export type DuePinnedSignup = Readonly<{
+  user: UserId;
+  attempt: PendingConsentExchangeId;
+  attempts: number;
+}>;
 
 export type UserStoreBindings = Readonly<{
   DIRECTORY: Readonly<{ getByName: (name: string) => Pick<Fetcher, "fetch"> }>;

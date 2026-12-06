@@ -54,7 +54,7 @@ export const activateWhatsAppIdentity = Effect.fn(function* (change: typeof Rese
   return rows.length === 1;
 });
 
-export type WhatsAppIdentity = Readonly<{
+type WhatsAppRegistration = Readonly<{
   portfolio: WhatsAppBusinessPortfolioId;
   bsuid: WhatsAppBusinessScopedUserId;
   endpoint: WhatsAppBusinessPhoneNumberId;
@@ -65,7 +65,7 @@ export const registerUser = Effect.fn(function* (
   registration: Readonly<{
     user: UserId;
     now: number;
-    whatsapp: Option.Option<WhatsAppIdentity>;
+    whatsapp: Option.Option<WhatsAppRegistration>;
   }>
 ) {
   const sql = yield* SqliteClient;
@@ -85,7 +85,7 @@ export const registerUser = Effect.fn(function* (
 
 export const attachWhatsAppIdentity = Effect.fn(function* (
   user: UserId,
-  identity: WhatsAppIdentity
+  identity: WhatsAppRegistration
 ) {
   const sql = yield* SqliteClient;
 

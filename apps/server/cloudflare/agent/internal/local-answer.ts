@@ -9,8 +9,27 @@ const ProposedAnswer = Schema.Struct({
   answer: TranscriptText,
 });
 
+type ProposedAnswer = typeof ProposedAnswer.Type;
+
 const receiptHash = Effect.fnUntraced(function* (value: string) {
   return Hex.encode(yield* digestBytes(new TextEncoder().encode(value)));
+});
+
+const replaceAnswer = Effect.fn(function* (
+  row: ProposedAnswer,
+  input: Readonly<{ promise: TranscriptText; replacement: TranscriptText }>
+) {
+  const sql = yield* SqliteClient;
+  const answer = TranscriptText.make(row.answer.replace(input.promise, input.replacement));
+  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(answer);
+  const digest = yield* receiptHash(encoded);
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`UPDATE hosted_turns SET answer=${answer} WHERE id=${row.id} AND state='proposed'`;
+      yield* sql`UPDATE hosted_whatsapp_inbound SET answer_digest=${digest} WHERE turn_id=${row.id}`;
+    })
+  );
 });
 
 export const replaceProposedAnswer = Effect.fn(function* (
@@ -22,16 +41,7 @@ export const replaceProposedAnswer = Effect.fn(function* (
     yield* sql`SELECT id,answer FROM hosted_turns WHERE state='proposed' AND instr(answer,${input.promise})>0`
   );
 
-  yield* Effect.forEach(rows, (row) =>
-    Effect.gen(function* () {
-      const answer = TranscriptText.make(row.answer.replace(input.promise, input.replacement));
-      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(answer);
-      const digest = yield* receiptHash(encoded);
-
-      yield* sql`UPDATE hosted_turns SET answer=${answer} WHERE id=${row.id} AND state='proposed'`;
-      yield* sql`UPDATE hosted_whatsapp_inbound SET answer_digest=${digest} WHERE turn_id=${row.id}`;
-    })
-  );
+  yield* Effect.forEach(rows, (row) => replaceAnswer(row, input));
 
   return rows.length;
 });

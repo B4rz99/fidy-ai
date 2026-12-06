@@ -27,6 +27,12 @@ export class UserStore extends NativeUserStore {
       return Option.some(this.ctx.storage.getAlarm().then((alarm) => Response.json({ alarm })));
     }
 
+    if (request.url === "https://fixture.invalid/clear-alarm") {
+      return Option.some(
+        this.ctx.storage.deleteAlarm().then(() => new Response(null, { status: statusNoContent }))
+      );
+    }
+
     if (!this.holdChecks || request.url !== "https://owner.internal/work/check") {
       return Option.none();
     }

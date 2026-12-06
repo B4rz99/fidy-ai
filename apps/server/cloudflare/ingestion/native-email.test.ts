@@ -921,9 +921,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       { outcome: "needs-review", sampled: 1, retained: 1 },
     ]);
     const reviews = yield* owner.exec("SELECT reason,suggestions_json FROM ingestion_review_items");
-    expect(reviews).toEqual([
-      { reason: "category-uncertain", suggestions_json: expect.any(String) },
-    ]);
+    expect(reviews.map(({ reason }) => reason)).toEqual(["category-uncertain"]);
     expect(
       yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
         reviews[0]?.suggestions_json

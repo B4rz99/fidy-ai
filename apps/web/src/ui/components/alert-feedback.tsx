@@ -2,10 +2,10 @@ import { Alert02Icon, AlertCircleIcon, InformationCircleIcon } from "@hugeicons/
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
-import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
-import { Button } from "@/ui/components/button";
-import { focusAlert } from "@/ui/components/focus-alert";
-import { Spinner } from "@/ui/components/spinner";
+import { Alert, AlertActions, AlertDescription, AlertTitle } from "./alert";
+import { Button } from "./button";
+import { focusAlert } from "./focus-alert";
+import { Spinner } from "./spinner";
 
 export type Feedback = Readonly<{
   variant: "warning" | "destructive" | "information";

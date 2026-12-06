@@ -19,7 +19,8 @@ import { proofPolicy } from "../../browser-login/contract";
 import { invalidProvider, unavailable } from "../../browser-login/operations";
 import { noAuthority } from "../../canonical-admission/operations";
 import {
-  type ProviderLinkSettlement,
+  ProviderLinkReservation,
+  ProviderLinkSettlement,
   ReservedProviderLink,
   directoryName,
   reserveProviderLinkUrl,
@@ -127,11 +128,14 @@ const establishedLink = Effect.fn(function* (user: UserId) {
   });
 });
 
-const directoryCall = Effect.fn(function* (directory: Directory, url: string, body: unknown) {
-  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(body);
+const directoryCall = Effect.fn(function* <Body extends Schema.Top>(
+  directory: Directory,
+  call: Readonly<{ url: string; schema: Body; body: Body["Type"] }>
+) {
+  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(call.schema))(call.body);
 
   return yield* Effect.tryPromise((signal) =>
-    directory.getByName(directoryName).fetch(url, {
+    directory.getByName(directoryName).fetch(call.url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: encoded,
@@ -141,7 +145,11 @@ const directoryCall = Effect.fn(function* (directory: Directory, url: string, bo
 });
 
 const settle = (directory: Directory, settlement: Settlement): Effect.Effect<void> =>
-  directoryCall(directory, settleProviderLinkUrl, settlement).pipe(
+  directoryCall(directory, {
+    url: settleProviderLinkUrl,
+    schema: ProviderLinkSettlement,
+    body: settlement,
+  }).pipe(
     Effect.flatMap((response) =>
       response.ok ? Effect.void : Effect.fail(new ProviderLinkWriteUnavailable())
     ),
@@ -163,9 +171,12 @@ const LinkGuards = Schema.Struct({
 
 const refusedCommit = Effect.fn(function* (proof: SessionProof, user: UserId) {
   const sql = yield* SqliteClient;
+  const recovery = backupRecoveryCodeQuery(user);
 
-  const [raw] =
-    yield* sql`SELECT EXISTS(SELECT 1 FROM users WHERE id=${user} AND lifetime_registered=1) AS registered,(EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=${user}) OR EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=${user})) AS linked`;
+  const [raw] = yield* sql.unsafe(
+    `SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AS registered,(EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) OR EXISTS(${recovery.sql})) AS linked`,
+    [user, user, ...recovery.params]
+  );
 
   const guards = yield* Schema.decodeUnknownEffect(LinkGuards)(raw);
   const session = yield* findBoundWebSession(proof);
@@ -193,8 +204,21 @@ const commitLink = Effect.fn(function* (
 
   yield* sql.withTransaction(
     Effect.gen(function* () {
+      const recovery = backupRecoveryCodeQuery(user);
+
+      const [held] = yield* sql.unsafe(
+        `SELECT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) OR EXISTS(${recovery.sql}) AS linked`,
+        [user, ...recovery.params]
+      );
+
+      const { linked } = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ linked: Schema.Literals([0, 1]) })
+      )(held);
+
+      if (linked === 1) return yield* refusedCommit(proof, user);
+
       const inserted = yield* sql.unsafe(
-        `INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AND ${fresh.sql} AND EXISTS(SELECT 1 FROM web_sessions WHERE id=? AND token_digest=?) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`,
+        `INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND lifetime_registered=1) AND ${fresh.sql} AND EXISTS(SELECT 1 FROM web_sessions WHERE id=? AND token_digest=?) AND NOT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`,
         [
           reserved.issuer,
           reserved.subject,
@@ -206,19 +230,18 @@ const commitLink = Effect.fn(function* (
           proof.binding,
           proof.digest,
           user,
-          user,
         ]
       );
 
       if (inserted.length !== 1) return yield* refusedCommit(proof, user);
 
-      const recovery = installBackupRecoveryCode({
+      const recoveryCode = installBackupRecoveryCode({
         user,
         digest: input.digest,
         createdAt: now,
       });
 
-      if ((yield* sql.unsafe(recovery.sql, recovery.params)).length !== 1) {
+      if ((yield* sql.unsafe(recoveryCode.sql, recoveryCode.params)).length !== 1) {
         return yield* new ProviderLinkWriteUnavailable();
       }
     })
@@ -234,12 +257,16 @@ const reserve = Effect.fn(function* (
     digest: string;
   }>
 ) {
-  const response = yield* directoryCall(directory, reserveProviderLinkUrl, {
-    user: input.user,
-    provider: input.provider,
-    pairingId: input.browser.pairingId,
-    privateVerifier: input.browser.privateVerifier,
-    digest: input.digest,
+  const response = yield* directoryCall(directory, {
+    url: reserveProviderLinkUrl,
+    schema: ProviderLinkReservation,
+    body: {
+      user: input.user,
+      provider: input.provider,
+      pairingId: input.browser.pairingId,
+      privateVerifier: input.browser.privateVerifier,
+      digest: input.digest,
+    },
   });
 
   if (response.status === providerLinkConflictStatus) {

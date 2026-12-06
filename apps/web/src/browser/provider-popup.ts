@@ -1,4 +1,4 @@
-import { Cause, Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { Cause, Clock, DateTime, Effect, Option, Redacted } from "effect";
 import type { AuthenticationProvider, WebAuthClient, WebAuthSuccess } from "@/transport/client";
 
 type Client = WebAuthClient["Service"];
@@ -36,22 +36,8 @@ export const pairingProof = (pairing: ProviderPairing): PairingProof => ({
   privateVerifier: Redacted.value(pairing.privateVerifier),
 });
 
-const isDOMException = Schema.is(Schema.instanceOf(DOMException));
-
 export const closeProviderPopup = (popup: Window): void => {
-  if (popup.closed) return;
-  let location: string;
-
-  try {
-    location = popup.location.href;
-  } catch (cause) {
-    if (isDOMException(cause) && cause.name === "SecurityError") return;
-    throw cause;
-  }
-
-  if (location === "about:blank" || new URL(location).origin === window.location.origin) {
-    popup.close();
-  }
+  if (!popup.closed) popup.close();
 };
 
 type StatusError = Effect.Error<ReturnType<ProviderEndpoints["status"]>>;

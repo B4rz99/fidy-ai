@@ -1,7 +1,6 @@
 import { Effect, Option, Predicate, Schema } from "effect";
 import { TranscriptText } from "~/core/agent/contract";
 import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
 import {
   InsightTemplateUnavailable,
   PreparedProactivityTemplate,
@@ -9,7 +8,7 @@ import {
   type ProactivityTemplateSender,
   proactivityTemplateBody,
 } from "~/shell/channels/whatsapp/contract";
-import { sendKapsoMessage } from "./kapso-client";
+import { sendKapsoMessage, templateMessage } from "./kapso-client";
 
 export const buildProactivityTemplateSender = (
   input: Readonly<{ configuration: unknown; outboundHttp: OutboundHttpService }>
@@ -42,15 +41,12 @@ export const buildProactivityTemplateSender = (
           return yield* new InsightTemplateUnavailable({ cause: undefined });
         }
 
-        const body = yield* Schema.encodeEffect(UnknownJsonString)({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
+        const body = yield* templateMessage({
           recipient: request.recipient,
-          type: "template",
-          biz_opaque_callback_data: request.correlationToken,
+          correlationToken: request.correlationToken,
           template: {
             name: template.name,
-            language: { code: template.language },
+            language: template.language,
             components: [
               { type: "body", parameters: [{ type: "text", text: template.parameter }] },
             ],

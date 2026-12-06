@@ -1,11 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { type DeliveryWindow, dayMs } from "../../../src/core/_shared/time";
 import { UserId } from "../../../src/core/identity/contract";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
 import { decideNextDay, nextDayEarliest } from "../../../src/core/onboarding/operations";
-import { decideInsightDelivery } from "../../../src/core/insights/operations";
+import { decideInsightDelivery, deliveryWindowOf } from "../../../src/core/insights/operations";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { findWhatsAppContact } from "../../agent/operations";
@@ -16,20 +16,15 @@ import { getForwardingStanding } from "./progress";
 
 const Due = Schema.Struct({ user_id: UserId, next_offer_ms: Schema.Int, time_zone: IanaTimeZone });
 
-const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): DeliveryWindow => {
-  const decision = decideInsightDelivery({
-    now: DateTime.makeUnsafe(at),
-    scheduledAt: DateTime.makeUnsafe(at),
-    expiresAt: DateTime.makeUnsafe(at + dayMs),
-    timeZone,
-  });
-
-  if (Predicate.isTagged(decision, "Deferred")) {
-    return { status: "deferred", until: decision.nextEligibleAt.epochMilliseconds };
-  }
-
-  return Predicate.isTagged(decision, "Expired") ? { status: "expired" } : { status: "ready" };
-};
+const deliveryWindowAt = (at: number, timeZone: IanaTimeZone): DeliveryWindow =>
+  deliveryWindowOf(
+    decideInsightDelivery({
+      now: DateTime.makeUnsafe(at),
+      scheduledAt: DateTime.makeUnsafe(at),
+      expiresAt: DateTime.makeUnsafe(at + dayMs),
+      timeZone,
+    })
+  );
 
 const scheduleRetry = ({
   now,

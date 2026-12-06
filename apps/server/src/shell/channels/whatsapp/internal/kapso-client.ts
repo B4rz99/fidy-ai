@@ -287,6 +287,37 @@ export const makeWhatsAppDelivery = ({
   return KapsoClient.of({ sendText });
 };
 
+export const templateMessage = (
+  input: Readonly<{
+    recipient: string;
+    correlationToken: string;
+    template: Readonly<{
+      name: string;
+      language: string;
+      components: ReadonlyArray<unknown>;
+    }>;
+  }>
+): Effect.Effect<string, Schema.SchemaError> => {
+  const template = {
+    name: input.template.name,
+    language: { code: input.template.language },
+  };
+
+  const body = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    recipient: input.recipient,
+    type: "template",
+    biz_opaque_callback_data: input.correlationToken,
+    template:
+      input.template.components.length === 0
+        ? template
+        : { ...template, components: input.template.components },
+  };
+
+  return Schema.encodeEffect(UnknownJsonString)(body);
+};
+
 export const sendKapsoMessage = ({
   outboundHttp,
   businessPhoneNumberId,

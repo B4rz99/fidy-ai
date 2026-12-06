@@ -26,7 +26,12 @@ import {
 } from "../../../src/core/onboarding/contract";
 import { decideCaller } from "../../../src/core/onboarding/operations";
 import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
-import { ChannelCallerCheck, localCallerUrl, routedAttempt } from "../../directory/contract";
+import {
+  ChannelCallerCheck,
+  localCallerUrl,
+  reservedAttempt,
+  routedAttempt,
+} from "../../directory/contract";
 import {
   chargeBootstrapWindows,
   establishWhatsAppRoute,
@@ -665,7 +670,12 @@ const closeExchange = Effect.fn(function* (close: PendingConsentExchangeId) {
 
 const deleteExchange = Effect.fn(function* (close: PendingConsentExchangeId) {
   const sql = yield* SqliteClient;
-  yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${close} AND NOT EXISTS(SELECT 1 FROM whatsapp_routes w WHERE w.attempt_id=${close} AND w.established=0)`;
+  const reserved = reservedAttempt("whatsapp_consent_exchanges.id");
+
+  yield* sql.unsafe("DELETE FROM whatsapp_consent_exchanges WHERE id=? AND NOT " + reserved.sql, [
+    close,
+    ...reserved.params,
+  ]);
 });
 
 const routeMember = Effect.fn(function* (inbound: CallerInbound, user: UserId, users: Users) {

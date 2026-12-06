@@ -72,14 +72,13 @@ export const registerUser = Effect.fn(function* (
   const { user, now } = registration;
   const trial = trialPeriodStartingAt(DateTime.makeUnsafe(now));
 
-  const [portfolio, bsuid, endpoint, verifiedAt] = Option.match(registration.whatsapp, {
-    onNone: () => [null, null, null, null] as const,
-    onSome: (identity) =>
-      [identity.portfolio, identity.bsuid, identity.endpoint, identity.verifiedAt] as const,
+  const whatsapp = Option.match(registration.whatsapp, {
+    onNone: () => ({ portfolio: null, bsuid: null, endpoint: null, verifiedAt: null }),
+    onSome: (identity) => identity,
   });
 
   const created =
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${DateTime.toEpochMillis(trial.startedAt)},${DateTime.toEpochMillis(trial.endsAt)},${portfolio},${bsuid},${endpoint},${verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
+    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${DateTime.toEpochMillis(trial.startedAt)},${DateTime.toEpochMillis(trial.endsAt)},${whatsapp.portfolio},${whatsapp.bsuid},${whatsapp.endpoint},${whatsapp.verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
 
   return created.length === 1 ? Option.some(trial) : Option.none();
 });

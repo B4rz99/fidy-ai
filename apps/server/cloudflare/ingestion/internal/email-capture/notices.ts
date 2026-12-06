@@ -40,7 +40,7 @@ const echoed = (name: Option.Option<EchoSafeName>): string =>
   Option.match(name, { onNone: () => "", onSome: (safe) => " en " + safe });
 
 const reviewReply = TranscriptText.make(
-  "Recibí tu correo, pero no pude leerlo con seguridad, así que lo dejé pendiente de revisión. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."
+  "Recibí tu correo, pero no pude registrarlo automáticamente, así que lo dejé en Por revisar. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."
 );
 
 const unsupportedSender = TranscriptText.make(

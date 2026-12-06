@@ -42,6 +42,8 @@ const DirectSend = Schema.Struct({
 
 const enableForwarding: Tool = { name: "ingestion__enableEmailForwarding", arguments: {} };
 
+const readForwarding: Tool = { name: "ingestion__getEmailForwarding", arguments: {} };
+
 const forwardingAddress = /^[0-9a-f]{48}@fidymail\.com$/u;
 
 type Tool = Readonly<{ name: string; arguments: unknown }>;
@@ -190,8 +192,8 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     );
     expect(yield* send(text(request))).toBe(202);
     answered += 1;
-    const all = yield* answers(answered);
     yield* delivered("wamid.answer-" + answered);
+    const all = yield* answers(answered);
 
     const latest = all[answered - 1];
 
@@ -412,6 +414,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(text("hola otra vez"))).toBe(202);
 
         yield* native(() => emailOfferFound(store).toEqual([{ found: 1 }]));
+      })
+  );
+  test.effect(
+    "asks for email capture on the first Activation answer after the User only read the Forwarding address",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start } = yield* activatedUser();
+
+        const read = yield* turn("¿Cuál es mi dirección de reenvío?", [readForwarding]);
+        expect(read).toContain("@fidymail.com");
+
+        const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+        expect(first).toContain("Registré un gasto de");
+        expect(first).toContain(emailOffer);
       })
   );
   test.effect("sends the Forwarding address alone in its own message when the User accepts", () =>

@@ -3,7 +3,7 @@ title: Reenvío automático desde Gmail
 description: Reenvía a Fidy los correos de tus bancos para que registre tus gastos.
 ---
 
-Gmail reenvía a tu dirección de reenvío los correos nuevos de tus bancos, y Fidy registra las transacciones que contienen. Si Fidy recibe un correo de tu banco pero no puede leer sus datos con seguridad, lo deja en **Por revisar** para que confirmes los datos antes de registrarlo.
+Gmail reenvía a tu dirección de reenvío los correos nuevos de tus bancos, y Fidy registra las transacciones que contienen. Si Fidy recibe un correo de tu banco pero no puede registrarlo automáticamente, lo deja en **Por revisar** para que confirmes los datos antes de registrarlo.
 
 Fidy no registra ni deja en **Por revisar** un correo reenviado automáticamente si no puede comprobar que lo envió tu banco, ni los que lleguen cuando tienes demasiados correos guardados o pendientes por procesar. Esos correos se rechazan y no aparecen en Fidy.
 

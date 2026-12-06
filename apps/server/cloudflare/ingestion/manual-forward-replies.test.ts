@@ -163,10 +163,39 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(manualForward({ to: recipient, ...unformattedNotice }))).toBe(204);
 
         const [announcement] = yield* messagesAfter(runtime, 1);
-        expect(announcement).toContain("pendiente de revisión");
+        expect(announcement).toContain("Por revisar");
+        expect(announcement).not.toContain("con seguridad");
         expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
         expect(yield* owner.exec("SELECT source_kind,reason FROM ingestion_review_items")).toEqual([
           { source_kind: "email", reason: "model-uncertain" },
+        ]);
+      })
+  );
+  test.effect(
+    "explains a future-dated Manual forward without inventing a reading-security cause",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney([
+          { confidence: "confident", category: "Restaurantes" },
+        ]);
+
+        yield* whatsAppContact(owner, runtime);
+
+        expect(
+          yield* send(
+            manualForward({
+              to: recipient,
+              quotedSender: bbvaCardPurchase.quotedSender,
+              html: bbvaCardPurchase.html.replace("2026-01-19", "2999-01-19"),
+            })
+          )
+        ).toBe(204);
+
+        const [announcement] = yield* messagesAfter(runtime, 1);
+        expect(announcement).toContain("no pude registrarlo automáticamente");
+        expect(announcement).not.toContain("con seguridad");
+        expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+          { reason: "canonical-validation-failed" },
         ]);
       })
   );

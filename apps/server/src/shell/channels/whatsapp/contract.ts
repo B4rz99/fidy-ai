@@ -126,7 +126,7 @@ export const NoticeTemplateConfiguration = Schema.Struct({
   ProviderLinkReminder: Schema.Struct({
     ...approvedTemplate,
     body: Schema.Literal(
-      "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp."
+      "Tu periodo de prueba de Fidy está por terminar. Entra a app.fidyapp.com y vincula Google o Microsoft para recuperar tu cuenta de Fidy si cambias o pierdes tu WhatsApp."
     ),
   }),
   GmailForwardingVerified: Schema.Struct({

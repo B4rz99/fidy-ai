@@ -61,7 +61,7 @@ const configuration = ConfigProvider.fromUnknown({
       name: "fidy_provider_link_reminder",
       language: "es",
       approval: "approved",
-      body: "Tu periodo de prueba de Fidy termina en 3 días. Vincula tu cuenta de Google o Microsoft para que puedas recuperarla si cambias o pierdes tu WhatsApp.",
+      body: "Tu periodo de prueba de Fidy está por terminar. Entra a app.fidyapp.com y vincula Google o Microsoft para recuperar tu cuenta de Fidy si cambias o pierdes tu WhatsApp.",
     },
     GmailForwardingVerified: {
       name: "fidy_gmail_forwarding_verified",

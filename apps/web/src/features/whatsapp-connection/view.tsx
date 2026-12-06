@@ -64,6 +64,11 @@ const feedback: Readonly<Record<Refusal, Feedback>> = {
     title: "No pudimos conectar tu WhatsApp",
     description: "Inténtalo de nuevo.",
   },
+  uncertain: {
+    variant: "warning",
+    title: "No pudimos confirmar si tu WhatsApp quedó conectado",
+    description: "Vuelve a abrir esta página para revisar el estado antes de crear otro código.",
+  },
 };
 
 const feedbackIcons: Readonly<Record<Feedback["variant"], IconSvgElement>> = {

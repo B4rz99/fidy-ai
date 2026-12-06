@@ -739,8 +739,9 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
 [data-transaction-slot~="transaction-workspace"] {
   display: flex;
   flex-direction: column;
+  height: 100%;
   max-width: none;
-  min-height: 100svh;
+  min-height: 0;
   padding: 0;
 }
 [data-transaction-slot~="transaction-columns"] {
@@ -765,7 +766,7 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
 [data-transaction-slot~="transaction-records"] {
   background: transparent;
   padding: 25px 20px 40px 20px;
-  min-height: calc(100svh - 72px);
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -777,7 +778,7 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   border-left: 1px solid var(--transaction-line);
   padding: 28px 28px 40px;
   top: 0;
-  min-height: calc(100svh - 72px);
+  min-height: 0;
   align-self: start;
 }
 [data-transaction-slot~="transaction-context-panel"] h2 {

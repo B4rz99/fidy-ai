@@ -184,10 +184,12 @@ const LinkFeedback = ({ status }: Readonly<{ status: FeedbackStatus }>): JSX.Ele
 export const LinkOffer = ({
   status,
   onStart,
+  onCancel,
   onDismiss,
 }: Readonly<{
   status: "idle" | FeedbackStatus;
   onStart: (provider: AuthenticationProvider) => void;
+  onCancel: () => void;
   onDismiss: (origin: Element) => void;
 }>): JSX.Element => {
   const title = useId();
@@ -216,17 +218,21 @@ export const LinkOffer = ({
             {label}
           </Button>
         ))}
-        <Button
-          aria-label="Ahora no vincular una cuenta"
-          contentLayout="wrap"
-          disabled={waiting}
-          focusableWhenDisabled
-          onClick={(event) => onDismiss(event.currentTarget)}
-          type="button"
-          variant="link"
-        >
-          Ahora no
-        </Button>
+        {waiting ? (
+          <Button contentLayout="wrap" onClick={onCancel} type="button" variant="link">
+            Cancelar
+          </Button>
+        ) : (
+          <Button
+            aria-label="Ahora no vincular una cuenta"
+            contentLayout="wrap"
+            onClick={(event) => onDismiss(event.currentTarget)}
+            type="button"
+            variant="link"
+          >
+            Ahora no
+          </Button>
+        )}
       </AlertActions>
     </Alert>
   );

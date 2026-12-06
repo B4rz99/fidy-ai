@@ -16,30 +16,30 @@ export const ReviewResubmission = ({
   <div data-review="resubmission">
     <p>El original ya no está disponible. {instructions[source]}</p>
     <p className="mt-3">
-      Al reenviarlo, inicias una nueva revisión. Este elemento seguirá vencido.
+      {source === "email"
+        ? "Si el correo se puede leer, queda registrado o pasa a una nueva revisión. Este elemento seguirá vencido."
+        : "Al reenviarlo, inicias una nueva revisión. Este elemento seguirá vencido."}
     </p>
-    {source === "email" ? null : (
-      <>
-        <div>
-          <Button
-            nativeButton={false}
-            contentLayout="wrap"
-            render={
-              <a
-                aria-label="Abrir WhatsApp"
-                href={fidyWhatsAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              />
-            }
-          >
-            Abrir WhatsApp
-          </Button>
-        </div>
-        <p className="mt-3">
-          Abre el chat; tú adjuntas y envías {source === "statement" ? "el extracto" : "la imagen"}.
-        </p>
-      </>
-    )}
+    <div>
+      <Button
+        nativeButton={false}
+        contentLayout="wrap"
+        render={
+          <a
+            aria-label="Abrir WhatsApp"
+            href={fidyWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        }
+      >
+        Abrir WhatsApp
+      </Button>
+    </div>
+    <p className="mt-3">
+      {source === "email"
+        ? "Abre el chat; ahí puedes pedir tu dirección de reenvío o la guía de Gmail."
+        : `Abre el chat; tú adjuntas y envías ${source === "statement" ? "el extracto" : "la imagen"}.`}
+    </p>
   </div>
 );

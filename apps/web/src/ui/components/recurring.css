@@ -4,9 +4,12 @@
   --recurring-context: light-dark(#ffffff, #191a18);
   color: var(--fidy-text-primary);
   background: var(--fidy-background-canvas);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   font-size: 13px;
   min-width: 0;
-  min-height: 100svh;
+  min-height: 0;
 }
 @media (min-width: 901px) {
   .application-workspace [data-recurring-slot="workspace"] {
@@ -275,7 +278,7 @@
   border-radius: 0;
   background: var(--recurring-context);
   color: inherit;
-  min-height: calc(100svh - 154px);
+  min-height: 0;
 }
 [data-recurring-slot="panel-body"] {
   min-width: 0;

@@ -15,6 +15,7 @@ export type Refusal =
   | "withdrawn"
   | "stale"
   | "refused"
+  | "uncertain"
   | WhatsAppConnectionSetback;
 
 export type Issued = Readonly<{ status: "issued"; link: string; message: string }>;
@@ -60,7 +61,7 @@ const observeStanding = (client: Client): Effect.Effect<Observed> =>
     }),
     Effect.map(observedOf),
     Effect.tapError(Effect.logDebug),
-    Effect.orElseSucceed(() => refused("refused"))
+    Effect.orElseSucceed(() => refused("uncertain"))
   );
 
 export const startConnection = Effect.fn("startWhatsAppConnection")(
@@ -77,8 +78,8 @@ export const startConnection = Effect.fn("startWhatsAppConnection")(
         return { status: "issued", link: messageUrl(message), message };
       }),
       Effect.catchTags({
-        HttpClientError: () => Effect.succeed(refused("refused")),
-        SchemaError: () => Effect.succeed(refused("refused")),
+        HttpClientError: () => Effect.succeed(refused("uncertain")),
+        SchemaError: () => Effect.succeed(refused("uncertain")),
       }),
       Effect.catch((error) =>
         Effect.succeed<Settled>(
@@ -105,7 +106,7 @@ export const startConnection = Effect.fn("startWhatsAppConnection")(
   (effect) =>
     effect.pipe(
       Effect.tapCause(Effect.logDebug),
-      Effect.catchCause(() => Effect.succeed<Standing>(refused("refused")))
+      Effect.catchCause(() => Effect.succeed<Standing>(refused("uncertain")))
     )
 );
 
@@ -145,6 +146,6 @@ export const decideConnection = Effect.fn("decideWhatsAppConnection")(
   (effect) =>
     effect.pipe(
       Effect.tapCause(Effect.logDebug),
-      Effect.catchCause(() => Effect.succeed<Standing>(refused("refused")))
+      Effect.catchCause(() => Effect.succeed<Standing>(refused("uncertain")))
     )
 );

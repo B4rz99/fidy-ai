@@ -127,9 +127,11 @@ const ProductApplicationFrame = ({
         )
       }
     >
-      <WhatsAppFirstPrompt>
-        <ProviderLinkPrompt />
-      </WhatsAppFirstPrompt>
+      {independentControls ? null : (
+        <WhatsAppFirstPrompt>
+          <ProviderLinkPrompt />
+        </WhatsAppFirstPrompt>
+      )}
       <Outlet />
       {oauthReview ? <OAuthAgent /> : null}
       {independentControls ? null : (

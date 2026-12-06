@@ -302,6 +302,10 @@ const reserveToolRoutes = Effect.fn(function* (
   }
 });
 
+const ToolFailureCode = Schema.Struct({
+  failure: Schema.Struct({ error: Schema.Struct({ code: Schema.String }) }),
+});
+
 const applyToolCall = Effect.fn(function* (
   tool: HostedTextToolCall,
   round: ToolRound,
@@ -332,6 +336,18 @@ const applyToolCall = Effect.fn(function* (
 
     return { event, presented: Option.isSome(challenge) };
   }).pipe(withStoreCapacity("growth"));
+
+  yield* Effect.logInfo({
+    component: "agent",
+    operation: "hostedTool",
+    tool: tool.operation,
+    outcome: applied.event.outcome._tag,
+    code: Option.match(Schema.decodeUnknownOption(ToolFailureCode)(applied.event.outcome), {
+      onNone: () => "none",
+      onSome: ({ failure }) => failure.error.code,
+    }),
+    iteration,
+  });
 
   if (applied.presented) return Option.none<ToolResult>();
 
@@ -397,6 +413,18 @@ const providerRound = Effect.fn(function* (
 
   if (Result.isSuccess(result)) return RoundStep.Result({ output: result.success });
   const reason = result.failure.reason._tag;
+
+  yield* Effect.logWarning({
+    component: "agent",
+    operation: "hostedRound",
+    outcome: reason,
+    description: Predicate.hasProperty(result.failure.reason, "description")
+      ? result.failure.reason.description
+      : "none",
+    iteration,
+    repairUsed: previous.repairUsed,
+    mutationAttempted: previous.mutationAttempted,
+  });
 
   if (previous.mutationAttempted) return yield* result.failure;
 

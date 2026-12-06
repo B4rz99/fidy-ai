@@ -85,12 +85,16 @@ const signWithTags = Effect.fn(function* (
   return "DKIM-Signature:" + unsigned + signature.toBase64() + "\r\n" + message;
 });
 
-export const signDkim = (
+export const signDkim = Effect.fn(function* (
   message: string,
   signer: Omit<Parameters<typeof signWithTags>[1], "extraTags">
-): ReturnType<typeof signWithTags> => signWithTags(message, { ...signer, extraTags: [] });
+) {
+  return yield* signWithTags(message, { ...signer, extraTags: [] });
+});
 
-export const signDkimWithTags = (
+export const signDkimWithTags = Effect.fn(function* (
   message: string,
   signer: Parameters<typeof signWithTags>[1]
-): ReturnType<typeof signWithTags> => signWithTags(message, signer);
+) {
+  return yield* signWithTags(message, signer);
+});

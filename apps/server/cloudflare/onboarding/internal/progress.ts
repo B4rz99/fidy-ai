@@ -73,12 +73,11 @@ export const amendOnboardingAnswer = Effect.fn(function* (
 });
 
 export const recordEmailOfferDelivered = Effect.fn(function* (
-  input: Readonly<{ user: UserId; turn: TranscriptTurnId }>
+  input: Readonly<{ user: UserId; turn: TranscriptTurnId; answer: TranscriptText }>
 ) {
   const sql = yield* SqliteClient;
-  const offer = emailCaptureOffer;
 
-  yield* sql`UPDATE onboarding_progress SET email_offer_turn=${input.turn} WHERE user_id=${input.user} AND email_offer_turn IS NULL AND EXISTS(SELECT 1 FROM hosted_turns WHERE id=${input.turn} AND user_id=${input.user} AND instr(answer,${offer})>0)`;
+  yield* sql`UPDATE onboarding_progress SET email_offer_turn=${input.turn} WHERE user_id=${input.user} AND email_offer_turn IS NULL AND instr(${input.answer},${emailCaptureOffer})>0`;
 });
 
 const NextOffer = Schema.Tuple([Schema.Struct({ due: Schema.OptionFromNullOr(Schema.Int) })]);

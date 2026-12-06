@@ -97,6 +97,6 @@ export type LocalIngestionRequest = Readonly<{
 export const localSampleReviewUrl = "https://user.invalid/ingestion/sample-review";
 
 export const forwardingStandingQuery = (user: string): OwnedStatement => ({
-  sql: "SELECT EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=?1 AND route_registered=1) AS registered,EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=?1 AND admission='automatic') AS automatic",
+  sql: "SELECT (EXISTS(SELECT 1 FROM forwarding_addresses WHERE user_id=?1 AND enabled_at_ms IS NOT NULL) OR EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=?1 AND admission='automatic')) AS registered,EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=?1 AND admission='automatic') AS automatic",
   params: [user],
 });

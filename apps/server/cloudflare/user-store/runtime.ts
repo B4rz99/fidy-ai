@@ -351,32 +351,34 @@ const unavailableOnFailure = <A, E, R>(
     Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
   );
 
+const noticeSenders = (env: UserStoreEnvironment): Layer.Layer<HostedSender | TemplateSenders> => {
+  const apiKey = Redacted.make(env.KAPSO_API_KEY);
+
+  return Layer.unwrap(
+    Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
+      Layer.merge(
+        HostedSender.layer({
+          apiKey,
+          httpClient,
+          sandboxPhoneNumberId: Option.filter(
+            Option.fromUndefinedOr(env.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
+            (id) => id.length > 0
+          ),
+        }),
+        TemplateSenders.layer.pipe(Layer.provide(OutboundHttp.kapsoLayer(apiKey)))
+      )
+    )
+  ).pipe(Layer.provide(OutboundHttpLive));
+};
+
 const deliverThenOffer = Effect.fn(
   function* (
     env: UserStoreEnvironment,
     storage: DurableObjectStorage,
     owns: (id: string) => boolean
   ) {
-    const apiKey = Redacted.make(env.KAPSO_API_KEY);
-
-    const senders = Layer.unwrap(
-      Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
-        Layer.merge(
-          HostedSender.layer({
-            apiKey,
-            httpClient,
-            sandboxPhoneNumberId: Option.filter(
-              Option.fromUndefinedOr(env.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
-              (id) => id.length > 0
-            ),
-          }),
-          TemplateSenders.layer.pipe(Layer.provide(OutboundHttp.kapsoLayer(apiKey)))
-        )
-      )
-    ).pipe(Layer.provide(OutboundHttpLive));
-
     const delivered = yield* Effect.scoped(
-      Effect.flatMap(Layer.build(senders), (services) =>
+      Effect.flatMap(Layer.build(noticeSenders(env)), (services) =>
         deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
       )
     );
@@ -413,7 +415,11 @@ const deliverThenOffer = Effect.fn(
       offered.attempted === 1 &&
       (offered.delivery === "accepted" || offered.delivery === "ambiguous")
     ) {
-      yield* recordEmailOfferDelivered({ user: offered.user, turn: offered.turn });
+      yield* recordEmailOfferDelivered({
+        user: offered.user,
+        turn: offered.turn,
+        answer: offered.answer,
+      });
     }
 
     return {
@@ -836,24 +842,16 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
   }
 
   private bootstrap(request: Request): Promise<Response> {
-    const contained = <E, R>(
-      effect: Effect.Effect<Response, E, R>
-    ): Effect.Effect<Response, never, R> =>
-      effect.pipe(
-        Effect.tapCause(Effect.logDebug),
-        Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-      );
-
     return this.runtime.runPromise(
       request.url === localSignupUrl
-        ? contained(
+        ? unavailableOnFailure(
             createWhatsAppUser(
               request,
               { maintenance: this.env.MAINTENANCE, storage: this.ctx.storage },
               this.owns
             )
           )
-        : contained(completeLocalBootstrap(request, this.env, this.owns))
+        : unavailableOnFailure(completeLocalBootstrap(request, this.env, this.owns))
     );
   }
 

@@ -110,6 +110,7 @@ const sendOffer = Effect.fn(function* (
       delivery: "accepted",
       user: row.user_id,
       turn: row.id,
+      answer: row.answer,
     } as const;
   }
 
@@ -120,7 +121,14 @@ const sendOffer = Effect.fn(function* (
 
   yield* recordRegisteredSend(env, { ...binding, state: delivery, message: null });
 
-  return { attempted: 1, failed: 0, delivery, user: row.user_id, turn: row.id } as const;
+  return {
+    attempted: 1,
+    failed: 0,
+    delivery,
+    user: row.user_id,
+    turn: row.id,
+    answer: row.answer,
+  } as const;
 });
 
 type OfferBinding = Readonly<{

@@ -1,36 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Schema } from "effect";
-import {
-  ConsentInboundContent,
-  ConsentReplyDecision,
-  DisclosureSnapshot,
-  PendingConsentExchangeId,
-} from "~/core/consent/contract";
+import { ConsentInboundContent, ConsentReplyDecision } from "~/core/consent/contract";
 import {
   decideConsentReply,
-  draftPendingConsent,
   hasPendingConsentExpired,
+  pendingConsentLifetime,
 } from "~/core/consent/operations";
 
 const Content = ConsentInboundContent.pipe(Schema.toTaggedUnion("_tag")).cases;
-
-const makeDisclosure = (): DisclosureSnapshot =>
-  Schema.decodeSync(DisclosureSnapshot)({
-    serviceMarket: "CO",
-    locale: "es-CO",
-    revision: "onboarding-2026-01",
-    contentSha256: "a".repeat(64),
-    text: "Fidy solicita tu autorización expresa para tratar tus datos personales.",
-    policy: {
-      publicUrl: "https://fidyapp.com/politica",
-      revision: "policy-2026-01",
-      contentSha256: "b".repeat(64),
-    },
-    purposes: ["Registrar y organizar tus finanzas personales"],
-    dataCategories: ["Datos financieros"],
-    duration: "Mientras uses Fidy o hasta que revoques tu autorización.",
-    revocationMethod: "Solicítala por chat.",
-  });
 
 describe("consent reply decision", () => {
   it.effect("accepts only the explicit button choice, never typed text", () =>
@@ -80,21 +57,13 @@ describe("consent reply decision", () => {
 
 it.effect("expires a pending disclosure exactly 24 hours after creation", () =>
   Effect.gen(function* () {
-    const createdAt = DateTime.makeUnsafe("2026-08-01T12:00:00Z");
+    const pending = {
+      expiresAt: DateTime.addDuration(
+        DateTime.makeUnsafe("2026-08-01T12:00:00Z"),
+        pendingConsentLifetime
+      ),
+    };
 
-    const pending = yield* draftPendingConsent({
-      id: PendingConsentExchangeId.make("f1d1a000-0000-4000-8000-000000000811"),
-      disclosure: makeDisclosure(),
-      initiatingMessage: {
-        channel: "whatsapp",
-        provider: "kapso",
-        providerMessageId: "wamid.expiry-initiator",
-      },
-      createdAt,
-    });
-
-    expect(pending.disclosure.purposes).toEqual(["Registrar y organizar tus finanzas personales"]);
-    expect(pending.disclosure.dataCategories).toEqual(["Datos financieros"]);
     expect(DateTime.formatIso(pending.expiresAt)).toBe("2026-08-02T12:00:00.000Z");
     expect(
       yield* hasPendingConsentExpired({

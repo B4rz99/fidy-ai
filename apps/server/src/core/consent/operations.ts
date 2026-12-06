@@ -11,8 +11,6 @@ import {
   type PATRevocationDisclosure,
   type PATRevocationDisclosures,
   type PATRevocationOrigin,
-  PendingConsentDraft,
-  type PendingConsentInput,
 } from "./contract";
 import { declinedReplies, normalizeReply } from "~/core/consent/internal/replies";
 
@@ -68,21 +66,6 @@ export const followsDisclosure = ({
   decision,
 }: Readonly<{ disclosure: DecisionPoint; decision: DecisionPoint }>): boolean =>
   decision.endpoint === disclosure.endpoint && decision.at > disclosure.at;
-
-export const draftPendingConsent = (
-  input: PendingConsentInput
-): Effect.Effect<PendingConsentDraft> =>
-  Effect.succeed(
-    PendingConsentDraft.AwaitingDisclosureDelivery({
-      ...input,
-      disclosure: {
-        ...input.disclosure,
-        purposes: [...input.disclosure.purposes],
-        dataCategories: [...input.disclosure.dataCategories],
-      },
-      expiresAt: DateTime.addDuration(input.createdAt, pendingConsentLifetime),
-    })
-  );
 
 export const hasPendingConsentExpired = (
   input: Readonly<{

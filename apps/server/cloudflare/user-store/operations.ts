@@ -1346,11 +1346,6 @@ export const userStoreHistory: StoreHistory = {
       id: "whatsapp-connection",
       statements: whatsappConnectionSchema(),
     },
-    {
-      version: 49,
-      id: "forwarding-enablement",
-      statements: ["ALTER TABLE forwarding_addresses ADD COLUMN enabled_at_ms INTEGER"],
-    },
   ],
 };
 

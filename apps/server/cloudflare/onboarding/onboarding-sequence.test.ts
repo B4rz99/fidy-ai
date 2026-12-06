@@ -417,7 +417,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "asks for email capture on the first Activation answer after the User only read the Forwarding address",
+    "does not ask for email capture after the User already read the Forwarding address",
     () =>
       Effect.gen(function* () {
         const { turn, start } = yield* activatedUser();
@@ -427,7 +427,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const first = yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
         expect(first).toContain("Registré un gasto de");
-        expect(first).toContain(emailOffer);
+        expect(first).not.toContain(emailOffer);
       })
   );
   test.effect("sends the Forwarding address alone in its own message when the User accepts", () =>

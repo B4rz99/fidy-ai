@@ -4,7 +4,7 @@ import {
   prepareLocalWrite,
   runLocalMutation,
 } from "../../canonical-admission/operations";
-import { Clock, DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   EmailForwardingAddressId,
@@ -226,10 +226,6 @@ const announceAddress = Effect.fn(function* (
   address: string,
   storage: DurableObjectStorage
 ) {
-  const sql = yield* SqliteClient;
-  const now = yield* Clock.currentTimeMillis;
-
-  yield* sql`UPDATE forwarding_addresses SET enabled_at_ms=coalesce(enabled_at_ms,${now}) WHERE user_id=${user}`;
   yield* stageNotice(
     user,
     Notice.cases.ForwardingAddress.make({

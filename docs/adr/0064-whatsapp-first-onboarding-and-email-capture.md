@@ -72,6 +72,8 @@ after.
   It reads Directory routes, forwarding standing, ProviderCredentials and paid Subscriptions through
   their owners' published readings; like other User Store owners, it reads the User row and the
   erasure request directly.
+- **Forwarding read counts as enabled.** Asking Fidy for the Forwarding address counts as forwarding
+  enabled, so the post-Activation email offer is skipped.
 - **Model-safe text.** Only one function produces the text a model may read from an email. It
   removes every letter-free run of text holding 10 or more digits, unless the run is exactly one
   date or date-time or a `$` amount of at most 9 digits.

@@ -1,20 +1,18 @@
-import {
-  Alert02Icon,
-  AlertCircleIcon,
-  CheckmarkCircle02Icon,
-  InformationCircleIcon,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { Option, Redacted } from "effect";
 import { type JSX, type RefCallback, useId, useState } from "react";
 import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
 import type { AuthenticationProvider, BackupRecoveryCode } from "@/transport/client";
-import { Link } from "@tanstack/react-router";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import {
+  AlertFeedback,
+  type Feedback,
+  type FeedbackPresentation,
+} from "@/ui/components/alert-feedback";
 import { Button } from "@/ui/components/button";
 import { ProviderIcon } from "@/ui/components/provider-icon";
-import { Spinner } from "@/ui/components/spinner";
 
 export type FeedbackStatus =
   | "waiting"
@@ -24,12 +22,6 @@ export type FeedbackStatus =
   | "refused"
   | "cancelled"
   | "uncertain";
-
-type Feedback = Readonly<{
-  variant: "warning" | "destructive" | "information";
-  title: string;
-  description: string;
-}>;
 
 const feedback: Readonly<Record<FeedbackStatus, Feedback>> = {
   waiting: {
@@ -60,21 +52,16 @@ const feedback: Readonly<Record<FeedbackStatus, Feedback>> = {
     description: "Inténtalo de nuevo.",
   },
   cancelled: {
-    variant: "information",
+    variant: "warning",
     title: "Vinculación cancelada",
-    description: "Cerraste la ventana antes de terminar. Inténtalo de nuevo cuando quieras.",
+    description:
+      "Cancelaste la vinculación. Si alcanzó a completarse, crea un código de recuperación nuevo en Cuenta.",
   },
   uncertain: {
     variant: "warning",
     title: "No pudimos confirmar la vinculación",
     description: "Si se completó, crea un código de recuperación nuevo en Cuenta.",
   },
-};
-
-const feedbackIcons: Readonly<Record<Feedback["variant"], IconSvgElement>> = {
-  warning: Alert02Icon,
-  destructive: AlertCircleIcon,
-  information: InformationCircleIcon,
 };
 
 const providers: ReadonlyArray<Readonly<{ provider: AuthenticationProvider; label: string }>> = [
@@ -153,33 +140,19 @@ export const AlreadyLinked = ({
   </Alert>
 );
 
-const LinkFeedback = ({ status }: Readonly<{ status: FeedbackStatus }>): JSX.Element => {
-  const { variant, title, description } = feedback[status];
-
-  return (
-    <Alert role={status === "waiting" ? "status" : "alert"} variant={variant}>
-      {status === "waiting" ? (
-        <Spinner className="size-4" />
-      ) : (
-        <HugeiconsIcon icon={feedbackIcons[variant]} strokeWidth={1.5} aria-hidden="true" />
-      )}
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{description}</AlertDescription>
-      {status === "stale" ? (
-        <AlertActions>
-          <Button
-            contentLayout="wrap"
-            nativeButton={false}
-            render={<Link to="/login" reloadDocument />}
-            variant="outline"
-          >
-            Iniciar sesión de nuevo
-          </Button>
-        </AlertActions>
-      ) : null}
-    </Alert>
-  );
+const linkPresentation: Readonly<Record<FeedbackStatus, FeedbackPresentation>> = {
+  waiting: "pending",
+  popupBlocked: "plain",
+  owned: "plain",
+  stale: "stale",
+  refused: "plain",
+  cancelled: "plain",
+  uncertain: "plain",
 };
+
+const LinkFeedback = ({ status }: Readonly<{ status: FeedbackStatus }>): JSX.Element => (
+  <AlertFeedback feedback={feedback[status]} presentation={linkPresentation[status]} />
+);
 
 export const LinkOffer = ({
   status,

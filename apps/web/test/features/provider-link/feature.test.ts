@@ -255,6 +255,22 @@ it("keeps the chosen provider focusable but unavailable while the User completes
     })
   ));
 
+it("reports the User's cancellation after Cancelar", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt("missing", linked, "pending");
+
+      yield* click(container, "Vincular con Google");
+      yield* reactAssertion(() => expect(container.textContent).toContain("Cancelar"));
+      yield* click(container, "Cancelar");
+
+      yield* reactAssertion(() =>
+        expect(container.textContent).toContain("Cancelaste la vinculación")
+      );
+      expect(container.textContent).toContain("código de recuperación nuevo en Cuenta");
+    })
+  ));
+
 it("focuses the BackupRecoveryCode shown once after linking, then the page heading once it is saved", () =>
   scenario(
     Effect.gen(function* () {

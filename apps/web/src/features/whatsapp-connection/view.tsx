@@ -1,23 +1,12 @@
-import {
-  Alert02Icon,
-  AlertCircleIcon,
-  CheckmarkCircle02Icon,
-  InformationCircleIcon,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Link } from "@tanstack/react-router";
+import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
 import { type JSX, type ReactNode, type RefCallback, useId } from "react";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { AlertFeedback, type Feedback } from "@/ui/components/alert-feedback";
 import { Button } from "@/ui/components/button";
 import { Spinner } from "@/ui/components/spinner";
 import type { Decision, Refusal } from "./connection";
-
-type Feedback = Readonly<{
-  variant: "warning" | "destructive" | "information";
-  title: string;
-  description: string;
-}>;
 
 const newCode = "Crea un código nuevo en esta página con «Conectar WhatsApp».";
 
@@ -71,12 +60,6 @@ const feedback: Readonly<Record<Refusal, Feedback>> = {
   },
 };
 
-const feedbackIcons: Readonly<Record<Feedback["variant"], IconSvgElement>> = {
-  warning: Alert02Icon,
-  destructive: AlertCircleIcon,
-  information: InformationCircleIcon,
-};
-
 const focusOutcome: RefCallback<HTMLDivElement> = (outcome) => {
   outcome?.focus();
 };
@@ -88,29 +71,12 @@ const PendingStatus = ({ children }: Readonly<{ children: ReactNode }>): JSX.Ele
   </output>
 );
 
-const ConnectFeedback = ({ refusal }: Readonly<{ refusal: Refusal }>): JSX.Element => {
-  const { variant, title, description } = feedback[refusal];
-
-  return (
-    <Alert ref={focusOutcome} tabIndex={-1} variant={variant}>
-      <HugeiconsIcon icon={feedbackIcons[variant]} strokeWidth={1.5} aria-hidden="true" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{description}</AlertDescription>
-      {refusal === "stale" ? (
-        <AlertActions>
-          <Button
-            contentLayout="wrap"
-            nativeButton={false}
-            render={<Link to="/login" reloadDocument />}
-            variant="outline"
-          >
-            Iniciar sesión de nuevo
-          </Button>
-        </AlertActions>
-      ) : null}
-    </Alert>
-  );
-};
+const ConnectFeedback = ({ refusal }: Readonly<{ refusal: Refusal }>): JSX.Element => (
+  <AlertFeedback
+    feedback={feedback[refusal]}
+    presentation={refusal === "stale" ? "focused-stale" : "focused"}
+  />
+);
 
 export const ConnectOffer = ({
   refusal,

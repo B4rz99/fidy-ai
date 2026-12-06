@@ -11,7 +11,16 @@ const maximumDepth = 64;
 
 const maximumNormalizedText = 80_000;
 
-const ignoredElements = new Set(["script", "template", "noscript"]);
+const ignoredElements = new Set([
+  "script",
+  "template",
+  "noscript",
+  "head",
+  "style",
+  "title",
+  "link",
+  "meta",
+]);
 
 const hiddenStyle =
   /(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|opacity\s*:\s*0)(?:\s*!important)?/iu;
@@ -20,7 +29,6 @@ type TraversalState = {
   nodes: number;
   cellNodes: number;
   overflow: boolean;
-  unsafeVisibility: boolean;
 };
 
 type PendingNode = Readonly<{ node: Node; depth: number }>;
@@ -28,33 +36,36 @@ type PendingNode = Readonly<{ node: Node; depth: number }>;
 const exceedsTraversalBounds = (nodes: number, depth: number): boolean =>
   nodes > maximumNodes || depth > maximumDepth;
 
-const hasUnsafeVisibility = (element: Element): boolean => {
-  if (element.tagName === "style") {
-    return true;
-  }
+const isHidden = (element: Element): boolean =>
+  defaultTreeAdapter
+    .getAttrList(element)
+    .some(
+      ({ name, value }) =>
+        name === "hidden" ||
+        (name === "aria-hidden" && value.trim().toLowerCase() === "true") ||
+        (name === "style" && hiddenStyle.test(value))
+    );
 
-  const attributes = defaultTreeAdapter.getAttrList(element);
+export type EmailText = Readonly<{ normalized: string; readable: string }>;
 
-  return attributes.some(
-    ({ name, value }) =>
-      name === "hidden" ||
-      (name === "aria-hidden" && value.trim().toLowerCase() === "true") ||
-      (name === "style" && hiddenStyle.test(value)) ||
-      (element.tagName === "link" && name === "rel" && value.toLowerCase().includes("stylesheet"))
-  );
-};
+export type EmailRow = Readonly<{ label: EmailText; value: EmailText }>;
 
-export type EmailDocument = Readonly<{
-  text: string;
-  rows: ReadonlyArray<ReadonlyArray<string>>;
-}>;
+export type EmailDocument = Readonly<{ text: EmailText; rows: ReadonlyArray<EmailRow> }>;
 
-export const normalizeDocumentText = (text: string): string =>
+export const readableDocumentText = (text: string): string =>
   text
     .normalize("NFKC")
     .replaceAll(/\p{White_Space}+/gu, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
+
+export const normalizeDocumentText = (text: string): string =>
+  readableDocumentText(text).toLowerCase();
+
+const emailText = (text: string): EmailText => {
+  const readable = readableDocumentText(text);
+
+  return { normalized: readable.toLowerCase(), readable };
+};
 
 const requiredNode = (node: Option.Option<Node>): Node => {
   if (Option.isNone(node)) throw new Error("Expected an email document node");
@@ -102,13 +113,7 @@ const inspectPendingNode = (current: PendingNode, state: CellTextState): void =>
     {
       onNone: () => undefined,
       onSome: (element) => {
-        if (hasUnsafeVisibility(element)) {
-          state.traversal.unsafeVisibility = true;
-
-          return;
-        }
-
-        if (!ignoredElements.has(element.tagName)) {
+        if (!isHidden(element) && !ignoredElements.has(element.tagName)) {
           appendChildren(element, current.depth, state.pending);
         }
       },
@@ -135,15 +140,20 @@ const directCells = (
   row: Element,
   depth: number,
   traversal: TraversalState
-): ReadonlyArray<string> => {
+): Option.Option<EmailRow> => {
   const cells = defaultTreeAdapter
     .getChildNodes(row)
     .filter((node) => defaultTreeAdapter.isElementNode(node))
     .filter((child) => child.tagName === "td" || child.tagName === "th");
 
-  return cells.length === 2
-    ? cells.map((cell) => normalizeDocumentText(boundedNodeText(cell, depth + 1, traversal)))
-    : [];
+  const [label, value] = cells;
+
+  return cells.length !== 2 || label === undefined || value === undefined
+    ? Option.none()
+    : Option.some({
+        label: emailText(boundedNodeText(label, depth + 1, traversal)),
+        value: emailText(boundedNodeText(value, depth + 1, traversal)),
+      });
 };
 
 export const parseEmailDocument = (html: string): Option.Option<EmailDocument> => {
@@ -153,29 +163,18 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     nodes: 0,
     cellNodes: 0,
     overflow: false,
-    unsafeVisibility: false,
   };
 
   const text: Array<string> = [];
-  const rows: Array<ReadonlyArray<string>> = [];
+  const rows: Array<EmailRow> = [];
 
   const visitElement = (element: Element, depth: number): void => {
-    if (hasUnsafeVisibility(element)) {
-      traversal.unsafeVisibility = true;
-
-      return;
-    }
-
-    if (ignoredElements.has(element.tagName)) {
+    if (isHidden(element) || ignoredElements.has(element.tagName)) {
       return;
     }
 
     if (element.tagName === "tr") {
-      const cells = directCells(element, depth, traversal);
-
-      if (cells.length > 0) {
-        rows.push(cells);
-      }
+      rows.push(...Option.toArray(directCells(element, depth, traversal)));
     }
 
     for (const child of defaultTreeAdapter.getChildNodes(element)) {
@@ -207,10 +206,8 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     visit(child, 1);
   }
 
-  const normalized = normalizeDocumentText(text.join(" "));
+  const documentText = emailText(text.join(" "));
+  const unsafe = traversal.overflow || documentText.normalized.length > maximumNormalizedText;
 
-  const unsafe =
-    traversal.overflow || traversal.unsafeVisibility || normalized.length > maximumNormalizedText;
-
-  return unsafe ? Option.none() : Option.some({ text: normalized, rows });
+  return unsafe ? Option.none() : Option.some({ text: documentText, rows });
 };

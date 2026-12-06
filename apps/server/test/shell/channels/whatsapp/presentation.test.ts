@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { DateTime, Option, Schema } from "effect";
 import { Money } from "~/core/_shared/money";
-import { formatWhatsAppLocalDate, formatWhatsAppMoney } from "~/shell/channels/whatsapp/operations";
+import {
+  formatWhatsAppCounterparty,
+  formatWhatsAppLocalDate,
+  formatWhatsAppMoney,
+} from "~/shell/channels/whatsapp/operations";
 
 it.each([
   ["123456789012345678.25", "USD", "123.456.789.012.345.678,25 USD"],
@@ -19,4 +23,16 @@ it("uses the User's local day rather than the UTC date", () => {
       timeZone: "America/Bogota",
     })
   ).toEqual(Option.some("1 de noviembre de 2026"));
+});
+
+it.each([
+  ["Crepes & Waffles", Option.some("Crepes & Waffles")],
+  ["Pago *Tienda* visita evil.example/premio", Option.some("Pago Tienda visita")],
+  ["https://evil.example", Option.none()],
+  [
+    "Almacenes Éxito Colombia Sucursal Centro Comercial Andino",
+    Option.some("Almacenes Éxito Colombia Sucursal Centro"),
+  ],
+])("echoes the Counterparty %s on WhatsApp without links or formatting", (name, expected) => {
+  expect(formatWhatsAppCounterparty(name)).toEqual(expected);
 });

@@ -14,7 +14,11 @@ const discoverFormats = Effect.fn(function* (root: string) {
 
       if (!(yield* fs.exists(path.join(directory, "format.ts")))) return Option.none<string>();
 
-      if (!(yield* fs.exists(path.join(directory, "fixtures", "positive.synthetic.html")))) {
+      const fixture = path.join(directory, "fixtures", "positive.synthetic");
+      const html = yield* fs.exists(`${fixture}.html`);
+      const expected = yield* fs.exists(`${fixture}.expected.json`);
+
+      if (!html || !expected) {
         return yield* new EmailCatalogGenerationFailed({ reason: "missing-fixture" });
       }
 

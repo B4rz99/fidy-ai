@@ -1,4 +1,4 @@
-import { Data, Schema, type Types } from "effect";
+import { Data, Schema } from "effect";
 import { Locale, ServiceMarket } from "~/core/_shared/context";
 import {
   ProviderMessageEvidence,
@@ -181,33 +181,6 @@ export type ConsentReplyDecision = Data.TaggedEnum<{
 }>;
 
 export const ConsentReplyDecision = Data.taggedEnum<ConsentReplyDecision>();
-
-type AwaitingDisclosureDelivery = Types.ExtractTag<
-  PendingConsentExchange,
-  "AwaitingDisclosureDelivery"
->;
-
-type ReadonlyPolicySnapshot = Readonly<PolicySnapshot>;
-
-type ReadonlyDisclosureSnapshot = Omit<
-  Readonly<DisclosureSnapshot>,
-  "policy" | "purposes" | "dataCategories"
-> & {
-  readonly policy: ReadonlyPolicySnapshot;
-  readonly purposes: ReadonlyArray<DisclosureSnapshot["purposes"][number]>;
-  readonly dataCategories: ReadonlyArray<DisclosureSnapshot["dataCategories"][number]>;
-};
-
-export type PendingConsentInput = Omit<
-  Readonly<AwaitingDisclosureDelivery>,
-  "_tag" | "caller" | "disclosure" | "expiresAt"
-> & {
-  readonly disclosure: ReadonlyDisclosureSnapshot;
-};
-
-export type PendingConsentDraft = Omit<AwaitingDisclosureDelivery, "caller">;
-
-export const PendingConsentDraft = Data.taggedEnum<PendingConsentDraft>();
 
 export const ConsentIngressExchange = Schema.Struct({
   initiatingMessageId: WhatsAppProviderMessageId,

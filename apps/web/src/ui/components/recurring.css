@@ -9,8 +9,14 @@
   min-height: 100svh;
 }
 @media (min-width: 901px) {
+  [data-recurring-slot="workspace"] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
   .application-workspace [data-recurring-slot="workspace"] {
-    margin-top: -90px;
+    margin-top: calc(-1 * var(--application-controls-band));
     display: flow-root;
   }
 }
@@ -276,6 +282,11 @@
   background: var(--recurring-context);
   color: inherit;
   min-height: calc(100svh - 154px);
+}
+@media (min-width: 901px) {
+  [data-recurring-slot="workspace"] [data-recurring-slot="context-panel"] {
+    min-height: 0;
+  }
 }
 [data-recurring-slot="panel-body"] {
   min-width: 0;
@@ -564,4 +575,33 @@
 [data-recurring-slot="fulfillment-facts"] dd {
   min-width: 0;
   white-space: pre-wrap;
+}
+
+@media (min-width: 901px) {
+  .application-workspace [data-recurring-route] {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .application-workspace [data-recurring-route]:has([data-recurring-slot="workspace"]) {
+    margin-top: calc(-1 * var(--application-controls-band));
+  }
+
+  .application-workspace [data-recurring-route] > div {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .application-workspace [data-recurring-route] [data-recurring-slot="workspace"] {
+    flex: 1 1 auto;
+    margin-top: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }

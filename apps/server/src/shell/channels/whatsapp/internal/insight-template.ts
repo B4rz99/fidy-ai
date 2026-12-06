@@ -1,14 +1,13 @@
 import { Effect, Option, Schema } from "effect";
 import { TranscriptText } from "~/core/agent/contract";
 import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
 import {
   InsightTemplateConfiguration,
   type InsightTemplateSender,
   InsightTemplateSummary,
   InsightTemplateUnavailable,
 } from "~/shell/channels/whatsapp/contract";
-import { sendKapsoMessage } from "./kapso-client";
+import { sendKapsoMessage, templateMessage } from "./kapso-client";
 
 const maximumTemplateLength = 1024;
 
@@ -61,15 +60,12 @@ export const buildInsightTemplateSender = (
           return yield* new InsightTemplateUnavailable({ cause: undefined });
         }
 
-        const body = yield* Schema.encodeEffect(UnknownJsonString)({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
+        const body = yield* templateMessage({
           recipient: request.recipient,
-          type: "template",
-          biz_opaque_callback_data: request.correlationToken,
+          correlationToken: request.correlationToken,
           template: {
             name: configuration.value.name,
-            language: { code: configuration.value.language },
+            language: configuration.value.language,
             components: [
               { type: "body", parameters: [{ type: "text", text: prepared.parameter }] },
             ],

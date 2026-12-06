@@ -64,4 +64,12 @@ const AlertAction = ({ className, ...props }: DivProps): React.JSX.Element => (
   <div data-slot="alert-action" className={cn("absolute top-2 right-2", className)} {...props} />
 );
 
-export { Alert, AlertAction, AlertDescription, AlertTitle };
+const AlertActions = ({ className, ...props }: DivProps): React.JSX.Element => (
+  <div
+    data-slot="alert-actions"
+    className={cn("flex flex-wrap gap-2 pt-2.5 group-has-[>svg]/alert:col-start-2", className)}
+    {...props}
+  />
+);
+
+export { Alert, AlertAction, AlertActions, AlertDescription, AlertTitle };

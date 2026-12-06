@@ -1,6 +1,12 @@
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
-import { type TrialPeriod, User, type UserId } from "./contract";
+import { TrialPeriod, User, type UserId } from "./contract";
+
+export const trialPeriodStartingAt = (createdAt: DateTime.Utc): TrialPeriod =>
+  Schema.decodeSync(TrialPeriod)({
+    startedAt: DateTime.formatIso(createdAt),
+    endsAt: DateTime.formatIso(DateTime.addDuration(createdAt, "168 hours")),
+  });
 
 export const isTrialPeriodActive = Effect.fn("isTrialPeriodActive")(function* (
   trialPeriod: TrialPeriod,
@@ -20,9 +26,6 @@ export const makeColombianUser = ({
     serviceMarket: ServiceMarket.make("CO"),
     locale: Locale.make("es-CO"),
     timeZone: IanaTimeZone.make("America/Bogota"),
-    trialPeriod: {
-      startedAt: createdAt,
-      endsAt: DateTime.addDuration(createdAt, "168 hours"),
-    },
+    trialPeriod: trialPeriodStartingAt(createdAt),
     createdAt,
   });

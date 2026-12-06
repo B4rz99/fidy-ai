@@ -5,6 +5,7 @@ import {
   observeNativePending,
 } from "../runtime/operational-health/operations";
 import { HostedPauseNotice } from "../insights/contract";
+import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
 import { localProactivityObservations, nativePauseNotice } from "../insights/operations";
 import { BudgetThresholdEvaluation } from "../budgets/contract";
 import {
@@ -17,13 +18,30 @@ import { handleLocalProcessingConsent } from "../consent/runtime";
 import { processingConsentTransport } from "../../src/shell/processing-consent/runtime";
 import { recoverLocalAudit, repairLocalAuditAlarm } from "../audit/operations";
 import { inspectUncertainty } from "./internal/uncertainty";
-import { pendingExecutionRecoveryMs } from "../agent/contract";
+import { forwardingAddressPromise, pendingExecutionRecoveryMs } from "../agent/contract";
 import {
   nativeReminderActivity,
   recoverLocalReminders,
   repairLocalReminderAlarm,
 } from "../insights/runtime";
 import type { NativeReminderEnvironment } from "../insights/contract";
+import { advanceOnboarding } from "../onboarding/runtime";
+import {
+  connectionStanding,
+  decideConnection,
+  issueConnectCode,
+  offerWhatsAppConnection,
+  onboardingWake,
+  ownsWhatsAppConnectionPath,
+  recordConnectionSetback,
+  recordEmailOfferDelivered,
+} from "../onboarding/operations";
+import {
+  localConnectionOfferUrl,
+  localConnectionSetbackUrl,
+  localSignupUrl,
+} from "../onboarding/contract";
+import { whatsappConnectionPaths } from "../../src/shell/onboarding/contract";
 import {
   acceptLocalHostedText,
   admitLocalHostedDocument,
@@ -33,6 +51,8 @@ import {
   recoverLocalHosted,
   repairLocalHostedAlarm,
 } from "../agent/runtime";
+import { replaceLocalProposedAnswer } from "../agent/operations";
+import { forwardingAddressStanding } from "../whatsapp/operations";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
 import { confirmHandoffUrl, localDrainUrl, localPurgeUrl } from "../erasure-store/contract";
 import {
@@ -50,27 +70,31 @@ import {
   Layer,
   ManagedRuntime,
   Option,
+  Redacted,
   Result,
   Schema,
 } from "effect";
+import { TranscriptText } from "../../src/core/agent/contract";
+import { UserId } from "../../src/core/identity/contract";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
+import { OutboundHttp } from "../../src/shell/outbound-http/operations";
+import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
-  localEmailUrl,
   localMediaUrl,
   localSampleReviewUrl,
 } from "../ingestion/contract";
 import {
   admitLocalDocument,
-  admitLocalEmail,
   admitLocalMedia,
   localPendingStatement,
   localSampleReview,
   localStatementActivity,
-  processLocalEmail,
   recoverLocalIngestion,
   repairLocalIngestionAlarm,
+  serveEmailCapture,
 } from "../ingestion/runtime";
 import {
   checkConnectionAlarm,
@@ -174,7 +198,13 @@ import {
   statusDeliveryUrl,
   voiceRefusalUrl,
 } from "../whatsapp/contract";
-import { nativeDeliveryRequest, nativeVoiceRefusal } from "../whatsapp/runtime";
+import {
+  deliverLocalNotices,
+  nativeDeliveryRequest,
+  nativeVoiceRefusal,
+  repairLocalNoticeAlarm,
+} from "../whatsapp/runtime";
+import type { NoticeEnvironment } from "../whatsapp/contract";
 import {
   type LocalBillingCollection,
   type LocalRefundWork,
@@ -199,6 +229,7 @@ import {
 import {
   dispatchLocalForwarding,
   dispatchLocalReview,
+  forwardingAddressOf,
   isLocalForwardingOperation,
   isLocalReviewOperation,
 } from "../ingestion/operations";
@@ -211,6 +242,7 @@ import {
 import { browserSessionRequest } from "./internal/browser-session";
 import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
 import { completeLocalBootstrap } from "./internal/bootstrap";
+import { createWhatsAppUser } from "./internal/whatsapp-signup";
 
 import {
   cancelLocalSubscription,
@@ -258,10 +290,18 @@ import {
 
 const uncertainCheckStatus = 503;
 
+const bootstrapUrls = [
+  bootstrapCompleteUrl,
+  bootstrapCancelUrl,
+  "https://user.invalid/bootstrap/status",
+  localSignupUrl,
+];
+
 type UserStoreEnvironment = {
   WHATSAPP_SANDBOX_PHONE_NUMBER_ID: string;
 } & Partial<Readonly<{ RELEASE_GIT_SHA: string }>> &
   NativeReminderEnvironment &
+  NoticeEnvironment &
   WompiBindings &
   LocalIngestionEnvironment &
   BancolombiaSandboxEnvironment &
@@ -301,6 +341,8 @@ const completedAlarm = (summary: { failedFamilies: number }): Effect.Effect<void
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
+const StoreUser = Schema.Array(Schema.Struct({ id: UserId }));
+
 const unavailableOnFailure = <A, E, R>(
   work: Effect.Effect<A, E, R>
 ): Effect.Effect<A | Response, never, R> =>
@@ -308,6 +350,85 @@ const unavailableOnFailure = <A, E, R>(
     Effect.tapCause(Effect.logDebug),
     Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
   );
+
+const noticeSenders = (env: UserStoreEnvironment): Layer.Layer<HostedSender | TemplateSenders> => {
+  const apiKey = Redacted.make(env.KAPSO_API_KEY);
+
+  return Layer.unwrap(
+    Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
+      Layer.merge(
+        HostedSender.layer({
+          apiKey,
+          httpClient,
+          sandboxPhoneNumberId: Option.filter(
+            Option.fromUndefinedOr(env.WHATSAPP_SANDBOX_PHONE_NUMBER_ID),
+            (id) => id.length > 0
+          ),
+        }),
+        TemplateSenders.layer.pipe(Layer.provide(OutboundHttp.kapsoLayer(apiKey)))
+      )
+    )
+  ).pipe(Layer.provide(OutboundHttpLive));
+};
+
+const deliverThenOffer = Effect.fn(
+  function* (
+    env: UserStoreEnvironment,
+    storage: DurableObjectStorage,
+    owns: (id: string) => boolean
+  ) {
+    const delivered = yield* Effect.scoped(
+      Effect.flatMap(Layer.build(noticeSenders(env)), (services) =>
+        deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
+      )
+    );
+
+    const sql = yield* SqliteClient;
+
+    const [held] = yield* Schema.decodeUnknownEffect(StoreUser)(
+      yield* sql`SELECT id FROM users LIMIT 1`
+    );
+
+    if (held === undefined) {
+      return { attempted: delivered.attempted, failed: delivered.failed };
+    }
+
+    const user = held.id;
+    const forwarding = yield* forwardingAddressStanding(user);
+
+    if (forwarding.status === "unsettled") {
+      return { attempted: delivered.attempted, failed: delivered.failed };
+    }
+
+    if (forwarding.status === "uncertain" || forwarding.status === "failed") {
+      const address = yield* forwardingAddressOf(user);
+
+      yield* replaceLocalProposedAnswer({
+        promise: forwardingAddressPromise,
+        replacement: TranscriptText.make("Tu dirección de reenvío es " + address + "."),
+      });
+    }
+
+    const offered = yield* offerLocalHostedReply(env, storage, owns);
+
+    if (
+      offered.attempted === 1 &&
+      (offered.delivery === "accepted" || offered.delivery === "ambiguous")
+    ) {
+      yield* recordEmailOfferDelivered({
+        user: offered.user,
+        turn: offered.turn,
+        answer: offered.answer,
+      });
+    }
+
+    return {
+      attempted: delivered.attempted + offered.attempted,
+      failed: delivered.failed + offered.failed,
+    };
+  },
+  Effect.mapError((cause) => new Cause.UnknownError(cause))
+);
 
 export class UserStore extends DurableObject<UserStoreEnvironment> {
   protected connectionAdapters(): ConnectionAdapters {
@@ -476,6 +597,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           recoverLocalReminders(this.env, this.ctx.storage, this.owns).pipe(
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
+          advanceOnboarding(this.env, this.ctx.storage),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),
@@ -493,9 +615,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           ...this.connectionFamilies(current),
           recoverLocalPATExpiry(current, this.ctx.storage),
           ...this.billingOffers(current),
-          offerLocalHostedReply(this.env, this.ctx.storage, this.owns).pipe(
-            Effect.mapError((cause) => new Cause.UnknownError(cause))
-          ),
+          deliverThenOffer(this.env, this.ctx.storage, this.owns),
         ] as const;
 
         type Work = (typeof families)[number];
@@ -694,18 +814,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
     }
 
-    if (
-      request.method === "POST" &&
-      [bootstrapCompleteUrl, bootstrapCancelUrl, "https://user.invalid/bootstrap/status"].includes(
-        request.url
-      )
-    ) {
-      return this.runtime.runPromise(
-        completeLocalBootstrap(request, this.env, this.owns).pipe(
-          Effect.tapCause(Effect.logDebug),
-          Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-        )
-      );
+    if (request.method === "POST" && bootstrapUrls.includes(request.url)) {
+      return this.bootstrap(request);
     }
 
     return this.registration().then(
@@ -728,6 +838,20 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
         );
       },
       () => canonicalAdmissionUnavailable()
+    );
+  }
+
+  private bootstrap(request: Request): Promise<Response> {
+    return this.runtime.runPromise(
+      request.url === localSignupUrl
+        ? unavailableOnFailure(
+            createWhatsAppUser(
+              request,
+              { maintenance: this.env.MAINTENANCE, storage: this.ctx.storage },
+              this.owns
+            )
+          )
+        : unavailableOnFailure(completeLocalBootstrap(request, this.env, this.owns))
     );
   }
 
@@ -801,6 +925,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLoginAlarm(current, storage),
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
+            repairLocalNoticeAlarm(current, storage),
+            onboardingWake(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),
             repairReceiptAlarm(current, storage),
@@ -836,6 +962,16 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           release: this.env.CF_VERSION_METADATA.id,
         })
       )
+    );
+  }
+
+  private emailCaptureRequest(
+    request: Request,
+    owns: (id: string) => boolean
+  ): Option.Option<Promise<Response>> {
+    return Option.map(
+      serveEmailCapture({ request, env: this.env, owns, storage: this.ctx.storage }),
+      (served) => this.runtime.runPromise(served)
     );
   }
 
@@ -879,10 +1015,9 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           )
         );
       case localSampleReviewUrl:
-      case localEmailUrl:
         return Option.some(
           this.runtime.runPromise(
-            (request.url === localEmailUrl ? admitLocalEmail(unit) : localSampleReview(unit)).pipe(
+            localSampleReview(unit).pipe(
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )
@@ -899,15 +1034,6 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     const unit = { request, env: this.env, owns, storage: this.ctx.storage };
 
     switch (request.url) {
-      case "https://coordinator.internal/forwarded-email-work":
-        return Option.some(
-          this.runtime.runPromise(
-            processLocalEmail(request, this.env, owns).pipe(
-              Effect.tapCause(Effect.logDebug),
-              Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
-            )
-          )
-        );
       case "https://coordinator.internal/statement-work":
         return Option.some(
           this.runtime.runPromise(
@@ -1140,18 +1266,70 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       );
     }
 
+    return this.credentialSecurityRequest(request, path, owns);
+  }
+  private credentialSecurityRequest(
+    request: Request,
+    path: string,
+    owns: (id: string) => boolean
+  ): Option.Option<Promise<Response>> {
+    if (ownsProviderLinkPath(path)) {
+      return Option.some(
+        this.runtime.runPromise(linkLocalProvider({ request, directory: this.env.DIRECTORY, owns }))
+      );
+    }
+
+    if (ownsWhatsAppConnectionPath(path)) {
+      return Option.some(this.whatsappConnectionRequest(request, path, owns));
+    }
+
+    if (request.url === localConnectionOfferUrl || request.url === localConnectionSetbackUrl) {
+      const work =
+        request.url === localConnectionOfferUrl
+          ? offerWhatsAppConnection(request, owns, this.ctx.storage)
+          : recordConnectionSetback(request, owns);
+
+      return Option.some(
+        this.runtime.runPromise(
+          work.pipe(
+            Effect.tapCause(Effect.logDebug),
+            Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
+          )
+        )
+      );
+    }
+
     if (path === "/recovery/backup-code/rotate") {
-      return respond(
-        rotateLocalRecovery({
-          request,
-          directory: this.env.DIRECTORY,
-          owns,
-          storage: this.ctx.storage,
-        })
+      return Option.some(
+        this.runtime.runPromise(
+          rotateLocalRecovery({
+            request,
+            directory: this.env.DIRECTORY,
+            owns,
+            storage: this.ctx.storage,
+          })
+        )
       );
     }
 
     return Option.none();
+  }
+  private whatsappConnectionRequest(
+    request: Request,
+    path: string,
+    owns: (id: string) => boolean
+  ): Promise<Response> {
+    const connection = { request, directory: this.env.DIRECTORY, owns, storage: this.ctx.storage };
+
+    if (path === whatsappConnectionPaths.issue) {
+      return this.runtime.runPromise(issueConnectCode(connection));
+    }
+
+    if (path === whatsappConnectionPaths.standing) {
+      return this.runtime.runPromise(connectionStanding(connection));
+    }
+
+    return this.runtime.runPromise(decideConnection(connection));
   }
   private registeredRequest(request: Request, registered: boolean): Promise<Response> {
     const owns = (userId: string): boolean => registered && this.owns(userId);
@@ -1167,7 +1345,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       }
 
       const ingestion = this.inboxRequest(request, owns).pipe(
-        Option.orElse(() => this.ingestionRequest(request, owns))
+        Option.orElse(() => this.ingestionRequest(request, owns)),
+        Option.orElse(() => this.emailCaptureRequest(request, owns))
       );
 
       if (Option.isSome(ingestion)) return ingestion.value;

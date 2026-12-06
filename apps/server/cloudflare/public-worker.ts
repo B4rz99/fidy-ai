@@ -8,9 +8,11 @@ import {
 import { cliDistributionResponse } from "./cli-distribution/runtime";
 import {
   microsoftProviderPaths,
+  providerLinkPaths,
   providerPaths,
 } from "../src/shell/provider-authentication/contract";
 import { oauthPaths } from "../src/shell/oauth-agents/contract";
+import { whatsappConnectionPaths } from "../src/shell/onboarding/contract";
 import { processingConsentTransport } from "../src/shell/processing-consent/runtime";
 import { connectionBrowserTransport } from "../src/shell/connections/runtime";
 import {
@@ -242,6 +244,8 @@ const emailAuthenticationPaths = [
 
 const postPaths = new Set<string>([
   callbackPath,
+  ...Object.values(providerLinkPaths),
+  ...Object.values(whatsappConnectionPaths),
   wompiBillingEventPath,
   rotateRecoveryPath,
   ...replacementPaths,
@@ -265,6 +269,8 @@ const postPaths = new Set<string>([
 
 const browserMutationPaths = new Set<string>([
   rotateRecoveryPath,
+  ...Object.values(providerLinkPaths),
+  ...Object.values(whatsappConnectionPaths),
   ...replacementPaths,
   microsoftProviderPaths.start,
   microsoftProviderPaths.status,
@@ -386,6 +392,8 @@ const providerHeaders = (request: Request, path: string): Headers =>
 const cookieForwardPaths = new Set<string>([
   "/web/session/logout",
   rotateRecoveryPath,
+  ...Object.values(providerLinkPaths),
+  ...Object.values(whatsappConnectionPaths),
   statementStagingPath,
   ...hostedBrowserPaths,
 ]);

@@ -1,5 +1,7 @@
 import { localDocumentUrl, localMediaUrl } from "../../ingestion/contract";
-import { directoryName, replaceIdentityUrl, whatsappOwnerUrl } from "../../directory/contract";
+import { directoryName, replaceIdentityUrl } from "../../directory/contract";
+import { CallerAdmission, type MemberContent } from "../../onboarding/contract";
+import { admitWhatsAppCaller } from "../../onboarding/runtime";
 import {
   type WhatsAppIngressEnvironment as Environment,
   VoiceRefusal,
@@ -12,12 +14,10 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 import { OutboundHttpLive, installedProviderFetch } from "../../outbound-http/runtime";
 import { nativeStatusAdmission } from "./registered-send";
-import { routeNativeInvitation } from "../../provider-authentication/runtime";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { Sha256Digest } from "../../../src/shell/consent/contract";
 import {
   type WhatsAppDocument,
-  type WhatsAppInboundEvent,
   type WhatsAppText,
   type WhatsAppVoiceTranscript,
   maxWhatsAppFutureTimestampMinutes,
@@ -45,7 +45,7 @@ import {
 } from "effect";
 import { Hex } from "effect/encoding";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { UserId } from "../../../src/core/identity/contract";
+import { type UserId } from "../../../src/core/identity/contract";
 import { cloudflareWorkerTelemetry } from "../../runtime/telemetry/operations";
 
 const HTTP_OK = 200;
@@ -56,6 +56,8 @@ const HTTP_CONFLICT = 409;
 
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 
+const HTTP_TOO_MANY_REQUESTS = 429;
+
 const HTTP_UNPROCESSABLE = 422;
 
 const HTTP_UNAVAILABLE = 503;
@@ -64,13 +66,6 @@ const dayMs = 86_400_000;
 
 const maxInitiatingEventAgeMs =
   dayMs - Duration.toMillis(Duration.minutes(maxWhatsAppFutureTimestampMinutes));
-
-type TextInbound = WebhookInbound &
-  Readonly<{
-    event: WhatsAppInboundEvent & {
-      content: typeof WhatsAppText.Type;
-    };
-  }>;
 
 const boundedBody = (request: Request): Effect.Effect<Option.Option<Uint8Array>, void> => {
   const stream = request.body;
@@ -128,8 +123,6 @@ const joinChunks = (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Arr
 
   return body;
 };
-
-const isResponse = Schema.is(Schema.instanceOf(Response));
 
 type WebhookBase = Readonly<{
   rawBody: Uint8Array;
@@ -192,88 +185,42 @@ const withHostedContent = (
     Match.orElse((spoken): WhatsAppTurnAdmission => ({ ...admission, text: spoken.text }))
   );
 
-const routeHostedInbound = (
+const routeKnownInbound = (
   environment: Environment,
   input: WebhookInbound,
-  resolved?: UserId
-): Effect.Effect<Option.Option<Response>, void, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const known =
-      resolved === undefined ? yield* findOwner(environment, input) : Option.some(resolved);
-
-    if (isResponse(known)) return Option.some(known);
-
-    if (Option.isNone(known)) {
-      return Predicate.isTagged(input.event.content, "Image")
-        ? Option.some(answer(HTTP_UNAVAILABLE))
-        : Option.none();
-    }
-
-    const userId = known.value;
-
-    const response = yield* Match.value(input.event.content).pipe(
-      Match.tag("Image", (image) =>
-        routeAttachment(environment, input, {
-          userId,
-          mediaId: image.mediaId,
-          caption: Option.some(Option.getOrElse(image.caption, () => "")),
-        })
-      ),
-      Match.tag("UnusableVoiceTranscript", () => refuseVoice(environment, input, userId)),
-      Match.orElse((content) =>
-        attempt(() =>
-          environment.onHostedText(
-            withHostedContent(hostedAdmission(environment, input, userId), content)
-          )
+  { user: userId, content }: Readonly<{ user: UserId; content: MemberContent }>
+): Effect.Effect<Response, void, HttpClient.HttpClient> =>
+  Match.value(content).pipe(
+    Match.tag("Document", (document) =>
+      routeAttachment(environment, input, {
+        userId,
+        mediaId: document.mediaId,
+        caption: Option.none(),
+      })
+    ),
+    Match.tag("Image", (image) =>
+      routeAttachment(environment, input, {
+        userId,
+        mediaId: image.mediaId,
+        caption: Option.some(Option.getOrElse(image.caption, () => "")),
+      })
+    ),
+    Match.tag("UnusableVoiceTranscript", () => refuseVoice(environment, input, userId)),
+    Match.orElse((content) =>
+      attempt(() =>
+        environment.onHostedText(
+          withHostedContent(hostedAdmission(environment, input, userId), content)
         )
       )
-    );
-
-    return Option.some(response);
-  });
-
-const routeTextInbound = (
-  environment: Environment,
-  input: TextInbound
-): Effect.Effect<
-  Response,
-  void,
-  Digest.Digest | SecureRandom.SecureRandom | HttpClient.HttpClient
-> =>
-  Effect.gen(function* () {
-    const selected = yield* routeNativeInvitation(environment, input);
-
-    if (isResponse(selected)) return selected;
-
-    return Option.getOrElse(yield* routeHostedInbound(environment, input, selected), () =>
-      answer(HTTP_CONFLICT)
-    );
-  });
-
-const missingRecipient = 404;
-
-const findOwner = Effect.fn(function* (environment: Environment, input: WebhookInbound) {
-  const directory = environment.DIRECTORY;
-
-  if (directory === undefined) return answer(HTTP_UNAVAILABLE);
-  const { businessPortfolioId: portfolio, businessScopedUserId: bsuid } = input.event.caller;
-
-  const route = yield* attempt(() =>
-    directory
-      .getByName(directoryName)
-      .fetch(whatsappOwnerUrl, { method: "POST", body: JSON.stringify({ portfolio, bsuid }) })
+    )
   );
 
-  if (route.status === missingRecipient) return Option.none<UserId>();
-
-  if (!route.ok) return answer(HTTP_UNAVAILABLE);
-
-  const target = yield* Schema.decodeUnknownEffect(Schema.Struct({ userId: UserId }))(
-    yield* attempt(() => route.json())
-  ).pipe(Effect.mapError(() => undefined));
-
-  return Option.some(target.userId);
-});
+const answeredStatus = {
+  settled: HTTP_OK,
+  conflict: HTTP_CONFLICT,
+  limited: HTTP_TOO_MANY_REQUESTS,
+  retry: HTTP_UNAVAILABLE,
+} as const;
 
 const routeAttachment = Effect.fn(function* (
   environment: Environment,
@@ -307,24 +254,6 @@ const routeAttachment = Effect.fn(function* (
       .getByName(userId)
       .fetch(Option.isNone(caption) ? localDocumentUrl : localMediaUrl, { method: "POST", body })
   );
-});
-
-const routeDocument = Effect.fn(function* (
-  environment: Environment,
-  input: WebhookInbound,
-  mediaId: string
-) {
-  const owner = yield* findOwner(environment, input);
-
-  if (isResponse(owner)) return owner;
-
-  return Option.isNone(owner)
-    ? answer(HTTP_UNPROCESSABLE)
-    : yield* routeAttachment(environment, input, {
-        userId: owner.value,
-        mediaId,
-        caption: Option.none(),
-      });
 });
 
 const routeIdentityChange = Effect.fn(function* (base: WebhookBase, environment: Environment) {
@@ -416,19 +345,11 @@ const handleInbound = (
       receivedAtMs: DateTime.toEpochMillis(base.receivedAt),
     };
 
-    if (Predicate.isTagged(input.event.content, "Document")) {
-      return yield* routeDocument(environment, input, input.event.content.mediaId);
-    }
+    const admission = yield* admitWhatsAppCaller(environment, input);
 
-    if (!Predicate.isTagged(input.event.content, "Text")) {
-      const hosted = yield* routeHostedInbound(environment, input);
-
-      return Option.isSome(hosted) ? hosted.value : answer(HTTP_UNPROCESSABLE);
-    }
-
-    return yield* routeTextInbound(environment, {
-      ...input,
-      event: { ...input.event, content: input.event.content },
+    return yield* CallerAdmission.$match(admission, {
+      Member: (member) => routeKnownInbound(environment, input, member),
+      Answered: ({ outcome }) => Effect.succeed(answer(answeredStatus[outcome])),
     });
   });
 

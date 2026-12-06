@@ -1,5 +1,11 @@
 import { DateTime, Schema, SchemaTransformation } from "effect";
 
+const hoursPerDay = 24;
+
+export const hourMs = 3_600_000;
+
+export const dayMs = hoursPerDay * hourMs;
+
 const rfc3339 =
   /^(?:[0-9]{3}[1-9]|[0-9]{2}[1-9][0-9]|[0-9][1-9][0-9]{2}|[1-9][0-9]{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:0[0-9]|1[0-5]):[0-5][0-9])$/u;
 
@@ -56,6 +62,11 @@ const canonicalUtcDateTime = Schema.DateTimeUtc.check(
     maximum: DateTime.makeUnsafe("9999-12-31T23:59:59.999Z"),
   })
 );
+
+export type DeliveryWindow =
+  | Readonly<{ status: "ready" }>
+  | Readonly<{ status: "deferred"; until: number }>
+  | Readonly<{ status: "expired" }>;
 
 export const UtcTimestamp = Schema.String.annotate({ format: "date-time" })
   .check(Schema.isPattern(rfc3339), existingCalendarDate)

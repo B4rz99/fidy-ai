@@ -199,7 +199,14 @@ export { PATActivity } from "~/shell/tokens/contract";
 
 export type { AuthenticationProvider } from "~/shell/web-authentication/contract";
 
-export { fidyWhatsAppUrl, ProviderHandoffSearch } from "~/shell/web-authentication/contract";
+export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
+
+export { connectCommand } from "~/shell/onboarding/contract";
+
+export type {
+  WhatsAppConnectionSetback,
+  WhatsAppConnectionStanding,
+} from "~/shell/onboarding/contract";
 
 export { BudgetMonth } from "~/core/budgets/contract";
 

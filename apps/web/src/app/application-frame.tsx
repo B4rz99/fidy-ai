@@ -1,4 +1,6 @@
 import { useNavigationPreparation } from "./navigation-preparation";
+import { ProviderLinkPrompt } from "@/features/provider-link/feature";
+import { WhatsAppFirstPrompt } from "@/features/whatsapp-connection/feature";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
@@ -125,6 +127,11 @@ const ProductApplicationFrame = ({
         )
       }
     >
+      {independentControls ? null : (
+        <WhatsAppFirstPrompt>
+          <ProviderLinkPrompt />
+        </WhatsAppFirstPrompt>
+      )}
       <Outlet />
       {oauthReview ? <OAuthAgent /> : null}
       {independentControls ? null : (

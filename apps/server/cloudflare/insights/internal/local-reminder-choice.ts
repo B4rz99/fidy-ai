@@ -80,7 +80,7 @@ const OfferKind = Schema.Union([ProactivityOptInKind, Schema.Literal("weekly-sum
 
 type OfferKind = typeof OfferKind.Type;
 
-type ChoiceSenders = {
+export type ChoiceSenders = {
   category: Option.Option<ProactivityTemplateSender>;
   weekly: Option.Option<WeeklyQuestionSender>;
 };

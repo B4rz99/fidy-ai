@@ -1,6 +1,8 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
+import { emailProviderResponse } from "./email-provider.test-fixture";
+import { breaksModelSafety } from "./model-safety.test-fixture";
 
 type Environment = { PROVIDER_STATE: DurableObjectNamespace };
 
@@ -251,31 +253,79 @@ export class ProviderState extends DurableObject {
 
     return Effect.runPromise(
       Effect.gen(function* () {
+        const email = yield* emailProviderResponse(request, db);
+
+        if (Option.isSome(email)) return email.value;
+
         if (request.url === "https://api.openai.com/v1/chat/completions") {
-          return yield* statementModel(request);
+          return yield* openAiModel(request, db);
         }
 
         if (new URL(request.url).hostname === "api.kapso.ai") {
           return yield* Effect.tryPromise(() => statementProvider(request));
         }
 
-        const path = new URL(request.url).pathname;
-
-        if (request.method === "POST" && path === "/v1/refunds") {
-          return yield* refundFixture(request, db);
-        }
-
-        if (isEnrollmentPath(path)) {
-          return yield* enrollmentProvider(request, path, db);
-        }
-
-        if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
-
-        return yield* cancellationResponse(request, db, path);
+        return yield* wompiResponse(request, db);
       })
     );
   }
 }
+
+const wompiResponse = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
+  const path = new URL(request.url).pathname;
+
+  if (request.method === "POST" && path === "/v1/refunds") {
+    return yield* refundFixture(request, db);
+  }
+
+  if (isEnrollmentPath(path)) {
+    return yield* enrollmentProvider(request, path, db);
+  }
+
+  if (path.startsWith("/v1/transactions")) return yield* chargeFixture(request, db, path);
+
+  return yield* cancellationResponse(request, db, path);
+});
+
+const openAiModel = Effect.fnUntraced(function* (request: Request, db: SqlStorage) {
+  const body = yield* Effect.tryPromise(() => request.clone().text());
+
+  if (body.includes('"notification_email_extraction"')) {
+    return structuredModel(body, db, "email_model");
+  }
+
+  return body.includes('"notification_email_categorization"')
+    ? structuredModel(body, db, "category_model")
+    : yield* statementModel(request);
+});
+
+const structuredModel = (
+  body: string,
+  db: SqlStorage,
+  purpose: "email_model" | "category_model"
+): Response => {
+  db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_requests(body TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ${purpose}_replies(content TEXT NOT NULL)`);
+  db.exec(`INSERT INTO ${purpose}_requests VALUES(?)`, body);
+
+  if (breaksModelSafety(body)) {
+    db.exec("CREATE TABLE IF NOT EXISTS model_safety_violations(body TEXT NOT NULL)");
+    db.exec("INSERT INTO model_safety_violations VALUES(?)", body);
+
+    return new Response(null, { status: 400 });
+  }
+
+  const [reply] = db
+    .exec(`SELECT content FROM ${purpose}_replies ORDER BY rowid LIMIT 1`)
+    .toArray();
+
+  if (reply === undefined) return new Response(null, { status: 503 });
+
+  return Response.json({
+    choices: [{ message: { role: "assistant", content: reply.content }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+  });
+};
 
 const statementModel = Effect.fnUntraced(function* (request: Request) {
   const input = yield* Effect.tryPromise(() => request.text());

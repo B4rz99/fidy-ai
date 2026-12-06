@@ -575,9 +575,12 @@
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
-    margin-top: calc(-1 * var(--application-controls-band));
     min-height: 0;
     overflow: hidden;
+  }
+
+  .application-workspace [data-recurring-route]:has([data-recurring-slot="workspace"]) {
+    margin-top: calc(-1 * var(--application-controls-band));
   }
 
   .application-workspace [data-recurring-route] > div {

@@ -305,10 +305,19 @@ const clearSettlement = Effect.fn(function* (user: UserId) {
   yield* sql`DELETE FROM whatsapp_connection_settlements WHERE user_id=${user}`;
 });
 
+const logDeferredSettlement = (cause: unknown): Effect.Effect<void> =>
+  Effect.logWarning({
+    component: "onboarding",
+    operation: "settleConnection",
+    outcome: "deferred",
+    cause,
+  });
+
 const deferCancelledSettlement = Effect.fn(function* (input: {
   user: UserId;
   exchange: PendingConsentExchangeId;
   expiresAt: number;
+  cause: unknown;
 }) {
   yield* saveSettlement({
     user_id: input.user,
@@ -316,11 +325,7 @@ const deferCancelledSettlement = Effect.fn(function* (input: {
     exchange_id: input.exchange,
     expires_at_ms: input.expiresAt,
   }).pipe(withStoreCapacity("required"));
-  yield* Effect.logWarning({
-    component: "onboarding",
-    operation: "settleConnection",
-    outcome: "deferred",
-  });
+  yield* logDeferredSettlement(input.cause);
 });
 
 const cancelSettlement = Effect.fn(function* (input: {
@@ -342,6 +347,7 @@ const cancelSettlement = Effect.fn(function* (input: {
       user: input.user,
       exchange: input.exchange,
       expiresAt: input.expiresAt,
+      cause: cancelled.failure,
     });
   }
 });
@@ -444,24 +450,22 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
     })
   ).pipe(Effect.result);
 
-  if (Result.isFailure(cancelled) || Result.isFailure(cleared)) {
+  const deferred = Option.firstSomeOf([
+    Result.isFailure(cancelled) ? Option.some(cancelled.failure) : Option.none(),
+    Result.isFailure(cleared) ? Option.some(cleared.failure) : Option.none(),
+  ]);
+
+  if (Option.isSome(deferred)) {
     yield* deferCancelledSettlement({
       user: input.user,
       exchange: input.exchange,
       expiresAt: input.expiresAt,
+      cause: deferred.value,
     });
   }
 
   yield* sql`DELETE FROM whatsapp_connections WHERE user_id=${input.user} AND exchange_id=${input.exchange}`;
 });
-
-const logDeferredSettlement = (cause: unknown): Effect.Effect<void> =>
-  Effect.logWarning({
-    component: "onboarding",
-    operation: "settleConnection",
-    outcome: "deferred",
-    cause,
-  });
 
 const attachConnection = Effect.fn(function* (input: {
   directory: Directory;
@@ -657,6 +661,7 @@ const release = Effect.fn(function* (
       user: session.user,
       exchange: released.exchange_id.value,
       expiresAt: now + connectionRetentionGraceMs,
+      cause: cancelled.failure,
     });
   }
 });

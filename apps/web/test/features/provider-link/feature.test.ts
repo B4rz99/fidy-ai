@@ -57,15 +57,24 @@ const linked: Reply = {
 
 type Verification = "pending" | "verified";
 
+const statusReplies = (verification: ReadonlyArray<Verification>): (() => Reply) => {
+  const pending = [...verification];
+
+  return () => ({
+    status: 200,
+    body: { status: pending.length > 1 ? pending.shift() : pending[0] },
+  });
+};
+
 const providerReplies = (
   link: Reply,
-  verification: Verification,
+  verification: ReadonlyArray<Verification>,
   now: DateTime.Utc
-): ReadonlyMap<string, Reply> =>
-  new Map([
+): ReadonlyMap<string, () => Reply> =>
+  new Map<string, () => Reply>([
     [
       "/web/pairings",
-      {
+      () => ({
         status: 200,
         body: {
           pairingId: "30000000-0000-4000-8000-000000000001",
@@ -74,23 +83,26 @@ const providerReplies = (
           expiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 10 })),
           pollingIntervalSeconds: 5,
         },
-      },
+      }),
     ],
     [
       "/web/providers/google/start",
-      { status: 200, body: { authorizationUrl: "about:blank#authorize" } },
+      () => ({ status: 200, body: { authorizationUrl: "about:blank#authorize" } }),
     ],
-    ["/web/providers/google/status", { status: 200, body: { status: verification } }],
-    ["/web/providers/google/link", link],
+    ["/web/providers/google/status", statusReplies(verification)],
+    ["/web/providers/google/link", () => link],
   ]);
 
-const fakeTransport = (replies: ReadonlyMap<string, Reply>): Layer.Layer<HttpClient.HttpClient> =>
+const fakeTransport = (
+  replies: ReadonlyMap<string, () => Reply>
+): Layer.Layer<HttpClient.HttpClient> =>
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) => {
-      const reply = replies.get(new URL(request.url).pathname);
+      const entry = replies.get(new URL(request.url).pathname);
 
-      if (reply === undefined) return Effect.die(`Unexpected request ${request.url}`);
+      if (entry === undefined) return Effect.die(`Unexpected request ${request.url}`);
+      const reply = entry();
 
       return Effect.succeed(
         HttpClientResponse.fromWeb(request, Response.json(reply.body, { status: reply.status }))
@@ -123,6 +135,29 @@ const popupFrame = (): Window => {
   if (frame.contentWindow === null) throw new Error("Missing popup window");
 
   return frame.contentWindow;
+};
+
+const severedPopup = (): Window => {
+  const target = popupFrame();
+  let navigated = false;
+
+  const location = {
+    replace: (): void => {
+      navigated = true;
+    },
+  };
+
+  return new Proxy(target, {
+    get: (window, property): boolean | typeof location | (() => void) => {
+      if (property === "closed") return navigated || window.closed;
+
+      if (property === "location") return location;
+
+      if (property === "close") return (): void => window.close();
+
+      throw new Error("Unexpected window property " + String(property));
+    },
+  });
 };
 
 const pageHeading = "Inicio";
@@ -162,7 +197,7 @@ afterEach(() => {
 const renderPrompt = Effect.fn(function* (
   standing: Standing,
   link: Reply = linked,
-  verification: Verification = "verified"
+  verification: ReadonlyArray<Verification> = ["verified"]
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "open").mockReturnValue(popupFrame());
@@ -293,7 +328,7 @@ it("keeps the prompt hidden after Ahora no for the browser session, and offers i
 it("keeps the chosen provider focusable but unavailable while the User completes sign-in", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", linked, "pending");
+      const container = yield* renderPrompt("missing", linked, ["pending"]);
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() => expect(container.textContent).toContain("Esperando"));
@@ -303,10 +338,24 @@ it("keeps the chosen provider focusable but unavailable while the User completes
     })
   ));
 
+it("links once the provider verifies even when the popup looks closed after leaving Fidy", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt("missing", linked, ["pending", "verified"]);
+      vi.spyOn(window, "open").mockReturnValue(severedPopup());
+
+      yield* click(container, "Vincular con Google");
+
+      yield* Effect.sleep("1500 millis");
+      yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
+      expect(container.textContent).not.toContain("Cancelaste la vinculación");
+    })
+  ));
+
 it("reports the User's cancellation after Cancelar", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", linked, "pending");
+      const container = yield* renderPrompt("missing", linked, ["pending"]);
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() => expect(container.textContent).toContain("Cancelar"));

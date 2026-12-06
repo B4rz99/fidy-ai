@@ -58,7 +58,6 @@ export const linkProvider = Effect.fn("linkProvider")(
     const verification = yield* awaitProviderVerification({
       status: api.status,
       pairing,
-      popup,
       poll: makeProviderPoller(),
     }).pipe(
       Effect.as("verified" as const),
@@ -67,9 +66,7 @@ export const linkProvider = Effect.fn("linkProvider")(
 
     closeProviderPopup(popup);
 
-    if (verification !== "verified") {
-      return { status: verification === "cancelled" ? "cancelled" : "refused" } as const;
-    }
+    if (verification !== "verified") return { status: "refused" } satisfies LinkOutcome;
 
     return yield* linkVerified(api, pairing);
   },

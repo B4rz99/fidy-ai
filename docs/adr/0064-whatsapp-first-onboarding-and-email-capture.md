@@ -6,7 +6,9 @@
   and the model-safe redaction rule.
 - **Amended:** 2026-12-06 — A missing committed WhatsApp connection route is recreated from the
   stored WhatsAppIdentity; only a route held by another User detaches the identity, and the web
-  standing then offers a new code. Transient Directory failures keep the identity and retry.
+  standing then offers a new code. Transient Directory failures keep the identity and retry. A
+  pinned signup route retries its idempotent User creation from the Directory alarm with backoff
+  before establishment, and a refused creation releases the route and exchange.
 - **Amends:** [ADR 0020](0020-mandatory-verified-email-authentication-and-recovery.md) (a
   ProviderCredential is no longer required to create a User) and
   [ADR 0025](0025-evidence-backed-notification-interpretation.md) (unknown formats get a model

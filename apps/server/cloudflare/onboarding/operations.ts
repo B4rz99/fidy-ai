@@ -10,6 +10,7 @@ import {
   registerConnectCode as registerCode,
   reserveConnection as reserve,
   restoreConnection as restore,
+  retryPinnedSignups as retryPinned,
   settleConnection as settle,
 } from "./internal/connection-directory";
 import {
@@ -68,6 +69,8 @@ export const reserveConnection: typeof reserve = (request) => reserve(request);
 export const settleConnection: typeof settle = (request) => settle(request);
 
 export const restoreConnection: typeof restore = (request) => restore(request);
+
+export const retryPinnedSignups: typeof retryPinned = (users) => retryPinned(users);
 
 export const drainCallerExpiry: typeof drainExpiry = (now) => drainExpiry(now);
 

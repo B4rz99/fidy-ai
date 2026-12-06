@@ -26,6 +26,8 @@ import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import {
   commitWhatsAppRoute as commitRoute,
   confirmWhatsAppRoute as confirmRoute,
+  deferPinnedSignup as deferPinned,
+  duePinnedSignups as duePinned,
   establishCommittedWhatsAppRoutes as establishCommittedRoutes,
   establishWhatsAppRoute as establishRoute,
   findWhatsAppRoute as findRoute,
@@ -58,6 +60,10 @@ export const reserveWhatsAppRoute: typeof reserveRoute = (route) => reserveRoute
 export const commitWhatsAppRoute: typeof commitRoute = (attempt) => commitRoute(attempt);
 
 export const confirmWhatsAppRoute: typeof confirmRoute = (attempt) => confirmRoute(attempt);
+
+export const duePinnedSignups: typeof duePinned = (now, limit) => duePinned(now, limit);
+
+export const deferPinnedSignup: typeof deferPinned = (route) => deferPinned(route);
 
 export const establishWhatsAppRoute: typeof establishRoute = (attempt) => establishRoute(attempt);
 

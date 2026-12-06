@@ -1,5 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import { PendingConsentExchangeId } from "../../../src/core/consent/contract";
 import {
   UserId,
   type WhatsAppBusinessPortfolioId,
@@ -90,11 +91,14 @@ export const reserveWhatsAppRoute = Effect.fn(function* (route: Caller & Attempt
   return reserved.length === 1;
 });
 
+const initialRetryMs = 60_000;
+
 export const commitWhatsAppRoute = Effect.fn(function* ({ user, attempt }: Attempt) {
   const sql = yield* SqliteClient;
+  const retryAt = (yield* Clock.currentTimeMillis) + initialRetryMs;
 
   const committed =
-    yield* sql`UPDATE whatsapp_routes SET committed=1 WHERE user_id=${user} AND attempt_id=${attempt} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user}) RETURNING 1`;
+    yield* sql`UPDATE whatsapp_routes SET committed=1,retry_at_ms=${retryAt},retry_attempts=0 WHERE user_id=${user} AND attempt_id=${attempt} AND established=0 AND committed=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=${user}) RETURNING 1`;
 
   return committed.length === 1;
 });
@@ -124,6 +128,32 @@ export const establishCommittedWhatsAppRoutes = Effect.fn(function* () {
     yield* sql`UPDATE whatsapp_routes SET established=1 WHERE committed=1 AND confirmed=1 AND established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=whatsapp_routes.user_id) RETURNING 1`;
 
   return established.length;
+});
+
+const PinnedSignup = Schema.Struct({
+  user_id: UserId,
+  attempt_id: PendingConsentExchangeId,
+  retry_attempts: Schema.Int,
+});
+
+export type PinnedSignup = typeof PinnedSignup.Type;
+
+export const duePinnedSignups = Effect.fn(function* (now: number, limit: number) {
+  const sql = yield* SqliteClient;
+
+  return yield* Schema.decodeUnknownEffect(Schema.Array(PinnedSignup))(
+    yield* sql`SELECT r.user_id,r.attempt_id,r.retry_attempts FROM whatsapp_routes r WHERE r.committed=1 AND r.confirmed=0 AND r.established=0 AND (r.retry_at_ms IS NULL OR r.retry_at_ms<=${now}) AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id) ORDER BY r.retry_at_ms,r.rowid LIMIT ${limit}`
+  );
+});
+
+export const deferPinnedSignup = Effect.fn(function* ({
+  user,
+  attempt,
+  retryAt,
+}: Readonly<{ user: UserId; attempt: PendingConsentExchangeId; retryAt: number }>) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`UPDATE whatsapp_routes SET retry_at_ms=${retryAt},retry_attempts=retry_attempts+1 WHERE user_id=${user} AND attempt_id=${attempt} AND committed=1 AND confirmed=0 AND established=0`;
 });
 
 export const releaseWhatsAppRoute = Effect.fn(function* ({ user, attempt }: Attempt) {

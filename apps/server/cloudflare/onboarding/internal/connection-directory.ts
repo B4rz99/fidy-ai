@@ -1,24 +1,50 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { type Cause, Clock, Effect, Option, Schema } from "effect";
+import { type Cause, Clock, Effect, Option, Result, Schema } from "effect";
+import type { PendingConsentExchangeId } from "../../../src/core/consent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
+import {
+  WhatsAppBusinessPhoneNumberId,
+  WhatsAppBusinessPortfolioId,
+  WhatsAppBusinessScopedUserId,
+} from "../../../src/core/identity/contract";
+import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
 import { callersRoutedTo, committedPendingAttempt, routedAttempt } from "../../directory/contract";
 import {
+  confirmWhatsAppRoute,
+  deferPinnedSignup,
+  duePinnedSignups,
   establishWhatsAppRoute,
   findWhatsAppRoute,
   findWhatsAppRouteForAttempt,
   holdsWhatsAppRoute,
+  releaseCommittedWhatsAppRoute,
   releaseStaleWhatsAppRoute,
   releaseUnestablishedWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
 } from "../../directory/operations";
-import { ConnectCodeRegistration, ConnectionReservation, ConnectionSettlement } from "../contract";
+import {
+  CallerUnavailable,
+  ConnectCodeRegistration,
+  ConnectionReservation,
+  ConnectionSettlement,
+  SignupReservation,
+  localSignupUrl,
+} from "../contract";
 
 const noContent = (): Response => new Response(null, { status: 204 });
 
-const refused = (): Response => new Response(null, { status: 409 });
+const refusedStatus = 409;
+
+const refused = (): Response => new Response(null, { status: refusedStatus });
 
 const missing = (): Response => new Response(null, { status: 404 });
+
+const retryBaseMs = 60_000;
+
+const retryMaxMs = 3_600_000;
+
+const retryAttemptCap = 6;
 
 const requestText = (request: Request): Effect.Effect<string, Cause.UnknownError> =>
   Effect.tryPromise(() => request.text());
@@ -178,6 +204,108 @@ export const restoreConnection = Effect.fn(function* (request: Request) {
         ? noContent()
         : missing();
     })
+  );
+});
+
+const PinnedExchange = Schema.Struct({
+  portfolio: WhatsAppBusinessPortfolioId,
+  bsuid: WhatsAppBusinessScopedUserId,
+  endpoint: WhatsAppBusinessPhoneNumberId,
+  disclosure_json: Schema.String,
+  disclosure_message: WhatsAppProviderMessageId,
+  decision_message: WhatsAppProviderMessageId,
+  decided_at_ms: Schema.Int,
+  decision_received_at_ms: Schema.Int,
+});
+
+type PinnedSignup = Readonly<{
+  user_id: UserId;
+  attempt_id: PendingConsentExchangeId;
+  retry_attempts: number;
+}>;
+
+const retryPinnedSignup = Effect.fn(function* (
+  users: Pick<DurableObjectNamespace, "getByName">,
+  route: PinnedSignup,
+  now: number
+) {
+  const sql = yield* SqliteClient;
+
+  const [raw] =
+    yield* sql`SELECT portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id} AND user_id=${route.user_id} AND decision='accepted'`;
+
+  if (raw === undefined) {
+    yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+
+    return;
+  }
+
+  const exchange = yield* Schema.decodeUnknownEffect(PinnedExchange)(raw);
+
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(SignupReservation))({
+    user: route.user_id,
+    caller: { portfolio: exchange.portfolio, bsuid: exchange.bsuid, endpoint: exchange.endpoint },
+    consent: {
+      exchange: route.attempt_id,
+      disclosure: exchange.disclosure_json,
+      disclosureMessage: exchange.disclosure_message,
+      decisionMessage: exchange.decision_message,
+      decidedAt: exchange.decided_at_ms,
+      receivedAt: exchange.decision_received_at_ms,
+    },
+  });
+
+  const created = yield* Effect.tryPromise({
+    try: (signal) =>
+      users.getByName(route.user_id).fetch(localSignupUrl, { method: "POST", body, signal }),
+    catch: (cause) => new CallerUnavailable({ cause }),
+  }).pipe(Effect.result);
+
+  if (Result.isSuccess(created) && created.success.ok) {
+    yield* confirmWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+    yield* establishWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+
+    return;
+  }
+
+  if (Result.isSuccess(created) && created.success.status === refusedStatus) {
+    yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+    yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id}`;
+
+    return;
+  }
+
+  const delay = Math.min(
+    retryMaxMs,
+    retryBaseMs * 2 ** Math.min(route.retry_attempts, retryAttemptCap)
+  );
+
+  yield* deferPinnedSignup({
+    user: route.user_id,
+    attempt: route.attempt_id,
+    retryAt: now + delay,
+  });
+});
+
+export const retryPinnedSignups = Effect.fn(function* (
+  users: Pick<DurableObjectNamespace, "getByName">
+) {
+  const now = yield* Clock.currentTimeMillis;
+  const routes = yield* duePinnedSignups(now, pageSize);
+
+  yield* Effect.forEach(
+    routes,
+    (route) =>
+      retryPinnedSignup(users, route, now).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning({
+            component: "onboarding",
+            operation: "retryPinnedSignup",
+            cause,
+          }).pipe(Effect.asVoid)
+        )
+      ),
+    { concurrency: 1, discard: true }
   );
 });
 

@@ -555,6 +555,192 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toEqual([{ users: 1, consents: 1 }]);
       })
   );
+  test.effect("retries a pinned signup create on the Directory alarm", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, directory, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      const maintenance = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Maintenance", {
+          name: "core-maintenance-v1",
+        })
+      );
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      yield* native(() =>
+        maintenance.exec(
+          "CREATE TRIGGER refuse_lifetime BEFORE INSERT ON lifetime_registry BEGIN SELECT RAISE(ABORT,'offline'); END"
+        )
+      );
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(503);
+      yield* native(() => maintenance.exec("DROP TRIGGER refuse_lifetime"));
+
+      const [pinned] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+        yield* native(() =>
+          directory.exec(
+            "SELECT user_id FROM whatsapp_routes WHERE committed=1 AND confirmed=0 AND established=0"
+          )
+        )
+      );
+
+      if (pinned === undefined) return yield* Effect.die("Missing pinned route");
+
+      const store = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: pinned.user_id })
+      );
+
+      yield* native(() => directory.exec("UPDATE whatsapp_routes SET retry_at_ms=1"));
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      expect(
+        (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+      ).toBe(204);
+      expect(
+        yield* native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"))
+      ).toEqual([{ n: 1 }]);
+      expect(
+        yield* native(() =>
+          directory.exec("SELECT established FROM whatsapp_routes WHERE user_id=?", pinned.user_id)
+        )
+      ).toEqual([{ established: 1 }]);
+      expect(
+        yield* native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+          )
+        )
+      ).toEqual([{ users: 1, consents: 1 }]);
+    })
+  );
+  test.effect("defers a failed pinned signup create with backoff", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, directory, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      const maintenance = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Maintenance", {
+          name: "core-maintenance-v1",
+        })
+      );
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      yield* native(() =>
+        maintenance.exec(
+          "CREATE TRIGGER refuse_lifetime BEFORE INSERT ON lifetime_registry BEGIN SELECT RAISE(ABORT,'offline'); END"
+        )
+      );
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(503);
+      yield* native(() => directory.exec("UPDATE whatsapp_routes SET retry_at_ms=1"));
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      expect(
+        (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+      ).toBe(204);
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT retry_attempts,(SELECT retry_at_ms>? FROM whatsapp_routes LIMIT 1) AS later FROM whatsapp_routes",
+            now
+          )
+        )
+      ).toEqual([{ retry_attempts: 1, later: 1 }]);
+    })
+  );
+  test.effect("releases a refused pinned signup route and exchange", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, directory, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      const maintenance = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Maintenance", {
+          name: "core-maintenance-v1",
+        })
+      );
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      yield* native(() =>
+        maintenance.exec(
+          "CREATE TRIGGER refuse_lifetime BEFORE INSERT ON lifetime_registry BEGIN SELECT RAISE(ABORT,'offline'); END"
+        )
+      );
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(503);
+      yield* native(() => maintenance.exec("DROP TRIGGER refuse_lifetime"));
+
+      const [pinned] = yield* Schema.decodeUnknownEffect(RegisteredUser)(
+        yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
+      );
+
+      if (pinned === undefined) return yield* Effect.die("Missing pinned route");
+
+      const store = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: pinned.user_id })
+      );
+
+      yield* native(() => directory.exec("UPDATE whatsapp_routes SET retry_at_ms=1"));
+      yield* native(() =>
+        directory.exec(
+          "UPDATE whatsapp_consent_exchanges SET disclosure_json=json_set(disclosure_json,'$.revision','whatsapp-signup-2026-01-01')"
+        )
+      );
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      expect(
+        (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+      ).toBe(204);
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges"
+          )
+        )
+      ).toEqual([{ routes: 0, exchanges: 0 }]);
+      expect(yield* native(() => store.exec("SELECT count(*) AS n FROM users"))).toEqual([
+        { n: 0 },
+      ]);
+    })
+  );
   test.effect("removes an expired unattached connection and its phone evidence on the alarm", () =>
     Effect.gen(function* () {
       const subject = yield* setup;

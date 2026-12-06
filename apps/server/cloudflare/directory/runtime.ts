@@ -61,6 +61,7 @@ import {
   registerConnectCode,
   reserveConnection,
   restoreConnection,
+  retryPinnedSignups,
   settleConnection,
 } from "../onboarding/operations";
 import { directoryIdentityRequest, reconcileIdentityReplacements } from "./internal/replacement";
@@ -242,8 +243,11 @@ export class Directory extends DurableObject<DirectoryEnvironment> {
     return this.runtime.runPromise(
       Effect.andThen(
         Effect.andThen(
-          reconcileErasedHandoffs(this.env.USER_STORE),
-          reconcileIdentityReplacements(this.env.USER_STORE)
+          Effect.andThen(
+            reconcileErasedHandoffs(this.env.USER_STORE),
+            reconcileIdentityReplacements(this.env.USER_STORE)
+          ),
+          retryPinnedSignups(this.env.USER_STORE)
         ),
         inspectPressure(this.ctx.storage, true)
       ).pipe(Effect.asVoid)

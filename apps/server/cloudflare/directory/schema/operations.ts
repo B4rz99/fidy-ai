@@ -280,5 +280,13 @@ export const directoryHistory: StoreHistory = {
       id: "confirmed-whatsapp-routes",
       statements: ["ALTER TABLE whatsapp_routes ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0"],
     },
+    {
+      version: 19,
+      id: "pinned-signup-retry",
+      statements: [
+        "ALTER TABLE whatsapp_routes ADD COLUMN retry_at_ms INTEGER",
+        "ALTER TABLE whatsapp_routes ADD COLUMN retry_attempts INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };

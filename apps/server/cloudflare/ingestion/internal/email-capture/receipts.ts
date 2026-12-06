@@ -140,7 +140,7 @@ const captureEmail = Effect.fn(function* (
 
   const response = yield* plan.commit;
 
-  const { data } = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(CreateTransactionResponse))(
+  const { data } = yield* Schema.decodeEffect(Schema.toCodecJson(CreateTransactionResponse))(
     response.body
   );
 
@@ -171,11 +171,15 @@ export const settleEmail = Effect.fn(function* (
     return Option.none<EmailOutcome>();
   }
 
-  const outcome = decideEmailOutcome({
-    reading: settlement.reading,
-    prior: yield* findPriorCapture(user, settlement.reading),
-    category: settlement.category,
-  });
+  const outcome =
+    EmailReading.$is("Extracted")(settlement.reading) &&
+    DateTime.toEpochMillis(settlement.reading.extraction.occurredAt) > current
+      ? EmailOutcome.NeedsReview({ reason: "canonical-validation-failed" })
+      : decideEmailOutcome({
+          reading: settlement.reading,
+          prior: yield* findPriorCapture(user, settlement.reading),
+          category: settlement.category,
+        });
 
   const recorded = { user, receipt, current };
 

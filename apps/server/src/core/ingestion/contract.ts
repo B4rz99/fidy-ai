@@ -435,6 +435,7 @@ export type EmailInterpretationReviewReason = typeof EmailInterpretationReviewRe
 export const EmailReviewReason = Schema.Literals([
   ...EmailInterpretationReviewReason.literals,
   ...EmailModelReviewReason.literals,
+  "canonical-validation-failed",
   "processing-interrupted",
 ]);
 

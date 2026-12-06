@@ -1010,6 +1010,64 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
+    "a future-dated deterministic extraction becomes a NeedsReviewItem instead of a retried receipt",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled } = yield* modelJourney(
+          {
+            confidence: "uncertain",
+            amount: null,
+            currency: null,
+            direction: null,
+            occurredAt: null,
+            counterparty: null,
+          },
+          [{ confidence: "confident", category: "Restaurantes" }]
+        );
+
+        const future = davibankPurchase.html.replace("2026/01/15", "2099/01/15");
+
+        expect(
+          yield* settled(
+            manualForward({
+              to: recipient,
+              quotedSender: davibankPurchase.quotedSender,
+              html: future,
+            })
+          )
+        ).toEqual([{ outcome: "needs-review", sampled: 1, retained: 1 }]);
+        expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+          { reason: "canonical-validation-failed" },
+        ]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
+    "a future-dated model extraction becomes a NeedsReviewItem instead of a retried receipt",
+    () =>
+      Effect.gen(function* () {
+        const { owner, recipient, settled } = yield* modelJourney(
+          {
+            confidence: "confident",
+            amount: "45900",
+            currency: "COP",
+            direction: "outflow",
+            occurredAt: "2099-01-15T10:15:00-05:00",
+            counterparty: "TIENDA FICTICIA",
+          },
+          [{ confidence: "confident", category: "Compras" }]
+        );
+
+        expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
+          { outcome: "needs-review", sampled: 1, retained: 1 },
+        ]);
+        expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
+          { reason: "canonical-validation-failed" },
+        ]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);
+      })
+  );
+  test.effect(
     "a full BBVA card purchase email with styles, tracking links, hidden content and a phone footer becomes a Transaction through its format",
     () =>
       Effect.gen(function* () {

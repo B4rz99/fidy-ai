@@ -101,6 +101,14 @@ export const emailProviderResponse = Effect.fn(function* (request: Request, db: 
 
   if (url.hostname === "cloudflare-dns.com") return Option.some(dnsAnswer(db, url));
 
+  if (url.hostname === "mail-settings.google.com" && request.method !== "POST") {
+    return Option.some(
+      new Response('<form method="POST"><input type="submit" value="Confirmar"></form>', {
+        status: 200,
+      })
+    );
+  }
+
   if (url.hostname === "mail-settings.google.com") {
     record(db, "gmail-confirmation", url.href);
 

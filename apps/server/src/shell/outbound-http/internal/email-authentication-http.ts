@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { FetchHttpClient, type HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpBody, type HttpClient, HttpClientRequest } from "effect/http";
 import {
   type DkimKeyLookupService,
   type GmailForwardingHttpService,
@@ -121,6 +121,11 @@ export const dnsTxtHttp = (client: HttpClient.HttpClient): DkimKeyLookupService 
   };
 };
 
+const confirmationSubmit = (confirmation: URL): HttpClientRequest.HttpClientRequest =>
+  HttpClientRequest.post(confirmation, {
+    body: HttpBody.text("", "application/x-www-form-urlencoded"),
+  });
+
 export const gmailForwardingHttp = (client: HttpClient.HttpClient): GmailForwardingHttpService => {
   const http = providerTransport("google")(client);
 
@@ -128,7 +133,7 @@ export const gmailForwardingHttp = (client: HttpClient.HttpClient): GmailForward
     confirm: (confirmation) =>
       !isGmailConfirmation(confirmation)
         ? Effect.fail(unavailableDestination())
-        : http.execute(HttpClientRequest.get(confirmation), maximumConfirmationResponseBytes).pipe(
+        : http.execute(confirmationSubmit(confirmation), maximumConfirmationResponseBytes).pipe(
             Effect.provideService(FetchHttpClient.RequestInit, {
               credentials: "omit",
               redirect: "manual",

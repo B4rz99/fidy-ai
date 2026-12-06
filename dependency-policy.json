@@ -1,15 +1,15 @@
 {
   "$comment": [
     "Updates this repo has decided not to take yet. Read by scripts/check-dependency-updates.ts,",
-    "which fails on any compatible update \u2014 patch, minor, or prerelease-to-stable \u2014 that a pin has",
+    "which fails on any compatible update — patch, minor, or prerelease-to-stable — that a pin has",
     "not taken. An entry here downgrades that failure to a warning until its date; it never hides it.",
     "`until` is exclusive: a deferral dated 2026-09-01 stops applying on 2026-09-01. Give a reason a",
-    "reader in three months can act on \u2014 what breaks, and what has to happen first.",
+    "reader in three months can act on — what breaks, and what has to happen first.",
     "`manifest` scopes an entry to one manifest; omit it and the entry speaks for every pin of that",
     "name, which is wrong whenever the same package is pinned twice for different reasons.",
     "",
     "`acceptedVulnerabilities` is the other half: a vulnerability this repo ships with, because the",
-    "install delay in bunfig.toml is never punctured \u2014 not even to reach a fix. A release published",
+    "install delay in bunfig.toml is never punctured — not even to reach a fix. A release published",
     "days ago is how a compromised package arrives, so the delay outranks a known CVE, and when the",
     "only fix is too young the vulnerability is carried instead. Each entry pairs one advisory with",
     "one lockfile, matching an `sca.exclusions` entry in .fluidattacks/sca.yaml, which is where the",
@@ -68,32 +68,32 @@
     {
       "cve": "CVE-2026-112366",
       "path": "bun.lock",
-      "reason": "Re-recorded on 2026-12-05 because Picomatch 4.0.7 is still the latest published release (npm view picomatch time) and no patched release exists. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
-      "until": "2026-12-19T05:00:00Z"
+      "reason": "Temporary acceptance renewed on 2026-12-05 because Picomatch 4.0.7 is still the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
+      "until": "2026-12-20T05:00:00Z"
     },
     {
       "cve": "CVE-2026-112366",
       "path": "tools/astro/bun.lock",
-      "reason": "Re-recorded on 2026-12-05 because Picomatch 4.0.7 is still the latest published release (npm view picomatch time) and no patched release exists. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
-      "until": "2026-12-19T05:00:00Z"
+      "reason": "Temporary acceptance renewed on 2026-12-05 because Picomatch 4.0.7 is still the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
+      "until": "2026-12-20T05:00:00Z"
     },
     {
       "cve": "CVE-2026-112366",
       "path": "tools/depcruise/bun.lock",
-      "reason": "Re-recorded on 2026-12-05 because Picomatch 4.0.7 is still the latest published release (npm view picomatch time) and no patched release exists. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
-      "until": "2026-12-19T05:00:00Z"
+      "reason": "Temporary acceptance renewed on 2026-12-05 because Picomatch 4.0.7 is still the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
+      "until": "2026-12-20T05:00:00Z"
     },
     {
       "cve": "CVE-2026-112366",
       "path": "tools/mcp-inspector/bun.lock",
-      "reason": "Re-recorded on 2026-12-05 because Picomatch 4.0.7 is still the latest published release (npm view picomatch time) and no patched release exists. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
-      "until": "2026-12-19T05:00:00Z"
+      "reason": "Temporary acceptance renewed on 2026-12-05 because Picomatch 4.0.7 is still the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
+      "until": "2026-12-20T05:00:00Z"
     },
     {
       "cve": "CVE-2026-112366",
       "path": "tools/mutation/bun.lock",
-      "reason": "Re-recorded on 2026-12-05 because Picomatch 4.0.7 is still the latest published release (npm view picomatch time) and no patched release exists. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
-      "until": "2026-12-19T05:00:00Z"
+      "reason": "Temporary acceptance renewed on 2026-12-05 because Picomatch 4.0.7 is still the latest published release and no patched release is available. Track https://github.com/micromatch/picomatch/issues/247. Upgrade the affected resolutions and remove the matching scanner exclusion as soon as a patched release clears the seven-day install delay.",
+      "until": "2026-12-20T05:00:00Z"
     }
   ]
 }

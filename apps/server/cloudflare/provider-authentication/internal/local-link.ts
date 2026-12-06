@@ -117,7 +117,7 @@ const establishedLink = Effect.fn(function* (user: UserId) {
   const recovery = backupRecoveryCodeQuery(user);
   const [digest] = yield* sql.unsafe(recovery.sql, recovery.params);
 
-  return yield* Schema.decodeUnknownEffect(EstablishedLink)({
+  return yield* Schema.decodeEffect(EstablishedLink)({
     issuer,
     subject,
     digest:

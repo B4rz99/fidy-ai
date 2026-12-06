@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice } from "../../../src/core/notices/contract";
@@ -11,9 +11,7 @@ import {
 import { registerUser } from "../../identity/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { stageNotice } from "../../whatsapp/operations";
-import type { SignupReservation } from "../contract";
-
-export class RegistrationRefused extends Data.TaggedError("RegistrationRefused") {}
+import { RegistrationRefused, type SignupReservation } from "../contract";
 
 const requireWrite = (written: boolean): Effect.Effect<void, RegistrationRefused> =>
   written ? Effect.void : Effect.fail(new RegistrationRefused());

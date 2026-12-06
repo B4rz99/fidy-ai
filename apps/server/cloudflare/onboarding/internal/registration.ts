@@ -30,6 +30,19 @@ export const isCurrentSignup = Effect.fn(function* (reservation: typeof SignupRe
   return disclosure.revision === whatsappSignupDisclosure().revision;
 });
 
+export const isSignupRecorded = Effect.fn(function* (reservation: typeof SignupReservation.Type) {
+  const sql = yield* SqliteClient;
+  const { user, caller, consent } = reservation;
+
+  const [existing] =
+    yield* sql`SELECT 1 FROM users WHERE id=${user} AND whatsapp_portfolio_id=${caller.portfolio} AND whatsapp_bsuid=${caller.bsuid}`;
+
+  if (existing === undefined) return false;
+  const granted = recordedWhatsAppGrantQuery({ exchange: consent.exchange, user });
+
+  return (yield* sql.unsafe(granted.sql, granted.params)).length === 1;
+});
+
 const createUser = Effect.fn(function* (
   reservation: typeof SignupReservation.Type,
   storage: DurableObjectStorage
@@ -37,14 +50,7 @@ const createUser = Effect.fn(function* (
   const sql = yield* SqliteClient;
   const { user, caller, consent } = reservation;
 
-  const [existing] =
-    yield* sql`SELECT 1 FROM users WHERE id=${user} AND whatsapp_portfolio_id=${caller.portfolio} AND whatsapp_bsuid=${caller.bsuid}`;
-
-  if (existing !== undefined) {
-    const granted = recordedWhatsAppGrantQuery({ exchange: consent.exchange, user });
-
-    if ((yield* sql.unsafe(granted.sql, granted.params)).length === 1) return "created" as const;
-  }
+  if (yield* isSignupRecorded(reservation)) return "created" as const;
 
   const [occupied] = yield* sql`SELECT 1 FROM users UNION ALL SELECT 1 FROM erasure_requests`;
 

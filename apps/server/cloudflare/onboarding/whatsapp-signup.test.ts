@@ -626,6 +626,178 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ).toEqual([{ users: 1, consents: 1 }]);
     })
   );
+  test.effect(
+    "establishes a pinned route after a lost signup response even though the disclosure revision changed",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { runtime, directory, send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        expect(
+          yield* send(acepto, {
+            reply: invitation.id,
+            message: "wamid.accept",
+            occurredMs: now + 2000,
+          })
+        ).toBe(200);
+        const { userId, store } = yield* registered(subject);
+
+        yield* native(() =>
+          directory.exec(
+            "UPDATE whatsapp_routes SET established=0,confirmed=0,retry_at_ms=1 WHERE user_id=?",
+            userId
+          )
+        );
+        yield* native(() =>
+          directory.exec(
+            "UPDATE whatsapp_consent_exchanges SET disclosure_json=json_set(disclosure_json,'$.revision','whatsapp-signup-2026-01-01') WHERE id=(SELECT attempt_id FROM whatsapp_routes WHERE user_id=?)",
+            userId
+          )
+        );
+
+        const owner = (yield* native(() =>
+          runtime.getDurableObjectNamespace("DIRECTORY", "core")
+        )).getByName("directory-v1");
+
+        expect(
+          (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+        ).toBe(204);
+        expect(
+          yield* native(() =>
+            directory.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established FROM whatsapp_routes"
+            )
+          )
+        ).toEqual([{ routes: 1, established: 1 }]);
+        expect(
+          yield* native(() =>
+            store.exec(
+              "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM consent_history) AS consents"
+            )
+          )
+        ).toEqual([{ users: 1, consents: 1 }]);
+      })
+  );
+  test.effect("defers a pinned signup when its confirmation write fails", () =>
+    Effect.gen(function* () {
+      const subject = yield* setup;
+      const { runtime, directory, send, outbound } = subject;
+      const now = yield* Clock.currentTimeMillis;
+
+      expect(yield* send(text("Hola"))).toBe(200);
+      const [invitation] = yield* outbound(caller);
+
+      if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+      expect(
+        yield* send(acepto, {
+          reply: invitation.id,
+          message: "wamid.accept",
+          occurredMs: now + 2000,
+        })
+      ).toBe(200);
+      const { userId } = yield* registered(subject);
+
+      yield* native(() =>
+        directory.exec(
+          "UPDATE whatsapp_routes SET established=0,confirmed=0,retry_at_ms=1 WHERE user_id=?",
+          userId
+        )
+      );
+      yield* native(() =>
+        directory.exec(
+          "CREATE TRIGGER refuse_confirm BEFORE UPDATE OF confirmed ON whatsapp_routes BEGIN SELECT RAISE(ABORT,'offline'); END"
+        )
+      );
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      expect(
+        (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+      ).toBe(204);
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT retry_attempts,retry_at_ms>? AS later FROM whatsapp_routes WHERE user_id=?",
+            now,
+            userId
+          )
+        )
+      ).toEqual([{ retry_attempts: 1, later: 1 }]);
+
+      yield* native(() => directory.exec("DROP TRIGGER refuse_confirm"));
+      yield* native(() =>
+        directory.exec("UPDATE whatsapp_routes SET retry_at_ms=1 WHERE user_id=?", userId)
+      );
+      expect(
+        (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+      ).toBe(204);
+      expect(
+        yield* native(() =>
+          directory.exec("SELECT established FROM whatsapp_routes WHERE user_id=?", userId)
+        )
+      ).toEqual([{ established: 1 }]);
+    })
+  );
+  test.effect(
+    "keeps a pinned route whose accepted exchange disappeared instead of releasing it",
+    () =>
+      Effect.gen(function* () {
+        const subject = yield* setup;
+        const { runtime, directory, send, outbound } = subject;
+        const now = yield* Clock.currentTimeMillis;
+
+        expect(yield* send(text("Hola"))).toBe(200);
+        const [invitation] = yield* outbound(caller);
+
+        if (invitation === undefined) return yield* Effect.die("Missing invitation");
+
+        expect(
+          yield* send(acepto, {
+            reply: invitation.id,
+            message: "wamid.accept",
+            occurredMs: now + 2000,
+          })
+        ).toBe(200);
+        const { userId } = yield* registered(subject);
+
+        yield* native(() =>
+          directory.exec(
+            "UPDATE whatsapp_routes SET established=0,confirmed=0,retry_at_ms=1 WHERE user_id=?",
+            userId
+          )
+        );
+        yield* native(() =>
+          directory.exec(
+            "DELETE FROM whatsapp_consent_exchanges WHERE id=(SELECT attempt_id FROM whatsapp_routes WHERE user_id=?)",
+            userId
+          )
+        );
+
+        const owner = (yield* native(() =>
+          runtime.getDurableObjectNamespace("DIRECTORY", "core")
+        )).getByName("directory-v1");
+
+        expect(
+          (yield* native(() => owner.fetch("https://fixture.invalid/clocked-alarm"))).status
+        ).toBe(204);
+        expect(
+          yield* native(() =>
+            directory.exec(
+              "SELECT (SELECT count(*) FROM whatsapp_routes) AS routes,(SELECT count(*) FROM whatsapp_routes WHERE established=1) AS established,(SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges FROM whatsapp_routes"
+            )
+          )
+        ).toEqual([{ routes: 1, established: 0, exchanges: 0 }]);
+      })
+  );
   test.effect("defers a failed pinned signup create with backoff", () =>
     Effect.gen(function* () {
       const subject = yield* setup;

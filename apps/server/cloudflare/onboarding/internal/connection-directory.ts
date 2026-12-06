@@ -1,6 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type Cause, Clock, Effect, Option, Result, Schema } from "effect";
-import type { PendingConsentExchangeId } from "../../../src/core/consent/contract";
 import type { UserId } from "../../../src/core/identity/contract";
 import {
   WhatsAppBusinessPhoneNumberId,
@@ -218,11 +217,17 @@ const PinnedExchange = Schema.Struct({
   decision_received_at_ms: Schema.Int,
 });
 
-type PinnedSignup = Readonly<{
-  user_id: UserId;
-  attempt_id: PendingConsentExchangeId;
-  retry_attempts: number;
-}>;
+type PinnedSignup = Effect.Success<ReturnType<typeof duePinnedSignups>>[number];
+
+const retryDelay = (attempts: number): number =>
+  Math.min(retryMaxMs, retryBaseMs * 2 ** Math.min(attempts, retryAttemptCap));
+
+const deferPinned = (route: PinnedSignup, now: number): ReturnType<typeof deferPinnedSignup> =>
+  deferPinnedSignup({
+    user: route.user_id,
+    attempt: route.attempt_id,
+    retryAt: now + retryDelay(route.retry_attempts),
+  });
 
 const retryPinnedSignup = Effect.fn(function* (
   users: Pick<DurableObjectNamespace, "getByName">,
@@ -235,7 +240,11 @@ const retryPinnedSignup = Effect.fn(function* (
     yield* sql`SELECT portfolio,bsuid,endpoint,disclosure_json,disclosure_message,decision_message,decided_at_ms,decision_received_at_ms FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id} AND user_id=${route.user_id} AND decision='accepted'`;
 
   if (raw === undefined) {
-    yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+    yield* Effect.logWarning({
+      component: "onboarding",
+      operation: "retryPinnedSignup",
+      outcome: "exchange_missing",
+    });
 
     return;
   }
@@ -269,22 +278,39 @@ const retryPinnedSignup = Effect.fn(function* (
   }
 
   if (Result.isSuccess(created) && created.success.status === refusedStatus) {
-    yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
-    yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id}`;
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* releaseCommittedWhatsAppRoute({ user: route.user_id, attempt: route.attempt_id });
+        yield* sql`DELETE FROM whatsapp_consent_exchanges WHERE id=${route.attempt_id}`;
+      })
+    );
 
     return;
   }
 
-  const delay = Math.min(
-    retryMaxMs,
-    retryBaseMs * 2 ** Math.min(route.retry_attempts, retryAttemptCap)
-  );
+  yield* deferPinned(route, now);
+});
 
-  yield* deferPinnedSignup({
-    user: route.user_id,
-    attempt: route.attempt_id,
-    retryAt: now + delay,
+const deferAfterFailure = Effect.fn(function* (
+  route: PinnedSignup,
+  now: number,
+  cause: Cause.Cause<unknown>
+) {
+  yield* Effect.logWarning({
+    component: "onboarding",
+    operation: "retryPinnedSignup",
+    cause,
   });
+
+  yield* deferPinned(route, now).pipe(
+    Effect.catchCause((deferCause) =>
+      Effect.logWarning({
+        component: "onboarding",
+        operation: "deferPinnedSignup",
+        cause: deferCause,
+      })
+    )
+  );
 });
 
 export const retryPinnedSignups = Effect.fn(function* (
@@ -297,13 +323,7 @@ export const retryPinnedSignups = Effect.fn(function* (
     routes,
     (route) =>
       retryPinnedSignup(users, route, now).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning({
-            component: "onboarding",
-            operation: "retryPinnedSignup",
-            cause,
-          }).pipe(Effect.asVoid)
-        )
+        Effect.catchCause((cause) => deferAfterFailure(route, now, cause))
       ),
     { concurrency: 1, discard: true }
   );

@@ -1,6 +1,10 @@
 import { Effect, Schema } from "effect";
 import { SignupReservation } from "../../onboarding/contract";
-import { isCurrentSignup, registerWhatsAppUser } from "../../onboarding/operations";
+import {
+  isCurrentSignup,
+  isSignupRecorded,
+  registerWhatsAppUser,
+} from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 
 const created = (): Response =>
@@ -23,7 +27,11 @@ export const createWhatsAppUser = Effect.fn(function* (
     yield* Effect.tryPromise(() => request.text())
   );
 
-  if (!owns(reservation.user) || !(yield* isCurrentSignup(reservation))) return refused();
+  if (!owns(reservation.user)) return refused();
+
+  if (yield* isSignupRecorded(reservation)) return created();
+
+  if (!(yield* isCurrentSignup(reservation))) return refused();
   yield* registerUserLifetime(maintenance, reservation.user);
 
   return (yield* registerWhatsAppUser(reservation, storage)) === "created" ? created() : refused();

@@ -23,6 +23,7 @@ import {
 } from "./internal/connection";
 import {
   isCurrentSignup as currentSignup,
+  isSignupRecorded as recordedSignup,
   registerWebUser as registerWeb,
   registerWhatsAppUser as registerWhatsApp,
 } from "./internal/registration";
@@ -52,6 +53,8 @@ export const registerWebUser: typeof registerWeb = (...args) => registerWeb(...a
 export const registerWhatsAppUser: typeof registerWhatsApp = (...args) => registerWhatsApp(...args);
 
 export const isCurrentSignup: typeof currentSignup = (reservation) => currentSignup(reservation);
+
+export const isSignupRecorded: typeof recordedSignup = (reservation) => recordedSignup(reservation);
 
 export const admitDirectoryCaller = Effect.fn("admitDirectoryCaller")(function* (
   inbound: CallerInbound,

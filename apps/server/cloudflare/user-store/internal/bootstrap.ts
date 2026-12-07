@@ -29,8 +29,6 @@ import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operation
 
 const missingStatus = 404;
 
-const isResponse = Schema.is(Schema.instanceOf(Response));
-
 const accepted = (): Response =>
   Response.json({ status: "approved" }, { headers: { "cache-control": "no-store" } });
 
@@ -70,6 +68,12 @@ const checkHandoff = Effect.fn(function* (handoff: Handoff, digest: string, now:
 });
 
 class BootstrapCommitUnavailable extends Data.TaggedError("BootstrapCommitUnavailable") {}
+
+class SignupRecoveryCommitted extends Data.TaggedError("SignupRecoveryCommitted") {}
+
+class SignupRecoveryInvalid extends Data.TaggedError("SignupRecoveryInvalid") {}
+
+class SignupRecoveryUnavailable extends Data.TaggedError("SignupRecoveryUnavailable") {}
 
 const requireCreated = (
   outcome: "created" | "refused"
@@ -282,7 +286,9 @@ const reserveSignupRecovery = Effect.fn(function* ({
   if (candidate === undefined) {
     const result = yield* checkHandoff(handoff, digest, yield* Clock.currentTimeMillis);
 
-    return result === "committed" ? accepted() : invalidProvider();
+    if (result === "committed") return yield* new SignupRecoveryCommitted();
+
+    return yield* new SignupRecoveryInvalid();
   }
 
   const generation = yield* Schema.decodeUnknownEffect(Schema.Int)(candidate.recovery_generation);
@@ -302,7 +308,9 @@ const reserveSignupRecovery = Effect.fn(function* ({
     })
   );
 
-  return registration.ok ? generation : unavailable();
+  if (!registration.ok) return yield* new SignupRecoveryUnavailable();
+
+  return generation;
 });
 
 const freshSignup = (handoff: Handoff): boolean =>
@@ -327,8 +335,6 @@ const reserveAndActivate = Effect.fn(function* ({
   const recoveryDigest = yield* Effect.tryPromise(() => recoveryCodeDigest(code));
   const generation = yield* reserveSignupRecovery({ handoff, digest, env, recoveryDigest });
 
-  if (isResponse(generation)) return generation;
-
   const recovery = { code, recoveryDigest, generation };
 
   if (handoff.intent !== "oauth") {
@@ -338,8 +344,6 @@ const reserveAndActivate = Effect.fn(function* ({
   }
 
   const prepared = yield* prepareOAuthCompletion(handoff, input);
-
-  if (isResponse(prepared)) return prepared;
 
   return yield* activate({ handoff, digest, recovery, oauth: Option.some(prepared) }).pipe(
     withStoreCapacity("growth")
@@ -394,8 +398,6 @@ const completeVerified = Effect.fn(function* (
   if (proofState === "committed") {
     if (handoff.intent === "oauth") {
       const prepared = yield* prepareOAuthCompletion(handoff, input);
-
-      if (isResponse(prepared)) return prepared;
 
       yield* rotateOAuthCompletion(handoff, prepared, yield* Clock.currentTimeMillis).pipe(
         withStoreCapacity("required")
@@ -458,5 +460,12 @@ export const completeLocalBootstrap = Effect.fn(function* (
 
   if (!Schema.is(RoutedBootstrapProof)(input)) return invalidProvider();
 
-  return yield* completeVerified(input, handoff, { request, env });
+  return yield* completeVerified(input, handoff, { request, env }).pipe(
+    Effect.catchTags({
+      InvalidOAuthCompletion: () => Effect.succeed(invalidProvider()),
+      SignupRecoveryCommitted: () => Effect.succeed(accepted()),
+      SignupRecoveryInvalid: () => Effect.succeed(invalidProvider()),
+      SignupRecoveryUnavailable: () => Effect.succeed(unavailable()),
+    })
+  );
 });

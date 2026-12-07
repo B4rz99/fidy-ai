@@ -16,13 +16,18 @@ const encodeFixture = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Json
 
 const decodeOutput = Schema.decodeSync(Schema.fromJsonString(Schema.Json));
 
-it("offers read queries but never mutations or account-security work", () => {
+it("offers read queries with only Notice acknowledgement work and no account-security work", () => {
   const commands = discoverQueries(["read"]);
+  const mutations = commands.filter((command) => command.policy.kind === "mutation");
+
   expect(commands.map((command) => command.id)).toContain("categories.listCategories");
   expect(commands.map((command) => command.id)).toContain("transactions.listTransactions");
   expect(commands.map((command) => command.id)).not.toContain("dashboard.initializeDashboard");
   expect(commands.map((command) => command.id)).not.toContain("pats.listPATs");
-  expect(commands.map((command) => command.id)).not.toContain("operations.executeAtomicBatch");
+  expect(mutations.map((command) => command.id)).toEqual(
+    expect.arrayContaining(["notices.markNoticesSeen", "operations.executeAtomicBatch"])
+  );
+  expect(mutations).toHaveLength(2);
   expect(discoverQueries([])).toEqual([]);
 });
 

@@ -1,0 +1,25 @@
+scripts/plugin/build_zip.py
+  s_ef745b7c44c118::t_ec674212b9b660 1-202
+plugins/chatgpt-codex/mcp.json
+  s_ef745b7c44c118::t_d7a7b7c6f4baa1 1-19
+plugins/chatgpt-codex/plugin.json
+  s_ef745b7c44c118::t_086a6470c641df 1-104
+package.json
+  s_ef745b7c44c118::t_41e9cb9b612e69 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "59dd1525f22e2c5b1d4d6ea36ab8c113bce22352",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

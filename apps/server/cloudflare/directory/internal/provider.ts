@@ -409,8 +409,9 @@ const routeProvider = Effect.fn(function* (
     )
   ).pipe(Effect.result);
 
-  if (yield* acknowledgeCompletion({ complete, result, review, response }))
-    {return invalidProvider();}
+  if (yield* acknowledgeCompletion({ complete, result, review, response })) {
+    return invalidProvider();
+  }
 
   return yield* Effect.fromResult(response);
 });

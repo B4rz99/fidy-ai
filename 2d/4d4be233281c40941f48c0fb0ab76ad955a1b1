@@ -1,0 +1,57 @@
+apps/docs/src/content/docs/conectar/claude-code.md
+  s_ef745b7c44c118::t_b6b902db6a1731 9,16,18
+apps/docs/src/content/docs/conectar/mcp.md
+  s_ef745b7c44c118::t_b3853d0547f81b 15
+apps/server/cloudflare/oauth-agents/native-grant.test.ts
+  s_ef745b7c44c118::t_f5a8d278acf83e 250,253-262,468,475
+  s_ef745b7c44c118::t_95c7e28f43d5cb 94-213,217-230,244-249,251-252,460
+  s_ef745b7c44c118::t_1bf1c0aacdc914 3,5-10,12-20
+  s_ef745b7c44c118::t_c3d7ba7eb2fc33 231-243
+  s_ef745b7c44c118::t_e8e01e2e5273f3 214-216
+apps/web/src/transport/client.ts
+  s_ef745b7c44c118::t_e5b87e26ba14d2 43-44
+apps/server/src/core/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_bb7a390018dcfc 12-13
+apps/server/cloudflare/oauth-agents/internal/native-access.ts
+  s_ef745b7c44c118::t_661ac8fe28e518 37
+apps/server/src/client.ts
+  s_ef745b7c44c118::t_ae5737734b05c3 33-34
+apps/site/src/islands/agent-connection-guide.tsx
+  s_ef745b7c44c118::t_4b4116feebeaa8 32,34,39,41
+apps/server/cloudflare/oauth-agents/internal/discovery.ts
+  s_ef745b7c44c118::t_66a67ea7abf42f 15,44
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_84e00e4519b810 64
+  s_ef745b7c44c118::t_a82fef5e7a3c94 71-73
+  s_ef745b7c44c118::t_2fd583a5fdde48 144-164
+  s_ef745b7c44c118::t_d22d3dd46717f0 1,74-77,138,165-166
+  s_ef745b7c44c118::t_a4e59ac4012623 51
+apps/server/cloudflare/oauth-agents/internal/bootstrap.ts
+  s_ef745b7c44c118::t_529be5ef45bfae 123
+apps/server/cloudflare/oauth-agents/native-grant.test-fixture.ts
+  s_ef745b7c44c118::t_c9fb89c7b8cfbe 24-27
+  s_ef745b7c44c118::t_a4ca0609e695d1 55,62-65
+  s_ef745b7c44c118::t_eea3b54a3e21c7 86,96-101,115-126
+apps/server/cloudflare/mcp/runtime.ts
+  s_ef745b7c44c118::t_0a5ff974f2098d 99
+apps/docs/src/content/docs/conectar/codex.md
+  s_ef745b7c44c118::t_54cc3efebb9fd8 10,17
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_91d3510fa2e188 10,175-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2d4d4be233281c40941f48c0fb0ab76ad955a1b1",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

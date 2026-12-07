@@ -169,7 +169,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
         OpenApi.Description,
         "Autosave a draft, skip pending items, or restore skipped items using their observed revisions. Every item must remain unexpired. Bulk decisions are atomic; an uncertain outcome requires a reread."
       )
-      .annotateMerge(confirmedWrite)
+      .annotateMerge(write)
   )
   .add(
     HttpApiEndpoint.get("getReviewWorkspace", "/ingestion/review-workspace", {
@@ -255,7 +255,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
         OpenApi.Description,
         "Resolve one pending statement row using its captured ServiceMarket, locale, and time zone. Atomically create the Transaction and immutable statement-line SourceAttestation, then erase original row evidence."
       )
-      .annotateMerge(confirmedWrite)
+      .annotateMerge(write)
   )
   .add(
     HttpApiEndpoint.post("skipNeedsReviewItem", "/ingestion/needs-review/:id/skip", {
@@ -267,7 +267,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
         OpenApi.Description,
         "Explicitly skip one pending statement row, erase its evidence, and complete clarification when no rows remain."
       )
-      .annotateMerge(confirmedWrite)
+      .annotateMerge(write)
   )
   .add(
     HttpApiEndpoint.post("abandonStatementSubmission", "/ingestion/statements/:id/abandon", {

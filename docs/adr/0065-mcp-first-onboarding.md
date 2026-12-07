@@ -76,6 +76,13 @@ ordinary Corrections.
   new anywhere: WhatsApp delivery marks it seen, and WhatsApp skips a Notice an agent showed before
   its send started. While Notices are unread, responses carry a SuggestedOperation to read them.
   MCP Events (Beta, unsupported by every Claude surface) may later deliver the same stream.
+- **Notice acknowledgement (2026-12-07).** Agents acknowledge Notices explicitly with
+  `notices.markNoticesSeen`; `notices.listNotices` stays a pure query and never marks them seen.
+  The acknowledgement is a mutation available to the `read` capability because an agent acknowledging
+  what it showed is part of reading and changes no financial data. Keeping it a mutation preserves an
+  honest `readOnlyHint` for directory review, while the explicit call is the agent's assertion that it
+  showed the Notice to the User. An unacknowledged Notice is still delivered on WhatsApp when that
+  channel is available: duplication is preferable to losing the Notice.
 - **After the TrialPeriod**, `paywall_required` and `quota_exhausted` responses carry the upgrade
   destination, and agents get a Notice before the TrialPeriod ends. Payment stays in the browser
   (ADR 0059).

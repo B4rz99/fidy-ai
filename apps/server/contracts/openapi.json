@@ -22402,7 +22402,7 @@
         ],
         "x-fidy-access": {
           "scope": {
-            "capability": "write",
+            "capability": "read",
             "evaluation": "operation"
           },
           "type": "user-owned-agent-scoped"

@@ -1,0 +1,38 @@
+apps/server/cloudflare/notices/internal/local-notices.ts
+  s_ef745b7c44c118::t_f59360069b4353 1,3
+  s_ef745b7c44c118::t_491468ec365157 23-24,27,31,37-39
+  s_ef745b7c44c118::t_847f08ee92c675 11-14
+apps/server/cloudflare/whatsapp/internal/notice-staging.ts
+  s_ef745b7c44c118::t_bce7e816b02677 2
+  s_ef745b7c44c118::t_be9d135c1bc23a 30-73
+  s_ef745b7c44c118::t_b949f0129657b0 4,74
+apps/server/cloudflare/whatsapp/operations.ts
+  s_ef745b7c44c118::t_15a9a6bdb43628 4
+  s_ef745b7c44c118::t_60bd2c2087ca01 26-28
+apps/server/cloudflare/notices/internal/warnings.ts
+  s_ef745b7c44c118::t_820ab2ef161ad0 2,9,12-15,17,21-24,32-36,47,59,62-63,65,67-68,70-74,76-89,106-114,117-133,136,138-139,141-143
+apps/server/cloudflare/oauth-agents/internal/connection-readings.ts
+  s_ef745b7c44c118::t_94a660dff4f12d 1-55
+apps/server/cloudflare/oauth-agents/operations.ts
+  s_ef745b7c44c118::t_191471af0e83b0 1-5,34-42
+apps/server/cloudflare/whatsapp/internal/notice-delivery.ts
+  s_ef745b7c44c118::t_50ac606c8312c6 2,23,33,272-298
+apps/server/src/core/notices/operations.ts
+  s_ef745b7c44c118::t_10d454edc2e229 1,4,153-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c6ea3a1cd4eea6677ba3a4c913330c853067430",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

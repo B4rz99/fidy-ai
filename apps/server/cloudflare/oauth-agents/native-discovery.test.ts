@@ -7,9 +7,13 @@ import {
   discoveryCases,
   excludedAccountSecurityDiscovery,
   readDiscovery,
+  readMutationDiscovery,
 } from "./discovery.test-fixture";
 import { native } from "../user-store.test-fixture";
 import { nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
+
+const isQuery = (name: string): boolean =>
+  readDiscovery.includes(name) && !readMutationDiscovery.includes(name);
 
 const ListedTools = Schema.Struct({
   result: Schema.Struct({
@@ -55,8 +59,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       for (const tool of listed.result.tools) {
         expect(tool.title.length).toBeGreaterThan(0);
         expect(tool.annotations).toEqual({
-          readOnlyHint: readDiscovery.includes(tool.name),
-          destructiveHint: !readDiscovery.includes(tool.name),
+          readOnlyHint: isQuery(tool.name),
+          destructiveHint: !isQuery(tool.name),
           openWorldHint: false,
         });
       }
@@ -177,7 +181,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         for (const tool of listed.result.tools) {
           expect(tool.annotations).toEqual(
-            tool.name === "operations.executeAtomicBatch"
+            tool.name === "operations.executeAtomicBatch" ||
+              readMutationDiscovery.includes(tool.name)
               ? expect.objectContaining({ readOnlyHint: false, destructiveHint: true })
               : { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
           );

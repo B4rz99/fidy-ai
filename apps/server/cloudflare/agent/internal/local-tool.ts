@@ -11,6 +11,7 @@ import {
 } from "../../canonical-admission/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { atomicBatchOperation } from "../../../src/shell/operations/contract";
+import { batchRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import {
@@ -288,10 +289,15 @@ const executeOwner = Effect.fn(function* (
 
   if (Option.isNone(prepared.plan)) return failure("unavailable");
 
+  const requiresConfirmation =
+    operation.policy.agentConfirmation === "required" ||
+    (operation.id === atomicBatchOperation &&
+      batchRequiresConfirmation({ batchInput: input, catalog: action.catalog }));
+
   if (
     !(yield* approve(prepared.plan.value, tool, {
       action,
-      required: operation.policy.agentConfirmation === "required",
+      required: requiresConfirmation,
     }))
   ) {
     return failure("user_action_required");

@@ -91,7 +91,7 @@ const cancelSubscription = HttpApiEndpoint.post(
     operationPolicy({
       access: userOwnedAgentScoped("write"),
       requiredTier: "free",
-      agentConfirmation: "required",
+      agentConfirmation: "not-required",
       kind: "mutation",
     })
   );

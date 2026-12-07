@@ -315,9 +315,9 @@
     "route": "/memories"
   },
   {
-    "id": "notices.listNotices",
+    "id": "onboarding.getOnboarding",
     "method": "GET",
-    "route": "/notices"
+    "route": "/onboarding"
   },
   {
     "id": "subscription.getUpgradeUrl",

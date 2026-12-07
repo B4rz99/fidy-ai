@@ -6050,6 +6050,36 @@
         ],
         "type": "object"
       },
+      "OnboardingQueryPartial": {
+        "additionalProperties": false,
+        "properties": {
+          "emailCapture": {
+            "enum": [
+              "declined"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "OnboardingState": {
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "enum": [
+              "first-expense",
+              "email-capture",
+              "quiet",
+              "done"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "type": "object"
+      },
       "PaidSubscription": {
         "additionalProperties": false,
         "properties": {
@@ -11450,6 +11480,39 @@
           {
             "additionalProperties": false,
             "properties": {
+              "args": {
+                "additionalProperties": false,
+                "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/OnboardingQueryPartial"
+                  }
+                },
+                "type": "object"
+              },
+              "hint": {
+                "maxLength": 140,
+                "minLength": 1,
+                "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+                "type": "string"
+              },
+              "tool": {
+                "description": "The canonical operation to call, spelled exactly as its `operationId` in this spec. Look that id up here to see the complete input and result.",
+                "enum": [
+                  "onboarding.getOnboarding"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "hint"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
               "hint": {
                 "maxLength": 140,
                 "minLength": 1,
@@ -16037,7 +16100,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -16718,7 +16781,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -17710,7 +17773,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -18654,7 +18717,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -18790,7 +18853,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -19634,7 +19697,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20201,7 +20264,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20337,7 +20400,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20473,7 +20536,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -21724,7 +21787,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -21862,9 +21925,151 @@
         "x-fidy-required-tier": "free"
       }
     },
+    "/onboarding": {
+      "get": {
+        "description": "Read the User's current onboarding step and what to suggest next. Right after signup the step is first-expense: invite the User to record a first expense in their own words, such as \"almuerzo 25 mil\", and record it. After Activation the step is email-capture: offer automatic capture of the expenses arriving in the User's email, asking before changing any mail setting. When the User declines that offer, call again with emailCapture=declined so the suggestion stops for this conversation. The step is done once automatic forwarding is enabled.",
+        "operationId": "onboarding.getOnboarding",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "emailCapture",
+            "required": false,
+            "schema": {
+              "enum": [
+                "declined"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OnboardingState"
+                    },
+                    "next": {
+                      "$ref": "#/components/schemas/Arrays_"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailedEncoded"
+                }
+              }
+            },
+            "description": "ValidationFailed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedEncoded"
+                }
+              }
+            },
+            "description": "Unauthenticated"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaywallRequiredEncoded"
+                }
+              }
+            },
+            "description": "PaywallRequired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConsentRequiredEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UserActionRequiredEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScopeMissingEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ConsentRequired | UserActionRequired | ScopeMissing"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QuotaExhaustedEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ResourceLimitedEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "QuotaExhausted | ResourceLimited"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableEncoded"
+                }
+              }
+            },
+            "description": "Unavailable"
+          }
+        },
+        "security": [
+          {
+            "agentBearer": []
+          },
+          {
+            "webSession": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ],
+        "x-fidy-access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "x-fidy-agent-confirmation": "not-required",
+        "x-fidy-operation-kind": "query",
+        "x-fidy-required-tier": "free"
+      }
+    },
     "/operations/atomic-batch": {
       "post": {
-        "description": "Execute a non-empty ordered set of canonical mutations in one User-scoped atomic commit. Use this when several state changes must commit together; each child keeps its own scope, Subscription tier, confirmation policy, validation, and canonical failure. Queries and nested batches are not valid children.",
+        "description": "Execute a non-empty ordered set of canonical mutations in one User-scoped atomic commit. Use this when several state changes must commit together; each child keeps its own scope, Subscription tier, validation, and canonical failure, and the batch requires confirmation only when one of its children does. Queries and nested batches are not valid children.",
         "operationId": "operations.executeAtomicBatch",
         "parameters": [],
         "requestBody": {
@@ -22041,7 +22246,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -23811,7 +24016,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -24078,7 +24283,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -25226,7 +25431,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -25515,7 +25720,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -26481,6 +26686,9 @@
     },
     {
       "name": "notices"
+    },
+    {
+      "name": "onboarding"
     },
     {
       "name": "subscription"

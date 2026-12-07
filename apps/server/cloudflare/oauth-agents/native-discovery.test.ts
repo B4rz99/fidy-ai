@@ -7,7 +7,6 @@ import {
   discoveryCases,
   excludedAccountSecurityDiscovery,
   readDiscovery,
-  sensitiveDiscovery,
 } from "./discovery.test-fixture";
 import { native } from "../user-store.test-fixture";
 import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
@@ -21,9 +20,11 @@ const ListedTools = Schema.Struct({
         name: Schema.String,
         inputSchema: Schema.Json,
         outputSchema: Schema.Json,
+        title: Schema.String,
         annotations: Schema.Struct({
           readOnlyHint: Schema.Boolean,
           destructiveHint: Schema.Boolean,
+          openWorldHint: Schema.Boolean,
         }),
       })
     ),
@@ -52,9 +53,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       }
 
       for (const tool of listed.result.tools) {
+        expect(tool.title.length).toBeGreaterThan(0);
         expect(tool.annotations).toEqual({
           readOnlyHint: readDiscovery.includes(tool.name),
-          destructiveHint: sensitiveDiscovery.has(tool.name),
+          destructiveHint: !readDiscovery.includes(tool.name),
+          openWorldHint: false,
         });
       }
 
@@ -86,6 +89,7 @@ const Listed2025Tools = Schema.Struct({
         annotations: Schema.Struct({
           readOnlyHint: Schema.Boolean,
           destructiveHint: Schema.Boolean,
+          openWorldHint: Schema.Boolean,
         }),
       })
     ),
@@ -174,8 +178,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         for (const tool of listed.result.tools) {
           expect(tool.annotations).toEqual(
             tool.name === "operations.executeAtomicBatch"
-              ? expect.objectContaining({ readOnlyHint: false })
-              : { readOnlyHint: true, destructiveHint: false }
+              ? expect.objectContaining({ readOnlyHint: false, destructiveHint: true })
+              : { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
           );
         }
       })

@@ -46,14 +46,14 @@ const read = operationPolicy({
   kind: "query",
 });
 
-const additiveWrite = operationPolicy({
+const unconfirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "not-required",
   kind: "mutation",
 });
 
-const destructiveWrite = operationPolicy({
+const confirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "required",
@@ -100,7 +100,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Apply the same supplied corrections to an explicit selection of owned Transactions in one all-or-nothing save. Supply every selected id and its observed revision; missing, foreign, deleted, duplicate or stale selections never partially change history. Omitted fields retain each Transaction's existing value. SourceAttestations remain unchanged."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.post("createTransaction", "/transactions", {
@@ -112,7 +112,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Record one exact movement of Money for the caller. Include a Counterparty only when the captured material explicitly identifies the person or organization; omit it rather than inferring one from an item, purpose, or context. Supply a stable Category id when known; omit it only at capture so a user keyword rule or the categorization fallback can assign it before storage. The result includes the stored Category."
       )
-      .annotateMerge(additiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.get("listTransactions", "/transactions", {
@@ -160,7 +160,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Link two exact owned Transactions that describe one purchase. Both originals and every SourceAttestation remain retained; ordinary history, Dashboard calculations, and Budget status use one effective Transaction under the earliest-created id."
       )
-      .annotateMerge(additiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.post("unlinkTransactions", "/transactions/unlink", {
@@ -172,7 +172,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Remove the exact reversible link, restore both original Transactions to ordinary reads, and remember that the pair stays separate. No Transaction or SourceAttestation is deleted or rewritten."
       )
-      .annotateMerge(additiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.put("updateTransaction", "/transactions/:id", {
@@ -185,7 +185,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Correct only the supplied normalized facts on the same Transaction. Supply its current revision (zero at capture); stale revisions fail. Null clears Counterparty or notes. Explicit User decisions remain authoritative over later provider metadata. Keyword rule edits do not change past Transactions. SourceAttestations remain unchanged."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.delete("deleteTransaction", "/transactions/:id", {
@@ -197,7 +197,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
         OpenApi.Description,
         "Permanently remove one Transaction from the caller's visible product history. It cannot be restored; immutable SourceAttestations remain retained as provenance. Unlink a Reconciliation pair before deleting either original."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(confirmedWrite)
   )
   .add(
     HttpApiEndpoint.get("listSourceAttestations", "/transactions/:id/source-attestations", {

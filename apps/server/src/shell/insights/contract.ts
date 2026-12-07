@@ -117,7 +117,7 @@ export const InsightsGroup = HttpApiGroup.make("insights")
         operationPolicy({
           access: userOwnedAgentScoped("write"),
           requiredTier: "free",
-          agentConfirmation: "required",
+          agentConfirmation: "not-required",
           kind: "mutation",
         })
       )
@@ -138,7 +138,7 @@ export const InsightsGroup = HttpApiGroup.make("insights")
         operationPolicy({
           access: userOwnedAgentScoped("write"),
           requiredTier: "free",
-          agentConfirmation: "required",
+          agentConfirmation: "not-required",
           kind: "mutation",
         })
       )
@@ -158,7 +158,7 @@ export const InsightsGroup = HttpApiGroup.make("insights")
         operationPolicy({
           access: userOwnedAgentScoped("write"),
           requiredTier: "free",
-          agentConfirmation: "required",
+          agentConfirmation: "not-required",
           kind: "mutation",
         })
       )

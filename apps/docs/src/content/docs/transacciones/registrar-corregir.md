@@ -16,10 +16,8 @@ El agente debe usar `transactions.createTransaction`. Comprueba el monto, la mon
 ## Corregir con MCP
 
 1. Identifica la transacción con `transactions.listTransactions` o `transactions.getTransaction`.
-2. Pide el cambio concreto: «Corrige el monto de esta transacción a 26.000 COP; conserva los demás datos». El agente debe usar `transactions.updateTransaction` con su revisión actual.
-3. Revisa el cambio exacto en la confirmación nativa que presenta tu cliente y selecciona **Confirmar la acción** únicamente si corresponde a tu decisión. Un «sí» escrito en el chat no reemplaza esta interacción.
-4. Si cancelas, rechazas o dejas la casilla sin confirmar, el cambio no queda autorizado. Si el cliente no admite la interacción requerida, la acción se rechaza; no hay un enlace alternativo de aprobación en el navegador.
-5. Consulta otra vez el registro y comprueba el cambio.
+2. Pide el cambio concreto: «Corrige el monto de esta transacción a 26.000 COP; conserva los demás datos». El agente debe usar `transactions.updateTransaction` con su revisión actual. Una corrección usa los permisos ya aprobados y no requiere otra pantalla.
+3. Consulta otra vez el registro y comprueba el cambio.
 
 Una corrección modifica la misma transacción. No crees otra para sustituirla. La revisión evita sobrescribir cambios posteriores: si hay un conflicto, consulta la versión actual y decide nuevamente. La información de procedencia se conserva según sus reglas de retención.
 
@@ -48,7 +46,7 @@ fidy transactions updateTransaction --input correccion.json --json
 fidy transactions listTransactions --currency COP --json
 ```
 
-La confirmación nativa OAuth descrita arriba corresponde a MCP; la CLI usa su PAT y el servidor aplica la política de ese tipo de acceso. Consulta `--help` para el contrato completo del ejecutable instalado.
+La CLI usa su PAT y el servidor aplica la política de ese tipo de acceso. Consulta `--help` para el contrato completo del ejecutable instalado. Eliminar una transacción, en cambio, es una acción sensible: cuando la pide un agente por MCP requiere la confirmación nativa del cliente, y en clientes sin esa interacción se rechaza con un enlace a la aplicación web.
 
 ## Si no llega la respuesta
 

@@ -13,6 +13,8 @@ const dayMs = 86_400_000;
 
 const linkTemplate = "fidy_provider_link_reminder";
 
+const trialEndingTemplate = "fidy_trial_period_ending";
+
 const Recorded = Schema.Array(Schema.Struct({ id: Schema.String }));
 
 const acepto: InboundContent = {
@@ -121,7 +123,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         yield* alarmAt(dayAt(start, 5, "15:05:00"));
         yield* alarmAt(dayAt(start, 6, "15:00:00"));
-        expect(yield* templates()).toEqual([linkTemplate]);
+        expect(yield* templates()).toEqual([linkTemplate, trialEndingTemplate]);
       })
   );
   test.effect("skips a WhatsApp-only User who linked Google or Microsoft meanwhile", () =>

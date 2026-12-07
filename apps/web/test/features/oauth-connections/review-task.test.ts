@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
@@ -47,7 +47,7 @@ const review = Schema.decodeSync(OAuthReview)({
   consentRevision: "web-provider-2026-10-09-browser-agents",
   consentText: "Fidy usa tus datos para proteger tu cuenta y organizar tus finanzas.",
   consentPolicyUrl: "https://fidyapp.com/privacidad",
-  defaultLifetimeDays: 90,
+  defaultLifetimeDays: 365,
 });
 
 type Reply = Readonly<{ body: Schema.Json; status: number; wait: Promise<void> }>;
@@ -62,6 +62,7 @@ type ReviewTaskFixture = Readonly<{
   task: ReviewTask;
   registry: AtomRegistry.AtomRegistry;
   sent: Array<string>;
+  payloads: Array<unknown>;
   state: () => ReviewTaskState;
   actions: () => ReviewTaskActions;
   dispose: () => void;
@@ -76,11 +77,19 @@ const fixture = (
   vi.useFakeTimers();
   vi.setSystemTime(1794315600000);
   const sent: Array<string> = [];
+  const payloads: Array<unknown> = [];
 
   const http = HttpClient.make((request) => {
     const path = new URL(request.url).pathname;
     const reply = replies[sent.length] ?? approved;
     sent.push(path);
+
+    if (
+      Predicate.isTagged("Uint8Array")(request.body) &&
+      request.body.contentType === "application/json"
+    ) {
+      payloads.push(JSON.parse(request.body.text ?? ""));
+    }
 
     return Effect.tryPromise({
       try: () => reply.wait,
@@ -143,6 +152,7 @@ const fixture = (
     },
     registry,
     sent,
+    payloads,
     state: (): ReviewTaskState => state,
     actions: (): ReviewTaskActions => task.actions(state, dispatch),
   };
@@ -279,6 +289,28 @@ it.effect("keeps a provider failure reviewable and reports a blocked popup witho
     expect(blocked.state()._tag).toBe("Reviewing");
     expect(blocked.state()).toMatchObject({ providerIssue: "popupBlocked" });
   })
+);
+
+it.effect(
+  "preselects the requested scopes with a 365 day lifetime and submits the resulting expiration",
+  () =>
+    Effect.gen(function* () {
+      const current = fixture(() => undefined);
+      expect(initialReviewSelection(review).days).toBe(365);
+      expect(current.state()).toEqual(initialReviewSelection(review));
+      current.actions().connect();
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(0));
+      expect(current.sent).toEqual(["/web/oauth/connect"]);
+      expect(current.payloads).toEqual([
+        {
+          requestId,
+          scopes: ["read"],
+          lifetimeDays: 365,
+          reviewedAt: "2026-11-10T13:00:00.000Z",
+          expiresAt: "2027-11-10T13:00:00.000Z",
+        },
+      ]);
+    })
 );
 
 it.effect(

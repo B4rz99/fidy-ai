@@ -15,6 +15,8 @@ import { RecurringGroup } from "~/shell/recurring/contract";
 import { InsightsGroup } from "~/shell/insights/contract";
 import { IngestionGroup } from "~/shell/ingestion/contract";
 import { MemoryGroup } from "~/shell/memory/contract";
+import { NoticesGroup } from "~/shell/notices/contract";
+import { OnboardingGroup } from "~/shell/onboarding/contract";
 import { makeOperationsGroup } from "~/shell/operations/contract";
 import { SubscriptionGroup } from "~/shell/subscription/contract";
 import { PATsGroup } from "~/shell/tokens/contract";
@@ -36,6 +38,8 @@ const OrdinaryFidyApi = HttpApi.make("fidy")
   .add(RecurringGroup)
   .add(RecurringPlansGroup)
   .add(MemoryGroup)
+  .add(NoticesGroup)
+  .add(OnboardingGroup)
   .add(SubscriptionGroup)
   .add(QuotasGroup)
   .add(PATsGroup)

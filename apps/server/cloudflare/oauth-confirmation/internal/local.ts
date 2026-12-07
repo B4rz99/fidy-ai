@@ -32,6 +32,20 @@ const refuse = (): Response =>
     { status: 403, headers: { "cache-control": "no-store" } }
   );
 
+const refuseWithoutNativeConfirmation = (): Response =>
+  Response.json(
+    {
+      error: {
+        code: "user_action_required",
+        message:
+          "Esta operación requiere tu confirmación y este agente no puede pedirla. " +
+          "Termínala en la aplicación web de Fidy: https://app.fidyapp.com",
+      },
+      next: [],
+    },
+    { status: 403, headers: { "cache-control": "no-store" } }
+  );
+
 const captureIntent = Effect.fn(function* (
   admission: LocalOAuthInvocation["admission"],
   facts: OAuthReviewBinding
@@ -162,7 +176,7 @@ export const localConfirmation = Effect.fn(function* <E, R>(
     return { paid: false, consume: Effect.void };
   }
 
-  if (attempt === undefined) return refuse();
+  if (attempt === undefined) return refuseWithoutNativeConfirmation();
   const captured = yield* captureIntent(admission, read.value);
 
   if (isResponse(captured)) return captured;

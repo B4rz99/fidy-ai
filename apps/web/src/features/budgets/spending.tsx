@@ -27,7 +27,9 @@ type Props = Readonly<{
 type Page = CanonicalSuccess<"transactions.listTransactions">;
 
 const continuation = (page: Page): Option.Option<string> => {
-  const suggestion = page.next.find((entry) => entry.tool === "transactions.listTransactions");
+  const suggestion = page.next.find(
+    (entry) => "tool" in entry && entry.tool === "transactions.listTransactions"
+  );
 
   if (suggestion === undefined || !("args" in suggestion) || Option.isNone(suggestion.args)) {
     return Option.none();

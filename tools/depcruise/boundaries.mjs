@@ -57,6 +57,9 @@ const sharedTestSupport = new Set([
   "cloudflare/erasure-purge.test-fixture.ts",
   "cloudflare/browser-bootstrap.test-fixture.ts",
   "cloudflare/workflow-test-runtime.ts",
+  "cloudflare/native-grant.test-fixture.ts",
+  "cloudflare/forwarding-journey.test-fixture.ts",
+  "cloudflare/dkim-signing.test-fixture.ts",
 ]);
 
 /** @param {string} path - Every registered harness and fixture is test-only, independently of its composition role. */

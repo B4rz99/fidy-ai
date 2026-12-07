@@ -1,0 +1,197 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Clock, Effect, Schema } from "effect";
+import { expect } from "vitest";
+import { Notice } from "../../src/core/notices/contract";
+import { alice } from "../financial-user-store.test-fixture";
+import { additionalGrant, nativeGrant, protocolFor } from "../native-grant.test-fixture";
+import { native } from "../user-store.test-fixture";
+
+const dayMs = 86_400_000;
+
+type Exec = (sql: string, ...bindings: ReadonlyArray<unknown>) => Effect.Effect<unknown>;
+
+const insertNotice = (input: {
+  readonly exec: Exec;
+  readonly kind: string;
+  readonly naturalKey: string;
+  readonly notice: string;
+  readonly stagedMs: number;
+  readonly id: string;
+}): Effect.Effect<unknown> =>
+  input.exec(
+    "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    input.id,
+    alice.user,
+    input.kind,
+    input.naturalKey,
+    input.notice,
+    input.id,
+    input.stagedMs,
+    input.stagedMs,
+    input.stagedMs + dayMs,
+    input.stagedMs + 7 * dayMs,
+    input.stagedMs
+  );
+
+const manualForward = (receipt: string, text: string): string =>
+  '{"_tag":"ManualForwardOutcome","receipt":"' + receipt + '","text":"' + text + '"}';
+
+const ToolReply = Schema.Struct({
+  result: Schema.Struct({ isError: Schema.Literal(false), structuredContent: Schema.Unknown }),
+});
+
+const callTool = Effect.fn(function* (input: {
+  readonly protocol: ReturnType<typeof protocolFor>;
+  readonly token: string;
+  readonly name: string;
+}) {
+  const response = yield* input.protocol(input.token, "tools/call", {
+    name: input.name,
+    args: {},
+  });
+
+  expect(response.status).toBe(200);
+
+  const reply = yield* Schema.decodeUnknownEffect(ToolReply)(yield* native(() => response.json()));
+
+  return reply.result.structuredContent;
+});
+
+const dataOf = Effect.fn(function* (structured: unknown) {
+  return (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: Schema.Json }))(structured)).data;
+});
+
+const nextOf = Effect.fn(function* (structured: unknown) {
+  return (yield* Schema.decodeUnknownEffect(Schema.Struct({ next: Schema.Array(Schema.Unknown) }))(
+    structured
+  )).next;
+});
+
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "a User-owned agent reads recent Notices through the MCP query and they are no longer new for another connection",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, credential } = yield* nativeGrant;
+        const now = yield* Clock.currentTimeMillis;
+
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "ManualForwardOutcome",
+          naturalKey: "receipt-1",
+          notice: manualForward(
+            "10000000-0000-4000-8000-000000000902",
+            "Registré $36.900 en Comercio (Restaurantes)."
+          ),
+          stagedMs: now - 1000,
+          id: "10000000-0000-4000-8000-0000000000a1",
+        });
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "UnsupportedSender",
+          naturalKey: "digest-1",
+          notice:
+            '{"_tag":"UnsupportedSender","digest":"' +
+            "ab".repeat(32) +
+            '","text":"Ese remitente no es un banco que entienda todavía."}',
+          stagedMs: now - 2000,
+          id: "10000000-0000-4000-8000-0000000000a2",
+        });
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "GmailForwardingVerified",
+          naturalKey: "digest-1",
+          notice: '{"_tag":"GmailForwardingVerified","digest":"' + "cd".repeat(32) + '"}',
+          stagedMs: now - 3000,
+          id: "10000000-0000-4000-8000-0000000000a3",
+        });
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "WhatsAppConnected",
+          naturalKey: "",
+          notice: '{"_tag":"WhatsAppConnected"}',
+          stagedMs: now - 4000,
+          id: "10000000-0000-4000-8000-0000000000a4",
+        });
+
+        const protocol = protocolFor(runtime);
+
+        const first = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        const notices = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ notice: Notice })),
+          { errors: "all" }
+        )(yield* dataOf(first));
+
+        expect(notices.map(({ notice }) => notice._tag)).toEqual([
+          "ManualForwardOutcome",
+          "UnsupportedSender",
+          "GmailForwardingVerified",
+        ]);
+
+        const second = yield* additionalGrant(runtime);
+
+        const reread = yield* callTool({
+          protocol,
+          token: second.credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(yield* dataOf(reread))
+        ).toEqual([]);
+      })
+  );
+
+  test.effect("canonical responses suggest reading Notices only while unread ones exist", () =>
+    Effect.gen(function* () {
+      const { owner, credential, runtime } = yield* nativeGrant;
+      const now = yield* Clock.currentTimeMillis;
+      const protocol = protocolFor(runtime);
+
+      const before = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "categories.listCategories",
+      });
+
+      expect(yield* nextOf(before)).toEqual([]);
+
+      yield* insertNotice({
+        exec: owner.exec,
+        kind: "ManualForwardOutcome",
+        naturalKey: "receipt-2",
+        notice: manualForward("10000000-0000-4000-8000-000000000903", "Registré $12.000 en Café."),
+        stagedMs: now - 1000,
+        id: "10000000-0000-4000-8000-0000000000b1",
+      });
+
+      const unread = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "categories.listCategories",
+      });
+
+      const suggestion = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ tool: Schema.String }))
+      )(yield* nextOf(unread));
+
+      expect(suggestion[0]?.tool).toBe("notices.listNotices");
+
+      yield* callTool({ protocol, token: credential.access_token, name: "notices.listNotices" });
+
+      const settled = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "categories.listCategories",
+      });
+
+      expect(yield* nextOf(settled)).toEqual([]);
+    })
+  );
+});

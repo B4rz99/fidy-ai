@@ -23,6 +23,8 @@ import type { OperationId } from "../../../src/shell/api";
 import type { UserId } from "../../../src/core/identity/contract";
 import { getCanonicalOperationInput } from "../../../src/shell/canonical-operations/operations";
 import type { CanonicalInput } from "../../../src/shell/canonical-operations/contract";
+import { readLocalNotices } from "../../notices/operations";
+import { readLocalOnboarding } from "../../onboarding/operations";
 import {
   prepareLocalCapture,
   prepareLocalCorrection,
@@ -175,6 +177,7 @@ const credentialMetadata = Effect.fnUntraced(function* ({
 });
 
 export const hostedOwners = new Map<string, Prepare>([
+  readOwner("notices.listNotices", (_, { user }) => readLocalNotices(user)),
   readOwner("ingestion.submitForExtraction", ({ payload }, { user, current, hostedTurn }) =>
     readLocalDocumentPublication(payload, {
       user,
@@ -220,6 +223,9 @@ export const hostedOwners = new Map<string, Prepare>([
   ),
   readOwner("ingestion.getEmailForwarding", (_, { user, current }) =>
     readLocalForwarding(user, current)
+  ),
+  readOwner("onboarding.getOnboarding", ({ query }, { user }) =>
+    readLocalOnboarding(user, { emailCaptureDeclined: query.emailCapture === "declined" })
   ),
   readOwner("insights.getRecurringDigestReport", ({ params }, { user }) =>
     readLocalDigestReport({ userId: user, id: params.id })

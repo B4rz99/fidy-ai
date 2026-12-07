@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
@@ -48,6 +48,7 @@ type ReviewTaskFixture = Readonly<{
   task: ReviewTask;
   registry: AtomRegistry.AtomRegistry;
   sent: Array<string>;
+  payloads: Array<unknown>;
   state: () => ReviewTaskState;
   actions: () => ReviewTaskActions;
   dispose: () => void;
@@ -60,11 +61,19 @@ const fixture = (
 ): ReviewTaskFixture => {
   vi.useFakeTimers();
   const sent: Array<string> = [];
+  const payloads: Array<unknown> = [];
 
   const http = HttpClient.make((request) => {
     const path = new URL(request.url).pathname;
     const reply = replies[sent.length] ?? approved;
     sent.push(path);
+
+    if (
+      Predicate.isTagged("Uint8Array")(request.body) &&
+      request.body.contentType === "application/json"
+    ) {
+      payloads.push(JSON.parse(request.body.text ?? ""));
+    }
 
     return Effect.tryPromise({
       try: () => reply.wait,
@@ -126,10 +135,34 @@ const fixture = (
     },
     registry,
     sent,
+    payloads,
     state: (): ReviewTaskState => state,
     actions: (): ReviewTaskActions => task.actions(state, dispatch),
   };
 };
+
+it.effect(
+  "preselects the requested scopes with a 365 day lifetime and submits the resulting expiration",
+  () =>
+    Effect.gen(function* () {
+      const current = fixture(() => undefined);
+      expect(current.state()).toEqual(
+        ReviewTaskState.Reviewing({ review, scopes: review.scopes, days: 365 })
+      );
+      current.actions().connect();
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(0));
+      expect(current.sent).toEqual(["/web/oauth/connect"]);
+      expect(current.payloads).toEqual([
+        {
+          requestId,
+          scopes: ["read"],
+          lifetimeDays: 365,
+          reviewedAt: "2026-11-10T13:00:00.000Z",
+          expiresAt: "2027-11-10T13:00:00.000Z",
+        },
+      ]);
+    })
+);
 
 it.effect(
   "keeps a decoded approval unresolved when exact callback navigation throws without replay or disclosure",

@@ -5455,9 +5455,26 @@
     }
   },
   {
-    "wireName": "notices__listNotices",
+    "wireName": "onboarding__getOnboarding",
     "parameters": {
       "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "emailCapture": {
+              "type": "string",
+              "enum": [
+                "declined"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "query"
+      ],
       "additionalProperties": false
     }
   },

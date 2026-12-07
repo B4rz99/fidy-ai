@@ -43,14 +43,14 @@ const read = operationPolicy({
   kind: "query",
 });
 
-const additiveWrite = operationPolicy({
+const unconfirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "not-required",
   kind: "mutation",
 });
 
-const destructiveWrite = operationPolicy({
+const confirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "required",
@@ -89,7 +89,7 @@ export const CategoriesGroup = HttpApiGroup.make("categories")
         OpenApi.Description,
         "Teach future capture that a counterparty containing this case- and accent-insensitive keyword belongs to one stable Category. More specific longer matching keywords win."
       )
-      .annotateMerge(additiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.put("updateKeywordRule", retainedKeywordRulePath, {
@@ -102,7 +102,7 @@ export const CategoriesGroup = HttpApiGroup.make("categories")
         OpenApi.Description,
         "Replace one of the caller's keyword instructions for future capture. Existing Transaction Categories remain unchanged."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.delete("deleteKeywordRule", retainedKeywordRulePath, {
@@ -114,5 +114,5 @@ export const CategoriesGroup = HttpApiGroup.make("categories")
         OpenApi.Description,
         "Stop applying one of the caller's keyword instructions to future capture. Existing Transactions remain unchanged."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(confirmedWrite)
   );

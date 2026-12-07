@@ -7,20 +7,14 @@ En tu terminal, ejecuta:
 
 ```sh
 codex mcp add fidy --url https://api.fidyapp.com/mcp
-codex mcp login fidy --scopes read
+codex mcp login fidy
 ```
 
 Completa la [aprobación en Fidy](/conectar/mcp#conecta), vuelve al cliente y pide: «Consulta mis transacciones en COP».
 
 ## Registrar y corregir
 
-Para pedir permiso de consulta y modificación, comienza una nueva autorización:
-
-```sh
-codex mcp login fidy --scopes read,write
-```
-
-Los permisos de este comando se separan con comas. Revisa que Fidy muestre los permisos que necesitas antes de aprobar. Para el tablero, agrega `dashboard` solamente si lo usarás.
+La conexión ya propone Consultar y Crear y modificar, de modo que registrar y corregir transacciones funciona desde la primera autorización. Si prefieres solo consulta, desmarca Crear y modificar en la pantalla de Fidy antes de aprobar. Para el tablero, agrega `dashboard` solamente si lo usarás.
 
 ## Confirmaciones
 

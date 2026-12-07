@@ -20,6 +20,7 @@ import {
   reserveBatchForwarding,
 } from "../ingestion/operations";
 import { queryLocalConnections } from "../connections/operations";
+import { readLocalOnboarding } from "../onboarding/operations";
 import { readLocalProfile } from "../identity/operations";
 import { recurringDiscoveryIntervalMs } from "../recurring/contract";
 import {
@@ -81,6 +82,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
     "ingestion.abandonStatementSubmission",
     "ingestion.skipNeedsReviewItem",
     "ingestion.resolveNeedsReviewItem",
+    "onboarding.getOnboarding",
   ].includes(id);
 
 type ReadOwner =
@@ -183,6 +185,20 @@ const localBatchQuery = Effect.fn(function* (unit: LocalBatchRoute) {
 
   if (unit.operation.id === "insights.listPendingInsights") {
     return Option.some(yield* pendingPageResponse(unit));
+  }
+
+  if (unit.operation.id === "onboarding.getOnboarding") {
+    return Option.some(
+      yield* runLocalMutation({
+        ...unit,
+        input: Effect.succeedSome(true),
+        work: (_input, user) =>
+          readLocalOnboarding(user, {
+            emailCaptureDeclined:
+              new URL(unit.request.url).searchParams.get("emailCapture") === "declined",
+          }),
+      })
+    );
   }
 
   const read = localReads.get(unit.operation.id);

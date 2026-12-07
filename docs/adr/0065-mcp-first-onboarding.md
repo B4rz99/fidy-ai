@@ -54,6 +54,12 @@ ordinary Corrections.
   skill is static and re-reviewed with every change, while the server's guidance is live, specific
   to each User and reaches Users who connect by URL. Add a generated skill only if the host checks
   show agents failing a step despite the `instructions`.
+- **Tool annotations satisfy both directories from the canonical policy.** Every MCP tool carries
+  a `title` derived from its operation, `readOnlyHint` on queries, and `openWorldHint: false`
+  because canonical tools close over the User's own Fidy data rather than an open world of
+  external entities. `destructiveHint` follows Claude's definition — set on every tool that
+  modifies or deletes User data — which is a superset of OpenAI's deleting, overwriting or
+  irreversible effects, so one derived value satisfies both directories.
 - **Activation and onboarding steps are channel-independent.** Activation is the first Transaction,
   whichever client wrote it. The onboarding owner decides steps from the User's facts: a User with a
   ProviderCredential gets no linking reminder, and a User without a WhatsAppIdentity gets no

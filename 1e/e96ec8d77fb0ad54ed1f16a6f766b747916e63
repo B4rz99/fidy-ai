@@ -1,0 +1,26 @@
+docs/operations/directory-listings.md
+  s_ef745b7c44c118::t_ebf375649ad840 1-153
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_2b6aa315fbf76b 83-90
+scripts/reviewer-sample/seed.py
+  s_ef745b7c44c118::t_1bdbd990597207 69
+  s_ef745b7c44c118::t_ef2f1f95053a80 1-68,70-75
+docs/operations/reviewer-account.md
+  s_ef745b7c44c118::t_5629d9f45d2d72 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ee96ec8d77fb0ad54ed1f16a6f766b747916e63",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+apps/server/cloudflare/agent/internal/local-inference.ts
+  s_ef745b7c44c118::t_59b1d14b53a2db 4,275-284
+apps/server/cloudflare/agent/internal/local-tool.ts
+  s_ef745b7c44c118::t_da6d1adf9f5865 14,290-294,298
+apps/server/cloudflare/agent/user-store.test.ts
+  s_ef745b7c44c118::t_50405aa683dd4c 490-503,505,516,553,700,737,749,783,834,867,878-880,885-886,891-898,904-905,916,922-928,930,935-936,945,949,1057-1058,1061-1062,1065-1066,1070
+apps/server/cloudflare/mcp/runtime.ts
+  s_ef745b7c44c118::t_a286995481c9cd 20-23,344-345,348,352
+apps/server/cloudflare/oauth-agents/discovery.test-fixture.ts
+  s_ef745b7c44c118::t_33c965581b14f8 35
+apps/server/cloudflare/oauth-agents/native-confirmation-policy.test.ts
+  s_ef745b7c44c118::t_9dd8a9f8b333fe 1-240
+apps/server/cloudflare/oauth-agents/native-discovery.test.ts
+  s_ef745b7c44c118::t_380415284c8d12 23,27,56,59-60,92,181-182
+apps/server/cloudflare/oauth-agents/native-ingestion-confirmation.test.ts
+  s_ef745b7c44c118::t_643fe7f8765fa0 13-16,18-33,35-38,41-47,49,51-52,54-56,59,89-96,101-109,112,115-119
+apps/server/cloudflare/oauth-confirmation/internal/local.ts
+  s_ef745b7c44c118::t_b922b93df64139 35-48,179
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_4f5b4a6cf5cb6b 15939,16620,17612,18556,18692,19536,20103,20239,20375,21626,21775,21952,23722,23989,25137,25426
+apps/server/contracts/operation-policy.json
+  s_ef745b7c44c118::t_3e2b68de766d94 99,174,264,406,533,548,574,634,649,724,753,886,916,1096,1111
+apps/server/src/shell/budgets/contract.ts
+  s_ef745b7c44c118::t_21f4ccced83be6 27,34,52,84,96
+apps/server/src/shell/canonical-operations/operations.ts
+  s_ef745b7c44c118::t_e6218d511bab8f 6,144-198
+apps/server/src/shell/categories/contract.ts
+  s_ef745b7c44c118::t_8d7133c57efef0 46,53,92,105,117
+apps/server/src/shell/dashboard/contract.ts
+  s_ef745b7c44c118::t_e4357f0ae42870 244
+apps/server/src/shell/ingestion/contract.ts
+  s_ef745b7c44c118::t_c22783ff070163 172,258,270
+apps/server/src/shell/insights/contract.ts
+  s_ef745b7c44c118::t_df050c16c56a39 120,141,161
+apps/server/src/shell/memory/contract.ts
+  s_ef745b7c44c118::t_1bc23f846a01ba 34,41,69,82,94
+apps/server/src/shell/operations/contract.ts
+  s_ef745b7c44c118::t_e3ecf3da25d92b 225,231
+apps/server/src/shell/recurring-plans/contract.ts
+  s_ef745b7c44c118::t_81756d2d364d4b 82
+apps/server/src/shell/subscription/contract.ts
+  s_ef745b7c44c118::t_3b8168109ed51b 94
+apps/server/src/shell/transactions/contract.ts
+  s_ef745b7c44c118::t_ecfdd564e44787 49,56,103,115,163,175,188,200
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_4f32b5770cfc98 57-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "095e3f2df0eca8ca1c450f21f4bd553c1e5c17a4",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { Option } from "effect";
 import type { JSX } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
@@ -13,6 +14,7 @@ export const TransactionCandidate = ({
   selected,
   disabled,
   onSelect,
+  context,
 }: Readonly<{
   name: string;
   date: string;
@@ -22,6 +24,7 @@ export const TransactionCandidate = ({
   selected: boolean;
   disabled: boolean;
   onSelect: () => void;
+  context: Option.Option<string>;
 }>): JSX.Element => (
   <button
     type="button"
@@ -38,6 +41,10 @@ export const TransactionCandidate = ({
         {date}
         {notes === "" ? "" : ` · ${notes}`}
       </span>
+      {Option.match(context, {
+        onNone: () => null,
+        onSome: (line) => <span data-transaction-candidate="context">{line}</span>,
+      })}
     </span>
     <span data-transaction-candidate="money">
       <strong>

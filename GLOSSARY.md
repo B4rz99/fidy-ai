@@ -472,11 +472,13 @@ Users see the ordinary Pro tier.
 _Avoid_: Tier override, fake Subscription, extended trial.
 
 **Notice**:
-A message Fidy sends a User on its own initiative rather than as the answer to their message, such
-as the welcome, a Manual forward result or the trial-end linking reminder. It is staged with the
-fact it announces and delivered once. The next-day onboarding offer, the weekly summary and the
+Something Fidy tells a User on its own initiative rather than as the answer to their message, such
+as the welcome, a Manual forward result or the trial-end linking reminder. It is one record staged
+with the fact it announces, independent of any channel: WhatsApp delivers it at most once, and the
+User's own agents read the same record. Once the User has seen it through any channel, it is no
+longer new anywhere. The next-day onboarding offer, the weekly summary and the
 reminders are proactive messages outside the Notice set; they keep their own Consent decision.
-_Avoid_: Notification, push, alert.
+_Avoid_: Notification, push, alert, agent message.
 
 **WhatsApp connection**:
 How a web-created User attaches a WhatsAppIdentity: a one-time code sent from WhatsApp, the

@@ -9,6 +9,9 @@
   standing then offers a new code. Transient Directory failures keep the identity and retry. A
   pinned signup route retries its idempotent User creation from the Directory alarm with backoff
   before establishment, and a refused creation releases the route and exchange.
+- **Amended:** 2026-12-06 — [ADR 0065](0065-mcp-first-onboarding.md): a Notice is one record that
+  isn't tied to a channel, which agents also read, and onboarding steps are decided from each User's
+  facts.
 - **Amends:** [ADR 0020](0020-mandatory-verified-email-authentication-and-recovery.md) (a
   ProviderCredential is no longer required to create a User) and
   [ADR 0025](0025-evidence-backed-notification-interpretation.md) (unknown formats get a model

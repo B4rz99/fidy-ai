@@ -14,6 +14,25 @@ import { stageNotice } from "../../whatsapp/operations";
 
 const pageSize = 50;
 
+const notYetNoticed = ({
+  userColumn,
+  kind,
+  naturalKey,
+}: Readonly<{ userColumn: string; kind: string; naturalKey: string }>): string =>
+  `NOT EXISTS(SELECT 1 FROM whatsapp_notices n WHERE n.user_id=${userColumn} AND n.kind='${kind}' AND n.natural_key=${naturalKey})`;
+
+const unnoticedConnection = notYetNoticed({
+  userColumn: "oauth_connections.user_id",
+  kind: "OAuthConnectionExpiring",
+  naturalKey: "oauth_connections.id",
+});
+
+const unnoticedTrial = notYetNoticed({
+  userColumn: "users.id",
+  kind: "TrialPeriodEnding",
+  naturalKey: "CAST(users.trial_ends_at_ms AS TEXT)",
+});
+
 const DueConnections = Schema.Array(
   Schema.Struct({
     id: OAuthConnectionId,
@@ -33,7 +52,7 @@ const stageConnectionWarnings = Effect.fn(function* (now: number, storage: Durab
   const sql = yield* SqliteClient;
 
   const rows = yield* Schema.decodeUnknownEffect(DueConnections)(
-    yield* sql`SELECT id,user_id,expires_at_ms FROM oauth_connections WHERE revoked_at_ms IS NULL AND expires_at_ms>${now} AND expires_at_ms-${oauthConnectionExpiryLeadMs}<=${now} AND NOT EXISTS(SELECT 1 FROM whatsapp_notices n WHERE n.user_id=oauth_connections.user_id AND n.kind='OAuthConnectionExpiring' AND n.natural_key=oauth_connections.id) ORDER BY expires_at_ms,id LIMIT ${pageSize}`
+    yield* sql`SELECT id,user_id,expires_at_ms FROM oauth_connections WHERE revoked_at_ms IS NULL AND expires_at_ms>${now} AND expires_at_ms-${oauthConnectionExpiryLeadMs}<=${now} AND ${sql.unsafe(unnoticedConnection)} ORDER BY expires_at_ms,id LIMIT ${pageSize}`
   );
 
   yield* Effect.forEach(
@@ -61,7 +80,7 @@ const stageTrialWarning = Effect.fn(function* (now: number, storage: DurableObje
   const sql = yield* SqliteClient;
 
   const rows = yield* Schema.decodeUnknownEffect(DueTrial)(
-    yield* sql`SELECT id AS user_id,trial_ends_at_ms FROM users WHERE trial_ends_at_ms IS NOT NULL AND trial_ends_at_ms>${now} AND trial_ends_at_ms-${trialPeriodEndingLeadMs}<=${now} AND NOT EXISTS(SELECT 1 FROM whatsapp_notices n WHERE n.user_id=users.id AND n.kind='TrialPeriodEnding' AND n.natural_key=CAST(users.trial_ends_at_ms AS TEXT)) LIMIT 1`
+    yield* sql`SELECT id AS user_id,trial_ends_at_ms FROM users WHERE trial_ends_at_ms IS NOT NULL AND trial_ends_at_ms>${now} AND trial_ends_at_ms-${trialPeriodEndingLeadMs}<=${now} AND ${sql.unsafe(unnoticedTrial)} LIMIT 1`
   );
 
   const [row] = rows;
@@ -93,13 +112,13 @@ export const repairNoticeWarningAlarm = Effect.fn(function* (
 
   const [connection] = yield* Schema.decodeUnknownEffect(Schema.Array(NextConnectionWarning))(
     yield* sql`SELECT min(expires_at_ms-${oauthConnectionExpiryLeadMs}) AS due FROM oauth_connections
-      WHERE revoked_at_ms IS NULL AND expires_at_ms>${current} AND NOT EXISTS(SELECT 1 FROM whatsapp_notices n WHERE n.user_id=oauth_connections.user_id AND n.kind='OAuthConnectionExpiring' AND n.natural_key=oauth_connections.id)`
+      WHERE revoked_at_ms IS NULL AND expires_at_ms>${current} AND ${sql.unsafe(unnoticedConnection)}`
   );
 
   const [trial] = yield* Schema.decodeUnknownEffect(Schema.Array(NextTrialWarning))(
     yield* sql`SELECT id AS user_id,trial_ends_at_ms-${trialPeriodEndingLeadMs} AS due FROM users
       WHERE trial_ends_at_ms IS NOT NULL AND trial_ends_at_ms>${current}
-      AND NOT EXISTS(SELECT 1 FROM whatsapp_notices n WHERE n.user_id=users.id AND n.kind='TrialPeriodEnding' AND n.natural_key=CAST(users.trial_ends_at_ms AS TEXT))
+      AND ${sql.unsafe(unnoticedTrial)}
       LIMIT 1`
   );
 

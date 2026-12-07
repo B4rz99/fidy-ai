@@ -32,7 +32,7 @@ const setup = Effect.gen(function* () {
     expect(response.status).toBe(204);
   });
 
-  const listNotices = Effect.fn(function* (bearer = grant.credential.access_token) {
+  const listNotices = Effect.fn(function* (bearer: string = grant.credential.access_token) {
     const response = yield* protocolFor(runtime)(bearer, "tools/call", {
       name: "notices.listNotices",
       args: {},

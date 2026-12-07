@@ -7,7 +7,7 @@ MCP permite que tu agente descubra y use herramientas de Fidy con los permisos q
 
 ## Elige cómo instalar
 
-1. **Desde el directorio de tu agente**, la forma más simple: instala Fidy desde el [directorio de Claude o de ChatGPT](/conectar/claude-y-chatgpt) y sigue la revisión.
+1. **Buscando Fidy en el directorio de tu agente**, la forma más simple: busca Fidy en el [directorio de Claude o de ChatGPT](/conectar/claude-y-chatgpt); si aún no aparece, agrega la URL `https://api.fidyapp.com/mcp` y sigue la revisión.
 2. **Pegando la URL del servidor** en cualquier cliente con MCP remoto por HTTP y OAuth: agrega `https://api.fidyapp.com/mcp` como servidor remoto e inicia la autenticación desde el cliente.
 3. **Desde una terminal**, para agentes de desarrollo: sigue las guías de [Claude Code](/conectar/claude-code) o [Codex](/conectar/codex).
 

@@ -13,12 +13,12 @@ import {
 } from "../../../src/shell/oauth-agents/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
+import { requestedScopes } from "../../../src/core/oauth-agents/operations";
 import {
   attemptLifetimeMs,
   invalidRequest,
   registerWithStore,
   registeredRedirect,
-  requestedScopes,
 } from "./bootstrap";
 import { oauthResponse } from "./response";
 import { discoveryResponse } from "./discovery";

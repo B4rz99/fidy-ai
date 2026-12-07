@@ -1,10 +1,12 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Effect, Predicate, Schedule, Schema } from "effect";
 import { expect } from "vitest";
+import { Notice } from "../../src/core/notices/contract";
 import { oauthResource } from "../../src/shell/oauth-agents/contract";
-import { native } from "../user-store.test-fixture";
-import { nativeGrant, protocolFor } from "../native-grant.test-fixture";
+import { manualForward } from "../forwarding-journey.test-fixture";
+import { native, nativeOAuthEmailPlatform } from "../user-store.test-fixture";
+import { nativeGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 
 const ForwardingToolResult = Schema.Struct({
   result: Schema.Struct({
@@ -22,6 +24,69 @@ const ForwardingToolResult = Schema.Struct({
 
 const InitializeResult = Schema.Struct({
   result: Schema.Struct({ instructions: Schema.String }),
+});
+
+const NoticesToolResult = Schema.Struct({
+  result: Schema.Struct({
+    isError: Schema.Literal(false),
+    structuredContent: Schema.Struct({
+      data: Schema.Array(Schema.Struct({ notice: Notice })),
+    }),
+  }),
+});
+
+const hasManualForwardOutcome = (reply: typeof NoticesToolResult.Type): boolean =>
+  reply.result.structuredContent.data.some(({ notice }) =>
+    Predicate.isTagged(notice, "ManualForwardOutcome")
+  );
+
+const oauthEmailPlatform: typeof nativeOAuthEmailPlatform = Effect.map(
+  nativeOAuthEmailPlatform,
+  (create) =>
+    (ceiling: string, logs: Array<string>, deployment: Readonly<Record<string, string>>) =>
+      create(ceiling, logs, {
+        OPENAI_API_KEY: "fixture-openai",
+        HOSTED_AI_MODEL: "gpt-6-luna",
+        ...deployment,
+      })
+);
+
+const bbvaCardPurchase = {
+  quotedSender: "BBVA@bbvanet.com.co",
+  html: `<table><tr><td><div>A continuaci&oacute;n encuentras el comprobante de la transacci&oacute;n que realizaste.</div>
+<div><b>Detalles de la operaci&oacute;n:</b></div><ul>
+<li><b>Tarjeta terminada en:</b>&nbsp;*0056</li>
+<li><b>Fecha de la operaci&oacute;n:</b>&nbsp;2026-01-19</li>
+<li><b>Establecimiento:</b>&nbsp;Comercio ficticio*dl</li>
+<li><b>Valor:</b>&nbsp;$36,900.00</li>
+<li><b>Hora:</b>&nbsp;18:45</li></ul></td></tr></table>`,
+};
+
+const callTool = Effect.fn(function* (
+  protocol: ReturnType<typeof protocolFor>,
+  token: string,
+  name: string
+) {
+  const response = yield* protocol(token, "tools/call", { name, args: {} });
+
+  expect(response.status).toBe(200);
+
+  return yield* native(() => response.json());
+});
+
+const setupForwarding = Effect.fn(function* (
+  protocol: ReturnType<typeof protocolFor>,
+  token: string
+) {
+  return yield* Schema.decodeUnknownEffect(ForwardingToolResult)(
+    yield* callTool(protocol, token, "ingestion.getEmailForwarding")
+  );
+});
+
+const readNotices = Effect.fn(function* (protocol: ReturnType<typeof protocolFor>, token: string) {
+  return yield* Schema.decodeUnknownEffect(NoticesToolResult)(
+    yield* callTool(protocol, token, "notices.listNotices")
+  );
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -56,6 +121,68 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ]);
         expect(data.steps[2]?.instruction).toContain("Reenviarlo a");
         expect(data.setupStatus).toBe("not-started");
+      })
+  );
+
+  test.effect(
+    "reads the Manual forward proof Notice with amount, Counterparty and Category through MCP after a raw email",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, credential } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          oauthEmailPlatform
+        );
+
+        const protocol = protocolFor(runtime);
+        const setup = yield* setupForwarding(protocol, credential.access_token);
+        const recipient = setup.result.structuredContent.data.address.address;
+
+        const provider = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", {
+            name: "provider",
+          })
+        );
+
+        yield* native(() =>
+          provider.exec("CREATE TABLE IF NOT EXISTS category_model_replies(content TEXT NOT NULL)")
+        );
+        yield* native(() =>
+          provider.exec(
+            "INSERT INTO category_model_replies VALUES(?)",
+            JSON.stringify({ confidence: "confident", category: "Restaurantes" })
+          )
+        );
+
+        const { PRIVATE_EMAIL: worker } = yield* native(() =>
+          runtime.getBindings<{ PRIVATE_EMAIL: Pick<Fetcher, "fetch"> }>("core")
+        );
+
+        const sent = yield* native(() =>
+          worker.fetch("https://fixture.invalid/production", {
+            method: "POST",
+            headers: { "fidy-fixture-to": recipient },
+            body: manualForward({ to: recipient, ...bbvaCardPurchase }),
+          })
+        );
+
+        expect(sent.status).toBe(204);
+
+        const reply = yield* readNotices(protocol, credential.access_token).pipe(
+          Effect.filterOrFail(hasManualForwardOutcome, () => "pending" as const),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        const outcome = reply.result.structuredContent.data.find(({ notice }) =>
+          Predicate.isTagged(notice, "ManualForwardOutcome")
+        );
+
+        const text = Schema.decodeUnknownSync(Notice.cases.ManualForwardOutcome)(
+          outcome?.notice
+        ).text;
+
+        expect(text).toContain("36.900");
+        expect(text).toContain("Comercio ficticio dl");
+        expect(text).toContain("Restaurantes");
       })
   );
 

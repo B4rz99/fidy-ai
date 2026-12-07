@@ -7,7 +7,7 @@ Fidy organiza tus transacciones y permite consultarlas y modificarlas desde tus 
 
 ## Conectar mi agente
 
-Empieza con [MCP](/conectar/mcp): conecta [Claude Code](/conectar/claude-code) o [Codex](/conectar/codex) y aprueba sus permisos en Fidy. Si tu agente trabaja en una terminal, usa la [CLI](/conectar/cli).
+Empieza instalando Fidy [desde el directorio de Claude o ChatGPT](/conectar/claude-y-chatgpt): si es tu primera vez, tu cuenta se crea en la misma revisión de la conexión. Para otros clientes, sigue la guía de [MCP](/conectar/mcp); en una terminal, conecta [Claude Code](/conectar/claude-code) o [Codex](/conectar/codex), o usa la [CLI](/conectar/cli).
 
 ## Registrar y corregir
 

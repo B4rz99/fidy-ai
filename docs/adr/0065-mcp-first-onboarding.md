@@ -80,6 +80,14 @@ ordinary Corrections.
   destination, and agents get a Notice before the TrialPeriod ends. Payment stays in the browser
   (ADR 0059).
 - **Launch.** This work closes ADR 0033's remaining production onboarding and launch gates.
+- **Reviewer sign-in (2026-12-07).** Directory reviewers sign in with a dedicated Google Workspace
+  reviewer identity linked to one User holding synthetic sample data, provisioned and re-seeded by
+  an operator through the existing signup and canonical operations. No new sign-in code path is
+  added for reviewers: a dedicated test-only authentication path would weaken the account-security
+  boundary of SECURITY_STANDARDS.md for a purely operational need, and the workspace identity is
+  controlled by the operator, so device challenges are resolved inside the operator's own Google
+  Workspace administration rather than in the product. The provisioning procedure lives in
+  [Reviewer account provisioning](../operations/reviewer-account.md).
 
 ## Consequences
 

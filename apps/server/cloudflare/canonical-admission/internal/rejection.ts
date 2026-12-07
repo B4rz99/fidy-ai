@@ -72,7 +72,7 @@ export const encodeRejection = (rejection: CanonicalRejection): CanonicalWireOut
     return {
       status: canonicalRejectionStatus.badRequest,
       outcome: "validation_failed",
-      body: { error: childError(rejection, child), next: [] },
+      body: { error: childError(rejection, child), next: encodeNext(rejection.next) },
     };
   }
 

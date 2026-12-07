@@ -17,9 +17,6 @@ export const isReviewedOAuthExpiration = (input: OAuthExpirationReview): boolean
   input.reviewedAt + oauthReviewLifetimeMs > input.current &&
   input.expiresAt === input.reviewedAt + input.lifetimeDays * dayMs;
 
-export const oauthAuthorizationCodeExpiresAt = (current: number): number =>
-  current + oauthAuthorizationCodeLifetimeMs;
-
 export const requestedScopes = (scope: Option.Option<string>): Option.Option<PATScopes> => {
   const scopes = Option.match(scope, {
     onNone: () => ["read", "write"],
@@ -30,6 +27,9 @@ export const requestedScopes = (scope: Option.Option<string>): Option.Option<PAT
 
   return Schema.decodeUnknownOption(PATScopes)(scopes);
 };
+
+export const oauthAuthorizationCodeExpiresAt = (current: number): number =>
+  current + oauthAuthorizationCodeLifetimeMs;
 
 export const decideOAuthCredentialExpirations = (
   input: Readonly<{ current: number; grantExpiresAt: number }>

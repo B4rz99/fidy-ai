@@ -1,0 +1,31 @@
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_a17a05a61bb604 190-211
+  s_ef745b7c44c118::t_6b85556b81fe3e 134-135,145
+  s_ef745b7c44c118::t_d1acfa557e7155 12
+  s_ef745b7c44c118::t_298c5c5cdf5426 113,116
+  s_ef745b7c44c118::t_22edb6d4a915b6 212-220
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_9cd761b8a57d67 79-85
+apps/server/src/shell/notices/contract.ts
+  s_ef745b7c44c118::t_3589d274eece7c 60
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_a4935928927ac3 22405
+apps/server/contracts/operation-policy.json
+  s_ef745b7c44c118::t_7864877f3c0c2d 749
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "239e72305ecb1d8aa98b0db908cd88773dfe95bb",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

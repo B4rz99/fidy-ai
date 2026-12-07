@@ -315,6 +315,11 @@
     "route": "/memories"
   },
   {
+    "id": "notices.listNotices",
+    "method": "GET",
+    "route": "/notices"
+  },
+  {
     "id": "onboarding.getOnboarding",
     "method": "GET",
     "route": "/onboarding"

@@ -21,7 +21,10 @@ const status = { created: 201, ok: 200, redirect: 302, invalid: 400 };
 const weekMs = 604800000,
   proofLength = 43;
 
-const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyArray<string>) {
+export const publicClient = Effect.fn(function* (
+  runtime: Miniflare,
+  scopes: ReadonlyArray<string>
+) {
   const registration = yield* native(() =>
     runtime.dispatchFetch(oauthIssuer + oauthPaths.register, {
       method: "POST",
@@ -49,15 +52,17 @@ const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyAr
     )
   );
 
-  authorize.search = new URLSearchParams({
+  const parameters = new URLSearchParams({
     client_id,
     response_type: "code",
     redirect_uri: "https://client.example/callback",
     resource: oauthResource,
     code_challenge_method: "S256",
     code_challenge: challenge,
-    scope: scopes.join(" "),
-  }).toString();
+  });
+
+  if (scopes.length !== 0) parameters.set("scope", scopes.join(" "));
+  authorize.search = parameters.toString();
 
   const start = yield* native(() =>
     runtime.dispatchFetch(authorize.href, { headers, redirect: "manual" })
@@ -78,11 +83,7 @@ const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyAr
   return { start, client_id, verifier };
 });
 
-const approved = Effect.fn(function* (
-  runtime: Miniflare,
-  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
-  scopes: ReadonlyArray<string>
-) {
+export const seedOAuthOwners = Effect.fn(function* (runtime: Miniflare) {
   const owner = yield* seed(runtime, alice);
   yield* seed(runtime, bob);
   yield* owner.exec(
@@ -92,7 +93,12 @@ const approved = Effect.fn(function* (
     owner.now
   );
 
-  const session = (path: string, subject: typeof alice, payload?: unknown): NativeResponse =>
+  return owner;
+});
+
+export const oauthBrowserSession =
+  (runtime: Miniflare) =>
+  (path: string, subject: typeof alice, payload?: unknown): NativeResponse =>
     native(() =>
       runtime.dispatchFetch(oauthIssuer + path, {
         method: payload === undefined ? "GET" : "POST",
@@ -106,7 +112,18 @@ const approved = Effect.fn(function* (
       })
     );
 
-  const requestId = new URL(start.headers.get("location") ?? "").pathname.split("/").at(-1) ?? "";
+export const reviewRequestId = (start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>): string =>
+  new URL(start.headers.get("location") ?? "").pathname.split("/").at(-1) ?? "";
+
+const approved = Effect.fn(function* (
+  runtime: Miniflare,
+  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
+  scopes: ReadonlyArray<string>
+) {
+  const owner = yield* seedOAuthOwners(runtime);
+  const session = oauthBrowserSession(runtime);
+
+  const requestId = reviewRequestId(start);
   const review = yield* session(oauthPaths.review + "?requestId=" + requestId, alice);
   expect(review.status).toBe(status.ok);
 

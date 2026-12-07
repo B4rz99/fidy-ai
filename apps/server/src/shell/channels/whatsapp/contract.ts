@@ -135,6 +135,18 @@ export const NoticeTemplateConfiguration = Schema.Struct({
       "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail"
     ),
   }),
+  OAuthConnectionExpiring: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "La conexión de tu agente con Fidy está por vencer. Para reconectarlo, inicia una nueva conexión desde tu agente con https://api.fidyapp.com/mcp."
+    ),
+  }),
+  TrialPeriodEnding: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Tu periodo de prueba de Fidy termina mañana. Para conservar Pro, suscríbete en https://app.fidyapp.com/upgrade."
+    ),
+  }),
 });
 
 export type NoticeTemplateConfiguration = typeof NoticeTemplateConfiguration.Type;

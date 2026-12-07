@@ -42,6 +42,7 @@ import {
 } from "../../../src/shell/channels/whatsapp/contract";
 import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/runtime";
 import { isLinkReminderWanted } from "../../onboarding/operations";
+import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
@@ -277,9 +278,31 @@ const deliveryOf = Effect.fn(function* (due: Due) {
 });
 
 const stillWanted = Effect.fn(function* (due: Due, now: number) {
-  return Predicate.isTagged(due.notice, "ProviderLinkReminder")
-    ? yield* isLinkReminderWanted(due.row.user_id, due.notice.trialEndsAt, now)
-    : true;
+  const sql = yield* SqliteClient;
+
+  if (Predicate.isTagged(due.notice, "ProviderLinkReminder")) {
+    return yield* isLinkReminderWanted(due.row.user_id, due.notice.trialEndsAt, now);
+  }
+
+  if (Predicate.isTagged(due.notice, "OAuthConnectionExpiring")) {
+    const wanted =
+      yield* sql`SELECT 1 FROM oauth_connections WHERE user_id=${due.row.user_id} AND id=${due.notice.connectionId} AND expires_at_ms=${due.notice.expiresAt} AND expires_at_ms>${now} AND revoked_at_ms IS NULL`;
+
+    return wanted.length === 1;
+  }
+
+  if (Predicate.isTagged(due.notice, "TrialPeriodEnding")) {
+    const paying = activePaidSubscriptionCondition({ userId: due.row.user_id, nowEpochMs: now });
+
+    const wanted = yield* sql.unsafe(
+      `SELECT 1 FROM users WHERE id=? AND trial_ends_at_ms=? AND trial_ends_at_ms>? AND NOT ${paying.sql}`,
+      [due.row.user_id, due.notice.trialEndsAt, now, ...paying.params]
+    );
+
+    return wanted.length === 1;
+  }
+
+  return true;
 });
 
 const start = Effect.fn(function* (

@@ -204,6 +204,7 @@ import {
   nativeVoiceRefusal,
   repairLocalNoticeAlarm,
 } from "../whatsapp/runtime";
+import { repairNoticeWarningAlarm, stageNoticeWarnings } from "../notices/operations";
 import type { NoticeEnvironment } from "../whatsapp/contract";
 import {
   type LocalBillingCollection,
@@ -599,6 +600,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           recoverLocalReminders(this.env, this.ctx.storage, this.owns).pipe(
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
+          stageNoticeWarnings(this.ctx.storage),
           advanceOnboarding(this.env, this.ctx.storage),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
@@ -928,6 +930,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
             repairLocalNoticeAlarm(current, storage),
+            repairNoticeWarningAlarm(current, storage),
             onboardingWake(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),

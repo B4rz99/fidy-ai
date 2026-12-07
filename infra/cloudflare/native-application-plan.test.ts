@@ -69,6 +69,18 @@ const configuration = ConfigProvider.fromUnknown({
       approval: "approved",
       body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
     },
+    OAuthConnectionExpiring: {
+      name: "fidy_oauth_connection_expiring",
+      language: "es",
+      approval: "approved",
+      body: "La conexión de tu agente con Fidy está por vencer. Para reconectarlo, inicia una nueva conexión desde tu agente con https://api.fidyapp.com/mcp.",
+    },
+    TrialPeriodEnding: {
+      name: "fidy_trial_period_ending",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy termina mañana. Para conservar Pro, suscríbete en https://app.fidyapp.com/upgrade.",
+    },
   }),
 });
 

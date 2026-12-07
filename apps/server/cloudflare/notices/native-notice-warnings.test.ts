@@ -1,0 +1,180 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Clock, Effect, Schema } from "effect";
+import { expect } from "vitest";
+import { Notice } from "../../src/core/notices/contract";
+import { oauthResource } from "../../src/shell/oauth-agents/contract";
+import { alice } from "../financial-user-store.test-fixture";
+import { additionalGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
+import { native, nativeHostedPlatform } from "../user-store.test-fixture";
+
+const dayMs = 86_400_000;
+
+const weekMs = 7 * dayMs;
+
+const ToolReply = Schema.Struct({
+  result: Schema.Struct({ isError: Schema.Literal(false), structuredContent: Schema.Unknown }),
+});
+
+const setup = Effect.gen(function* () {
+  const grant = yield* nativeGrantWithScopes(["read", "write"], nativeHostedPlatform);
+  const { runtime } = grant;
+
+  const store = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(alice.user);
+
+  const alarm = Effect.fn(function* (instant: number) {
+    const response = yield* native(() =>
+      store.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
+    );
+
+    expect(response.status).toBe(204);
+  });
+
+  const listNotices = Effect.fn(function* (bearer = grant.credential.access_token) {
+    const response = yield* protocolFor(runtime)(bearer, "tools/call", {
+      name: "notices.listNotices",
+      args: {},
+    });
+
+    expect(response.status).toBe(200);
+
+    const reply = yield* Schema.decodeUnknownEffect(ToolReply)(
+      yield* native(() => response.json())
+    );
+
+    const data = yield* Schema.decodeUnknownEffect(Schema.Struct({ data: Schema.Json }))(
+      reply.result.structuredContent
+    );
+
+    return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ notice: Notice })))(
+      data.data
+    );
+  });
+
+  return { ...grant, alarm, listNotices };
+});
+
+const moveTrialEnd = Effect.fn(function* (
+  owner: Effect.Success<typeof setup>["owner"],
+  trialEndsAt: number
+) {
+  yield* owner.exec(
+    "UPDATE users SET trial_started_at_ms=?,trial_ends_at_ms=? WHERE id=?",
+    trialEndsAt - weekMs,
+    trialEndsAt,
+    alice.user
+  );
+});
+
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "stages one OAuthConnection expiry warning before expiration and an agent reads its reconnect path",
+    () =>
+      Effect.gen(function* () {
+        const { owner, connectionId, alarm, listNotices } = yield* setup;
+        const start = yield* Clock.currentTimeMillis;
+        const expiresAt = start + 3 * dayMs + 1000;
+
+        yield* owner.exec(
+          "UPDATE oauth_connections SET expires_at_ms=? WHERE id=?",
+          expiresAt,
+          connectionId
+        );
+
+        yield* alarm(start);
+        expect(yield* listNotices()).toEqual([]);
+
+        yield* alarm(start + 1000);
+        yield* alarm(start + 1001);
+
+        const notices = yield* listNotices();
+
+        expect(notices.map(({ notice }) => notice._tag)).toEqual(["OAuthConnectionExpiring"]);
+        expect(notices[0]?.notice).toMatchObject({
+          connectionId,
+          expiresAt,
+          reconnectPath: oauthResource,
+        });
+        expect(yield* listNotices()).toEqual([]);
+      })
+  );
+
+  test.effect("stages no expiry warning for revoked or already-expired OAuthConnections", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, alarm, listNotices } = yield* setup;
+      const now = yield* Clock.currentTimeMillis;
+      const revoked = yield* additionalGrant(runtime);
+      const expired = yield* additionalGrant(runtime);
+      const reader = yield* additionalGrant(runtime);
+
+      yield* owner.exec(
+        "UPDATE oauth_connections SET expires_at_ms=?,revoked_at_ms=? WHERE id=?",
+        now + 2 * dayMs,
+        now,
+        revoked.connectionId
+      );
+      yield* owner.exec(
+        "UPDATE oauth_connections SET expires_at_ms=? WHERE id=?",
+        now + 500,
+        expired.connectionId
+      );
+
+      yield* alarm(now + 1000);
+
+      expect(yield* listNotices(reader.credential.access_token)).toEqual([]);
+    })
+  );
+
+  test.effect("stages one TrialPeriod-ending Notice the day before the TrialPeriod ends", () =>
+    Effect.gen(function* () {
+      const { owner, alarm, listNotices } = yield* setup;
+      const start = yield* Clock.currentTimeMillis;
+      const trialEndsAt = start + dayMs + 1000;
+
+      yield* moveTrialEnd(owner, trialEndsAt);
+      yield* alarm(start);
+      expect(yield* listNotices()).toEqual([]);
+
+      yield* alarm(start + 1000);
+      yield* alarm(start + 1001);
+
+      const notices = yield* listNotices();
+
+      expect(notices.map(({ notice }) => notice._tag)).toEqual(["TrialPeriodEnding"]);
+      expect(notices[0]?.notice).toMatchObject({ trialEndsAt });
+      expect(yield* listNotices()).toEqual([]);
+    })
+  );
+
+  test.effect(
+    "stages no TrialPeriod-ending Notice for a User with an active paid Subscription",
+    () =>
+      Effect.gen(function* () {
+        const { owner, alarm, listNotices } = yield* setup;
+        const now = yield* Clock.currentTimeMillis;
+
+        yield* moveTrialEnd(owner, now + dayMs);
+        yield* owner.exec(
+          "INSERT INTO subscriptions(id,user_id) VALUES ('subscription',?)",
+          alice.user
+        );
+        yield* owner.exec(
+          "INSERT INTO payment_sources(id,subscription_id,method,wompi_environment,wompi_source_id) VALUES ('source','subscription','card','sandbox',78001)"
+        );
+        yield* owner.exec(
+          "INSERT INTO billing_attempts(id,subscription_id,payment_source_id,paid_starts_at_ms,paid_ends_at_ms,wompi_environment) VALUES ('settled','subscription','source',?,?,'sandbox')",
+          now - 1000,
+          now + 30 * dayMs
+        );
+        yield* owner.exec(
+          "UPDATE subscriptions SET current_paid_attempt_id='settled' WHERE id='subscription'"
+        );
+
+        yield* alarm(now + 1000);
+
+        expect(yield* listNotices()).toEqual([]);
+      })
+  );
+});

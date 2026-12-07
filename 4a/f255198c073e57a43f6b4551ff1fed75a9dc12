@@ -1,0 +1,21 @@
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_f3fd514fd788a9 23
+apps/web/src/features/oauth-connections/view.tsx
+  s_ef745b7c44c118::t_83dd82d232fb96 16,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4af255198c073e57a43f6b4551ff1fed75a9dc12",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_b0952897eb2ef9 10
+  s_ef745b7c44c118::t_8ca3029baf71cf 149-150,154-158,160
+  s_ef745b7c44c118::t_7ca1c06483e0e5 57-84,452,894-895
+  s_ef745b7c44c118::t_49efca9cda7b9b 17
+  s_ef745b7c44c118::t_83f166a332167f 46-56
+  s_ef745b7c44c118::t_64d10ce1683b88 396-401,406-408,410-415,417-428,438
+  s_ef745b7c44c118::t_bb266571790d8f 871-873,875-886
+  s_ef745b7c44c118::t_cb60be957b6db0 430-437,439-441
+  s_ef745b7c44c118::t_79f3f29fe8f0dd 416
+  s_ef745b7c44c118::t_4c27dd5e69768a 337
+  s_ef745b7c44c118::t_0fc4cfce4dd17a 159,395,429,442-451,453-454,847-848,853,887-893,896-899
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_925d1992be272c 256-282
+apps/server/cloudflare/user-store/internal/oauth-completion.ts
+  s_ef745b7c44c118::t_16746f2658b0a3 151-162
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_0d640e1b4a5964 400-403
+  s_ef745b7c44c118::t_b91887f280bb19 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6850304abf60a13c8c679bd17ce7e2005a534e59",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

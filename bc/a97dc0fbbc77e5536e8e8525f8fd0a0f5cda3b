@@ -1,0 +1,21 @@
+docs/operations/directory-listings.md
+  s_ef745b7c44c118::t_36bc493e279666 22-30,58-63
+docs/operations/reviewer-account.md
+  s_ef745b7c44c118::t_12053b298cf57f 39,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bca97dc0fbbc77e5536e8e8525f8fd0a0f5cda3b",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

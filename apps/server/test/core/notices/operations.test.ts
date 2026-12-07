@@ -142,6 +142,29 @@ it("expires window text after a day and remembers a Gmail verification for a wee
   );
 });
 
+it("keys the supported-senders-changed Notice by its filter revision and keeps it for a week", () => {
+  const changed = Notice.cases.SupportedSendersChanged.make({
+    revision: "senders-1a2b3c4d",
+    criteria: "from:(BBVA@bbvanet.com.co)",
+  });
+
+  expect(scheduleNotice({ notice: changed, stagedAt: now })).toEqual({
+    naturalKey: "senders-1a2b3c4d",
+    notBefore: now,
+    expiresAt: now + 7 * dayMs,
+    retainUntil: now + 7 * dayMs,
+  });
+  expect(decideNotice(facts({ notice: changed }))).toEqual(
+    NoticeDecision.Send({
+      message: NoticeMessage.Text({
+        text: TranscriptText.make(
+          "Cambiaron los remitentes compatibles con el reenvío automático. Para seguir registrando tus gastos por correo, actualiza el filtro de Gmail con los remitentes actuales."
+        ),
+      }),
+    })
+  );
+});
+
 it("caps unsupported-sender Notices at three and Gmail verifications at five in any 24 hours", () => {
   const unsupported = Notice.cases.UnsupportedSender.make({
     digest: Sha256Digest.make("c".repeat(64)),

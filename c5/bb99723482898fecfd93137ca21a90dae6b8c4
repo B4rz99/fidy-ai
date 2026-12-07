@@ -1,0 +1,19 @@
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_3e799d86c828d9 171,361
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c5bb99723482898fecfd93137ca21a90dae6b8c4",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+bun.lock
+  s_ef745b7c44c118::t_ac42e1f01f2589 146,2075
+apps/server/cloudflare/notices/internal/warnings.ts
+  s_ef745b7c44c118::t_8fd0a3b2955e02 11,70
+apps/server/cloudflare/whatsapp/internal/notice-freshness.ts
+  s_ef745b7c44c118::t_990695bd9733c4 6,28,40-41
+apps/server/src/shell/subscription/operations.ts
+  s_ef745b7c44c118::t_7f3c248ecae03e 53-65
+apps/web/package.json
+  s_ef745b7c44c118::t_3f1fce46583ef2 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7184bd7f405635f2cde6948d54d93584a0f6dfdb",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

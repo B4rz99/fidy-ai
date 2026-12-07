@@ -1,0 +1,23 @@
+apps/server/src/client.ts
+  s_ef745b7c44c118::t_d1f2f83bb03836 202
+apps/server/src/shell/web-authentication/contract.ts
+  s_ef745b7c44c118::t_ca4dd8f16a9f80 18
+apps/web/src/transport/client.ts
+  s_ef745b7c44c118::t_0efc356db2752c 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f32f8358d9527c4f00181dce6f2b6334e0c251ec",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

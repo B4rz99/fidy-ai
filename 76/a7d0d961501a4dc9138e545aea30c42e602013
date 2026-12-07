@@ -1,0 +1,40 @@
+apps/server/src/core/notices/contract.ts
+  s_ef745b7c44c118::t_4eb4ee83cbaf7f 15
+apps/server/cloudflare/ingestion/internal/email-capture/arrival.ts
+  s_ef745b7c44c118::t_cbb986649d16e0 27
+  s_ef745b7c44c118::t_731395fa13a99a 266
+apps/server/src/core/notices/operations.ts
+  s_ef745b7c44c118::t_ea3188bce847d0 101-107
+  s_ef745b7c44c118::t_a940b24f7fb39f 38-41
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_15915b87a570d9 11-15
+  s_ef745b7c44c118::t_d0d7976374ccaf 1371-1375
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_9677375de1f887 235
+  s_ef745b7c44c118::t_7128f3619517c5 233-234,236-257,261-347
+  s_ef745b7c44c118::t_63db63309eda5b 2
+  s_ef745b7c44c118::t_9cc87940940d65 258-260
+apps/server/cloudflare/user-store/internal/notice-schema.ts
+  s_ef745b7c44c118::t_474054f4c06569 30-50
+apps/server/cloudflare/ingestion/internal/native-forwarding.ts
+  s_ef745b7c44c118::t_c8fd2bbcf56da2 199-221,244
+  s_ef745b7c44c118::t_9f2f189c883608 245
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_e91aaee183ffe5 282-306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "76a7d0d961501a4dc9138e545aea30c42e602013",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

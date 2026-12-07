@@ -26,8 +26,12 @@ import {
 } from "./contract";
 import { readNotificationEmail as readEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
 import { verifyEmailAuthentication as verifyAuthentication } from "~/shell/ingestion/internal/dkim-verification";
+import { parseEmailDocument } from "~/shell/ingestion/internal/email-interpretation/document";
 
 export const readNotificationEmail: typeof readEmail = (input) => readEmail(input);
+
+export const readableEmailHtml = (html: string): Option.Option<string> =>
+  Option.map(parseEmailDocument(html), ({ text }) => text.readable);
 
 export const verifyEmailAuthentication: typeof verifyAuthentication = (input) =>
   verifyAuthentication(input);

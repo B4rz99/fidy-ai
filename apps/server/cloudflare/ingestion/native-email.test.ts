@@ -947,6 +947,40 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("a categorization provider failure sends the capture to review", () =>
     uncategorizedCapture([])
   );
+  test.effect("shows an HTML-only original as readable text", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, recipient, settled } = yield* modelJourney(confidentPurchase, []);
+
+      const htmlOnly = manualForward({ to: recipient, ...unformattedPurchase }).replace(
+        /--[^\r\n]+\r\nContent-Type: text\/plain[\s\S]*?(?=--[^\r\n]+\r\nContent-Type: text\/html)/u,
+        ""
+      );
+
+      expect(yield* settled(htmlOnly)).toEqual([
+        { outcome: "needs-review", sampled: 1, retained: 1 },
+      ]);
+
+      const [review] = yield* owner.exec("SELECT id FROM ingestion_review_items");
+      const id = storedText(review?.id);
+
+      const material = yield* native(() =>
+        runtime.dispatchFetch(
+          "https://api.fidyapp.com/ingestion/review-workspace/" + id + "/material",
+          {
+            headers: {
+              origin: "https://app.fidyapp.com",
+              cookie: "__Host-fidy_session=" + alice.bearer,
+              "Fidy-Session-Binding": alice.session,
+            },
+          }
+        )
+      );
+
+      const body = yield* native(() => material.text());
+      expect(body).toContain("por $45.900 en TIENDA FICTICIA");
+      expect(body).not.toContain("<p>");
+    })
+  );
 
   const reviewedModelOutput = Effect.fn(function* (
     reply: typeof NotificationEmailModelOutput.Encoded

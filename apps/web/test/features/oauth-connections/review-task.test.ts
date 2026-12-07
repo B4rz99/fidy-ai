@@ -31,6 +31,9 @@ afterEach(() => {
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
+const pendingOf = (state: ReviewTaskState): string =>
+  "pendingProvider" in state ? state.pendingProvider : "none";
+
 const requestId = "10000000-0000-4000-8000-000000000001";
 
 const callback = "http://127.0.0.1:3456/callback?code=one-use-callback&state=reviewed-state";
@@ -236,6 +239,8 @@ it.effect("signs up through a provider inside the review and hands off the retur
 
     current.actions().acceptConsent(true);
     current.actions().connectProvider("google");
+    expect(current.state()._tag).toBe("Connecting");
+    expect(pendingOf(current.state())).toBe("google");
     yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
 
     expect(current.sent).toEqual([
@@ -271,6 +276,8 @@ it.effect("keeps a provider failure reviewable and reports a blocked popup witho
 
     failed.actions().acceptConsent(true);
     failed.actions().connectProvider("microsoft");
+    expect(failed.state()._tag).toBe("Connecting");
+    expect(pendingOf(failed.state())).toBe("microsoft");
     yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
     expect(failed.sent).toEqual([
       "/web/pairings",
@@ -279,6 +286,7 @@ it.effect("keeps a provider failure reviewable and reports a blocked popup witho
     ]);
     expect(failed.state()._tag).toBe("Reviewing");
     expect(failed.state()).toMatchObject({ providerIssue: "failed" });
+    expect(pendingOf(failed.state())).toBe("none");
     expect(close).toHaveBeenCalled();
 
     openPopup = noPopup;

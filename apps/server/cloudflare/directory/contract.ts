@@ -14,7 +14,10 @@ import {
 import { WebSessionId } from "../../src/core/web-session/contract";
 import { OAuthConnectionId } from "../../src/core/oauth-agents/contract";
 import type { OwnedStatement } from "../../src/shell/owner-write/contract";
-import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
+import {
+  AuthenticationProvider,
+  ProviderBrowserProof,
+} from "../../src/shell/provider-authentication/contract";
 
 export const directoryName = "directory-v1";
 
@@ -71,6 +74,12 @@ export const FrozenBrowserHandoff = Schema.Struct({
   oauth_request_json: Schema.NullOr(Schema.String),
   oauth_metadata_json: Schema.NullOr(Schema.String),
   oauth_expires_at_ms: Schema.NullOr(Schema.Int),
+});
+
+export const RoutedBootstrapProof = Schema.Struct({
+  ...ProviderBrowserProof.fields,
+  id: Schema.String,
+  oauth: Schema.optionalKey(OAuthBootstrapGrant),
 });
 
 export const handoffInspectUrl = "https://directory.invalid/bootstrap/inspect";

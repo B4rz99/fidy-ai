@@ -5,6 +5,12 @@ import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 import { OAuthConnectionId } from "~/core/oauth-agents/contract";
 
+export const NoticeId = Schema.String.check(Schema.isUUID())
+  .pipe(Schema.brand("NoticeId"))
+  .annotate({ identifier: "NoticeId" });
+
+export type NoticeId = typeof NoticeId.Type;
+
 export const Notice = Schema.TaggedUnion({
   Welcome: {},
   WhatsAppConnected: {},

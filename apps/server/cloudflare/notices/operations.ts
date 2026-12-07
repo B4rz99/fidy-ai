@@ -1,4 +1,5 @@
 import {
+  markLocalNoticesSeen as markSeen,
   readLocalNotices as readNotices,
   unreadNoticesNext as unreadNext,
 } from "./internal/local-notices";
@@ -8,6 +9,8 @@ import {
 } from "./internal/warnings";
 
 export const readLocalNotices: typeof readNotices = (user) => readNotices(user);
+
+export const markLocalNoticesSeen: typeof markSeen = (user, ids) => markSeen(user, ids);
 
 export const unreadNoticesNext: typeof unreadNext = (options) => unreadNext(options);
 

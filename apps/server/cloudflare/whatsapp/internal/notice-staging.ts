@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { Notice, type NoticeAdmission } from "../../../src/core/notices/contract";
+import { Notice, type NoticeAdmission, type NoticeId } from "../../../src/core/notices/contract";
 import { decideNoticeAdmission, scheduleNotice } from "../../../src/core/notices/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
@@ -59,4 +59,20 @@ export const stageNotice = Effect.fn(function* (
       return "staged" satisfies NoticeAdmission;
     })
   );
+});
+
+export const markNoticesSeen = Effect.fn(function* (user: UserId, ids: ReadonlyArray<NoticeId>) {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const counts = yield* Effect.forEach(
+    ids,
+    (id) =>
+      sql`UPDATE whatsapp_notices SET seen_ms=${now} WHERE id=${id} AND user_id=${user} AND seen_ms IS NULL RETURNING 1`.pipe(
+        Effect.map((rows) => rows.length)
+      ),
+    { concurrency: 1 }
+  );
+
+  return counts.reduce((total, count) => total + count, 0);
 });

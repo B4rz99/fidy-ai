@@ -131,6 +131,28 @@ const hostedSetup = Effect.gen(function* () {
     );
   });
 
+  const readAndMarkSeen = Effect.fn(function* () {
+    const listed = yield* listNotices();
+
+    const ids = yield* Schema.decodeUnknownEffect(
+      Schema.Array(Schema.Struct({ id: Schema.String }))
+    )(listed);
+
+    if (ids.length === 0) return listed;
+
+    const protocol = protocolFor(runtime);
+
+    const response = yield* protocol(grant.credential.access_token, "tools/call", {
+      name: "notices.markNoticesSeen",
+      args: { payload: { ids: ids.map(({ id }) => id) } },
+    });
+
+    expect(response.status).toBe(200);
+    yield* native(() => response.text());
+
+    return listed;
+  });
+
   return {
     ...grant,
     runtime,
@@ -141,6 +163,7 @@ const hostedSetup = Effect.gen(function* () {
     notices,
     deliveries,
     listNotices,
+    readAndMarkSeen,
     acceptSend,
   };
 });
@@ -150,11 +173,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a Notice an agent read before its WhatsApp send started is not sent on WhatsApp",
     () =>
       Effect.gen(function* () {
-        const { now, insertNotice, alarm, notices, deliveries, listNotices } = yield* hostedSetup;
+        const { now, insertNotice, alarm, notices, deliveries, readAndMarkSeen } =
+          yield* hostedSetup;
 
         yield* insertNotice("10000000-0000-4000-8000-0000000000c1", now - 1000);
 
-        expect(yield* listNotices()).toHaveLength(1);
+        expect(yield* readAndMarkSeen()).toHaveLength(1);
         yield* alarm(now + 1000);
 
         const [row] = yield* notices();
@@ -182,7 +206,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("a started send is unaffected by an agent reading the Notice", () =>
     Effect.gen(function* () {
-      const { now, insertNotice, alarm, notices, listNotices, owner } = yield* hostedSetup;
+      const { now, insertNotice, alarm, notices, readAndMarkSeen, owner } = yield* hostedSetup;
 
       yield* insertNotice("10000000-0000-4000-8000-0000000000c3", now - 1000);
       yield* owner.exec(
@@ -191,7 +215,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         "10000000-0000-4000-8000-0000000000c3"
       );
 
-      expect(yield* listNotices()).toHaveLength(1);
+      expect(yield* readAndMarkSeen()).toHaveLength(1);
       yield* alarm(now + 1000);
 
       const [row] = yield* notices();

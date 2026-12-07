@@ -48,12 +48,28 @@ const setup = Effect.gen(function* () {
       reply.result.structuredContent
     );
 
-    return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ notice: Notice })))(
-      data.data
-    );
+    return yield* Schema.decodeUnknownEffect(
+      Schema.Array(Schema.Struct({ id: Schema.String, notice: Notice })),
+      { errors: "all" }
+    )(data.data);
   });
 
-  return { ...grant, alarm, listNotices };
+  const markSeen = Effect.fn(function* (
+    ids: ReadonlyArray<string>,
+    bearer: string = grant.credential.access_token
+  ) {
+    if (ids.length === 0) return;
+
+    const response = yield* protocolFor(runtime)(bearer, "tools/call", {
+      name: "notices.markNoticesSeen",
+      args: { payload: { ids } },
+    });
+
+    expect(response.status).toBe(200);
+    yield* native(() => response.text());
+  });
+
+  return { ...grant, alarm, listNotices, markSeen };
 });
 
 const moveTrialEnd = Effect.fn(function* (
@@ -73,7 +89,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "stages one OAuthConnection expiry warning before expiration and an agent reads its reconnect path",
     () =>
       Effect.gen(function* () {
-        const { owner, connectionId, alarm, listNotices } = yield* setup;
+        const { owner, connectionId, alarm, listNotices, markSeen } = yield* setup;
         const start = yield* Clock.currentTimeMillis;
         const expiresAt = start + 3 * dayMs + 1000;
 
@@ -97,6 +113,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           expiresAt,
           reconnectPath: oauthResource,
         });
+
+        yield* markSeen(notices.map(({ id }) => id));
+
         expect(yield* listNotices()).toEqual([]);
       })
   );
@@ -141,7 +160,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("stages one TrialPeriod-ending Notice the day before the TrialPeriod ends", () =>
     Effect.gen(function* () {
-      const { owner, alarm, listNotices } = yield* setup;
+      const { owner, alarm, listNotices, markSeen } = yield* setup;
       const start = yield* Clock.currentTimeMillis;
       const trialEndsAt = start + dayMs + 1000;
 
@@ -156,6 +175,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       expect(notices.map(({ notice }) => notice._tag)).toEqual(["TrialPeriodEnding"]);
       expect(notices[0]?.notice).toMatchObject({ trialEndsAt });
+
+      yield* markSeen(notices.map(({ id }) => id));
+
       expect(yield* listNotices()).toEqual([]);
     })
   );

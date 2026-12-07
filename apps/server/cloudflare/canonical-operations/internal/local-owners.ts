@@ -23,7 +23,7 @@ import type { OperationId } from "../../../src/shell/api";
 import type { UserId } from "../../../src/core/identity/contract";
 import { getCanonicalOperationInput } from "../../../src/shell/canonical-operations/operations";
 import type { CanonicalInput } from "../../../src/shell/canonical-operations/contract";
-import { readLocalNotices } from "../../notices/operations";
+import { markLocalNoticesSeen, readLocalNotices } from "../../notices/operations";
 import { readLocalOnboarding } from "../../onboarding/operations";
 import {
   prepareLocalCapture,
@@ -308,6 +308,14 @@ export const localBatchOwners = new Map<string, Prepare>([
   ),
   owner("insights.updateReminderSchedule", ({ payload }, { user, current, storage }) =>
     prepareLocalReminder(payload, { user, current, storage })
+  ),
+  owner("notices.markNoticesSeen", ({ payload }, { user }) =>
+    Effect.succeed(
+      prepareLocalWrite({
+        targets: ["notices"],
+        commit: markLocalNoticesSeen(user, payload.ids),
+      })
+    )
   ),
   owner("memory.remember", ({ payload }, { user, current }) =>
     prepareLocalMemory({ kind: "remember", text: payload.text }, user, current)

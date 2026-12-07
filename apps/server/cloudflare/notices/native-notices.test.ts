@@ -11,14 +11,16 @@ const dayMs = 86_400_000;
 
 type Exec = (sql: string, ...bindings: ReadonlyArray<unknown>) => Effect.Effect<unknown>;
 
-const insertNotice = (input: {
-  readonly exec: Exec;
-  readonly kind: string;
-  readonly naturalKey: string;
-  readonly notice: string;
-  readonly stagedMs: number;
-  readonly id: string;
-}): Effect.Effect<unknown> =>
+const insertNotice = (
+  input: {
+    readonly exec: Exec;
+    readonly kind: string;
+    readonly naturalKey: string;
+    readonly notice: string;
+    readonly stagedMs: number;
+    readonly id: string;
+  } & Partial<Readonly<{ notBeforeMs: number }>>
+): Effect.Effect<unknown> =>
   input.exec(
     "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     input.id,
@@ -28,7 +30,7 @@ const insertNotice = (input: {
     input.notice,
     input.id,
     input.stagedMs,
-    input.stagedMs,
+    input.notBeforeMs ?? input.stagedMs,
     input.stagedMs + dayMs,
     input.stagedMs + 7 * dayMs,
     input.stagedMs
@@ -58,6 +60,20 @@ const callTool = Effect.fn(function* (input: {
   return reply.result.structuredContent;
 });
 
+const markSeen = Effect.fn(function* (input: {
+  readonly protocol: ReturnType<typeof protocolFor>;
+  readonly token: string;
+  readonly ids: ReadonlyArray<string>;
+}) {
+  const response = yield* input.protocol(input.token, "tools/call", {
+    name: "notices.markNoticesSeen",
+    args: { payload: { ids: input.ids } },
+  });
+
+  expect(response.status).toBe(200);
+  yield* native(() => response.text());
+});
+
 const dataOf = Effect.fn(function* (structured: unknown) {
   return (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: Schema.Json }))(structured)).data;
 });
@@ -70,7 +86,7 @@ const nextOf = Effect.fn(function* (structured: unknown) {
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
-    "a User-owned agent reads recent Notices through the MCP query and they are no longer new for another connection",
+    "a User-owned agent reads recent Notices through the MCP query and they are no longer new for another connection once marked seen",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, credential } = yield* nativeGrant;
@@ -124,7 +140,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         });
 
         const notices = yield* Schema.decodeUnknownEffect(
-          Schema.Array(Schema.Struct({ notice: Notice })),
+          Schema.Array(Schema.Struct({ id: Schema.String, notice: Notice })),
           { errors: "all" }
         )(yield* dataOf(first));
 
@@ -133,6 +149,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "UnsupportedSender",
           "GmailForwardingVerified",
         ]);
+
+        const repeated = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(yield* dataOf(repeated))
+        ).toHaveLength(3);
+
+        yield* markSeen({
+          protocol,
+          token: credential.access_token,
+          ids: notices.map(({ id }) => id),
+        });
 
         const second = yield* additionalGrant(runtime);
 
@@ -183,7 +215,33 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       expect(suggestion[0]?.tool).toBe("notices.listNotices");
 
-      yield* callTool({ protocol, token: credential.access_token, name: "notices.listNotices" });
+      const listed = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "notices.listNotices",
+      });
+
+      const stillUnread = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "categories.listCategories",
+      });
+
+      expect(
+        (yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ tool: Schema.String })))(
+          yield* nextOf(stillUnread)
+        ))[0]?.tool
+      ).toBe("notices.listNotices");
+
+      const ids = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String }))
+      )(yield* dataOf(listed));
+
+      yield* markSeen({
+        protocol,
+        token: credential.access_token,
+        ids: ids.map(({ id }) => id),
+      });
 
       const settled = yield* callTool({
         protocol,

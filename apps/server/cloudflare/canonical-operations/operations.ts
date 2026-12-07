@@ -63,6 +63,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
   id === "transactions.updateTransactions" ||
   [
     "notices.listNotices",
+    "notices.markNoticesSeen",
     "memory.remember",
     "memory.revise",
     "memory.forget",

@@ -50,6 +50,7 @@ const published = [
   "memory.remember",
   "memory.revise",
   "notices.listNotices",
+  "notices.markNoticesSeen",
   "onboarding.getOnboarding",
   "operations.executeAtomicBatch",
   "quota.getQuota",

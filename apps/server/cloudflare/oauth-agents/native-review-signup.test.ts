@@ -42,15 +42,8 @@ type Runtime = Miniflare;
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());
 
-const verifiedReviewSignup = Effect.fn(function* (
-  runtime: Runtime,
-  scopes: ReadonlyArray<string>,
-  subject: string
-) {
-  const { api, headers, post } = browser(runtime);
-  const { start } = yield* publicClient(runtime, scopes);
-
-  const requestId = requestIdOf(start.headers.get("location"));
+const reviewProjection = Effect.fn(function* (runtime: Runtime, requestId: string) {
+  const { headers } = browser(runtime);
 
   const anonymousReview = yield* native(() =>
     runtime.dispatchFetch(oauthIssuer + reviewPath(requestId), {
@@ -60,19 +53,22 @@ const verifiedReviewSignup = Effect.fn(function* (
 
   expect(anonymousReview.status).toBe(200);
 
-  const projected = yield* Schema.decodeUnknownEffect(
+  return yield* Schema.decodeUnknownEffect(
     Schema.Struct({
       reviewedAt: Schema.DateTimeUtcFromString,
       consentRevision: Schema.String,
     })
   )(yield* native(() => anonymousReview.json()));
+});
 
+const verifiedProvider = Effect.fn(function* (runtime: Runtime, subject: string) {
+  const { api, headers, post } = browser(runtime);
   const proof = yield* browser(runtime).pair;
 
   const started = yield* post("/web/providers/google/start", {
     ...proof,
     intent: "oauth",
-    consentRevision: projected.consentRevision,
+    consentRevision: webSignupDisclosure().revision,
   });
 
   expect(started.status).toBe(200);
@@ -102,7 +98,20 @@ const verifiedReviewSignup = Effect.fn(function* (
   const verified = yield* post("/web/providers/google/status", proof);
   expect(yield* native(() => verified.json())).toEqual({ status: "verified" });
 
-  return { post, proof, requestId, projected };
+  return { post, proof };
+});
+
+const verifiedReviewSignup = Effect.fn(function* (
+  runtime: Runtime,
+  scopes: ReadonlyArray<string>,
+  subject: string
+) {
+  const { start } = yield* publicClient(runtime, scopes);
+  const requestId = requestIdOf(start.headers.get("location"));
+  const projected = yield* reviewProjection(runtime, requestId);
+  const provider = yield* verifiedProvider(runtime, subject);
+
+  return { ...provider, requestId, projected };
 });
 
 const directoryStore = Effect.fn(function* (runtime: Runtime) {
@@ -613,6 +622,58 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(counts.users).toBe(0);
       expect(counts.connections).toBe(0);
     })
+  );
+
+  test.effect(
+    "settles distinct provider accounts racing one review into exactly one completion",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+        const { start } = yield* publicClient(runtime, ["read", "write"]);
+        const requestId = requestIdOf(start.headers.get("location"));
+        const projected = yield* reviewProjection(runtime, requestId);
+        const first = yield* verifiedProvider(runtime, "oauth-race-first");
+        const second = yield* verifiedProvider(runtime, "oauth-race-second");
+        const review = choiceOf(requestId, projected.reviewedAt, ["read", "write"]);
+
+        const directory = yield* directoryStore(runtime);
+        yield* native(() =>
+          directory.exec(
+            "CREATE TRIGGER review_completion_unavailable BEFORE UPDATE ON oauth_review_requests WHEN NEW.completed=1 BEGIN SELECT RAISE(ABORT,'unavailable'); END"
+          )
+        );
+
+        const failed = yield* first.post("/web/providers/google/complete", {
+          ...first.proof,
+          review,
+        });
+
+        expect(failed.status).not.toBe(200);
+        yield* drain(failed);
+
+        yield* native(() => directory.exec("DROP TRIGGER review_completion_unavailable"));
+
+        const refused = yield* second.post("/web/providers/google/complete", {
+          ...second.proof,
+          review,
+        });
+
+        expect(refused.status).toBe(400);
+        yield* drain(refused);
+
+        const retried = yield* first.post("/web/providers/google/complete", {
+          ...first.proof,
+          review,
+        });
+
+        expect(retried.status).toBe(200);
+        yield* drain(retried);
+
+        const counts = yield* signupCounts(runtime);
+        expect(counts.users).toBe(1);
+        expect(counts.connections).toBe(1);
+        expect(counts.routes.map((route) => route.established).sort()).toEqual([0, 1]);
+      })
   );
 
   test.effect(

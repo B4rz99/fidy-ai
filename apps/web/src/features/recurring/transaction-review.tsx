@@ -15,6 +15,7 @@ import {
   settlementOptions,
 } from "./payment-association";
 import { transactionDate } from "./transaction-filters";
+import { captureLabel, occurrenceTime } from "./transaction-distinction";
 
 type Transaction = CanonicalSuccess<"transactions.listTransactions">["data"][number];
 
@@ -125,6 +126,16 @@ const LinkAction = ({
   );
 };
 
+const occurredLabel = ({
+  transaction,
+  timeZone,
+}: Readonly<{ transaction: Transaction; timeZone: string }>): string => {
+  const date = transactionDate({ transaction, timeZone });
+  const time = occurrenceTime({ instant: transaction.occurredAt, timeZone });
+
+  return time === "00:00" ? date : `${date}, ${time}`;
+};
+
 const CandidateDetails = ({
   transaction,
   timeZone,
@@ -141,7 +152,11 @@ const CandidateDetails = ({
     <dl className="grid gap-3 text-sm">
       <div className="flex justify-between gap-4">
         <dt className="text-muted-foreground">Fecha</dt>
-        <dd>{transactionDate({ transaction, timeZone })}</dd>
+        <dd>{occurredLabel({ transaction, timeZone })}</dd>
+      </div>
+      <div className="flex justify-between gap-4">
+        <dt className="text-muted-foreground">Registrada</dt>
+        <dd>{captureLabel({ instant: transaction.createdAt, timeZone })}</dd>
       </div>
       <div className="flex justify-between gap-4">
         <dt className="text-muted-foreground">Dirección</dt>

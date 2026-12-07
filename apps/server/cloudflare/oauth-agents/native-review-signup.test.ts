@@ -165,6 +165,95 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
+    "returns the client callback again when the committed OAuth completion is retried",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+        const { api, headers, post } = browser(runtime);
+        const { start } = yield* publicClient(runtime, ["read", "write"]);
+
+        const requestId = requestIdOf(start.headers.get("location"));
+
+        const anonymousReview = yield* native(() =>
+          runtime.dispatchFetch(oauthIssuer + reviewPath(requestId), {
+            headers: { ...headers, origin: "https://app.fidyapp.com" },
+          })
+        );
+
+        const projected = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            reviewedAt: Schema.DateTimeUtcFromString,
+            consentRevision: Schema.String,
+          })
+        )(yield* native(() => anonymousReview.json()));
+
+        const begun = yield* browser(runtime).pair;
+
+        const started = yield* post("/web/providers/google/start", {
+          ...begun,
+          intent: "oauth",
+          consentRevision: projected.consentRevision,
+        });
+
+        const cookie = text(started.headers.get("set-cookie")?.split(";")[0]);
+
+        const { authorizationUrl } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ authorizationUrl: Schema.String })
+        )(yield* native(() => started.json()));
+
+        const authorization = new URL(authorizationUrl);
+        const callback = new URL("/providers/google/callback", api);
+        callback.search = new URLSearchParams({
+          state: text(authorization.searchParams.get("state")),
+          code: text(authorization.searchParams.get("nonce")) + ".oauth-retry.valid",
+        }).toString();
+
+        const returned = yield* native(() =>
+          runtime.dispatchFetch(callback.href, {
+            headers: { ...headers, cookie },
+            redirect: "manual",
+          })
+        );
+
+        expect(returned.status).toBe(303);
+        yield* native(() => returned.arrayBuffer());
+
+        const verified = yield* post("/web/providers/google/status", begun);
+        expect(yield* native(() => verified.json())).toEqual({ status: "verified" });
+
+        const completion = {
+          ...begun,
+          review: choiceOf(requestId, projected.reviewedAt, ["read", "write"]),
+        };
+
+        const completed = yield* post("/web/providers/google/complete", completion);
+        expect(completed.status).toBe(200);
+        yield* native(() => completed.arrayBuffer());
+
+        const retried = yield* post("/web/providers/google/complete", completion);
+        expect(retried.status).toBe(200);
+
+        const connected = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            status: Schema.Literal("connected"),
+            connectionId: Schema.String,
+            callback: Schema.String,
+          })
+        )(yield* native(() => retried.json()));
+
+        expect(new URL(connected.callback).searchParams.get("code")).not.toBe("");
+
+        const wrongVerifier = yield* post("/web/providers/google/complete", {
+          ...completion,
+          privateVerifier: "A" + completion.privateVerifier.slice(1),
+        });
+
+        expect(wrongVerifier.status).toBe(400);
+        yield* native(() => wrongVerifier.arrayBuffer());
+      })
+  );
+
+  test.effect(
     "connects the existing User for a provider subject without a second User or TrialPeriod",
     () =>
       Effect.gen(function* () {

@@ -569,7 +569,24 @@ const completeVerified = Effect.fn(function* (
     return Response.json({ status: "verified" }, { headers: { "cache-control": "no-store" } });
   }
 
-  if (proofState === "committed") return accepted();
+  if (proofState === "committed") {
+    if (handoff.intent === "oauth") {
+      const prepared = yield* prepareOAuthCompletion(handoff, input);
+
+      if (!isResponse(prepared)) {
+        return Response.json(
+          {
+            status: "connected",
+            connectionId: prepared.connectionId,
+            callback: prepared.callback,
+          },
+          { headers: { "cache-control": "no-store" } }
+        );
+      }
+    }
+
+    return accepted();
+  }
 
   return yield* reserveAndActivate({ handoff, digest, env, input });
 });

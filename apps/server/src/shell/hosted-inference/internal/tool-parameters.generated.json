@@ -5455,6 +5455,13 @@
     }
   },
   {
+    "wireName": "notices__listNotices",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
     "wireName": "subscription__getUpgradeUrl",
     "parameters": {
       "type": "object",

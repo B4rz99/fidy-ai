@@ -10,6 +10,7 @@ import {
   readLocalReminder,
 } from "../insights/operations";
 import { readLocalMemories } from "../memory/operations";
+import { readLocalNotices } from "../notices/operations";
 import type { UserId } from "../../src/core/identity/contract";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { UserStoreBindings } from "../directory/contract";
@@ -60,6 +61,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
   id === "identity.getCurrentUser" ||
   id === "transactions.updateTransactions" ||
   [
+    "notices.listNotices",
     "memory.remember",
     "memory.revise",
     "memory.forget",
@@ -98,6 +100,7 @@ type NativeRead = (
 >;
 
 const localReads = new Map<string, NativeRead>([
+  ["notices.listNotices", readLocalNotices],
   ["memory.recall", readLocalMemories],
   ["insights.getReminderSchedule", readLocalReminder],
   ["identity.getCurrentUser", readLocalProfile],

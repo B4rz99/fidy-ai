@@ -315,6 +315,11 @@
     "route": "/memories"
   },
   {
+    "id": "notices.listNotices",
+    "method": "GET",
+    "route": "/notices"
+  },
+  {
     "id": "subscription.getUpgradeUrl",
     "method": "GET",
     "route": "/subscription/upgrade-url"

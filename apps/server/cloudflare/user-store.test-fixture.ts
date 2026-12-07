@@ -440,7 +440,7 @@ const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
     billing: withBilling ? billingFeature : disabledFeature,
     oidc: withOidc ? oidcFeature : disabledFeature,
     coreModule: fixtureModules[mode] ?? "./core-worker.ts",
-    ingressOptions: ["oauth", "connection"].includes(mode)
+    ingressOptions: ["oauth", "connection", "hosted"].includes(mode)
       ? { upstream: "https://api.fidyapp.com" }
       : {},
   };

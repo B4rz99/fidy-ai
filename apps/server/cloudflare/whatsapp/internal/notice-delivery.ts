@@ -66,6 +66,7 @@ const NoticeRow = Schema.Struct({
   expires_ms: Schema.Int,
   attempts: Schema.Int,
   started_ms: Schema.NullOr(Schema.Int),
+  seen_ms: Schema.NullOr(Schema.Int),
 });
 
 type NoticeRow = typeof NoticeRow.Type;
@@ -175,7 +176,7 @@ const settle = Effect.fn(function* ({ row, notice }: Staged, outcome: NoticeOutc
   const sql = yield* SqliteClient;
 
   const settled =
-    yield* sql`UPDATE whatsapp_notices SET outcome=${outcome},notice_json=NULL,due_ms=NULL WHERE id=${row.id} AND outcome IS NULL RETURNING 1`;
+    yield* sql`UPDATE whatsapp_notices SET outcome=${outcome},due_ms=NULL WHERE id=${row.id} AND outcome IS NULL RETURNING 1`;
 
   if (settled.length === 1) {
     yield* Effect.logInfo({ component: "whatsapp-notice", kind: notice._tag, outcome });
@@ -201,6 +202,20 @@ const lease = Effect.fn(function* (staged: Staged, now: number, storage: Durable
 
 const sendable = Effect.fn(function* (staged: Staged, storage: DurableObjectStorage) {
   const now = yield* Clock.currentTimeMillis;
+  const sql = yield* SqliteClient;
+
+  const [fresh] = yield* Schema.decodeUnknownEffect(
+    Schema.Array(
+      Schema.Struct({ seen_ms: Schema.NullOr(Schema.Int), started_ms: Schema.NullOr(Schema.Int) })
+    )
+  )(yield* sql`SELECT seen_ms,started_ms FROM whatsapp_notices WHERE id=${staged.row.id}`);
+
+  if (fresh === undefined || (fresh.seen_ms !== null && fresh.started_ms === null)) {
+    yield* settle(staged, "withdrawn");
+
+    return Option.none<Ready>();
+  }
+
   const found = yield* findRecipient(staged.row.user_id);
 
   if (Option.isNone(found) || found.value.erasing === 1) {
@@ -376,6 +391,12 @@ const dispatch = Effect.fn(function* (
         message: Exit.isSuccess(sent) ? sent.value.messageEvidence.providerMessageId : null,
       });
       yield* settle(due, outcome);
+
+      if (outcome === "accepted") {
+        const sql = yield* SqliteClient;
+        const sentAt = yield* Clock.currentTimeMillis;
+        yield* sql`UPDATE whatsapp_notices SET seen_ms=${sentAt} WHERE id=${due.row.id} AND seen_ms IS NULL`;
+      }
     })
   );
 });
@@ -418,7 +439,7 @@ export const deliverNotices = Effect.fn(function* (
   const now = yield* Clock.currentTimeMillis;
 
   const rows = yield* Schema.decodeUnknownEffect(DueRows)(
-    yield* sql`SELECT id,user_id,notice_json,correlation,not_before_ms,expires_ms,attempts,started_ms FROM whatsapp_notices WHERE outcome IS NULL AND due_ms<=${now} ORDER BY staged_ms,id LIMIT ${pageSize}`
+    yield* sql`SELECT id,user_id,notice_json,correlation,not_before_ms,expires_ms,attempts,started_ms,seen_ms FROM whatsapp_notices WHERE outcome IS NULL AND due_ms<=${now} ORDER BY staged_ms,id LIMIT ${pageSize}`
   );
 
   const failures = yield* Effect.forEach(rows, (row) =>

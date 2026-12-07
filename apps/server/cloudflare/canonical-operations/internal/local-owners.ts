@@ -23,6 +23,7 @@ import type { OperationId } from "../../../src/shell/api";
 import type { UserId } from "../../../src/core/identity/contract";
 import { getCanonicalOperationInput } from "../../../src/shell/canonical-operations/operations";
 import type { CanonicalInput } from "../../../src/shell/canonical-operations/contract";
+import { readLocalNotices } from "../../notices/operations";
 import {
   prepareLocalCapture,
   prepareLocalCorrection,
@@ -175,6 +176,7 @@ const credentialMetadata = Effect.fnUntraced(function* ({
 });
 
 export const hostedOwners = new Map<string, Prepare>([
+  readOwner("notices.listNotices", (_, { user }) => readLocalNotices(user)),
   readOwner("ingestion.submitForExtraction", ({ payload }, { user, current, hostedTurn }) =>
     readLocalDocumentPublication(payload, {
       user,

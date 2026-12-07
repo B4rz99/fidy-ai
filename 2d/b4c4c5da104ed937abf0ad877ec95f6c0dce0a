@@ -1,0 +1,21 @@
+apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json
+  s_ef745b7c44c118::t_20ef98113fed75 5454-5460
+apps/server/src/shell/observability/canonical-metadata.generated.json
+  s_ef745b7c44c118::t_c8485fb9dfff83 317-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2db4c4c5da104ed937abf0ad877ec95f6c0dce0a",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

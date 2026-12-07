@@ -19,7 +19,7 @@ La aprobación permite elegir 7, 30, 90 o 365 días. Comprueba la fecha exacta a
 
 ## Cambios sensibles
 
-Los cambios ordinarios usan los permisos ya aprobados. Las acciones sensibles requieren la confirmación que corresponda al tipo de acceso. Con OAuth, las acciones sensibles, incluidas las correcciones de transacciones, requieren la interacción nativa del cliente con aceptación explícita del efecto concreto. No existe un paso adicional de aprobación de la operación en el navegador.
+Los cambios ordinarios usan los permisos ya aprobados. Registrar y corregir transacciones, resolver elementos por revisar y editar presupuestos o el tablero no piden confirmación adicional. Las acciones sensibles que un agente no puede deshacer sí requieren la confirmación que corresponda al tipo de acceso. Con OAuth, son las eliminaciones, el abandono de un envío de extracto, la activación de mensajes proactivos y las decisiones de seguridad de la cuenta; requieren la interacción nativa del cliente con aceptación explícita del efecto concreto. En un cliente sin esa interacción, la acción se rechaza con un enlace a la aplicación web. No existe un paso adicional de aprobación de la operación en el navegador.
 
 Revisa el efecto concreto. Cancelar o rechazar no autoriza el cambio. La aprobación general de herramientas en el cliente y un «sí» en el chat no sustituyen estas comprobaciones. La respuesta de un cliente autorizado no certifica por sí sola presencia humana.
 

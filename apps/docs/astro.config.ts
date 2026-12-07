@@ -46,7 +46,13 @@ export default defineConfig({
         { label: "Empieza aquí", items: [{ label: "Guía de Fidy", slug: "" }] },
         {
           label: "Conectar mi agente",
-          items: ["conectar/mcp", "conectar/claude-code", "conectar/codex", "conectar/cli"],
+          items: [
+            "conectar/claude-y-chatgpt",
+            "conectar/mcp",
+            "conectar/claude-code",
+            "conectar/codex",
+            "conectar/cli",
+          ],
         },
         {
           label: "Tus transacciones",

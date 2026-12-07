@@ -252,4 +252,70 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* nextOf(settled)).toEqual([]);
     })
   );
+
+  test.effect(
+    "a Notice staged for the future is neither listed nor suggested until it is due",
+    () =>
+      Effect.gen(function* () {
+        const { owner, credential, runtime } = yield* nativeGrant;
+        const now = yield* Clock.currentTimeMillis;
+        const protocol = protocolFor(runtime);
+
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "ProviderLinkReminder",
+          naturalKey: "future-1",
+          notice: '{"_tag":"ProviderLinkReminder","trialEndsAt":' + String(now + 7 * dayMs) + "}",
+          stagedMs: now - 1000,
+          notBeforeMs: now + dayMs,
+          id: "10000000-0000-4000-8000-0000000000d1",
+        });
+
+        const before = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "categories.listCategories",
+        });
+
+        expect(yield* nextOf(before)).toEqual([]);
+
+        const hidden = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(yield* dataOf(hidden))
+        ).toEqual([]);
+
+        yield* owner.exec(
+          "UPDATE whatsapp_notices SET not_before_ms=? WHERE id=?",
+          now - 1,
+          "10000000-0000-4000-8000-0000000000d1"
+        );
+
+        const due = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(yield* dataOf(due))
+        ).toHaveLength(1);
+
+        const suggested = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "categories.listCategories",
+        });
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ tool: Schema.String })))(
+            yield* nextOf(suggested)
+          ))[0]?.tool
+        ).toBe("notices.listNotices");
+      })
+  );
 });

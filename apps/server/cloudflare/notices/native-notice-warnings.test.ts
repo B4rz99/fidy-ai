@@ -90,7 +90,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { owner, connectionId, alarm, listNotices, markSeen } = yield* setup;
-        const start = yield* Clock.currentTimeMillis;
+        const start = (yield* Clock.currentTimeMillis) - 5000;
         const expiresAt = start + 3 * dayMs + 1000;
 
         yield* owner.exec(
@@ -161,7 +161,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("stages one TrialPeriod-ending Notice the day before the TrialPeriod ends", () =>
     Effect.gen(function* () {
       const { owner, alarm, listNotices, markSeen } = yield* setup;
-      const start = yield* Clock.currentTimeMillis;
+      const start = (yield* Clock.currentTimeMillis) - 5000;
       const trialEndsAt = start + dayMs + 1000;
 
       yield* moveTrialEnd(owner, trialEndsAt);

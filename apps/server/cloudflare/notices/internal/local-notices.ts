@@ -25,14 +25,14 @@ const UnseenRow = Schema.Struct({
 });
 
 const unseenCondition =
-  "user_id=? AND seen_ms IS NULL AND kind<>'WhatsAppConnected' AND retain_until_ms>?";
+  "user_id=? AND seen_ms IS NULL AND kind<>'WhatsAppConnected' AND not_before_ms<=? AND retain_until_ms>?";
 
 export const unreadNoticeCount = Effect.fn(function* (user: UserId, current: number) {
   const sql = yield* SqliteClient;
 
   const [row] = yield* sql.unsafe(
     `SELECT count(*) AS unread FROM whatsapp_notices WHERE ${unseenCondition}`,
-    [user, current]
+    [user, current, current]
   );
 
   return (yield* Schema.decodeUnknownEffect(Schema.Struct({ unread: Schema.Int }))(row)).unread;
@@ -45,7 +45,7 @@ export const readLocalNotices = Effect.fn(function* (user: UserId) {
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(UnseenRow))(
     yield* sql.unsafe(
       `SELECT id,notice_json,staged_ms FROM whatsapp_notices WHERE ${unseenCondition} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`,
-      [user, now]
+      [user, now, now]
     )
   );
 

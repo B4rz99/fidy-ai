@@ -9,7 +9,7 @@ import {
   whatsAppContact,
   whatsAppMessages,
 } from "../forwarding-journey.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
+import { additionalGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 
 const dayMs = 86_400_000;
@@ -110,10 +110,10 @@ const hostedSetup = Effect.gen(function* () {
     );
   });
 
-  const listNotices = Effect.fn(function* () {
+  const listNotices = Effect.fn(function* (bearer: string = grant.credential.access_token) {
     const protocol = protocolFor(runtime);
 
-    const response = yield* protocol(grant.credential.access_token, "tools/call", {
+    const response = yield* protocol(bearer, "tools/call", {
       name: "notices.listNotices",
       args: {},
     });
@@ -131,8 +131,8 @@ const hostedSetup = Effect.gen(function* () {
     );
   });
 
-  const readAndMarkSeen = Effect.fn(function* () {
-    const listed = yield* listNotices();
+  const readAndMarkSeen = Effect.fn(function* (bearer: string = grant.credential.access_token) {
+    const listed = yield* listNotices(bearer);
 
     const ids = yield* Schema.decodeUnknownEffect(
       Schema.Array(Schema.Struct({ id: Schema.String }))
@@ -142,7 +142,7 @@ const hostedSetup = Effect.gen(function* () {
 
     const protocol = protocolFor(runtime);
 
-    const response = yield* protocol(grant.credential.access_token, "tools/call", {
+    const response = yield* protocol(bearer, "tools/call", {
       name: "notices.markNoticesSeen",
       args: { payload: { ids: ids.map(({ id }) => id) } },
     });
@@ -179,6 +179,37 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* insertNotice("10000000-0000-4000-8000-0000000000c1", now - 1000);
 
         expect(yield* readAndMarkSeen()).toHaveLength(1);
+        yield* alarm(now + 1000);
+
+        const [row] = yield* notices();
+        expect(row?.outcome).toBe("withdrawn");
+        expect(yield* deliveries()).toEqual([]);
+      })
+  );
+
+  test.effect(
+    "a read-only agent acknowledges a Notice for every channel before its WhatsApp send started",
+    () =>
+      Effect.gen(function* () {
+        const {
+          runtime,
+          now,
+          insertNotice,
+          alarm,
+          notices,
+          deliveries,
+          listNotices,
+          readAndMarkSeen,
+        } = yield* hostedSetup;
+
+        const reader = yield* additionalGrant(runtime, ["read"]);
+        const other = yield* additionalGrant(runtime, ["read"]);
+
+        yield* insertNotice("10000000-0000-4000-8000-0000000000c4", now - 1000);
+
+        expect(yield* readAndMarkSeen(reader.credential.access_token)).toHaveLength(1);
+        expect(yield* listNotices(other.credential.access_token)).toEqual([]);
+
         yield* alarm(now + 1000);
 
         const [row] = yield* notices();

@@ -57,7 +57,7 @@ export const NoticesGroup = HttpApiGroup.make("notices")
       )
       .annotateMerge(
         operationPolicy({
-          access: userOwnedAgentScoped("write"),
+          access: userOwnedAgentScoped("read"),
           requiredTier: "free",
           agentConfirmation: "not-required",
           kind: "mutation",

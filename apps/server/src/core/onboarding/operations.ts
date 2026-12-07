@@ -167,7 +167,9 @@ export const decideNextDay = (facts: NextDayFacts): NextDayStep => {
 export const decideOnboardingStep = (facts: OnboardingFacts): OnboardingStep => {
   if (!facts.activated) return "first-expense";
 
-  if (facts.forwardingEnabled) return "done";
+  if (facts.automaticCapture) return "done";
+
+  if (facts.forwardingRegistered) return "email-setup";
 
   return facts.emailCaptureDeclined ? "quiet" : "email-capture";
 };

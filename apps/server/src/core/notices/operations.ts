@@ -19,6 +19,10 @@ const linkingLeadDays = 3;
 
 const linkingLeadMs = linkingLeadDays * dayMs;
 
+export const oauthConnectionExpiryLeadMs = 3 * dayMs;
+
+export const trialPeriodEndingLeadMs = dayMs;
+
 const firstRetryMs = 1000;
 
 const longestRetryMs = 3_600_000;
@@ -88,6 +92,28 @@ const policyOf = (notice: Notice): Policy =>
       naturalKey: String(trialEndsAt),
       timing: () => ({
         notBefore: trialEndsAt - linkingLeadMs,
+        expiresAt: trialEndsAt,
+        retainUntil: trialEndsAt,
+      }),
+      daytime: true,
+      dailyCap: Option.none(),
+    }),
+    OAuthConnectionExpiring: ({ connectionId, expiresAt }) => ({
+      message: NoticeMessage.Template({ template: "OAuthConnectionExpiring" }),
+      naturalKey: connectionId,
+      timing: () => ({
+        notBefore: expiresAt - oauthConnectionExpiryLeadMs,
+        expiresAt,
+        retainUntil: expiresAt,
+      }),
+      daytime: true,
+      dailyCap: Option.none(),
+    }),
+    TrialPeriodEnding: ({ trialEndsAt }) => ({
+      message: NoticeMessage.Template({ template: "TrialPeriodEnding" }),
+      naturalKey: String(trialEndsAt),
+      timing: () => ({
+        notBefore: trialEndsAt - trialPeriodEndingLeadMs,
         expiresAt: trialEndsAt,
         retainUntil: trialEndsAt,
       }),

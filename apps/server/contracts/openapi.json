@@ -279,6 +279,58 @@
                   "trialEndsAt"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "_tag": {
+                    "enum": [
+                      "OAuthConnectionExpiring"
+                    ],
+                    "type": "string"
+                  },
+                  "connectionId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                    "type": "string"
+                  },
+                  "expiresAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "reconnectPath": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "_tag",
+                  "connectionId",
+                  "expiresAt",
+                  "reconnectPath"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "_tag": {
+                    "enum": [
+                      "TrialPeriodEnding"
+                    ],
+                    "type": "string"
+                  },
+                  "trialEndsAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "_tag",
+                  "trialEndsAt"
+                ],
+                "type": "object"
               }
             ]
           },

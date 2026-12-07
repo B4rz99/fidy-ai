@@ -4,6 +4,7 @@ import { IanaTimeZone } from "~/core/_shared/context";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
+import { OAuthConnectionId } from "~/core/oauth-agents/contract";
 import {
   composeNoticeMessage,
   decideNotice,
@@ -118,6 +119,38 @@ it("schedules the trial-end linking reminder for the last three days of the Tria
     expiresAt: trialEndsAt,
     retainUntil: trialEndsAt,
   });
+});
+
+it("schedules lifecycle warnings before their OAuthConnection or TrialPeriod expires", () => {
+  const connectionId = OAuthConnectionId.make("10000000-0000-4000-8000-000000000901");
+  const expiresAt = now + 30 * dayMs;
+
+  const connection = Notice.cases.OAuthConnectionExpiring.make({
+    connectionId,
+    expiresAt,
+    reconnectPath: "https://api.fidyapp.com/mcp",
+  });
+
+  const ending = Notice.cases.TrialPeriodEnding.make({ trialEndsAt: expiresAt });
+
+  expect(scheduleNotice({ notice: connection, stagedAt: now })).toEqual({
+    naturalKey: connectionId,
+    notBefore: expiresAt - 3 * dayMs,
+    expiresAt,
+    retainUntil: expiresAt,
+  });
+  expect(composeNoticeMessage(connection)).toEqual(
+    NoticeMessage.Template({ template: "OAuthConnectionExpiring" })
+  );
+  expect(scheduleNotice({ notice: ending, stagedAt: now })).toEqual({
+    naturalKey: String(expiresAt),
+    notBefore: expiresAt - dayMs,
+    expiresAt,
+    retainUntil: expiresAt,
+  });
+  expect(composeNoticeMessage(ending)).toEqual(
+    NoticeMessage.Template({ template: "TrialPeriodEnding" })
+  );
 });
 
 it("expires window text after a day and remembers a Gmail verification for a week", () => {

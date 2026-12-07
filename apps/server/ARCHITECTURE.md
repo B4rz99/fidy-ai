@@ -123,8 +123,8 @@ ProviderCredential, the application session context reports it.
 
 Onboarding, WhatsApp connection and email-capture announcements are Notices from one closed set:
 the welcome, the WhatsApp connection, the Forwarding address, a Manual forward outcome, an
-unsupported-sender explanation, the Gmail forwarding verification and the trial-end linking
-reminder. The next-day onboarding offer, the weekly summary and the reminders are proactive
+unsupported-sender explanation, the Gmail forwarding verification, the trial-end linking
+reminder, the OAuthConnection-expiry warning and the TrialPeriod-ending warning. The next-day onboarding offer, the weekly summary and the reminders are proactive
 messages outside that set; Insights delivers them with their own Consent decision, caps and
 retries. The owner of the
 fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`;
@@ -135,11 +135,15 @@ Delivery waits for the User's established WhatsApp route in the Directory, charg
 User spend, records delivery evidence and starts the send in one transaction that rechecks
 Consent, erasure and the 24-hour window. A failure before the start is logged and retried until the
 Notice expires; a started send is never repeated, so ambiguous and rejected sends are final. Window
-text outside the 24-hour window is dropped and logged. The Gmail verification and the linking
-reminder use the approved templates of the single `NOTICE_TEMPLATES_JSON` configuration; the
-linking reminder waits for the last three days of the TrialPeriod and the delivery window, and is
-withdrawn when a ProviderCredential was linked or a paid Subscription is active, because payment is
-web-only and that User already saw the linking prompt. Signup replies to an unknown caller are not
+text outside the 24-hour window is dropped and logged. The Gmail verification, the linking
+reminder, the OAuthConnection-expiry warning and the TrialPeriod-ending warning use the approved
+templates of the single `NOTICE_TEMPLATES_JSON` configuration; the linking reminder waits for the
+last three days of the TrialPeriod and the delivery window, and is withdrawn when a
+ProviderCredential was linked or a paid Subscription is active, because payment is web-only and
+that User already saw the linking prompt. The OAuthConnection-expiry warning is staged three days
+before expiration and is withdrawn when the connection was revoked or already expired; the
+TrialPeriod-ending warning is staged the day before the TrialPeriod ends and is withdrawn when a
+paid Subscription is active. Signup replies to an unknown caller are not
 Notices; they answer that caller's message directly.
 One onboarding owner answers every WhatsApp caller and decides the welcome, Activation, the email
 offer, the next-day offer and the trial-end reminder. It changes other owners' data only through

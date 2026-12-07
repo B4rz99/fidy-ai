@@ -3,6 +3,7 @@ import type { IanaTimeZone } from "~/core/_shared/context";
 import type { DeliveryWindow } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
+import { OAuthConnectionId } from "~/core/oauth-agents/contract";
 
 export const Notice = Schema.TaggedUnion({
   Welcome: {},
@@ -12,6 +13,12 @@ export const Notice = Schema.TaggedUnion({
   UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
   GmailForwardingVerified: { digest: Sha256Digest },
   ProviderLinkReminder: { trialEndsAt: Schema.Int },
+  OAuthConnectionExpiring: {
+    connectionId: OAuthConnectionId,
+    expiresAt: Schema.Int,
+    reconnectPath: Schema.String,
+  },
+  TrialPeriodEnding: { trialEndsAt: Schema.Int },
 });
 
 export type Notice = typeof Notice.Type;
@@ -20,7 +27,10 @@ export type NoticeKind = Notice["_tag"];
 
 export type TemplateNoticeKind = Extract<
   NoticeKind,
-  "GmailForwardingVerified" | "ProviderLinkReminder"
+  | "GmailForwardingVerified"
+  | "ProviderLinkReminder"
+  | "OAuthConnectionExpiring"
+  | "TrialPeriodEnding"
 >;
 
 export type NoticeMessage = Data.TaggedEnum<{

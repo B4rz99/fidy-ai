@@ -1,0 +1,23 @@
+apps/cli/test/canonical/mutations.test.ts
+  s_ef745b7c44c118::t_780a0fabb01609 241-247,249
+apps/cli/test/canonical/operations.test.ts
+  s_ef745b7c44c118::t_9024f93621c0bc 19,21-22,27-30
+apps/server/test/shell/canonical-catalog/contract.test.ts
+  s_ef745b7c44c118::t_b66e7de17e47f2 114-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "049ee04865a9e6e1c8c87d682ab42b6554fcb181",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

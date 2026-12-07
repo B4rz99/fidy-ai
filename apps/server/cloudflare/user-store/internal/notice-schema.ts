@@ -82,3 +82,8 @@ export const captureReviewNoticeSchema = (): ReadonlyArray<string> => [
   "CREATE INDEX whatsapp_notice_retention ON whatsapp_notices(retain_until_ms) WHERE outcome IS NOT NULL",
   "CREATE INDEX whatsapp_notice_caps ON whatsapp_notices(user_id,kind,staged_ms)",
 ];
+
+export const noticeAgentVisibilitySchema = (): ReadonlyArray<string> => [
+  "ALTER TABLE whatsapp_notices ADD COLUMN agent_visible INTEGER NOT NULL DEFAULT 1 CHECK(agent_visible IN(0,1))",
+  "UPDATE whatsapp_notices SET agent_visible=0 WHERE kind='WhatsAppConnected'",
+];

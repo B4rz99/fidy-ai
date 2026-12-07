@@ -29,9 +29,6 @@ import {
   type WhatsAppSentMessage,
 } from "../../../src/shell/channels/whatsapp/contract";
 import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/runtime";
-import { isLinkReminderWanted } from "../../onboarding/operations";
-import { liveOAuthConnection } from "../../oauth-agents/operations";
-import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
@@ -40,6 +37,7 @@ import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/oper
 import { digestBytes } from "../../secret-material/operations";
 import type { DeliverySend, NoticeEnvironment } from "../contract";
 import { recordDeliveryReply, reserveDelivery, startDelivery } from "./native-delivery";
+import { noticeStillWanted } from "./notice-freshness";
 
 const spend = { phase: "noticeSend", units: 1 } as const;
 
@@ -266,38 +264,6 @@ const deliveryOf = Effect.fn(function* (due: Due) {
   } satisfies typeof DeliverySend.Type;
 });
 
-const stillWanted = Effect.fn(function* (due: Due, now: number) {
-  const sql = yield* SqliteClient;
-
-  return yield* Match.value(noticePolicy(due.notice).wantedWhile).pipe(
-    Match.tagsExhaustive({
-      Independent: () => Effect.succeed(true),
-      ProviderLink: ({ trialEndsAt }) => isLinkReminderWanted(due.row.user_id, trialEndsAt, now),
-      OAuthConnection: ({ connectionId, expiresAt }) =>
-        liveOAuthConnection({
-          user: due.row.user_id,
-          id: connectionId,
-          expiresAt,
-          now,
-        }),
-      TrialPeriod: ({ trialEndsAt }) =>
-        Effect.gen(function* () {
-          const paying = activePaidSubscriptionCondition({
-            userId: due.row.user_id,
-            nowEpochMs: now,
-          });
-
-          const wanted = yield* sql.unsafe(
-            `SELECT 1 FROM users WHERE id=? AND trial_ends_at_ms=? AND trial_ends_at_ms>? AND NOT ${paying.sql}`,
-            [due.row.user_id, trialEndsAt, now, ...paying.params]
-          );
-
-          return wanted.length === 1;
-        }),
-    })
-  );
-});
-
 const start = Effect.fn(function* (
   due: Due,
   work: typeof DeliverySend.Type,
@@ -308,7 +274,7 @@ const start = Effect.fn(function* (
 
   if (Option.isNone(yield* sendable(due, storage))) return false;
 
-  if (!(yield* stillWanted(due, now))) {
+  if (!(yield* noticeStillWanted(due.row.user_id, noticePolicy(due.notice).wantedWhile, now))) {
     yield* settle(due, "withdrawn");
 
     return false;

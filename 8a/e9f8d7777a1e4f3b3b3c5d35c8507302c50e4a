@@ -1,0 +1,50 @@
+apps/server/src/shell/public-http/contract.ts
+  s_ef745b7c44c118::t_8a1489f11b8831 114-120,124-127
+  s_ef745b7c44c118::t_de0183c7230729 67-95
+apps/server/cloudflare/canonical-admission/internal/responses.ts
+  s_ef745b7c44c118::t_0505109f7a7696 6
+  s_ef745b7c44c118::t_8d60cfcea06a1e 63-66
+  s_ef745b7c44c118::t_2a85a226a27afd 67-69
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_8b83d342546f75 276
+  s_ef745b7c44c118::t_db8ab0c64a5305 507
+apps/server/cloudflare/canonical-admission/contract.ts
+  s_ef745b7c44c118::t_e0bfe9acf01491 8-9,11,22-29
+  s_ef745b7c44c118::t_76bce8bbaf990e 30-32
+apps/server/cloudflare/oauth-agents/native-upgrade-destination.test.ts
+  s_ef745b7c44c118::t_2d74c4180bba9c 1-112
+  s_ef745b7c44c118::t_50afa0cba8ebf7 113-115
+apps/server/cloudflare/canonical-admission/upgrade-refusal.test.ts
+  s_ef745b7c44c118::t_319aedfc64db33 3
+  s_ef745b7c44c118::t_d3a140967b817c 1-2,4-34
+apps/server/cloudflare/canonical-admission/internal/local-batch.ts
+  s_ef745b7c44c118::t_1a646b25cf59d6 45,47,218,306,326-329
+apps/server/cloudflare/canonical-admission/internal/local-hosted-batch.ts
+  s_ef745b7c44c118::t_18347a5b1beb2a 9,11,135-136,143
+apps/server/cloudflare/canonical-admission/internal/rejection.ts
+  s_ef745b7c44c118::t_0a6e8dfd26be6d 75
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_7b68c9412eb566 224,226,3921-3930,8846-8864
+apps/web/src/features/budgets/spending.tsx
+  s_ef745b7c44c118::t_9c946a3754da58 30-32
+apps/web/src/features/recurring/transactions.tsx
+  s_ef745b7c44c118::t_99934e26feb8c2 49-51
+apps/web/src/features/transactions/history.ts
+  s_ef745b7c44c118::t_9e00df573d3029 76-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8ae9f8d7777a1e4f3b3b3c5d35c8507302c50e4a",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -128,9 +128,13 @@ reminder, the OAuthConnection-expiry warning, the TrialPeriod-ending warning, th
 supported-senders change and the capture that needs review. The next-day onboarding offer, the weekly summary and the reminders are proactive
 messages outside that set; Insights delivers them with their own Consent decision, caps and
 retries. The owner of the
-fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`;
-staging is idempotent per User, kind and natural key and enforces the daily caps (three
-unsupported-sender explanations, five Gmail verifications). The User's alarm delivers due Notices
+fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`.
+The WhatsApp slice owns Notice persistence, admission and the agent reading despite the channel in
+its name; core Notice operations derive every natural key, cap and per-kind staleness decision.
+The oauth-agents slice owns OAuthConnection persistence and publishes the live and expiring
+connection readings that Notice staging and delivery consume. Staging is idempotent per User, kind
+and natural key and enforces the daily caps (three unsupported-sender explanations, five Gmail
+verifications). The User's alarm delivers due Notices
 before it offers a Turn answer; answers that mention a Notice do not depend on that order.
 Delivery waits for the User's established WhatsApp route in the Directory, charges shared and
 User spend, records delivery evidence and starts the send in one transaction that rechecks

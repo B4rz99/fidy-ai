@@ -1,0 +1,45 @@
+apps/server/cloudflare/notices/native-notice-review.test.ts
+  s_ef745b7c44c118::t_2cc3131f74a06d 28-31,46-56,62,72-73,99,101,107,121,123,125
+  s_ef745b7c44c118::t_57931f30e7402a 1-27,32-45,57-61,63-71,74-98,100,102-106,108-120,122,124,126-128
+  s_ef745b7c44c118::t_94ad0b3dda90d6 129-135
+apps/server/cloudflare/ingestion/internal/email-capture/receipts.ts
+  s_ef745b7c44c118::t_e2b0159e790223 9,20-21,116,125-126,172-216,245,254
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_ef745b7c44c118::t_87aed11181e15e 137-142
+apps/server/cloudflare/user-store/internal/notice-schema.ts
+  s_ef745b7c44c118::t_dbd222088df5d0 68-84
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_535c1e65727220 12,1383-1387
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_0cb2895ead36ca 362-380
+apps/server/src/core/notices/contract.ts
+  s_ef745b7c44c118::t_79c890a92e87be 5,30,43
+apps/server/src/core/notices/operations.ts
+  s_ef745b7c44c118::t_7670ac2ebaa22d 76-92,129-132,136-139,143-147
+apps/server/src/shell/channels/whatsapp/contract.ts
+  s_ef745b7c44c118::t_efa4936eba9af3 150-155
+apps/server/test/core/notices/operations.test.ts
+  s_ef745b7c44c118::t_e4bfc20000b423 6,157-172
+docs/operations/production-releases.md
+  s_ef745b7c44c118::t_f6b3f90c319fc2 22
+infra/cloudflare/native-application-bindings.ts
+  s_ef745b7c44c118::t_a9d626e599553d 135,165-170
+infra/cloudflare/native-application-plan.test.ts
+  s_ef745b7c44c118::t_74ef02973947a4 84-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d1f49173655718c0e3c2782dd6ce6180c10532f",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

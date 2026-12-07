@@ -1,0 +1,14 @@
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  h_c6d49c804e0ad2 281-283,566-568
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "42913be40367eeebb89816335e5606f624e12e3d",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

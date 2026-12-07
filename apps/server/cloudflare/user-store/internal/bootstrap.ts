@@ -21,6 +21,7 @@ import {
   type OAuthCompletion,
   prepareOAuthCompletion,
   recordOAuthCompletion,
+  rotateOAuthCompletion,
 } from "./oauth-completion";
 import { boundedJsonBody } from "../../http/operations";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
@@ -395,6 +396,10 @@ const completeVerified = Effect.fn(function* (
       const prepared = yield* prepareOAuthCompletion(handoff, input);
 
       if (isResponse(prepared)) return prepared;
+
+      yield* rotateOAuthCompletion(handoff, prepared, yield* Clock.currentTimeMillis).pipe(
+        withStoreCapacity("required")
+      );
 
       return Response.json(
         {

@@ -5,6 +5,7 @@ import { Effect, Predicate, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { Notice } from "../../src/core/notices/contract";
 import { oauthResource } from "../../src/shell/oauth-agents/contract";
+import { alice } from "../financial-user-store.test-fixture";
 import { manualForward } from "../forwarding-journey.test-fixture";
 import { native, nativeOAuthEmailPlatform } from "../user-store.test-fixture";
 import { nativeGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
@@ -352,6 +353,46 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(senderChangeNotices(reply)).toHaveLength(0);
+      })
+  );
+
+  test.effect(
+    "stages the supported-senders-changed Notice from the User alarm without an email or a setup query",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, credential } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          oauthEmailPlatform
+        );
+
+        const protocol = protocolFor(runtime);
+        const setup = yield* setupForwarding(protocol, credential.access_token);
+        const { filter } = setup.result.structuredContent.data;
+
+        yield* owner.exec(
+          "UPDATE forwarding_addresses SET announced_filter_revision='senders-00000000'"
+        );
+
+        const store = (yield* native(() =>
+          runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(alice.user);
+
+        const alarmed = yield* native(() =>
+          store.fetch("https://fixture.invalid/clocked-alarm?now=" + owner.now)
+        );
+
+        expect(alarmed.status).toBe(204);
+
+        const changed = yield* readSenderChange(protocol, credential.access_token);
+
+        expect(changed).toHaveLength(1);
+
+        const announcement = yield* Schema.decodeUnknownEffect(
+          Notice.cases.SupportedSendersChanged
+        )(changed[0]?.notice);
+
+        expect(announcement.revision).toBe(filter.revision);
+        expect(announcement.criteria).toBe(filter.criteria);
       })
   );
 });

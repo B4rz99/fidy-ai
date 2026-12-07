@@ -424,6 +424,7 @@ const fixtureModules: Partial<Record<NativeFixture, string>> = {
   custody: "./erasure-worker.test-fixture.ts",
   login: "./login-email-worker.test-fixture.ts",
   connection: "./connection-worker.test-fixture.ts",
+  "oauth-email": "./agent/hosted-alarm.test-fixture.ts",
 };
 
 const billingFeature = {

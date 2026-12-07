@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Predicate, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { Notice } from "../../src/core/notices/contract";
 import { generateDkimKey, signDkim } from "../dkim-signing.test-fixture";
@@ -98,7 +98,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(sent.status).toBe(204);
 
         const isAnnouncement = ({ notice }: { readonly notice: Notice }): boolean =>
-          Notice.$is("CaptureNeedsReview")(notice);
+          Predicate.isTagged(notice, "CaptureNeedsReview");
 
         const listed = yield* readNotices(protocol, credential.access_token).pipe(
           Effect.filterOrFail(
@@ -110,9 +110,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const announcement = listed.find(isAnnouncement);
 
-        if (announcement === undefined || !Notice.$is("CaptureNeedsReview")(announcement.notice)) {
+        if (announcement === undefined) {
           throw new Error("missing CaptureNeedsReview Notice");
         }
+
+        const reviewNotice = yield* Schema.decodeUnknownEffect(Notice.cases.CaptureNeedsReview)(
+          announcement.notice
+        );
 
         const workspaceResponse = yield* protocol(credential.access_token, "tools/call", {
           name: "ingestion.getReviewWorkspace",
@@ -129,7 +133,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           Schema.Struct({ items: Schema.Array(Schema.Struct({ id: Schema.String })) })
         )(workspace.result.structuredContent.data);
 
-        expect(items.items.map(({ id }) => id)).toContain(announcement.notice.item);
+        expect(items.items.map(({ id }) => id)).toContain(reviewNotice.item);
       })
   );
 });

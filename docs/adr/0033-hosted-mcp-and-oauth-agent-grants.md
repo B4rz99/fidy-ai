@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (OAuth and native confirmation implemented; production onboarding and launch gates remain open)
 - **Date:** 2026-10-03
+- **Amended:** 2026-12-06 — [ADR 0065](0065-mcp-first-onboarding.md) narrows agent confirmation to irreversible, Consent and account-security operations, sets grant defaults and makes launch part of MCP-first onboarding.
 - **Amended:** 2026-10-27 — #1564 removes per-operation browser decisions after explicit owner acceptance of client-asserted native approval.
 - **Amended:** 2026-10-20 — #1381 requires first-party browser decisions for selected sensitive operations and batches; native continuation remains required.
 - **Amended:** 2026-10-05 — Claude Code/Codex-only support and accepted client-native confirmation authority; supersedes this ADR's original browser confirmation contract, not browser OAuth connection approval.

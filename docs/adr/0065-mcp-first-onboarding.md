@@ -1,0 +1,85 @@
+# MCP-first onboarding
+
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Amends:** [ADR 0033](0033-hosted-mcp-and-oauth-agent-grants.md) (which canonical operations need
+  agent confirmation, grant defaults and launch scope) and
+  [ADR 0064](0064-whatsapp-first-onboarding-and-email-capture.md) (Notices are no longer
+  WhatsApp-only and onboarding steps are decided per User, not per channel).
+
+A person who connects their own agent to Fidy must be able to install, sign up and record an
+expense without leaving that agent for more than one browser screen. They should then see their
+agent set up automatic email capture for them. Today a new person lands on a login page that
+defaults to sign-in. They get `read` only, so they can't record anything. After connecting, every
+onboarding message is a WhatsApp Notice they never receive. The Claude app has no native
+confirmation (MCP elicitation), so ADR 0033 refuses every sensitive operation there, including
+ordinary Corrections.
+
+## Decision
+
+- **Remote MCP with OAuth stays the only agent path.** It is the MCP authorization standard, works
+  across the Claude app, ChatGPT, Claude Code and Codex, and never shows the person a credential.
+  Installing means a listing in Claude's directory, as an MCP connector, and in the ChatGPT and Codex
+  plugin directory, as a plugin containing only the MCP server.
+  Pasting `https://api.fidyapp.com/mcp` and the CLI commands remain fallbacks.
+- **Signup happens inside the OAuth review screen.** An unknown visitor sees the client's claimed
+  name, the requested permissions and duration, the onboarding Consent disclosure and the Google or
+  Microsoft buttons on one screen. Choosing a provider after accepting Consent creates the User,
+  ConsentRecord, TrialPeriod, ProviderCredential and OAuthConnection, then returns to the client.
+  A returning User sees the same screen without the Consent box. The BackupRecoveryCode is deferred
+  to the first web access, as for WhatsApp-only Users.
+- **Grant defaults.** The review preselects `read write`; `dashboard` stays opt-in. The default
+  OAuthConnection lifetime is 365 days (7/30/90 remain selectable). A Notice warns before
+  expiry and links to reconnect.
+- **Agent confirmation is narrowed to what an agent cannot undo.** The operations that keep it:
+  - deletions: `deleteTransaction`, `deleteBudget`, `deleteKeywordRule`, `forget`;
+  - `abandonStatementSubmission`;
+  - `updateReminderSchedule`, which opts into proactive messages;
+  - account security: `approvePairing`, `revokePAT`, `revokeAllPATs`;
+  - an atomic batch only when it contains one of these.
+
+  Corrections, NeedsReview resolution, Memory revision, Budget, keyword-rule, recurring and
+  Dashboard edits, and InsightEvent state no longer require it. On hosts without native
+  confirmation the confirmed set is refused with a pointer to the web app. MCP Apps confirmation is
+  a possible later upgrade, under the same client-asserted trust ADR 0033 accepted in #1564.
+
+- **Agents learn Fidy from the server, not from a skill.** The MCP server publishes `instructions`
+  at initialize, generated from the canonical declarations. A canonical onboarding query returns the
+  User's current step with SuggestedOperations, and the hosted agent uses the same query. Tools stay
+  one per canonical operation. Code mode is rejected for now: Fidy is one bounded domain whose
+  heavy reads already run on the server, and running model-written programs would add a sandbox
+  trust boundary and break ADR 0033's binding of one confirmation to one exact operation or batch.
+  The Skills extension is deferred because almost no host supports it. Skills bundled in Claude or
+  ChatGPT plugins are also left out at launch, even though those plugins install in one click: a
+  skill is static and re-reviewed with every change, while the server's guidance is live, specific
+  to each User and reaches Users who connect by URL. Add a generated skill only if the host checks
+  show agents failing a step despite the `instructions`.
+- **Activation and onboarding steps are channel-independent.** Activation is the first Transaction,
+  whichever client wrote it. The onboarding owner decides steps from the User's facts: a User with a
+  ProviderCredential gets no linking reminder, and a User without a WhatsAppIdentity gets no
+  next-day WhatsApp offer.
+- **The agent sets up email capture.** After Activation the agent offers automatic capture and asks
+  before touching the User's mail settings. One canonical setup query returns the Forwarding address,
+  the exact Gmail filter for the current supported senders, the steps and the live status. The
+  status runs from not started, to forwarding verification confirmed, to first automatic capture.
+  The public Gmail guide is generated from the same facts. After creating the filter, the agent
+  makes a Manual forward of the latest bank email and tells the User it tested capture and it works.
+  When the supported senders change, a Notice tells the agent to update the filter.
+- **A Notice is one record that isn't tied to a channel.** WhatsApp delivers it at most once, and
+  the User's agents read it through a canonical query. A Notice seen through any channel is no longer
+  new anywhere: WhatsApp delivery marks it seen, and WhatsApp skips a Notice an agent showed before
+  its send started. While Notices are unread, responses carry a SuggestedOperation to read them.
+  MCP Events (Beta, unsupported by every Claude surface) may later deliver the same stream.
+- **After the TrialPeriod**, `paywall_required` and `quota_exhausted` responses carry the upgrade
+  destination, and agents get a Notice before the TrialPeriod ends. Payment stays in the browser
+  (ADR 0059).
+- **Launch.** This work closes ADR 0033's remaining production onboarding and launch gates.
+
+## Consequences
+
+- An agent with write access can correct or re-categorize Transactions without a confirmation the
+  User sees. Every change remains a recorded, correctable Correction with Audit.
+- An agent cannot speak first. A Notice reaches an agent-only User the next time they use their
+  agent, or right away if they ask.
+- Automatic setup depends on the User's agent being able to operate Gmail; otherwise the agent
+  walks the User through the same steps.

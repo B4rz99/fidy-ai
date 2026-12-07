@@ -8,7 +8,11 @@ import {
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
-import { noticeSeenSchema, whatsappNoticeSchema } from "./internal/notice-schema";
+import {
+  noticeSeenSchema,
+  senderChangeNoticeSchema,
+  whatsappNoticeSchema,
+} from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1363,6 +1367,11 @@ export const userStoreHistory: StoreHistory = {
       statements: [
         "ALTER TABLE forwarding_addresses ADD COLUMN verification_confirmed_at_ms INTEGER",
       ],
+    },
+    {
+      version: 52,
+      id: "supported-senders-changed-notice",
+      statements: senderChangeNoticeSchema(),
     },
   ],
 };

@@ -12,6 +12,7 @@ export const Notice = Schema.TaggedUnion({
   UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
   GmailForwardingVerified: { digest: Sha256Digest },
   ProviderLinkReminder: { trialEndsAt: Schema.Int },
+  SupportedSendersChanged: { revision: Schema.NonEmptyString, criteria: Schema.NonEmptyString },
 });
 
 export type Notice = typeof Notice.Type;

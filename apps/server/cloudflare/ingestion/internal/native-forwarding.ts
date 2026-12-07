@@ -196,6 +196,29 @@ export const forwardingAddressOf = Effect.fn(function* (userId: UserId) {
   return forwardingAddress(address.local_part);
 });
 
+export const syncAnnouncedFilterRevision = Effect.fn(function* (
+  userId: UserId,
+  storage: DurableObjectStorage
+) {
+  const sql = yield* SqliteClient;
+
+  yield* sql`UPDATE forwarding_addresses SET announced_filter_revision=${gmailForwardingFilterRevision} WHERE user_id=${userId} AND route_registered=1 AND announced_filter_revision IS NULL`;
+
+  const changed =
+    yield* sql`UPDATE forwarding_addresses SET announced_filter_revision=${gmailForwardingFilterRevision} WHERE user_id=${userId} AND route_registered=1 AND announced_filter_revision<>${gmailForwardingFilterRevision} RETURNING 1`;
+
+  if (changed.length !== 1) return;
+
+  yield* stageNotice(
+    userId,
+    Notice.cases.SupportedSendersChanged.make({
+      revision: gmailForwardingFilterRevision,
+      criteria: gmailForwardingFilterCriteria,
+    }),
+    storage
+  );
+});
+
 export const dispatchLocalForwarding = Effect.fn(
   function* (unit: {
     request: Request;
@@ -217,6 +240,8 @@ export const dispatchLocalForwarding = Effect.fn(
           if (address.id !== reserved.id || address.local_part !== reserved.local_part) {
             return yield* new DirectoryWriteUnavailable();
           }
+
+          yield* syncAnnouncedFilterRevision(userId, unit.storage);
 
           const data = {
             id: address.id,

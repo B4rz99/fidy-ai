@@ -19,15 +19,15 @@ this repository.
 
 ## Shared listing values
 
-| Material           | Value                                                            |
-| ------------------ | ---------------------------------------------------------------- |
-| MCP server URL     | `https://api.fidyapp.com/mcp` (remote, HTTPS, OAuth 2.0)         |
-| Documentation URL  | `https://docs.fidyapp.com/conectar/claude-y-chatgpt`             |
-| Privacy policy URL | `https://fidyapp.com/politica`                                   |
-| Terms URL          | `https://fidyapp.com/terminos`                                   |
-| Support contact    | `obarboza@fidyapp.com` and `https://fidyapp.com/contact`         |
-| Icon               | `apps/site/public/fidy-mascot.png` (1024×1024 PNG, square)       |
-| Country            | Colombia only                                                    |
+| Material           | Value                                                      |
+| ------------------ | ---------------------------------------------------------- |
+| MCP server URL     | `https://api.fidyapp.com/mcp` (remote, HTTPS, OAuth 2.0)   |
+| Documentation URL  | `https://docs.fidyapp.com/conectar/claude-y-chatgpt`       |
+| Privacy policy URL | `https://fidyapp.com/politica`                             |
+| Terms URL          | `https://fidyapp.com/terminos`                             |
+| Support contact    | `obarboza@fidyapp.com` and `https://fidyapp.com/contact`   |
+| Icon               | `apps/site/public/fidy-mascot.png` (1024×1024 PNG, square) |
+| Country            | Colombia only                                              |
 
 The privacy policy covers what the directories require: data collection practices (section 2),
 usage and storage (sections 3 and 6), third-party sharing (section 5), retention (section 6) and
@@ -54,6 +54,12 @@ Use these standing justifications, adjusting for the exact tool:
   overwrite or remove data."
 - `openWorldHint: false` on every tool: "This tool operates only on the authenticated user's own
   bounded Fidy dataset, not on an open world of external entities."
+
+Two review-criteria watch items, both deliberate ADR 0065 design: reads and writes are already
+separate tools (no catch-all operation), which the criteria require; and the onboarding and
+email-setup query descriptions tell the agent what to suggest next, which is the tool's own
+function — live, per-User guidance — rather than prompt injection. If a reviewer flags them, the
+answer is the onboarding query contract, not a rewrite into static text.
 
 ## Claude connector
 

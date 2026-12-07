@@ -64,6 +64,14 @@ const dueTrials = Effect.fn(function* (now: number) {
   );
 });
 
+const futureTrials = Effect.fn(function* (now: number) {
+  const sql = yield* SqliteClient;
+
+  return yield* Schema.decodeUnknownEffect(Schema.Array(DueTrial))(
+    yield* sql`SELECT id AS user_id,trial_ends_at_ms FROM users WHERE trial_ends_at_ms IS NOT NULL AND trial_ends_at_ms>${now} ORDER BY trial_ends_at_ms LIMIT ${pageSize}`
+  );
+});
+
 const stageTrialWarning = Effect.fn(function* (now: number, storage: DurableObjectStorage) {
   const rows = yield* dueTrials(now);
 
@@ -116,7 +124,7 @@ export const repairNoticeWarningAlarm = Effect.fn(function* (
 
   const connectionDue = Arr.head(connectionDues.flat());
 
-  const trials = yield* dueTrials(current);
+  const trials = yield* futureTrials(current);
 
   const trialDues = yield* Effect.forEach(
     trials,

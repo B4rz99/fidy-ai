@@ -1,0 +1,21 @@
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_18bd203a83148b 212,238
+  s_ef745b7c44c118::t_c6ef7dd7fb1db0 127-129
+  s_ef745b7c44c118::t_dcfefec55ac244 139,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d2c572b632d11738ba6ccd22b963dcdedf7d13c4",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

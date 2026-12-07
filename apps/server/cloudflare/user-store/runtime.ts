@@ -600,8 +600,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           recoverLocalReminders(this.env, this.ctx.storage, this.owns).pipe(
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
-          stageNoticeWarnings(this.ctx.storage),
           advanceOnboarding(this.env, this.ctx.storage),
+          stageNoticeWarnings(this.ctx.storage),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),

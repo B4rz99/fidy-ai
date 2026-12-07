@@ -1,0 +1,37 @@
+apps/server/cloudflare/browser-bootstrap.test-fixture.ts
+  s_ef745b7c44c118::t_0063c6eaa9dc44 71,74-75
+apps/server/cloudflare/directory/bootstrap.test.ts
+  s_ef745b7c44c118::t_7e913de5117b1d 77-82,90
+apps/server/cloudflare/directory/contract.ts
+  s_ef745b7c44c118::t_23382277d90f56 21,80,83-90,94-109
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_a46032be4642f3 9,186,201,222,229-232,291-297,299,320-324,451,490-501,510,514-517,523-524,529-530,537
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_fb8ad9fcd12fe1 275,391,564,678,705,716,753,764,773,801,835,847,878,980
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_b5fcff2818eb55 13,15,325-344,374,400-441,449-450,467,469,483,488,508
+apps/server/cloudflare/user-store/internal/oauth-completion.ts
+  s_ef745b7c44c118::t_2c18143899dbd7 20,45,110
+apps/server/src/shell/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_91089734a61f59 47-64,145,196
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_fa785f34657ecd 136
+apps/web/src/features/provider-authentication/controller.ts
+  s_ef745b7c44c118::t_98e998f16f4180 100,197,199,210-213,223,351,378
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe972fecc713912b9af554b2a430fc99966ae0fd",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

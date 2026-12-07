@@ -125,13 +125,17 @@ export const planDistinction = (plan: PlanInput): string =>
 export const planLinkLabel = (plan: PlanInput): string =>
   `${plan.name} · ${planAmountLabel(plan)} · ${frequencyLabel(plan)}`;
 
+const startDateFormatter = new Intl.DateTimeFormat("es-CO", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 export const startDateLabel = (date: string): string => {
-  const parts = new Intl.DateTimeFormat("es-CO", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).formatToParts(DateTime.toEpochMillis(DateTime.makeUnsafe(`${date}T00:00:00Z`)));
+  const parts = startDateFormatter.formatToParts(
+    DateTime.toEpochMillis(DateTime.makeUnsafe(`${date}T00:00:00Z`))
+  );
 
   const pick = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((part) => part.type === type)?.value.replace(/\.$/, "") ?? "";

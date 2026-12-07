@@ -234,7 +234,7 @@ const withWorkspace = (
           reactAssertion(() =>
             expect(container.textContent).toContain(
               Option.match(failing, {
-                onNone: () => "Ingreso de prueba",
+                onNone: () => fixture.occurrences.at(-1)?.plan.name ?? "Ingreso de prueba",
                 onSome: (failure) => failure.ready,
               })
             )

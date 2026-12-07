@@ -11,7 +11,7 @@ import {
 } from "@/features/recurring/model";
 
 const input = (overrides: Readonly<Partial<typeof RecurringPlanInput.Encoded>>): PlanInput =>
-  Schema.decodeUnknownSync(RecurringPlanInput)({
+  Schema.decodeSync(RecurringPlanInput)({
     name: "Internet QA",
     kind: "expense",
     currency: "COP",

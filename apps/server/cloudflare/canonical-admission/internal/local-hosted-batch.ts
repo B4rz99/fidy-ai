@@ -6,7 +6,9 @@ import { AtomicBatchAdmission } from "../../../src/shell/operations/contract";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalOutcome,
+  CurrentUpgradeDestination,
   type LocalMutationPlan,
+  upgradeDestinationNext,
   validationRejection,
 } from "../contract";
 import { admissionFailure } from "./rejection";
@@ -130,12 +132,15 @@ export const prepareHostedBatch = Effect.fn(function* (
   );
 
   if (Option.isSome(unentitled)) {
+    const destination = yield* CurrentUpgradeDestination;
+
     return yield* refuseChild(
       {
         ...unentitled.value,
         code: "paywall_required",
         message: "Your Subscription tier does not grant this operation.",
         outcome: "validation_failed",
+        next: upgradeDestinationNext({ destination, kind: "paywall_required" }),
       },
       audit
     );

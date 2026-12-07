@@ -273,6 +273,7 @@ import {
   repairReceiptAlarm,
   runLocalMutation,
 } from "../canonical-admission/operations";
+import { CurrentUpgradeDestination } from "../canonical-admission/contract";
 import { observeUserRegistration, recoverUserWork, userStoreHistory } from "./operations";
 import {
   type StoreReleaseEnvironment,
@@ -503,6 +504,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     this.runtime = ManagedRuntime.make(
       Layer.mergeAll(
         Layer.succeed(HostedPauseNotice, nativePauseNotice),
+        Layer.succeed(CurrentUpgradeDestination, new URL("/upgrade", env.BROWSER_ORIGIN)),
         sqliteStoreLayer({
           storage: state.storage,
           owner: "user",

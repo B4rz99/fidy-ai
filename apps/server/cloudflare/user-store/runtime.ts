@@ -233,6 +233,7 @@ import {
   forwardingAddressOf,
   isLocalForwardingOperation,
   isLocalReviewOperation,
+  syncLocalFilterRevisions,
 } from "../ingestion/operations";
 import { dispatchLocalDashboard, isLocalDashboardOperation } from "../dashboard/operations";
 import {
@@ -602,6 +603,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           ),
           advanceOnboarding(this.env, this.ctx.storage),
           stageNoticeWarnings(this.ctx.storage),
+          syncLocalFilterRevisions(this.ctx.storage),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),

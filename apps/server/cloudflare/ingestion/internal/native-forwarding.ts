@@ -19,7 +19,7 @@ import {
   gmailForwardingFilterCriteria,
   gmailForwardingFilterRevision,
 } from "../../../src/core/ingestion/operations";
-import type { UserId } from "../../../src/core/identity/contract";
+import { UserId } from "../../../src/core/identity/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
@@ -217,6 +217,22 @@ export const syncAnnouncedFilterRevision = Effect.fn(function* (
     }),
     storage
   );
+});
+
+const StaleForwardingUsers = Schema.Array(Schema.Struct({ user_id: UserId }));
+
+export const syncAnnouncedFilterRevisions = Effect.fn(function* (storage: DurableObjectStorage) {
+  const sql = yield* SqliteClient;
+
+  const users = yield* Schema.decodeUnknownEffect(StaleForwardingUsers)(
+    yield* sql`SELECT DISTINCT user_id FROM forwarding_addresses WHERE route_registered=1 AND (announced_filter_revision IS NULL OR announced_filter_revision<>${gmailForwardingFilterRevision})`
+  );
+
+  yield* Effect.forEach(users, ({ user_id }) => syncAnnouncedFilterRevision(user_id, storage), {
+    discard: true,
+  });
+
+  return { attempted: users.length, failed: 0 };
 });
 
 export const dispatchLocalForwarding = Effect.fn(

@@ -1,0 +1,51 @@
+apps/server/.dependency-cruiser.mjs
+  s_ef745b7c44c118::t_1ffb193a655b8d 39,189
+apps/server/cloudflare/canonical-admission/contract.ts
+  s_ef745b7c44c118::t_4fd9ac64bcb001 8-9,11,22-42,81,101,185,211,215,226,239,264
+apps/server/cloudflare/canonical-admission/internal/local-batch-plans.ts
+  s_ef745b7c44c118::t_464e0c267ca23c 17,44,56,69,129,140
+apps/server/cloudflare/canonical-admission/internal/local-batch.ts
+  s_ef745b7c44c118::t_91f63292622d3b 45,47,218,306,326-329
+apps/server/cloudflare/canonical-admission/internal/local-hosted-batch.ts
+  s_ef745b7c44c118::t_7689b1761562f4 9,11,135-136,143
+apps/server/cloudflare/canonical-admission/internal/local-mutation.ts
+  s_ef745b7c44c118::t_d4f1e3ea4465b3 51,55,63,430-441,708-713
+apps/server/cloudflare/canonical-admission/internal/rejection.ts
+  s_ef745b7c44c118::t_d56e82ff7b7738 75
+apps/server/cloudflare/canonical-admission/internal/responses.ts
+  s_ef745b7c44c118::t_5a7dfa916ff10a 6,63-75,82,84
+apps/server/cloudflare/canonical-admission/upgrade-refusal.test.ts
+  s_ef745b7c44c118::t_2a89f8013c0903 1-34
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_0c002b4adeea09 8
+apps/server/cloudflare/oauth-agents/native-upgrade-destination.test.ts
+  s_ef745b7c44c118::t_3eacf97a826cce 1-114
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_213d8c34636f0f 276,507
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_adb32fb75f513a 384,386,4081-4090,9040-9058
+apps/server/src/shell/public-http/contract.ts
+  s_ef745b7c44c118::t_15f8bad095aa86 67-95,114-120,124-127
+apps/web/src/features/budgets/spending.tsx
+  s_ef745b7c44c118::t_82214d006dfe97 30-32
+apps/web/src/features/recurring/transactions.tsx
+  s_ef745b7c44c118::t_fd3abdc47190e2 49-51
+apps/web/src/features/transactions/history.ts
+  s_ef745b7c44c118::t_ee8a580ea36fe3 76-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "61575176f6fb59366de76f493111090902cc3314",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

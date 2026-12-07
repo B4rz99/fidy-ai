@@ -573,16 +573,16 @@ const completeVerified = Effect.fn(function* (
     if (handoff.intent === "oauth") {
       const prepared = yield* prepareOAuthCompletion(handoff, input);
 
-      if (!isResponse(prepared)) {
-        return Response.json(
-          {
-            status: "connected",
-            connectionId: prepared.connectionId,
-            callback: prepared.callback,
-          },
-          { headers: { "cache-control": "no-store" } }
-        );
-      }
+      if (isResponse(prepared)) return prepared;
+
+      return Response.json(
+        {
+          status: "connected",
+          connectionId: prepared.connectionId,
+          callback: prepared.callback,
+        },
+        { headers: { "cache-control": "no-store" } }
+      );
     }
 
     return accepted();

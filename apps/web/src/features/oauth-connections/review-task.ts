@@ -19,13 +19,15 @@ import {
   providerEndpoints,
 } from "@/browser/provider-popup";
 
+type ProviderIssue = "failed" | "popupBlocked";
+
 type Selection = Readonly<{
   review: OAuthReview;
   scopes: ReadonlyArray<PATScope>;
   days: PATLifetimeDays;
   consentAccepted: boolean;
-  providerIssue: "failed" | "popupBlocked" | "none";
-  pendingProvider: AuthenticationProvider | "none";
+  providerIssue: Option.Option<ProviderIssue>;
+  pendingProvider: Option.Option<AuthenticationProvider>;
 }>;
 
 export type ReviewTaskState = Data.TaggedEnum<{
@@ -176,30 +178,37 @@ const admit = (owner: Owner, admitted: ReviewTaskState): Admission => {
   };
 };
 
-const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
+const withReviewingChoice = (
+  owner: Owner,
+  rendered: ReviewTaskState,
+  consume: (selection: Selection, choice: OAuthReviewChoice) => void
+): void =>
   Option.match(
     Option.flatMap(reviewing(owner, rendered), (selection) =>
       Option.map(choose(selection), (choice) => ({ selection, choice }))
     ),
     {
       onNone: () => undefined,
-      onSome: ({ selection, choice }) => {
-        const admitted = admit(owner, ReviewTaskState.Connecting(selection));
-
-        dispatch(
-          Decision.Connect({
-            choice,
-            completed: (callback): void => {
-              if (!admitted.current()) return;
-              owner.navigate(callback);
-              admitted.complete(ReviewTaskState.Redirecting());
-            },
-            failed: (): void => admitted.complete(ReviewTaskState.Uncertain()),
-          })
-        );
-      },
+      onSome: ({ selection, choice }) => consume(selection, choice),
     }
   );
+
+const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
+  withReviewingChoice(owner, rendered, (selection, choice) => {
+    const admitted = admit(owner, ReviewTaskState.Connecting(selection));
+
+    dispatch(
+      Decision.Connect({
+        choice,
+        completed: (callback): void => {
+          if (!admitted.current()) return;
+          owner.navigate(callback);
+          admitted.complete(ReviewTaskState.Redirecting());
+        },
+        failed: (): void => admitted.complete(ReviewTaskState.Uncertain()),
+      })
+    );
+  });
 
 type ConnectProviderInput = Readonly<{
   owner: Owner;
@@ -216,54 +225,52 @@ const connectProvider = ({
   provider,
   openPopup,
 }: ConnectProviderInput): void =>
-  Option.match(
-    Option.flatMap(reviewing(owner, rendered), (selection) =>
-      Option.map(choose(selection), (choice) => ({ selection, choice }))
-    ),
-    {
-      onNone: () => undefined,
-      onSome: ({ selection, choice }) => {
-        if (selection.review.visitor === "unknown" && !selection.consentAccepted) return;
-        const popup = openPopup();
+  withReviewingChoice(owner, rendered, (selection, choice) => {
+    if (selection.review.visitor === "unknown" && !selection.consentAccepted) return;
+    const popup = openPopup();
 
-        if (Option.isNone(popup)) {
-          publish(
-            owner,
-            ReviewTaskState.Reviewing({ ...selection, providerIssue: "popupBlocked" })
-          );
+    if (Option.isNone(popup)) {
+      publish(
+        owner,
+        ReviewTaskState.Reviewing({
+          ...selection,
+          providerIssue: Option.some("popupBlocked" as const),
+        })
+      );
 
-          return;
-        }
-
-        const admitted = admit(
-          owner,
-          ReviewTaskState.Connecting({
-            ...selection,
-            providerIssue: "none",
-            pendingProvider: provider,
-          })
-        );
-
-        dispatch(
-          Decision.ConnectProvider({
-            choice,
-            provider,
-            revision: selection.review.consentRevision,
-            popup: popup.value,
-            completed: (callback): void => {
-              if (!admitted.current()) return;
-              owner.navigate(callback);
-              admitted.complete(ReviewTaskState.Redirecting());
-            },
-            failed: (): void =>
-              admitted.complete(
-                ReviewTaskState.Reviewing({ ...selection, providerIssue: "failed" })
-              ),
-          })
-        );
-      },
+      return;
     }
-  );
+
+    const admitted = admit(
+      owner,
+      ReviewTaskState.Connecting({
+        ...selection,
+        providerIssue: Option.none(),
+        pendingProvider: Option.some(provider),
+      })
+    );
+
+    dispatch(
+      Decision.ConnectProvider({
+        choice,
+        provider,
+        revision: selection.review.consentRevision,
+        popup: popup.value,
+        completed: (callback): void => {
+          if (!admitted.current()) return;
+          owner.navigate(callback);
+          admitted.complete(ReviewTaskState.Redirecting());
+        },
+        failed: (): void =>
+          admitted.complete(
+            ReviewTaskState.Reviewing({
+              ...selection,
+              providerIssue: Option.some("failed" as const),
+            })
+          ),
+      })
+    );
+  });
 
 const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
   Option.match(reviewing(owner, rendered), {
@@ -293,8 +300,8 @@ export const initialReviewSelection = (review: OAuthReview): ReviewingState =>
     scopes: review.scopes,
     days: review.defaultLifetimeDays,
     consentAccepted: false,
-    providerIssue: "none",
-    pendingProvider: "none",
+    providerIssue: Option.none(),
+    pendingProvider: Option.none(),
   });
 
 const edit = (

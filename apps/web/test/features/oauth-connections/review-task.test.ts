@@ -32,7 +32,12 @@ afterEach(() => {
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const pendingOf = (state: ReviewTaskState): string =>
-  "pendingProvider" in state ? state.pendingProvider : "none";
+  "pendingProvider" in state
+    ? Option.match(state.pendingProvider, {
+        onNone: () => "none",
+        onSome: (provider) => provider,
+      })
+    : "none";
 
 const requestId = "10000000-0000-4000-8000-000000000001";
 
@@ -285,7 +290,7 @@ it.effect("keeps a provider failure reviewable and reports a blocked popup witho
       "/web/providers/microsoft/status",
     ]);
     expect(failed.state()._tag).toBe("Reviewing");
-    expect(failed.state()).toMatchObject({ providerIssue: "failed" });
+    expect(failed.state()).toMatchObject({ providerIssue: Option.some("failed" as const) });
     expect(pendingOf(failed.state())).toBe("none");
     expect(close).toHaveBeenCalled();
 
@@ -295,7 +300,9 @@ it.effect("keeps a provider failure reviewable and reports a blocked popup witho
     blocked.actions().connectProvider("google");
     expect(blocked.sent).toEqual([]);
     expect(blocked.state()._tag).toBe("Reviewing");
-    expect(blocked.state()).toMatchObject({ providerIssue: "popupBlocked" });
+    expect(blocked.state()).toMatchObject({
+      providerIssue: Option.some("popupBlocked" as const),
+    });
   })
 );
 

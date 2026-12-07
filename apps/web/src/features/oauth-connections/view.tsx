@@ -1,4 +1,4 @@
-import { DateTime, Duration } from "effect";
+import { DateTime, Duration, Option } from "effect";
 import { type JSX } from "react";
 import {
   AuthenticationProvider,
@@ -23,8 +23,8 @@ type ReviewProps = Readonly<{
   connectProvider: (provider: AuthenticationProvider) => void;
   acceptConsent: (accepted: boolean) => void;
   consentAccepted: boolean;
-  providerIssue: "failed" | "popupBlocked" | "none";
-  pendingProvider: AuthenticationProvider | "none";
+  providerIssue: Option.Option<"failed" | "popupBlocked">;
+  pendingProvider: Option.Option<AuthenticationProvider>;
   scopes: ReadonlyArray<PATScope>;
   days: PATLifetimeDays;
   toggle: (scope: PATScope, checked: boolean) => void;
@@ -121,7 +121,7 @@ const ReviewActions = ({
             onClick={() => connectProvider(provider)}
           >
             <AccessMethodIcon method={provider} />
-            {connecting && pendingProvider === provider
+            {connecting && Option.isSome(pendingProvider) && pendingProvider.value === provider
               ? "Esperando confirmación…"
               : `Continuar con ${provider === "google" ? "Google" : "Microsoft"}`}
           </AccessAction>
@@ -169,11 +169,11 @@ const SignupConsent = ({
 const ProviderIssue = ({
   issue,
 }: Readonly<{ issue: ReviewProps["providerIssue"] }>): JSX.Element => {
-  if (issue === "none") return <></>;
+  if (Option.isNone(issue)) return <></>;
 
   return (
     <OAuthNotice kind="error">
-      {issue === "popupBlocked"
+      {issue.value === "popupBlocked"
         ? "No pudimos abrir la ventana del proveedor. Permite ventanas emergentes y vuelve a intentar."
         : "No se completó el acceso. La solicitud sigue disponible; puedes volver a intentar."}
     </OAuthNotice>

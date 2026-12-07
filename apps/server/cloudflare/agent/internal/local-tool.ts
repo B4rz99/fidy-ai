@@ -28,6 +28,8 @@ import type { ConsentSubject } from "../../../src/shell/consent/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { prepareHostedBatchOwner, prepareHostedOwner } from "../../canonical-operations/operations";
+import { unreadNoticesNext } from "../../notices/operations";
+import { OperationAccessCaller } from "../../../src/shell/canonical-policy/contract";
 import {
   admitLocalRequest,
   commitLocalPlan,
@@ -296,6 +298,26 @@ const executeOwner = Effect.fn(function* (
   }
 
   const result = yield* settleLocalPlan(prepared.plan.value);
+
+  if (result.outcome === "success") {
+    return yield* decodedOutcome(
+      {
+        ...result,
+        body: yield* unreadNoticesNext({
+          operation: operation.id,
+          user: action.turn.user_id,
+          body: result.body,
+          caller: {
+            accessCaller: OperationAccessCaller.HostedAgentSession({
+              authorityRoot: "verified-whatsapp",
+            }),
+            tier: "free",
+          },
+        }),
+      },
+      operation
+    );
+  }
 
   return yield* decodedOutcome(result, operation);
 });

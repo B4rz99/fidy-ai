@@ -49,6 +49,7 @@ const published = [
   "memory.recall",
   "memory.remember",
   "memory.revise",
+  "notices.listNotices",
   "operations.executeAtomicBatch",
   "quota.getQuota",
   "recurring.listRecurringSeries",

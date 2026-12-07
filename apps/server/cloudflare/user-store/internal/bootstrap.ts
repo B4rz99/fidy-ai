@@ -98,12 +98,14 @@ type Environment = Readonly<{
 
 type EstablishableHandoff = Handoff & Readonly<{ disclosure: string; accepted_at_ms: number }>;
 
+const unestablishedFirstAttempt = (handoff: Handoff): boolean =>
+  handoff.creation_attempt === handoff.id && handoff.established === 0;
+
 const establishable = (
   handoff: Handoff,
   intent: "signup" | "oauth"
 ): handoff is EstablishableHandoff =>
-  handoff.creation_attempt === handoff.id &&
-  handoff.established === 0 &&
+  unestablishedFirstAttempt(handoff) &&
   handoff.intent === intent &&
   handoff.disclosure !== null &&
   handoff.accepted_at_ms !== null;
@@ -261,9 +263,7 @@ const activate = Effect.fn(function* ({ handoff, digest, recovery, oauth }: Acti
 });
 
 const signupRecoveryRequired = (handoff: Handoff): boolean =>
-  handoff.id === handoff.creation_attempt &&
-  handoff.established === 0 &&
-  handoff.intent === "signup";
+  unestablishedFirstAttempt(handoff) && handoff.intent === "signup";
 
 const reserveSignupRecovery = Effect.fn(function* ({
   handoff,
@@ -313,8 +313,7 @@ const reserveSignupRecovery = Effect.fn(function* ({
   return generation;
 });
 
-const freshSignup = (handoff: Handoff): boolean =>
-  handoff.id === handoff.creation_attempt && handoff.established === 0;
+const freshSignup = (handoff: Handoff): boolean => unestablishedFirstAttempt(handoff);
 
 const reserveAndActivate = Effect.fn(function* ({
   handoff,

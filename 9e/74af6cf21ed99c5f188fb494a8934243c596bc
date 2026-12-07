@@ -1,0 +1,86 @@
+apps/docs/src/content/docs/conectar/claude-code.md
+  h_c6d49c804e0ad2 9,16,18
+apps/docs/src/content/docs/conectar/codex.md
+  h_c6d49c804e0ad2 10,17
+apps/docs/src/content/docs/conectar/mcp.md
+  h_c6d49c804e0ad2 15
+apps/server/cloudflare/agent/native-whatsapp-provider.test.ts
+  h_c6d49c804e0ad2 180-211
+apps/server/cloudflare/canonical-operations/internal/local-owners.ts
+  h_c6d49c804e0ad2 26,225-227
+apps/server/cloudflare/canonical-operations/operations.ts
+  h_c6d49c804e0ad2 22,83,187-200
+apps/server/cloudflare/mcp/native-catalog.test.ts
+  h_c6d49c804e0ad2 52
+apps/server/cloudflare/mcp/native-onboarding.test.ts
+  h_c6d49c804e0ad2 1-166
+apps/server/cloudflare/mcp/runtime.ts
+  h_c6d49c804e0ad2 22,100,835
+apps/server/cloudflare/oauth-agents/discovery.test-fixture.ts
+  h_c6d49c804e0ad2 23
+apps/server/cloudflare/oauth-agents/internal/bootstrap.ts
+  h_c6d49c804e0ad2 123
+apps/server/cloudflare/oauth-agents/internal/discovery.ts
+  h_c6d49c804e0ad2 15,44
+apps/server/cloudflare/oauth-agents/internal/native-access.ts
+  h_c6d49c804e0ad2 37
+apps/server/cloudflare/oauth-agents/native-grant.test-fixture.ts
+  h_c6d49c804e0ad2 24-27,55,62-65,86,96-101,115-126
+apps/server/cloudflare/oauth-agents/native-grant.test.ts
+  h_c6d49c804e0ad2 3,5-10,12-20,94-262,460,468,475
+apps/server/cloudflare/onboarding/internal/next-day.ts
+  h_c6d49c804e0ad2 97-101,108,118-122
+apps/server/cloudflare/onboarding/internal/step.ts
+  h_c6d49c804e0ad2 1-67
+apps/server/cloudflare/onboarding/onboarding-sequence.test.ts
+  h_c6d49c804e0ad2 571-592
+apps/server/cloudflare/onboarding/operations.ts
+  h_c6d49c804e0ad2 30,98-99
+apps/server/contracts/openapi.json
+  h_c6d49c804e0ad2 5903-5932,11322-11354,21631-21772,26390-26392
+apps/server/contracts/operation-policy.json
+  h_c6d49c804e0ad2 729-743
+apps/server/src/client.ts
+  h_c6d49c804e0ad2 33-34
+apps/server/src/core/oauth-agents/contract.ts
+  h_c6d49c804e0ad2 12-13
+apps/server/src/core/onboarding/contract.ts
+  h_c6d49c804e0ad2 116,125,129-138
+apps/server/src/core/onboarding/operations.ts
+  h_c6d49c804e0ad2 17-18,156-157,166-173
+apps/server/src/shell/api.ts
+  h_c6d49c804e0ad2 18,40
+apps/server/src/shell/hosted-inference/internal/prompt.ts
+  h_c6d49c804e0ad2 97
+apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json
+  h_c6d49c804e0ad2 5457-5480
+apps/server/src/shell/mcp/operations.ts
+  h_c6d49c804e0ad2 1-47
+apps/server/src/shell/observability/canonical-metadata.generated.json
+  h_c6d49c804e0ad2 317-321
+apps/server/src/shell/onboarding/contract.ts
+  h_c6d49c804e0ad2 3-5,132-158
+apps/server/test/core/onboarding/next-day.test.ts
+  h_c6d49c804e0ad2 17,62-65
+apps/server/test/core/onboarding/step.test.ts
+  h_c6d49c804e0ad2 1-30
+apps/site/src/islands/agent-connection-guide.tsx
+  h_c6d49c804e0ad2 32,34,39,41
+apps/web/src/features/oauth-connections/review-task.ts
+  h_c6d49c804e0ad2 10,175-179
+apps/web/src/transport/client.ts
+  h_c6d49c804e0ad2 43-44
+apps/web/test/features/oauth-connections/review-task.test.ts
+  h_c6d49c804e0ad2 1,51,64,71-77,138,144-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e74af6cf21ed99c5f188fb494a8934243c596bc",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

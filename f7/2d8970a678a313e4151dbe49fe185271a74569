@@ -1,0 +1,22 @@
+apps/server/cloudflare/onboarding/whatsapp-link-request.test.ts
+  s_ef745b7c44c118::t_ca345f93549466 5-7
+  s_ef745b7c44c118::t_8e69afeec121be 38-54
+  s_ef745b7c44c118::t_00b4cbb3c13d62 149-154
+  s_ef745b7c44c118::t_f2f79910cae990 133,145-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f72d8970a678a313e4151dbe49fe185271a74569",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

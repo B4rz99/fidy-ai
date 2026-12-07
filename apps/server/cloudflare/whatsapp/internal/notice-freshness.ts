@@ -3,7 +3,7 @@ import { Effect, Match, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
 import type { NoticeFreshnessDependency } from "../../../src/core/notices/operations";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
-import { trialPeriodUnpaidQuery } from "../../identity/contract";
+import { trialPeriodUnpaidQuery } from "../../../src/shell/subscription/operations";
 import { liveOAuthConnectionCondition } from "../../oauth-agents/contract";
 import { providerCredentialQuery } from "../../provider-authentication/contract";
 
@@ -25,7 +25,7 @@ const linkReminderWanted = Effect.fn(function* (user: UserId, trialEndsAt: numbe
 
   if (standing.established === 1) return false;
 
-  return yield* holds(trialPeriodUnpaidQuery({ user, trialEndsAt, now }));
+  return yield* holds(trialPeriodUnpaidQuery({ userId: user, trialEndsAt, nowEpochMs: now }));
 });
 
 export const noticeStillWanted = Effect.fn(function* (
@@ -37,7 +37,8 @@ export const noticeStillWanted = Effect.fn(function* (
     Match.tagsExhaustive({
       Independent: () => Effect.succeed(true),
       ProviderLink: ({ trialEndsAt }) => linkReminderWanted(user, trialEndsAt, now),
-      TrialPeriod: ({ trialEndsAt }) => holds(trialPeriodUnpaidQuery({ user, trialEndsAt, now })),
+      TrialPeriod: ({ trialEndsAt }) =>
+        holds(trialPeriodUnpaidQuery({ userId: user, trialEndsAt, nowEpochMs: now })),
       OAuthConnection: ({ connectionId, expiresAt }) =>
         holds(liveOAuthConnectionCondition({ user, id: connectionId, expiresAt, now })),
     })

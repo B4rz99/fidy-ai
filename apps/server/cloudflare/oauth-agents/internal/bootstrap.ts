@@ -120,7 +120,7 @@ export const registeredRedirect = ({
 
 export const requestedScopes = (scope: Option.Option<string>): Option.Option<PATScopes> => {
   const scopes = Option.match(scope, {
-    onNone: () => ["read"],
+    onNone: () => ["read", "write"],
     onSome: (value) => value.split(" "),
   });
 

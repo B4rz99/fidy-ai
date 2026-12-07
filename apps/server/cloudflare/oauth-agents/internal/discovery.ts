@@ -12,7 +12,7 @@ export const discoveryResponse = (path: string): Response => {
       body: {
         resource: oauthResource,
         authorization_servers: [oauthIssuer],
-        scopes_supported: ["read"],
+        scopes_supported: ["read", "write"],
         bearer_methods_supported: ["header"],
       },
     });
@@ -41,7 +41,7 @@ export const discoveryResponse = (path: string): Response => {
     return new Response(null, {
       status: 401,
       headers: {
-        "www-authenticate": `Bearer resource_metadata="${oauthIssuer}${oauthPaths.resource}", scope="read"`,
+        "www-authenticate": `Bearer resource_metadata="${oauthIssuer}${oauthPaths.resource}", scope="read write"`,
       },
     });
   }

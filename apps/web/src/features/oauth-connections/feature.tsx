@@ -166,6 +166,7 @@ const ReviewTaskContent = ({
         days={selection.days}
         consentAccepted={selection.consentAccepted}
         providerIssue={selection.providerIssue}
+        pendingProvider={selection.pendingProvider}
         {...actions}
         connecting={ReviewTaskState.$is("Connecting")(selection)}
         cancelling={ReviewTaskState.$is("Cancelling")(selection)}

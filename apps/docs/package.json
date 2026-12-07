@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev --ignore-lock --port 4323",
-    "build": "astro build && bun scripts/finalize-artifact.ts",
+    "build": "bun scripts/generate-gmail-guide.ts && astro build && bun scripts/finalize-artifact.ts",
     "typecheck": "astro sync && bun install --cwd ../../tools/astro --frozen-lockfile && bun ../../tools/astro/check.ts ../../apps/docs",
     "test:artifact": "node --test test/artifact.test.js",
     "reference:generate": "bun scripts/generate-reference.ts",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
+    "@fidy/server": "workspace:0.0.0",
     "astro": "7.4.13"
   },
   "devDependencies": {}

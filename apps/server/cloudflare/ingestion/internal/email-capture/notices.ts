@@ -141,6 +141,7 @@ export const confirmGmailForwarding = Effect.fn(function* ({
   if (Result.isFailure(confirmed)) return yield* confirmed.failure;
 
   if (!confirmed.success) return "refused";
+  yield* sql`UPDATE forwarding_addresses SET verification_confirmed_at_ms=${now} WHERE user_id=${user} AND verification_confirmed_at_ms IS NULL`;
   const staged = yield* withStoreCapacity("growth")(stageNotice(user, notice, storage));
 
   return staged === "limited" ? "refused" : "accepted";

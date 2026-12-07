@@ -14,6 +14,7 @@ const facts = (overrides: Partial<NextDayFacts> = {}): NextDayFacts => ({
   now: afternoon,
   due: afternoon - hourMs,
   automaticForwarding: false,
+  whatsAppIdentity: true,
   unansweredSince: Option.none(),
   timeZone: IanaTimeZone.make("America/Bogota"),
   window: { status: "ready" },
@@ -57,4 +58,8 @@ it("waits a day after another disclosure the User has not answered", () => {
   expect(decideNextDay(facts({ unansweredSince: Option.some(since) }))).toEqual(
     NextDayStep.Sleep({ until: since + dayMs })
   );
+});
+
+it("drops the offer when the User has no WhatsAppIdentity", () => {
+  expect(decideNextDay(facts({ whatsAppIdentity: false }))).toEqual(NextDayStep.Drop());
 });

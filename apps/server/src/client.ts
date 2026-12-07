@@ -30,6 +30,8 @@ export {
   type HostedTurnApiGroups,
 } from "~/shell/agent/contract";
 
+export { defaultOAuthConnectionLifetimeDays } from "~/core/oauth-agents/contract";
+
 export {
   OAuthConnectionId,
   OAuthConnectionList,

@@ -34,7 +34,7 @@ export const denied = (): Response =>
     headers: {
       "cache-control": "no-store",
       "www-authenticate":
-        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read"',
+        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read write"',
     },
   });
 

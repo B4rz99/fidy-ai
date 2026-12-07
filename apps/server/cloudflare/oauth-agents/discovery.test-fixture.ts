@@ -20,6 +20,7 @@ export const readDiscovery: ReadonlyArray<string> = [
   "insights.getReminderSchedule",
   "insights.listPendingInsights",
   "memory.recall",
+  "onboarding.getOnboarding",
   "quota.getQuota",
   "recurring.listRecurringSeries",
   "recurringPlans.getRecurringWorkspace",

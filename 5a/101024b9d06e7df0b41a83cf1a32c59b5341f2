@@ -1,0 +1,52 @@
+scripts/mcp/production-native.ts
+  s_ef745b7c44c118::t_a8d4e979eb332f 816-819
+  s_ef745b7c44c118::t_9bb690409d0074 1247
+  s_ef745b7c44c118::t_8490f75dbf4d18 624-628
+  s_ef745b7c44c118::t_43a22cbdca4020 1558-1559
+  s_ef745b7c44c118::t_cf1eb8d3620525 849-891
+  s_ef745b7c44c118::t_f8700fe6cc1ebb 815
+  s_ef745b7c44c118::t_b8fd3fae418ebf 748-762
+  s_ef745b7c44c118::t_475d9c2c735d22 145-146
+  s_ef745b7c44c118::t_839a2ac2132bcb 1980
+scripts/mcp/production-journey.ts
+  s_ef745b7c44c118::t_db920f24866d82 116-117,125,133
+  s_ef745b7c44c118::t_fc2b17a145d3bc 2
+  s_ef745b7c44c118::t_122d7c8aefc0cf 6-16
+  s_ef745b7c44c118::t_81099785334653 59-60
+  s_ef745b7c44c118::t_b5133df257e864 80
+  s_ef745b7c44c118::t_db73591671fdb0 118-124
+  s_ef745b7c44c118::t_084c0f0b6b495d 105
+  s_ef745b7c44c118::t_08b42f4d7d89a5 1,3-5,17-58,61-79,81-104,106-115,126-132,134-216
+scripts/mcp/production-catalog.ts
+  s_ef745b7c44c118::t_5fc3a9e29a4317 6-7,11-13,16-21,25-27,29-30,33-35,39-42,44-48,51-53,57-58,60,65
+tsconfig.base.json
+  s_ef745b7c44c118::t_52b669d223a88a 118
+  s_ef745b7c44c118::t_e113af7b9916df 134
+scripts/check-lint-suppressions.test.ts
+  s_ef745b7c44c118::t_fa737dc0c87323 128
+  s_ef745b7c44c118::t_390e1d27e15346 117
+scripts/mcp/README.md
+  s_ef745b7c44c118::t_d39ef3939aca17 10-27
+scripts/mcp/production-native.test.ts
+  s_ef745b7c44c118::t_629908ccef9fc7 258-263
+  s_ef745b7c44c118::t_a9099571e3604a 270-291
+  s_ef745b7c44c118::t_6f01e8854a3a59 44
+  s_ef745b7c44c118::t_2abc1aa9aa8624 54,59-60,68,75,77
+  s_ef745b7c44c118::t_ea7775c8877666 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a101024b9d06e7df0b41a83cf1a32c59b5341f2",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

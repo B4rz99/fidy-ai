@@ -21,7 +21,10 @@ const status = { created: 201, ok: 200, redirect: 302, invalid: 400 };
 const weekMs = 604800000,
   proofLength = 43;
 
-const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyArray<string>) {
+export const publicClient = Effect.fn(function* (
+  runtime: Miniflare,
+  scopes: ReadonlyArray<string>
+) {
   const registration = yield* native(() =>
     runtime.dispatchFetch(oauthIssuer + oauthPaths.register, {
       method: "POST",

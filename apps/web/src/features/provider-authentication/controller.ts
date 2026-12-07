@@ -10,6 +10,7 @@ import { type AuthenticationProvider, type WebAuthClient } from "@/transport/cli
 import {
   type ProviderPairing,
   type ProviderPoll,
+  type ProviderPopup,
   awaitProviderVerification,
   closeProviderPopup,
   makeProviderPoller,
@@ -39,7 +40,7 @@ type Submission = Readonly<{
   provider: AuthenticationProvider;
   intent: "signup" | "login";
   revision: string;
-  popup: Window;
+  popup: ProviderPopup;
 }>;
 
 type RetryInput = Pick<Submission, "provider" | "intent" | "revision">;
@@ -91,7 +92,7 @@ type ActiveAttempt = {
   phase: ProviderViewState["status"] | "starting" | "disposed";
   submission: Option.Option<Submission>;
   pairing: Option.Option<ProviderPairing>;
-  popup: Option.Option<Window>;
+  popup: Option.Option<ProviderPopup>;
   generation: number;
   completionRequested: boolean;
   provider: AuthenticationProvider;
@@ -111,7 +112,7 @@ const clearAttempt = (active: ActiveAttempt): void => {
 };
 
 const navigateProviderPopup = (
-  popup: Window,
+  popup: ProviderPopup,
   authorizationUrl: string
 ): Effect.Effect<void, "cancelled"> =>
   popup.closed

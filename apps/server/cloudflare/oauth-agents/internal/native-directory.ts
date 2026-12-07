@@ -4,7 +4,7 @@ import { forwardToken } from "./native-token";
 import type { UserStoreBindings } from "../../directory/contract";
 import { BootstrapUnavailable, oauthClientIdleMs, oauthClientUnusedMs } from "../contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import {
   OAuthAuthorization,
   OAuthRegistration,
@@ -22,6 +22,9 @@ import {
 } from "./bootstrap";
 import { oauthResponse } from "./response";
 import { discoveryResponse } from "./discovery";
+import { sessionCookie } from "../../web-session/operations";
+import { projectReview } from "./review";
+import { FrozenReview } from "./native-registration";
 
 const maximumBootstrapBytes = 16_384;
 
@@ -197,6 +200,54 @@ const flowForPath = (path: string): Flow =>
     ? "credentialed"
     : "bootstrap";
 
+const anonymousReviewRequest = (path: string, request: Request): boolean =>
+  path === oauthPaths.review && request.method === "GET" && Option.isNone(sessionCookie(request));
+
+const anonymousReview = Effect.fn(function* (request: Request, browserOrigin: string) {
+  if (request.headers.get("origin") !== browserOrigin) {
+    return oauthResponse({ body: { error: "forbidden_origin" }, status: 403 });
+  }
+
+  const query = new URL(request.url).searchParams;
+
+  if (new Set(query.keys()).size !== Array.from(query.keys()).length) {
+    return invalidRequest();
+  }
+
+  const reference = Schema.decodeUnknownOption(Schema.Struct({ requestId: Schema.String }), {
+    onExcessProperty: "error",
+  })(Object.fromEntries(query));
+
+  if (Option.isNone(reference)) return invalidRequest();
+  const sql = yield* SqliteClient;
+  const current = yield* Clock.currentTimeMillis;
+
+  const [row] =
+    yield* sql`SELECT r.request_json,c.metadata_json,r.expires_at_ms FROM oauth_review_requests r JOIN oauth_public_clients c ON c.id=r.client_id WHERE r.id=${reference.value.requestId} AND r.expires_at_ms>${current} AND r.completed=0 AND r.user_id IS NULL`;
+
+  if (row === undefined) return invalidRequest();
+  const frozen = yield* Schema.decodeUnknownEffect(FrozenReview)(row);
+  const scopes = requestedScopes(Option.fromUndefinedOr(frozen.request_json.scope));
+
+  if (Option.isNone(scopes)) return invalidRequest();
+
+  return yield* projectReview({
+    row: {
+      request_json: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        frozen.request_json
+      ),
+      metadata_json: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        frozen.metadata_json
+      ),
+      expires_at_ms: DateTime.makeUnsafe(frozen.expires_at_ms),
+    },
+    requestId: reference.value.requestId,
+    scopes: scopes.value,
+    current,
+    visitor: "unknown",
+  });
+});
+
 export const nativePublicOAuth = Effect.fn(
   function* (input: {
     request: Request;
@@ -241,6 +292,10 @@ export const nativePublicOAuth = Effect.fn(
 
           if (path === oauthPaths.token) {
             return yield* forwardToken(request, input.environment.USER_STORE);
+          }
+
+          if (anonymousReviewRequest(path, request)) {
+            return yield* anonymousReview(request, input.browserOrigin);
           }
 
           if (path.startsWith("/web/oauth/")) {

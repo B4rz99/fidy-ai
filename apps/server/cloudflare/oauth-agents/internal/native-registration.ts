@@ -24,6 +24,11 @@ const Route = Schema.Struct({
   expires: Schema.Int,
 });
 
+const Inspect = Schema.Struct({
+  action: Schema.Literal("inspect"),
+  requestId: OAuthRequestId,
+});
+
 const Finish = Schema.Struct({
   action: Schema.Literal("finish"),
   user: UserId,
@@ -60,7 +65,7 @@ const absentRecord = 404;
 
 export const register = Effect.fn(function* <A, Encoded>(
   directory: Directory,
-  input: typeof Bind.Type | typeof Reserve.Type | typeof Finish.Type,
+  input: typeof Inspect.Type | typeof Bind.Type | typeof Reserve.Type | typeof Finish.Type,
   codec: Schema.Codec<A, Encoded>
 ) {
   const issuedAt = yield* Clock.currentTimeMillis;
@@ -85,7 +90,7 @@ export const register = Effect.fn(function* <A, Encoded>(
 });
 
 export const oauthCredentialCommand = Effect.fn(function* (request: Request) {
-  const input = yield* Schema.decodeUnknownEffect(Schema.Union([Bind, Reserve, Finish]))(
+  const input = yield* Schema.decodeUnknownEffect(Schema.Union([Inspect, Bind, Reserve, Finish]))(
     yield* Effect.tryPromise(() => request.json())
   );
 
@@ -93,6 +98,13 @@ export const oauthCredentialCommand = Effect.fn(function* (request: Request) {
 
   return yield* Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
+
+    if (input.action === "inspect") {
+      const [row] =
+        yield* sql`SELECT r.request_json,c.metadata_json,r.expires_at_ms FROM oauth_review_requests r JOIN oauth_public_clients c ON c.id=r.client_id WHERE r.id=${input.requestId} AND r.expires_at_ms>${now} AND r.completed=0 AND r.user_id IS NULL`;
+
+      return row === undefined ? new Response(null, { status: 404 }) : Response.json(row);
+    }
 
     if (input.action === "finish") {
       yield* sql`UPDATE oauth_review_requests SET completed=1 WHERE id=${input.requestId} AND user_id=${input.user}`;

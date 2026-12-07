@@ -12,6 +12,7 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
+import { OAuthConnectionId } from "../../src/core/oauth-agents/contract";
 import type { OwnedStatement } from "../../src/shell/owner-write/contract";
 import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
 
@@ -40,6 +41,13 @@ export const patRouteHeader = "fidy-internal-pat-reference";
 
 export const PATRoute = Schema.Struct({ userId: UserId, patId: PATId });
 
+export const OAuthBootstrapGrant = Schema.Struct({
+  connectionId: OAuthConnectionId,
+  code: Schema.String,
+  digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u)),
+  expiresAtMs: Schema.Int,
+});
+
 export const FrozenBrowserHandoff = Schema.Struct({
   user_id: UserId,
   id: Schema.String,
@@ -58,7 +66,11 @@ export const FrozenBrowserHandoff = Schema.Struct({
   established: Schema.Int,
   disclosure: Schema.NullOr(Schema.String),
   accepted_at_ms: Schema.NullOr(Schema.Int),
-  intent: Schema.Literals(["signup", "login"]),
+  intent: Schema.Literals(["signup", "login", "oauth"]),
+  review_json: Schema.NullOr(Schema.String),
+  oauth_request_json: Schema.NullOr(Schema.String),
+  oauth_metadata_json: Schema.NullOr(Schema.String),
+  oauth_expires_at_ms: Schema.NullOr(Schema.Int),
 });
 
 export const handoffInspectUrl = "https://directory.invalid/bootstrap/inspect";

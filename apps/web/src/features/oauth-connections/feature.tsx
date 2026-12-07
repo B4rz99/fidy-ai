@@ -1,7 +1,7 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Link, useParams, useRouter, useSearch } from "@tanstack/react-router";
+import { useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type Data, Option, Predicate, Schema } from "effect";
 import { type JSX, type RefCallback, useCallback, useState } from "react";
 import { OAuthRequestId, type OAuthReview, type WebAuthClient } from "@/transport/client";
@@ -10,6 +10,8 @@ import { Button } from "@/ui/components/button";
 import { OAuthState, OAuthWorkspace } from "@/ui/components/oauth-review";
 import { ManagementPage } from "./management-feature";
 import { OAuthReviewView } from "./view";
+import { openProviderPopup } from "@/browser/provider-popup";
+
 import { ReviewTaskState, initialReviewSelection, openReviewTask } from "./review-task";
 
 export const OAuthManagementFeature = (): JSX.Element => {
@@ -19,15 +21,9 @@ export const OAuthManagementFeature = (): JSX.Element => {
   return <ManagementPage key={Option.getOrElse(after, () => "first")} after={after} />;
 };
 
-const ReviewUnavailable = ({ requestId }: Readonly<{ requestId: string }>): JSX.Element => (
+const ReviewUnavailable = (): JSX.Element => (
   <OAuthState title="Solicitud no disponible" kind="warning">
-    <p>
-      Puede haber vencido, haberse utilizado o requerir un nuevo inicio de sesión. No pudimos
-      comprobar el estado de esta solicitud.
-    </p>
-    <Button render={<Link to="/login" reloadDocument search={{ oauthRequest: requestId }} />}>
-      Iniciar sesión
-    </Button>
+    <p>Puede haber vencido o haberse utilizado. Inicia una nueva conexión desde tu agente.</p>
   </OAuthState>
 );
 
@@ -63,7 +59,7 @@ const ReviewContent = ({ requestId }: Readonly<{ requestId: string }>): JSX.Elem
   if (Predicate.isTagged(result, "Initial")) return <LoadingRequest />;
 
   if (Predicate.isTagged(result, "Failure") || Option.isSome(result.refreshFailure)) {
-    return <ReviewUnavailable requestId={requestId} />;
+    return <ReviewUnavailable />;
   }
 
   if (result.waiting) return <LoadingRequest />;
@@ -90,6 +86,7 @@ const MountedReviewTask = ({
       initial,
       onChange: setState,
       navigate: (callback): void => window.location.assign(callback),
+      openPopup: openProviderPopup,
     })
   );
 
@@ -167,6 +164,8 @@ const ReviewTaskContent = ({
         review={selection.review}
         scopes={selection.scopes}
         days={selection.days}
+        consentAccepted={selection.consentAccepted}
+        providerIssue={selection.providerIssue}
         {...actions}
         connecting={ReviewTaskState.$is("Connecting")(selection)}
         cancelling={ReviewTaskState.$is("Cancelling")(selection)}

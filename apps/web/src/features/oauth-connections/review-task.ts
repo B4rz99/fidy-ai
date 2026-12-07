@@ -2,18 +2,29 @@ import { authenticationEndedEvent } from "@/session/authentication-channel";
 import { Data, DateTime, Duration, Effect, Match, Option, Schema, Struct } from "effect";
 import type { Atom } from "effect/reactivity";
 import {
+  type AuthenticationProvider,
   type OAuthReview,
   OAuthReviewChoice,
   type PATLifetimeDays,
   type PATScope,
   type WebAuthClient,
-  defaultOAuthConnectionLifetimeDays,
 } from "@/transport/client";
+import {
+  type ProviderPopup,
+  type ProviderPopupOpener,
+  awaitProviderVerification,
+  closeProviderPopup,
+  makeProviderPoller,
+  pairingProof,
+  providerEndpoints,
+} from "@/browser/provider-popup";
 
 type Selection = Readonly<{
   review: OAuthReview;
   scopes: ReadonlyArray<PATScope>;
   days: PATLifetimeDays;
+  consentAccepted: boolean;
+  providerIssue: "failed" | "popupBlocked" | "none";
 }>;
 
 export type ReviewTaskState = Data.TaggedEnum<{
@@ -37,6 +48,8 @@ export type ReviewTaskActions = Readonly<{
   toggle: (scope: PATScope, checked: boolean) => void;
   select: (days: PATLifetimeDays) => void;
   connect: () => void;
+  connectProvider: (provider: AuthenticationProvider) => void;
+  acceptConsent: (accepted: boolean) => void;
   cancel: () => void;
   readAgain: () => void;
 }>;
@@ -49,6 +62,14 @@ type Decision = Data.TaggedEnum<{
   }>;
   Connect: Readonly<{
     choice: OAuthReviewChoice;
+    completed: (callback: string) => void;
+    failed: () => void;
+  }>;
+  ConnectProvider: Readonly<{
+    choice: OAuthReviewChoice;
+    provider: AuthenticationProvider;
+    revision: string;
+    popup: ProviderPopup;
     completed: (callback: string) => void;
     failed: () => void;
   }>;
@@ -89,6 +110,30 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
             api.oauthReview
               .connect({ payload: choice })
               .pipe(Effect.map(Struct.get("callback")), Effect.map(completed)),
+          ConnectProvider: ({ choice, provider, revision, popup, completed }) =>
+            Effect.gen(function* () {
+              const pairing = yield* api.browserLogin.startPairing();
+              const endpoints = providerEndpoints({ client: api, provider });
+
+              const authorization = yield* endpoints.start({
+                payload: { ...pairingProof(pairing), intent: "oauth", consentRevision: revision },
+              });
+
+              if (popup.closed) return yield* Effect.fail("cancelled" as const);
+              popup.location.replace(authorization.authorizationUrl);
+              yield* awaitProviderVerification({
+                status: endpoints.status,
+                pairing,
+                poll: makeProviderPoller(),
+              });
+
+              const result = yield* endpoints.complete({
+                payload: { ...pairingProof(pairing), review: choice },
+              });
+
+              if (result.status !== "connected") return yield* Effect.fail("rejected" as const);
+              completed(result.callback);
+            }).pipe(Effect.ensuring(Effect.sync(() => closeProviderPopup(popup)))),
           Cancel: ({ requestId, completed }) =>
             api.oauthReview
               .cancel({ payload: { requestId } })
@@ -155,10 +200,76 @@ const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): v
     }
   );
 
+type ConnectProviderInput = Readonly<{
+  owner: Owner;
+  rendered: ReviewTaskState;
+  dispatch: Dispatch;
+  provider: AuthenticationProvider;
+  openPopup: ProviderPopupOpener;
+}>;
+
+const connectProvider = ({
+  owner,
+  rendered,
+  dispatch,
+  provider,
+  openPopup,
+}: ConnectProviderInput): void =>
+  Option.match(
+    Option.flatMap(reviewing(owner, rendered), (selection) =>
+      Option.map(choose(selection), (choice) => ({ selection, choice }))
+    ),
+    {
+      onNone: () => undefined,
+      onSome: ({ selection, choice }) => {
+        if (selection.review.visitor === "unknown" && !selection.consentAccepted) return;
+        const popup = openPopup();
+
+        if (Option.isNone(popup)) {
+          publish(
+            owner,
+            ReviewTaskState.Reviewing({ ...selection, providerIssue: "popupBlocked" })
+          );
+
+          return;
+        }
+
+        const admitted = admit(
+          owner,
+          ReviewTaskState.Connecting({ ...selection, providerIssue: "none" })
+        );
+
+        dispatch(
+          Decision.ConnectProvider({
+            choice,
+            provider,
+            revision: selection.review.consentRevision,
+            popup: popup.value,
+            completed: (callback): void => {
+              if (!admitted.current()) return;
+              owner.navigate(callback);
+              admitted.complete(ReviewTaskState.Redirecting());
+            },
+            failed: (): void =>
+              admitted.complete(
+                ReviewTaskState.Reviewing({ ...selection, providerIssue: "failed" })
+              ),
+          })
+        );
+      },
+    }
+  );
+
 const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
   Option.match(reviewing(owner, rendered), {
     onNone: () => undefined,
     onSome: (selection) => {
+      if (selection.review.visitor === "unknown") {
+        publish(owner, ReviewTaskState.Cancelled());
+
+        return;
+      }
+
       const admitted = admit(owner, ReviewTaskState.Cancelling(selection));
 
       dispatch(
@@ -175,7 +286,9 @@ export const initialReviewSelection = (review: OAuthReview): ReviewingState =>
   ReviewTaskState.Reviewing({
     review,
     scopes: review.scopes,
-    days: defaultOAuthConnectionLifetimeDays,
+    days: review.defaultLifetimeDays,
+    consentAccepted: false,
+    providerIssue: "none",
   });
 
 const edit = (
@@ -258,11 +371,13 @@ export const openReviewTask = ({
   initial,
   onChange,
   navigate,
+  openPopup,
 }: Readonly<{
   client: WebAuthClient;
   initial: ReturnType<typeof initialReviewSelection>;
   onChange: Owner["publish"];
   navigate: Owner["navigate"];
+  openPopup: ProviderPopupOpener;
 }>): ReviewTask => {
   const owner: Owner = {
     requestId: initial.review.requestId,
@@ -289,6 +404,10 @@ export const openReviewTask = ({
         }),
       select: (days): void => edit(owner, state, (selection) => ({ ...selection, days })),
       connect: (): void => connect(owner, state, dispatch),
+      connectProvider: (provider): void =>
+        connectProvider({ owner, rendered: state, dispatch, provider, openPopup }),
+      acceptConsent: (accepted): void =>
+        edit(owner, state, (selection) => ({ ...selection, consentAccepted: accepted })),
       cancel: (): void => cancel(owner, state, dispatch),
       readAgain: (): void => readAgain(owner, state, dispatch),
     }),

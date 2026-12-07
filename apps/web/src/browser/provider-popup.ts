@@ -36,7 +36,15 @@ export const pairingProof = (pairing: ProviderPairing): PairingProof => ({
   privateVerifier: Redacted.value(pairing.privateVerifier),
 });
 
-export const closeProviderPopup = (popup: Window): void => {
+export type ProviderPopup = {
+  closed: boolean;
+  location: Pick<Location, "replace">;
+  close: () => void;
+};
+
+export type ProviderPopupOpener = () => Option.Option<ProviderPopup>;
+
+export const closeProviderPopup = (popup: ProviderPopup): void => {
   if (!popup.closed) popup.close();
 };
 
@@ -98,7 +106,7 @@ export const awaitProviderVerification = (
     );
   });
 
-export const openProviderPopup = (): Option.Option<Window> => {
+export const openProviderPopup = (): Option.Option<ProviderPopup> => {
   const popup = window.open("about:blank", "_blank", "popup,width=500,height=700");
 
   if (popup !== null) popup.opener = null;

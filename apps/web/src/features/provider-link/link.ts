@@ -3,6 +3,7 @@ import type { HttpClientError } from "effect/http";
 import {
   type ProviderEndpoints,
   type ProviderPairing,
+  type ProviderPopup,
   awaitProviderVerification,
   closeProviderPopup,
   makeProviderPoller,
@@ -42,7 +43,7 @@ const linkVerified = (
 export const linkProvider = Effect.fn("linkProvider")(
   function* (
     webAuthClient: WebAuthClient,
-    { provider, popup }: Readonly<{ provider: AuthenticationProvider; popup: Window }>
+    { provider, popup }: Readonly<{ provider: AuthenticationProvider; popup: ProviderPopup }>
   ) {
     const client = yield* webAuthClient;
     const api = providerEndpoints({ client, provider });

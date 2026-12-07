@@ -3,7 +3,11 @@ import { useRouter } from "@tanstack/react-router";
 import { Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
-import { closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
+import {
+  type ProviderPopup,
+  closeProviderPopup,
+  openProviderPopup,
+} from "@/browser/provider-popup";
 import type { AuthenticationProvider, WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
@@ -15,12 +19,12 @@ import { AlreadyLinked, LinkOffer, LinkOfferControl, RecoveryCodeDisclosure } fr
 
 type LinkViewState =
   | Readonly<{ status: "idle" | "popupBlocked" }>
-  | Readonly<{ status: "waiting"; popup: Window }>
+  | Readonly<{ status: "waiting"; popup: ProviderPopup }>
   | LinkOutcome;
 
 type LinkCommand = Readonly<{
   provider: AuthenticationProvider;
-  popup: Window;
+  popup: ProviderPopup;
   onOutcome: (outcome: LinkOutcome) => void;
 }>;
 

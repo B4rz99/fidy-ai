@@ -8,8 +8,8 @@ import {
   manualForward,
   whatsAppContact,
   whatsAppMessages,
-} from "../ingestion/forwarding-journey.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "../oauth-agents/native-grant.test-fixture";
+} from "../forwarding-journey.test-fixture";
+import { nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
 
 const dayMs = 86_400_000;

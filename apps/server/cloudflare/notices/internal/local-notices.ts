@@ -9,7 +9,7 @@ import {
   suggestOperation,
 } from "../../../src/shell/canonical-operations/operations";
 import type { LocalMutationResult } from "../../canonical-admission/contract";
-import { NextOperations } from "../../../src/shell/public-http/contract";
+import { NextStep } from "../../../src/shell/public-http/contract";
 
 const pageSize = 50;
 
@@ -75,7 +75,7 @@ const BodyWithNext = Schema.Struct({ data: Schema.Json, next: Schema.Array(Schem
 
 const decodeBody = Schema.decodeUnknownOption(BodyWithNext);
 
-const encodeNext = Schema.encodeSync(Schema.toCodecJson(NextOperations));
+const encodeStep = Schema.encodeSync(Schema.toCodecJson(NextStep));
 
 const suggestsNotices = Schema.is(Schema.Struct({ tool: Schema.Literal(listNoticesOperation) }));
 
@@ -112,6 +112,9 @@ export const unreadNoticesNext = Effect.fn(function* (options: {
 
   return asJson({
     data: decoded.value.data,
-    next: [...encodeNext(suggestions), ...decoded.value.next].slice(0, 3),
+    next: [...suggestions.map((suggestion) => encodeStep(suggestion)), ...decoded.value.next].slice(
+      0,
+      3
+    ),
   });
 });

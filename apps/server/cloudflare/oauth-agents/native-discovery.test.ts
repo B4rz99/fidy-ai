@@ -9,7 +9,7 @@ import {
   readDiscovery,
 } from "./discovery.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
+import { nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 
 const ListedTools = Schema.Struct({
   result: Schema.Struct({

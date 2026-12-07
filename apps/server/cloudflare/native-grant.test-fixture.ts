@@ -2,10 +2,10 @@ import { SecureRandom } from "effect/crypto";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
-import { oauthIssuer, oauthPaths, oauthResource } from "../../src/shell/oauth-agents/contract";
-import { alice, bob, seed } from "../financial-user-store.test-fixture";
-import { browserOrigins } from "../runtime/contract";
-import { native, nativeOAuthPlatform } from "../user-store.test-fixture";
+import { oauthIssuer, oauthPaths, oauthResource } from "../src/shell/oauth-agents/contract";
+import { alice, bob, seed } from "./financial-user-store.test-fixture";
+import { browserOrigins } from "./runtime/contract";
+import { native, nativeOAuthPlatform } from "./user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 
 type NativeResponse = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;

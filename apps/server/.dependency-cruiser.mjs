@@ -186,7 +186,7 @@ export default {
         path: "^src/",
         pathNot: [
           "^src/shell/public-http/contract\\.ts$",
-          "^src/shell/(identity|categories|transactions|subscription|budgets|dashboard|insights|recurring|recurring-plans|connections|email-authentication|tokens|browser-login|recovery|ingestion|memory|quotas|canonical-catalog|authorization|operations|onboarding)/contract\\.ts$",
+          "^src/shell/(identity|categories|transactions|subscription|budgets|dashboard|insights|recurring|recurring-plans|connections|email-authentication|tokens|browser-login|recovery|ingestion|memory|quotas|canonical-catalog|authorization|operations|onboarding|notices)/contract\\.ts$",
         ],
       },
     },

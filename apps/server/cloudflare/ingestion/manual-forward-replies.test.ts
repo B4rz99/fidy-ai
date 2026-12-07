@@ -9,7 +9,7 @@ import {
   manualForward,
   whatsAppContact,
   whatsAppMessages,
-} from "./forwarding-journey.test-fixture";
+} from "../forwarding-journey.test-fixture";
 
 const guide = "https://docs.fidyapp.com/correo/gmail";
 

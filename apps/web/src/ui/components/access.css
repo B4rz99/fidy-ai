@@ -119,15 +119,15 @@
   white-space: normal;
   min-height: 44px;
   transition:
-    background 0.18s,
-    border-color 0.18s,
-    transform 0.18s;
+    background var(--fidy-motion-standard),
+    border-color var(--fidy-motion-standard),
+    transform var(--fidy-motion-fast);
   color: inherit;
   cursor: pointer;
 }
 [data-access-action]:focus-visible {
   outline: 2px solid var(--fidy-focus-ring-color);
-  outline-offset: 4px;
+  outline-offset: var(--fidy-focus-offset-px);
 }
 [data-access-action]:disabled {
   cursor: not-allowed;
@@ -152,6 +152,7 @@
 }
 [data-access-action="provider"] {
   display: flex;
+  font-weight: 600;
   width: 100%;
   min-height: 56px;
   border: 1px solid var(--access-provider-border);
@@ -171,6 +172,11 @@
 [data-access-action="provider"]:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--fidy-border-control);
+}
+[data-access-action="provider"]:active:not(:disabled) {
+  transform: translateY(0);
+  background: var(--fidy-button-secondary-pressed-background);
+  box-shadow: none;
 }
 [data-access-action="provider"]:not(:disabled),
 [data-access-root] [data-access-action="alternative"]:not(:disabled),
@@ -542,6 +548,25 @@
   background: var(--fidy-lime);
   border-color: var(--fidy-lime);
 }
+[data-access-consent-check]:has(input:disabled) {
+  cursor: not-allowed;
+}
+[data-access-consent-check] input:disabled {
+  cursor: not-allowed;
+  background: var(--fidy-button-disabled-background);
+  border-color: var(--fidy-button-disabled-border);
+}
+[data-access-consent-check] input:disabled:checked {
+  background: var(--fidy-button-disabled-background);
+  border-color: var(--fidy-button-disabled-border);
+}
+[data-access-consent-check] input:disabled:checked::after {
+  border-color: var(--fidy-button-disabled-foreground);
+}
+[data-access-consent-check] input:disabled + span {
+  color: var(--fidy-button-disabled-foreground);
+  cursor: not-allowed;
+}
 [data-access-consent-check] input:checked::after {
   content: "";
   position: absolute;
@@ -560,7 +585,7 @@
 }
 [data-access-consent-check] :focus-visible {
   outline: 2px solid var(--fidy-focus-ring-color);
-  outline-offset: 4px;
+  outline-offset: var(--fidy-focus-offset-px);
 }
 [data-access-root] [data-access-signup] [data-access-action="provider"]:disabled {
   opacity: 0.58;

@@ -15844,7 +15844,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -16525,7 +16525,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -17517,7 +17517,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -18461,7 +18461,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -18597,7 +18597,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -19441,7 +19441,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20008,7 +20008,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20144,7 +20144,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -20280,7 +20280,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -21531,14 +21531,14 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
     },
     "/operations/atomic-batch": {
       "post": {
-        "description": "Execute a non-empty ordered set of canonical mutations in one User-scoped atomic commit. Use this when several state changes must commit together; each child keeps its own scope, Subscription tier, confirmation policy, validation, and canonical failure. Queries and nested batches are not valid children.",
+        "description": "Execute a non-empty ordered set of canonical mutations in one User-scoped atomic commit. Use this when several state changes must commit together; each child keeps its own scope, Subscription tier, validation, and canonical failure, and the batch requires confirmation only when one of its children does. Queries and nested batches are not valid children.",
         "operationId": "operations.executeAtomicBatch",
         "parameters": [],
         "requestBody": {
@@ -21715,7 +21715,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -23485,7 +23485,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -23752,7 +23752,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -24900,7 +24900,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }
@@ -25189,7 +25189,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "x-fidy-agent-confirmation": "required",
+        "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
         "x-fidy-required-tier": "free"
       }

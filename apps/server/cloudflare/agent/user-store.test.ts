@@ -487,10 +487,22 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
       Effect.when(Effect.succeed(mode !== "batch-capacity"))
     );
 
+    yield* Effect.gen(function* () {
+      expect(proposal.confirmation?.command).toBeUndefined();
+
+      expect(yield* owner.exec("SELECT count(*) AS n FROM memories")).toEqual([{ n: 8 }]);
+
+      yield* checkBatchEffects(mode, owner, identity.turnId);
+
+      expect(
+        yield* owner.exec("SELECT outcome FROM hosted_tool_calls WHERE turn_id=?", identity.turnId)
+      ).toEqual([{ outcome: "CanonicalOperationFailed" }]);
+    }).pipe(Effect.when(Effect.succeed(mode === "batch-capacity")));
+
+    if (mode === "batch-capacity") return;
+
     expect(proposal.confirmation?.command).toMatch(/^CONFIRMAR [a-f0-9]{64}$/u);
-    expect(yield* owner.exec("SELECT count(*) AS n FROM memories")).toEqual([
-      { n: mode === "batch-capacity" ? 8 : 1 },
-    ]);
+    expect(yield* owner.exec("SELECT count(*) AS n FROM memories")).toEqual([{ n: 1 }]);
 
     if (["stale", "batch-stale"].includes(mode)) {
       yield* owner.exec("UPDATE memories SET text='Estado nuevo' WHERE id=?", id);
@@ -501,7 +513,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
       expect(
         yield* owner.exec("SELECT count(*) AS n FROM user_documents WHERE kind='dashboard'")
       ).toEqual([{ n: 0 }]);
-    }).pipe(Effect.when(Effect.succeed(mode.startsWith("batch") && mode !== "batch-capacity")));
+    }).pipe(Effect.when(Effect.succeed(mode.startsWith("batch"))));
 
     yield* owner
       .exec("DELETE FROM memories WHERE id=?", id)
@@ -526,7 +538,6 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
 
     const expectedMemories =
       new Map([
-        ["batch-capacity", 8],
         ["stale", 1],
         ["batch-stale", 1],
       ]).get(mode) ?? 0;
@@ -539,7 +550,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
       yield* owner.exec("SELECT outcome FROM hosted_tool_calls WHERE turn_id=?", accepted.turnId)
     ).toEqual([
       {
-        outcome: ["stale", "batch-stale", "batch-absent", "batch-capacity"].includes(mode)
+        outcome: ["stale", "batch-stale", "batch-absent"].includes(mode)
           ? "CanonicalOperationFailed"
           : "Succeeded",
       },
@@ -686,7 +697,7 @@ const confirmCycle = Effect.fnUntraced(function* (
   return yield* settleTurn(post, proposal.confirmation?.command ?? "");
 });
 
-const budgetConfirmationJourney = Effect.fnUntraced(function* () {
+const budgetEditJourney = Effect.fnUntraced(function* () {
   const { owner, post, provider, send } = yield* hostedSetup();
 
   const created = yield* send(alice, "/budgets", {
@@ -723,15 +734,7 @@ const budgetConfirmationJourney = Effect.fnUntraced(function* () {
     ],
   });
 
-  expect(proposal.text).toContain(
-    `Cambiar el presupuesto ${data.id}, categoría Otros, límite actual 2.000.000 pesos.`
-  );
-  expect(proposal.text).toContain(
-    "Nuevo presupuesto: Vivienda, de 9.999.999 pesos para diciembre de 2026"
-  );
-
-  yield* confirmCycle(post, proposal);
-
+  expect(proposal.confirmation).toBeUndefined();
   expect(yield* owner.exec("SELECT category_id,cap FROM budgets WHERE id=?", data.id)).toEqual([
     { category_id: vivienda, cap: "2000000" },
   ]);
@@ -743,7 +746,7 @@ const budgetConfirmationJourney = Effect.fnUntraced(function* () {
   ).toEqual([{ month: "2026-12", cap: "9999999" }]);
 });
 
-const recurringConfirmationJourney = Effect.fnUntraced(function* () {
+const recurringEditJourney = Effect.fnUntraced(function* () {
   const { owner, post, provider, runtime } = yield* hostedSetup();
   yield* preparePublishedSeries(owner);
 
@@ -777,12 +780,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
     ],
   });
 
-  expect(created.text).toContain("Crear el compromiso recurrente «Arriendo»");
-  expect(created.text).toContain("gasto, 1.500.000 pesos, cada mes, hora de Bogota");
-  expect(created.text).toContain("desde el 1 de diciembre de 2026, con «Inversiones Metrópolis»");
-  expect(created.text).toContain("No hará pagos por ti.");
-
-  yield* confirmCycle(post, created);
+  expect(created.confirmation).toBeUndefined();
 
   expect(
     yield* owner.exec("SELECT revision FROM user_documents WHERE kind='recurring-plan'")
@@ -833,10 +831,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
     ],
   });
 
-  expect(edited.text).toContain("Cambiar «Arriendo» a partir de el 1 de enero de 2027");
-  expect(edited.text).toContain("Nuevos datos: «Arriendo»: gasto, 2.000.000 pesos, cada mes");
-
-  yield* confirmCycle(post, edited);
+  expect(edited.confirmation).toBeUndefined();
 
   expect(
     yield* owner.exec(
@@ -869,10 +864,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
     ],
   });
 
-  expect(dismissed.text).toContain("Ocultar la sugerencia de «Merchant 001», por 10 pesos al mes");
-  expect(dismissed.text).toContain("No cancela servicios ni hace pagos.");
-
-  yield* confirmCycle(post, dismissed);
+  expect(dismissed.confirmation).toBeUndefined();
 
   expect(
     yield* owner.exec(
@@ -883,44 +875,34 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
 
 type RequestedTool = Readonly<{ name: string; arguments: unknown }>;
 
-const createPlanTool = (planId: string): RequestedTool => ({
-  name: "recurringPlans__applyRecurringEdit",
-  arguments: {
-    payload: {
-      edit: {
-        kind: "create",
-        id: planId,
-        plan: {
-          name: "Arriendo",
-          kind: "expense",
-          currency: "COP",
-          amountMode: "fixed",
-          money: { amount: "1500000", currency: "COP" },
-          frequency: "monthly",
-          firstDate: "2026-12-01",
-          timeZone: "America/Bogota",
-        },
-      },
-      expectedRevision: 0,
-    },
-  },
+const createForgetTool = (memoryId: string): RequestedTool => ({
+  name: "memory__forget",
+  arguments: { params: { id: memoryId } },
 });
 
 type TestOwner = Effect.Success<ReturnType<typeof seed>>;
 
-const planDocumentCount = (owner: TestOwner): ReturnType<TestOwner["exec"]> =>
-  owner.exec("SELECT count(*) AS n FROM user_documents WHERE kind='recurring-plan'");
+const memoryCount = (owner: TestOwner): ReturnType<TestOwner["exec"]> =>
+  owner.exec("SELECT count(*) AS n FROM memories");
 
 const expiredConfirmationJourney = Effect.fnUntraced(function* () {
   const { owner, post, provider } = yield* hostedSetup();
+
+  yield* owner.exec(
+    "INSERT INTO memories VALUES(?,?,'Preparo almuerzos',?,?)",
+    "22460000-0000-4000-8000-000000000040",
+    alice.user,
+    owner.now,
+    owner.now
+  );
 
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
   const created = yield* turnCycle({
     post,
     provider,
-    text: "Sigue el arriendo",
-    tools: [createPlanTool("22460000-0000-4000-8000-000000000040")],
+    text: "Olvida ese recuerdo",
+    tools: [createForgetTool("22460000-0000-4000-8000-000000000040")],
   });
 
   yield* owner.exec("UPDATE hosted_confirmations SET expires_ms=0");
@@ -931,21 +913,27 @@ const expiredConfirmationJourney = Effect.fnUntraced(function* () {
     "La confirmación ya no está disponible. Vuelve a solicitar la operación para revisar sus detalles."
   );
 
-  expect(yield* planDocumentCount(owner)).toEqual([{ n: 0 }]);
+  expect(yield* memoryCount(owner)).toEqual([{ n: 1 }]);
 });
 
 const rejectedCommandJourney = Effect.fnUntraced(function* () {
   const { owner, post, provider } = yield* hostedSetup();
 
-  yield* native(() => provider.fetch("https://fixture.invalid/release"));
+  yield* owner.exec(
+    "INSERT INTO memories VALUES(?,?,'Preparo almuerzos',?,?)",
+    "22460000-0000-4000-8000-000000000041",
+    alice.user,
+    owner.now,
+    owner.now
+  );
 
-  const planId = "22460000-0000-4000-8000-000000000041";
+  yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
   const created = yield* turnCycle({
     post,
     provider,
-    text: "Sigue el arriendo",
-    tools: [createPlanTool(planId)],
+    text: "Olvida ese recuerdo",
+    tools: [createForgetTool("22460000-0000-4000-8000-000000000041")],
   });
 
   const rejected = yield* settleTurn(post, `CONFIRMAR ${"f".repeat(64)}`);
@@ -954,11 +942,11 @@ const rejectedCommandJourney = Effect.fnUntraced(function* () {
     "La confirmación ya no está disponible. Vuelve a solicitar la operación para revisar sus detalles."
   );
 
-  expect(yield* planDocumentCount(owner)).toEqual([{ n: 0 }]);
+  expect(yield* memoryCount(owner)).toEqual([{ n: 1 }]);
 
   yield* confirmCycle(post, created);
 
-  expect(yield* planDocumentCount(owner)).toEqual([{ n: 1 }]);
+  expect(yield* memoryCount(owner)).toEqual([{ n: 0 }]);
 });
 
 const forgedConfirmationJourney = Effect.fnUntraced(function* () {
@@ -1066,23 +1054,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () => nativeTurnJourney("ordinary")
   );
 
-  test.effect(
-    "discloses the committed Budget category, cap and month in the hosted confirmation and commits them after redemption",
-    () => budgetConfirmationJourney()
+  test.effect("applies a hosted Budget edit directly without a confirmation step", () =>
+    budgetEditJourney()
+  );
+
+  test.effect("applies hosted recurring plan edits directly without a confirmation step", () =>
+    recurringEditJourney()
+  );
+
+  test.effect("declines an expired Memory confirmation without applying the reviewed change", () =>
+    expiredConfirmationJourney()
   );
 
   test.effect(
-    "discloses the committed recurring plan, amount, cadence, counterparty and edit kind in the hosted confirmation and applies them after redemption",
-    () => recurringConfirmationJourney()
-  );
-
-  test.effect(
-    "declines an expired recurring confirmation without applying the reviewed change",
-    () => expiredConfirmationJourney()
-  );
-
-  test.effect(
-    "rejects an unknown confirmation command without consuming the staged recurring challenge",
+    "rejects an unknown confirmation command without consuming the staged Memory challenge",
     () => rejectedCommandJourney()
   );
 

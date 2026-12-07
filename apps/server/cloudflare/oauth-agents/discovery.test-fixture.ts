@@ -31,7 +31,7 @@ export const readDiscovery: ReadonlyArray<string> = [
   "transactions.searchTransactions",
 ];
 
-const ordinaryWriteDiscovery = [
+const writeDiscovery = [
   "budgets.createBudget",
   "categories.createKeywordRule",
   "connections.connectInstitution",
@@ -40,9 +40,6 @@ const ordinaryWriteDiscovery = [
   "transactions.createTransaction",
   "transactions.linkTransactions",
   "transactions.unlinkTransactions",
-];
-
-const sensitiveWriteDiscovery = [
   "budgets.deleteBudget",
   "budgets.updateBudget",
   "categories.deleteKeywordRule",
@@ -64,17 +61,9 @@ const sensitiveWriteDiscovery = [
   "transactions.deleteTransaction",
 ];
 
-const writeDiscovery = [...ordinaryWriteDiscovery, ...sensitiveWriteDiscovery];
-
 const dashboardDiscovery = ["dashboard.initializeDashboard", "dashboard.applyDashboardEdit"];
 
 const batchDiscovery = ["operations.executeAtomicBatch"];
-
-export const sensitiveDiscovery: ReadonlySet<string> = new Set([
-  ...sensitiveWriteDiscovery,
-  "dashboard.applyDashboardEdit",
-  ...batchDiscovery,
-]);
 
 const additionalReadDeclarations = [
   "identity.getCurrentUser",

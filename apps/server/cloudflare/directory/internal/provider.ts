@@ -32,7 +32,7 @@ import type { ProviderConfiguration } from "../../provider-authentication/contra
 import {
   DirectoryWriteUnavailable,
   FrozenBrowserHandoff,
-  OAuthBootstrapGrant,
+  RoutedBootstrapProof,
   bootstrapCompleteUrl,
 } from "../contract";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
@@ -178,12 +178,6 @@ const requireWrite = (
 ): Effect.Effect<void, DirectoryWriteUnavailable> =>
   rows.length === 1 ? Effect.void : Effect.fail(new DirectoryWriteUnavailable());
 
-const RoutedProof = Schema.Struct({
-  ...ProviderBrowserProof.fields,
-  id: Schema.String,
-  oauth: Schema.optionalKey(OAuthBootstrapGrant),
-});
-
 const Attempt = Schema.Struct({
   id: Schema.String,
   intent: Schema.String,
@@ -272,12 +266,9 @@ const reserveOAuthCode = Effect.fn(function* (user: string, choice: OAuthReviewC
   const expiresAtMs = oauthAuthorizationCodeExpiresAt(yield* Clock.currentTimeMillis);
   const encoded = Hex.encode(digest);
 
-  yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) ON CONFLICT DO NOTHING`;
-
-  const exact =
-    yield* sql`SELECT 1 FROM oauth_routes WHERE kind='code' AND digest=${encoded} AND user_id=${user} AND connection_id=${connectionId} AND record_id=${connectionId} AND operation=${choice.requestId} AND expires_at_ms=${expiresAtMs}`;
-
-  if (exact.length !== 1) return unavailable();
+  yield* requireWrite(
+    yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) ON CONFLICT DO NOTHING RETURNING 1`
+  );
 
   return {
     connectionId,
@@ -316,14 +307,12 @@ const prepareHandoff = Effect.fn(function* (
   });
 });
 
-const admitProviderPoll = Effect.fn(function* (complete: boolean, privateVerifier: string) {
-  if (complete) return true;
+const refuseProviderPoll = Effect.fn(function* (complete: boolean, privateVerifier: string) {
+  if (complete) return Option.none<Response>();
 
-  const refusal = yield* chargeBootstrapWindows([
+  return yield* chargeBootstrapWindows([
     { scope: "poll:" + (yield* digestVerifier(privateVerifier)), limit: 5, duration: 5000 },
   ]);
-
-  return Option.getOrElse(refusal, () => true as const);
 });
 
 type RoutedAttempt = Exclude<Effect.Success<ReturnType<typeof prepareHandoff>>, Response>;
@@ -345,15 +334,19 @@ const reserveCompletionOAuth = Effect.fn(function* ({
 });
 
 const acknowledgeCompletion = Effect.fn(function* ({
+  complete,
   result,
   review,
   response,
 }: Readonly<{
+  complete: boolean;
   result: RoutedAttempt;
   review: Option.Option<OAuthReviewChoice>;
   response: Result.Result<Response, unknown>;
 }>) {
   const sql = yield* SqliteClient;
+
+  if (!complete) return false;
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
@@ -374,22 +367,6 @@ const acknowledgeCompletion = Effect.fn(function* ({
   );
 });
 
-const completionFence = Effect.fn(function* ({
-  complete,
-  result,
-  review,
-  response,
-}: Readonly<{
-  complete: boolean;
-  result: RoutedAttempt;
-  review: Option.Option<OAuthReviewChoice>;
-  response: Result.Result<Response, unknown>;
-}>) {
-  if (!complete) return false;
-
-  return yield* acknowledgeCompletion({ result, review, response });
-});
-
 const routeProvider = Effect.fn(function* (
   request: Request,
   environment: Environment,
@@ -404,9 +381,9 @@ const routeProvider = Effect.fn(function* (
   if (Option.isNone(proof)) return invalidProvider();
   const { privateVerifier } = proof.value;
 
-  const admitted = yield* admitProviderPoll(complete, privateVerifier);
+  const refusal = yield* refuseProviderPoll(complete, privateVerifier);
 
-  if (isResponse(admitted)) return admitted;
+  if (Option.isSome(refusal)) return refusal.value;
 
   const result = yield* prepareHandoff(proof.value, provider, complete).pipe(
     withStoreCapacity(complete ? "growth" : "required")
@@ -423,7 +400,7 @@ const routeProvider = Effect.fn(function* (
     ? { ...proof.value, id: result.id, oauth: oauth.value }
     : { ...proof.value, id: result.id };
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedProof))(routed);
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedBootstrapProof))(routed);
 
   const response = yield* Effect.tryPromise((signal) =>
     environment.USER_STORE.getByName(result.user).fetch(
@@ -432,7 +409,8 @@ const routeProvider = Effect.fn(function* (
     )
   ).pipe(Effect.result);
 
-  if (yield* completionFence({ complete, result, review, response })) return invalidProvider();
+  if (yield* acknowledgeCompletion({ complete, result, review, response }))
+    {return invalidProvider();}
 
   return yield* Effect.fromResult(response);
 });

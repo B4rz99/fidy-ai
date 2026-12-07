@@ -8,7 +8,8 @@ import {
   OAuthReviewChoice,
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
-import { type PATScopes } from "../../../src/core/tokens/contract";
+import { type PATScopes, defaultPATLifetimeDays } from "../../../src/core/tokens/contract";
+import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { oauthScopeCopy } from "../../../src/core/oauth-agents/operations";
 import { oauthResponse as response } from "./response";
 import { type BootstrapInvalid, decodePayload } from "./bootstrap";
@@ -53,7 +54,13 @@ export const readReference = (
 };
 
 export const projectReview = (
-  input: Readonly<{ row: typeof Row.Type; requestId: string; scopes: PATScopes; current: number }>
+  input: Readonly<{
+    row: typeof Row.Type;
+    requestId: string;
+    scopes: PATScopes;
+    current: number;
+    visitor: typeof OAuthReview.Type.visitor;
+  }>
 ): Effect.Effect<Response, Schema.SchemaError> =>
   Effect.gen(function* () {
     const client = yield* Schema.decodeEffect(Schema.fromJsonString(OAuthRegistration))(
@@ -72,6 +79,11 @@ export const projectReview = (
       requestExpiresAt: DateTime.formatIso(input.row.expires_at_ms),
       reviewedAt: DateTime.formatIso(DateTime.makeUnsafe(input.current)),
       connectAvailable: true,
+      visitor: input.visitor,
+      consentRevision: webSignupDisclosure().revision,
+      consentText: webSignupDisclosure().text,
+      consentPolicyUrl: webSignupDisclosure().policy.publicUrl,
+      defaultLifetimeDays: defaultPATLifetimeDays,
     });
 
     return response({

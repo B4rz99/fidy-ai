@@ -106,6 +106,29 @@
   line-height: 1.7;
   color: var(--fidy-text-muted);
 }
+.oauth-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--fidy-border-decorative-divider);
+  border-radius: 12px;
+}
+.oauth-consent h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.oauth-consent p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fidy-text-muted);
+}
+.oauth-consent fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .oauth-actions {
   display: flex;
   flex-direction: column;

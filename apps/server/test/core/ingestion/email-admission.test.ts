@@ -1,10 +1,13 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
-import { forwardingDomain } from "~/core/ingestion/contract";
+import { forwardingDomain, supportedSenders } from "~/core/ingestion/contract";
 import {
   EmailAdmission,
   claimEmailAuthentication,
   decideEmailAdmission,
+  emailForwardingSetupSteps,
+  gmailForwardingFilterCriteria,
+  gmailForwardingFilterRevision,
 } from "~/core/ingestion/operations";
 
 const textEmail = (text: string): Parameters<typeof decideEmailAdmission>[0] => ({
@@ -99,4 +102,18 @@ it("claims a signature only for the addr-spec of a From header with exactly one 
       "forwarding-noreply@google.com <persona@attacker.example>",
     ].map(claimedSender)
   ).toEqual([Option.none(), Option.none(), Option.none(), Option.none(), Option.none()]);
+});
+
+it("derives the Gmail filter criteria and revision from the supported senders", () => {
+  expect(gmailForwardingFilterCriteria).toBe(
+    "from:(BBVA@bbvanet.com.co OR DAVIbankInforma@davibank.com OR noreply@rappicard.co)"
+  );
+  expect(gmailForwardingFilterCriteria).toBe(`from:(${supportedSenders.join(" OR ")})`);
+  expect(gmailForwardingFilterRevision).toMatch(/^senders-[0-9a-f]{8}$/u);
+  expect(emailForwardingSetupSteps.map((step) => step.id)).toEqual([
+    "add-forwarding-address",
+    "await-verification",
+    "create-filter",
+  ]);
+  expect(emailForwardingSetupSteps[2].instruction).toContain("Reenviarlo a");
 });

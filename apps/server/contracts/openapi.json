@@ -2790,6 +2790,54 @@
         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
         "type": "string"
       },
+      "EmailForwardingFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "revision": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "EmailForwardingSetupStatus": {
+        "enum": [
+          "not-started",
+          "verification-confirmed",
+          "first-automatic-capture"
+        ],
+        "type": "string"
+      },
+      "EmailForwardingSetupStep": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "add-forwarding-address",
+              "await-verification",
+              "create-filter"
+            ],
+            "type": "string"
+          },
+          "instruction": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "instruction"
+        ],
+        "type": "object"
+      },
       "EmailForwardingStatus": {
         "additionalProperties": false,
         "properties": {
@@ -2806,6 +2854,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "filter": {
+            "$ref": "#/components/schemas/EmailForwardingFilter"
+          },
           "remainingThisMonth": {
             "maximum": 50,
             "minimum": 0,
@@ -2813,9 +2864,27 @@
           },
           "resetsAt": {
             "$ref": "#/components/schemas/UtcTimestamp"
+          },
+          "setupStatus": {
+            "$ref": "#/components/schemas/EmailForwardingSetupStatus"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/EmailForwardingSetupStep"
+            },
+            "minItems": 1,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/EmailForwardingSetupStep"
+              }
+            ],
+            "type": "array"
           }
         },
         "required": [
+          "filter",
+          "steps",
+          "setupStatus",
           "deferredEmails",
           "deferredCapacityRemaining",
           "resetsAt"
@@ -18254,7 +18323,7 @@
     },
     "/ingestion/email-forwarding": {
       "get": {
-        "description": "Read the enabled address, remaining Free units in the current America/Bogota month, deferred email count, and exact reset instant. Trial and Pro report an uncapped remaining allowance.",
+        "description": "The Automatic forwarding setup query. Read the enabled address, the exact Gmail filter criteria for the current supported senders with its revision, the ordered setup steps and the live setup status: not-started, verification-confirmed once Fidy has confirmed Gmail's forwarding verification, or first-automatic-capture once a DKIM-verified Automatic forwarding capture has been seen. Also reports remaining Free units in the current America/Bogota month, deferred email count, and exact reset instant. Trial and Pro report an uncapped remaining allowance. Requesting it counts as forwarding enabled.",
         "operationId": "ingestion.getEmailForwarding",
         "parameters": [],
         "responses": {
@@ -22008,7 +22077,7 @@
     },
     "/onboarding": {
       "get": {
-        "description": "Read the User's current onboarding step and what to suggest next. Right after signup the step is first-expense: invite the User to record a first expense in their own words, such as \"almuerzo 25 mil\", and record it. After Activation the step is email-capture: offer automatic capture of the expenses arriving in the User's email, asking before changing any mail setting. When the User declines that offer, call again with emailCapture=declined so the suggestion stops for this conversation. The step is done once automatic forwarding is enabled.",
+        "description": "Read the User's current onboarding step and what to suggest next. Right after signup the step is first-expense: invite the User to record a first expense in their own words, such as \"almuerzo 25 mil\", and record it. After Activation the step is email-capture: offer automatic capture of the expenses arriving in the User's email, asking before changing any mail setting. When the User agrees, set up forwarding with the setup query and prove it works with a Manual forward of the latest bank email, then tell the User email capture was tested and works, showing the recorded Transaction. When the User declines that offer, call again with emailCapture=declined so the suggestion stops for this conversation. The step is done once automatic forwarding is enabled.",
         "operationId": "onboarding.getOnboarding",
         "parameters": [
           {

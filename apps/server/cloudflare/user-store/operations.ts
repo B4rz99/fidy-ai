@@ -1363,6 +1363,13 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 51,
+      id: "forwarding-verification-standing",
+      statements: [
+        "ALTER TABLE forwarding_addresses ADD COLUMN verification_confirmed_at_ms INTEGER",
+      ],
+    },
+    {
+      version: 52,
       id: "lifecycle-warning-notices",
       statements: noticeWarningSchema(),
     },

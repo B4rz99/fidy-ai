@@ -6,6 +6,7 @@ import { UserId } from "../../../src/core/identity/contract";
 import {
   isReviewedOAuthExpiration,
   oauthAuthorizationCodeExpiresAt,
+  requestedScopes,
 } from "../../../src/core/oauth-agents/operations";
 import { grantOAuthConsent } from "../../../src/shell/consent/operations";
 import { OAuthConnected, oauthIssuer, oauthPaths } from "../../../src/shell/oauth-agents/contract";
@@ -21,7 +22,7 @@ import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { BootstrapUnavailable } from "../contract";
 import { projectReview, readReference } from "./review";
 import { grantStatement } from "./approval";
-import { invalidRequest, isResponse, requestedScopes } from "./bootstrap";
+import { invalidRequest, isResponse } from "./bootstrap";
 import { oauthResponse } from "./response";
 import { type Directory, FrozenReview, register } from "./native-registration";
 

@@ -272,10 +272,11 @@ _Avoid_: API key, credential, Agent Session.
 **OAuthConnection**:
 A separately identifiable User authorization for one external agent client to invoke Fidy's hosted
 MCP resource with a non-empty approved subset of `read`, `write`, and `dashboard`. Its absolute
-7/30/90/365-day expiration is fixed at browser approval (90 days by default); short-lived access
+7/30/90/365-day expiration is fixed at browser approval (365 days by default); short-lived access
 and rotating refresh credentials cannot extend it. Client names are unverified display claims.
 Revocation stops subsequent work and refresh, independently of browser logout and PAT revocation.
-This authority is installed for the bounded development canonical query, ordinary mutation, atomic-batch and management slices in ADR 0033; it is not launch-enabled.
+This authority is launch-enabled under ADR 0033 as amended by ADR 0065: it is the only agent path,
+open to strangers who sign up inside the connection review.
 _Avoid_: Institution Connection, PAT, WebSession, Hosted Agent Session, OAuth session.
 
 **OAuth User-owned-agent caller**:

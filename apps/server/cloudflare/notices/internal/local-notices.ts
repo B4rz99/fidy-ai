@@ -1,7 +1,6 @@
-import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, DateTime, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { Notice, NoticeId } from "../../../src/core/notices/contract";
+import { type NoticeId } from "../../../src/core/notices/contract";
 import { AgentNotice, MarkSeenOutcome } from "../../../src/shell/notices/contract";
 import {
   type SuggestedOperationCaller,
@@ -9,7 +8,10 @@ import {
   suggestOperation,
 } from "../../../src/shell/canonical-operations/operations";
 import type { LocalMutationResult } from "../../canonical-admission/contract";
-import { markNoticesSeen as markWhatsappNoticesSeen } from "../../whatsapp/operations";
+import {
+  markNoticesSeen as markWhatsappNoticesSeen,
+  readAgentNotices,
+} from "../../whatsapp/operations";
 import { NextStep } from "../../../src/shell/public-http/contract";
 
 const pageSize = 50;
@@ -18,52 +20,23 @@ const nextOperationsLimit = 3;
 
 const listNoticesOperation = "notices.listNotices";
 
-const UnseenRow = Schema.Struct({
-  id: NoticeId,
-  notice_json: Schema.String,
-  staged_ms: Schema.Int,
-});
-
-const unseenCondition =
-  "user_id=? AND seen_ms IS NULL AND kind<>'WhatsAppConnected' AND not_before_ms<=? AND retain_until_ms>?";
+const agentNotices = (user: UserId, current: number): ReturnType<typeof readAgentNotices> =>
+  readAgentNotices({ user, current, limit: pageSize });
 
 export const unreadNoticeCount = Effect.fn(function* (user: UserId, current: number) {
-  const sql = yield* SqliteClient;
-
-  const [row] = yield* sql.unsafe(
-    `SELECT count(*) AS unread FROM whatsapp_notices WHERE ${unseenCondition}`,
-    [user, current, current]
-  );
-
-  return (yield* Schema.decodeUnknownEffect(Schema.Struct({ unread: Schema.Int }))(row)).unread;
+  return (yield* agentNotices(user, current)).unread;
 });
 
 export const readLocalNotices = Effect.fn(function* (user: UserId) {
-  const sql = yield* SqliteClient;
-  const now = yield* Clock.currentTimeMillis;
-
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(UnseenRow))(
-    yield* sql.unsafe(
-      `SELECT id,notice_json,staged_ms FROM whatsapp_notices WHERE ${unseenCondition} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`,
-      [user, now, now]
-    )
-  );
-
-  const notices = yield* Effect.forEach(rows, (row) =>
-    Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
-      Effect.map((notice) => ({
-        id: row.id,
-        notice,
-        stagedAt: DateTime.makeUnsafe(row.staged_ms),
-      }))
-    )
-  );
+  const reading = yield* agentNotices(user, yield* Clock.currentTimeMillis);
 
   return {
     status: 200,
     outcome: "success" as const,
     body: {
-      data: yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AgentNotice)))(notices),
+      data: yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AgentNotice)))(
+        reading.notices
+      ),
       next: [],
     },
   } satisfies LocalMutationResult;

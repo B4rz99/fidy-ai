@@ -1,6 +1,7 @@
-import { Match, Option } from "effect";
+import { Data, Match, Option } from "effect";
 import { dayMs } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
+import type { OAuthConnectionId } from "~/core/oauth-agents/contract";
 import {
   type CapFacts,
   Notice,
@@ -147,6 +148,36 @@ const policyOf = (notice: Notice): Policy =>
       daytime: false,
       dailyCap: Option.none(),
     }),
+  });
+
+export type NoticeStaleness = Data.TaggedEnum<{
+  Always: {};
+  ProviderLink: { readonly trialEndsAt: number };
+  TrialPeriod: { readonly trialEndsAt: number };
+  OAuthConnection: {
+    readonly connectionId: OAuthConnectionId;
+    readonly expiresAt: number;
+  };
+}>;
+
+export const NoticeStaleness = Data.taggedEnum<NoticeStaleness>();
+
+const always = NoticeStaleness.Always();
+
+export const noticeStaleness = (notice: Notice): NoticeStaleness =>
+  Notice.match(notice, {
+    Welcome: () => always,
+    ForwardingAddress: () => always,
+    ManualForwardOutcome: () => always,
+    UnsupportedSender: () => always,
+    GmailForwardingVerified: () => always,
+    SupportedSendersChanged: () => always,
+    CaptureNeedsReview: () => always,
+    WhatsAppConnected: () => always,
+    ProviderLinkReminder: ({ trialEndsAt }) => NoticeStaleness.ProviderLink({ trialEndsAt }),
+    TrialPeriodEnding: ({ trialEndsAt }) => NoticeStaleness.TrialPeriod({ trialEndsAt }),
+    OAuthConnectionExpiring: ({ connectionId, expiresAt }) =>
+      NoticeStaleness.OAuthConnection({ connectionId, expiresAt }),
   });
 
 export const composeNoticeMessage = (notice: Notice): NoticeMessage => policyOf(notice).message;

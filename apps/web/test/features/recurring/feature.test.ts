@@ -121,6 +121,10 @@ const Workspace = (): ReturnType<typeof createElement> => {
 
 type Failing = Readonly<{ path: string; ready: string }>;
 
+type WorkspaceFixture = Readonly<{
+  occurrences: ReadonlyArray<Readonly<{ plan: Readonly<{ name: string }> }>>;
+}>;
+
 const respond = (failing: Option.Option<Failing>, path: string, result: unknown): Response =>
   Option.exists(failing, (failure) => failure.path === path)
     ? Response.json({ message: "Unavailable" }, { status: 500 })
@@ -131,7 +135,8 @@ const withWorkspace = (
     container: HTMLElement,
     location: () => string
   ) => Effect.Effect<void, Cause.UnknownError>,
-  failing: Option.Option<Failing> = Option.none()
+  failing: Option.Option<Failing> = Option.none(),
+  fixture: WorkspaceFixture = workspace
 ): Promise<void> =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -168,17 +173,17 @@ const withWorkspace = (
               }
             : {
                 data: {
-                  ...workspace,
+                  ...fixture,
                   previousMonth: earlier ? "2026-07" : "2026-08",
                   previous: earlier
-                    ? workspace.occurrences.slice(0, 1).map((item) => ({
+                    ? fixture.occurrences.slice(0, 1).map((item) => ({
                         ...item,
                         date: "2026-08-31",
                         expectedDate: "2026-08-31",
                         status: "unconfirmed",
                       }))
                     : [],
-                  occurrences: workspace.occurrences.filter((item) =>
+                  occurrences: fixture.occurrences.filter((item) =>
                     item.plan.name.includes(search)
                   ),
                 },
@@ -664,3 +669,61 @@ it("states when the first date falls outside the month being planned", () => {
     "Empieza después de diciembre de 2026, así que no aparecerá en este mes."
   );
 });
+
+const duplicatePlans = ["100000", "200000"].map((amount, index) => ({
+  id: `24000000-0000-4000-8000-0000000172${index + 40}`,
+  pauses: [],
+  revisions: [
+    {
+      from: "2026-11-05",
+      plan: {
+        name: "Internet QA",
+        kind: "expense",
+        currency: "COP",
+        amountMode: index === 0 ? "fixed" : "estimated",
+        money: { amount, currency: "COP" },
+        frequency: "monthly",
+        firstDate: "2026-11-05",
+        timeZone: "America/Bogota",
+      },
+    },
+  ] as const,
+}));
+
+const duplicateWorkspace = {
+  ...workspace,
+  document: { ...workspace.document, plans: duplicatePlans },
+  occurrences: duplicatePlans.map((plan) => ({
+    planId: plan.id,
+    date: "2026-11-05",
+    expectedDate: "2026-11-05",
+    plan: plan.revisions[0].plan,
+    status: "upcoming",
+    completed: { amount: "0", currency: "COP" },
+    fulfillments: [],
+  })),
+};
+
+const expectDistinguishedRows = (container: HTMLElement): void => {
+  const labels = Array.from(container.querySelectorAll("button"))
+    .map((candidate) => candidate.getAttribute("aria-label") ?? "")
+    .filter((label) => label.startsWith("Editar Internet QA"));
+
+  expect(labels).toHaveLength(2);
+  expect(labels[0]).not.toBe(labels[1]);
+  expect(labels.some((label) => label.includes("100.000"))).toBe(true);
+  expect(labels.some((label) => label.includes("200.000") && label.includes("Estimado"))).toBe(
+    true
+  );
+  expect(labels.every((label) => label.includes("cada mes"))).toBe(true);
+  expect(container.textContent).toContain("desde el 5 nov 2026");
+};
+
+const checkRowDistinction = (container: HTMLElement): WorkspaceCheck =>
+  Effect.gen(function* () {
+    yield* Effect.tryPromise(() => click(container, "Todos los recurrentes"));
+    yield* Effect.tryPromise(() => reactAssertion(() => expectDistinguishedRows(container)));
+  });
+
+it("distinguishes same-name management rows by amount, cadence and start date", () =>
+  withWorkspace(checkRowDistinction, Option.none(), duplicateWorkspace));

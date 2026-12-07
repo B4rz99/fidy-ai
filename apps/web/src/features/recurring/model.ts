@@ -110,6 +110,35 @@ export const expectedAmount = (item: Occurrence): string => {
   return `${money(item.plan.money)}${item.plan.amountMode === "estimated" ? " · Estimado" : ""}`;
 };
 
+export const planAmountLabel = (plan: PlanInput): string => {
+  if (plan.money === undefined) return "Por confirmar";
+
+  return `${money(plan.money)}${plan.amountMode === "estimated" ? " · Estimado" : ""}`;
+};
+
+export const frequencyLabel = (plan: PlanInput): string =>
+  frequencies.find(([frequency]) => frequency === plan.frequency)?.[1] ?? plan.frequency;
+
+export const planDistinction = (plan: PlanInput): string =>
+  `${planAmountLabel(plan)}, ${frequencyLabel(plan).toLowerCase()}`;
+
+export const planLinkLabel = (plan: PlanInput): string =>
+  `${plan.name} · ${planAmountLabel(plan)} · ${frequencyLabel(plan)}`;
+
+export const startDateLabel = (date: string): string => {
+  const parts = new Intl.DateTimeFormat("es-CO", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).formatToParts(DateTime.toEpochMillis(DateTime.makeUnsafe(`${date}T00:00:00Z`)));
+
+  const pick = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value.replace(/\.$/, "") ?? "";
+
+  return `${pick("day")} ${pick("month")} ${pick("year")}`;
+};
+
 export const dayLabel = (date: string): string =>
   DateTime.format(DateTime.makeUnsafe(date), {
     locale: "es-CO",

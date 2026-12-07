@@ -28,8 +28,12 @@ import {
   type Workspace,
   type WorkspaceReadState,
   currentPlan,
+  planAmountLabel,
+  planDistinction,
+  planLinkLabel,
   type planStatus,
   planToday,
+  startDateLabel,
 } from "./model";
 
 type Series = CanonicalSuccess<"recurring.listRecurringSeries">["data"]["series"][number];
@@ -398,7 +402,7 @@ const SuggestionLink = ({
             { value: "", label: "Vincular a uno existente" },
             ...view.document.plans.map((plan) => ({
               value: plan.id,
-              label: currentPlan(plan).name,
+              label: planLinkLabel(currentPlan(plan)),
             })),
           ]}
         />
@@ -540,12 +544,13 @@ const PlanRow = ({
     <div className="@container flex min-w-0 items-center gap-2 border-b pr-4 transition-colors last:border-b-0 hover:bg-muted/50">
       <button
         type="button"
-        aria-label={`Editar ${input.name}`}
+        aria-label={`Editar ${input.name}, ${planDistinction(input)}`}
         onClick={() => open(plan)}
         className="grid min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left outline-none focus-visible:bg-muted focus-visible:underline @min-xl:grid-cols-[minmax(0,1fr)_auto]"
       >
-        <RecurringIdentity plan={input} />
+        <RecurringIdentity plan={input} since={Option.some(startDateLabel(input.firstDate))} />
         <span className="flex shrink-0 items-center gap-4">
+          <span className="text-sm font-medium tabular-nums">{planAmountLabel(input)}</span>
           <RecurringPlanBadge status={status} />
         </span>
       </button>
@@ -555,7 +560,7 @@ const PlanRow = ({
           focusAppearance="subtle"
           variant="outline"
           size="sm"
-          aria-label={`Reanudar ${input.name}`}
+          aria-label={`Reanudar ${input.name}, ${planDistinction(input)}`}
           disabled={
             disabled ||
             (status !== "stopped" &&

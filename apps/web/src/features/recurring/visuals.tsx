@@ -1,10 +1,14 @@
+import { Option } from "effect";
 import type { JSX } from "react";
 import { Calendar03Icon, CreditCardIcon } from "@hugeicons/core-free-icons";
 import { IconIndicator } from "@/ui/components/icon-indicator";
 import { CategoryVisual } from "@/ui/components/category-visual";
-import { type Category, type PlanInput, frequencies } from "./model";
+import { type Category, type PlanInput, frequencyLabel } from "./model";
 
-export const RecurringIdentity = ({ plan }: Readonly<{ plan: PlanInput }>): JSX.Element => (
+export const RecurringIdentity = ({
+  plan,
+  since,
+}: Readonly<{ plan: PlanInput; since: Option.Option<string> }>): JSX.Element => (
   <span className="flex min-w-0 flex-1 items-center gap-3">
     <IconIndicator
       icon={plan.cardPayment === true ? CreditCardIcon : Calendar03Icon}
@@ -17,7 +21,11 @@ export const RecurringIdentity = ({ plan }: Readonly<{ plan: PlanInput }>): JSX.
       </span>
       <span className="block truncate text-xs text-muted-foreground">
         {plan.cardPayment === true ? "Pago de tarjeta · " : ""}
-        {frequencies.find(([frequency]) => frequency === plan.frequency)?.[1]}
+        {frequencyLabel(plan)}
+        {Option.match(since, {
+          onNone: () => "",
+          onSome: (date) => ` · desde el ${date}`,
+        })}
       </span>
     </span>
   </span>

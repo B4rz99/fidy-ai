@@ -1,0 +1,19 @@
+apps/server/ARCHITECTURE.md
+  s_ef745b7c44c118::t_902003661a1234 131-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd9e8b169aec1d57c99cfdcd5ccae7cb0a893d18",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

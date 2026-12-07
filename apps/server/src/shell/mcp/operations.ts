@@ -27,10 +27,15 @@ export const mcpInstructions = (catalog: OperationCatalog): string => {
     (operation) => operation.id.startsWith("notices.") && operation.policy.kind === "query"
   );
 
+  const markSeen = catalog.operations.find(
+    (operation) => operation.id.startsWith("notices.") && operation.policy.kind === "mutation"
+  );
+
   lines.push(
-    notices === undefined
-      ? "When the User says they forwarded an email, read their Notices before reporting the result."
-      : `When the User says they forwarded an email, read their Notices with ${notices.id} before reporting the result.`
+    notices === undefined || markSeen === undefined
+      ? "When the User says they forwarded an email, read their Notices before reporting the result, tell the User what they say, then mark them seen."
+      : `When the User says they forwarded an email, read their Notices with ${notices.id} before reporting the result. ` +
+          `Reading changes nothing: after telling the User what the Notices say, mark them seen with ${markSeen.id} so they are no longer new in any channel.`
   );
 
   const forwarding = catalog.operations.find((operation) =>

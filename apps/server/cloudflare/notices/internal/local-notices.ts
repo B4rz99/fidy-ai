@@ -1,22 +1,25 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { Notice } from "../../../src/core/notices/contract";
-import { AgentNotice } from "../../../src/shell/notices/contract";
+import { Notice, NoticeId } from "../../../src/core/notices/contract";
+import { AgentNotice, MarkSeenOutcome } from "../../../src/shell/notices/contract";
 import {
   type SuggestedOperationCaller,
   checkpointSuggestedOperations,
   suggestOperation,
 } from "../../../src/shell/canonical-operations/operations";
 import type { LocalMutationResult } from "../../canonical-admission/contract";
+import { markNoticesSeen as markWhatsappNoticesSeen } from "../../whatsapp/operations";
 import { NextStep } from "../../../src/shell/public-http/contract";
 
 const pageSize = 50;
 
+const nextOperationsLimit = 3;
+
 const listNoticesOperation = "notices.listNotices";
 
 const UnseenRow = Schema.Struct({
-  id: Schema.String,
+  id: NoticeId,
   notice_json: Schema.String,
   staged_ms: Schema.Int,
 });
@@ -49,16 +52,11 @@ export const readLocalNotices = Effect.fn(function* (user: UserId) {
   const notices = yield* Effect.forEach(rows, (row) =>
     Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
       Effect.map((notice) => ({
+        id: row.id,
         notice,
         stagedAt: DateTime.makeUnsafe(row.staged_ms),
       }))
     )
-  );
-
-  yield* Effect.forEach(
-    rows,
-    (row) => sql`UPDATE whatsapp_notices SET seen_ms=${now} WHERE id=${row.id} AND seen_ms IS NULL`,
-    { discard: true }
   );
 
   return {
@@ -114,7 +112,23 @@ export const unreadNoticesNext = Effect.fn(function* (options: {
     data: decoded.value.data,
     next: [...suggestions.map((suggestion) => encodeStep(suggestion)), ...decoded.value.next].slice(
       0,
-      3
+      nextOperationsLimit
     ),
   });
+});
+
+export const markLocalNoticesSeen = Effect.fn(function* (
+  user: UserId,
+  ids: ReadonlyArray<NoticeId>
+) {
+  const marked = yield* markWhatsappNoticesSeen(user, ids);
+
+  return {
+    status: 200,
+    outcome: "success" as const,
+    body: {
+      data: yield* Schema.encodeEffect(Schema.toCodecJson(MarkSeenOutcome))({ marked }),
+      next: [],
+    },
+  } satisfies LocalMutationResult;
 });

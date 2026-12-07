@@ -31,7 +31,7 @@ const NoticesToolResult = Schema.Struct({
   result: Schema.Struct({
     isError: Schema.Literal(false),
     structuredContent: Schema.Struct({
-      data: Schema.Array(Schema.Struct({ notice: Notice })),
+      data: Schema.Array(Schema.Struct({ id: Schema.String, notice: Notice })),
     }),
   }),
 });
@@ -307,6 +307,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(announcement.revision).toBe(filter.revision);
         expect(announcement.criteria).toBe(filter.criteria);
+
+        const marked = yield* protocol(credential.access_token, "tools/call", {
+          name: "notices.markNoticesSeen",
+          args: { payload: { ids: changed.map(({ id }) => id) } },
+        });
+
+        expect(marked.status).toBe(200);
+        yield* native(() => marked.text());
 
         yield* sendManualForward(
           runtime,

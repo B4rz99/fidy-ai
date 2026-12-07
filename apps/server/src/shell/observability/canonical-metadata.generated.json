@@ -320,6 +320,11 @@
     "route": "/notices"
   },
   {
+    "id": "notices.markNoticesSeen",
+    "method": "POST",
+    "route": "/notices/seen"
+  },
+  {
     "id": "onboarding.getOnboarding",
     "method": "GET",
     "route": "/onboarding"

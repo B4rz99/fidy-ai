@@ -742,6 +742,21 @@
       }
     },
     {
+      "id": "notices.markNoticesSeen",
+      "policy": {
+        "access": {
+          "scope": {
+            "capability": "write",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "agentConfirmation": "not-required",
+        "kind": "mutation",
+        "requiredTier": "free"
+      }
+    },
+    {
       "id": "onboarding.getOnboarding",
       "policy": {
         "access": {

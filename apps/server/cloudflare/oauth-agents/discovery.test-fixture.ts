@@ -39,6 +39,7 @@ const writeDiscovery = [
   "connections.connectInstitution",
   "ingestion.enableEmailForwarding",
   "memory.remember",
+  "notices.markNoticesSeen",
   "transactions.createTransaction",
   "transactions.linkTransactions",
   "transactions.unlinkTransactions",

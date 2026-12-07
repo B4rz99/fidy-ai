@@ -1,0 +1,21 @@
+apps/web/src/ui/components/access.css
+  s_ef745b7c44c118::t_14fc8bbc98ba06 115,128,132,153,171,175,502,519,526
+apps/web/src/ui/components/oauth-review.css
+  s_ef745b7c44c118::t_2747d7816c004a 101,114,200,220,255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "051c438c50e7bbfb1eb1cfd5c5c43f4196b7ed68",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

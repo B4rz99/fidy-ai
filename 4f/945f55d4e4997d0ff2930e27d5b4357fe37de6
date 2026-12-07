@@ -1,0 +1,42 @@
+apps/docs/src/content/docs/conectar/claude-code.md
+  h_c6d49c804e0ad2 9,16,18
+apps/docs/src/content/docs/conectar/codex.md
+  h_c6d49c804e0ad2 10,17
+apps/docs/src/content/docs/conectar/mcp.md
+  h_c6d49c804e0ad2 15
+apps/server/cloudflare/mcp/runtime.ts
+  h_c6d49c804e0ad2 100
+apps/server/cloudflare/oauth-agents/internal/bootstrap.ts
+  h_c6d49c804e0ad2 123
+apps/server/cloudflare/oauth-agents/internal/discovery.ts
+  h_c6d49c804e0ad2 15,44
+apps/server/cloudflare/oauth-agents/internal/native-access.ts
+  h_c6d49c804e0ad2 37
+apps/server/cloudflare/oauth-agents/native-grant.test-fixture.ts
+  h_c6d49c804e0ad2 24-27,55,62-65,86,96-101,115-126
+apps/server/cloudflare/oauth-agents/native-grant.test.ts
+  h_c6d49c804e0ad2 3,5-10,12-20,94-262,460,468,475
+apps/server/src/client.ts
+  h_c6d49c804e0ad2 33-34
+apps/server/src/core/oauth-agents/contract.ts
+  h_c6d49c804e0ad2 12-13
+apps/site/src/islands/agent-connection-guide.tsx
+  h_c6d49c804e0ad2 32,34,39,41
+apps/web/src/features/oauth-connections/review-task.ts
+  h_c6d49c804e0ad2 10,175-179
+apps/web/src/transport/client.ts
+  h_c6d49c804e0ad2 43-44
+apps/web/test/features/oauth-connections/review-task.test.ts
+  h_c6d49c804e0ad2 1,51,64,71-77,138,144-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f945f55d4e4997d0ff2930e27d5b4357fe37de6",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

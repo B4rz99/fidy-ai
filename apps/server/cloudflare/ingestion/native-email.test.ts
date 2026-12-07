@@ -920,9 +920,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     expect(yield* settled(manualForward({ to: recipient, ...unformattedPurchase }))).toEqual([
       { outcome: "needs-review", sampled: 1, retained: 1 },
     ]);
-    expect(yield* owner.exec("SELECT reason FROM ingestion_review_items")).toEqual([
-      { reason: "category-uncertain" },
-    ]);
+    const reviews = yield* owner.exec("SELECT reason,suggestions_json FROM ingestion_review_items");
+    expect(reviews.map(({ reason }) => reason)).toEqual(["category-uncertain"]);
+    expect(
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
+        reviews[0]?.suggestions_json
+      )
+    ).toEqual({
+      amount: "45900",
+      currency: "COP",
+      direction: "outflow",
+      counterparty: "TIENDA FICTICIA",
+      occurredAt: "2026-01-15T15:15:00.000Z",
+      userProvidedFields: [],
+    });
     expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
     expect(yield* categoryRequests).toHaveLength(1);
   });

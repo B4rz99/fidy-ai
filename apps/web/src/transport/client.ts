@@ -17,7 +17,6 @@ import { observeBrowserDecode } from "./browser-defects";
 export type {
   FidyApiGroups,
   LayoutNodeFor,
-  AuthenticationProvider,
   CanonicalInput,
   CanonicalSuccess,
   PaymentEnrollmentType,
@@ -32,6 +31,7 @@ export type {
 } from "@fidy/server/client";
 
 export {
+  AuthenticationProvider,
   connectCommand,
   fidyWhatsAppUrl,
   TransactionId,

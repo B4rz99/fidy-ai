@@ -1,0 +1,39 @@
+apps/docs/src/content/docs/index.md
+  s_ef745b7c44c118::t_f122a2974e30c6 10
+apps/docs/src/content/docs/transacciones/registrar-corregir.md
+  s_ef745b7c44c118::t_d83a6df681a42c 19-20
+  s_ef745b7c44c118::t_bf36264f37d9b7 49
+apps/docs/src/content/docs/conectar/claude-y-chatgpt.md
+  s_ef745b7c44c118::t_8e563aae78aedb 1-43
+apps/docs/astro.config.ts
+  s_ef745b7c44c118::t_1f32a495a8b700 49-55
+apps/docs/src/content/docs/conectar/mcp.md
+  s_ef745b7c44c118::t_f3f3005296a68c 3,6,8,10-12,14,16,18-29,37
+apps/docs/src/content/docs/conectar/codex.md
+  s_ef745b7c44c118::t_d5d0234c3b5be7 13,15,17,21
+apps/docs/src/content/docs/correo/gmail.md
+  s_ef745b7c44c118::t_ecc99cd21c1651 10-11,15
+  s_ef745b7c44c118::t_23d7fe13480032 25
+apps/docs/src/content/docs/conectar/claude-code.md
+  s_ef745b7c44c118::t_46e4e336e16383 12,14,16,20
+apps/docs/src/content/docs/ayuda/problemas.md
+  s_ef745b7c44c118::t_3e1986d506081b 10
+apps/docs/src/content/docs/acceso/permisos.md
+  s_ef745b7c44c118::t_1381e596734f26 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "daa359c719b67dabe042f376e95aa211afdb0051",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

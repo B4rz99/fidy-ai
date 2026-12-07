@@ -568,6 +568,28 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* templates()).toEqual(["fidy_reminder"]);
       })
   );
+  test.effect("never offers the next-day message to a User without a WhatsAppIdentity", () =>
+    Effect.gen(function* () {
+      const { turn, start, alarmAt, templates, store } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      yield* native(() =>
+        store.exec(
+          "UPDATE users SET whatsapp_portfolio_id=NULL,whatsapp_bsuid=NULL,whatsapp_verified_at_ms=NULL"
+        )
+      );
+
+      yield* alarmAt(nextDaytime(start));
+      yield* alarmAt(nextDaytime(start) + 1000);
+      expect(yield* templates()).toEqual([]);
+      expect(yield* native(() => store.exec("SELECT next_offer FROM onboarding_progress"))).toEqual(
+        [{ next_offer: "none" }]
+      );
+
+      yield* alarmAt(nextDaytime(start) + dayMs);
+      yield* alarmAt(nextDaytime(start) + dayMs + 1000);
+      expect(yield* templates()).toEqual([]);
+    })
+  );
   test.effect(
     "reschedules the next-day offer instead of dropping it when the User already reached the day's disclosure limit",
     () =>

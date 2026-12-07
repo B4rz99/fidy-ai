@@ -13,6 +13,7 @@ export const Notice = Schema.TaggedUnion({
   UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
   GmailForwardingVerified: { digest: Sha256Digest },
   ProviderLinkReminder: { trialEndsAt: Schema.Int },
+  SupportedSendersChanged: { revision: Schema.NonEmptyString, criteria: Schema.NonEmptyString },
   OAuthConnectionExpiring: {
     connectionId: OAuthConnectionId,
     expiresAt: Schema.Int,

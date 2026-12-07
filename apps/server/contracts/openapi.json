@@ -285,6 +285,31 @@
                 "properties": {
                   "_tag": {
                     "enum": [
+                      "SupportedSendersChanged"
+                    ],
+                    "type": "string"
+                  },
+                  "criteria": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "revision": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "_tag",
+                  "revision",
+                  "criteria"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "_tag": {
+                    "enum": [
                       "OAuthConnectionExpiring"
                     ],
                     "type": "string"

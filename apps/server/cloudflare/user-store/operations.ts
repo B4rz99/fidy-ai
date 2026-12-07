@@ -11,6 +11,7 @@ import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contra
 import {
   noticeSeenSchema,
   noticeWarningSchema,
+  senderChangeNoticeSchema,
   whatsappNoticeSchema,
 } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
@@ -1370,6 +1371,11 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 52,
+      id: "supported-senders-changed-notice",
+      statements: senderChangeNoticeSchema(),
+    },
+    {
+      version: 53,
       id: "lifecycle-warning-notices",
       statements: noticeWarningSchema(),
     },

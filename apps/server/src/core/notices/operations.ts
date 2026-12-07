@@ -39,6 +39,10 @@ const connectedText = TranscriptText.make(
   "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"
 );
 
+const supportedSendersChangedText = TranscriptText.make(
+  "Cambiaron los remitentes compatibles con el reenvío automático. Para seguir registrando tus gastos por correo, actualiza el filtro de Gmail con los remitentes actuales."
+);
+
 type Timing = Omit<NoticeSchedule, "naturalKey">;
 
 type Policy = Readonly<{
@@ -96,6 +100,13 @@ const policyOf = (notice: Notice): Policy =>
         retainUntil: trialEndsAt,
       }),
       daytime: true,
+      dailyCap: Option.none(),
+    }),
+    SupportedSendersChanged: ({ revision }) => ({
+      message: NoticeMessage.Text({ text: supportedSendersChangedText }),
+      naturalKey: revision,
+      timing: retained(weekMs, weekMs),
+      daytime: false,
       dailyCap: Option.none(),
     }),
     OAuthConnectionExpiring: ({ connectionId, expiresAt }) => ({

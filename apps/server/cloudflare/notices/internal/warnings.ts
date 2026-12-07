@@ -8,7 +8,7 @@ import {
 } from "../../../src/core/notices/operations";
 import { type OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
 import { oauthResource } from "../../../src/shell/oauth-agents/contract";
-import { trialPeriodUnpaidQuery } from "../../identity/contract";
+import { trialPeriodUnpaidQuery } from "../../../src/shell/subscription/operations";
 import {
   readExpiringOAuthConnections,
   readLiveOAuthConnections,
@@ -67,7 +67,7 @@ const futureTrials = Effect.fn(function* (now: number) {
 
 const trialUnpaid = Effect.fn(function* (user: UserId, trialEndsAt: number, now: number) {
   const sql = yield* SqliteClient;
-  const query = trialPeriodUnpaidQuery({ user, trialEndsAt, now });
+  const query = trialPeriodUnpaidQuery({ userId: user, trialEndsAt, nowEpochMs: now });
 
   return (yield* sql.unsafe(query.sql, query.params)).length === 1;
 });

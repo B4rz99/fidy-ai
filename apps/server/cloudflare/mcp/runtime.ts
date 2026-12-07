@@ -17,7 +17,10 @@ import {
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { operationCatalog } from "../../src/shell/api";
-import { checkpointResponseSuggestions } from "../../src/shell/canonical-operations/operations";
+import {
+  canonicalToolAnnotations,
+  checkpointResponseSuggestions,
+} from "../../src/shell/canonical-operations/operations";
 import { nativeMcpCatalog } from "./operations";
 import type { CatalogOperation } from "../../src/shell/canonical-catalog/contract";
 import {
@@ -337,15 +340,15 @@ const registeredTool = Effect.fn(function* (
 ) {
   const projected = projectMcpSchemas({ operation, catalog: operationCatalog, allowedIds });
 
+  const { title, ...hints } = canonicalToolAnnotations(operation);
+
   const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)({
     name: operation.id,
+    title,
     description: operation.description,
     inputSchema: schemaDocument(projected.input),
     outputSchema: schemaDocument(projected.output),
-    annotations: {
-      readOnlyHint: operation.policy.kind === "query",
-      destructiveHint: operation.policy.agentConfirmation === "required",
-    },
+    annotations: hints,
   });
 
   return { operation, tool };

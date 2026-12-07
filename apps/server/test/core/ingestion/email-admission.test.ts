@@ -115,5 +115,5 @@ it("derives the Gmail filter criteria and revision from the supported senders", 
     "await-verification",
     "create-filter",
   ]);
-  expect(emailForwardingSetupSteps[2]?.instruction).toContain("Reenviarlo a");
+  expect(emailForwardingSetupSteps[2].instruction).toContain("Reenviarlo a");
 });

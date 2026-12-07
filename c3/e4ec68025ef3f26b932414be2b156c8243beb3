@@ -1,0 +1,31 @@
+apps/web/src/features/recurring/transaction-distinction.ts
+  s_ef745b7c44c118::t_3ec899d8d4286f 1-117
+apps/web/src/features/recurring/transaction-review.tsx
+  s_ef745b7c44c118::t_5e3e63182e5512 18,129-138,155-159
+apps/web/src/features/recurring/transactions.tsx
+  s_ef745b7c44c118::t_990dd6e50c793f 25,206-233,250-254,268-273,277
+apps/web/src/ui/components/transaction-candidate.tsx
+  s_ef745b7c44c118::t_de7cab3b35cdef 1,17,27,44-47
+apps/web/src/ui/workspace-reference.tsx
+  s_ef745b7c44c118::t_bf0be49863527c 142
+apps/web/test/features/recurring/transaction-distinction.node.test.ts
+  s_ef745b7c44c118::t_2fb221b349a5c7 1-106
+apps/web/test/ui/components/transaction-candidate.test.ts
+  s_ef745b7c44c118::t_b3a2372ad38748 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3e4ec68025ef3f26b932414be2b156c8243beb3",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

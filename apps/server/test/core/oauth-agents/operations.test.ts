@@ -1,8 +1,10 @@
+import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   decideOAuthCredentialExpirations,
   isReviewedOAuthExpiration,
   oauthAuthorizationCodeExpiresAt,
+  requestedScopes,
 } from "~/core/oauth-agents/operations";
 
 const current = 1_000_000_000;
@@ -51,6 +53,20 @@ describe("reviewed OAuth expiration", () => {
     expect(isReviewedOAuthExpiration({ current, reviewedAt, expiresAt, lifetimeDays: 7 })).toBe(
       accepted
     );
+  });
+});
+
+describe("requested OAuth scopes", () => {
+  it("defaults an absent scope request to read write", () => {
+    expect(requestedScopes(Option.none())).toEqual(Option.some(["read", "write"]));
+  });
+
+  it("accepts each scope once and refuses duplicates and unknown scopes", () => {
+    expect(requestedScopes(Option.some("read dashboard write"))).toEqual(
+      Option.some(["read", "dashboard", "write"])
+    );
+    expect(requestedScopes(Option.some("read read"))).toEqual(Option.none());
+    expect(requestedScopes(Option.some("read admin"))).toEqual(Option.none());
   });
 });
 

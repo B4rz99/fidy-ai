@@ -1,4 +1,5 @@
-import type { PATScopes } from "~/core/tokens/contract";
+import { Option, Schema } from "effect";
+import { PATScopes } from "~/core/tokens/contract";
 import { patScopeCopy } from "~/core/tokens/operations";
 import {
   type OAuthCredentialExpirations,
@@ -18,6 +19,17 @@ export const isReviewedOAuthExpiration = (input: OAuthExpirationReview): boolean
 
 export const oauthAuthorizationCodeExpiresAt = (current: number): number =>
   current + oauthAuthorizationCodeLifetimeMs;
+
+export const requestedScopes = (scope: Option.Option<string>): Option.Option<PATScopes> => {
+  const scopes = Option.match(scope, {
+    onNone: () => ["read", "write"],
+    onSome: (value) => value.split(" "),
+  });
+
+  if (new Set(scopes).size !== scopes.length) return Option.none();
+
+  return Schema.decodeUnknownOption(PATScopes)(scopes);
+};
 
 export const decideOAuthCredentialExpirations = (
   input: Readonly<{ current: number; grantExpiresAt: number }>

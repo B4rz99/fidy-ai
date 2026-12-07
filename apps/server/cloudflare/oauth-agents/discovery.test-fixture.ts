@@ -21,6 +21,7 @@ export const readDiscovery: ReadonlyArray<string> = [
   "insights.listPendingInsights",
   "memory.recall",
   "notices.listNotices",
+  "notices.markNoticesSeen",
   "onboarding.getOnboarding",
   "quota.getQuota",
   "recurring.listRecurringSeries",
@@ -39,7 +40,6 @@ const writeDiscovery = [
   "connections.connectInstitution",
   "ingestion.enableEmailForwarding",
   "memory.remember",
-  "notices.markNoticesSeen",
   "transactions.createTransaction",
   "transactions.linkTransactions",
   "transactions.unlinkTransactions",
@@ -63,6 +63,8 @@ const writeDiscovery = [
   "transactions.updateTransactions",
   "transactions.deleteTransaction",
 ];
+
+export const readMutationDiscovery: ReadonlyArray<string> = ["notices.markNoticesSeen"];
 
 const dashboardDiscovery = ["dashboard.initializeDashboard", "dashboard.applyDashboardEdit"];
 

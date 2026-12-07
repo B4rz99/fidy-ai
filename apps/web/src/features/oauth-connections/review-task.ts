@@ -25,6 +25,7 @@ type Selection = Readonly<{
   days: PATLifetimeDays;
   consentAccepted: boolean;
   providerIssue: "failed" | "popupBlocked" | "none";
+  pendingProvider: AuthenticationProvider | "none";
 }>;
 
 export type ReviewTaskState = Data.TaggedEnum<{
@@ -236,7 +237,11 @@ const connectProvider = ({
 
         const admitted = admit(
           owner,
-          ReviewTaskState.Connecting({ ...selection, providerIssue: "none" })
+          ReviewTaskState.Connecting({
+            ...selection,
+            providerIssue: "none",
+            pendingProvider: provider,
+          })
         );
 
         dispatch(
@@ -289,6 +294,7 @@ export const initialReviewSelection = (review: OAuthReview): ReviewingState =>
     days: review.defaultLifetimeDays,
     consentAccepted: false,
     providerIssue: "none",
+    pendingProvider: "none",
   });
 
 const edit = (

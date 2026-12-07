@@ -1,20 +1,20 @@
 ---
 title: Conectar desde Claude o ChatGPT
-description: Instala Fidy desde el directorio de tu agente y crea tu cuenta en la misma revisión.
+description: Busca Fidy en el directorio de tu agente o agrega la URL del servidor y crea tu cuenta en la misma revisión.
 ---
 
-La forma más simple de empezar es instalar Fidy desde el directorio de Claude o de ChatGPT. No necesitas copiar contraseñas, tokens ni códigos: la conexión se autoriza con OAuth en una sola pantalla de Fidy y, si es tu primera vez, tu cuenta se crea en esa misma revisión.
+La forma más simple de empezar es buscar Fidy en el directorio de Claude o de ChatGPT. No necesitas copiar contraseñas, tokens ni códigos: la conexión se autoriza con OAuth en una sola pantalla de Fidy y, si es tu primera vez, tu cuenta se crea en esa misma revisión.
 
-## Instala desde el directorio
+## Busca Fidy en el directorio
 
 ### Claude
 
-1. Abre el [directorio de conectores de Claude](https://claude.ai/directory) y busca **Fidy**.
+1. Abre el [directorio de conectores de Claude](https://claude.ai/directory) y busca **Fidy**; si aún no aparece, agrega la URL `https://api.fidyapp.com/mcp` como conector remoto.
 2. Selecciona **Conectar**. El navegador abre la revisión en `app.fidyapp.com`; verifica el dominio antes de continuar.
 
 ### ChatGPT
 
-1. Abre el directorio de plugins de ChatGPT y busca **Fidy**.
+1. Abre el directorio de plugins de ChatGPT y busca **Fidy**; si aún no aparece, agrega la URL `https://api.fidyapp.com/mcp` como servidor remoto.
 2. Instala el plugin. El navegador abre la revisión en `app.fidyapp.com`; verifica el dominio antes de continuar.
 
 ## Revisa la conexión
@@ -40,4 +40,4 @@ Después del primer registro, el agente te ofrece la captura automática de los 
 
 ## Si el directorio no está disponible
 
-Pega `https://api.fidyapp.com/mcp` como servidor remoto en cualquier cliente con MCP remoto por HTTP y OAuth; sigue la [guía de MCP](/conectar/mcp). En una terminal, usa [Claude Code](/conectar/claude-code) o [Codex](/conectar/codex).
+Si Fidy aún no aparece en el directorio, agrega la URL `https://api.fidyapp.com/mcp` como servidor remoto en cualquier cliente con MCP remoto por HTTP y OAuth; sigue la [guía de MCP](/conectar/mcp). En una terminal, usa [Claude Code](/conectar/claude-code) o [Codex](/conectar/codex).

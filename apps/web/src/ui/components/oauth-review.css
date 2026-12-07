@@ -20,10 +20,6 @@
   padding: 8px 14px;
   margin-bottom: 8px;
 }
-.oauth-notice [data-slot="alert-description"] {
-  font-size: 13px;
-  line-height: 1.5;
-}
 .oauth-permissions {
   min-width: 0;
 }
@@ -102,7 +98,7 @@
 }
 .oauth-request-expiration,
 .oauth-renewal {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--fidy-text-muted);
 }
@@ -110,16 +106,12 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--fidy-border-decorative-divider);
-  border-radius: 12px;
 }
 .oauth-consent h2 {
-  font-size: 18px;
   font-weight: 600;
 }
 .oauth-consent p {
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.6;
   color: var(--fidy-text-muted);
 }
@@ -205,7 +197,7 @@
   flex-direction: column;
   gap: 2px;
   margin: 14px 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--fidy-text-muted);
   overflow-wrap: anywhere;
@@ -225,7 +217,7 @@
   border-radius: 12px;
   background: var(--fidy-background-surface);
   padding: 16px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   max-height: 320px;
   overflow: auto;
@@ -260,7 +252,7 @@
     font-size: 15px;
   }
   .oauth-permission-description {
-    font-size: 13px;
+    font-size: 14px;
   }
   .oauth-panel h2 {
     font-size: 20px;

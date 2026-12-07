@@ -1,48 +1,34 @@
 import { proofPolicy } from "../../browser-login/contract";
 import { Hex } from "effect/encoding";
-import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
-import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
-import {
-  OAuthAuthorization,
-  OAuthRegistration,
-  OAuthReviewChoice,
-  oauthIssuer,
-} from "../../../src/shell/oauth-agents/contract";
-import {
-  isReviewedOAuthExpiration,
-  requestedScopes,
-} from "../../../src/core/oauth-agents/operations";
-import { PATScopes } from "../../../src/core/tokens/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { registerWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,
-  OAuthBootstrapGrant,
+  RoutedBootstrapProof,
   bootstrapCancelUrl,
   bootstrapCompleteUrl,
   directoryName,
   handoffInspectUrl,
   reserveRecoveryUrl,
 } from "../../directory/contract";
+import {
+  type OAuthCompletion,
+  prepareOAuthCompletion,
+  recordOAuthCompletion,
+} from "./oauth-completion";
 import { boundedJsonBody } from "../../http/operations";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
-import { newId } from "../../secret-material/operations";
 import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
 
 const missingStatus = 404;
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
-
-const ImportProof = Schema.Struct({
-  ...ProviderBrowserProof.fields,
-  id: Schema.String,
-  oauth: Schema.optionalKey(OAuthBootstrapGrant),
-});
 
 const accepted = (): Response =>
   Response.json({ status: "approved" }, { headers: { "cache-control": "no-store" } });
@@ -105,170 +91,33 @@ type Environment = Readonly<{
   MAINTENANCE: Pick<DurableObjectNamespace, "getByName">;
 }>;
 
-const frozenOAuthMaterial = Effect.fn(function* (handoff: Handoff, input: typeof ImportProof.Type) {
-  const choice = input.review;
+type EstablishableHandoff = Handoff & Readonly<{ disclosure: string; accepted_at_ms: number }>;
 
-  if (
-    choice === undefined ||
-    handoff.review_json === null ||
-    handoff.oauth_request_json === null ||
-    handoff.oauth_metadata_json === null ||
-    handoff.oauth_expires_at_ms === null ||
-    input.oauth === undefined
-  ) {
-    return Option.none();
-  }
-
-  const frozenChoice = yield* Schema.encodeEffect(Schema.fromJsonString(OAuthReviewChoice))(choice);
-
-  if (frozenChoice !== handoff.review_json) return Option.none();
-
-  const pending = yield* Schema.decodeEffect(Schema.fromJsonString(OAuthAuthorization))(
-    handoff.oauth_request_json
-  );
-
-  const client = yield* Schema.decodeEffect(Schema.fromJsonString(OAuthRegistration))(
-    handoff.oauth_metadata_json
-  );
-
-  return Option.some({
-    choice,
-    pending,
-    client,
-    grant: input.oauth,
-    requestExpiresAt: handoff.oauth_expires_at_ms,
-  });
-});
-
-type FrozenOAuthMaterial = Readonly<{
-  choice: OAuthReviewChoice;
-  pending: OAuthAuthorization;
-  client: OAuthRegistration;
-  grant: typeof OAuthBootstrapGrant.Type;
-  requestExpiresAt: number;
-}>;
-
-const reviewedOAuthCompletion = ({
-  material,
-  scopes,
-  current,
-}: Readonly<{
-  material: FrozenOAuthMaterial;
-  scopes: PATScopes;
-  current: number;
-}>): boolean =>
-  material.choice.scopes.every((scope) => scopes.includes(scope)) &&
-  material.requestExpiresAt > current &&
-  material.grant.expiresAtMs > current &&
-  isReviewedOAuthExpiration({
-    current,
-    reviewedAt: DateTime.toEpochMillis(material.choice.reviewedAt),
-    expiresAt: DateTime.toEpochMillis(material.choice.expiresAt),
-    lifetimeDays: material.choice.lifetimeDays,
-  });
-
-const prepareOAuthCompletion = Effect.fn(function* (
+const establishable = (
   handoff: Handoff,
-  input: typeof ImportProof.Type
-) {
-  const frozen = yield* frozenOAuthMaterial(handoff, input);
-
-  if (Option.isNone(frozen)) return invalidProvider();
-
-  const material = frozen.value;
-  const scopes = requestedScopes(Option.fromUndefinedOr(material.pending.scope));
-  const now = yield* Clock.currentTimeMillis;
-
-  if (
-    Option.isNone(scopes) ||
-    !reviewedOAuthCompletion({ material, scopes: scopes.value, current: now })
-  ) {
-    return invalidProvider();
-  }
-
-  const digest = yield* Effect.fromResult(Hex.decode(material.grant.digest));
-
-  const scopesJson = yield* Schema.encodeEffect(Schema.fromJsonString(PATScopes))(
-    material.choice.scopes
-  );
-
-  const callback = new URL(material.pending.redirect_uri);
-  callback.searchParams.set("code", material.grant.code);
-  callback.searchParams.set("iss", oauthIssuer);
-
-  if (material.pending.state !== undefined) {
-    callback.searchParams.set("state", material.pending.state);
-  }
-
-  return {
-    choice: material.choice,
-    pending: material.pending,
-    client: material.client,
-    connectionId: material.grant.connectionId,
-    digest,
-    codeExpires: material.grant.expiresAtMs,
-    expiresAt: DateTime.toEpochMillis(material.choice.expiresAt),
-    scopesJson,
-    requestExpiresAt: material.requestExpiresAt,
-    callback: callback.href,
-  };
-});
-
-type OAuthCompletion = Exclude<Effect.Success<ReturnType<typeof prepareOAuthCompletion>>, Response>;
+  intent: "signup" | "oauth"
+): handoff is EstablishableHandoff =>
+  handoff.creation_attempt === handoff.id &&
+  handoff.established === 0 &&
+  handoff.intent === intent &&
+  handoff.disclosure !== null &&
+  handoff.accepted_at_ms !== null;
 
 const establishUser = Effect.fn(function* (
   handoff: Handoff,
   now: number,
-  { recoveryDigest, generation }: Recovery
+  recovery: Option.Option<Recovery>
 ) {
   const sql = yield* SqliteClient;
 
-  const exact =
-    yield* sql`SELECT 1 FROM browser_handoffs WHERE id=${handoff.id} AND recovery_generation=${generation} AND recovery_generation>0`;
+  if (Option.isSome(recovery)) {
+    const exact =
+      yield* sql`SELECT 1 FROM browser_handoffs WHERE id=${handoff.id} AND recovery_generation=${recovery.value.generation} AND recovery_generation>0`;
 
-  if (exact.length !== 1) return false;
-
-  if (
-    handoff.creation_attempt !== handoff.id ||
-    handoff.established !== 0 ||
-    handoff.intent !== "signup" ||
-    handoff.disclosure === null ||
-    handoff.accepted_at_ms === null
-  ) {
-    return false;
+    if (exact.length !== 1) return false;
   }
 
-  const disclosure = yield* Schema.decodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    handoff.disclosure
-  );
-
-  if (disclosure.revision !== webSignupDisclosure().revision) return false;
-  yield* requireCreated(yield* registerWebUser(handoff.user_id, now));
-  yield* requireWrite(
-    yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`
-  );
-  yield* requireWrite(
-    yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${handoff.id},${handoff.user_id},'processing_grant',${handoff.accepted_at_ms},${handoff.disclosure},${"web:" + handoff.id},${"web:" + handoff.id},${handoff.accepted_at_ms}) RETURNING 1`
-  );
-  yield* requireWrite(
-    yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${handoff.user_id},${recoveryDigest},${now},1) RETURNING 1`
-  );
-
-  return true;
-});
-
-const establishOAuthUser = Effect.fn(function* (handoff: Handoff, now: number) {
-  const sql = yield* SqliteClient;
-
-  if (
-    handoff.creation_attempt !== handoff.id ||
-    handoff.established !== 0 ||
-    handoff.intent !== "oauth" ||
-    handoff.disclosure === null ||
-    handoff.accepted_at_ms === null
-  ) {
-    return false;
-  }
+  if (!establishable(handoff, Option.isSome(recovery) ? "signup" : "oauth")) return false;
 
   const disclosure = yield* Schema.decodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
     handoff.disclosure
@@ -283,41 +132,13 @@ const establishOAuthUser = Effect.fn(function* (handoff: Handoff, now: number) {
     yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${handoff.id},${handoff.user_id},'processing_grant',${handoff.accepted_at_ms},${handoff.disclosure},${"web:" + handoff.id},${"web:" + handoff.id},${handoff.accepted_at_ms}) RETURNING 1`
   );
 
+  if (Option.isSome(recovery)) {
+    yield* requireWrite(
+      yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${handoff.user_id},${recovery.value.recoveryDigest},${now},1) RETURNING 1`
+    );
+  }
+
   return true;
-});
-
-const OAuthGrantDetails = Schema.Struct({
-  capabilities: PATScopes,
-  expiresAt: Schema.Int,
-  purpose: Schema.String,
-});
-
-const recordOAuthCompletion = Effect.fn(function* (
-  handoff: Handoff,
-  material: OAuthCompletion,
-  now: number
-) {
-  const sql = yield* SqliteClient;
-
-  yield* requireWrite(
-    yield* sql`INSERT INTO oauth_review_requests(id,user_id,client_id,state,expires_at_ms) VALUES(${material.choice.requestId},${handoff.user_id},${material.pending.client_id},'pending',${material.requestExpiresAt}) RETURNING 1`
-  );
-  yield* requireWrite(
-    yield* sql`INSERT INTO oauth_connections(id,request_id,user_id,client_id,claimed_client_name,redirect_uri,resource,scopes_json,approved_at_ms,expires_at_ms,refresh_allowed,code_digest,code_challenge,code_expires_at_ms) VALUES(${material.connectionId},${material.choice.requestId},${handoff.user_id},${material.pending.client_id},${material.client.client_name},${material.pending.redirect_uri},${material.pending.resource},${material.scopesJson},${now},${material.expiresAt},${material.client.grant_types?.includes("refresh_token") === true ? 1 : 0},${material.digest},${material.pending.code_challenge},${material.codeExpires}) RETURNING 1`
-  );
-
-  const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(OAuthGrantDetails))({
-    capabilities: material.choice.scopes,
-    expiresAt: material.expiresAt,
-    purpose: "Autorizar al cliente externo indicado para usar Fidy durante el intervalo aprobado.",
-  });
-
-  yield* requireWrite(
-    yield* sql`INSERT INTO consent_history(record_type,id,connection_id,user_id,session_id,disclosure_json,occurred_at_ms) VALUES('oauth_grant',${newId()},${material.connectionId},${handoff.user_id},${null},json_object('revision','oauth-grant-2026-10','text',${disclosure}),${now}) RETURNING 1`
-  );
-  yield* requireWrite(
-    yield* sql`UPDATE oauth_review_requests SET state='connected' WHERE id=${material.choice.requestId} AND user_id=${handoff.user_id} AND state='pending' RETURNING 1`
-  );
 });
 
 type OAuthCompletionOption = Option.Option<OAuthCompletion>;
@@ -368,8 +189,8 @@ const establishOwner = Effect.fn(function* ({
 
   if (create) {
     return handoff.intent === "oauth"
-      ? yield* establishOAuthUser(handoff, now)
-      : yield* establishUser(handoff, now, recovery);
+      ? yield* establishUser(handoff, now, Option.none())
+      : yield* establishUser(handoff, now, Option.some(recovery));
   }
 
   const [owner] =
@@ -495,7 +316,7 @@ const reserveAndActivate = Effect.fn(function* ({
   handoff: Handoff;
   digest: string;
   env: Environment;
-  input: typeof ImportProof.Type;
+  input: typeof RoutedBootstrapProof.Type;
 }>) {
   if (freshSignup(handoff)) {
     yield* registerUserLifetime(env.MAINTENANCE, handoff.user_id);
@@ -543,7 +364,7 @@ const cancelHandoff = Effect.fn(function* (handoff: Handoff) {
 });
 
 const completeVerified = Effect.fn(function* (
-  input: typeof ImportProof.Type,
+  input: typeof RoutedBootstrapProof.Type,
   handoff: Handoff,
   { request, env }: Readonly<{ request: Request; env: Environment }>
 ) {
@@ -573,16 +394,16 @@ const completeVerified = Effect.fn(function* (
     if (handoff.intent === "oauth") {
       const prepared = yield* prepareOAuthCompletion(handoff, input);
 
-      if (!isResponse(prepared)) {
-        return Response.json(
-          {
-            status: "connected",
-            connectionId: prepared.connectionId,
-            callback: prepared.callback,
-          },
-          { headers: { "cache-control": "no-store" } }
-        );
-      }
+      if (isResponse(prepared)) return prepared;
+
+      return Response.json(
+        {
+          status: "connected",
+          connectionId: prepared.connectionId,
+          callback: prepared.callback,
+        },
+        { headers: { "cache-control": "no-store" } }
+      );
     }
 
     return accepted();
@@ -606,7 +427,7 @@ export const completeLocalBootstrap = Effect.fn(function* (
     policy: proofPolicy,
     schema: cancel
       ? Schema.Struct({ pairingId: BrowserLoginPairingId, id: Schema.String })
-      : ImportProof,
+      : RoutedBootstrapProof,
   });
 
   if (Option.isNone(proof)) return invalidProvider();
@@ -630,7 +451,7 @@ export const completeLocalBootstrap = Effect.fn(function* (
 
   if (cancel) return yield* cancelHandoff(handoff);
 
-  if (!Schema.is(ImportProof)(input)) return invalidProvider();
+  if (!Schema.is(RoutedBootstrapProof)(input)) return invalidProvider();
 
   return yield* completeVerified(input, handoff, { request, env });
 });

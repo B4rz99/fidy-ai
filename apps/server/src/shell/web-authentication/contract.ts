@@ -15,7 +15,7 @@ import { WhatsAppConnectionGroup } from "~/shell/onboarding/contract";
 
 export { fidyWhatsAppUrl } from "~/shell/provider-authentication/contract";
 
-export type { AuthenticationProvider } from "~/shell/provider-authentication/contract";
+export { AuthenticationProvider } from "~/shell/provider-authentication/contract";
 
 export {
   BrowserLoginWebAuthGroup,

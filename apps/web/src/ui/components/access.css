@@ -112,7 +112,7 @@
   line-height: 1.7;
   margin: 0 0 28px;
 }
-[data-access-root] [data-access-action] {
+[data-access-action] {
   font-weight: 400;
   font-size: 14px;
   line-height: 1.5;
@@ -125,11 +125,11 @@
   color: inherit;
   cursor: pointer;
 }
-[data-access-root] [data-access-action]:focus-visible {
+[data-access-action]:focus-visible {
   outline: 2px solid var(--fidy-focus-ring-color);
   outline-offset: 4px;
 }
-[data-access-root] [data-access-action]:disabled {
+[data-access-action]:disabled {
   cursor: not-allowed;
   background: var(--fidy-button-disabled-background);
   color: var(--fidy-button-disabled-foreground);
@@ -150,7 +150,7 @@
 [data-access-root] [data-access-action="primary"]:active:not(:disabled) {
   background: var(--fidy-button-primary-pressed-background);
 }
-[data-access-root] [data-access-action="provider"] {
+[data-access-action="provider"] {
   display: flex;
   width: 100%;
   min-height: 56px;
@@ -168,11 +168,11 @@
   height: 20px;
   flex: none;
 }
-[data-access-root] [data-access-action="provider"]:hover:not(:disabled) {
+[data-access-action="provider"]:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--fidy-border-control);
 }
-[data-access-root] [data-access-action="provider"]:not(:disabled),
+[data-access-action="provider"]:not(:disabled),
 [data-access-root] [data-access-action="alternative"]:not(:disabled),
 [data-access-root] [data-access-input]:not(:disabled) {
   border-color: var(--fidy-border-control);
@@ -499,7 +499,7 @@
   border-radius: 12px;
   background: transparent;
 }
-[data-access-root] [data-access-action]:disabled {
+[data-access-action]:disabled {
   background: var(--fidy-button-disabled-background);
   color: var(--fidy-button-disabled-foreground);
   border-color: var(--fidy-button-disabled-border);
@@ -516,14 +516,14 @@
   line-height: 1.65;
   color: var(--access-muted);
 }
-[data-access-root] [data-access-consent-check] {
+[data-access-consent-check] {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   margin: 0;
   cursor: pointer;
   color: inherit;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.7;
 }
 [data-access-consent-check] input {

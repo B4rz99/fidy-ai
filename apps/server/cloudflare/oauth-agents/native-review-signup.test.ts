@@ -2,6 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { DateTime, Effect, Predicate, Schema } from "effect";
 import { expect } from "vitest";
+import type { Miniflare } from "miniflare";
 import {
   type OAuthReviewChoice,
   oauthIssuer,
@@ -34,6 +35,114 @@ const choiceOf = (
   lifetimeDays: 7,
   reviewedAt: DateTime.formatIso(reviewedAt),
   expiresAt: DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(reviewedAt) + weekMs)),
+});
+
+type Runtime = Miniflare;
+
+const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
+  native(() => response.arrayBuffer());
+
+const verifiedReviewSignup = Effect.fn(function* (
+  runtime: Runtime,
+  scopes: ReadonlyArray<string>,
+  subject: string
+) {
+  const { api, headers, post } = browser(runtime);
+  const { start } = yield* publicClient(runtime, scopes);
+
+  const requestId = requestIdOf(start.headers.get("location"));
+
+  const anonymousReview = yield* native(() =>
+    runtime.dispatchFetch(oauthIssuer + reviewPath(requestId), {
+      headers: { ...headers, origin: "https://app.fidyapp.com" },
+    })
+  );
+
+  expect(anonymousReview.status).toBe(200);
+
+  const projected = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      reviewedAt: Schema.DateTimeUtcFromString,
+      consentRevision: Schema.String,
+    })
+  )(yield* native(() => anonymousReview.json()));
+
+  const proof = yield* browser(runtime).pair;
+
+  const started = yield* post("/web/providers/google/start", {
+    ...proof,
+    intent: "oauth",
+    consentRevision: projected.consentRevision,
+  });
+
+  expect(started.status).toBe(200);
+  const cookie = text(started.headers.get("set-cookie")?.split(";")[0]);
+
+  const { authorizationUrl } = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({ authorizationUrl: Schema.String })
+  )(yield* native(() => started.json()));
+
+  const authorization = new URL(authorizationUrl);
+  const callback = new URL("/providers/google/callback", api);
+  callback.search = new URLSearchParams({
+    state: text(authorization.searchParams.get("state")),
+    code: text(authorization.searchParams.get("nonce")) + "." + subject + ".valid",
+  }).toString();
+
+  const returned = yield* native(() =>
+    runtime.dispatchFetch(callback.href, {
+      headers: { ...headers, cookie },
+      redirect: "manual",
+    })
+  );
+
+  expect(returned.status).toBe(303);
+  yield* native(() => returned.arrayBuffer());
+
+  const verified = yield* post("/web/providers/google/status", proof);
+  expect(yield* native(() => verified.json())).toEqual({ status: "verified" });
+
+  return { post, proof, requestId, projected };
+});
+
+const directoryStore = Effect.fn(function* (runtime: Runtime) {
+  return yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+});
+
+const signupCounts = Effect.fn(function* (runtime: Runtime) {
+  const directory = yield* directoryStore(runtime);
+
+  const routes = yield* Schema.decodeUnknownEffect(
+    Schema.Array(Schema.Struct({ user_id: Schema.String, established: Schema.Int }))
+  )(yield* native(() => directory.exec("SELECT user_id,established FROM provider_routes")));
+
+  const stores = yield* Effect.forEach(routes, (route) =>
+    Effect.gen(function* () {
+      const store = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
+      );
+
+      const [counts] = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ users: Schema.Int, connections: Schema.Int }))
+      )(
+        yield* native(() =>
+          store.exec(
+            "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM oauth_connections) AS connections"
+          )
+        )
+      );
+
+      return counts ?? { users: 0, connections: 0 };
+    })
+  );
+
+  return {
+    routes,
+    users: stores.reduce((total, row) => total + row.users, 0),
+    connections: stores.reduce((total, row) => total + row.connections, 0),
+  };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -441,5 +550,188 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(review.status).toBe(200);
       yield* native(() => review.arrayBuffer());
     })
+  );
+
+  test.effect("refuses a choice that grants scopes outside the requested set", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+
+      const { post, proof, requestId, projected } = yield* verifiedReviewSignup(
+        runtime,
+        ["read"],
+        "oauth-scope-widening"
+      );
+
+      const completed = yield* post("/web/providers/google/complete", {
+        ...proof,
+        review: choiceOf(requestId, projected.reviewedAt, ["read", "write"]),
+      });
+
+      expect(completed.status).toBe(400);
+      yield* native(() => completed.arrayBuffer());
+
+      const counts = yield* signupCounts(runtime);
+      expect(counts.users).toBe(0);
+      expect(counts.connections).toBe(0);
+      expect(counts.routes.every((route) => route.established === 0)).toBe(true);
+    })
+  );
+
+  test.effect("refuses a forged expiration and an out-of-range lifetime", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+
+      const forged = yield* verifiedReviewSignup(runtime, ["read"], "oauth-forged-expiry");
+      const forgedChoice = choiceOf(forged.requestId, forged.projected.reviewedAt, ["read"]);
+
+      const shifted = DateTime.makeUnsafe(
+        DateTime.toEpochMillis(forged.projected.reviewedAt) + weekMs + 86_400_000
+      );
+
+      const forgedCompletion = yield* forged.post("/web/providers/google/complete", {
+        ...forged.proof,
+        review: { ...forgedChoice, expiresAt: DateTime.formatIso(shifted) },
+      });
+
+      expect(forgedCompletion.status).toBe(400);
+      yield* native(() => forgedCompletion.arrayBuffer());
+
+      const outOfRange = yield* verifiedReviewSignup(runtime, ["read"], "oauth-forged-lifetime");
+
+      const lifetimeCompletion = yield* outOfRange.post("/web/providers/google/complete", {
+        ...outOfRange.proof,
+        review: {
+          ...choiceOf(outOfRange.requestId, outOfRange.projected.reviewedAt, ["read"]),
+          lifetimeDays: 8,
+        },
+      });
+
+      expect(lifetimeCompletion.status).toBe(400);
+      yield* native(() => lifetimeCompletion.arrayBuffer());
+
+      const counts = yield* signupCounts(runtime);
+      expect(counts.users).toBe(0);
+      expect(counts.connections).toBe(0);
+    })
+  );
+
+  test.effect(
+    "settles concurrent completions of the same attempt into exactly one User and one OAuthConnection",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+
+        const { post, proof, requestId, projected } = yield* verifiedReviewSignup(
+          runtime,
+          ["read", "write"],
+          "oauth-concurrent"
+        );
+
+        const completion = {
+          ...proof,
+          review: choiceOf(requestId, projected.reviewedAt, ["read", "write"]),
+        };
+
+        const responses = yield* Effect.all(
+          [
+            post("/web/providers/google/complete", completion),
+            post("/web/providers/google/complete", completion),
+          ],
+          { concurrency: 2 }
+        );
+
+        yield* Effect.forEach(responses, drain, { discard: true });
+
+        expect(responses.some((response) => response.status === 200)).toBe(true);
+
+        const counts = yield* signupCounts(runtime);
+        expect(counts.users).toBe(1);
+        expect(counts.connections).toBe(1);
+      })
+  );
+
+  test.effect("refuses a retry that names a different pending review", () =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+
+      const { post, proof, requestId, projected } = yield* verifiedReviewSignup(
+        runtime,
+        ["read", "write"],
+        "oauth-review-swap"
+      );
+
+      const completed = yield* post("/web/providers/google/complete", {
+        ...proof,
+        review: choiceOf(requestId, projected.reviewedAt, ["read", "write"]),
+      });
+
+      expect(completed.status).toBe(200);
+      yield* native(() => completed.arrayBuffer());
+
+      const other = yield* publicClient(runtime, ["read", "write"]);
+      const otherRequestId = requestIdOf(other.start.headers.get("location"));
+
+      const swapped = yield* post("/web/providers/google/complete", {
+        ...proof,
+        review: choiceOf(otherRequestId, projected.reviewedAt, ["read", "write"]),
+      });
+
+      expect(swapped.status).toBe(400);
+      yield* native(() => swapped.arrayBuffer());
+
+      const counts = yield* signupCounts(runtime);
+      expect(counts.users).toBe(1);
+      expect(counts.connections).toBe(1);
+    })
+  );
+
+  test.effect(
+    "completes the retry with the client callback when Directory fencing fails after the User Store commit",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+
+        const { post, proof, requestId, projected } = yield* verifiedReviewSignup(
+          runtime,
+          ["read", "write"],
+          "oauth-fencing"
+        );
+
+        const directory = yield* directoryStore(runtime);
+        yield* native(() =>
+          directory.exec(
+            "CREATE TRIGGER fencing_unavailable BEFORE UPDATE ON oauth_review_requests BEGIN SELECT RAISE(ABORT,'unavailable'); END"
+          )
+        );
+
+        const completion = {
+          ...proof,
+          review: choiceOf(requestId, projected.reviewedAt, ["read", "write"]),
+        };
+
+        const failed = yield* post("/web/providers/google/complete", completion);
+        expect(failed.status).not.toBe(200);
+        yield* native(() => failed.arrayBuffer());
+
+        yield* native(() => directory.exec("DROP TRIGGER fencing_unavailable"));
+
+        const retried = yield* post("/web/providers/google/complete", completion);
+        expect(retried.status).toBe(200);
+
+        const connected = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            status: Schema.Literal("connected"),
+            connectionId: Schema.String,
+            callback: Schema.String,
+          })
+        )(yield* native(() => retried.json()));
+
+        expect(new URL(connected.callback).searchParams.get("code")).not.toBe("");
+
+        const counts = yield* signupCounts(runtime);
+        expect(counts.users).toBe(1);
+        expect(counts.connections).toBe(1);
+        expect(counts.routes).toEqual([{ user_id: counts.routes[0]?.user_id, established: 1 }]);
+      })
   );
 });

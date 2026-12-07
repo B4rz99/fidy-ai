@@ -36,6 +36,7 @@ sign-in code path in the product.
 
    Use the mailbox exactly as verified in Settings → Account. See
    [Manual Pro grants](manual-pro-grants.md).
+
 4. Log the repository CLI in as the reviewer User and seed the sample week:
 
    ```sh
@@ -50,6 +51,7 @@ sign-in code path in the product.
    counterparties explicitly named as examples. It uses only the canonical
    `transactions.createTransaction` operation through the CLI and is additive: each run records
    another copy of the sample week, so reseed only when the review window requires fresh dates.
+
 5. After seeding, revoke the seeding PAT in
    [Configuración → Tokens personales](https://app.fidyapp.com/settings/access). `fidy logout`
    removes only the local access.

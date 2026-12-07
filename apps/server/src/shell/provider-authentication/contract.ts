@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/core/browser-login/contract";
 import { BackupRecoveryCode } from "~/core/recovery/contract";
 import { PolicyUrl } from "~/core/consent/contract";
+import { OAuthConnected, OAuthReviewChoice } from "~/shell/oauth-agents/contract";
 
 const maximumRevisionLength = 128;
 
@@ -41,6 +42,7 @@ export type AuthenticationProvider = typeof AuthenticationProvider.Type;
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,
   privateVerifier: BrowserLoginPrivateVerifier,
+  review: Schema.optionalKey(OAuthReviewChoice),
 });
 
 export const fidyWhatsAppUrl = "https://wa.me/12056871742";
@@ -57,6 +59,11 @@ export const StartProviderAuthentication = Schema.Union([
   }),
   Schema.Struct({
     ...ProviderBrowserProof.fields,
+    intent: Schema.Literal("oauth"),
+    consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
+  }),
+  Schema.Struct({
+    ...ProviderBrowserProof.fields,
     intent: Schema.Literals(["login", "link"]),
   }),
 ]);
@@ -67,6 +74,7 @@ export const ProviderCompletion = Schema.Union([
     backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
   }),
   Schema.Struct({ status: Schema.Literal("approved") }),
+  Schema.Struct({ status: Schema.Literal("connected"), ...OAuthConnected.fields }),
 ]);
 
 export const ProviderLinked = Schema.Struct({

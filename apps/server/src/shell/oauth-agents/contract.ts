@@ -134,6 +134,11 @@ export const OAuthReview = Schema.Struct({
   requestExpiresAt: Schema.DateTimeUtcFromString,
   reviewedAt: Schema.DateTimeUtcFromString,
   connectAvailable: Schema.Literal(true),
+  visitor: Schema.Literals(["unknown", "signed-in-user"]),
+  consentRevision: Schema.String,
+  consentText: Schema.String,
+  consentPolicyUrl: Schema.String,
+  defaultLifetimeDays: PATLifetimeDays,
 });
 
 export type OAuthReview = typeof OAuthReview.Type;

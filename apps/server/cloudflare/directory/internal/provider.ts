@@ -1,6 +1,7 @@
 import { proofPolicy } from "../../browser-login/contract";
 import { chargeBootstrapWindows } from "./admission";
-import { Clock, Effect, Option, Result, Schema } from "effect";
+import { Clock, Effect, Option, Redacted, Result, Schema } from "effect";
+import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type AuthenticationProvider,
@@ -9,9 +10,12 @@ import {
   microsoftProviderPaths,
   providerPaths,
 } from "../../../src/shell/provider-authentication/contract";
+import { OAuthReviewChoice } from "../../../src/shell/oauth-agents/contract";
+import { oauthAuthorizationCodeExpiresAt } from "../../../src/core/oauth-agents/operations";
+import { OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { boundedJsonBody } from "../../http/operations";
-import { digestBytes, newId } from "../../secret-material/operations";
+import { digestBytes, newId, newSecret, secretDigest } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import {
   callbackRedirect,
@@ -25,7 +29,12 @@ import {
   validateMicrosoftToken,
 } from "../../provider-authentication/operations";
 import type { ProviderConfiguration } from "../../provider-authentication/contract";
-import { DirectoryWriteUnavailable, FrozenBrowserHandoff, bootstrapCompleteUrl } from "../contract";
+import {
+  DirectoryWriteUnavailable,
+  FrozenBrowserHandoff,
+  OAuthBootstrapGrant,
+  bootstrapCompleteUrl,
+} from "../contract";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
 
 type Environment = ProviderConfiguration &
@@ -72,7 +81,10 @@ const start = Effect.fn(function* (
   const { pairingId, privateVerifier, intent } = input.value;
   const disclosure = webSignupDisclosure();
 
-  if (input.value.intent === "signup" && input.value.consentRevision !== disclosure.revision) {
+  if (
+    (input.value.intent === "signup" || input.value.intent === "oauth") &&
+    input.value.consentRevision !== disclosure.revision
+  ) {
     return invalidProvider();
   }
 
@@ -84,7 +96,7 @@ const start = Effect.fn(function* (
 
     if (Option.isNone(proof)) return invalidProvider();
 
-    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" ? prepared.snapshot : null},${intent === "signup" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
+    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" || intent === "oauth" ? prepared.snapshot : null},${intent === "signup" || intent === "oauth" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
 
     return startedResponse({ environment, provider, ...prepared });
   }).pipe(withStoreCapacity("growth"));
@@ -156,7 +168,7 @@ export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.review_json,review.request_json AS oauth_request_json,client.metadata_json AS oauth_metadata_json,review.expires_at_ms AS oauth_expires_at_ms FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id LEFT JOIN oauth_review_requests review ON review.id=json_extract(attempt.review_json,'$.requestId') AND review.user_id IS NULL AND review.completed=0 LEFT JOIN oauth_public_clients client ON client.id=review.client_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });
@@ -165,6 +177,12 @@ const requireWrite = (
   rows: ReadonlyArray<unknown>
 ): Effect.Effect<void, DirectoryWriteUnavailable> =>
   rows.length === 1 ? Effect.void : Effect.fail(new DirectoryWriteUnavailable());
+
+const RoutedProof = Schema.Struct({
+  ...ProviderBrowserProof.fields,
+  id: Schema.String,
+  oauth: Schema.optionalKey(OAuthBootstrapGrant),
+});
 
 const Attempt = Schema.Struct({
   id: Schema.String,
@@ -181,6 +199,28 @@ const completableSubject = (attempt: typeof Attempt.Type): boolean =>
   attempt.issuer !== null &&
   attempt.subject !== null;
 
+const freezeOAuthReview = Effect.fn(function* (
+  attempt: typeof Attempt.Type,
+  proof: typeof ProviderBrowserProof.Type
+) {
+  if (proof.review === undefined) return false;
+  const sql = yield* SqliteClient;
+
+  const review = yield* Schema.encodeEffect(Schema.fromJsonString(OAuthReviewChoice))(proof.review);
+
+  yield* sql`UPDATE provider_attempts SET review_json=${review} WHERE id=${attempt.id}`;
+
+  return true;
+});
+
+const reserveCreationRoute = Effect.fn(function* (attempt: typeof Attempt.Type) {
+  if (attempt.intent !== "signup" && attempt.intent !== "oauth") return;
+
+  const sql = yield* SqliteClient;
+
+  yield* sql`INSERT INTO provider_routes(issuer,subject,user_id,creation_attempt) VALUES(${attempt.issuer},${attempt.subject},${newId()},${attempt.id}) ON CONFLICT DO NOTHING`;
+});
+
 const reserveProvider = Effect.fn(function* (
   attempt: typeof Attempt.Type,
   proof: typeof ProviderBrowserProof.Type
@@ -190,9 +230,11 @@ const reserveProvider = Effect.fn(function* (
 
   if (!completableSubject(attempt)) return invalidProvider();
 
-  if (attempt.intent === "signup") {
-    yield* sql`INSERT INTO provider_routes(issuer,subject,user_id,creation_attempt) VALUES(${attempt.issuer},${attempt.subject},${newId()},${attempt.id}) ON CONFLICT DO NOTHING`;
+  if (attempt.intent === "oauth" && !(yield* freezeOAuthReview(attempt, proof))) {
+    return invalidProvider();
   }
+
+  yield* reserveCreationRoute(attempt);
 
   const [route] =
     yield* sql`SELECT r.user_id,r.creation_attempt,r.established FROM provider_routes r
@@ -211,7 +253,30 @@ const reserveProvider = Effect.fn(function* (
     yield* sql`UPDATE provider_attempts SET state='bound',cookie_digest=zeroblob(32),nonce='' WHERE id=${attempt.id} AND state='verified' RETURNING 1`
   );
 
-  return { user, id: attempt.id };
+  return { user, id: attempt.id, intent: attempt.intent };
+});
+
+const reserveOAuthCode = Effect.fn(function* (user: string, choice: OAuthReviewChoice) {
+  const sql = yield* SqliteClient;
+  const connectionId = OAuthConnectionId.make(newId());
+  const secret = yield* newSecret;
+  const digest = yield* secretDigest({ purpose: "oauth-code", value: secret });
+  const expiresAtMs = oauthAuthorizationCodeExpiresAt(yield* Clock.currentTimeMillis);
+  const encoded = Hex.encode(digest);
+
+  yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) ON CONFLICT DO NOTHING`;
+
+  const exact =
+    yield* sql`SELECT 1 FROM oauth_routes WHERE kind='code' AND digest=${encoded} AND user_id=${user} AND connection_id=${connectionId} AND record_id=${connectionId} AND operation=${choice.requestId} AND expires_at_ms=${expiresAtMs}`;
+
+  if (exact.length !== 1) return unavailable();
+
+  return {
+    connectionId,
+    code: Redacted.value(secret),
+    digest: encoded,
+    expiresAtMs,
+  };
 });
 
 const prepareHandoff = Effect.fn(function* (
@@ -228,7 +293,9 @@ const prepareHandoff = Effect.fn(function* (
   if (raw === undefined) return invalidProvider();
   const attempt = yield* Schema.decodeUnknownEffect(Attempt)(raw);
 
-  if (attempt.user_id !== null) return { user: attempt.user_id, id: attempt.id };
+  if (attempt.user_id !== null) {
+    return { user: attempt.user_id, id: attempt.id, intent: attempt.intent };
+  }
 
   if (Option.isNone(yield* proveUnbound(proof.pairingId, proof.privateVerifier))) {
     return invalidProvider();
@@ -239,6 +306,80 @@ const prepareHandoff = Effect.fn(function* (
   return json({
     status: ["verified", "rejected"].includes(attempt.state) ? attempt.state : "pending",
   });
+});
+
+const admitProviderPoll = Effect.fn(function* (complete: boolean, privateVerifier: string) {
+  if (complete) return true;
+
+  const refusal = yield* chargeBootstrapWindows([
+    { scope: "poll:" + (yield* digestVerifier(privateVerifier)), limit: 5, duration: 5000 },
+  ]);
+
+  return Option.getOrElse(refusal, () => true as const);
+});
+
+type RoutedAttempt = Exclude<Effect.Success<ReturnType<typeof prepareHandoff>>, Response>;
+
+const reserveCompletionOAuth = Effect.fn(function* ({
+  complete,
+  result,
+  review,
+}: Readonly<{
+  complete: boolean;
+  result: RoutedAttempt;
+  review: Option.Option<OAuthReviewChoice>;
+}>) {
+  if (!complete || result.intent !== "oauth" || Option.isNone(review)) return Option.none();
+
+  const grant = yield* reserveOAuthCode(result.user, review.value);
+
+  return isResponse(grant) ? grant : Option.some(grant);
+});
+
+const acknowledgeCompletion = Effect.fn(function* ({
+  result,
+  review,
+  response,
+}: Readonly<{
+  result: RoutedAttempt;
+  review: Option.Option<OAuthReviewChoice>;
+  response: Result.Result<Response, unknown>;
+}>) {
+  const sql = yield* SqliteClient;
+
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      if ((yield* sql`SELECT 1 FROM erasure_barriers WHERE user_id=${result.user}`).length > 0) {
+        return true;
+      }
+
+      if (Result.isFailure(response) || !response.success.ok) return false;
+      yield* sql`UPDATE provider_attempts SET acknowledged=1 WHERE id=${result.id} AND state='bound'`;
+      yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
+
+      if (result.intent === "oauth" && Option.isSome(review)) {
+        yield* sql`UPDATE oauth_review_requests SET user_id=${result.user},completed=1 WHERE id=${review.value.requestId} AND user_id IS NULL AND completed=0`;
+      }
+
+      return false;
+    })
+  );
+});
+
+const completionFence = Effect.fn(function* ({
+  complete,
+  result,
+  review,
+  response,
+}: Readonly<{
+  complete: boolean;
+  result: RoutedAttempt;
+  review: Option.Option<OAuthReviewChoice>;
+  response: Result.Result<Response, unknown>;
+}>) {
+  if (!complete) return false;
+
+  return yield* acknowledgeCompletion({ result, review, response });
 });
 
 const routeProvider = Effect.fn(function* (
@@ -255,15 +396,9 @@ const routeProvider = Effect.fn(function* (
   if (Option.isNone(proof)) return invalidProvider();
   const { privateVerifier } = proof.value;
 
-  if (!complete) {
-    const refusal = yield* chargeBootstrapWindows([
-      { scope: "poll:" + (yield* digestVerifier(privateVerifier)), limit: 5, duration: 5000 },
-    ]);
+  const admitted = yield* admitProviderPoll(complete, privateVerifier);
 
-    if (Option.isSome(refusal)) return refusal.value;
-  }
-
-  const sql = yield* SqliteClient;
+  if (isResponse(admitted)) return admitted;
 
   const result = yield* prepareHandoff(proof.value, provider, complete).pipe(
     withStoreCapacity(complete ? "growth" : "required")
@@ -271,10 +406,16 @@ const routeProvider = Effect.fn(function* (
 
   if (isResponse(result)) return result;
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
-    ...proof.value,
-    id: result.id,
-  });
+  const review = Option.fromUndefinedOr(proof.value.review);
+  const oauth = yield* reserveCompletionOAuth({ complete, result, review });
+
+  if (isResponse(oauth)) return oauth;
+
+  const routed = Option.isSome(oauth)
+    ? { ...proof.value, id: result.id, oauth: oauth.value }
+    : { ...proof.value, id: result.id };
+
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedProof))(routed);
 
   const response = yield* Effect.tryPromise((signal) =>
     environment.USER_STORE.getByName(result.user).fetch(
@@ -283,23 +424,7 @@ const routeProvider = Effect.fn(function* (
     )
   ).pipe(Effect.result);
 
-  if (complete) {
-    const fenced = yield* sql.withTransaction(
-      Effect.gen(function* () {
-        if ((yield* sql`SELECT 1 FROM erasure_barriers WHERE user_id=${result.user}`).length > 0) {
-          return true;
-        }
-
-        if (Result.isFailure(response) || !response.success.ok) return false;
-        yield* sql`UPDATE provider_attempts SET acknowledged=1 WHERE id=${result.id} AND state='bound'`;
-        yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
-
-        return false;
-      })
-    );
-
-    if (fenced) return invalidProvider();
-  }
+  if (yield* completionFence({ complete, result, review, response })) return invalidProvider();
 
   return yield* Effect.fromResult(response);
 });

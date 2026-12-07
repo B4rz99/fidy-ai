@@ -132,6 +132,7 @@ const {
   GmailForwardingVerified,
   OAuthConnectionExpiring,
   TrialPeriodEnding,
+  CaptureNeedsReview,
 } = NoticeTemplateConfiguration.fields;
 
 const developmentNoticeTemplates = Schema.encodeSync(
@@ -160,6 +161,12 @@ const developmentNoticeTemplates = Schema.encodeSync(
     language: "es",
     approval: "approved",
     body: TrialPeriodEnding.fields.body.literal,
+  },
+  CaptureNeedsReview: {
+    name: "fidy_capture_needs_review",
+    language: "es",
+    approval: "approved",
+    body: CaptureNeedsReview.fields.body.literal,
   },
 });
 

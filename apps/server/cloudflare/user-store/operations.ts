@@ -9,6 +9,7 @@ import {
 } from "./internal/onboarding-schema";
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
 import {
+  captureReviewNoticeSchema,
   noticeSeenSchema,
   noticeWarningSchema,
   senderChangeNoticeSchema,
@@ -1378,6 +1379,11 @@ export const userStoreHistory: StoreHistory = {
       version: 53,
       id: "lifecycle-warning-notices",
       statements: noticeWarningSchema(),
+    },
+    {
+      version: 54,
+      id: "capture-review-notice",
+      statements: captureReviewNoticeSchema(),
     },
   ],
 };

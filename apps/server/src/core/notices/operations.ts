@@ -73,6 +73,23 @@ const windowText = (text: TranscriptText, naturalKey: string): Policy => ({
   dailyCap: Option.none(),
 });
 
+const expiryWarning = (notice: {
+  readonly naturalKey: string;
+  readonly template: "OAuthConnectionExpiring" | "TrialPeriodEnding";
+  readonly notBefore: number;
+  readonly expiresAt: number;
+}): Policy => ({
+  message: NoticeMessage.Template({ template: notice.template }),
+  naturalKey: notice.naturalKey,
+  timing: () => ({
+    notBefore: notice.notBefore,
+    expiresAt: notice.expiresAt,
+    retainUntil: notice.expiresAt,
+  }),
+  daytime: true,
+  dailyCap: Option.none(),
+});
+
 const policyOf = (notice: Notice): Policy =>
   Notice.match(notice, {
     Welcome: () => windowText(welcomeText, ""),
@@ -109,26 +126,25 @@ const policyOf = (notice: Notice): Policy =>
       daytime: false,
       dailyCap: Option.none(),
     }),
-    OAuthConnectionExpiring: ({ connectionId, expiresAt }) => ({
-      message: NoticeMessage.Template({ template: "OAuthConnectionExpiring" }),
-      naturalKey: connectionId,
-      timing: () => ({
+    OAuthConnectionExpiring: ({ connectionId, expiresAt }) =>
+      expiryWarning({
+        naturalKey: connectionId,
+        template: "OAuthConnectionExpiring",
         notBefore: expiresAt - oauthConnectionExpiryLeadMs,
         expiresAt,
-        retainUntil: expiresAt,
       }),
-      daytime: true,
-      dailyCap: Option.none(),
-    }),
-    TrialPeriodEnding: ({ trialEndsAt }) => ({
-      message: NoticeMessage.Template({ template: "TrialPeriodEnding" }),
-      naturalKey: String(trialEndsAt),
-      timing: () => ({
+    TrialPeriodEnding: ({ trialEndsAt }) =>
+      expiryWarning({
+        naturalKey: String(trialEndsAt),
+        template: "TrialPeriodEnding",
         notBefore: trialEndsAt - trialPeriodEndingLeadMs,
         expiresAt: trialEndsAt,
-        retainUntil: trialEndsAt,
       }),
-      daytime: true,
+    CaptureNeedsReview: ({ item }) => ({
+      message: NoticeMessage.Template({ template: "CaptureNeedsReview" }),
+      naturalKey: item,
+      timing: retained(dayMs, weekMs),
+      daytime: false,
       dailyCap: Option.none(),
     }),
   });

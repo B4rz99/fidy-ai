@@ -359,6 +359,25 @@
                   "trialEndsAt"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "_tag": {
+                    "enum": [
+                      "CaptureNeedsReview"
+                    ],
+                    "type": "string"
+                  },
+                  "item": {
+                    "$ref": "#/components/schemas/NeedsReviewItemId"
+                  }
+                },
+                "required": [
+                  "_tag",
+                  "item"
+                ],
+                "type": "object"
               }
             ]
           },

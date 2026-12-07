@@ -20,7 +20,7 @@ import {
   type NoticeOutcome,
   type TemplateNoticeKind,
 } from "../../../src/core/notices/contract";
-import { decideNotice, noticeStaleness, retryNoticeAt } from "../../../src/core/notices/operations";
+import { decideNotice, noticePolicy, retryNoticeAt } from "../../../src/core/notices/operations";
 import {
   HostedDeliveryCorrelationToken,
   type InsightTemplateUnavailable,
@@ -269,9 +269,9 @@ const deliveryOf = Effect.fn(function* (due: Due) {
 const stillWanted = Effect.fn(function* (due: Due, now: number) {
   const sql = yield* SqliteClient;
 
-  return yield* Match.value(noticeStaleness(due.notice)).pipe(
+  return yield* Match.value(noticePolicy(due.notice).wantedWhile).pipe(
     Match.tagsExhaustive({
-      Always: () => Effect.succeed(true),
+      Independent: () => Effect.succeed(true),
       ProviderLink: ({ trialEndsAt }) => isLinkReminderWanted(due.row.user_id, trialEndsAt, now),
       OAuthConnection: ({ connectionId, expiresAt }) =>
         liveOAuthConnection({

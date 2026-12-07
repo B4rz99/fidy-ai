@@ -1,0 +1,25 @@
+apps/server/cloudflare/agent/internal/local-inference.ts
+  s_ef745b7c44c118::t_5bd07d86300d06 4,280
+apps/server/cloudflare/agent/internal/local-tool.ts
+  s_ef745b7c44c118::t_20b71f5fa1ad1f 14,292-296
+apps/server/src/shell/canonical-operations/operations.ts
+  s_ef745b7c44c118::t_29d379819db48b 184-192
+scripts/mcp/production-native.ts
+  s_ef745b7c44c118::t_54b7d7932386ff 831-834,836-839,844,849,857-861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ac2098e86f851ea891f3a1b6a8d7da35946071ec",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

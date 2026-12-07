@@ -6,7 +6,11 @@ import type {
 import { Data, DateTime, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../../src/core/_shared/context";
 import { Sha256Digest } from "../../../../src/core/consent/contract";
-import type { EmailReviewReason, ModelSafeText } from "../../../../src/core/ingestion/contract";
+import type {
+  EmailReviewReason,
+  ModelSafeText,
+  ReviewDraft,
+} from "../../../../src/core/ingestion/contract";
 import type { CategoryId } from "../../../../src/core/categories/contract";
 import type {
   TransactionExtraction,
@@ -52,6 +56,7 @@ export type EmailOutcome = Data.TaggedEnum<{
     readonly extraction: TransactionExtraction;
     readonly transactionId: TransactionId;
   };
+  Uncategorized: { readonly extraction: TransactionExtraction };
   NeedsReview: { readonly reason: EmailReviewReason };
 }>;
 
@@ -73,7 +78,7 @@ export const decideEmailOutcome = ({
         onSome: (transactionId) => EmailOutcome.Duplicate({ extraction, transactionId }),
         onNone: () =>
           Option.match(category, {
-            onNone: () => EmailOutcome.NeedsReview({ reason: "category-uncertain" }),
+            onNone: () => EmailOutcome.Uncategorized({ extraction }),
             onSome: (categoryId) => EmailOutcome.Captured({ extraction, evidence, categoryId }),
           }),
       }),
@@ -120,3 +125,13 @@ export const anonymizeStructure = (markup: Option.Option<string>): string => {
 
   return JSON.stringify(counts);
 };
+
+export const reviewSuggestion = (extraction: TransactionExtraction): ReviewDraft => ({
+  amount: encodeMoneyAmount(extraction.money.amount),
+  currency: Option.some(extraction.money.currency),
+  direction: Option.some(extraction.direction),
+  counterparty: Option.match(extraction.counterparty, { onNone: () => "", onSome: (name) => name }),
+  occurredAt: DateTime.formatIso(extraction.occurredAt),
+  categoryId: Option.none(),
+  userProvidedFields: [],
+});

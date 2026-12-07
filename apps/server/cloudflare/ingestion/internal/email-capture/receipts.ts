@@ -6,6 +6,7 @@ import { UserContext, type UserId } from "../../../../src/core/identity/contract
 import type { CategoryId } from "../../../../src/core/categories/contract";
 import {
   type EmailReviewReason,
+  type ReviewDraft,
   freeForwardedEmailCap,
 } from "../../../../src/core/ingestion/contract";
 import { allowancePeriod } from "../../../../src/core/quotas/operations";
@@ -22,7 +23,9 @@ import {
   Receipt,
   captureFingerprint,
   decideEmailOutcome,
+  reviewSuggestion,
 } from "./reading";
+import { reviewDraftJson } from "../review-store";
 
 export const findAddressTimeZone = Effect.fn(function* (user: UserId, id: string, part: string) {
   const sql = yield* SqliteClient;
@@ -100,13 +103,21 @@ export const findPriorCapture = Effect.fn(function* (user: UserId, reading: Emai
   )(original).pipe(Effect.map(Option.map(({ id }) => id)));
 });
 
+type EmailReview = Readonly<{ reason: EmailReviewReason; suggestion: Option.Option<ReviewDraft> }>;
+
 const reviewEmail = Effect.fn(function* (
   { user, receipt, current }: Readonly<{ user: UserId; receipt: Receipt; current: number }>,
-  reason: EmailReviewReason
+  { reason, suggestion }: EmailReview
 ) {
   const sql = yield* SqliteClient;
   const review = newId();
-  yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,email_receipt_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone) VALUES(${review},${user},'email',${receipt.id},${reason},${current},${receipt.expires_at_ms},'CO','es-CO',${receipt.time_zone})`;
+
+  const suggestions = yield* Option.match(suggestion, {
+    onNone: () => Effect.succeed(null),
+    onSome: (draft) => Schema.encodeEffect(reviewDraftJson)(draft),
+  });
+
+  yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,email_receipt_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,suggestions_json) VALUES(${review},${user},'email',${receipt.id},${reason},${current},${receipt.expires_at_ms},'CO','es-CO',${receipt.time_zone},${suggestions})`;
   yield* sql`UPDATE forwarded_email_receipts SET outcome='needs-review',outcome_review_id=${review} WHERE id=${receipt.id}`;
 });
 
@@ -184,7 +195,12 @@ export const settleEmail = Effect.fn(function* (
   const recorded = { user, receipt, current };
 
   yield* EmailOutcome.$match(outcome, {
-    NeedsReview: ({ reason }) => reviewEmail(recorded, reason),
+    NeedsReview: ({ reason }) => reviewEmail(recorded, { reason, suggestion: Option.none() }),
+    Uncategorized: ({ extraction }) =>
+      reviewEmail(recorded, {
+        reason: "category-uncertain",
+        suggestion: Option.some(reviewSuggestion(extraction)),
+      }),
     Duplicate: ({ transactionId }) =>
       sql`UPDATE forwarded_email_receipts SET outcome='duplicate',outcome_transaction_id=${transactionId} WHERE id=${receipt.id}`.pipe(
         Effect.asVoid

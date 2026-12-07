@@ -9,6 +9,8 @@ export const oauthAccessLifetimeMs = 600_000;
 
 export const oauthRefreshLifetimeMs = 2_592_000_000;
 
+export const defaultOAuthConnectionLifetimeDays: PATLifetimeDays = 365;
+
 export type OAuthExpirationReview = Readonly<{
   current: number;
   reviewedAt: number;

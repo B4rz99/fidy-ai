@@ -49,6 +49,7 @@ const published = [
   "memory.recall",
   "memory.remember",
   "memory.revise",
+  "onboarding.getOnboarding",
   "operations.executeAtomicBatch",
   "quota.getQuota",
   "recurring.listRecurringSeries",

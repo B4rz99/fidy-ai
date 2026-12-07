@@ -94,12 +94,18 @@ const offerDue = Effect.fn(function* <E, R>(
   const user = due.user_id;
   const timeZone = due.time_zone;
 
+  const sql = yield* SqliteClient;
+
+  const [identity] =
+    yield* sql`SELECT 1 FROM users WHERE id=${user} AND whatsapp_verified_at_ms IS NOT NULL`;
+
   const unansweredSince = yield* findUnansweredDisclosure(user, now);
 
   const step = decideNextDay({
     now,
     due: due.next_offer_ms,
     automaticForwarding: (yield* getForwardingStanding(user)).automatic,
+    whatsAppIdentity: identity !== undefined,
     unansweredSince,
     timeZone,
     window: deliveryWindowAt(
@@ -109,6 +115,11 @@ const offerDue = Effect.fn(function* <E, R>(
   });
 
   if (NextDayStep.$is("Sleep")(step)) return yield* postpone(due, { storage, at: step.until });
+
+  if (NextDayStep.$is("Drop")(step)) {
+    return yield* settleOffer(due, { kind: "manual-entry-reminder", outcome: "settled" });
+  }
+
   const contact = yield* findWhatsAppContact(user);
   const retry = scheduleRetry({ now, timeZone });
 

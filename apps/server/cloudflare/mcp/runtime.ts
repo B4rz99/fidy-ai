@@ -22,6 +22,7 @@ import {
   checkpointResponseSuggestions,
 } from "../../src/shell/canonical-operations/operations";
 import { nativeMcpCatalog } from "./operations";
+import { mcpInstructions } from "../../src/shell/mcp/operations";
 import type { CatalogOperation } from "../../src/shell/canonical-catalog/contract";
 import {
   OAuthCanonicalAdmission,
@@ -99,7 +100,7 @@ const denied = (): Response =>
     headers: {
       ...noStore,
       "www-authenticate":
-        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read"',
+        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read write"',
     },
   });
 
@@ -834,6 +835,7 @@ const createOwner = (
   const server = McpServer.layerHttp({
     name: "fidy",
     version: "0.0.0",
+    instructions: mcpInstructions(operationCatalog),
     path: "/mcp",
     protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25],
     allowedOrigins: [],

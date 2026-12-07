@@ -1,0 +1,22 @@
+apps/server/cloudflare/oauth-agents/native-upgrade-destination.test.ts
+  s_ef745b7c44c118::t_cf32dda4eabac2 84-89
+  s_ef745b7c44c118::t_d36ff9584b3bf8 22-24
+  s_ef745b7c44c118::t_37cb0c4f509aec 105-111
+  s_ef745b7c44c118::t_2e816f57ceaa20 13-21,25-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "90228ca6c79d2d32257e5340ccacb0d5f061f738",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

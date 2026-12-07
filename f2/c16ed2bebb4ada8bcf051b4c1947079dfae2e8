@@ -1,0 +1,63 @@
+apps/server/cloudflare/user-store/internal/oauth-completion.ts
+  s_ef745b7c44c118::t_0610154310c940 15-16
+  s_ef745b7c44c118::t_fc2b189282560e 153-163
+  s_ef745b7c44c118::t_8ea389946db37b 32-33
+  s_ef745b7c44c118::t_64e91808c29262 193-219
+  s_ef745b7c44c118::t_1b5c6a5cd6bb21 164,220-223
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_444d4c8a0fd7a0 36
+  s_ef745b7c44c118::t_8ac8d495df5a61 327-348,350,352,354,356,359,373,453,474
+  s_ef745b7c44c118::t_d3217ea38bae7d 11,349,351,353,355,357-358,360-372,437-452,454-473,475,501,503-505,507-512,514,516
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_46cbc7a25f5ce7 401-409
+  s_ef745b7c44c118::t_2a31a3d523f5c2 22
+  s_ef745b7c44c118::t_89686e8e651cad 36-41
+  s_ef745b7c44c118::t_214e0caf33e0ab 481
+apps/web/src/transport/client.ts
+  s_ef745b7c44c118::t_099a699c70df79 35
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_7bf274f808cf8d 78
+  s_ef745b7c44c118::t_30900921039462 274-280
+  s_ef745b7c44c118::t_e6933533e138c5 23
+  s_ef745b7c44c118::t_db43a1ab09eae0 10
+  s_ef745b7c44c118::t_b0476a9c5235ee 142-146
+  s_ef745b7c44c118::t_9425df1f3f2f9d 118,141,147-149
+apps/web/src/features/oauth-connections/view.tsx
+  s_ef745b7c44c118::t_f63d6e87b7b514 26
+  s_ef745b7c44c118::t_7f0eaca6675df5 174-182
+apps/web/src/features/provider-authentication/controller.ts
+  s_ef745b7c44c118::t_41c76066bfac1c 27
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_40c0c22cee8707 591
+  s_ef745b7c44c118::t_b9dd33bbfa9abc 486-492
+  s_ef745b7c44c118::t_0364fd664ea98c 914-988
+  s_ef745b7c44c118::t_5255de35a1c74f 458
+apps/server/src/shell/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_a135bbb041d6cf 131,182
+  s_ef745b7c44c118::t_6e76aef6917f52 97
+  s_ef745b7c44c118::t_d24663125ff180 98-101
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_29841090a8946c 309-337
+apps/server/src/shell/web-authentication/contract.ts
+  s_ef745b7c44c118::t_0c7618eeac298c 18
+  s_ef745b7c44c118::t_9c20584a7b00d9 19-21
+apps/server/src/client.ts
+  s_ef745b7c44c118::t_c2078a5070973f 202
+  s_ef745b7c44c118::t_ed3be7a7f30691 203-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2c16ed2bebb4ada8bcf051b4c1947079dfae2e8",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

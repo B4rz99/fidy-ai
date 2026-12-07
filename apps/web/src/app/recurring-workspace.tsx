@@ -48,7 +48,7 @@ const VisitedRecurringWorkspace = (): JSX.Element => {
   if (Option.isNone(current)) return <></>;
 
   return (
-    <div hidden={!active} inert={!active} ref={resume}>
+    <div data-application-retained="" hidden={!active} inert={!active} ref={resume}>
       <Suspense fallback={<PendingRead label="Cargando recurrentes" />}>
         <RecurringWorkspace
           month={Option.fromUndefinedOr(current.value.month)}

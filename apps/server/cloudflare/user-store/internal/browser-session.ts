@@ -19,6 +19,7 @@ import { admitLocalRequest, noAuthority, rateLimited } from "../../canonical-adm
 import { readLocalTransactionPage } from "../../transactions/operations";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { onboardingStanding } from "../../onboarding/operations";
 import { absentSessionResponse, sessionCookie, sessionDigest } from "../../web-session/operations";
 import { WebSessionId } from "../../../src/core/web-session/contract";
 
@@ -139,7 +140,8 @@ const observe = Effect.fn(function* (input: Observation) {
 
   if (!binding) return json(yield* Schema.encodeEffect(CurrentUserMetadata)(profile));
   const transactions = yield* contextPage(input, profile);
-  const initial = { ...consent.value, profile, transactions };
+  const standing = yield* onboardingStanding(session.user_id, session.id);
+  const initial = { ...consent.value, profile, ...standing, transactions };
 
   const response = yield* Schema.encodeEffect(BrowserSessionBinding)({
     binding: session.id,

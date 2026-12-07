@@ -31,7 +31,7 @@ const ready = {
   },
   deletionTestEvidence: "restricted/deletion-test",
   policyRevision: "policy-2026-10-09-browser-agents",
-  onboardingRevision: "onboarding-2026-10-08-providers",
+  onboardingRevision: "whatsapp-signup-2026-11-30",
 };
 
 type LaunchCheck = { readonly code: number; readonly output: string };

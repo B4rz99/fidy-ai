@@ -4,7 +4,7 @@ import { Clock, Context, Effect, Layer } from "effect";
 import type { Miniflare } from "miniflare";
 import { browserOrigins } from "../apps/server/cloudflare/runtime/contract";
 import { storeReadinessUrl } from "../apps/server/cloudflare/runtime/sqlite/contract";
-import { signedChat } from "../apps/server/cloudflare/signed-whatsapp.test-fixture";
+import { chatWith } from "../apps/server/cloudflare/signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "../apps/server/cloudflare/user-store.test-fixture";
 
 const secondMs = 1000;
@@ -79,11 +79,10 @@ export const approve = Effect.fn(function* (runtime: Miniflare, request: Request
     return new Response(null, { status: 403 });
   }
 
-  const response = yield* signedChat(
-    runtime,
-    "Aprueba el código de inicio de sesión " + code,
-    caller
-  );
+  const response = yield* chatWith(runtime, {
+    text: "Aprueba el código de inicio de sesión " + code,
+    caller,
+  });
 
   return new Response(null, { status: response.ok ? noContent : response.status });
 });

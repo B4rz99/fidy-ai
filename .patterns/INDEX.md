@@ -3,10 +3,10 @@
 Read the pattern for the area you are changing, then use its cited source in the matching checkout to verify API behavior and idiomatic usage. Add an entry when researching an area not yet covered.
 
 For Effect/Alchemy, first read [the selected stable source map](effect-4-stable.md). Current
-API authority is the integrity-locked published TypeScript source in the installed 4.1.5 / beta.87
+API authority is the integrity-locked published TypeScript source in the installed 4.1.7 / beta.87
 packages, including Fidy's Cloudflare provider patch. `.repos/effect` is a refreshed upstream-main reference;
 it is not byte-identical to the pinned release. `.repos/alchemy` remains an older snapshot.
-React's application runtime is 19.3.1 with 19.3.0 types; `.repos/react` remains a historical 19.2.8 snapshot.
+React's application runtime is 19.3.1 with 19.3.3 React types; `.repos/react` remains a historical 19.2.8 snapshot.
 Use installed public exports/types and official React documentation for application APIs. The
 [source manifest](sources.json) records all four snapshots, selected versions, provenance, patch
 digests and verification dates. A matching version alone does not prove byte-identical source.

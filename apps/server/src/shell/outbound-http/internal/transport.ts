@@ -52,6 +52,11 @@ const outboundHttpPolicies: Readonly<Record<OutboundHttpProvider, OutboundHttpPo
     redactedHeaders: ["cf-access-token"],
     retainedResponseHeaders: [],
   },
+  "cloudflare-dns": {
+    propagateTrace: false,
+    redactedHeaders: [],
+    retainedResponseHeaders: [],
+  },
   kapso: {
     propagateTrace: false,
     redactedHeaders: ["x-api-key"],

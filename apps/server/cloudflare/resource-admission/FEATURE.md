@@ -7,7 +7,7 @@ Those designs and their native D1 cost comparisons are historical; see the accep
 ## Current implementation
 
 [`contract.ts`](contract.ts) defines the admitted phases (`model`, `reminderGeneration`,
-`reminderSend`), positive unit counts, and the User/WebSession event-owner shape. The active
+`reminderSend`, `noticeSend`), positive unit counts, and the User/WebSession event-owner shape. The active
 provider-spend schema is `providerAllowanceSchema` in that contract; it retains only phase, time,
 and units, with indexes for phase/window reads and bounded expiry cleanup.
 

@@ -152,6 +152,24 @@ export const formatWhatsAppLocalDate = ({
     formatWhatsAppDate(DateTime.formatIsoDate(local))
   );
 
+const echoedCounterpartyLength = 40;
+
+const linkLike = /:\/\/|^www\.|@|[\p{L}\p{N}-]\.\p{L}{2,}/iu;
+
+export const formatWhatsAppCounterparty = (name: string): Option.Option<string> => {
+  const words = name
+    .split(/\s+/u)
+    .filter((word) => !linkLike.test(word))
+    .join(" ")
+    .replaceAll(/[*_~`\p{Cc}]/gu, " ")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+
+  const echoed = words.slice(0, echoedCounterpartyLength).trim();
+
+  return /[\p{L}\p{N}]/u.test(echoed) ? Option.some(echoed) : Option.none();
+};
+
 export const formatWhatsAppCategory = (id: string): Option.Option<string> =>
   Option.map(
     Option.fromUndefinedOr(listLaunchCategories().find((category) => category.id === id)),

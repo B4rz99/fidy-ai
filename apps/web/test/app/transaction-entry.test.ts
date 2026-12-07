@@ -33,7 +33,13 @@ const profile = {
 
 const initial = Schema.decodeUnknownSync(BrowserSessionBindingSchema)({
   binding: "20000000-0000-4000-8000-000000000001",
-  initial: { status: "Granted", withdrawal: null, profile },
+  initial: {
+    status: "Granted",
+    withdrawal: null,
+    profile,
+    providerCredential: "established",
+    whatsapp: { status: "connected" },
+  },
 });
 
 const revoked = {

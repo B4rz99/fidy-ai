@@ -44,13 +44,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         )(first);
 
-        expect(disclosed.data.address.address).toMatch(/^[a-z0-9_-]{24,64}@fidyapp\.com$/u);
+        expect(disclosed.data.address.address).toMatch(/^[a-z0-9_-]{24,64}@fidymail\.com$/u);
         yield* native(() =>
           owner.directory.exec("ALTER TABLE external_event_routes RENAME TO offline")
         );
         const unavailable = yield* read();
         expect(unavailable.status).toBe(503);
-        expect(yield* native(() => unavailable.text())).not.toContain("@fidyapp.com");
+        expect(yield* native(() => unavailable.text())).not.toContain("@fidymail.com");
         yield* native(() =>
           owner.directory.exec("ALTER TABLE offline RENAME TO external_event_routes")
         );

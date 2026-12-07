@@ -7,6 +7,7 @@ import { encodeMoneyAmount } from "../../../src/core/_shared/money";
 import type { CreateTransactionInput } from "../../../src/core/transactions/contract";
 import { resolveLocalCategory, retainLocalCategory } from "../../categories/operations";
 import { newId } from "../../secret-material/operations";
+import { recordActivation } from "../../onboarding/operations";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,
@@ -187,6 +188,8 @@ const prepareCapture = Effect.fn(function* (
       if (sources.length !== 1) {
         return yield* new CanonicalAdmissionUnavailable({ cause: "capture_source" });
       }
+
+      yield* recordActivation(userId, current);
 
       return yield* captureReadback(userId, id, current);
     }),

@@ -1,16 +1,38 @@
-import { NotificationEmailOutcome } from "~/shell/ingestion/contract";
+import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import { ReceivedEmailId } from "~/core/ingestion/contract";
-import { interpretNotificationEmail } from "~/shell/ingestion/operations";
+import { readNotificationEmail } from "~/shell/ingestion/operations";
+import { readModelSafeText } from "~/core/ingestion/contract";
 
 const context = Schema.decodeSync(CapturedInterpretationContext)({
   serviceMarket: "CO",
   locale: "es-CO",
   timeZone: "America/Bogota",
 });
+
+type TestEmail = Readonly<{
+  subject: string;
+  text: Option.Option<string>;
+  html: Option.Option<string>;
+  createdAt: string;
+}>;
+
+const interpretContent = (
+  input: Readonly<{ content: TestEmail; context: CapturedInterpretationContext }>
+): Effect.Effect<NotificationEmailInterpretation> =>
+  Effect.succeed(
+    readNotificationEmail({
+      email: {
+        subject: Option.some(input.content.subject),
+        text: input.content.text,
+        html: input.content.html,
+        receivedAt: DateTime.makeUnsafe(input.content.createdAt),
+      },
+      context: input.context,
+    })
+  );
 
 const fixtureUrl = (name: string): URL =>
   new URL(
@@ -21,14 +43,11 @@ const fixtureUrl = (name: string): URL =>
 const interpretFixture = Effect.fn(function* (name: string) {
   const html = yield* Effect.tryPromise(() => Bun.file(fixtureUrl(name)).text()).pipe(Effect.orDie);
 
-  return yield* interpretNotificationEmail({
+  return yield* interpretContent({
     content: {
-      receivedEmailId: ReceivedEmailId.make(`received-${name}`),
-      from: "untrusted@example.test",
-      to: ["private@ingest.fidyapp.com"],
       subject: "Untrusted subject",
-      html,
-      inlineImages: [],
+      html: Option.some(html),
+      text: Option.none(),
       createdAt: "2026-01-18T12:00:00Z",
     },
     context,
@@ -43,13 +62,13 @@ it.effect(
       assert(Predicate.isTagged(davibank, "Interpreted"));
       expect(davibank.evidence).toMatchObject({
         formatId: "davibank-card",
-        revision: "davibank-card-v1",
+        revision: "davibank-card-v2",
         currencyBasis: "format-cop-default-v1",
       });
       expect(encodeMoneyAmount(davibank.extraction.money.amount)).toBe("12500");
       expect(davibank.extraction.money.currency).toBe("COP");
       expect(davibank.extraction.direction).toBe("outflow");
-      expect(davibank.extraction.counterparty).toEqual(Option.none());
+      expect(davibank.extraction.counterparty).toEqual(Option.some("COMERCIO FICTICIO"));
       expect(davibank.evidence.accountHints.instrumentLabel).toEqual(Option.some("visa oro"));
       expect(DateTime.formatIso(davibank.extraction.occurredAt)).toBe("2026-01-15T15:15:30.000Z");
 
@@ -59,6 +78,7 @@ it.effect(
       expect(bbva.evidence.accountHints.accountLastFour).toEqual(Option.some("0012"));
       expect(bbva.evidence.accountHints.cardLastFour).toEqual(Option.none());
       expect(encodeMoneyAmount(bbva.extraction.money.amount)).toBe("125000");
+      expect(bbva.extraction.counterparty).toEqual(Option.some("ESTABLECIMIENTO FICTICIO"));
 
       const rappicard = yield* interpretFixture("rappicard-purchase");
       assert(Predicate.isTagged(rappicard, "Interpreted"));
@@ -66,6 +86,7 @@ it.effect(
       expect(rappicard.evidence.accountHints.cardLastFour).toEqual(Option.some("0034"));
       expect(rappicard.evidence.accountHints.instrumentLabel).toEqual(Option.some("rappicard"));
       expect(encodeMoneyAmount(rappicard.extraction.money.amount)).toBe("42500");
+      expect(rappicard.extraction.counterparty).toEqual(Option.some("TIENDA FICTICIA"));
     })
 );
 
@@ -79,22 +100,16 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
       source: string,
       subject: Option.Option<string> = Option.none(),
       text: Option.Option<string> = Option.none()
-    ): ReturnType<typeof interpretNotificationEmail> => {
+    ): Effect.Effect<NotificationEmailInterpretation> => {
       const content = {
-        receivedEmailId: ReceivedEmailId.make("received-currency"),
-        from: "untrusted@example.test",
-        to: ["private@ingest.fidyapp.com"],
         subject: Option.getOrElse(subject, () => "Untrusted subject"),
-        html: source,
-        inlineImages: [],
+        html: Option.some(source),
+        text,
         createdAt: "2026-01-18T12:00:00Z",
       };
 
-      return interpretNotificationEmail({
-        content: Option.match(text, {
-          onNone: () => content,
-          onSome: (value) => ({ ...content, text: value }),
-        }),
+      return interpretContent({
+        content,
         context,
       });
     };
@@ -128,110 +143,217 @@ it.effect("uses explicit Currency and rejects conflicting Currency or unsafe suf
         html.replace("</table>", "<tr><td>Monto</td><td>$42.500</td></tr></table>")
       ))._tag
     ).toBe("NeedsReview");
-    expect((yield* interpret(html.replace("654321", "pago pse")))._tag).toBe("NeedsReview");
+    expect((yield* interpret(html.replace("654321", "pago pse")))._tag).toBe("Interpreted");
 
     const completeNumber = "4111111111111111";
 
+    expect(yield* interpret(html.replace("*0034", `*${completeNumber}`))).toEqual(
+      NotificationEmailInterpretation.NeedsReview({ reason: "invalid-format" })
+    );
+
     yield* Effect.forEach(
       [
-        interpret(html.replace("*0034", completeNumber)),
         interpret(html.replace("TIENDA FICTICIA", completeNumber)),
         interpret(html.replace("654321", completeNumber)),
         interpret(html, Option.some(completeNumber)),
         interpret(html, Option.none(), Option.some(completeNumber)),
         interpret(html.replace("<body>", `<body data-reference="${completeNumber}">`)),
-        interpret(html.replace("TIENDA FICTICIA", "1234567890")),
         interpret(html.replace("TIENDA FICTICIA", "1234 5678 9012")),
-        interpret(html.replace("TIENDA FICTICIA", "1234.5678.9012")),
         interpret(html.replace("TIENDA FICTICIA", "411111-111111-1111")),
-        interpret(html.replace("TIENDA FICTICIA", "12345678901234567890")),
         interpret(html.replace("TIENDA FICTICIA", "４１１１１１１１１１１１１１１１")),
       ],
-      (unsafe) =>
+      (removed) =>
         Effect.gen(function* () {
-          expect(yield* unsafe).toEqual(
-            NotificationEmailOutcome.NeedsReview({ reason: "invalid-format" })
-          );
+          const outcome = yield* removed;
+          assert(Predicate.isTagged(outcome, "Interpreted"));
+          expect(encodeMoneyAmount(outcome.extraction.money.amount)).toBe("42500");
+          expect(outcome.evidence.accountHints.cardLastFour).toEqual(Option.some("0034"));
         }),
       { discard: true }
     );
   })
 );
 
-it.effect("fails closed for unknown, image-only, ambiguous, and complete-number material", () =>
-  Effect.gen(function* () {
-    const make = (
-      html: string,
-      inlineImages: ReadonlyArray<never> = []
-    ): ReturnType<typeof interpretNotificationEmail> =>
-      interpretNotificationEmail({
+it.effect(
+  "redacts unknown material for the model, ignores unrendered content and fails closed for image-only, ambiguous and invisible material",
+  () =>
+    Effect.gen(function* () {
+      const make = (html: string): Effect.Effect<NotificationEmailInterpretation> =>
+        interpretContent({
+          content: {
+            subject: "Untrusted subject",
+            html: Option.some(html),
+            text: Option.none(),
+            createdAt: "2026-01-18T12:00:00Z",
+          },
+          context,
+        });
+
+      const unknown = yield* make(
+        "<p>Compra con tarjeta 4111 1111 1111 1111 de la cuenta 0012345678901 en TIENDA FICTICIA</p>"
+      );
+
+      assert(Predicate.isTagged(unknown, "Unrecognized"));
+      expect(readModelSafeText(unknown.modelInput.text)).toBe(
+        "Untrusted subject Compra con tarjeta [número retirado] de la cuenta [número retirado] en TIENDA FICTICIA"
+      );
+
+      const davibank = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("davibank-card")).text()
+      ).pipe(Effect.orDie);
+
+      const rappicard = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("rappicard-purchase")).text()
+      ).pipe(Effect.orDie);
+
+      expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
+        NotificationEmailInterpretation.NeedsReview({ reason: "ambiguous-format" })
+      );
+
+      const imageOnly = yield* interpretContent({
         content: {
-          receivedEmailId: ReceivedEmailId.make("received-unsafe"),
-          from: "untrusted@example.test",
-          to: ["private@ingest.fidyapp.com"],
           subject: "Untrusted subject",
-          html,
-          inlineImages,
+          html: Option.none(),
+          text: Option.none(),
           createdAt: "2026-01-18T12:00:00Z",
         },
         context,
       });
 
-    expect((yield* make("<p>Compra desconocida</p>"))._tag).toBe("NeedsReview");
+      expect(imageOnly).toMatchObject(
+        NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
+      );
 
-    const davibank = yield* Effect.tryPromise(() =>
-      Bun.file(fixtureUrl("davibank-card")).text()
-    ).pipe(Effect.orDie);
+      const deeplyNested = `<table><tr><td>${"<div>".repeat(20_000)}x${"</div>".repeat(
+        20_000
+      )}</td><td>value</td></tr></table>`;
 
-    const rappicard = yield* Effect.tryPromise(() =>
-      Bun.file(fixtureUrl("rappicard-purchase")).text()
-    ).pipe(Effect.orDie);
+      expect(yield* make(deeplyNested)).toMatchObject(
+        NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
+      );
 
-    expect(yield* make(`${davibank}${rappicard}`)).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "ambiguous-format" })
-    );
-    expect((yield* make("<p>rappicard pago pse davibank 4111111111111111</p>"))._tag).toBe(
-      "NeedsReview"
-    );
+      yield* Effect.forEach(
+        [
+          rappicard.replace("<body>", "<body><style>.monto { display: none }</style>"),
+          rappicard.replace(
+            "</table>",
+            '</table><table style="display:none"><tr><td>Monto</td><td>$1</td></tr></table>'
+          ),
+          rappicard.replace("</table>", "</table><p hidden>pago pse davibank</p>"),
+        ],
+        (unrendered) =>
+          Effect.gen(function* () {
+            const outcome = yield* make(unrendered);
+            assert(Predicate.isTagged(outcome, "Interpreted"));
+            expect(encodeMoneyAmount(outcome.extraction.money.amount)).toBe("42500");
+          }),
+        { discard: true }
+      );
 
-    const imageOnly = yield* interpretNotificationEmail({
-      content: {
-        receivedEmailId: ReceivedEmailId.make("received-image"),
-        from: "untrusted@example.test",
-        to: ["private@ingest.fidyapp.com"],
-        subject: "Untrusted subject",
-        inlineImages: [{ contentId: "one", mediaType: "image/png", content: new Uint8Array([1]) }],
-        createdAt: "2026-01-18T12:00:00Z",
-      },
-      context,
-    });
+      yield* Effect.forEach(
+        [
+          rappicard.replace("<body>", "<body hidden>"),
+          rappicard.replace("<body>", '<body style="display: none">'),
+          rappicard.replace("<body>", '<body aria-hidden="true">'),
+        ],
+        (hidden) =>
+          Effect.gen(function* () {
+            expect(yield* make(hidden)).toMatchObject(
+              NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
+            );
+          }),
+        { discard: true }
+      );
+    })
+);
 
-    expect(imageOnly).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-    );
+it.effect(
+  "removes complete numbers split by non-breaking hyphens, dashes, slashes, underscores or NBSP before any model sees them",
+  () =>
+    Effect.gen(function* () {
+      const make = (
+        subject: string,
+        html: string
+      ): Effect.Effect<NotificationEmailInterpretation> =>
+        interpretContent({
+          content: {
+            subject,
+            html: Option.some(html),
+            text: Option.none(),
+            createdAt: "2026-01-18T12:00:00Z",
+          },
+          context,
+        });
 
-    const deeplyNested = `<table><tr><td>${"<div>".repeat(20_000)}x${"</div>".repeat(
-      20_000
-    )}</td><td>value</td></tr></table>`;
+      const subject = "Cargo 5500 0000 0000 0004";
 
-    expect(yield* make(deeplyNested)).toMatchObject(
-      NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-    );
+      const separated =
+        "Tarjeta 4111‑1111‑1111‑1111, cuenta 4000–0000–0000–0002, " +
+        "destino 4242—4242—4242—4242, ref 3782/822463/10005, id 6011_0000_0000_0004, " +
+        "espaciada 3530 - 1113 - 3330 - 0000, cuenta 0123 / 4567 / 8901";
 
-    yield* Effect.forEach(
-      [
-        rappicard.replace("<body>", "<body hidden>"),
-        rappicard.replace("<body>", '<body style="display: none">'),
-        rappicard.replace("<body>", '<body aria-hidden="true">'),
-        rappicard.replace("<body>", "<body><style>table { display: none }</style>"),
-      ],
-      (hidden) =>
-        Effect.gen(function* () {
-          expect(yield* make(hidden)).toMatchObject(
-            NotificationEmailOutcome.NeedsReview({ reason: "unsupported-content" })
-          );
-        }),
-      { discard: true }
-    );
-  })
+      const unknown = yield* make(subject, `<p>${separated}</p>`);
+      assert(Predicate.isTagged(unknown, "Unrecognized"));
+      expect(readModelSafeText(unknown.modelInput.text)).toBe(
+        "Cargo [número retirado] Tarjeta [número retirado], cuenta [número retirado], " +
+          "destino [número retirado], ref [número retirado], id [número retirado], " +
+          "espaciada [número retirado], cuenta [número retirado]"
+      );
+
+      const rappicard = yield* Effect.tryPromise(() =>
+        Bun.file(fixtureUrl("rappicard-purchase")).text()
+      ).pipe(Effect.orDie);
+
+      const known = yield* make(
+        subject,
+        rappicard.replace("</table>", `</table><p>${separated}</p>`)
+      );
+
+      assert(Predicate.isTagged(known, "Interpreted"));
+      expect(readModelSafeText(known.description)).toContain("Cargo [número retirado] ");
+      expect(readModelSafeText(known.description)).toContain("2026-01-17 14:30:20");
+      expect(readModelSafeText(known.description)).not.toMatch(
+        /4111|4000|4242|3782|6011|5500|3530|8901/u
+      );
+    })
+);
+
+const textOnly = (text: string): Effect.Effect<NotificationEmailInterpretation> =>
+  interpretContent({
+    content: {
+      subject: "Untrusted subject",
+      html: Option.none(),
+      text: Option.some(text),
+      createdAt: "2026-01-18T12:00:00Z",
+    },
+    context,
+  });
+
+it.effect(
+  "reads a text-only email through the same formats, then hands an unformatted one to the model",
+  () =>
+    Effect.gen(function* () {
+      const bbva = yield* textOnly(
+        [
+          "A continuación encuentras el comprobante de la transacción que realizaste.",
+          "Detalles de la operación:",
+          "Tarjeta terminada en: *0056",
+          "Fecha de la operación: 2026-01-19",
+          "Establecimiento: Comercio <ficticio>",
+          "Valor: $36,900.00",
+          "Hora: 18:45",
+        ].join("\n")
+      );
+
+      assert(Predicate.isTagged(bbva, "Interpreted"));
+      expect(bbva.evidence.formatId).toBe("bbva-card-purchase");
+      expect(encodeMoneyAmount(bbva.extraction.money.amount)).toBe("36900");
+      expect(bbva.extraction.counterparty).toEqual(Option.some("Comercio <ficticio>"));
+
+      const unformatted = yield* textOnly("Compra aprobada por 12.500 en Tienda de prueba");
+      assert(Predicate.isTagged(unformatted, "Unrecognized"));
+      expect(readModelSafeText(unformatted.modelInput.text)).toContain(
+        "Compra aprobada por 12.500 en Tienda de prueba"
+      );
+    })
 );

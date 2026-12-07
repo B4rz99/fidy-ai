@@ -126,6 +126,7 @@ export const TelemetryRegistry = {
     "bancolombia",
     "github",
     "cloudflare-access",
+    "cloudflare-dns",
     "google",
     "microsoft",
     "cloudflare-workers",

@@ -1,4 +1,5 @@
 import {
+  Array as Arr,
   BigDecimal,
   Data,
   DateTime,
@@ -15,11 +16,15 @@ import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
 import { Counterparty, TransactionExtraction } from "~/core/transactions/contract";
 import {
+  type AuthenticatableSender,
+  type ByteView,
   type CaptureInterpretation,
   type CaptureInterpretationEvidence,
   type CaptureInterpretationInput,
   type CaptureOccurrence,
   type CaptureProposal,
+  type ConfirmationUrl,
+  type EmailAuthenticationClaim,
   type InterpretedStatementRow,
   type NeedsReviewReason,
   type NeedsReviewStatementRow,
@@ -27,12 +32,25 @@ import {
   ReviewDraft,
   type StatementAccounting,
   StatementColumnMapping,
+  type SupportedSender,
   captureInterpretationRevision,
   forwardedEmailOutstandingCap,
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
   freeMediaSubmissionCap,
+  googleForwardingSender,
 } from "./contract";
+import {
+  findGmailConfirmation,
+  findQuotedSender,
+  findSupportedSender,
+  isGmailConfirmation as gmailConfirmation,
+  parseMailbox,
+} from "~/core/ingestion/internal/email-admission";
+import {
+  parseDkimPublicKey as parsePublicKey,
+  readSignedMessage,
+} from "~/core/ingestion/internal/dkim";
 
 const captureDateParts = (
   source: Types.ExtractTag<CaptureOccurrence, "LocalDate">
@@ -200,6 +218,69 @@ export const decideMediaAdmission = (
     remaining: Option.some(freeMediaSubmissionCap - input.consumed - 1),
   });
 };
+
+export type EmailAdmission = Data.TaggedEnum<{
+  AutomaticForward: { readonly sender: SupportedSender };
+  GmailForwardingVerification: { readonly confirmation: URL };
+  ManualForward: { readonly sender: SupportedSender };
+  UnsupportedManualForward: {};
+  Refused: {};
+}>;
+
+export const EmailAdmission = Data.taggedEnum<EmailAdmission>();
+
+const authenticatableSender = (address: string): Option.Option<AuthenticatableSender> =>
+  address.toLowerCase() === googleForwardingSender
+    ? Option.some(googleForwardingSender)
+    : findSupportedSender(address);
+
+export const claimEmailAuthentication = ({
+  raw,
+  now,
+}: Readonly<{ raw: ByteView; now: number }>): Option.Option<EmailAuthenticationClaim> =>
+  Option.gen(function* () {
+    const message = yield* readSignedMessage({ raw, addressOf: parseMailbox });
+    const sender = yield* Option.flatMap(message.from, authenticatableSender);
+    const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
+    const verifications = message.verifications(domain, now);
+
+    if (!Arr.isReadonlyArrayNonEmpty(verifications)) return yield* Option.none();
+
+    return { sender, verifications };
+  });
+
+export const isGmailConfirmation = (url: ConfirmationUrl): boolean => gmailConfirmation(url);
+
+export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
+  parsePublicKey(record);
+
+const gmailVerification = (confirmation: Option.Option<URL>): EmailAdmission =>
+  Option.isSome(confirmation)
+    ? EmailAdmission.GmailForwardingVerification({ confirmation: confirmation.value })
+    : EmailAdmission.Refused();
+
+export const decideEmailAdmission = (
+  email: Readonly<{
+    text: Option.Option<string>;
+    html: Option.Option<string>;
+    authenticated: Option.Option<AuthenticatableSender>;
+  }>
+): EmailAdmission =>
+  Option.match(email.authenticated, {
+    onNone: () =>
+      Option.match(findQuotedSender(email), {
+        onNone: () => EmailAdmission.Refused(),
+        onSome: (quoted) =>
+          Option.match(findSupportedSender(quoted), {
+            onNone: () => EmailAdmission.UnsupportedManualForward(),
+            onSome: (sender) => EmailAdmission.ManualForward({ sender }),
+          }),
+      }),
+    onSome: (sender) =>
+      sender === googleForwardingSender
+        ? gmailVerification(findGmailConfirmation(email))
+        : EmailAdmission.AutomaticForward({ sender }),
+  });
 
 export type ForwardedEmailProviderFailureReason =
   | "provider-unavailable"

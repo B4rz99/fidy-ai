@@ -46,7 +46,7 @@ const VisitedReviewWorkspace = (): JSX.Element => {
   if (Option.isNone(current)) return <></>;
 
   return (
-    <div hidden={!active} inert={!active}>
+    <div data-application-retained="" hidden={!active} inert={!active}>
       <Suspense fallback={<PendingRead label="Cargando elementos" />}>
         <ReviewWorkspace
           active={active}

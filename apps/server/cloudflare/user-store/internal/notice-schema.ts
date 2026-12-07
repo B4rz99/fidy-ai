@@ -1,0 +1,11 @@
+export const whatsappNoticeSchema = (): ReadonlyArray<string> => [
+  `CREATE TABLE whatsapp_notices(id TEXT PRIMARY KEY NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL CHECK(kind IN('Welcome','WhatsAppConnected','ForwardingAddress','ManualForwardOutcome','UnsupportedSender','GmailForwardingVerified','ProviderLinkReminder')),
+  natural_key TEXT NOT NULL,notice_json TEXT,correlation TEXT NOT NULL UNIQUE,staged_ms INTEGER NOT NULL,not_before_ms INTEGER NOT NULL,
+  expires_ms INTEGER NOT NULL,retain_until_ms INTEGER NOT NULL,due_ms INTEGER,attempts INTEGER NOT NULL DEFAULT 0,started_ms INTEGER,
+  outcome TEXT CHECK(outcome IN('accepted','rejected','ambiguous','window_closed','withdrawn','unreachable','expired')),
+  UNIQUE(user_id,kind,natural_key),CHECK((outcome IS NULL)=(due_ms IS NOT NULL)),CHECK(outcome IS NULL OR notice_json IS NULL)) STRICT`,
+  "CREATE INDEX whatsapp_notice_due ON whatsapp_notices(due_ms) WHERE outcome IS NULL",
+  "CREATE INDEX whatsapp_notice_retention ON whatsapp_notices(retain_until_ms) WHERE outcome IS NOT NULL",
+  "CREATE INDEX whatsapp_notice_caps ON whatsapp_notices(user_id,kind,staged_ms)",
+];

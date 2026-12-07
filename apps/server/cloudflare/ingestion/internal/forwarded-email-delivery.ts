@@ -1,5 +1,6 @@
 import { sanitizeWorkTrace, workTraceHeaders } from "../../runtime/telemetry/operations";
 import { ForwardedEmailWork } from "../contract";
+import { workUrl } from "./email-capture/hops";
 import { Data, Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";
 
 const boundaryRuntime = ManagedRuntime.make(Layer.empty);
@@ -45,7 +46,7 @@ export const receiveForwardedEmailWork = ({
                 const response = yield* Effect.tryPromise({
                   try: (signal) =>
                     coordinator.getByName(work.value.userId).fetch(
-                      new Request("https://coordinator.internal/forwarded-email-work", {
+                      new Request(workUrl, {
                         method: "POST",
                         headers: { "content-type": "application/json", ...traceHeaders },
                         body,

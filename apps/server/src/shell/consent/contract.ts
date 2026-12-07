@@ -1,3 +1,5 @@
+import type { PendingConsentExchangeId } from "~/core/consent/contract";
+import type { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
 import { Data, type Option, Schema } from "effect";
 import type { UserId } from "~/core/identity/contract";
 import type { OAuthConnectionId } from "~/core/oauth-agents/contract";
@@ -164,4 +166,15 @@ export type RevokeAllPairingConsentsInput = Readonly<{
 export type ExpirePairingConsentsInput = Readonly<{
   current: number;
   candidates: PairingGrantSelection;
+}>;
+
+export type WhatsAppGrant = Readonly<{
+  record: "processing_grant" | "whatsapp_grant";
+  user: UserId;
+  exchange: PendingConsentExchangeId;
+  disclosure: string;
+  disclosureMessage: WhatsAppProviderMessageId;
+  decisionMessage: WhatsAppProviderMessageId;
+  decidedAt: number;
+  receivedAt: number;
 }>;

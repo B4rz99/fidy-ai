@@ -1,5 +1,3 @@
-import { useSearch } from "@tanstack/react-router";
-import { Option } from "effect";
 import { type JSX, useState } from "react";
 import {
   BrowserLoginPairingFeature,
@@ -37,11 +35,9 @@ const LoginMethods = ({
 const AccessMethods = ({
   pairing,
   provider,
-  hasHandoff,
 }: Readonly<{
   pairing: BrowserLoginPresentation;
   provider: ProviderAuthenticationPresentation;
-  hasHandoff: boolean;
 }>): JSX.Element => {
   const [method, setMethod] = useState<"principal" | "email" | "whatsapp">("principal");
 
@@ -60,28 +56,18 @@ const AccessMethods = ({
   };
 
   return method === "principal"
-    ? provider.render(hasHandoff ? null : <LoginMethods choose={choose} />)
+    ? provider.render(<LoginMethods choose={choose} />)
     : pairing.render(method, choose);
 };
 
-export const LoginPage = (): JSX.Element => {
-  const search = useSearch({ from: "/login" });
-
-  return (
-    <AccessLayout>
-      <BrowserLoginPairingFeature>
-        {(pairing) => (
-          <ProviderAuthenticationFeature handoffReference={Option.fromUndefinedOr(search.handoff)}>
-            {(provider) => (
-              <AccessMethods
-                pairing={pairing}
-                provider={provider}
-                hasHandoff={search.handoff !== undefined}
-              />
-            )}
-          </ProviderAuthenticationFeature>
-        )}
-      </BrowserLoginPairingFeature>
-    </AccessLayout>
-  );
-};
+export const LoginPage = (): JSX.Element => (
+  <AccessLayout>
+    <BrowserLoginPairingFeature>
+      {(pairing) => (
+        <ProviderAuthenticationFeature>
+          {(provider) => <AccessMethods pairing={pairing} provider={provider} />}
+        </ProviderAuthenticationFeature>
+      )}
+    </BrowserLoginPairingFeature>
+  </AccessLayout>
+);

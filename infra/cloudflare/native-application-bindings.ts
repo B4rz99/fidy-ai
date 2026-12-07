@@ -4,7 +4,10 @@ import { type Output, map } from "alchemy/Output";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 import { ApprovedOpenAiModel } from "@fidy/server/hosted-inference-contract";
 import { EmailAddress } from "@fidy/server/email-authentication-contract";
-import { WhatsAppBusinessPhoneNumberId } from "@fidy/server/whatsapp-contract";
+import {
+  NoticeTemplateConfiguration,
+  WhatsAppBusinessPhoneNumberId,
+} from "@fidy/server/whatsapp-contract";
 import { installedOrigins } from "@fidy/server/browser-transport";
 import { resolveLocalCanonicalReadBearer } from "../../apps/server/cloudflare/runtime/operations";
 import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
@@ -118,7 +121,34 @@ export const ingressBindings = Effect.fn(function* (release: NativeRelease) {
   };
 });
 
-export const operatingBindings = Effect.gen(function* () {
+const NoticeTemplatesJson = Schema.String.check(
+  Schema.makeFilter((text) =>
+    Option.isSome(Schema.decodeOption(Schema.fromJsonString(NoticeTemplateConfiguration))(text))
+  )
+);
+
+const { ProviderLinkReminder, GmailForwardingVerified } = NoticeTemplateConfiguration.fields;
+
+const developmentNoticeTemplates = Schema.encodeSync(
+  Schema.fromJsonString(NoticeTemplateConfiguration)
+)({
+  ProviderLinkReminder: {
+    name: "fidy_provider_link_reminder",
+    language: "es",
+    approval: "approved",
+    body: ProviderLinkReminder.fields.body.literal,
+  },
+  GmailForwardingVerified: {
+    name: "fidy_gmail_forwarding_verified",
+    language: "es",
+    approval: "approved",
+    body: GmailForwardingVerified.fields.body.literal,
+  },
+});
+
+export const operatingBindings = Effect.fn(function* (release: NativeRelease) {
+  const noticeTemplates = Config.schema(NoticeTemplatesJson, "NOTICE_TEMPLATES_JSON");
+
   const bound = (name: string, defaultValue = ""): Config.Config<string> =>
     Config.String(name).pipe(Config.withDefault(defaultValue));
 
@@ -130,6 +160,9 @@ export const operatingBindings = Effect.gen(function* () {
     WEEKLY_QUESTION_TEMPLATE_JSON: bound("WEEKLY_QUESTION_TEMPLATE_JSON"),
     PROACTIVITY_ENABLED: bound("PROACTIVITY_ENABLED", "disabled"),
     PROACTIVITY_TEMPLATE_JSON: bound("PROACTIVITY_TEMPLATE_JSON"),
+    NOTICE_TEMPLATES_JSON: release.development
+      ? noticeTemplates.pipe(Config.withDefault(developmentNoticeTemplates))
+      : noticeTemplates,
     PROACTIVITY_ASK_AFTER: bound("PROACTIVITY_ASK_AFTER", "4"),
     PROACTIVITY_PAUSE_AFTER: bound("PROACTIVITY_PAUSE_AFTER", "2"),
     PRICING_PUBLISH_AUDIENCE: bound("PRICING_PUBLISH_AUDIENCE"),

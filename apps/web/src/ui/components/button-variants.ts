@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-foreground aria-invalid:border-foreground aria-invalid:ring-3 aria-invalid:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-foreground aria-disabled:pointer-events-none aria-disabled:border-disabled-border aria-disabled:bg-disabled aria-disabled:text-disabled-foreground aria-invalid:border-foreground aria-invalid:ring-3 aria-invalid:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
@@ -16,12 +16,12 @@ export const buttonVariants = cva(
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive disabled:bg-destructive disabled:text-destructive-foreground",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive disabled:bg-destructive disabled:text-destructive-foreground aria-disabled:bg-destructive aria-disabled:text-destructive-foreground",
         "destructive-outline":
           "border-error-foreground bg-transparent text-error-foreground hover:bg-error-subtle active:bg-error-subtle",
         "destructive-text":
           "bg-transparent text-error-foreground hover:bg-error-subtle active:bg-error-subtle",
-        link: "text-foreground underline underline-offset-4 hover:text-muted-foreground",
+        link: "text-foreground underline underline-offset-4 hover:text-muted-foreground disabled:border-transparent disabled:bg-transparent aria-disabled:border-transparent aria-disabled:bg-transparent",
       },
       contentLayout: {
         singleLine: "",
@@ -47,6 +47,8 @@ export const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-12",
+        "icon-round": "size-11 rounded-full lg:size-9",
+        inline: "min-h-11 gap-2 px-3 py-2.5 lg:min-h-9 lg:py-1",
       },
     },
     compoundVariants: [

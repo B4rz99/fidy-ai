@@ -1,7 +1,9 @@
 @media (min-width: 901px) {
   .application-workspace [data-transaction-slot~="transaction-workspace"] {
+    flex: 1 1 auto;
     contain: layout;
-    margin-top: -90px;
+    margin-top: calc(-1 * var(--application-controls-band));
+    min-height: 0;
   }
 }
 [data-transaction-slot~="transaction-workspace"] {
@@ -743,12 +745,18 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   min-height: 100svh;
   padding: 0;
 }
+@media (min-width: 901px) {
+  [data-transaction-slot~="transaction-workspace"] {
+    height: 100%;
+    min-height: 0;
+  }
+}
 [data-transaction-slot~="transaction-columns"] {
   flex: 1;
 }
 @media (min-width: 901px) {
   [data-transaction-slot~="transaction-workspace"] > .workspace-page-header {
-    padding-right: 180px;
+    padding-right: 158px;
   }
 }
 [data-transaction-slot~="transaction-columns"] {
@@ -779,6 +787,15 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   top: 0;
   min-height: calc(100svh - 72px);
   align-self: start;
+}
+@media (min-width: 901px) {
+  [data-transaction-slot~="transaction-records"],
+  [data-transaction-slot~="transaction-context-panel"] {
+    min-height: 0;
+  }
+  [data-transaction-slot~="transaction-context-panel"] {
+    align-self: stretch;
+  }
 }
 [data-transaction-slot~="transaction-context-panel"] h2 {
   font-size: 19px;

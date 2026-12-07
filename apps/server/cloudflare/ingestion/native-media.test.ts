@@ -4,7 +4,7 @@ import { Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "../financial-user-store.test-fixture";
 import { native, nativeBillingPlatform } from "../user-store.test-fixture";
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
 
 const setup = Effect.fn(function* (bsuid: string = "CO.13491208655302741918") {
@@ -68,7 +68,9 @@ const setup = Effect.fn(function* (bsuid: string = "CO.13491208655302741918") {
       "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES('22570000-0000-4000-8000-000000000001',?,'processing_grant',?,?)",
       alice.user,
       owner.now,
-      yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+      yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+        whatsappSignupDisclosure()
+      )
     );
   });
 

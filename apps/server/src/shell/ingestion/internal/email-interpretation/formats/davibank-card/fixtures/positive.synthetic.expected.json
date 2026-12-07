@@ -1,0 +1,9 @@
+{
+  "formatId": "davibank-card",
+  "revision": "davibank-card-v2",
+  "amount": "12500",
+  "currency": "COP",
+  "occurredAt": "2026-01-15T15:15:30.000Z",
+  "counterparty": "COMERCIO FICTICIO",
+  "accountHints": { "instrumentLabel": "visa oro" }
+}

@@ -69,7 +69,7 @@
             "$ref": "#/components/schemas/UtcTimestamp"
           },
           "lastUsedAt": {
-            "$ref": "#/components/schemas/Union_21"
+            "$ref": "#/components/schemas/Union_22"
           },
           "recipientLabel": {
             "$ref": "#/components/schemas/PATRecipientLabel"
@@ -2643,14 +2643,7 @@
                 "$ref": "#/components/schemas/InterpretationRevision"
               },
               "reason": {
-                "enum": [
-                  "canonical-validation-failed",
-                  "unsupported-content",
-                  "unknown-format",
-                  "ambiguous-format",
-                  "invalid-format"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/Union_17"
               },
               "receivedEmailId": {
                 "maxLength": 256,
@@ -2737,7 +2730,7 @@
                 "$ref": "#/components/schemas/InterpretationRevision"
               },
               "reason": {
-                "$ref": "#/components/schemas/Union_17"
+                "$ref": "#/components/schemas/Union_18"
               },
               "receivedEmailId": {
                 "maxLength": 256,
@@ -2825,17 +2818,10 @@
               "reason": {
                 "anyOf": [
                   {
-                    "enum": [
-                      "canonical-validation-failed",
-                      "unsupported-content",
-                      "unknown-format",
-                      "ambiguous-format",
-                      "invalid-format"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/Union_17"
                   },
                   {
-                    "$ref": "#/components/schemas/Union_17"
+                    "$ref": "#/components/schemas/Union_18"
                   }
                 ]
               },
@@ -5262,10 +5248,10 @@
             "type": "string"
           },
           "frequency": {
-            "$ref": "#/components/schemas/Union_19"
+            "$ref": "#/components/schemas/Union_20"
           },
           "kind": {
-            "$ref": "#/components/schemas/Union_18"
+            "$ref": "#/components/schemas/Union_19"
           },
           "money": {
             "$ref": "#/components/schemas/Objects_58"
@@ -6007,7 +5993,7 @@
             "$ref": "#/components/schemas/UtcTimestamp"
           },
           "lastUsedAt": {
-            "$ref": "#/components/schemas/Union_21"
+            "$ref": "#/components/schemas/Union_22"
           },
           "recipientLabel": {
             "$ref": "#/components/schemas/PATRecipientLabel"
@@ -14148,29 +14134,29 @@
       },
       "Union_17": {
         "enum": [
+          "canonical-validation-failed",
+          "unsupported-content",
+          "unknown-format",
+          "ambiguous-format",
+          "invalid-format",
+          "model-uncertain",
+          "category-uncertain"
+        ],
+        "type": "string"
+      },
+      "Union_18": {
+        "enum": [
           "provider-retrieval-failed",
           "processing-interrupted",
           "consent-revoked"
         ],
         "type": "string"
       },
-      "Union_18": {
+      "Union_19": {
         "enum": [
           "income",
           "expense",
           "transfer"
-        ],
-        "type": "string"
-      },
-      "Union_19": {
-        "enum": [
-          "weekly",
-          "fortnightly",
-          "twice-monthly",
-          "monthly",
-          "quarterly",
-          "half-yearly",
-          "yearly"
         ],
         "type": "string"
       },
@@ -14183,6 +14169,18 @@
         "type": "string"
       },
       "Union_20": {
+        "enum": [
+          "weekly",
+          "fortnightly",
+          "twice-monthly",
+          "monthly",
+          "quarterly",
+          "half-yearly",
+          "yearly"
+        ],
+        "type": "string"
+      },
+      "Union_21": {
         "anyOf": [
           {
             "additionalProperties": false,
@@ -14251,7 +14249,7 @@
           }
         ]
       },
-      "Union_21": {
+      "Union_22": {
         "anyOf": [
           {
             "$ref": "#/components/schemas/UtcTimestamp"
@@ -22694,16 +22692,16 @@
                           "$ref": "#/components/schemas/AccessTier"
                         },
                         "canonicalCalls": {
-                          "$ref": "#/components/schemas/Union_20"
+                          "$ref": "#/components/schemas/Union_21"
                         },
                         "forwardedEmails": {
-                          "$ref": "#/components/schemas/Union_20"
+                          "$ref": "#/components/schemas/Union_21"
                         },
                         "hostedHistoryTurns": {
-                          "$ref": "#/components/schemas/Union_20"
+                          "$ref": "#/components/schemas/Union_21"
                         },
                         "mediaSubmissions": {
-                          "$ref": "#/components/schemas/Union_20"
+                          "$ref": "#/components/schemas/Union_21"
                         }
                       },
                       "required": [
@@ -23004,7 +23002,7 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Union_18"
+              "$ref": "#/components/schemas/Union_19"
             }
           },
           {
@@ -23012,7 +23010,7 @@
             "name": "frequency",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Union_19"
+              "$ref": "#/components/schemas/Union_20"
             }
           },
           {
@@ -23209,7 +23207,7 @@
                                 "$ref": "#/components/schemas/Money_2"
                               },
                               "kind": {
-                                "$ref": "#/components/schemas/Union_18"
+                                "$ref": "#/components/schemas/Union_19"
                               },
                               "remaining": {
                                 "$ref": "#/components/schemas/Money_2"

@@ -1,28 +1,41 @@
-import { DateTime, Function, Option, Schema } from "effect";
+import { Array as Arr, DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
 import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { AccountHints, type NotificationCurrencyBasis } from "~/core/transactions/contract";
-import type { EmailDocument } from "./document";
+import {
+  AccountHints,
+  Counterparty,
+  type NotificationCurrencyBasis,
+} from "~/core/transactions/contract";
+import type { EmailDocument, EmailText } from "./document";
 import type { FormatInterpretation } from "./format-definition";
 
-const rowCell = (row: ReadonlyArray<string>, index: number): string => {
-  const cell = row[index];
+const labelledValues = (
+  document: EmailDocument,
+  labels: ReadonlyArray<string>
+): ReadonlyArray<EmailText> =>
+  document.rows.filter((row) => labels.includes(row.label.normalized)).map((row) => row.value);
 
-  if (cell === undefined) throw new Error(`Missing email table cell ${index}`);
-
-  return cell;
-};
+const onlyValue = (values: ReadonlyArray<EmailText>): Option.Option<EmailText> =>
+  Option.filter(Arr.head(values), () => values.length === 1);
 
 export const findField: {
   (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<string>;
   (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<string>;
-} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) => {
-  const values = document.rows
-    .filter((row) => row.length === 2 && labels.includes(rowCell(row, 0)))
-    .map((row) => rowCell(row, 1));
+} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) =>
+  Option.filter(
+    Option.map(onlyValue(labelledValues(document, labels)), (value) => value.normalized),
+    (value) => value !== ""
+  )
+);
 
-  return values.length === 1 && values[0] !== "" ? Option.some(rowCell(values, 0)) : Option.none();
-});
+export const findCounterparty: {
+  (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<Counterparty>;
+  (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<Counterparty>;
+} = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) =>
+  Option.flatMap(onlyValue(labelledValues(document, labels)), (value) =>
+    Schema.decodeOption(Counterparty)(value.readable)
+  )
+);
 
 type CurrencyEvidence = Readonly<{
   currency: Currency;
@@ -37,16 +50,14 @@ export type FormatCurrencyDefault = Readonly<{
 
 const currencyFieldLabels = ["currency", "currency:", "moneda", "moneda:"];
 
-const minimumCompleteFinancialDigits = 10;
-
 export const resolveCurrency = (input: {
   document: EmailDocument;
   amountText: string;
   defaultRule: FormatCurrencyDefault;
 }): Option.Option<CurrencyEvidence> => {
-  const currencyFields = input.document.rows
-    .filter((row) => currencyFieldLabels.includes(rowCell(row, 0)))
-    .map((row) => rowCell(row, 1));
+  const currencyFields = labelledValues(input.document, currencyFieldLabels).map(
+    (value) => value.normalized
+  );
 
   if (currencyFields.length > 1) return Option.none();
   const localEvidenceText = [input.amountText, ...currencyFields].join(" ");
@@ -61,7 +72,7 @@ export const resolveCurrency = (input: {
   if (distinctCodes.length > 1 || /[€£¥]/u.test(localEvidenceText)) return Option.none();
 
   if (distinctCodes.length === 1) {
-    const decoded = Schema.decodeUnknownOption(Currency)(rowCell(distinctCodes, 0));
+    const decoded = Option.flatMap(Arr.head(distinctCodes), Schema.decodeUnknownOption(Currency));
 
     return Option.map(decoded, (currency) => ({
       currency,
@@ -79,20 +90,6 @@ export const resolveCurrency = (input: {
     ...input.defaultRule,
     numericText: input.amountText.replaceAll("$", "").trim(),
   });
-};
-
-export const containsCompleteFinancialNumber = (text: string): boolean => {
-  for (const match of text.matchAll(/[0-9][0-9 .-]*[0-9]/gu)) {
-    const candidate = match[0].trim();
-
-    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}$/u.test(candidate)) continue;
-
-    if (Array.from(candidate.matchAll(/[0-9]/gu)).length >= minimumCompleteFinancialDigits) {
-      return true;
-    }
-  }
-
-  return false;
 };
 
 export type AmountStyle = "comma-grouped" | "comma-grouped-decimal" | "dot-grouped";
@@ -182,6 +179,7 @@ export const makeInterpretation = (input: {
   dateStyle: DateStyle;
   context: CapturedInterpretationContext;
   accountHints: AccountHints;
+  counterparty: Option.Option<Counterparty>;
   currencyDefault: FormatCurrencyDefault;
 }): Option.Option<FormatInterpretation> =>
   Option.all({
@@ -199,6 +197,7 @@ export const makeInterpretation = (input: {
         currencyBasis: currency.basis,
         occurredAt,
         accountHints: input.accountHints,
+        counterparty: input.counterparty,
       }))
     )
   );

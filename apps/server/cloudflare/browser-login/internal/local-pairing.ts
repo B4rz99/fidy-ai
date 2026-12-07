@@ -3,6 +3,7 @@ import { Clock, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schem
 import { proofPolicy } from "../contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import {
+  ChannelCallerCheck,
   FrozenChannelApproval,
   channelInspectUrl,
   directoryName,
@@ -228,9 +229,9 @@ export const localChannelRequest = Effect.fn(function* (
   const sql = yield* SqliteClient;
 
   if (request.url === localCallerUrl) {
-    const caller = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({ portfolio: Schema.String, bsuid: Schema.String })
-    )(yield* Effect.tryPromise(() => request.json()));
+    const caller = yield* Schema.decodeEffect(Schema.fromJsonString(ChannelCallerCheck))(
+      yield* Effect.tryPromise(() => request.text())
+    );
 
     const [raw] =
       yield* sql`SELECT id FROM users WHERE whatsapp_portfolio_id=${caller.portfolio} AND whatsapp_bsuid=${caller.bsuid} AND lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;

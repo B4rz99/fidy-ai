@@ -39,8 +39,8 @@ require resubmission. Metadata remains within the existing one-year history purp
 
 Expired items explain their source's resubmission route. Extractos and images open the fixed Fidy
 WhatsApp chat without preparing or sending a message; users attach the material from their linked
-WhatsApp. Email items explain that forwarding is currently unavailable and suggest manual entry in
-Transactions, without inventing a destination or promising processing through disabled intake.
+WhatsApp. Email items ask the User to forward the bank's original email again to their Forwarding address,
+which they can request in the Fidy WhatsApp chat, without showing or inventing an address.
 Supported resubmission begins a new review and leaves the expired item unchanged. Created items
 retain their Transaction link rather than inviting another
 submission. The detail respects the earlier observed original deadline when showing expiry guidance.

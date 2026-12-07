@@ -1,7 +1,7 @@
 # React
 
 Use this page for component identity, synchronization adapters, async rendering, and React API
-selection. Fidy pins React and React DOM **19.3.1**, with **19.3.0** types, in
+selection. Fidy pins React and React DOM **19.3.1**, with **19.3.3** React types, in
 [`apps/web/package.json`](../apps/web/package.json). Runtime tarball SHA-512 integrities were
 checked against `bun.lock` on 2026-10-21; public exports/declarations confirm the APIs below.
 

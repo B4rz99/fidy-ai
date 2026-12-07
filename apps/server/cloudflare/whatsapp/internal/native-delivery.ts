@@ -91,8 +91,11 @@ const stage = Effect.fn(function* (work: Send) {
   return exact !== undefined;
 });
 
-const reserve = Effect.fn(function* (work: Send, env: Pick<ExternalEventBindings, "DIRECTORY">) {
-  if (!(yield* stage(work).pipe(withStoreCapacity("growth")))) return answer(conflictStatus);
+export const reserveDelivery = Effect.fn(function* (
+  work: Send,
+  env: Pick<ExternalEventBindings, "DIRECTORY">
+) {
+  if (!(yield* stage(work).pipe(withStoreCapacity("growth")))) return false;
   yield* reserveExternalEventRoute(env.DIRECTORY, {
     kind: "whatsapp",
     lookup: work.correlation,
@@ -106,7 +109,53 @@ const reserve = Effect.fn(function* (work: Send, env: Pick<ExternalEventBindings
   const ready =
     yield* sql`UPDATE whatsapp_deliveries SET route_ready=1 WHERE user_id=${work.userId} AND family=${work.family} AND operation_id=${work.operationId} AND correlation=${work.correlation} AND content_digest=${work.contentDigest} AND state='staged' AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1`;
 
-  return answer(ready.length === 1 ? noContentStatus : conflictStatus);
+  return ready.length === 1;
+});
+
+const reserve = Effect.fn(function* (work: Send, env: Pick<ExternalEventBindings, "DIRECTORY">) {
+  return answer((yield* reserveDelivery(work, env)) ? noContentStatus : conflictStatus);
+});
+
+const claimFamily = Effect.fn(function* (
+  work: Send,
+  enabled: { category: boolean; weekly: boolean }
+) {
+  if (work.family === "disclosure") return yield* claimLocalDisclosure(work, enabled);
+
+  if (work.family !== "proactivity") return true;
+  const sql = yield* SqliteClient;
+
+  const [ready] =
+    yield* sql`SELECT 1 FROM whatsapp_deliveries WHERE user_id=${work.userId} AND family='proactivity' AND operation_id=${work.operationId} AND correlation=${work.correlation} AND route_ready=1 AND started_ms IS NULL AND state='staged'`;
+
+  return ready !== undefined && (yield* claimLocalReminderPurpose(work, enabled));
+});
+
+export const startDelivery = Effect.fn(function* (work: Send, now: number) {
+  const sql = yield* SqliteClient;
+  const guard = sendAllowed(work, now);
+
+  const result = yield* sql.unsafe(
+    `UPDATE whatsapp_deliveries SET started_ms=?,state='sending' WHERE user_id=? AND family=? AND operation_id=? AND correlation=? AND endpoint=? AND state='staged' AND route_ready=1 AND portfolio=? AND bsuid=? AND sandbox_phone IS ? AND content_digest=? AND original_deadline_ms IS ? AND started_ms IS NULL AND (original_deadline_ms IS NULL OR original_deadline_ms>?) AND EXISTS(${guard.sql})
+        AND (family<>'hosted' OR NOT EXISTS(SELECT 1 FROM hosted_whatsapp_inbound i WHERE i.user_id=whatsapp_deliveries.user_id AND i.turn_id=whatsapp_deliveries.operation_id) OR EXISTS(SELECT 1 FROM hosted_turns t JOIN hosted_whatsapp_inbound i ON i.turn_id=t.id AND i.user_id=t.user_id WHERE t.id=whatsapp_deliveries.operation_id AND t.user_id=whatsapp_deliveries.user_id AND t.state='proposed' AND t.deadline_ms=whatsapp_deliveries.original_deadline_ms AND i.answer_digest=whatsapp_deliveries.content_digest AND i.correlation=whatsapp_deliveries.correlation AND i.endpoint=whatsapp_deliveries.endpoint AND i.portfolio=whatsapp_deliveries.portfolio AND i.bsuid=whatsapp_deliveries.bsuid AND i.sandbox_phone IS whatsapp_deliveries.sandbox_phone)) RETURNING 1`,
+    [
+      now,
+      work.userId,
+      work.family,
+      work.operationId,
+      work.correlation,
+      work.endpoint,
+      work.portfolio,
+      work.bsuid,
+      work.sandboxPhone,
+      work.contentDigest,
+      work.deadline,
+      now,
+      ...guard.params,
+    ]
+  );
+
+  return result.length === 1;
 });
 
 const start = Effect.fn(function* (work: Send, enabled: { category: boolean; weekly: boolean }) {
@@ -119,40 +168,9 @@ const start = Effect.fn(function* (work: Send, enabled: { category: boolean; wee
 
       if (live === undefined) return answer(conflictStatus);
 
-      if (work.family === "disclosure" && !(yield* claimLocalDisclosure(work, enabled))) {
-        return answer(conflictStatus);
-      }
+      if (!(yield* claimFamily(work, enabled))) return answer(conflictStatus);
 
-      if (work.family === "proactivity") {
-        const [ready] =
-          yield* sql`SELECT 1 FROM whatsapp_deliveries WHERE user_id=${work.userId} AND family='proactivity' AND operation_id=${work.operationId} AND correlation=${work.correlation} AND route_ready=1 AND started_ms IS NULL AND state='staged'`;
-
-        if (ready === undefined || !(yield* claimLocalReminderPurpose(work, enabled))) {
-          return answer(conflictStatus);
-        }
-      }
-
-      const result = yield* sql.unsafe(
-        `UPDATE whatsapp_deliveries SET started_ms=?,state='sending' WHERE user_id=? AND family=? AND operation_id=? AND correlation=? AND endpoint=? AND state='staged' AND route_ready=1 AND portfolio=? AND bsuid=? AND sandbox_phone IS ? AND content_digest=? AND original_deadline_ms IS ? AND started_ms IS NULL AND (original_deadline_ms IS NULL OR original_deadline_ms>?) AND EXISTS(${guard.sql})
-        AND (family<>'hosted' OR NOT EXISTS(SELECT 1 FROM hosted_whatsapp_inbound i WHERE i.user_id=whatsapp_deliveries.user_id AND i.turn_id=whatsapp_deliveries.operation_id) OR EXISTS(SELECT 1 FROM hosted_turns t JOIN hosted_whatsapp_inbound i ON i.turn_id=t.id AND i.user_id=t.user_id WHERE t.id=whatsapp_deliveries.operation_id AND t.user_id=whatsapp_deliveries.user_id AND t.state='proposed' AND t.deadline_ms=whatsapp_deliveries.original_deadline_ms AND i.answer_digest=whatsapp_deliveries.content_digest AND i.correlation=whatsapp_deliveries.correlation AND i.endpoint=whatsapp_deliveries.endpoint AND i.portfolio=whatsapp_deliveries.portfolio AND i.bsuid=whatsapp_deliveries.bsuid AND i.sandbox_phone IS whatsapp_deliveries.sandbox_phone)) RETURNING 1`,
-        [
-          now,
-          work.userId,
-          work.family,
-          work.operationId,
-          work.correlation,
-          work.endpoint,
-          work.portfolio,
-          work.bsuid,
-          work.sandboxPhone,
-          work.contentDigest,
-          work.deadline,
-          now,
-          ...guard.params,
-        ]
-      );
-
-      return answer(result.length === 1 ? claimedStatus : conflictStatus);
+      return answer((yield* startDelivery(work, now)) ? claimedStatus : conflictStatus);
     })
   );
 });
@@ -223,6 +241,12 @@ const status = Effect.fn(function* (work: typeof DeliveredObservation.Type, limi
   return yield* settled;
 });
 
+export const recordDeliveryReply = Effect.fn(function* (work: typeof SendReply.Type) {
+  const sql = yield* SqliteClient;
+  yield* sql`UPDATE whatsapp_deliveries SET state=${work.state},provider_message_id=coalesce(provider_message_id,${work.message}) WHERE user_id=${work.userId} AND family=${work.family} AND operation_id=${work.operationId} AND correlation=${work.correlation}
+    AND endpoint=${work.endpoint} AND started_ms IS NOT NULL AND state='sending' AND (provider_message_id IS NULL OR provider_message_id=${work.message}) AND NOT EXISTS(SELECT 1 FROM erasure_requests WHERE state<>'Draining')`;
+});
+
 export const nativeDeliveryRequest = Effect.fn(function* (
   request: Request,
   env: Pick<ExternalEventBindings, "DIRECTORY"> &
@@ -249,9 +273,7 @@ export const nativeDeliveryRequest = Effect.fn(function* (
     const work = yield* Schema.decodeUnknownEffect(SendReply)(body);
 
     if (!owns(work.userId)) return answer(noContentStatus);
-    const sql = yield* SqliteClient;
-    yield* sql`UPDATE whatsapp_deliveries SET state=${work.state},provider_message_id=coalesce(provider_message_id,${work.message}) WHERE user_id=${work.userId} AND family=${work.family} AND operation_id=${work.operationId} AND correlation=${work.correlation}
-      AND endpoint=${work.endpoint} AND started_ms IS NOT NULL AND state='sending' AND (provider_message_id IS NULL OR provider_message_id=${work.message}) AND NOT EXISTS(SELECT 1 FROM erasure_requests WHERE state<>'Draining')`;
+    yield* recordDeliveryReply(work);
 
     return answer(noContentStatus);
   }

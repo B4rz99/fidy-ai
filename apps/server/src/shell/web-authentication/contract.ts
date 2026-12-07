@@ -11,8 +11,9 @@ import {
 import { IdentityGroup } from "~/shell/identity/contract";
 import { RecoveryGroup } from "~/shell/recovery/contract";
 import { ConnectionBrowserApi } from "~/shell/connections/contract";
+import { WhatsAppConnectionGroup } from "~/shell/onboarding/contract";
 
-export { fidyWhatsAppUrl, ProviderHandoffSearch } from "~/shell/provider-authentication/contract";
+export { fidyWhatsAppUrl } from "~/shell/provider-authentication/contract";
 
 export type { AuthenticationProvider } from "~/shell/provider-authentication/contract";
 
@@ -58,6 +59,7 @@ export class WebAuthApi extends HttpApi.make("webAuth")
   .add(BrowserSessionGroup)
   .add(ProcessingConsentGroup)
   .add(ProviderAuthenticationGroup)
+  .add(WhatsAppConnectionGroup)
   .add(OAuthReviewGroup)
   .add(OAuthConnectionsGroup)
   .addHttpApi(ConnectionBrowserApi)

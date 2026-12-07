@@ -1,0 +1,9 @@
+{
+  "formatId": "bbva-card-purchase",
+  "revision": "bbva-card-purchase-v2",
+  "amount": "36900",
+  "currency": "COP",
+  "occurredAt": "2026-01-19T23:45:00.000Z",
+  "counterparty": "Comercio ficticio*dl",
+  "accountHints": {}
+}

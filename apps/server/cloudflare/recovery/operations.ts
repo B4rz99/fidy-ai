@@ -31,6 +31,18 @@ export const retainedRecoveryPairingsQuery = (): OwnedStatement => ({
   params: [],
 });
 
+export const installBackupRecoveryCode = (
+  input: Readonly<{ user: string; digest: Uint8Array; createdAt: number }>
+): OwnedStatement => ({
+  sql: "INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) SELECT ?,?,?,1 WHERE NOT EXISTS(SELECT 1 FROM backup_recovery_credentials WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING 1",
+  params: [input.user, input.digest, input.createdAt, input.user],
+});
+
+export const backupRecoveryCodeQuery = (user: string): OwnedStatement => ({
+  sql: "SELECT lower(hex(code_digest)) AS digest FROM backup_recovery_credentials WHERE user_id=?",
+  params: [user],
+});
+
 export const recoveryCodeDigest: typeof nativeRecoveryCodeDigest = (...args) =>
   nativeRecoveryCodeDigest(...args);
 

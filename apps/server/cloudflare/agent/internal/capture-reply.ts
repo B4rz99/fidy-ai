@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import {
   formatWhatsAppCategory as categoryText,
+  formatWhatsAppCounterparty as counterpartyText,
   formatWhatsAppLocalDate as localDateText,
   formatWhatsAppMoney as moneyText,
 } from "../../../src/shell/channels/whatsapp/operations";
@@ -24,9 +25,21 @@ export const transactionReceipt = ({
   if (Option.isNone(result)) return Option.none();
   const transaction = result.value.data;
 
+  const inflow = transaction.direction === "inflow";
+  const category = categoryText(transaction.categoryId);
+
+  const destination = Option.match(Option.flatMap(transaction.counterparty, counterpartyText), {
+    onNone: () => ` en ${Option.getOrElse(category, () => "la categoría elegida")}`,
+    onSome: (counterparty) =>
+      `${inflow ? " de" : " en"} ${counterparty}${Option.match(category, {
+        onNone: () => "",
+        onSome: (label) => ` (${label})`,
+      })}`,
+  });
+
   return Option.map(localDateText({ date: transaction.occurredAt, timeZone }), (date) =>
     TranscriptText.make(
-      `Registré ${transaction.direction === "inflow" ? "un ingreso" : "un gasto"} de ${moneyText(transaction.money)} en ${Option.getOrElse(categoryText(transaction.categoryId), () => "la categoría elegida")}, del ${date}.`
+      `Registré ${inflow ? "un ingreso" : "un gasto"} de ${moneyText(transaction.money)}${destination}, del ${date}.`
     )
   );
 };

@@ -974,7 +974,7 @@ const describeOtherChange = (
 
     if (operation === "ingestion.enableEmailForwarding") {
       return Option.some(
-        "Activar tu dirección de correo de Fidy para recibir los comprobantes que reenvíes."
+        "Activar tu dirección de reenvío para recibir los comprobantes que reenvíes."
       );
     }
 

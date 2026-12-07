@@ -1,6 +1,7 @@
 import { ReviewUnavailable } from "../contract";
 import { Effect, Option, Schema } from "effect";
 import PostalMime from "postal-mime";
+import { readableEmailHtml } from "../../../src/shell/ingestion/operations";
 
 const maximumEmailBytes = 1_048_576;
 
@@ -31,7 +32,9 @@ export const materialText = ({
     if (bytes.byteLength > maximumEmailBytes) return Option.none();
     const email = yield* Effect.tryPromise(() => PostalMime.parse(bytes));
 
-    return Option.fromUndefinedOr(email.text ?? email.html);
+    return Option.orElse(Option.fromUndefinedOr(email.text), () =>
+      Option.flatMap(Option.fromUndefinedOr(email.html), readableEmailHtml)
+    );
   }).pipe(
     Effect.tapError(Effect.logDebug),
     Effect.mapError(() => new ReviewUnavailable())

@@ -3,7 +3,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Result, Schema } from "effect";
 import { expect } from "vitest";
 import { DisclosureSnapshot } from "../../src/core/consent/contract";
-import { currentDisclosureFor, webSignupDisclosure } from "../../src/shell/consent/operations";
+import { webSignupDisclosure, whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import {
   ProcessingAuthorization,
   ProcessingConsentStatus,
@@ -121,7 +121,7 @@ const setup = Effect.fn(function* () {
 
   const second = yield* granted(db, bob, {
     reference: remoteGrant,
-    disclosure: currentDisclosureFor(),
+    disclosure: whatsappSignupDisclosure(),
   });
 
   return { db, first, second };

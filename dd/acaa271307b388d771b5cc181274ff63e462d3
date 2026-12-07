@@ -1,0 +1,45 @@
+GLOSSARY.md
+  s_ef745b7c44c118::t_f3eabe9a88f449 275,278-279
+SECURITY_STANDARDS.md
+  s_ef745b7c44c118::t_55ef62eb4ed639 240
+bun.lock
+  s_ef745b7c44c118::t_7d383646b51741 34,767,769,771,773,775,777,779,781,783,785,787,789,791,793,795,797,799,801,803,1875
+docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md
+  s_ef745b7c44c118::t_798eed43c1df5d 3,5,240
+docs/operations/client-support-facts-recheck.md
+  s_ef745b7c44c118::t_c40f6e52d2835a 1-41
+docs/operations/host-matrix-checks.md
+  s_ef745b7c44c118::t_071ecec48ae5cb 1-110
+package.json
+  s_ef745b7c44c118::t_e063d9f3956d55 95
+scripts/check-lint-suppressions.test.ts
+  s_ef745b7c44c118::t_1363496eb19316 117,128
+scripts/mcp/README.md
+  s_ef745b7c44c118::t_abded4a76cf1c6 10-27
+scripts/mcp/production-catalog.ts
+  s_ef745b7c44c118::t_81d1bf87f729d7 6-7,11-13,16-21,25-27,29-30,33-35,39-42,44-48,51-53,57-58,60,65
+scripts/mcp/production-journey.ts
+  s_ef745b7c44c118::t_d2620d47d9de88 1-216
+scripts/mcp/production-native.test.ts
+  s_ef745b7c44c118::t_ec5c44624d1b64 44,54,59-60,68,75,77,88,258-263,270-291
+scripts/mcp/production-native.ts
+  s_ef745b7c44c118::t_224c70a9c38a90 145-146,624-628,748-762,815-819,849-891,1247,1558-1559,1980
+tsconfig.base.json
+  s_ef745b7c44c118::t_18873800d714e7 118,134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ddacaa271307b388d771b5cc181274ff63e462d3",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

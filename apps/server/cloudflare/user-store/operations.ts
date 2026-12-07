@@ -8,7 +8,7 @@ import {
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
-import { whatsappNoticeSchema } from "./internal/notice-schema";
+import { noticeSeenSchema, whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1351,6 +1351,11 @@ export const userStoreHistory: StoreHistory = {
       version: 49,
       id: "whatsapp-grant-consent",
       statements: whatsappGrantConsentSchema(),
+    },
+    {
+      version: 50,
+      id: "notice-seen-state",
+      statements: noticeSeenSchema(),
     },
   ],
 };

@@ -7,11 +7,12 @@ import {
   oauthIssuer,
   oauthPaths,
 } from "../../src/shell/oauth-agents/contract";
-import { type PATScope, defaultPATLifetimeDays } from "../../src/core/tokens/contract";
+import { type PATScope } from "../../src/core/tokens/contract";
+import { defaultOAuthConnectionLifetimeDays } from "../../src/core/oauth-agents/contract";
 import { webSignupDisclosure } from "../../src/shell/consent/operations";
 import { browser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
-import { publicClient } from "./native-grant.test-fixture";
+import { publicClient } from "../native-grant.test-fixture";
 import { alice, seed } from "../financial-user-store.test-fixture";
 
 const weekMs = 604800000;
@@ -64,7 +65,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         )(yield* native(() => anonymousReview.json()));
 
         expect(projected.visitor).toBe("unknown");
-        expect(projected.defaultLifetimeDays).toBe(defaultPATLifetimeDays);
+        expect(projected.defaultLifetimeDays).toBe(defaultOAuthConnectionLifetimeDays);
         expect(projected.consentRevision).toBe(webSignupDisclosure().revision);
 
         const begun = yield* browser(runtime).pair;

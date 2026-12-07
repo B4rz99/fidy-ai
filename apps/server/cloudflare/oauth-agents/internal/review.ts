@@ -8,7 +8,8 @@ import {
   OAuthReviewChoice,
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
-import { type PATScopes, defaultPATLifetimeDays } from "../../../src/core/tokens/contract";
+import { type PATScopes } from "../../../src/core/tokens/contract";
+import { defaultOAuthConnectionLifetimeDays } from "../../../src/core/oauth-agents/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { oauthScopeCopy } from "../../../src/core/oauth-agents/operations";
 import { oauthResponse as response } from "./response";
@@ -83,7 +84,7 @@ export const projectReview = (
       consentRevision: webSignupDisclosure().revision,
       consentText: webSignupDisclosure().text,
       consentPolicyUrl: webSignupDisclosure().policy.publicUrl,
-      defaultLifetimeDays: defaultPATLifetimeDays,
+      defaultLifetimeDays: defaultOAuthConnectionLifetimeDays,
     });
 
     return response({

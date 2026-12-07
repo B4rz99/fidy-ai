@@ -1,10 +1,11 @@
+import { SecureRandom } from "effect/crypto";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
-import { oauthIssuer, oauthPaths, oauthResource } from "../../src/shell/oauth-agents/contract";
-import { alice, bob, seed } from "../financial-user-store.test-fixture";
-import { browserOrigins } from "../runtime/contract";
-import { native, nativeOAuthPlatform } from "../user-store.test-fixture";
+import { oauthIssuer, oauthPaths, oauthResource } from "../src/shell/oauth-agents/contract";
+import { alice, bob, seed } from "./financial-user-store.test-fixture";
+import { browserOrigins } from "./runtime/contract";
+import { native, nativeOAuthPlatform } from "./user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 
 type NativeResponse = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
@@ -52,15 +53,17 @@ export const publicClient = Effect.fn(function* (
     )
   );
 
-  authorize.search = new URLSearchParams({
+  const parameters = new URLSearchParams({
     client_id,
     response_type: "code",
     redirect_uri: "https://client.example/callback",
     resource: oauthResource,
     code_challenge_method: "S256",
     code_challenge: challenge,
-    scope: scopes.join(" "),
-  }).toString();
+  });
+
+  if (scopes.length !== 0) parameters.set("scope", scopes.join(" "));
+  authorize.search = parameters.toString();
 
   const start = yield* native(() =>
     runtime.dispatchFetch(authorize.href, { headers, redirect: "manual" })
@@ -81,21 +84,22 @@ export const publicClient = Effect.fn(function* (
   return { start, client_id, verifier };
 });
 
-const approved = Effect.fn(function* (
-  runtime: Miniflare,
-  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
-  scopes: ReadonlyArray<string>
-) {
+export const seedOAuthOwners = Effect.fn(function* (runtime: Miniflare) {
   const owner = yield* seed(runtime, alice);
   yield* seed(runtime, bob);
   yield* owner.exec(
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES(?,?,'processing_grant',?)",
-    "consent-test",
+    "consent-test-" + SecureRandom.uuidV4Unsafe(),
     alice.user,
     owner.now
   );
 
-  const session = (path: string, subject: typeof alice, payload?: unknown): NativeResponse =>
+  return owner;
+});
+
+export const oauthBrowserSession =
+  (runtime: Miniflare) =>
+  (path: string, subject: typeof alice, payload?: unknown): NativeResponse =>
     native(() =>
       runtime.dispatchFetch(oauthIssuer + path, {
         method: payload === undefined ? "GET" : "POST",
@@ -109,7 +113,17 @@ const approved = Effect.fn(function* (
       })
     );
 
-  const requestId = new URL(start.headers.get("location") ?? "").pathname.split("/").at(-1) ?? "";
+export const reviewRequestId = (start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>): string =>
+  new URL(start.headers.get("location") ?? "").pathname.split("/").at(-1) ?? "";
+
+const connectAgent = Effect.fn(function* (
+  runtime: Miniflare,
+  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
+  scopes: ReadonlyArray<string>
+) {
+  const session = oauthBrowserSession(runtime);
+
+  const requestId = reviewRequestId(start);
   const review = yield* session(oauthPaths.review + "?requestId=" + requestId, alice);
   expect(review.status).toBe(status.ok);
 
@@ -137,7 +151,18 @@ const approved = Effect.fn(function* (
 
   const code = new URL(callback).searchParams.get("code") ?? "";
 
-  return { owner, session, connectionId, code };
+  return { session, connectionId, code };
+});
+
+const approved = Effect.fn(function* (
+  runtime: Miniflare,
+  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
+  scopes: ReadonlyArray<string>
+) {
+  const owner = yield* seedOAuthOwners(runtime);
+  const connected = yield* connectAgent(runtime, start, scopes);
+
+  return { owner, ...connected };
 });
 
 export const nativeGrantWithScopes = Effect.fn(function* (
@@ -247,3 +272,34 @@ export const protocolFor =
       })
     );
   };
+
+export const additionalGrant = Effect.fn(function* (
+  runtime: Miniflare,
+  scopes: ReadonlyArray<string> = ["read", "write"]
+) {
+  const { start, client_id, verifier } = yield* publicClient(runtime, scopes);
+  const { code, connectionId } = yield* connectAgent(runtime, start, scopes);
+
+  const exchange = yield* native(() =>
+    runtime.dispatchFetch(oauthIssuer + oauthPaths.token, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id,
+        resource: oauthResource,
+        code,
+        grant_type: "authorization_code",
+        redirect_uri: "https://client.example/callback",
+        code_verifier: verifier,
+      }).toString(),
+    })
+  );
+
+  expect(exchange.status).toBe(status.ok);
+
+  const credential = yield* Schema.decodeUnknownEffect(tokenPair)(
+    yield* native(() => exchange.json())
+  );
+
+  return { credential, connectionId };
+});

@@ -3,6 +3,7 @@ import { allowancePeriod } from "../../../src/core/quotas/operations";
 import type { QuotaStatus } from "../../../src/core/quotas/contract";
 import { canonicalRequestProtection } from "../contract";
 import { canonicalAllowanceHeaders } from "../../../src/shell/quotas/contract";
+import type { NextStep } from "../../../src/shell/public-http/contract";
 
 export const canonicalAdmissionUnavailable = (): Response =>
   Response.json(
@@ -59,16 +60,28 @@ export const rateLimited = (): Response =>
     }
   );
 
-export const exhausted = (current: number): Response =>
+export const paywallTierRefusal = (input: { readonly next: ReadonlyArray<NextStep> }): Response =>
+  Response.json(
+    {
+      error: { code: "paywall_required", message: "This operation requires Pro access." },
+      next: [...input.next],
+    },
+    { status: 402 }
+  );
+
+export const exhausted = (input: {
+  readonly current: number;
+  readonly next: ReadonlyArray<NextStep>;
+}): Response =>
   Response.json(
     {
       error: {
         code: "quota_exhausted",
         message: "Your Free canonical-call allowance is exhausted.",
         allowance: "canonical_call",
-        resetsAt: DateTime.formatIso(allowancePeriod(DateTime.makeUnsafe(current)).resetsAt),
+        resetsAt: DateTime.formatIso(allowancePeriod(DateTime.makeUnsafe(input.current)).resetsAt),
       },
-      next: [],
+      next: [...input.next],
     },
     { status: 429 }
   );

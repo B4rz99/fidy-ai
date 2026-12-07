@@ -27,6 +27,7 @@ import {
   registerWebUser as registerWeb,
   registerWhatsAppUser as registerWhatsApp,
 } from "./internal/registration";
+import { readLocalOnboarding as onboardingStep } from "./internal/step";
 import {
   recordActivation as activation,
   amendOnboardingAnswer as amendAnswer,
@@ -94,3 +95,5 @@ export const offerWhatsAppConnection: typeof offerConnection = (...args) =>
   offerConnection(...args);
 
 export const onboardingStanding: typeof standingOf = (...args) => standingOf(...args);
+
+export const readLocalOnboarding: typeof onboardingStep = (...args) => onboardingStep(...args);

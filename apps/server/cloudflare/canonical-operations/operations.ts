@@ -10,6 +10,7 @@ import {
   readLocalReminder,
 } from "../insights/operations";
 import { readLocalMemories } from "../memory/operations";
+import { readLocalNotices } from "../notices/operations";
 import type { UserId } from "../../src/core/identity/contract";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { UserStoreBindings } from "../directory/contract";
@@ -19,6 +20,7 @@ import {
   reserveBatchForwarding,
 } from "../ingestion/operations";
 import { queryLocalConnections } from "../connections/operations";
+import { readLocalOnboarding } from "../onboarding/operations";
 import { readLocalProfile } from "../identity/operations";
 import { recurringDiscoveryIntervalMs } from "../recurring/contract";
 import {
@@ -60,6 +62,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
   id === "identity.getCurrentUser" ||
   id === "transactions.updateTransactions" ||
   [
+    "notices.listNotices",
     "memory.remember",
     "memory.revise",
     "memory.forget",
@@ -79,6 +82,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
     "ingestion.abandonStatementSubmission",
     "ingestion.skipNeedsReviewItem",
     "ingestion.resolveNeedsReviewItem",
+    "onboarding.getOnboarding",
   ].includes(id);
 
 type ReadOwner =
@@ -98,6 +102,7 @@ type NativeRead = (
 >;
 
 const localReads = new Map<string, NativeRead>([
+  ["notices.listNotices", readLocalNotices],
   ["memory.recall", readLocalMemories],
   ["insights.getReminderSchedule", readLocalReminder],
   ["identity.getCurrentUser", readLocalProfile],
@@ -180,6 +185,20 @@ const localBatchQuery = Effect.fn(function* (unit: LocalBatchRoute) {
 
   if (unit.operation.id === "insights.listPendingInsights") {
     return Option.some(yield* pendingPageResponse(unit));
+  }
+
+  if (unit.operation.id === "onboarding.getOnboarding") {
+    return Option.some(
+      yield* runLocalMutation({
+        ...unit,
+        input: Effect.succeedSome(true),
+        work: (_input, user) =>
+          readLocalOnboarding(user, {
+            emailCaptureDeclined:
+              new URL(unit.request.url).searchParams.get("emailCapture") === "declined",
+          }),
+      })
+    );
   }
 
   const read = localReads.get(unit.operation.id);

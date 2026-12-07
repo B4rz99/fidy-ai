@@ -1,4 +1,4 @@
-import { native } from "../user-store.test-fixture";
+import { native } from "./user-store.test-fixture";
 import { Effect } from "effect";
 
 export type DkimKey = Readonly<{ privateKey: CryptoKey; record: string }>;

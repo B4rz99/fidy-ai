@@ -6,16 +6,16 @@ description: Configura MCP remoto y autoriza Claude Code en Fidy.
 En una terminal del proyecto donde usarás Claude Code, ejecuta:
 
 ```sh
-claude mcp add-json fidy '{"type":"http","url":"https://api.fidyapp.com/mcp","oauth":{"scopes":"read"}}'
+claude mcp add --transport http fidy https://api.fidyapp.com/mcp
 ```
 
 Abre Claude Code, ejecuta `/mcp`, selecciona Fidy y elige autenticar. Completa la [aprobación en Fidy](/conectar/mcp#conecta). Luego pide: «Consulta mis transacciones en COP».
 
 ## Registrar y corregir
 
-Para crear y corregir transacciones, configura `oauth.scopes` como `read write` y comienza una nueva autorización. Es una cadena con permisos separados por espacios. Si ya existe una configuración llamada `fidy`, actualízala con los controles de MCP de tu cliente antes de volver a autenticar.
+La conexión ya propone Consultar y Crear y modificar, de modo que registrar y corregir transacciones funciona desde la primera autorización. Si prefieres solo consulta, desmarca Crear y modificar en la pantalla de Fidy antes de aprobar.
 
-Conserva `dashboard` únicamente si necesitas ver o editar el tablero. Revisa siempre los permisos en la pantalla de Fidy.
+Solicita `dashboard` únicamente si necesitas ver o editar el tablero. Revisa siempre los permisos en la pantalla de Fidy.
 
 ## Confirmaciones
 

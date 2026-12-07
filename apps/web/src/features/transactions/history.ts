@@ -73,7 +73,9 @@ const continuationInput = Schema.Struct({
 });
 
 const nextCursor = (page: TransactionPage, period: HistoryInput): Option.Option<string> => {
-  const next = page.next.find((suggestion) => suggestion.tool === "transactions.listTransactions");
+  const next = page.next.find(
+    (suggestion) => "tool" in suggestion && suggestion.tool === "transactions.listTransactions"
+  );
 
   if (next === undefined) return Option.none();
 

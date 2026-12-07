@@ -6,7 +6,7 @@ import { allowancePeriod } from "../../src/core/quotas/operations";
 import { oauthIssuer, oauthResource } from "../../src/shell/oauth-agents/contract";
 import { alice, category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
+import { nativeGrant, protocolFor, tokenPair } from "../native-grant.test-fixture";
 
 const mixedClients = Effect.gen(function* () {
   const fixture = yield* nativeGrant;

@@ -1,0 +1,29 @@
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_3eeaf49568bcea 211-214,237-240
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  s_ef745b7c44c118::t_a49aee1ac631ae 52-58,125-127,189-191
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_4a009bcab806aa 89,143-149,158,184-189
+apps/server/cloudflare/whatsapp/internal/notice-staging.ts
+  s_ef745b7c44c118::t_08f366acdb4574 2,34,38-40,50,60,71
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_5e910410c9dbfd 384-393,401-402,22169
+apps/server/src/shell/notices/contract.ts
+  s_ef745b7c44c118::t_03e4cdf4f44c81 12,33,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d3c1ad58d97b92a943fd8e56b7ef7854aec5fd7",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

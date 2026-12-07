@@ -1,0 +1,19 @@
+apps/server/test/core/ingestion/email-admission.test.ts
+  s_ef745b7c44c118::t_385e9fac4189e4 118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "16d9078f180f361cf92c4f79b00a9816a3a23f22",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

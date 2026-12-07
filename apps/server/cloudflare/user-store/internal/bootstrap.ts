@@ -12,7 +12,10 @@ import {
   OAuthReviewChoice,
   oauthIssuer,
 } from "../../../src/shell/oauth-agents/contract";
-import { isReviewedOAuthExpiration } from "../../../src/core/oauth-agents/operations";
+import {
+  isReviewedOAuthExpiration,
+  requestedScopes,
+} from "../../../src/core/oauth-agents/operations";
 import { PATScopes } from "../../../src/core/tokens/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { registerWebUser } from "../../onboarding/operations";
@@ -29,7 +32,6 @@ import {
 import { boundedJsonBody } from "../../http/operations";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
 import { newId } from "../../secret-material/operations";
-import { requestedScopes } from "../../oauth-agents/internal/bootstrap";
 import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
 
 const missingStatus = 404;

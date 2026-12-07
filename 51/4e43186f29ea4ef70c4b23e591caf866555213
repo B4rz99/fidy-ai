@@ -1,0 +1,67 @@
+apps/server/cloudflare/notices/operations.ts
+  s_ef745b7c44c118::t_ad1f42e21f2b4a 5-8,13-17
+apps/server/cloudflare/whatsapp/internal/notice-delivery.ts
+  s_ef745b7c44c118::t_8f96b2c42b63d8 281-305
+  s_ef745b7c44c118::t_83b00fc455b2a8 45
+apps/server/test/core/notices/operations.test.ts
+  s_ef745b7c44c118::t_159b645c6fe275 7
+  s_ef745b7c44c118::t_f8e0e3209e6156 124,126-155
+  s_ef745b7c44c118::t_c80e74268d7d44 125
+infra/cloudflare/native-application-bindings.ts
+  s_ef745b7c44c118::t_b105dc5c136761 130-135,152-163
+infra/cloudflare/native-application-plan.test.ts
+  s_ef745b7c44c118::t_aa6a8cdb19c72e 72-83
+apps/server/src/shell/channels/whatsapp/contract.ts
+  s_ef745b7c44c118::t_8a4ba6c5043ea0 138-149
+apps/server/src/core/notices/operations.ts
+  s_ef745b7c44c118::t_ad053776354537 101-122
+  s_ef745b7c44c118::t_4e23b818558348 22-25
+apps/server/cloudflare/notices/internal/warnings.ts
+  s_ef745b7c44c118::t_89b2b3737d3d87 37,43,65,84-111
+  s_ef745b7c44c118::t_9d0c2305bb55e2 1-36,38-42,44-64,66-83,112-113
+apps/server/src/core/notices/contract.ts
+  s_ef745b7c44c118::t_3640ee9873e98b 6
+  s_ef745b7c44c118::t_7e8cb388b17880 30
+  s_ef745b7c44c118::t_9b5cf821a7b386 16-21
+  s_ef745b7c44c118::t_0a81115e3aba5a 31-33
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_51c88fdafcb927 11
+  s_ef745b7c44c118::t_3647a700f18909 1364
+  s_ef745b7c44c118::t_ea22ea0462f4bd 12-15,1365-1368
+apps/server/ARCHITECTURE.md
+  s_ef745b7c44c118::t_e8d82de820a2e0 126-127
+  s_ef745b7c44c118::t_0eeedd5d28c654 138-146
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_ef745b7c44c118::t_b61d23f5b07cb9 125-136
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_f4beb38be6feaf 603
+  s_ef745b7c44c118::t_c0c749bf7f6e06 933
+  s_ef745b7c44c118::t_37de03ea906b3b 207
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  s_ef745b7c44c118::t_34536e620ed252 119
+  s_ef745b7c44c118::t_69bccab9cfbf01 86,99,176
+  s_ef745b7c44c118::t_1c1c108ab3db4f 137,146
+  s_ef745b7c44c118::t_226ee6d66b58aa 1-85,87-98,100-118,120-136,138-145,147-175,177-180
+docs/operations/production-releases.md
+  s_ef745b7c44c118::t_26e5ecce145823 22
+apps/server/cloudflare/user-store/internal/notice-schema.ts
+  s_ef745b7c44c118::t_be294607f8c238 30-46
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_ae0d257ba7dbb4 273-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "514e43186f29ea4ef70c4b23e591caf866555213",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

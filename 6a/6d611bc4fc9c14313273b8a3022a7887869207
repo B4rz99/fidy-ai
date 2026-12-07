@@ -1,0 +1,27 @@
+DESIGN.md
+  s_ef745b7c44c118::t_740062565aee70 185-191
+apps/docs/src/content/docs/conectar/claude-y-chatgpt.md
+  s_ef745b7c44c118::t_5c32ef950deae3 3,6,8,12,17,43
+apps/docs/src/content/docs/conectar/mcp.md
+  s_ef745b7c44c118::t_6b8100c69d91c3 10
+apps/docs/src/content/docs/index.md
+  s_ef745b7c44c118::t_2debc9e8b19383 10
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_2c3a256c906363 239-242,278-281,290-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a6d611bc4fc9c14313273b8a3022a7887869207",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

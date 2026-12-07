@@ -199,7 +199,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
     })
       .annotate(
         OpenApi.Description,
-        "Read the enabled address, remaining Free units in the current America/Bogota month, deferred email count, and exact reset instant. Trial and Pro report an uncapped remaining allowance."
+        "The Automatic forwarding setup query. Read the enabled address, the exact Gmail filter criteria for the current supported senders with its revision, the ordered setup steps and the live setup status: not-started, verification-confirmed once Fidy has confirmed Gmail's forwarding verification, or first-automatic-capture once a DKIM-verified Automatic forwarding capture has been seen. Also reports remaining Free units in the current America/Bogota month, deferred email count, and exact reset instant. Trial and Pro report an uncapped remaining allowance. Requesting it counts as forwarding enabled."
       )
       .annotateMerge(read)
   )

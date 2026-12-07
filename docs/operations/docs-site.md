@@ -17,9 +17,9 @@ examples in Spanish, and exact operation/field names unchanged. Keep planned fea
 contributor instructions outside the site. The three primary tasks are connecting an agent,
 recording/correcting Transactions, and querying finances.
 
-The Gmail guide's filter in `apps/docs/src/content/docs/correo/gmail.md` is the only docs copy of
-the supported senders from [ADR 0064](../adr/0064-whatsapp-first-onboarding-and-email-capture.md);
-update it whenever that list changes.
+The Gmail guide's filter in `apps/docs/src/content/docs/correo/gmail.md` is regenerated from the
+supported senders at every build by `apps/docs/scripts/generate-gmail-guide.ts`, so it never drifts
+from the setup query agents read.
 
 To refresh the generated reference from the committed canonical server artifact:
 

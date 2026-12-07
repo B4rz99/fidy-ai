@@ -118,6 +118,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(activated.result.structuredContent.next.map(({ tool }) => tool)).toEqual([
           "ingestion.getEmailForwarding",
         ]);
+        expect(activated.result.structuredContent.next[0]?.hint).toContain(
+          "asking before changing any mail setting"
+        );
+        expect(activated.result.structuredContent.next[0]?.hint).toContain("Manual forward");
 
         const repeated = yield* callOnboarding(protocol, credential.access_token);
         expect(repeated.result.structuredContent.data.step).toBe("email-capture");

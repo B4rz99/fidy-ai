@@ -1,0 +1,33 @@
+apps/server/cloudflare/canonical-operations/internal/local-owners.ts
+  s_ef745b7c44c118::t_f106a24a44c2b9 27,227-229
+apps/server/cloudflare/mcp/native-catalog.test.ts
+  s_ef745b7c44c118::t_c85fd07b13b387 53
+apps/server/cloudflare/oauth-agents/native-grant.test-fixture.ts
+  s_ef745b7c44c118::t_025644dd60ab1f 2,25-28,56,63-66,87-89,97-102,116-126,154,162-163,165,281
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_59628692122159 6053-6082,11480-11512,16103,16784,17776,18720,18856,19700,20267,20403,20539,21790,21928-22069,22072,22249,24019,24286,25434,25723,26690-26692
+apps/server/contracts/operation-policy.json
+  s_ef745b7c44c118::t_56051fe15769b5 99,174,264,406,533,548,574,634,649,724,744-758,768,901,931,1111,1126
+apps/server/src/shell/api.ts
+  s_ef745b7c44c118::t_ea9c9f4a40bb65 19,42
+apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json
+  s_ef745b7c44c118::t_ec5021cc9e3241 5458,5461-5477
+apps/server/src/shell/observability/canonical-metadata.generated.json
+  s_ef745b7c44c118::t_5e1cc2b6769b97 318,320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "55ce6174c51737cf3ed1aca908563cacd8895f59",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

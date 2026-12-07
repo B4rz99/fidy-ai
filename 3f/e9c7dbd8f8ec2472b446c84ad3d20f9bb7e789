@@ -1,0 +1,19 @@
+docs/operations/reviewer-account.md
+  s_ef745b7c44c118::t_88083941b946cd 26-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3fe9c7dbd8f8ec2472b446c84ad3d20f9bb7e789",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

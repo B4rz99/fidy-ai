@@ -1,17 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import {
-  Cause,
-  Clock,
-  Data,
-  DateTime,
-  Effect,
-  Exit,
-  Match,
-  Option,
-  Predicate,
-  Result,
-  Schema,
-} from "effect";
+import { Cause, Clock, Data, DateTime, Effect, Exit, Match, Option, Result, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import type { DeliveryWindow } from "../../../src/core/_shared/time";
@@ -32,7 +20,7 @@ import {
   type NoticeOutcome,
   type TemplateNoticeKind,
 } from "../../../src/core/notices/contract";
-import { decideNotice, retryNoticeAt } from "../../../src/core/notices/operations";
+import { decideNotice, noticeStaleness, retryNoticeAt } from "../../../src/core/notices/operations";
 import {
   HostedDeliveryCorrelationToken,
   type InsightTemplateUnavailable,
@@ -42,6 +30,7 @@ import {
 } from "../../../src/shell/channels/whatsapp/contract";
 import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/runtime";
 import { isLinkReminderWanted } from "../../onboarding/operations";
+import { liveOAuthConnection } from "../../oauth-agents/operations";
 import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
 import {
   chargeLocalProvider,
@@ -280,29 +269,33 @@ const deliveryOf = Effect.fn(function* (due: Due) {
 const stillWanted = Effect.fn(function* (due: Due, now: number) {
   const sql = yield* SqliteClient;
 
-  if (Predicate.isTagged(due.notice, "ProviderLinkReminder")) {
-    return yield* isLinkReminderWanted(due.row.user_id, due.notice.trialEndsAt, now);
-  }
+  return yield* Match.value(noticeStaleness(due.notice)).pipe(
+    Match.tagsExhaustive({
+      Always: () => Effect.succeed(true),
+      ProviderLink: ({ trialEndsAt }) => isLinkReminderWanted(due.row.user_id, trialEndsAt, now),
+      OAuthConnection: ({ connectionId, expiresAt }) =>
+        liveOAuthConnection({
+          user: due.row.user_id,
+          id: connectionId,
+          expiresAt,
+          now,
+        }),
+      TrialPeriod: ({ trialEndsAt }) =>
+        Effect.gen(function* () {
+          const paying = activePaidSubscriptionCondition({
+            userId: due.row.user_id,
+            nowEpochMs: now,
+          });
 
-  if (Predicate.isTagged(due.notice, "OAuthConnectionExpiring")) {
-    const wanted =
-      yield* sql`SELECT 1 FROM oauth_connections WHERE user_id=${due.row.user_id} AND id=${due.notice.connectionId} AND expires_at_ms=${due.notice.expiresAt} AND expires_at_ms>${now} AND revoked_at_ms IS NULL`;
+          const wanted = yield* sql.unsafe(
+            `SELECT 1 FROM users WHERE id=? AND trial_ends_at_ms=? AND trial_ends_at_ms>? AND NOT ${paying.sql}`,
+            [due.row.user_id, trialEndsAt, now, ...paying.params]
+          );
 
-    return wanted.length === 1;
-  }
-
-  if (Predicate.isTagged(due.notice, "TrialPeriodEnding")) {
-    const paying = activePaidSubscriptionCondition({ userId: due.row.user_id, nowEpochMs: now });
-
-    const wanted = yield* sql.unsafe(
-      `SELECT 1 FROM users WHERE id=? AND trial_ends_at_ms=? AND trial_ends_at_ms>? AND NOT ${paying.sql}`,
-      [due.row.user_id, due.notice.trialEndsAt, now, ...paying.params]
-    );
-
-    return wanted.length === 1;
-  }
-
-  return true;
+          return wanted.length === 1;
+        }),
+    })
+  );
 });
 
 const start = Effect.fn(function* (

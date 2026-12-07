@@ -1,3 +1,8 @@
+import {
+  liveOAuthConnection as liveOAuthConnectionOwned,
+  readExpiringOAuthConnections as readExpiringOAuthConnectionsOwned,
+  readLiveOAuthConnections as readLiveOAuthConnectionsOwned,
+} from "./internal/connection-readings";
 import { nativeManagement } from "./internal/native-management";
 import { canonicalLocalRequest } from "./internal/native-operation";
 import { accessSubject, denied as denyAccess, nativeCaller } from "./internal/native-access";
@@ -26,3 +31,12 @@ export const localOAuthCanonicalRequest: typeof canonicalLocalRequest = (...args
 
 export const handleLocalOAuthManagement: typeof nativeManagement = (input) =>
   nativeManagement(input);
+
+export const readLiveOAuthConnections: typeof readLiveOAuthConnectionsOwned = (...args) =>
+  readLiveOAuthConnectionsOwned(...args);
+
+export const readExpiringOAuthConnections: typeof readExpiringOAuthConnectionsOwned = (...args) =>
+  readExpiringOAuthConnectionsOwned(...args);
+
+export const liveOAuthConnection: typeof liveOAuthConnectionOwned = (...args) =>
+  liveOAuthConnectionOwned(...args);

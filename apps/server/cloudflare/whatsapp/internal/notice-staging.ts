@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { Notice, type NoticeAdmission, type NoticeId } from "../../../src/core/notices/contract";
+import { Notice, type NoticeAdmission, NoticeId } from "../../../src/core/notices/contract";
 import { decideNoticeAdmission, scheduleNotice } from "../../../src/core/notices/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
@@ -25,6 +25,51 @@ const admission = Effect.fn(function* (user: UserId, notice: Notice, now: number
     repeated: repeated !== undefined,
     staged: staged.map((row) => row.staged_ms),
   });
+});
+
+const AgentNoticeRow = Schema.Struct({
+  id: NoticeId,
+  notice_json: Schema.String,
+  staged_ms: Schema.Int,
+});
+
+const agentNoticeCondition =
+  "user_id=? AND seen_ms IS NULL AND kind<>'WhatsAppConnected' AND not_before_ms<=? AND retain_until_ms>?";
+
+export const readAgentNotices = Effect.fn(function* ({
+  user,
+  current,
+  limit,
+}: Readonly<{ user: UserId; current: number; limit: number }>) {
+  const sql = yield* SqliteClient;
+
+  const [unreadRow] = yield* sql.unsafe(
+    `SELECT count(*) AS unread FROM whatsapp_notices WHERE ${agentNoticeCondition}`,
+    [user, current, current]
+  );
+
+  const unread = yield* Schema.decodeUnknownEffect(Schema.Struct({ unread: Schema.Int }))(
+    unreadRow
+  );
+
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(AgentNoticeRow))(
+    yield* sql.unsafe(
+      `SELECT id,notice_json,staged_ms FROM whatsapp_notices WHERE ${agentNoticeCondition} ORDER BY staged_ms DESC,id DESC LIMIT ?`,
+      [user, current, current, limit]
+    )
+  );
+
+  const notices = yield* Effect.forEach(rows, (row) =>
+    Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
+      Effect.map((notice) => ({
+        id: row.id,
+        notice,
+        stagedAt: DateTime.makeUnsafe(row.staged_ms),
+      }))
+    )
+  );
+
+  return { unread: unread.unread, notices };
 });
 
 export const admitNotice = Effect.fn(function* (user: UserId, notice: Notice) {

@@ -1,0 +1,16 @@
+apps/web/package.json
+  h_c6d49c804e0ad2 41
+bun.lock
+  h_c6d49c804e0ad2 146,2075
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "485f87b000aaa3f754f155a8b15dfe8226c99807",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

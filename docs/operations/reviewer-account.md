@@ -23,10 +23,12 @@ sign-in code path in the product.
 
 1. The workspace administrator creates the identity and hands the credentials to the operator
    through the operator's credential custody. Never commit the address's password anywhere.
-2. From any MCP host or the CLI, start a Fidy connection. In the OAuth review at
-   `app.fidyapp.com`, accept the processing Consent and choose **Continuar con Google**, signing
-   in with the reviewer identity. This creates the reviewer User, its ConsentRecord and
-   TrialPeriod through the ordinary signup path. Disconnect that test connection afterwards in
+2. In any remote-MCP host (for example Claude Code with
+   `claude mcp add --transport http fidy https://api.fidyapp.com/mcp`), start a Fidy connection.
+   In the OAuth review at `app.fidyapp.com`, accept the processing Consent and choose
+   **Continuar con Google**, signing in with the reviewer identity. This creates the reviewer
+   User, its ConsentRecord and TrialPeriod through the ordinary signup path. Disconnect that test
+   connection afterwards in
    [Configuración → Accesos](https://app.fidyapp.com/settings/access); it is not the reviewer's.
 3. Grant the reviewer User manual Pro so a TrialPeriod expiry cannot interrupt a review window:
 

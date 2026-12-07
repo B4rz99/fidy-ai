@@ -1,4 +1,5 @@
 import { NodeFileSystem } from "@effect/platform-node";
+import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { Effect, Predicate, Schedule, Schema } from "effect";
 import { expect } from "vitest";
@@ -228,5 +229,120 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(result.instructions).toContain("tested email capture");
       expect(result.instructions).toContain("walk the User through the same steps");
     })
+  );
+
+  const sendManualForward = Effect.fn(function* (
+    runtime: Miniflare,
+    recipient: string,
+    html: string
+  ) {
+    const { PRIVATE_EMAIL: worker } = yield* native(() =>
+      runtime.getBindings<{ PRIVATE_EMAIL: Pick<Fetcher, "fetch"> }>("core")
+    );
+
+    const sent = yield* native(() =>
+      worker.fetch("https://fixture.invalid/production", {
+        method: "POST",
+        headers: { "fidy-fixture-to": recipient },
+        body: manualForward({
+          to: recipient,
+          quotedSender: bbvaCardPurchase.quotedSender,
+          html,
+        }),
+      })
+    );
+
+    expect(sent.status).toBe(204);
+  });
+
+  const senderChangeNotices = (
+    reply: typeof NoticesToolResult.Type
+  ): typeof NoticesToolResult.Type.result.structuredContent.data =>
+    reply.result.structuredContent.data.filter(({ notice }) =>
+      Predicate.isTagged(notice, "SupportedSendersChanged")
+    );
+
+  const readSenderChange = Effect.fn(function* (
+    protocol: ReturnType<typeof protocolFor>,
+    token: string
+  ) {
+    const reply = yield* readNotices(protocol, token).pipe(
+      Effect.filterOrFail(
+        (read) => senderChangeNotices(read).length > 0,
+        () => "pending" as const
+      ),
+      Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+    );
+
+    return senderChangeNotices(reply);
+  });
+
+  test.effect(
+    "stages one supported-senders-changed Notice with the setup query's revision and criteria when the senders change",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, credential } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          oauthEmailPlatform
+        );
+
+        const protocol = protocolFor(runtime);
+        const setup = yield* setupForwarding(protocol, credential.access_token);
+        const { address, filter } = setup.result.structuredContent.data;
+
+        yield* owner.exec(
+          "UPDATE forwarding_addresses SET announced_filter_revision='senders-00000000'"
+        );
+
+        yield* sendManualForward(runtime, address.address, bbvaCardPurchase.html);
+
+        const changed = yield* readSenderChange(protocol, credential.access_token);
+
+        expect(changed).toHaveLength(1);
+
+        const announcement = yield* Schema.decodeUnknownEffect(
+          Notice.cases.SupportedSendersChanged
+        )(changed[0]?.notice);
+
+        expect(announcement.revision).toBe(filter.revision);
+        expect(announcement.criteria).toBe(filter.criteria);
+
+        yield* sendManualForward(
+          runtime,
+          address.address,
+          bbvaCardPurchase.html.replace("36,900.00", "41,200.00")
+        );
+
+        const reply = yield* readNotices(protocol, credential.access_token).pipe(
+          Effect.filterOrFail(hasManualForwardOutcome, () => "pending" as const),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        expect(senderChangeNotices(reply)).toHaveLength(0);
+      })
+  );
+
+  test.effect(
+    "stages no supported-senders-changed Notice while the User's filter revision is current",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, credential } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          oauthEmailPlatform
+        );
+
+        const protocol = protocolFor(runtime);
+        const setup = yield* setupForwarding(protocol, credential.access_token);
+        const recipient = setup.result.structuredContent.data.address.address;
+
+        yield* sendManualForward(runtime, recipient, bbvaCardPurchase.html);
+
+        const reply = yield* readNotices(protocol, credential.access_token).pipe(
+          Effect.filterOrFail(hasManualForwardOutcome, () => "pending" as const),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        expect(senderChangeNotices(reply)).toHaveLength(0);
+      })
   );
 });

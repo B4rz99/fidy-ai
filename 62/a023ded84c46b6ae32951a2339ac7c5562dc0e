@@ -1,0 +1,19 @@
+apps/server/cloudflare/notices/internal/warnings.ts
+  s_ef745b7c44c118::t_bf24029da77c0e 67-74,127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "62a023ded84c46b6ae32951a2339ac7c5562dc0e",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

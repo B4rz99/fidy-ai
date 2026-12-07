@@ -12,5 +12,15 @@ bun.lock
     "h_c6d49c804e0ad2": {
       "author": "obarbozaa <obarbozaa@gmail.com>"
     }
+  },
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
   }
 }

@@ -1,0 +1,59 @@
+DESIGN.md
+  s_ef745b7c44c118::t_354d831aa3045e 185-191
+apps/docs/src/content/docs/conectar/claude-y-chatgpt.md
+  s_ef745b7c44c118::t_594d9e7209fee2 3,6,8,12,17,43
+apps/docs/src/content/docs/conectar/mcp.md
+  s_ef745b7c44c118::t_09f3a30d35adbc 10
+apps/docs/src/content/docs/index.md
+  s_ef745b7c44c118::t_9e8de62b66c3aa 10
+apps/server/cloudflare/directory/contract.ts
+  s_ef745b7c44c118::t_ee7f6c5ddba786 17-20,77-82
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_3e754a3b2ca014 35,269-271,310-311,313,337,342,349-350,384,386,403,412-414
+apps/server/cloudflare/notices/internal/warnings.ts
+  s_ef745b7c44c118::t_2b0468ccdb6eab 17-35,55,83,115,121
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_36d42cdbc5a9a7 5,40-147,554-736
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_bcf39c7fc7aaa6 3,13,20-24,94,96,98-104,109,113-115,117,120-121,135-138,192-193,319,367,397-406,430,454
+apps/server/cloudflare/user-store/internal/oauth-completion.ts
+  s_ef745b7c44c118::t_3883698315fabd 1-183
+apps/server/src/client.ts
+  s_ef745b7c44c118::t_3197f6677400d7 202
+apps/server/src/shell/web-authentication/contract.ts
+  s_ef745b7c44c118::t_4463a261a6d79a 18
+apps/web/src/features/oauth-connections/feature.tsx
+  s_ef745b7c44c118::t_9c3265ef1e274f 169
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_59c0eb09bd0025 28,240-244,297
+apps/web/src/features/oauth-connections/view.tsx
+  s_ef745b7c44c118::t_91e0c2ddab49dd 4,11,13,27,97,108,115-116,119,124,127,175,179,193,235
+apps/web/src/transport/client.ts
+  s_ef745b7c44c118::t_012566dae67a97 34
+apps/web/src/ui/components/access.css
+  s_ef745b7c44c118::t_5953a824358584 115,128,132,153,171,175,502,519,526
+apps/web/src/ui/components/oauth-review.css
+  s_ef745b7c44c118::t_df9001e2d377d1 101,114,200,220,255
+apps/web/src/ui/components/oauth-review.tsx
+  s_ef745b7c44c118::t_d986a1ccdc48cc 46-51,53
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_9727f79dfa8cd9 34-36,242-243,279-280,289
+plugins/chatgpt-codex/plugin.json
+  s_ef745b7c44c118::t_a8f6a978ba55ac 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "67f2c293fc8f1f2e5c963fdb76755203bc32a810",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

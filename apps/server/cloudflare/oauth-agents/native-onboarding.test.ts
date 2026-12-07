@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { oauthResource } from "../../src/shell/oauth-agents/contract";
-import { category } from "../financial-user-store.test-fixture";
+import { alice, category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
 import { nativeGrant, protocolFor } from "../native-grant.test-fixture";
 
@@ -119,9 +119,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "ingestion.getEmailForwarding",
         ]);
         expect(activated.result.structuredContent.next[0]?.hint).toContain(
-          "asking before changing any mail setting"
+          "asking before changing mail settings"
         );
-        expect(activated.result.structuredContent.next[0]?.hint).toContain("Manual forward");
 
         const repeated = yield* callOnboarding(protocol, credential.access_token);
         expect(repeated.result.structuredContent.data.step).toBe("email-capture");
@@ -135,9 +134,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
 
-  test.effect("reports the onboarding step as done once forwarding is enabled", () =>
+  test.effect("keeps registered forwarding in email setup until the first automatic capture", () =>
     Effect.gen(function* () {
-      const { runtime, credential } = yield* nativeGrant;
+      const { runtime, credential, owner } = yield* nativeGrant;
       const protocol = protocolFor(runtime);
 
       const captured = yield* protocol(credential.access_token, "tools/call", {
@@ -162,6 +161,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       expect(enabled.status).toBe(200);
       expect(yield* native(() => enabled.json())).toMatchObject({ result: { isError: false } });
+
+      const settingUp = yield* callOnboarding(protocol, credential.access_token);
+      expect(settingUp.result.structuredContent.data.step).toBe("email-setup");
+
+      const setupSuggestion = settingUp.result.structuredContent.next.find(
+        ({ tool }) => tool === "ingestion.getEmailForwarding"
+      );
+
+      expect(setupSuggestion?.hint).toContain("Manual forward");
+      expect(setupSuggestion?.hint).toContain("first automatic capture");
+
+      yield* owner.exec(
+        "INSERT INTO forwarded_email_receipts(id,user_id,admission) VALUES('automatic-capture',?,'automatic')",
+        alice.user
+      );
+
       const done = yield* callOnboarding(protocol, credential.access_token);
       expect(done.result.structuredContent.data.step).toBe("done");
       expect(done.result.structuredContent.next).toEqual([

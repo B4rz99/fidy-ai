@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { oauthResource } from "../../src/shell/oauth-agents/contract";
 import { category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { nativeGrant, protocolFor } from "../oauth-agents/native-grant.test-fixture";
+import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
 
 const InitializeResult = Schema.Struct({
   result: Schema.Struct({

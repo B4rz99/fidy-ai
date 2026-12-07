@@ -1,0 +1,58 @@
+apps/server/src/shell/mcp/operations.ts
+  s_ef745b7c44c118::t_9d4a9d72cca465 43-46
+apps/server/src/shell/ingestion/contract.ts
+  s_ef745b7c44c118::t_7937c1d0bd5894 202
+apps/server/cloudflare/onboarding/internal/step.ts
+  s_ef745b7c44c118::t_08dacf9c3eb6fc 20
+apps/server/cloudflare/ingestion/internal/email-capture/notices.ts
+  s_ef745b7c44c118::t_6c451f277a7c23 144
+apps/server/cloudflare/ingestion/internal/native-forwarding.ts
+  s_ef745b7c44c118::t_f522a981b50a63 16-21
+  s_ef745b7c44c118::t_94fe4fae6624de 122-140,148-153
+apps/server/src/shell/onboarding/contract.ts
+  s_ef745b7c44c118::t_82034716f88901 155
+apps/server/package.json
+  s_ef745b7c44c118::t_aa458dceb4d07a 177-181
+apps/server/src/core/ingestion/operations.ts
+  s_ef745b7c44c118::t_6c6b626df3d836 43
+  s_ef745b7c44c118::t_61ba98e83b838a 234-266
+  s_ef745b7c44c118::t_87814bae406195 28,267-274
+apps/server/src/core/ingestion/contract.ts
+  s_ef745b7c44c118::t_741c02c68a1fa7 218-247,250-252
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_0339d53768c63d 1360-1366
+apps/docs/ARCHITECTURE.md
+  s_ef745b7c44c118::t_d05bcdfa6a0db8 10-11
+apps/docs/package.json
+  s_ef745b7c44c118::t_36575a4e133f8a 8,16
+apps/docs/scripts/generate-gmail-guide.ts
+  s_ef745b7c44c118::t_7f9d5256fbbe99 1-25
+apps/server/cloudflare/ingestion/automatic-forwarding.test.ts
+  s_ef745b7c44c118::t_91fbdfcfe32035 4,127-150,298-356
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_d9c0a8edf22d5c 1-101
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_195cdd196acb30 2741-2788,2805-2807,2815-2829,2833-2835,18274,22028
+apps/server/test/core/ingestion/email-admission.test.ts
+  s_ef745b7c44c118::t_3e60b6f53464a7 3,8-10,106-119
+bun.lock
+  s_ef745b7c44c118::t_79f1931a647494 69
+docs/operations/docs-site.md
+  s_ef745b7c44c118::t_b62140f161b12b 20-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c79f2b7bef9948d4f5890ccb5d3f95ca57bbc01",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

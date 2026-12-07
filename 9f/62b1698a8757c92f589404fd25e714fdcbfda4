@@ -1,0 +1,72 @@
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_7dc74e3915803e 1370-1372
+  s_ef745b7c44c118::t_ef00dfb2659bca 1367-1369
+apps/docs/ARCHITECTURE.md
+  s_ef745b7c44c118::t_6d424b21079e0c 10-11
+apps/docs/package.json
+  s_ef745b7c44c118::t_533a1bf2d64efe 8,16
+apps/docs/scripts/generate-gmail-guide.ts
+  s_ef745b7c44c118::t_dabdf02e8ea2e3 1-25
+apps/server/cloudflare/ingestion/automatic-forwarding.test.ts
+  s_ef745b7c44c118::t_9274538fbbd009 4,127-150,298-356
+apps/server/cloudflare/ingestion/internal/email-capture/notices.ts
+  s_ef745b7c44c118::t_a9c2a1c9ff8faa 144
+apps/server/cloudflare/ingestion/internal/native-forwarding.ts
+  s_ef745b7c44c118::t_8ff0e727ddef96 16-21,122-140,148-153
+apps/server/cloudflare/oauth-agents/internal/native-browser.ts
+  s_ef745b7c44c118::t_c20ea4f298be47 9,25
+apps/server/cloudflare/oauth-agents/internal/native-directory.ts
+  s_ef745b7c44c118::t_632dbb187b185a 14
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_85160866a7f782 1-232
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_f668c46bd32b35 121-124
+apps/server/cloudflare/onboarding/internal/step.ts
+  s_ef745b7c44c118::t_6cdb19947699d2 20
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_ef745b7c44c118::t_1ebdd4c46b47a8 326-327,447,456,730-731
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_c15ab58ff18787 15-18
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_fe1cf119673c75 2793-2840,2857-2859,2867-2881,2885-2887,18326,22080
+apps/server/package.json
+  s_ef745b7c44c118::t_c399ae21fa0ab7 177-181
+apps/server/scripts/check-browser-client.ts
+  s_ef745b7c44c118::t_422e5f2082d9fd 24
+apps/server/src/core/ingestion/contract.ts
+  s_ef745b7c44c118::t_cb3d9602e4ce54 218-247,250-252
+apps/server/src/core/ingestion/operations.ts
+  s_ef745b7c44c118::t_6efc086fb5f414 28,43,234-274
+apps/server/src/core/oauth-agents/operations.ts
+  s_ef745b7c44c118::t_02bf46bc433f2e 1-2,20-30
+apps/server/src/shell/ingestion/contract.ts
+  s_ef745b7c44c118::t_b89bc4bed646dd 202
+apps/server/src/shell/mcp/operations.ts
+  s_ef745b7c44c118::t_dcf146eb727390 43-46
+apps/server/src/shell/onboarding/contract.ts
+  s_ef745b7c44c118::t_8861e53a84e6e1 155
+apps/server/test/core/ingestion/email-admission.test.ts
+  s_ef745b7c44c118::t_4334c5f77ebda8 3,8-10,106-119
+apps/server/test/core/oauth-agents/operations.test.ts
+  s_ef745b7c44c118::t_c9b9e8f6285f34 1,7,59-72
+bun.lock
+  s_ef745b7c44c118::t_c181eee091fd02 69
+docs/operations/docs-site.md
+  s_ef745b7c44c118::t_eaed64204d630c 20-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9f62b1698a8757c92f589404fd25e714fdcbfda4",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

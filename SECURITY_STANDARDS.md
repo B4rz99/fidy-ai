@@ -247,7 +247,7 @@ extend it. Browser logout, PAT revocation and OAuth connection revocation remain
 
 Initial OAuth connection approval requires the same User's fresh first-party session and origin/CSRF protection, bound to
 exact client, registered redirect, resource, S256 challenge, scope subset and expiration. Omitted
-scope means read only; escalation requires new explicit approval. Code exchange is short-lived,
+scope preselects read write in the approval; escalation requires new explicit approval. Code exchange is short-lived,
 single-use and atomic. Issuer/resource/redirect substitution or missing/wrong PKCE rejects without
 partial authority. Client metadata and host names are unverified claims, not identity.
 

@@ -1,0 +1,33 @@
+apps/server/test/core/onboarding/step.test.ts
+  s_ef745b7c44c118::t_029942e15c5746 4-10,12,16,20-27,29-30,33-34,36
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_5efef9191961f3 6,122,137,139,164-179
+apps/server/cloudflare/onboarding/internal/step.ts
+  s_ef745b7c44c118::t_1c659556e06ef9 4,21,23-26,38-40,61-62,65-66
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_765d28f8fa2945 6325,22418
+apps/server/src/core/onboarding/contract.ts
+  s_ef745b7c44c118::t_ab69f205e2d915 130-136,142-143
+apps/server/src/core/onboarding/operations.ts
+  s_ef745b7c44c118::t_7588160cc8d049 170-172
+apps/server/src/shell/mcp/operations.ts
+  s_ef745b7c44c118::t_7462aa66e4426c 51-52
+apps/server/src/shell/onboarding/contract.ts
+  s_ef745b7c44c118::t_6cf5765fec8c09 155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "63c67b0487bcba52ab0d2a3f3645e3d842a6ea78",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

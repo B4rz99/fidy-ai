@@ -1,0 +1,25 @@
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_5a5d3fd3756a89 384,386
+  s_ef745b7c44c118::t_a16537017636ea 269-271
+  s_ef745b7c44c118::t_d72fbbe672dbbb 35
+  s_ef745b7c44c118::t_67bc3f570189ca 403
+  s_ef745b7c44c118::t_ceacb10bba4127 310-311,313
+  s_ef745b7c44c118::t_42b25c3fe3b0f2 412-413
+  s_ef745b7c44c118::t_ba536a510da271 337,342,349-350
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a71293e7efa1bf7f065e23ac6f3ff0b06d6fd1f8",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

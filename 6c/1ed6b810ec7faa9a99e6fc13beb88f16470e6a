@@ -1,0 +1,19 @@
+scripts/mcp/production-native.ts
+  s_ef745b7c44c118::t_1de436563597dc 831-834,836-839,844,849,857-861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c1ed6b810ec7faa9a99e6fc13beb88f16470e6a",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

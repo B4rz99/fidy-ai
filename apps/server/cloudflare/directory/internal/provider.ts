@@ -328,6 +328,17 @@ const reserveCompletionOAuth = Effect.fn(function* ({
 }>) {
   if (!complete || result.intent !== "oauth" || Option.isNone(review)) return Option.none();
 
+  const sql = yield* SqliteClient;
+
+  const claimed = yield* requireWrite(
+    yield* sql`UPDATE oauth_review_requests SET user_id=${result.user} WHERE id=${review.value.requestId} AND (user_id=${result.user} OR (user_id IS NULL AND completed=0)) RETURNING 1`
+  ).pipe(
+    Effect.as(true),
+    Effect.catchTag("DirectoryWriteUnavailable", () => Effect.succeed(false))
+  );
+
+  if (!claimed) return invalidProvider();
+
   const grant = yield* reserveOAuthCode(result.user, review.value);
 
   return isResponse(grant) ? grant : Option.some(grant);
@@ -359,7 +370,9 @@ const acknowledgeCompletion = Effect.fn(function* ({
       yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
 
       if (result.intent === "oauth" && Option.isSome(review)) {
-        yield* sql`UPDATE oauth_review_requests SET user_id=${result.user},completed=1 WHERE id=${review.value.requestId} AND user_id IS NULL AND completed=0`;
+        yield* requireWrite(
+          yield* sql`UPDATE oauth_review_requests SET completed=1 WHERE id=${review.value.requestId} AND user_id=${result.user} RETURNING 1`
+        );
       }
 
       return false;

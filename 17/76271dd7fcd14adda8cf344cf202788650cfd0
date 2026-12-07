@@ -1,0 +1,23 @@
+apps/web/test/features/recurring/feature.test.ts
+  s_1e2b4744deafe9::t_9d8edb33afb235 237
+apps/web/src/features/recurring/model.ts
+  s_1e2b4744deafe9::t_3fbc93dbbb2011 128-134,136-138
+apps/web/test/features/recurring/distinction.node.test.ts
+  s_1e2b4744deafe9::t_3fbc93dbbb2011 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1776271dd7fcd14adda8cf344cf202788650cfd0",
+  "prompts": {},
+  "sessions": {
+    "s_1e2b4744deafe9": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "flaxen-cheese",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

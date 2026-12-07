@@ -115,13 +115,25 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         now,
         revoked.connectionId
       );
+
+      const [grant] = yield* Schema.decodeUnknownEffect(
+        Schema.NonEmptyArray(Schema.Struct({ approved_at_ms: Schema.Int }))
+      )(
+        yield* owner.exec(
+          "SELECT approved_at_ms FROM oauth_connections WHERE id=?",
+          expired.connectionId
+        )
+      );
+
+      const expiredAt = grant.approved_at_ms + 1000;
+
       yield* owner.exec(
         "UPDATE oauth_connections SET expires_at_ms=? WHERE id=?",
-        now + 500,
+        expiredAt,
         expired.connectionId
       );
 
-      yield* alarm(now + 1000);
+      yield* alarm(expiredAt + 1000);
 
       expect(yield* listNotices(reader.credential.access_token)).toEqual([]);
     })

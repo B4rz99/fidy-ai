@@ -1,0 +1,49 @@
+apps/server/cloudflare/oauth-agents/internal/native-directory.ts
+  s_ef745b7c44c118::t_709bf1ebcd02a5 16
+apps/server/test/core/oauth-agents/operations.test.ts
+  s_ef745b7c44c118::t_3380acba575b98 1,7
+  s_ef745b7c44c118::t_a5eb926bfb9ebd 59-72
+apps/server/cloudflare/oauth-agents/internal/native-browser.ts
+  s_ef745b7c44c118::t_ba03650d636c13 9
+  s_ef745b7c44c118::t_47981fe2bdc7ba 25
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_28f5d479cb8ce6 15-18
+apps/server/src/core/oauth-agents/operations.ts
+  s_ef745b7c44c118::t_70732917682a77 23-33
+  s_ef745b7c44c118::t_a2a5d3941bb4dc 1-2
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_61ce8f261b9fb6 43-44
+  s_ef745b7c44c118::t_a49e035e0d451f 5,7,9
+  s_ef745b7c44c118::t_3bf6dd1c4a57d4 175-176,179-181
+  s_ef745b7c44c118::t_e15dc7752859f7 8
+  s_ef745b7c44c118::t_6943cb9d02e8fe 3
+  s_ef745b7c44c118::t_572cb26235b5bd 38-42
+  s_ef745b7c44c118::t_1e6654985879a2 45-52
+  s_ef745b7c44c118::t_3b581c288447d2 127-170,172-174,177,182-188
+  s_ef745b7c44c118::t_b96899ba03efc9 171
+  s_ef745b7c44c118::t_17e9a160a7bf36 29-37,53-91
+  s_ef745b7c44c118::t_631da626365992 178
+apps/server/cloudflare/user-store.test-fixture.ts
+  s_ef745b7c44c118::t_829cf57d08e507 314-315
+  s_ef745b7c44c118::t_efc50a02dea1b3 444
+  s_ef745b7c44c118::t_a63b7526cf0b1a 435
+  s_ef745b7c44c118::t_4105dc2b30735d 718-719
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_6bf559d7c5bdee 121-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "631e4e8eaf1f3552018ba94736e55484abc5ec16",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

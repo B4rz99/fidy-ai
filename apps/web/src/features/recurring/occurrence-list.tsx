@@ -1,5 +1,5 @@
 import { RecurringOccurrenceColumns } from "@/ui/components/recurring-occurrence-columns";
-import { BigDecimal, DateTime, Schema } from "effect";
+import { BigDecimal, DateTime, Option, Schema } from "effect";
 import { type JSX, useState } from "react";
 import { ArrowDown01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -72,7 +72,7 @@ const DesktopItem = ({ item, open, categories, today, save, disabled }: ItemProp
     }}
   >
     <TableCell density="compact">
-      <RecurringIdentity plan={item.plan} />
+      <RecurringIdentity plan={item.plan} since={Option.none()} />
     </TableCell>
     <TableCell density="compact">
       <span className="whitespace-nowrap">{dateLabel(item.expectedDate, today)}</span>
@@ -136,7 +136,7 @@ const MobileList = ({ items, open, today }: ListProps): JSX.Element => (
         className="grid w-full min-w-0 gap-3 px-4 py-3 @min-2xl:grid-cols-[minmax(0,1fr)_auto] text-left hover:bg-muted focus-visible:bg-muted focus-visible:underline"
       >
         <span className="min-w-0">
-          <RecurringIdentity plan={item.plan} />
+          <RecurringIdentity plan={item.plan} since={Option.none()} />
           <span className="mt-1 block pl-12 text-xs text-muted-foreground">
             {dateLabel(item.expectedDate, today)} · {statuses[item.status]}
           </span>

@@ -1,0 +1,21 @@
+apps/server/cloudflare/oauth-agents/discovery.test-fixture.ts
+  s_ef745b7c44c118::t_1e9ddb43e65c3b 24,67-68
+apps/server/cloudflare/oauth-agents/native-discovery.test.ts
+  s_ef745b7c44c118::t_b034f388c2dcef 10,15-17,62-63,184-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "44689bccf718a4b390e2887689deebc9023fdd73",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

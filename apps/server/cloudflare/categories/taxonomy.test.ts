@@ -100,6 +100,7 @@ const start = Effect.fn(function* (
 
   const bindings = {
     SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
+    BROWSER_ORIGIN: { type: "text", value: "https://app.fidyapp.com" },
     CF_VERSION_METADATA: { type: "version-metadata" },
     USER_STORE: { type: "durable-object", worker: "core", exportName: "CategoryProbe" },
     DIRECTORY: { type: "durable-object", worker: "registry", exportName: "Directory" },

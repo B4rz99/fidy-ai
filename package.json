@@ -30,6 +30,7 @@
     "cli": "bun apps/cli/src/main.ts",
     "pro": "bun scripts/pro/main.ts",
     "titular:requests": "bun scripts/titular-requests/main.ts",
+    "plugin:zip": "python3 scripts/plugin/build_zip.py",
     "agent:repl": "bun run --cwd apps/server agent:repl",
     "shadcn": "bun run --cwd apps/web shadcn",
     "format": "oxfmt --write . && bun install --cwd tools/astro --frozen-lockfile && bun tools/astro/node_modules/prettier/bin/prettier.cjs --plugin ./tools/astro/node_modules/prettier-plugin-astro/dist/index.js --print-width 100 --trailing-comma es5 --write \"apps/{site,docs}/src/**/*.astro\"",

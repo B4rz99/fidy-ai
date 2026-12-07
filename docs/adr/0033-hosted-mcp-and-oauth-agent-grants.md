@@ -1,7 +1,8 @@
 # Hosted MCP and OAuth User-owned agents
 
-- **Status:** Accepted (OAuth and native confirmation implemented; production onboarding and launch gates remain open)
+- **Status:** Accepted (launch-enabled under ADR 0065; the host-matrix launch evidence and explicit operator launch approval are tracked in [#2539](https://github.com/B4rz99/fidy-ai/issues/2539))
 - **Date:** 2026-10-03
+- **Amended:** 2026-12-07 — [#2539](https://github.com/B4rz99/fidy-ai/issues/2539) closes the remaining production onboarding and launch gates under [ADR 0065](0065-mcp-first-onboarding.md): strangers sign up inside the connection review, the default grant records expenses, and OAuthConnection is launch-enabled for the supported host matrix.
 - **Amended:** 2026-12-06 — [ADR 0065](0065-mcp-first-onboarding.md) narrows agent confirmation to irreversible, Consent and account-security operations, sets grant defaults and makes launch part of MCP-first onboarding.
 - **Amended:** 2026-10-27 — #1564 removes per-operation browser decisions after explicit owner acceptance of client-asserted native approval.
 - **Amended:** 2026-10-20 — #1381 requires first-party browser decisions for selected sensitive operations and batches; native continuation remains required.
@@ -236,7 +237,7 @@ cancel and headless refusal through real canonical/Core/D1 execution. Ingress re
 negative/malformed acceptance, exact binding, expiry, replay, concurrency, authority races, rollback
 and bounded native waits. Tests distinguish untrusted model claims from valid client assertions,
 including the accepted automation risk, without claiming independent human proof. Unsupported
-native interactions remain refused. Production onboarding and operator launch approval remain open. No custom MCP method, parallel tool
+native interactions remain refused. Production onboarding is launch-enabled under ADR 0065, with the launch evidence and operator approval tracked in [#2539](https://github.com/B4rz99/fidy-ai/issues/2539). No custom MCP method, parallel tool
 registry, form-collected secret, hosted confirmation shortcut or unapproved confirmation fallback is allowed.
 
 ## Approved Spanish UX

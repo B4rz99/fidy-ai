@@ -96,7 +96,7 @@ const denied = (): Response =>
     headers: {
       ...noStore,
       "www-authenticate":
-        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read"',
+        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read write"',
     },
   });
 

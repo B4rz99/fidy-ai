@@ -12,7 +12,7 @@ Necesitas una cuenta Fidy con acceso a la aplicación, la autorización de trata
 ## Conecta
 
 1. Agrega `https://api.fidyapp.com/mcp` como servidor remoto en tu cliente.
-2. Inicia la autenticación desde el cliente. Para consultar, solicita `read`; para registrar y corregir, solicita también `write`.
+2. Inicia la autenticación desde el cliente. La conexión propone Consultar y Crear y modificar; ajusta los permisos en la pantalla de aprobación.
 3. Cuando se abra el navegador, verifica el dominio `app.fidyapp.com` e inicia sesión con tu cuenta Fidy.
 4. Revisa el nombre declarado por el cliente, los permisos y el vencimiento. El nombre no certifica la identidad del programa.
 5. Selecciona **Conectar** y vuelve al cliente. Cancelar no concede acceso.

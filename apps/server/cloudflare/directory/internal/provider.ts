@@ -168,7 +168,7 @@ export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.review_json,review.request_json AS oauth_request_json,client.metadata_json AS oauth_metadata_json,review.expires_at_ms AS oauth_expires_at_ms FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id LEFT JOIN oauth_review_requests review ON review.id=json_extract(attempt.review_json,'$.requestId') LEFT JOIN oauth_public_clients client ON client.id=review.client_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.review_json,review.request_json AS oauth_request_json,client.metadata_json AS oauth_metadata_json,review.expires_at_ms AS oauth_expires_at_ms FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id LEFT JOIN oauth_review_requests review ON review.id=json_extract(attempt.review_json,'$.requestId') AND review.user_id IS NULL AND review.completed=0 LEFT JOIN oauth_public_clients client ON client.id=review.client_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });
@@ -358,7 +358,7 @@ const acknowledgeCompletion = Effect.fn(function* ({
       yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
 
       if (result.intent === "oauth" && Option.isSome(review)) {
-        yield* sql`UPDATE oauth_review_requests SET user_id=${result.user},completed=1 WHERE id=${review.value.requestId} AND completed=0`;
+        yield* sql`UPDATE oauth_review_requests SET user_id=${result.user},completed=1 WHERE id=${review.value.requestId} AND user_id IS NULL AND completed=0`;
       }
 
       return false;

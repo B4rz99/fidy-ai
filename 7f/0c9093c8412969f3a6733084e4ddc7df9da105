@@ -1,0 +1,25 @@
+GLOSSARY.md
+  s_ef745b7c44c118::t_1a78a5c18b3c62 475-479,481
+docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md
+  s_ef745b7c44c118::t_b9b59ae3802796 5
+docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md
+  s_ef745b7c44c118::t_f52423d1048dd9 12-14
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_d5a33081d21360 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f0c9093c8412969f3a6733084e4ddc7df9da105",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

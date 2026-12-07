@@ -1,0 +1,29 @@
+apps/web/src/features/oauth-connections/view.tsx
+  s_ef745b7c44c118::t_636f4a462b03dd 217,248-295
+  s_ef745b7c44c118::t_70c7b1da7da9bc 183-190,193
+  s_ef745b7c44c118::t_0b43fbda06b8d3 2
+  s_ef745b7c44c118::t_e62367b4698015 198-216,218-233,245-247
+apps/web/src/ui/components/oauth-review.css
+  s_ef745b7c44c118::t_88821aa4804c81 56-64,66-67,69
+  s_ef745b7c44c118::t_d7cb9bd757d12d 65,68,70-71,273-274
+apps/web/src/ui/components/access.css
+  s_ef745b7c44c118::t_0bffc2afd3c9b9 111,158,188,220,239,245,252,260,270,279,294,307,334,342,351,366,523,594
+apps/web/test/features/oauth-connections/review-view.test.ts
+  s_ef745b7c44c118::t_617debc8070cc4 1-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a1d1841245975918d48e53c1a3265a9b55f38e49",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

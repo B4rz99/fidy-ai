@@ -1,7 +1,7 @@
 import { DateTime, Duration } from "effect";
 import { type JSX } from "react";
 import {
-  type AuthenticationProvider,
+  AuthenticationProvider,
   type OAuthReview,
   PATLifetimeDays,
   type PATScope,
@@ -109,7 +109,7 @@ const ReviewActions = ({
   return (
     <div className="oauth-actions">
       {review.visitor === "unknown" ? (
-        (["google", "microsoft"] as const).map((provider) => (
+        AuthenticationProvider.literals.map((provider) => (
           <Button
             disabled={disabled || !consentAccepted}
             key={provider}

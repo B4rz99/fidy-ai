@@ -8,9 +8,9 @@ import {
   patLifetimeDayOptions,
 } from "@/transport/client";
 import { Button } from "@/ui/components/button";
-import { OAuthClient } from "@/ui/components/oauth-review";
+import { OAuthClient, OAuthNotice } from "@/ui/components/oauth-review";
 import { Checkbox } from "@/ui/components/checkbox";
-import { AccessConsent, AccessMethodIcon } from "@/ui/components/access";
+import { AccessAction, AccessConsent, AccessMethodIcon } from "@/ui/components/access";
 
 import { formatExpiration } from "./expiration";
 
@@ -24,6 +24,7 @@ type ReviewProps = Readonly<{
   acceptConsent: (accepted: boolean) => void;
   consentAccepted: boolean;
   providerIssue: "failed" | "popupBlocked" | "none";
+  pendingProvider: AuthenticationProvider | "none";
   scopes: ReadonlyArray<PATScope>;
   days: PATLifetimeDays;
   toggle: (scope: PATScope, checked: boolean) => void;
@@ -93,6 +94,7 @@ const ReviewActions = ({
   cancelling,
   cancel,
   consentAccepted,
+  pendingProvider,
 }: Pick<
   ReviewProps,
   | "review"
@@ -103,6 +105,7 @@ const ReviewActions = ({
   | "cancelling"
   | "cancel"
   | "consentAccepted"
+  | "pendingProvider"
 >): JSX.Element => {
   const disabled = scopes.length === 0 || cancelling || connecting;
 
@@ -110,17 +113,18 @@ const ReviewActions = ({
     <div className="oauth-actions">
       {review.visitor === "unknown" ? (
         AuthenticationProvider.literals.map((provider) => (
-          <Button
+          <AccessAction
             disabled={disabled || !consentAccepted}
             key={provider}
+            kind="provider"
             type="button"
             onClick={() => connectProvider(provider)}
           >
             <AccessMethodIcon method={provider} />
-            {connecting
+            {connecting && pendingProvider === provider
               ? "Esperando confirmación…"
               : `Continuar con ${provider === "google" ? "Google" : "Microsoft"}`}
-          </Button>
+          </AccessAction>
         ))
       ) : (
         <Button disabled={disabled} type="button" onClick={connect}>
@@ -168,11 +172,11 @@ const ProviderIssue = ({
   if (issue === "none") return <></>;
 
   return (
-    <p role="alert">
+    <OAuthNotice kind="error">
       {issue === "popupBlocked"
         ? "No pudimos abrir la ventana del proveedor. Permite ventanas emergentes y vuelve a intentar."
         : "No se completó el acceso. La solicitud sigue disponible; puedes volver a intentar."}
-    </p>
+    </OAuthNotice>
   );
 };
 
@@ -186,6 +190,7 @@ const ReviewPanel = ({
   consentAccepted,
   providerIssue,
   connecting,
+  pendingProvider,
   scopes,
   days,
   select,
@@ -227,6 +232,7 @@ const ReviewPanel = ({
         cancelling,
         cancel,
         consentAccepted,
+        pendingProvider,
       }}
     />
   </aside>

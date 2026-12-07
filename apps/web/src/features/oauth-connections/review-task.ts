@@ -7,7 +7,7 @@ import {
   type PATLifetimeDays,
   type PATScope,
   type WebAuthClient,
-  defaultPATLifetimeDays,
+  defaultOAuthConnectionLifetimeDays,
 } from "@/transport/client";
 
 type Selection = Readonly<{
@@ -172,7 +172,11 @@ const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): vo
   });
 
 export const initialReviewSelection = (review: OAuthReview): ReviewingState =>
-  ReviewTaskState.Reviewing({ review, scopes: review.scopes, days: defaultPATLifetimeDays });
+  ReviewTaskState.Reviewing({
+    review,
+    scopes: review.scopes,
+    days: defaultOAuthConnectionLifetimeDays,
+  });
 
 const edit = (
   owner: Owner,

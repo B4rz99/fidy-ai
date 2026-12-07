@@ -1,7 +1,7 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
-import { batchRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
+import { operationRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
 import { captureWithoutCommit } from "./capture-reply";
 import {
   HostedToolAction,
@@ -277,9 +277,7 @@ const invalidToolGroup = (
 
       return (
         operation !== undefined &&
-        (operation.policy.agentConfirmation === "required" ||
-          (tool.operation === "operations.executeAtomicBatch" &&
-            batchRequiresConfirmation({ batchInput: tool.params, catalog })))
+        operationRequiresConfirmation({ operation, input: tool.params, catalog })
       );
     }));
 

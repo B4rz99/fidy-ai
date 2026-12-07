@@ -1,0 +1,28 @@
+GLOSSARY.md
+  s_ef745b7c44c118::t_0a5d179375f272 275,278-279
+SECURITY_STANDARDS.md
+  s_ef745b7c44c118::t_6e1c483517a0ed 240
+docs/operations/host-matrix-checks.md
+  s_ef745b7c44c118::t_4f8d82727bc0ab 1-110
+docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md
+  s_ef745b7c44c118::t_8e1ed0d5db8fce 3,5
+  s_ef745b7c44c118::t_0c4f94d65aedfc 240
+docs/operations/client-support-facts-recheck.md
+  s_ef745b7c44c118::t_6648c5289cd4c6 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "17a97195e080edf4b540b4bd095be9a930aec13d",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

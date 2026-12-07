@@ -139,6 +139,7 @@ const CandidateReference = (): JSX.Element => {
         selected={selected}
         disabled={false}
         onSelect={() => setSelected(!selected)}
+        context={Option.none()}
       />
     </div>
   );

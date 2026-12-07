@@ -22,6 +22,7 @@ import {
   transactionSearch,
 } from "./transaction-filters";
 import { money } from "./model";
+import { collisionContexts } from "./transaction-distinction";
 
 type Transaction = CanonicalSuccess<"transactions.listTransactions">["data"][number];
 
@@ -201,6 +202,34 @@ type ResultsProps = Omit<PageProps, "choose"> &
     choose: (transaction: Transaction) => void;
   }>;
 
+const CandidateRow = ({
+  timeZone,
+  blocked,
+  selected,
+  choose,
+  contexts,
+  transaction,
+}: Readonly<{
+  timeZone: string;
+  blocked: boolean;
+  selected: Option.Option<Transaction["id"]>;
+  choose: (transaction: Transaction) => void;
+  contexts: ReadonlyMap<string, string>;
+  transaction: Transaction;
+}>): JSX.Element => (
+  <TransactionCandidate
+    name={Option.getOrElse(transaction.counterparty, () => "Contraparte no identificada")}
+    date={transactionDate({ transaction, timeZone })}
+    notes={Option.getOrElse(transaction.notes, () => "")}
+    amount={money(transaction.money)}
+    inflow={transaction.direction === "inflow"}
+    selected={Option.contains(selected, transaction.id)}
+    disabled={blocked}
+    onSelect={() => choose(transaction)}
+    context={Option.fromNullishOr(contexts.get(transaction.id))}
+  />
+);
+
 const SearchResults = (props: ResultsProps): JSX.Element => {
   const { state, refresh } = props;
 
@@ -217,6 +246,11 @@ const SearchResults = (props: ResultsProps): JSX.Element => {
 
   if (!Predicate.isTagged(state, "Ready")) return <PendingRead label="Cargando transacciones" />;
 
+  const contexts = collisionContexts({
+    transactions: state.value.data,
+    timeZone: props.timeZone,
+  });
+
   return (
     <section
       aria-label="Resultados de transacciones"
@@ -230,19 +264,16 @@ const SearchResults = (props: ResultsProps): JSX.Element => {
       {Option.isSome(state.refreshFailure) ? (
         <RefreshButton variant="outline" onClick={refresh} label="Actualizar transacciones" />
       ) : null}
+      {contexts.size > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Hay resultados que se ven idénticos. La hora de cada cargo y cuándo se registró pueden
+          diferenciarlos.
+        </p>
+      ) : null}
       <ul className="list-none p-0">
         {state.value.data.map((transaction) => (
           <li key={transaction.id}>
-            <TransactionCandidate
-              name={Option.getOrElse(transaction.counterparty, () => "Contraparte no identificada")}
-              date={transactionDate({ transaction, timeZone: props.timeZone })}
-              notes={Option.getOrElse(transaction.notes, () => "")}
-              amount={money(transaction.money)}
-              inflow={transaction.direction === "inflow"}
-              selected={Option.contains(props.selected, transaction.id)}
-              disabled={props.blocked}
-              onSelect={() => props.choose(transaction)}
-            />
+            <CandidateRow {...props} {...{ contexts, transaction }} />
           </li>
         ))}
       </ul>

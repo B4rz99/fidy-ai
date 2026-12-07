@@ -1,0 +1,19 @@
+apps/web/src/ui/components/access.css
+  s_ef745b7c44c118::t_79a936414ba624 122-124,130,155,176-180,551-569,588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e92d1a53bd4cc676eed5bf5355ef04f1085f386",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -238,9 +238,15 @@ it.effect(
       );
 
       expect(test.requests).toEqual([]);
-      expect(discoverOperations(["read"]).every(({ policy }) => policy.kind === "query")).toBe(
-        true
+
+      const readMutations = discoverOperations(["read"]).filter(
+        ({ policy }) => policy.kind === "mutation"
       );
+
+      expect(readMutations.map(({ id }) => id)).toEqual(
+        expect.arrayContaining(["notices.markNoticesSeen", "operations.executeAtomicBatch"])
+      );
+      expect(readMutations).toHaveLength(2);
 
       for (const child of atomicBatchChildOperations(operationCatalog)) {
         expect(child.policy.kind).toBe("mutation");

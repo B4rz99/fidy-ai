@@ -2,6 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
 import { OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
+import { liveOAuthConnectionCondition } from "../contract";
 
 export const ExpiringOAuthConnection = Schema.Struct({
   id: OAuthConnectionId,
@@ -47,9 +48,7 @@ export const liveOAuthConnection = Effect.fn(function* ({
   now,
 }: Readonly<{ user: UserId; id: OAuthConnectionId; expiresAt: number; now: number }>) {
   const sql = yield* SqliteClient;
+  const condition = liveOAuthConnectionCondition({ user, id, expiresAt, now });
 
-  const wanted =
-    yield* sql`SELECT 1 FROM oauth_connections WHERE user_id=${user} AND id=${id} AND expires_at_ms=${expiresAt} AND expires_at_ms>${now} AND revoked_at_ms IS NULL`;
-
-  return wanted.length === 1;
+  return (yield* sql.unsafe(condition.sql, condition.params)).length === 1;
 });

@@ -2,9 +2,14 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice, type NoticeAdmission, NoticeId } from "../../../src/core/notices/contract";
-import { decideNoticeAdmission, scheduleNotice } from "../../../src/core/notices/operations";
+import {
+  decideNoticeAdmission,
+  noticePolicy,
+  scheduleNotice,
+} from "../../../src/core/notices/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
+import { noticeStillWanted } from "./notice-freshness";
 
 const StagedTimes = Schema.Array(Schema.Struct({ staged_ms: Schema.Int }));
 
@@ -34,7 +39,7 @@ const AgentNoticeRow = Schema.Struct({
 });
 
 const agentNoticeCondition =
-  "user_id=? AND seen_ms IS NULL AND kind<>'WhatsAppConnected' AND not_before_ms<=? AND retain_until_ms>?";
+  "user_id=? AND seen_ms IS NULL AND agent_visible=1 AND not_before_ms<=? AND retain_until_ms>?";
 
 export const readAgentNotices = Effect.fn(function* ({
   user,
@@ -43,23 +48,14 @@ export const readAgentNotices = Effect.fn(function* ({
 }: Readonly<{ user: UserId; current: number; limit: number }>) {
   const sql = yield* SqliteClient;
 
-  const [unreadRow] = yield* sql.unsafe(
-    `SELECT count(*) AS unread FROM whatsapp_notices WHERE ${agentNoticeCondition}`,
-    [user, current, current]
-  );
-
-  const unread = yield* Schema.decodeUnknownEffect(Schema.Struct({ unread: Schema.Int }))(
-    unreadRow
-  );
-
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(AgentNoticeRow))(
     yield* sql.unsafe(
-      `SELECT id,notice_json,staged_ms FROM whatsapp_notices WHERE ${agentNoticeCondition} ORDER BY staged_ms DESC,id DESC LIMIT ?`,
-      [user, current, current, limit]
+      `SELECT id,notice_json,staged_ms FROM whatsapp_notices WHERE ${agentNoticeCondition} ORDER BY staged_ms DESC,id DESC`,
+      [user, current, current]
     )
   );
 
-  const notices = yield* Effect.forEach(rows, (row) =>
+  const decoded = yield* Effect.forEach(rows, (row) =>
     Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
       Effect.map((notice) => ({
         id: row.id,
@@ -69,7 +65,11 @@ export const readAgentNotices = Effect.fn(function* ({
     )
   );
 
-  return { unread: unread.unread, notices };
+  const notices = yield* Effect.filter(decoded, (row) =>
+    noticeStillWanted(user, noticePolicy(row.notice).wantedWhile, current)
+  );
+
+  return { unread: notices.length, notices: notices.slice(0, limit) };
 });
 
 export const admitNotice = Effect.fn(function* (user: UserId, notice: Notice) {
@@ -94,8 +94,8 @@ export const stageNotice = Effect.fn(function* (
       const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Notice))(notice);
 
       const inserted =
-        yield* sql`INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms)
-        VALUES(${newId()},${user},${notice._tag},${schedule.naturalKey},${encoded},${newId()},${now},${schedule.notBefore},${schedule.expiresAt},${schedule.retainUntil},${due})
+        yield* sql`INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible)
+        VALUES(${newId()},${user},${notice._tag},${schedule.naturalKey},${encoded},${newId()},${now},${schedule.notBefore},${schedule.expiresAt},${schedule.retainUntil},${due},${noticePolicy(notice).agentVisible ? 1 : 0})
         ON CONFLICT DO NOTHING RETURNING 1`;
 
       if (inserted.length !== 1) return "repeated" satisfies NoticeAdmission;

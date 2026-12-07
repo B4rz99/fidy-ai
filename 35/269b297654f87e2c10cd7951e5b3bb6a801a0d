@@ -1,0 +1,19 @@
+plugins/chatgpt-codex/plugin.json
+  s_ef745b7c44c118::t_466bc153cc479d 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "35269b297654f87e2c10cd7951e5b3bb6a801a0d",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

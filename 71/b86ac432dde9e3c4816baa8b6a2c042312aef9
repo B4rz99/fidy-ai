@@ -1,0 +1,21 @@
+apps/server/.dependency-cruiser.mjs
+  s_ef745b7c44c118::t_d4dca4b96d2bd6 39,189
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_ce613e3f574e2e 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71b86ac432dde9e3c4816baa8b6a2c042312aef9",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { applyTool } from "./local-tool";
-import { type LocalTurn } from "./local-turn";
+import { type HostedCatalog, type LocalTurn } from "./local-turn";
 import { liveTurn, propose } from "./local-turn-store";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 
@@ -35,7 +35,11 @@ const publication = Schema.Struct({
   record: Schema.OptionFromNullOr(Schema.Int),
 });
 
-export const documentReply = Effect.fn(function* (turn: LocalTurn, storage: DurableObjectStorage) {
+export const documentReply = Effect.fn(function* (
+  turn: LocalTurn,
+  storage: DurableObjectStorage,
+  catalog: HostedCatalog
+) {
   const sql = yield* SqliteClient;
 
   const [doc] =
@@ -60,7 +64,7 @@ export const documentReply = Effect.fn(function* (turn: LocalTurn, storage: Dura
           },
         },
       },
-      { turn, iteration: 1, storage }
+      { turn, iteration: 1, storage, catalog }
     );
 
     if (Predicate.isTagged(result.outcome, "Succeeded") && held.status === "completed") {

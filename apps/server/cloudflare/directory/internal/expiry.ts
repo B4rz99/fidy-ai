@@ -1,15 +1,14 @@
 import { oauthClientIdleMs, oauthClientUnusedMs } from "../../oauth-agents/contract";
 import { Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-
-const retentionAfterExpiryMs = 86400000;
+import { callerExpiryDeadlines } from "../../onboarding/contract";
+import { drainCallerExpiry } from "../../onboarding/operations";
+import { establishCommittedWhatsAppRoutes } from "./whatsapp-route";
 
 const pageSize = 32,
   supportAdmissionHour = 3_600_000;
 
 const settledPairings = `SELECT p.ordinal,p.expires_at_ms FROM browser_pairings p WHERE p.user_id IS NULL OR p.email_handoff IS NOT NULL OR EXISTS(SELECT 1 FROM provider_attempts a WHERE a.pairing_id=p.id AND (a.acknowledged=1 OR a.state='cancelled')) OR EXISTS(SELECT 1 FROM channel_approvals c WHERE c.pairing_id=p.id) OR EXISTS(SELECT 1 FROM support_handoffs s WHERE s.pairing_id=p.id)`;
-
-const settledInvitations = `SELECT i.id,i.expires_at_ms FROM whatsapp_invitations i WHERE NOT EXISTS(SELECT 1 FROM provider_attempts a WHERE a.invitation=i.id AND a.state='bound' AND a.acknowledged=0)`;
 
 export const drainBootstrapExpiry = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
@@ -27,10 +26,9 @@ export const drainBootstrapExpiry = Effect.fn(function* (now: number) {
     `DELETE FROM browser_pairings WHERE ordinal IN(SELECT ordinal FROM (${settledPairings}) WHERE expires_at_ms<=? ORDER BY expires_at_ms LIMIT ?)`,
     [now, pageSize]
   );
-  yield* sql.unsafe(
-    `DELETE FROM whatsapp_invitations WHERE id IN(SELECT id FROM (${settledInvitations}) WHERE expires_at_ms<=? ORDER BY expires_at_ms LIMIT ?)`,
-    [now - retentionAfterExpiryMs, pageSize]
-  );
+  yield* drainCallerExpiry(now);
+  yield* establishCommittedWhatsAppRoutes();
+  yield* sql`DELETE FROM whatsapp_routes WHERE rowid IN(SELECT r.rowid FROM whatsapp_routes r WHERE r.established=0 AND r.committed=0 AND NOT EXISTS(SELECT 1 FROM whatsapp_consent_exchanges e WHERE e.id=r.attempt_id) AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id) ORDER BY r.rowid LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_public_clients WHERE id IN(SELECT id FROM oauth_public_clients WHERE last_used_at_ms<=${now - oauthClientIdleMs} OR (last_used_at_ms=created_at_ms AND created_at_ms<=${now - oauthClientUnusedMs}) ORDER BY last_used_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_review_requests WHERE id IN(SELECT id FROM oauth_review_requests WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
   yield* sql`DELETE FROM oauth_routes WHERE rowid IN(SELECT rowid FROM oauth_routes WHERE expires_at_ms<=${now} ORDER BY expires_at_ms LIMIT ${pageSize})`;
@@ -64,10 +62,14 @@ export const directoryDeadline = Effect.gen(function* () {
       ((SELECT min(expires_at_ms) FROM pat_routes)),
       ((SELECT min(expires_at_ms) FROM pat_bootstrap)),
       ((SELECT min(expires_at_ms) FROM bootstrap_admissions)),
+      ((SELECT min(coalesce(r.retry_at_ms,0)) FROM whatsapp_routes r WHERE r.committed=1 AND r.confirmed=0 AND r.established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id))),
+      ((SELECT CASE WHEN EXISTS(SELECT 1 FROM whatsapp_routes r WHERE r.committed=1 AND r.confirmed=1 AND r.established=0 AND NOT EXISTS(SELECT 1 FROM erasure_barriers b WHERE b.user_id=r.user_id)) THEN 0 END)),
       ((SELECT min(expires_at_ms) FROM (${settledPairings}))),
-      ((SELECT min(expires_at_ms)+? FROM (${settledInvitations})))
+      ${callerExpiryDeadlines()
+        .map((deadline) => `((${deadline}))`)
+        .join(",")}
     )`,
-    [oauthClientIdleMs, supportAdmissionHour, retentionAfterExpiryMs]
+    [oauthClientIdleMs, supportAdmissionHour]
   );
 
   return yield* Schema.decodeUnknownEffect(

@@ -19,6 +19,15 @@ const missingRouteStatus = 404;
 
 const conflictStatus = 409;
 
+const routable = Effect.fn(function* (route: typeof ExternalEventRoute.Type) {
+  const sql = yield* SqliteClient;
+
+  const [refused] =
+    yield* sql`SELECT 1 FROM erasure_barriers WHERE user_id=${route.userId} UNION ALL SELECT 1 WHERE ${route.family}='notice' AND NOT EXISTS(SELECT 1 FROM whatsapp_routes WHERE user_id=${route.userId} AND established=1)`;
+
+  return refused === undefined;
+});
+
 export const externalEventRequest = Effect.fn(function* (request: Request) {
   if (request.url === statusLookupAdmissionUrl) return yield* admitKapsoLookup(request);
   const sql = yield* SqliteClient;
@@ -34,9 +43,7 @@ export const externalEventRequest = Effect.fn(function* (request: Request) {
           return new Response(null, { status: conflictStatus });
         }
 
-        if ((yield* sql`SELECT 1 FROM erasure_barriers WHERE user_id=${route.userId}`).length > 0) {
-          return new Response(null, { status: conflictStatus });
-        }
+        if (!(yield* routable(route))) return new Response(null, { status: conflictStatus });
 
         const [existing] =
           yield* sql`SELECT user_id,operation_id,family FROM external_event_routes WHERE kind=${key.kind} AND endpoint=${key.endpoint} AND lookup=${key.lookup}`;

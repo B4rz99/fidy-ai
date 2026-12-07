@@ -4,12 +4,10 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
-import {
-  ProviderCompletionProof,
-  fidyWhatsAppUrl,
-} from "../../../src/shell/provider-authentication/contract";
+import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { registerWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,
@@ -23,11 +21,9 @@ import { boundedJsonBody } from "../../http/operations";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
 import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
 
-const trialLengthMs = 604800000;
-
 const missingStatus = 404;
 
-const ImportProof = Schema.Struct({ ...ProviderCompletionProof.fields, id: Schema.String });
+const ImportProof = Schema.Struct({ ...ProviderBrowserProof.fields, id: Schema.String });
 
 const accepted = (): Response =>
   Response.json({ status: "approved" }, { headers: { "cache-control": "no-store" } });
@@ -68,6 +64,11 @@ const checkHandoff = Effect.fn(function* (handoff: Handoff, digest: string, now:
 });
 
 class BootstrapCommitUnavailable extends Data.TaggedError("BootstrapCommitUnavailable") {}
+
+const requireCreated = (
+  outcome: "created" | "refused"
+): Effect.Effect<void, BootstrapCommitUnavailable> =>
+  outcome === "created" ? Effect.void : Effect.fail(new BootstrapCommitUnavailable());
 
 const requireWrite = (
   rows: ReadonlyArray<unknown>
@@ -112,9 +113,7 @@ const establishUser = Effect.fn(function* (
   );
 
   if (disclosure.revision !== webSignupDisclosure().revision) return false;
-  yield* requireWrite(
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,lifetime_registered) VALUES(${handoff.user_id},'CO','es-CO','America/Bogota',${now},${now},${now + trialLengthMs},1) RETURNING 1`
-  );
+  yield* requireCreated(yield* registerWebUser(handoff.user_id, now));
   yield* requireWrite(
     yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`
   );
@@ -128,44 +127,21 @@ const establishUser = Effect.fn(function* (
   return true;
 });
 
-const usableInvitation = (handoff: Handoff, now: number): boolean =>
-  handoff.invitation === null ||
-  (handoff.decision === "confirmed" &&
-    handoff.review_attempt === handoff.id &&
-    handoff.invitation_expiry !== null &&
-    handoff.invitation_expiry > now &&
-    [
-      handoff.portfolio,
-      handoff.bsuid,
-      handoff.endpoint,
-      handoff.review_text,
-      handoff.decision_message,
-      handoff.confirmed_ms,
-    ].every((value) => value !== null));
-
 const completionResult = (created: boolean, recovery: Recovery): object =>
   created ? { status: "created", backupRecoveryCode: recovery.code } : { status: "approved" };
 
 const approveOwner = Effect.fn(function* (handoff: Handoff, now: number, recovery: Recovery) {
   const sql = yield* SqliteClient;
-  const [user] = yield* sql`SELECT id,whatsapp_bsuid FROM users`;
+  const [user] = yield* sql`SELECT id FROM users`;
   const create = user === undefined;
 
   if (create) {
     if (!(yield* establishUser(handoff, now, recovery))) return invalidProvider();
   } else {
-    if (handoff.invitation !== null && user.whatsapp_bsuid !== null) return invalidProvider();
-
     const [owner] =
       yield* sql`SELECT 1 FROM provider_credentials c JOIN users u ON u.id=c.user_id WHERE c.user_id=${handoff.user_id} AND c.issuer=${handoff.issuer} AND c.subject=${handoff.subject} AND u.lifetime_registered=1`;
 
     if (owner === undefined) return invalidProvider();
-  }
-
-  if (handoff.invitation !== null) {
-    yield* requireWrite(
-      yield* sql`UPDATE users SET whatsapp_portfolio_id=${handoff.portfolio},whatsapp_bsuid=${handoff.bsuid},whatsapp_verified_at_ms=${handoff.confirmed_ms} WHERE id=${handoff.user_id} AND whatsapp_bsuid IS NULL RETURNING 1`
-    );
   }
 
   yield* sql`UPDATE browser_handoffs SET state='invalidated' WHERE ordinal<${handoff.ordinal} AND state='ready'`;
@@ -173,12 +149,9 @@ const approveOwner = Effect.fn(function* (handoff: Handoff, now: number, recover
     yield* sql`UPDATE browser_handoffs SET outcome='committed',state='ready' WHERE id=${handoff.id} RETURNING 1`
   );
 
-  const completed = completionResult(create, recovery);
-
-  return Response.json(
-    handoff.invitation === null ? completed : { ...completed, whatsappReturnUrl: fidyWhatsAppUrl },
-    { headers: { "cache-control": "no-store" } }
-  );
+  return Response.json(completionResult(create, recovery), {
+    headers: { "cache-control": "no-store" },
+  });
 });
 
 const activate = Effect.fn(function* (handoff: Handoff, digest: string, recovery: Recovery) {
@@ -186,7 +159,7 @@ const activate = Effect.fn(function* (handoff: Handoff, digest: string, recovery
   const now = yield* Clock.currentTimeMillis;
   const proof = yield* checkHandoff(handoff, digest, now);
 
-  if (proof === "invalid" || !usableInvitation(handoff, now)) return invalidProvider();
+  if (proof === "invalid") return invalidProvider();
 
   if (proof === "committed") return accepted();
 
@@ -274,14 +247,6 @@ const completeVerified = Effect.fn(function* (
   const parsed = Schema.decodeUnknownOption(ImportProof)(input);
 
   if (Option.isNone(parsed)) return invalidProvider();
-
-  if (
-    handoff.invitation !== null &&
-    request.url === bootstrapCompleteUrl &&
-    parsed.value.associationCode !== handoff.review_code
-  ) {
-    return invalidProvider();
-  }
 
   const digest = yield* digestVerifier(parsed.value.privateVerifier);
 

@@ -1,5 +1,6 @@
 import { Cron, Data, DateTime, Effect } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
+import type { DeliveryWindow } from "~/core/_shared/time";
 import type {
   ConfirmationDay,
   InsightDeliveryDecision,
@@ -245,6 +246,16 @@ export const decideInsightDelivery = (
     ? Delivery.Deferred({ nextEligibleAt: DateTime.toUtc(eligible) })
     : Delivery.Ready();
 };
+
+export const deliveryWindowOf = (decision: InsightDeliveryDecision): DeliveryWindow =>
+  Delivery.$match(decision, {
+    Ready: (): DeliveryWindow => ({ status: "ready" }),
+    Deferred: ({ nextEligibleAt }): DeliveryWindow => ({
+      status: "deferred",
+      until: nextEligibleAt.epochMilliseconds,
+    }),
+    Expired: (): DeliveryWindow => ({ status: "expired" }),
+  });
 
 const allowedTargets: Readonly<
   Record<InsightLifecycleState, ReadonlyArray<InsightLifecycleState>>

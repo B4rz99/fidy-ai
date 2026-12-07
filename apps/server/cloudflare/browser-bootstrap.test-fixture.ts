@@ -34,19 +34,9 @@ type Browser = Readonly<{
   headers: Record<string, string>;
   post: (path: string, data: unknown) => ResponseEffect;
   pair: Effect.Effect<typeof ProviderBrowserProof.Type, Schema.SchemaError>;
-  verified: (
-    subject: string,
-    handoffReference?: string
-  ) => Effect.Effect<Verified, Schema.SchemaError>;
-  begin: (
-    provider: AuthenticationProvider,
-    handoff?: string
-  ) => Effect.Effect<Begun, Schema.SchemaError>;
-  login: (
-    subject: string,
-    options: LoginOptions,
-    handoff?: string
-  ) => Effect.Effect<Verified, Schema.SchemaError>;
+  verified: (subject: string) => Effect.Effect<Verified, Schema.SchemaError>;
+  begin: (provider: AuthenticationProvider) => Effect.Effect<Begun, Schema.SchemaError>;
+  login: (subject: string, options: LoginOptions) => Effect.Effect<Verified, Schema.SchemaError>;
 }>;
 
 const transport = (runtime: Miniflare): Pick<Browser, "api" | "headers" | "post"> => {
@@ -71,7 +61,7 @@ const transport = (runtime: Miniflare): Pick<Browser, "api" | "headers" | "post"
   return { api, headers, post };
 };
 
-const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login"): Browser => {
+const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login" | "link"): Browser => {
   const { api, headers, post } = transport(runtime);
 
   const pair = Effect.gen(function* () {
@@ -83,14 +73,14 @@ const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login"): Brow
     );
   });
 
-  const begin = Effect.fn(function* (provider: AuthenticationProvider, handoffReference?: string) {
+  const begin = Effect.fn(function* (provider: AuthenticationProvider) {
     const proof = yield* pair;
-
-    const start = { ...proof, intent, consentRevision: webSignupDisclosure().revision };
 
     const started = yield* post(
       `/web/providers/${provider}/start`,
-      handoffReference === undefined ? start : { ...start, handoffReference }
+      intent === "signup"
+        ? { ...proof, intent, consentRevision: webSignupDisclosure().revision }
+        : { ...proof, intent }
     );
 
     expect(started.status).toBe(okStatus);
@@ -105,12 +95,8 @@ const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login"): Brow
     return { proof, authorization, cookie };
   });
 
-  const login = Effect.fn(function* (
-    subject: string,
-    { provider, scenario }: LoginOptions,
-    handoffReference?: string
-  ) {
-    const { proof, authorization, cookie } = yield* begin(provider, handoffReference);
+  const login = Effect.fn(function* (subject: string, { provider, scenario }: LoginOptions) {
+    const { proof, authorization, cookie } = yield* begin(provider);
     const state = authorization.searchParams.get("state") ?? "";
     const nonce = authorization.searchParams.get("nonce") ?? "";
     const callback = new URL(`/providers/${provider}/callback`, api);
@@ -132,16 +118,10 @@ const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login"): Brow
     return { proof, attempt: state, review };
   });
 
-  const verified = Effect.fn(function* (subject: string, handoffReference?: string) {
-    const value = yield* login(
-      subject,
-      { provider: "google", scenario: "valid" },
-      handoffReference
-    );
+  const verified = Effect.fn(function* (subject: string) {
+    const value = yield* login(subject, { provider: "google", scenario: "valid" });
 
-    expect(handoffReference === undefined ? value.review : { status: "verified" }).toEqual({
-      status: "verified",
-    });
+    expect(value.review).toEqual({ status: "verified" });
 
     return value;
   });
@@ -154,4 +134,6 @@ export const browser = (runtime: Miniflare): Browser => browserWithIntent(runtim
 export const loginOnlyBrowser = (runtime: Miniflare): Browser =>
   browserWithIntent(runtime, "login");
 
-export { chatWith, signedWebhook, signedChat } from "./signed-whatsapp.test-fixture";
+export const linkingBrowser = (runtime: Miniflare): Browser => browserWithIntent(runtime, "link");
+
+export { chatWith, signedWebhook } from "./signed-whatsapp.test-fixture";

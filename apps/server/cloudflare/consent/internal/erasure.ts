@@ -77,6 +77,12 @@ export const projections: ReadonlyArray<ErasureProjection> = [
   }),
   historyProjection({
     hasChildren: false,
+    id: "whatsapp_connection_consents",
+    recordType: "whatsapp_grant",
+    dependencies: [],
+  }),
+  historyProjection({
+    hasChildren: false,
     id: "pat_grant_consents",
     recordType: "pat_grant",
     dependencies: ["pat_revocation_consents"],

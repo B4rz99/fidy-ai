@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { currentDisclosureFor } from "@fidy/server/consent-operations";
+import { whatsappSignupDisclosure } from "@fidy/server/consent-operations";
 
 const webRoot = Bun.fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/u, "");
 
@@ -8,7 +8,7 @@ const policy = await Bun.file(`${webRoot}/../site/src/assets/policy.html`).array
 
 const actualDigest = new Bun.CryptoHasher("sha256").update(policy).digest("hex");
 
-const policyDigest = currentDisclosureFor().policy.contentSha256;
+const policyDigest = whatsappSignupDisclosure().policy.contentSha256;
 
 if (policyDigest !== actualDigest) {
   throw new Error(

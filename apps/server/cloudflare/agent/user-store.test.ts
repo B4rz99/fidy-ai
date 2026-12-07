@@ -1,4 +1,4 @@
-import { currentDisclosureFor } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
 import { Budget } from "../../src/core/budgets/contract";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
@@ -298,7 +298,7 @@ const hostedSetup = Effect.fnUntraced(function* () {
   yield* seed(runtime, bob);
 
   const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    currentDisclosureFor()
+    whatsappSignupDisclosure()
   );
 
   yield* owner.exec(
@@ -497,7 +497,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
     }
 
     yield* Effect.gen(function* () {
-      expect(proposal.text).toContain("Activar tu dirección de correo");
+      expect(proposal.text).toContain("Activar tu dirección de reenvío");
       expect(
         yield* owner.exec("SELECT count(*) AS n FROM user_documents WHERE kind='dashboard'")
       ).toEqual([{ n: 0 }]);
@@ -1029,7 +1029,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             bob.user,
             alice.user,
             0,
-            Schema.encodeSync(Schema.fromJsonString(DisclosureSnapshot))(currentDisclosureFor())
+            Schema.encodeSync(Schema.fromJsonString(DisclosureSnapshot))(whatsappSignupDisclosure())
           )
         );
         expect(

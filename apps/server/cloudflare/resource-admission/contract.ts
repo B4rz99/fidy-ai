@@ -15,7 +15,13 @@ export type ResourceAdmissionEventOwner =
   | Readonly<{ kind: "web_session"; userId: UserId; sessionId: WebSessionId }>;
 
 export const ProviderSpend = Schema.Struct({
-  phase: Schema.Literals(["model", "reminderGeneration", "reminderSend"]),
+  phase: Schema.Literals([
+    "model",
+    "reminderGeneration",
+    "reminderSend",
+    "noticeSend",
+    "gmailConfirmation",
+  ]),
   units: Schema.Int.check(Schema.isGreaterThan(0)),
 });
 

@@ -1,9 +1,23 @@
-import { Clock, DateTime, Effect, FileSystem, Schema, type Scope } from "effect";
+import {
+  type Cause,
+  Clock,
+  DateTime,
+  Effect,
+  FileSystem,
+  Predicate,
+  Schema,
+  type Scope,
+} from "effect";
 import { Miniflare, type MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "./runtime/contract";
 
+const resetLocalProxy = (error: Cause.UnknownError): boolean =>
+  Predicate.isError(error.cause) &&
+  ((Predicate.hasProperty(error.cause, "code") && error.cause.code === "ECONNRESET") ||
+    error.cause.message.startsWith("ECONNRESET"));
+
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
-  Effect.tryPromise(run).pipe(Effect.orDie);
+  Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const result = yield* native(() =>
@@ -93,7 +107,26 @@ const billingTrigger = {
   ],
 };
 
+const noticeTemplates = {
+  type: "text" as const,
+  value: JSON.stringify({
+    ProviderLinkReminder: {
+      name: "fidy_provider_link_reminder",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy está por terminar. Entra a app.fidyapp.com y vincula Google o Microsoft para recuperar tu cuenta de Fidy si cambias o pierdes tu WhatsApp.",
+    },
+    GmailForwardingVerified: {
+      name: "fidy_gmail_forwarding_verified",
+      language: "es",
+      approval: "approved",
+      body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
+    },
+  }),
+};
+
 const billingBindings = {
+  NOTICE_TEMPLATES_JSON: noticeTemplates,
   SAMPLE_BUCKET: { type: "r2" as const, name: "anonymous-samples" },
   PRIVATE_EMAIL: {
     type: "worker" as const,
@@ -273,6 +306,7 @@ type NativeFixture =
   | "health"
   | "fleet"
   | "hosted"
+  | "browser-alarm"
   | "user"
   | "billing"
   | "browser"
@@ -361,6 +395,7 @@ const connectionPlatformOptions = Effect.fnUntraced(function* (enabled: boolean)
 const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "lost-read": "./core-http/lost-read.test-fixture.ts",
   hosted: "./agent/hosted-alarm.test-fixture.ts",
+  "browser-alarm": "./agent/hosted-alarm.test-fixture.ts",
   health: "./maintenance/native-monitor.test-fixture.ts",
   fleet: "./maintenance/native-fleet.test-fixture.ts",
   "addressed-read": "./transactions/addressed-read.test-fixture.ts",
@@ -397,7 +432,7 @@ type FixtureWorkers = Readonly<{
 
 const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
   const withBilling = ["billing", "erasure", "custody"].includes(mode);
-  const withOidc = ["browser", "login", "custody"].includes(mode);
+  const withOidc = ["browser", "browser-alarm", "login", "custody"].includes(mode);
 
   return {
     withBilling,
@@ -474,6 +509,7 @@ const hostedOpenAi = {
       value:
         '{"name":"fidy_reminder","language":"es","approval":"approved","body":"Fidy te avisa: {{1}} Más en Fidy."}',
     },
+    NOTICE_TEMPLATES_JSON: noticeTemplates,
     WEEKLY_DELIVERY_QUEUE: { type: "queue" as const, name: "reminder-test" },
     WEEKLY_DELIVERY_WORKFLOW: {
       type: "workflow" as const,
@@ -659,6 +695,8 @@ export const nativePurgePlatform = createUserPlatform("erasure");
 export const nativeLoginPlatform = createUserPlatform("login");
 
 export const nativeBrowserPlatform = createUserPlatform("browser");
+
+export const nativeBrowserAlarmPlatform = createUserPlatform("browser-alarm");
 
 export const nativeConnectionPlatform = createUserPlatform("connection");
 

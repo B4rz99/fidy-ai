@@ -14,12 +14,12 @@
       {
         "name": "effect",
         "manifest": "package.json",
-        "version": "4.1.5"
+        "version": "4.1.7"
       },
       {
         "name": "@effect/atom-react",
         "manifest": "apps/web/package.json",
-        "version": "4.1.5"
+        "version": "4.1.7"
       }
     ],
     "sourcePaths": [
@@ -89,7 +89,7 @@
       {
         "name": "@types/react",
         "manifest": "apps/web/package.json",
-        "version": "19.3.0"
+        "version": "19.3.3"
       },
       {
         "name": "@types/react-dom",

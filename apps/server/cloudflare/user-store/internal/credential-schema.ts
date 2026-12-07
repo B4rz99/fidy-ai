@@ -1,3 +1,37 @@
+import { issueForwardingAddressTrigger } from "./ingestion-schema";
+
+const consentColumns =
+  "id,user_id,record_type,grant_record_id,session_id,occurred_at_ms,withdrawal_id,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms,request_id,pairing_id,grant_consent_id,pat_id,reason,connection_id";
+
+const priorConsentTypes = "'processing_renewal','pat_grant'";
+
+const widenedConsentTypes = (tables: ReadonlyArray<string>): string => {
+  const [table] = tables;
+
+  if (tables.length !== 1 || table === undefined || !table.includes(priorConsentTypes)) {
+    throw new Error("consent_history no longer declares the prior record types");
+  }
+
+  return table.replace(priorConsentTypes, "'processing_renewal','whatsapp_grant','pat_grant'");
+};
+
+const consentHistoryNoDelete =
+  "CREATE TRIGGER consent_history_no_delete BEFORE DELETE ON consent_history BEGIN SELECT RAISE(ABORT,'consent_history_retention_required'); END";
+
+export const whatsappGrantConsentSchema = (): ReadonlyArray<string> => [
+  "ALTER TABLE consent_history RENAME TO previous_whatsapp_consent",
+  widenedConsentTypes(
+    userPATSchema().filter((statement) => statement.startsWith("CREATE TABLE consent_history ("))
+  ),
+  `INSERT INTO consent_history(rowid,${consentColumns}) SELECT rowid,${consentColumns} FROM previous_whatsapp_consent`,
+  "DROP TABLE previous_whatsapp_consent",
+  ...userPATSchema().filter((statement) =>
+    /^CREATE (UNIQUE INDEX|TRIGGER) .* ON consent_history\b/u.test(statement)
+  ),
+  issueForwardingAddressTrigger,
+  consentHistoryNoDelete,
+];
+
 const credentialAuditTable = `CREATE TABLE audit_entries(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),record_type TEXT NOT NULL,
    session_id TEXT REFERENCES web_sessions(id),pat_id TEXT REFERENCES pats(id),operation TEXT,outcome TEXT,occurred_at_ms INTEGER NOT NULL,
    oauth_connection_id TEXT REFERENCES oauth_connections(id),oauth_credential_id TEXT REFERENCES oauth_credentials(access_id),

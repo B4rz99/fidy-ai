@@ -169,21 +169,61 @@
   font-weight: 400;
 }
 .application-workspace {
+  --application-controls-band: 90px;
   margin-left: 240px;
   min-width: 0;
 }
+@media (min-width: 901px) {
+  .application-workspace {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    min-height: 0;
+  }
+  .application-workspace > :not(.application-notice) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .application-workspace [data-slot="alert"] {
+    flex: 0 0 auto;
+    min-height: auto;
+  }
+  .application-workspace:has(> [data-slot="alert"]) > [data-slot="alert"] ~ * {
+    margin-top: 0;
+  }
+  .application-workspace:has(> [data-slot="alert"])
+    [data-transaction-slot~="transaction-workspace"] {
+    flex: 1 1 auto;
+    margin-top: 0;
+  }
+  .application-workspace > [data-application-retained]:not([hidden]) {
+    display: contents;
+  }
+  .application-workspace [data-review="workspace"],
+  .application-workspace [data-recurring-slot="workspace"] {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .application-workspace:has(> .application-notice) {
+    --application-controls-band: 0px;
+  }
+}
 .application-workspace:not(:has(.dashboard-surface)) {
-  padding-top: 90px;
+  padding-top: var(--application-controls-band);
 }
 @media (min-width: 1024px) {
   .application-workspace:not(:has(.dashboard-surface)) .lg\:h-dvh {
-    height: calc(100dvh - 90px);
+    height: calc(100dvh - var(--application-controls-band));
   }
+}
+.application-notice {
+  padding: 13px 158px 12px 20px;
 }
 .application-theme-control {
   position: absolute;
   z-index: 40;
-  right: 42px;
+  right: 20px;
   top: 13px;
 }
 .application-theme-button {
@@ -200,7 +240,7 @@
 }
 .application-agent-trigger {
   position: absolute;
-  right: 100px;
+  right: 78px;
   top: 13px;
   width: 46px;
   height: 46px;
@@ -215,8 +255,9 @@
   outline-offset: 4px;
 }
 @media (min-width: 901px) {
-  .application-shell:not(:has(.application-agent-trigger)) .workspace-page-header {
-    padding-right: 122px;
+  .application-shell:not(:has(.application-agent-trigger))
+    :is(.workspace-page-header, .application-notice) {
+    padding-right: 100px;
   }
 }
 @media (max-width: 900px) {
@@ -247,6 +288,9 @@
   }
   .application-workspace:not(:has(.dashboard-surface)) {
     padding-top: 0;
+  }
+  .application-notice {
+    padding: 0 20px 12px;
   }
   .application-menu-control {
     display: block;
@@ -331,5 +375,42 @@
     animation: none;
     transition: none;
     scroll-behavior: auto;
+  }
+}
+.application-link-control {
+  position: absolute;
+  z-index: 40;
+  right: 136px;
+  top: 13px;
+}
+.application-shell:not(:has(.application-agent-trigger)) .application-link-control {
+  right: 78px;
+}
+.application-link-button {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--application-line);
+  background: transparent;
+  color: var(--fidy-text-primary);
+}
+.application-link-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fidy-lime);
+  box-shadow: 0 0 0 2px var(--fidy-surface, var(--background));
+}
+@media (min-width: 901px) {
+  .application-shell:has(.application-link-control) :is(.workspace-page-header, .dashboard-header) {
+    padding-right: 216px;
+  }
+  .application-shell:not(:has(.application-agent-trigger)):has(.application-link-control)
+    :is(.workspace-page-header, .dashboard-header) {
+    padding-right: 158px;
   }
 }

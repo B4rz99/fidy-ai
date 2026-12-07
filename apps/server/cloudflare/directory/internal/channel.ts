@@ -1,10 +1,7 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import {
-  FrozenChannelApproval,
-  type WhatsAppBootstrapText,
-  localChannelApprovalUrl,
-} from "../contract";
+import { FrozenChannelApproval, localChannelApprovalUrl } from "../contract";
+import type { CallerInbound } from "../../onboarding/contract";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { invalidPairing } from "../../browser-login/operations";
@@ -22,11 +19,18 @@ export const channelApprovalEvidence = Effect.fn(function* (id: string) {
 });
 
 export const approveChannelPairing = Effect.fn(function* (
-  event: typeof WhatsAppBootstrapText.Type,
+  inbound: CallerInbound,
   code: string,
   users: Pick<DurableObjectNamespace, "getByName">
 ) {
   const sql = yield* SqliteClient;
+
+  const event = {
+    ...inbound.caller,
+    message: inbound.message,
+    occurredAt: inbound.occurredAt,
+    receivedAt: inbound.receivedAt,
+  };
 
   const result = yield* Effect.gen(function* () {
     const current = yield* Clock.currentTimeMillis;

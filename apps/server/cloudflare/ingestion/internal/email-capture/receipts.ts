@@ -6,6 +6,7 @@ import { UserContext, type UserId } from "../../../../src/core/identity/contract
 import type { CategoryId } from "../../../../src/core/categories/contract";
 import {
   type EmailReviewReason,
+  NeedsReviewItemId,
   type ReviewDraft,
   freeForwardedEmailCap,
 } from "../../../../src/core/ingestion/contract";
@@ -16,6 +17,8 @@ import { protectConsentStatement } from "../../../../src/shell/consent/operation
 import { allowanceConsumptionCount } from "../../../quotas/operations";
 import { newId } from "../../../secret-material/operations";
 import { prepareSourcedCapture } from "../../../transactions/operations";
+import { Notice } from "../../../../src/core/notices/contract";
+import { stageNotice } from "../../../whatsapp/operations";
 import { stageManualForwardOutcome } from "./notices";
 import {
   EmailOutcome,
@@ -110,7 +113,7 @@ const reviewEmail = Effect.fn(function* (
   { reason, suggestion }: EmailReview
 ) {
   const sql = yield* SqliteClient;
-  const review = newId();
+  const review = NeedsReviewItemId.make(newId());
 
   const suggestions = yield* Option.match(suggestion, {
     onNone: () => Effect.succeed(null),
@@ -119,6 +122,8 @@ const reviewEmail = Effect.fn(function* (
 
   yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,email_receipt_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,suggestions_json) VALUES(${review},${user},'email',${receipt.id},${reason},${current},${receipt.expires_at_ms},'CO','es-CO',${receipt.time_zone},${suggestions})`;
   yield* sql`UPDATE forwarded_email_receipts SET outcome='needs-review',outcome_review_id=${review} WHERE id=${receipt.id}`;
+
+  return review;
 });
 
 const captureEmail = Effect.fn(function* (
@@ -164,6 +169,51 @@ export type EmailSettlement = Readonly<{
   sample: Option.Option<string>;
 }>;
 
+const writeEmailOutcome = Effect.fn(function* (
+  recorded: Readonly<{ user: UserId; receipt: Receipt; current: number }>,
+  outcome: EmailOutcome
+) {
+  const sql = yield* SqliteClient;
+
+  return yield* EmailOutcome.$match(outcome, {
+    NeedsReview: ({ reason }) =>
+      reviewEmail(recorded, { reason, suggestion: Option.none() }).pipe(Effect.asSome),
+    Uncategorized: ({ extraction }) =>
+      reviewEmail(recorded, {
+        reason: "category-uncertain",
+        suggestion: Option.some(reviewSuggestion(extraction)),
+      }).pipe(Effect.asSome),
+    Duplicate: ({ transactionId }) =>
+      sql`UPDATE forwarded_email_receipts SET outcome='duplicate',outcome_transaction_id=${transactionId} WHERE id=${recorded.receipt.id}`.pipe(
+        Effect.as(Option.none())
+      ),
+    Captured: (captured) => captureEmail(recorded, captured).pipe(Effect.as(Option.none())),
+  });
+});
+
+const announceEmailOutcome = Effect.fn(function* (
+  owner: Readonly<{ user: UserId; receipt: Receipt; storage: DurableObjectStorage }>,
+  outcome: EmailOutcome,
+  reviewItem: Option.Option<NeedsReviewItemId>
+) {
+  if (owner.receipt.admission === "manual") {
+    yield* stageManualForwardOutcome({
+      user: owner.user,
+      receipt: owner.receipt.id,
+      outcome,
+      storage: owner.storage,
+    });
+  }
+
+  if (owner.receipt.admission === "automatic" && Option.isSome(reviewItem)) {
+    yield* stageNotice(
+      owner.user,
+      Notice.cases.CaptureNeedsReview.make({ item: reviewItem.value }),
+      owner.storage
+    );
+  }
+});
+
 export const settleEmail = Effect.fn(function* (
   owner: Readonly<{ user: UserId; receipt: Receipt; storage: DurableObjectStorage }>,
   settlement: EmailSettlement
@@ -192,21 +242,7 @@ export const settleEmail = Effect.fn(function* (
           category: settlement.category,
         });
 
-  const recorded = { user, receipt, current };
-
-  yield* EmailOutcome.$match(outcome, {
-    NeedsReview: ({ reason }) => reviewEmail(recorded, { reason, suggestion: Option.none() }),
-    Uncategorized: ({ extraction }) =>
-      reviewEmail(recorded, {
-        reason: "category-uncertain",
-        suggestion: Option.some(reviewSuggestion(extraction)),
-      }),
-    Duplicate: ({ transactionId }) =>
-      sql`UPDATE forwarded_email_receipts SET outcome='duplicate',outcome_transaction_id=${transactionId} WHERE id=${receipt.id}`.pipe(
-        Effect.asVoid
-      ),
-    Captured: (captured) => captureEmail(recorded, captured),
-  });
+  const reviewItem = yield* writeEmailOutcome({ user, receipt, current }, outcome);
 
   yield* Effect.forEach(
     Option.toArray(settlement.sample),
@@ -215,14 +251,7 @@ export const settleEmail = Effect.fn(function* (
     { discard: true }
   );
 
-  if (receipt.admission === "manual") {
-    yield* stageManualForwardOutcome({
-      user,
-      receipt: receipt.id,
-      outcome,
-      storage: owner.storage,
-    });
-  }
+  yield* announceEmailOutcome(owner, outcome, reviewItem);
 
   return Option.some(outcome);
 });

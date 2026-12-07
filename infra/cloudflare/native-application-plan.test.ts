@@ -81,6 +81,12 @@ const configuration = ConfigProvider.fromUnknown({
       approval: "approved",
       body: "Tu periodo de prueba de Fidy termina mañana. Para conservar Pro, suscríbete en https://app.fidyapp.com/upgrade.",
     },
+    CaptureNeedsReview: {
+      name: "fidy_capture_needs_review",
+      language: "es",
+      approval: "approved",
+      body: "Recibí un correo de tu banco por reenvío automático, pero no pude registrarlo con certeza, así que lo dejé en Por revisar. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí.",
+    },
   }),
 });
 

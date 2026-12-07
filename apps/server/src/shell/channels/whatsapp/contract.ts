@@ -147,6 +147,12 @@ export const NoticeTemplateConfiguration = Schema.Struct({
       "Tu periodo de prueba de Fidy termina mañana. Para conservar Pro, suscríbete en https://app.fidyapp.com/upgrade."
     ),
   }),
+  CaptureNeedsReview: Schema.Struct({
+    ...approvedTemplate,
+    body: Schema.Literal(
+      "Recibí un correo de tu banco por reenvío automático, pero no pude registrarlo con certeza, así que lo dejé en Por revisar. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí."
+    ),
+  }),
 });
 
 export type NoticeTemplateConfiguration = typeof NoticeTemplateConfiguration.Type;

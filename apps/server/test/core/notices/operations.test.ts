@@ -3,6 +3,7 @@ import { Option } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
+import { NeedsReviewItemId } from "~/core/ingestion/contract";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
 import { OAuthConnectionId } from "~/core/oauth-agents/contract";
 import {
@@ -150,6 +151,22 @@ it("schedules lifecycle warnings before their OAuthConnection or TrialPeriod exp
   });
   expect(composeNoticeMessage(ending)).toEqual(
     NoticeMessage.Template({ template: "TrialPeriodEnding" })
+  );
+});
+
+it("schedules the capture review announcement with the review item as its natural key", () => {
+  const item = NeedsReviewItemId.make("10000000-0000-4000-8000-000000000902");
+
+  const notice = Notice.cases.CaptureNeedsReview.make({ item });
+
+  expect(scheduleNotice({ notice, stagedAt: now })).toEqual({
+    naturalKey: item,
+    notBefore: now,
+    expiresAt: now + dayMs,
+    retainUntil: now + 7 * dayMs,
+  });
+  expect(composeNoticeMessage(notice)).toEqual(
+    NoticeMessage.Template({ template: "CaptureNeedsReview" })
   );
 });
 

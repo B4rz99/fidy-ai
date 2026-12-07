@@ -114,6 +114,7 @@ it("keeps platform diagnostic opt-outs on their reviewed file boundaries", () =>
           "nodeBuiltinImport:./scripts/document-parsing/extraction-proof.ts",
           "nodeBuiltinImport:./scripts/document-parsing/protected-document-proof.ts",
           "nodeBuiltinImport:./scripts/mcp/native-confirmation-hosts.ts",
+          "nodeBuiltinImport:./scripts/mcp/production-journey.ts",
           "nodeBuiltinImport:./scripts/mcp/production-native.test.ts",
           "nodeBuiltinImport:./scripts/mcp/production-native.ts",
           "strictEffectProvide:./apps/cli/src/main.ts",
@@ -124,6 +125,7 @@ it("keeps platform diagnostic opt-outs on their reviewed file boundaries", () =>
           "strictEffectProvide:./infra/cloudflare/alchemy.run.ts",
           "strictEffectProvide:./scripts/mcp/native-confirmation-hosts.ts",
           "strictEffectProvide:./scripts/mcp/production-catalog.test.ts",
+          "strictEffectProvide:./scripts/mcp/production-journey.ts",
           "strictEffectProvide:./scripts/mcp/production-native.test.ts",
           "strictEffectProvide:./scripts/document-parsing/xlsx-work.ts",
         ].toSorted()

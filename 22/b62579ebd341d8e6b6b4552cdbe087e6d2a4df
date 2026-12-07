@@ -1,0 +1,26 @@
+apps/server/src/shell/canonical-operations/operations.ts
+  s_ef745b7c44c118::t_99311615820cad 144-180
+  s_ef745b7c44c118::t_99849c1a1e57ec 6,181-198
+apps/server/cloudflare/mcp/runtime.ts
+  s_ef745b7c44c118::t_9b7d796f1c27ac 343-344,347,351
+apps/server/cloudflare/agent/user-store.test.ts
+  s_ef745b7c44c118::t_5f3cd8d06654e7 490-503,505,516,553,700,737,749,783,834,867,878-880,885-886,891-898,904-905,916,922-928,930,935-936,945,949,1057-1058,1061-1062,1065-1066,1070
+apps/server/cloudflare/oauth-agents/native-confirmation-policy.test.ts
+  s_ef745b7c44c118::t_fe3fe3c0d64468 1-240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22b62579ebd341d8e6b6b4552cdbe087e6d2a4df",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": null
+    }
+  }
+}

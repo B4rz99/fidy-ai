@@ -1,30 +1,38 @@
 import { expect, it } from "@effect/vitest";
 import { decideOnboardingStep } from "~/core/onboarding/operations";
 
+const facts = {
+  activated: true,
+  forwardingRegistered: false,
+  automaticCapture: false,
+  emailCaptureDeclined: false,
+};
+
 it("starts every new User at the first expense", () => {
-  expect(
-    decideOnboardingStep({
-      activated: false,
-      forwardingEnabled: false,
-      emailCaptureDeclined: false,
-    })
-  ).toBe("first-expense");
+  expect(decideOnboardingStep({ ...facts, activated: false })).toBe("first-expense");
 });
 
 it("offers email capture after Activation", () => {
-  expect(
-    decideOnboardingStep({ activated: true, forwardingEnabled: false, emailCaptureDeclined: false })
-  ).toBe("email-capture");
+  expect(decideOnboardingStep(facts)).toBe("email-capture");
 });
 
 it("stays quiet when the User declined the email offer", () => {
-  expect(
-    decideOnboardingStep({ activated: true, forwardingEnabled: false, emailCaptureDeclined: true })
-  ).toBe("quiet");
+  expect(decideOnboardingStep({ ...facts, emailCaptureDeclined: true })).toBe("quiet");
 });
 
-it("is done once forwarding is enabled", () => {
+it("enters email setup once forwarding is registered", () => {
+  expect(decideOnboardingStep({ ...facts, forwardingRegistered: true })).toBe("email-setup");
+});
+
+it("keeps email setup until the first automatic capture even when the offer was declined", () => {
   expect(
-    decideOnboardingStep({ activated: true, forwardingEnabled: true, emailCaptureDeclined: false })
+    decideOnboardingStep({ ...facts, forwardingRegistered: true, emailCaptureDeclined: true })
+  ).toBe("email-setup");
+});
+
+it("is done only after the first automatic capture", () => {
+  expect(decideOnboardingStep({ ...facts, automaticCapture: true })).toBe("done");
+  expect(
+    decideOnboardingStep({ ...facts, forwardingRegistered: true, automaticCapture: true })
   ).toBe("done");
 });

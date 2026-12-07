@@ -127,12 +127,19 @@ export type NextDayStep = Data.TaggedEnum<{
 
 export const NextDayStep = Data.taggedEnum<NextDayStep>();
 
-export const OnboardingStep = Schema.Literals(["first-expense", "email-capture", "quiet", "done"]);
+export const OnboardingStep = Schema.Literals([
+  "first-expense",
+  "email-capture",
+  "email-setup",
+  "quiet",
+  "done",
+]);
 
 export type OnboardingStep = typeof OnboardingStep.Type;
 
 export type OnboardingFacts = Readonly<{
   activated: boolean;
-  forwardingEnabled: boolean;
+  forwardingRegistered: boolean;
+  automaticCapture: boolean;
   emailCaptureDeclined: boolean;
 }>;

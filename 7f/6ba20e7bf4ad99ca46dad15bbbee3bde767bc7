@@ -1,0 +1,53 @@
+apps/docs/astro.config.ts
+  s_ef745b7c44c118::t_06c4eaa84c9274 49-55
+apps/docs/src/content/docs/acceso/permisos.md
+  s_ef745b7c44c118::t_016ff0554f7404 22
+apps/docs/src/content/docs/ayuda/problemas.md
+  s_ef745b7c44c118::t_7a86692fb60eef 10
+apps/docs/src/content/docs/conectar/claude-code.md
+  s_ef745b7c44c118::t_3cd0ad35f8dbea 12,14,16,20
+apps/docs/src/content/docs/conectar/claude-y-chatgpt.md
+  s_ef745b7c44c118::t_a861c50ff66611 1-43
+apps/docs/src/content/docs/conectar/codex.md
+  s_ef745b7c44c118::t_942591fd3dc2db 13,15,17,21
+apps/docs/src/content/docs/conectar/mcp.md
+  s_ef745b7c44c118::t_604a40d03e99ca 3,6,8,10-12,14,16,18-29,37
+apps/docs/src/content/docs/correo/gmail.md
+  s_ef745b7c44c118::t_7ba8be9a0cdd93 10-11,15,25
+apps/docs/src/content/docs/index.md
+  s_ef745b7c44c118::t_8ef7a55e4718e3 10
+apps/docs/src/content/docs/transacciones/registrar-corregir.md
+  s_ef745b7c44c118::t_237726e363ca9f 19-20,49
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_19c3ae62f5b519 83-90
+docs/operations/directory-listings.md
+  s_ef745b7c44c118::t_db1f1f3ff5693c 1-159
+docs/operations/reviewer-account.md
+  s_ef745b7c44c118::t_dd42fc756ada2a 1-79
+package.json
+  s_ef745b7c44c118::t_8c3e776a27696f 33
+plugins/chatgpt-codex/mcp.json
+  s_ef745b7c44c118::t_612303c5e5fbbb 1-19
+plugins/chatgpt-codex/plugin.json
+  s_ef745b7c44c118::t_745551efef53f7 1-104
+scripts/plugin/build_zip.py
+  s_ef745b7c44c118::t_bac205b1cd55eb 1-202
+scripts/reviewer-sample/seed.py
+  s_ef745b7c44c118::t_61eb558571bad1 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f6ba20e7bf4ad99ca46dad15bbbee3bde767bc7",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import {
   type OperationCatalog,
   getBoundOperationCatalog,
 } from "~/shell/canonical-catalog/contract";
-import { Function, type Option, Schema } from "effect";
+import { Function, Option, Schema } from "effect";
 import {
   type CanonicalCapability,
   type CanonicalOperationId,
@@ -141,7 +141,61 @@ export const hostedConfirmationGuidance = (
     : " The host manages exact confirmation for this operation; call the tool rather than asking the User for informal confirmation.";
 
 export const hostedToolDescription = (operation: CatalogOperation): string =>
-  operation.description + hostedConfirmationGuidance(operation.policy.agentConfirmation);
+  operation.id === "operations.executeAtomicBatch"
+    ? operation.description +
+      " This batch requires User confirmation only when one of its operations does."
+    : operation.description + hostedConfirmationGuidance(operation.policy.agentConfirmation);
+
+const endpointTitle = (endpoint: string): string => {
+  const words = endpoint.match(/[A-Z]+(?![a-z])|[A-Z][a-z0-9]*|[a-z0-9]+/g) ?? [endpoint];
+
+  return words
+    .map((word, index) =>
+      index === 0 && word.toUpperCase() !== word
+        ? word.charAt(0).toUpperCase() + word.slice(1)
+        : word
+    )
+    .join(" ");
+};
+
+export const canonicalOperationTitle = (operation: CanonicalOperationId): string =>
+  endpointTitle(operation.slice(operation.indexOf(".") + 1));
+
+const BatchChildOperations = Schema.Struct({
+  payload: Schema.Struct({
+    calls: Schema.Array(Schema.Struct({ operation: Schema.String })),
+  }),
+});
+
+export const batchRequiresConfirmation = (input: {
+  readonly batchInput: unknown;
+  readonly catalog: ReadonlyArray<Pick<CatalogOperation, "id" | "policy">>;
+}): boolean =>
+  Option.match(Schema.decodeUnknownOption(BatchChildOperations)(input.batchInput), {
+    onNone: () => true,
+    onSome: (decoded) =>
+      decoded.payload.calls.some(
+        (call) =>
+          input.catalog.find((operation) => operation.id === call.operation)?.policy
+            .agentConfirmation === "required"
+      ),
+  });
+
+export type CanonicalToolAnnotations = Readonly<{
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  openWorldHint: boolean;
+}>;
+
+export const canonicalToolAnnotations = (
+  operation: CatalogOperation
+): CanonicalToolAnnotations => ({
+  title: canonicalOperationTitle(operation.id),
+  readOnlyHint: operation.policy.kind === "query",
+  destructiveHint: operation.policy.kind === "mutation",
+  openWorldHint: false,
+});
 
 export const hostedOperationBindings = (
   catalog: OperationCatalog

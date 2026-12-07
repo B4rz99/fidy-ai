@@ -96,7 +96,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -171,7 +171,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -261,7 +261,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -403,7 +403,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -530,7 +530,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -545,7 +545,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -571,7 +571,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -631,7 +631,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -646,7 +646,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -721,7 +721,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -750,7 +750,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -883,7 +883,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -913,7 +913,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -1093,7 +1093,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }
@@ -1108,7 +1108,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free"
       }

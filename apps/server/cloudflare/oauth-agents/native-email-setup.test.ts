@@ -43,7 +43,11 @@ const hasManualForwardOutcome = (reply: typeof NoticesToolResult.Type): boolean 
 const oauthEmailPlatform: typeof nativeOAuthEmailPlatform = Effect.map(
   nativeOAuthEmailPlatform,
   (create) =>
-    (ceiling: string, logs: Array<string>, deployment: Readonly<Record<string, string>>) =>
+    (
+      ceiling = "1000000000",
+      logs: Array<string> = [],
+      deployment: Readonly<Record<string, string>> = {}
+    ) =>
       create(ceiling, logs, {
         OPENAI_API_KEY: "fixture-openai",
         HOSTED_AI_MODEL: "gpt-6-luna",
@@ -176,9 +180,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           Predicate.isTagged(notice, "ManualForwardOutcome")
         );
 
-        const text = Schema.decodeUnknownSync(Notice.cases.ManualForwardOutcome)(
+        const { text } = yield* Schema.decodeUnknownEffect(Notice.cases.ManualForwardOutcome)(
           outcome?.notice
-        ).text;
+        );
 
         expect(text).toContain("36.900");
         expect(text).toContain("Comercio ficticio dl");

@@ -10,6 +10,24 @@ import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
 
 const upgradeHref = "https://app.fidyapp.com/upgrade";
 
+const upgradeReason =
+  "Pro access removes this Free allowance; send the User to this destination to subscribe.";
+
+const quotaExhausted = Schema.Struct({
+  error: Schema.Struct({
+    code: Schema.Literal("quota_exhausted"),
+    allowance: Schema.Literal("canonical_call"),
+    resetsAt: Schema.String,
+  }),
+  next: Schema.Tuple([
+    Schema.Struct({ destination: Schema.Literal(upgradeHref), reason: Schema.String }),
+  ]),
+});
+
+const agentError = Schema.Struct({
+  result: Schema.Struct({ isError: Schema.Literal(true), structuredContent: quotaExhausted }),
+});
+
 const seedExhaustedAllowance = Effect.fn(function* (
   owner: Effect.Success<typeof nativeGrant>["owner"]
 ) {
@@ -63,27 +81,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         retryKey: "upgrade-destination-quota",
       });
 
-      const result = yield* native(() => agent.json());
+      const result = yield* Schema.decodeUnknownEffect(agentError)(
+        yield* native(() => agent.json())
+      );
 
-      expect(result).toMatchObject({
-        result: {
-          isError: true,
-          structuredContent: {
-            error: {
-              code: "quota_exhausted",
-              allowance: "canonical_call",
-              resetsAt: expect.any(String),
-            },
-            next: [
-              {
-                destination: upgradeHref,
-                reason:
-                  "Pro access removes this Free allowance; send the User to this destination to subscribe.",
-              },
-            ],
-          },
-        },
-      });
+      expect(result.result.structuredContent.error.resetsAt.length).toBeGreaterThan(0);
+      expect(result.result.structuredContent.next[0].reason).toBe(upgradeReason);
 
       const direct = yield* native(() =>
         runtime.dispatchFetch(oauthIssuer + "/budgets", {
@@ -99,20 +102,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(direct.status).toBe(429);
-      expect(yield* native(() => direct.json())).toMatchObject({
-        error: {
-          code: "quota_exhausted",
-          allowance: "canonical_call",
-          resetsAt: expect.any(String),
-        },
-        next: [
-          {
-            destination: upgradeHref,
-            reason:
-              "Pro access removes this Free allowance; send the User to this destination to subscribe.",
-          },
-        ],
-      });
+
+      const refusal = yield* Schema.decodeUnknownEffect(quotaExhausted)(
+        yield* native(() => direct.json())
+      );
+
+      expect(refusal.error.resetsAt.length).toBeGreaterThan(0);
+      expect(refusal.next[0].reason).toBe(upgradeReason);
     })
   );
 });

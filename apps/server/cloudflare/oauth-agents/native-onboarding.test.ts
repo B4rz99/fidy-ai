@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { oauthResource } from "../../src/shell/oauth-agents/contract";
 import { category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
+import { nativeGrant, protocolFor } from "../native-grant.test-fixture";
 
 const InitializeResult = Schema.Struct({
   result: Schema.Struct({
@@ -160,7 +160,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* native(() => enabled.json())).toMatchObject({ result: { isError: false } });
       const done = yield* callOnboarding(protocol, credential.access_token);
       expect(done.result.structuredContent.data.step).toBe("done");
-      expect(done.result.structuredContent.next).toEqual([]);
+      expect(done.result.structuredContent.next).toEqual([
+        {
+          tool: "notices.listNotices",
+          hint: "Read the unread Notices to learn what Fidy has to tell the User.",
+        },
+      ]);
     })
   );
 });

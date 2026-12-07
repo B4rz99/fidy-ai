@@ -6,7 +6,7 @@ import { allowancePeriod } from "../../src/core/quotas/operations";
 import { oauthIssuer } from "../../src/shell/oauth-agents/contract";
 import { alice, category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
+import { nativeGrant, protocolFor } from "../native-grant.test-fixture";
 
 const upgradeHref = "https://app.fidyapp.com/upgrade";
 

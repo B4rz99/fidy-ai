@@ -17,7 +17,7 @@ import {
   reviewRequestId,
   seedOAuthOwners,
   tokenPair,
-} from "./native-grant.test-fixture";
+} from "../native-grant.test-fixture";
 import { native, nativeOAuthPlatform } from "../user-store.test-fixture";
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>

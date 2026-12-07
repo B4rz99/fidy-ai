@@ -1,0 +1,21 @@
+apps/server/cloudflare/whatsapp/internal/notice-delivery.ts
+  s_ef745b7c44c118::t_f1c153e34ea754 23-27,276,278
+apps/server/src/core/notices/operations.ts
+  s_ef745b7c44c118::t_8150f850e84bc3 153-154,163,165,167,169-179,181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "31050126f642208477d6b84471542c6c389b6459",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

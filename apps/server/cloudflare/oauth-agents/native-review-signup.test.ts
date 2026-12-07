@@ -7,13 +7,14 @@ import {
   type OAuthReviewChoice,
   oauthIssuer,
   oauthPaths,
+  oauthResource,
 } from "../../src/shell/oauth-agents/contract";
 import { type PATScope } from "../../src/core/tokens/contract";
 import { defaultOAuthConnectionLifetimeDays } from "../../src/core/oauth-agents/contract";
 import { webSignupDisclosure } from "../../src/shell/consent/operations";
 import { browser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
-import { publicClient } from "../native-grant.test-fixture";
+import { publicClient, tokenPair } from "../native-grant.test-fixture";
 import { alice, seed } from "../financial-user-store.test-fixture";
 
 const weekMs = 604800000;
@@ -41,6 +42,45 @@ type Runtime = Miniflare;
 
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());
+
+const exchangeCode = Effect.fn(function* ({
+  runtime,
+  clientId,
+  verifier,
+  code,
+}: Readonly<{
+  runtime: Runtime;
+  clientId: string;
+  verifier: string;
+  code: string;
+}>) {
+  return yield* native(() =>
+    runtime.dispatchFetch(oauthIssuer + oauthPaths.token, {
+      method: "POST",
+      headers: {
+        "cf-connecting-ip": "192.0.2.75",
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        resource: oauthResource,
+        code,
+        grant_type: "authorization_code",
+        redirect_uri: "https://client.example/callback",
+        code_verifier: verifier,
+      }).toString(),
+    })
+  );
+});
+
+const connectedResponse = Schema.Struct({
+  status: Schema.Literal("connected"),
+  connectionId: Schema.String,
+  callback: Schema.String,
+});
+
+const authorizationCode = (callback: string): string =>
+  new URL(callback).searchParams.get("code") ?? "";
 
 const reviewProjection = Effect.fn(function* (runtime: Runtime, requestId: string) {
   const { headers } = browser(runtime);
@@ -106,12 +146,18 @@ const verifiedReviewSignup = Effect.fn(function* (
   scopes: ReadonlyArray<string>,
   subject: string
 ) {
-  const { start } = yield* publicClient(runtime, scopes);
-  const requestId = requestIdOf(start.headers.get("location"));
+  const client = yield* publicClient(runtime, scopes);
+  const requestId = requestIdOf(client.start.headers.get("location"));
   const projected = yield* reviewProjection(runtime, requestId);
   const provider = yield* verifiedProvider(runtime, subject);
 
-  return { ...provider, requestId, projected };
+  return {
+    ...provider,
+    requestId,
+    projected,
+    clientId: client.client_id,
+    verifier: client.verifier,
+  };
 });
 
 const directoryStore = Effect.fn(function* (runtime: Runtime) {
@@ -288,7 +334,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       Effect.gen(function* () {
         const runtime = yield* (yield* nativeBrowserPlatform)();
         const { api, headers, post } = browser(runtime);
-        const { start } = yield* publicClient(runtime, ["read", "write"]);
+        const { start, client_id, verifier } = yield* publicClient(runtime, ["read", "write"]);
 
         const requestId = requestIdOf(start.headers.get("location"));
 
@@ -346,20 +392,66 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const completed = yield* post("/web/providers/google/complete", completion);
         expect(completed.status).toBe(200);
-        yield* native(() => completed.arrayBuffer());
+
+        const firstConnected = yield* Schema.decodeUnknownEffect(connectedResponse)(
+          yield* native(() => completed.json())
+        );
+
+        const firstCode = authorizationCode(firstConnected.callback);
+        expect(firstCode).not.toBe("");
 
         const retried = yield* post("/web/providers/google/complete", completion);
         expect(retried.status).toBe(200);
 
-        const connected = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({
-            status: Schema.Literal("connected"),
-            connectionId: Schema.String,
-            callback: Schema.String,
-          })
-        )(yield* native(() => retried.json()));
+        const connected = yield* Schema.decodeUnknownEffect(connectedResponse)(
+          yield* native(() => retried.json())
+        );
 
-        expect(new URL(connected.callback).searchParams.get("code")).not.toBe("");
+        const retriedCode = authorizationCode(connected.callback);
+
+        expect(retriedCode).not.toBe("");
+        expect(retriedCode).not.toBe(firstCode);
+        expect(connected.connectionId).toBe(firstConnected.connectionId);
+
+        const firstExchange = yield* exchangeCode({
+          runtime,
+          clientId: client_id,
+          verifier,
+          code: firstCode,
+        });
+
+        expect(firstExchange.status).toBe(400);
+        yield* drain(firstExchange);
+
+        const issued = yield* exchangeCode({
+          runtime,
+          clientId: client_id,
+          verifier,
+          code: retriedCode,
+        });
+
+        expect(issued.status).toBe(200);
+
+        const credential = yield* Schema.decodeUnknownEffect(tokenPair)(
+          yield* native(() => issued.json())
+        );
+
+        expect(credential.access_token).not.toBe("");
+
+        const directory = yield* directoryStore(runtime);
+
+        const routes = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ count: Schema.Int }))
+        )(
+          yield* native(() =>
+            directory.exec(
+              "SELECT count(*) AS count FROM oauth_routes WHERE kind='code' AND operation=?",
+              requestId
+            )
+          )
+        );
+
+        expect(routes).toEqual([{ count: 1 }]);
 
         const wrongVerifier = yield* post("/web/providers/google/complete", {
           ...completion,
@@ -752,16 +844,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       Effect.gen(function* () {
         const runtime = yield* (yield* nativeBrowserPlatform)();
 
-        const { post, proof, requestId, projected } = yield* verifiedReviewSignup(
-          runtime,
-          ["read", "write"],
-          "oauth-fencing"
-        );
+        const { post, proof, requestId, projected, clientId, verifier } =
+          yield* verifiedReviewSignup(runtime, ["read", "write"], "oauth-fencing");
 
         const directory = yield* directoryStore(runtime);
         yield* native(() =>
           directory.exec(
-            "CREATE TRIGGER fencing_unavailable BEFORE UPDATE ON oauth_review_requests BEGIN SELECT RAISE(ABORT,'unavailable'); END"
+            "CREATE TRIGGER fencing_unavailable BEFORE UPDATE ON oauth_review_requests WHEN NEW.completed=1 BEGIN SELECT RAISE(ABORT,'unavailable'); END"
           )
         );
 
@@ -779,15 +868,35 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const retried = yield* post("/web/providers/google/complete", completion);
         expect(retried.status).toBe(200);
 
-        const connected = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({
-            status: Schema.Literal("connected"),
-            connectionId: Schema.String,
-            callback: Schema.String,
-          })
-        )(yield* native(() => retried.json()));
+        const connected = yield* Schema.decodeUnknownEffect(connectedResponse)(
+          yield* native(() => retried.json())
+        );
 
-        expect(new URL(connected.callback).searchParams.get("code")).not.toBe("");
+        const retriedCode = authorizationCode(connected.callback);
+
+        expect(retriedCode).not.toBe("");
+
+        const issued = yield* exchangeCode({ runtime, clientId, verifier, code: retriedCode });
+        expect(issued.status).toBe(200);
+
+        const credential = yield* Schema.decodeUnknownEffect(tokenPair)(
+          yield* native(() => issued.json())
+        );
+
+        expect(credential.access_token).not.toBe("");
+
+        const routes = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ count: Schema.Int }))
+        )(
+          yield* native(() =>
+            directory.exec(
+              "SELECT count(*) AS count FROM oauth_routes WHERE kind='code' AND operation=?",
+              requestId
+            )
+          )
+        );
+
+        expect(routes).toEqual([{ count: 1 }]);
 
         const counts = yield* signupCounts(runtime);
         expect(counts.users).toBe(1);

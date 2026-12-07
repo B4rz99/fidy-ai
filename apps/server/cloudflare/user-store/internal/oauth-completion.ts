@@ -148,6 +148,18 @@ export type OAuthCompletion = Exclude<
   Response
 >;
 
+export const rotateOAuthCompletion = Effect.fn(function* (
+  handoff: Handoff,
+  material: OAuthCompletion,
+  now: number
+) {
+  const sql = yield* SqliteClient;
+
+  yield* requireWrite(
+    yield* sql`UPDATE oauth_connections SET code_digest=${material.digest},code_challenge=${material.pending.code_challenge},code_expires_at_ms=${material.codeExpires},code_consumed_at_ms=NULL WHERE id=${material.connectionId} AND request_id=${material.choice.requestId} AND user_id=${handoff.user_id} AND client_id=${material.pending.client_id} AND redirect_uri=${material.pending.redirect_uri} AND resource=${material.pending.resource} AND scopes_json=${material.scopesJson} AND expires_at_ms=${material.expiresAt} AND expires_at_ms>${now} AND revoked_at_ms IS NULL RETURNING 1`
+  );
+});
+
 const OAuthGrantDetails = Schema.Struct({
   capabilities: PATScopes,
   expiresAt: Schema.Int,

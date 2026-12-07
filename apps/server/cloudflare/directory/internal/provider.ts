@@ -253,29 +253,34 @@ const reserveProvider = Effect.fn(function* (
 const reserveOAuthCode = Effect.fn(function* (user: string, choice: OAuthReviewChoice) {
   const sql = yield* SqliteClient;
 
-  const [prior] =
-    yield* sql`SELECT connection_id FROM oauth_routes WHERE kind='code' AND user_id=${user} AND operation=${choice.requestId} LIMIT 1`;
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const [prior] =
+        yield* sql`SELECT connection_id FROM oauth_routes WHERE kind='code' AND user_id=${user} AND operation=${choice.requestId} LIMIT 1`;
 
-  const connectionId =
-    prior === undefined
-      ? OAuthConnectionId.make(newId())
-      : yield* Schema.decodeUnknownEffect(OAuthConnectionId)(prior.connection_id);
+      const connectionId =
+        prior === undefined
+          ? OAuthConnectionId.make(newId())
+          : yield* Schema.decodeUnknownEffect(OAuthConnectionId)(prior.connection_id);
 
-  const secret = yield* newSecret;
-  const digest = yield* secretDigest({ purpose: "oauth-code", value: secret });
-  const expiresAtMs = oauthAuthorizationCodeExpiresAt(yield* Clock.currentTimeMillis);
-  const encoded = Hex.encode(digest);
+      const secret = yield* newSecret;
+      const digest = yield* secretDigest({ purpose: "oauth-code", value: secret });
+      const expiresAtMs = oauthAuthorizationCodeExpiresAt(yield* Clock.currentTimeMillis);
+      const encoded = Hex.encode(digest);
 
-  yield* requireWrite(
-    yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) ON CONFLICT DO NOTHING RETURNING 1`
+      yield* sql`DELETE FROM oauth_routes WHERE kind='code' AND user_id=${user} AND operation=${choice.requestId}`;
+      yield* requireWrite(
+        yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) RETURNING 1`
+      );
+
+      return {
+        connectionId,
+        code: Redacted.value(secret),
+        digest: encoded,
+        expiresAtMs,
+      };
+    })
   );
-
-  return {
-    connectionId,
-    code: Redacted.value(secret),
-    digest: encoded,
-    expiresAtMs,
-  };
 });
 
 const prepareHandoff = Effect.fn(function* (

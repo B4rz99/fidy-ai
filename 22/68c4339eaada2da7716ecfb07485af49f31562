@@ -1,0 +1,35 @@
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_27e7608cc90ae9 6,122,137,139,164-179
+apps/server/cloudflare/onboarding/internal/step.ts
+  s_ef745b7c44c118::t_d1f528ff91127f 4,21,23-26,38-40,61-62,65-66
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_df73cd3bf3789c 6325,22418
+apps/server/src/core/onboarding/contract.ts
+  s_ef745b7c44c118::t_f1c62c9ae01918 130-136,142-143
+apps/server/src/core/onboarding/operations.ts
+  s_ef745b7c44c118::t_da1c3a47c5c5a4 170-172
+apps/server/src/shell/mcp/operations.ts
+  s_ef745b7c44c118::t_e3b308680e9aef 51-52
+apps/server/src/shell/onboarding/contract.ts
+  s_ef745b7c44c118::t_38ad72db9cb22d 155
+apps/server/test/core/onboarding/step.test.ts
+  s_ef745b7c44c118::t_bd1e0491d168d3 4-10,12,16,20-27,29-30,33-34,36
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_45a0749763bbf5 74-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2268c4339eaada2da7716ecfb07485af49f31562",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

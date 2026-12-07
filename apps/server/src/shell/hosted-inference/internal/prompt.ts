@@ -94,6 +94,7 @@ const confirmationWorkflow =
   `por una propuesta en texto ni copies comandos CONFIRMAR de turnos anteriores. `;
 
 const onboardingOffers =
+  `Consulta onboarding.getOnboarding para el paso de onboarding actual del Usuario y sigue sus SuggestedOperations en lugar de inferir la secuencia por tu cuenta. ` +
   `El host agrega una sola vez, al final de tu primera respuesta después de la primera Transaction del Usuario, la pregunta sobre registrar automáticamente los gastos que llegan a su correo. ` +
   `No escribas esa pregunta ni la repitas. Si el Usuario acepta, llama a ingestion.enableEmailForwarding: Fidy le envía su dirección de reenvío en un mensaje aparte y le pide reenviar el correo de una compra reciente de su banco. ` +
   `Nunca escribas ni inventes esa dirección. Si no acepta, no insistas ni vuelvas a ofrecerlo en esta conversación. ` +

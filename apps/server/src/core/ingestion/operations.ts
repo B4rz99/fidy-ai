@@ -25,6 +25,7 @@ import {
   type CaptureProposal,
   type ConfirmationUrl,
   type EmailAuthenticationClaim,
+  type EmailForwardingSetupStep,
   type InterpretedStatementRow,
   type NeedsReviewReason,
   type NeedsReviewStatementRow,
@@ -39,6 +40,7 @@ import {
   freeForwardedEmailDeferredCap,
   freeMediaSubmissionCap,
   googleForwardingSender,
+  supportedSenders,
 } from "./contract";
 import {
   findGmailConfirmation,
@@ -228,6 +230,47 @@ export type EmailAdmission = Data.TaggedEnum<{
 }>;
 
 export const EmailAdmission = Data.taggedEnum<EmailAdmission>();
+
+const fnv1aOffsetBasis = 0x811c9dc5;
+
+const fnv1aPrime = 0x01000193;
+
+const hexadecimalBase = 16;
+
+const fnv1aHexLength = 8;
+
+const fnv1aHex = (text: string): string => {
+  let hash = fnv1aOffsetBasis;
+
+  for (const byte of new TextEncoder().encode(text)) {
+    hash ^= byte;
+    hash = Math.imul(hash, fnv1aPrime) >>> 0;
+  }
+
+  return hash.toString(hexadecimalBase).padStart(fnv1aHexLength, "0");
+};
+
+export const gmailForwardingFilterCriteria = `from:(${supportedSenders.join(" OR ")})`;
+
+export const gmailForwardingFilterRevision = `senders-${fnv1aHex(gmailForwardingFilterCriteria.toLowerCase())}`;
+
+export const emailForwardingSetupSteps = [
+  {
+    id: "add-forwarding-address",
+    instruction:
+      "In Gmail on a computer, open Configuración, Ver toda la configuración, Reenvío y correo POP/IMAP, and add the User's Forwarding address with Agregar una dirección de reenvío. Never enable Reenviar una copia del correo entrante, which would forward every email.",
+  },
+  {
+    id: "await-verification",
+    instruction:
+      "Gmail emails a verification request to the Forwarding address and Fidy confirms it automatically, staging a Notice. Wait until this query reports verification-confirmed before creating the filter.",
+  },
+  {
+    id: "create-filter",
+    instruction:
+      "Create the Gmail filter with the exact criteria above and the action Reenviarlo a the Forwarding address, so new emails from the supported senders reach Fidy through Automatic forwarding.",
+  },
+] as const satisfies ReadonlyArray<EmailForwardingSetupStep>;
 
 const authenticatableSender = (address: string): Option.Option<AuthenticatableSender> =>
   address.toLowerCase() === googleForwardingSender

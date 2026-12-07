@@ -13,7 +13,12 @@ import {
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
 } from "../../../src/core/ingestion/contract";
-import { emailAllowancePeriod } from "../../../src/core/ingestion/operations";
+import {
+  emailAllowancePeriod,
+  emailForwardingSetupSteps,
+  gmailForwardingFilterCriteria,
+  gmailForwardingFilterRevision,
+} from "../../../src/core/ingestion/operations";
 import type { UserId } from "../../../src/core/identity/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
@@ -114,6 +119,25 @@ const forwardingStatus = Effect.fn(function* ({
   data: { id: string; address: string; createdAt: string };
 }) {
   const stats = yield* forwardingAllowance(userId, current);
+  const sql = yield* SqliteClient;
+
+  const [standing] = yield* sql.unsafe(
+    "SELECT verification_confirmed_at_ms AS verified,EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=? AND admission='automatic') AS automatic FROM forwarding_addresses WHERE user_id=? AND id=?",
+    [userId, userId, data.id]
+  );
+
+  const progress = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      verified: Schema.NullOr(Schema.Int),
+      automatic: Schema.Literals([0, 1]),
+    })
+  )(standing);
+
+  const verificationStanding =
+    progress.verified === null ? ("not-started" as const) : ("verification-confirmed" as const);
+
+  const setupStatus =
+    progress.automatic === 1 ? ("first-automatic-capture" as const) : verificationStanding;
 
   return {
     status: 200,
@@ -121,6 +145,12 @@ const forwardingStatus = Effect.fn(function* ({
     body: {
       data: {
         address: data,
+        filter: {
+          criteria: gmailForwardingFilterCriteria,
+          revision: gmailForwardingFilterRevision,
+        },
+        steps: [...emailForwardingSetupSteps],
+        setupStatus,
         ...Option.match(
           Option.liftPredicate(stats, (usage) => usage.pro !== 1),
           {

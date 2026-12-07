@@ -17,7 +17,7 @@ const firstExpenseHint =
   'Invite the User to record a first expense in their own words, such as "almuerzo 25 mil", then record it.';
 
 const emailCaptureHint =
-  "Offer automatic capture of the expenses arriving in the User's email, asking before changing any mail setting.";
+  "Offer automatic capture of the expenses in the User's email, asking before changing any mail setting, and prove it with a Manual forward.";
 
 const stepSuggestions = (
   step: "first-expense" | "email-capture" | "quiet" | "done"

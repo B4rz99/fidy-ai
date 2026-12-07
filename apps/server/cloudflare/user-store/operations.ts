@@ -1357,6 +1357,13 @@ export const userStoreHistory: StoreHistory = {
       id: "notice-seen-state",
       statements: noticeSeenSchema(),
     },
+    {
+      version: 51,
+      id: "forwarding-verification-standing",
+      statements: [
+        "ALTER TABLE forwarding_addresses ADD COLUMN verification_confirmed_at_ms INTEGER",
+      ],
+    },
   ],
 };
 

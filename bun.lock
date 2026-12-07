@@ -66,6 +66,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@astrojs/starlight": "0.43.2",
+        "@fidy/server": "workspace:0.0.0",
         "astro": "7.4.13",
       },
     },

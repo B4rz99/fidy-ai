@@ -245,7 +245,7 @@ client, stable User, approved non-empty capabilities and current Consent at its 
 The reviewed absolute 7/30/90/365-day expiration is immutable; finite access/refresh lifetimes cannot
 extend it. Browser logout, PAT revocation and OAuth connection revocation remain independent.
 
-Initial OAuth connection approval requires the same User's fresh first-party session and origin/CSRF protection, bound to
+Initial OAuth connection approval requires either the same User's fresh first-party session or completion inside the review through a fresh provider-verified sign-in (ADR 0065), in both cases with origin/CSRF protection and bound to
 exact client, registered redirect, resource, S256 challenge, scope subset and expiration. Omitted
 scope preselects read write in the approval; escalation requires new explicit approval. Code exchange is short-lived,
 single-use and atomic. Issuer/resource/redirect substitution or missing/wrong PKCE rejects without

@@ -1,0 +1,20 @@
+apps/server/test/core/notices/operations.test.ts
+  s_ef745b7c44c118::t_965b3e6f54d4a6 158-164
+  s_ef745b7c44c118::t_df89a7528c5064 145-157,165-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2ebb5e5b191d9a8e375e54e0a55f2bc7c6968b1c",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

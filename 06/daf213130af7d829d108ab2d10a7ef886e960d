@@ -1,0 +1,55 @@
+apps/server/.dependency-cruiser.mjs
+  s_ef745b7c44c118::t_c28f641855dcb1 189
+apps/server/cloudflare/dkim-signing.test-fixture.ts
+  s_ef745b7c44c118::t_3cad8a1852bff4 1
+apps/server/cloudflare/forwarding-journey.test-fixture.ts
+  s_ef745b7c44c118::t_1c390e0d398ef1 4-5
+apps/server/cloudflare/ingestion/automatic-forwarding.test.ts
+  s_ef745b7c44c118::t_274bc6109e36d5 8,15
+apps/server/cloudflare/ingestion/manual-forward-replies.test.ts
+  s_ef745b7c44c118::t_5ea1c02113fdfb 12
+apps/server/cloudflare/native-grant.test-fixture.ts
+  s_ef745b7c44c118::t_00de8871ec56d8 5-8
+apps/server/cloudflare/notices/internal/local-notices.ts
+  s_ef745b7c44c118::t_08a2c7918fe688 12,78,115-118
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_f95d0b72c59cd5 11-12
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_243617e90f3467 7
+apps/server/cloudflare/oauth-agents/discovery.test-fixture.ts
+  s_ef745b7c44c118::t_089f7fe2d8b97a 23
+apps/server/cloudflare/oauth-agents/native-allowance.test.ts
+  s_ef745b7c44c118::t_a113f17cfff6af 9
+apps/server/cloudflare/oauth-agents/native-confirmation-policy.test.ts
+  s_ef745b7c44c118::t_542f70c6171cec 5
+apps/server/cloudflare/oauth-agents/native-connections.test.ts
+  s_ef745b7c44c118::t_314f21f6eead0b 6
+apps/server/cloudflare/oauth-agents/native-discovery.test.ts
+  s_ef745b7c44c118::t_d8e0db446662af 12
+apps/server/cloudflare/oauth-agents/native-grant.test.ts
+  s_ef745b7c44c118::t_77e32f35d37b03 20
+apps/server/cloudflare/oauth-agents/native-ingestion-confirmation.test.ts
+  s_ef745b7c44c118::t_f6fefa8b48459a 5
+apps/server/cloudflare/oauth-agents/native-onboarding.test.ts
+  s_ef745b7c44c118::t_9eee35f821507b 8,163-168
+apps/server/cloudflare/oauth-agents/native-upgrade-destination.test.ts
+  s_ef745b7c44c118::t_76dbe526493af4 9
+tools/depcruise/boundaries.mjs
+  s_ef745b7c44c118::t_42e1a5f393d2d8 60-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06daf213130af7d829d108ab2d10a7ef886e960d",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

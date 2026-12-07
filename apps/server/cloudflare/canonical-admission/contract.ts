@@ -5,9 +5,10 @@ import type { AccessTier } from "../../src/core/access-tier/contract";
 import {
   ErrorCode,
   FieldIssue,
-  type SuggestedOperation,
-  SuggestedOperation as SuggestedOperationSchema,
+  NextStep,
+  type SuggestedDestination,
 } from "../../src/shell/public-http/contract";
+import { installedOrigins } from "../../src/shell/browser-transport/contract";
 
 export const CurrentSuggestionCaller = Context.Reference<
   Readonly<{ accessCaller: OperationAccessCaller; tier: AccessTier }>
@@ -17,6 +18,27 @@ export const CurrentSuggestionCaller = Context.Reference<
     tier: "free",
   }),
 });
+
+export const CurrentUpgradeDestination = Context.Reference<URL>(
+  "@fidy/cloudflare/CurrentUpgradeDestination",
+  { defaultValue: () => new URL("/upgrade", installedOrigins.production.browser) }
+);
+
+export type UpgradeRefusalKind = "paywall_required" | "quota_exhausted";
+
+const upgradeRefusalReasons: Readonly<Record<UpgradeRefusalKind, string>> = {
+  paywall_required:
+    "This operation requires Pro access; send the User to this destination to subscribe.",
+  quota_exhausted:
+    "Pro access removes this Free allowance; send the User to this destination to subscribe.",
+};
+
+export const upgradeDestinationNext = (input: {
+  readonly destination: URL;
+  readonly kind: UpgradeRefusalKind;
+}): ReadonlyArray<SuggestedDestination> => [
+  { destination: input.destination, reason: upgradeRefusalReasons[input.kind] },
+];
 
 export class CanonicalAdmissionUnavailable extends Data.TaggedError(
   "CanonicalAdmissionUnavailable"
@@ -56,7 +78,7 @@ export class CanonicalRejection extends Data.TaggedError("CanonicalRejection")<{
   readonly wireMessage: Option.Option<string>;
   readonly fields: Option.Option<ReadonlyArray<typeof FieldIssue.Type>>;
   readonly detail: Option.Option<CanonicalRejectionDetail>;
-  readonly next: ReadonlyArray<SuggestedOperation>;
+  readonly next: ReadonlyArray<NextStep>;
   readonly batchChild: Option.Option<Readonly<{ index: number; operation: string }>>;
 }> {}
 
@@ -76,7 +98,7 @@ const rejectionDetailGuard = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("reauthentication"), userId: Schema.String }),
 ]);
 
-const nextGuard = Schema.Array(SuggestedOperationSchema).check(Schema.isMaxLength(3));
+const nextGuard = Schema.Array(NextStep).check(Schema.isMaxLength(3));
 
 const rejectionGuard = Schema.TaggedStruct("CanonicalRejection", {
   status: Schema.Literals(canonicalRejectionStatuses),
@@ -160,7 +182,7 @@ const assertDetail = (
 ): Option.Option<CanonicalRejectionDetail> =>
   Option.map(detail, (value) => Schema.decodeSync(rejectionDetailGuard)(value));
 
-const assertNext = (next: ReadonlyArray<SuggestedOperation>): void => {
+const assertNext = (next: ReadonlyArray<NextStep>): void => {
   if (!Schema.is(nextGuard)(next)) {
     throw new Error("Invalid canonical rejection suggestions");
   }
@@ -186,9 +208,11 @@ export const childRejection = (
     code: ErrorCode;
     message: string;
     outcome: CanonicalRejectionOutcome;
+    next: ReadonlyArray<NextStep>;
   }>
 ): CanonicalRejection => {
   assertChildRejection(failure.code, failure.outcome);
+  assertNext(failure.next);
 
   return new CanonicalRejection({
     status: canonicalRejectionStatus.badRequest,
@@ -199,7 +223,7 @@ export const childRejection = (
     ),
     fields: Option.some([]),
     detail: Option.none(),
-    next: [],
+    next: failure.next,
     batchChild: Option.some({ index: failure.index, operation: failure.operation }),
   });
 };
@@ -212,7 +236,7 @@ export const rejection = (
     wireMessage: Option.Option<string>;
     fields: Option.Option<ReadonlyArray<typeof FieldIssue.Type>>;
     detail: Option.Option<CanonicalRejectionDetail>;
-    next: ReadonlyArray<SuggestedOperation>;
+    next: ReadonlyArray<NextStep>;
   }>
 ): CanonicalRejection => {
   assertRejection(detail.status, detail.code, detail.outcome);
@@ -237,7 +261,7 @@ export const acceptedReadRejection = (
     wireMessage: Option.Option<string>;
     fields: Option.Option<ReadonlyArray<typeof FieldIssue.Type>>;
     detail: Option.Option<CanonicalRejectionDetail>;
-    next: ReadonlyArray<SuggestedOperation>;
+    next: ReadonlyArray<NextStep>;
   }>
 ): CanonicalRejection => {
   assertRejection(detail.status, detail.code, "success");

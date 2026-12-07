@@ -46,8 +46,9 @@ const continuation = (
 ): Option.Option<string> => {
   const suggestion = page.next.find(
     (entry) =>
-      entry.tool === "transactions.listTransactions" ||
-      entry.tool === "transactions.searchTransactions"
+      "tool" in entry &&
+      (entry.tool === "transactions.listTransactions" ||
+        entry.tool === "transactions.searchTransactions")
   );
 
   if (suggestion === undefined || !("args" in suggestion) || Option.isNone(suggestion.args)) {

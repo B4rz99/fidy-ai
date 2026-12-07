@@ -1,0 +1,19 @@
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_0edebcee3c5078 206-213,221,273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5cdffff6d0e3fcb8afbada94bb74900fff930701",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

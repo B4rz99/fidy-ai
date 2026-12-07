@@ -124,7 +124,8 @@ ProviderCredential, the application session context reports it.
 Onboarding, WhatsApp connection and email-capture announcements are Notices from one closed set:
 the welcome, the WhatsApp connection, the Forwarding address, a Manual forward outcome, an
 unsupported-sender explanation, the Gmail forwarding verification, the trial-end linking
-reminder, the OAuthConnection-expiry warning and the TrialPeriod-ending warning. The next-day onboarding offer, the weekly summary and the reminders are proactive
+reminder, the OAuthConnection-expiry warning, the TrialPeriod-ending warning, the
+supported-senders change and the capture that needs review. The next-day onboarding offer, the weekly summary and the reminders are proactive
 messages outside that set; Insights delivers them with their own Consent decision, caps and
 retries. The owner of the
 fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`;

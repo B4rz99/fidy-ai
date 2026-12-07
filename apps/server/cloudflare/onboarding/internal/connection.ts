@@ -560,6 +560,57 @@ export const repairWhatsAppConnectionSettlements = Effect.fn(function* (
   }
 });
 
+const ConnectedRouteRow = Schema.Struct({
+  user_id: UserId,
+  exchange_id: Schema.NullOr(PendingConsentExchangeId),
+});
+
+const repairConnectedRoute = Effect.fn(function* (
+  directory: Directory,
+  row: typeof ConnectedRouteRow.Type
+) {
+  if (row.exchange_id === null) return "settled" as const;
+
+  const standing = yield* settle(
+    directory,
+    WhatsAppConnectionSettlement.cases.Committed.make({
+      user: row.user_id,
+      exchange: row.exchange_id,
+    })
+  ).pipe(
+    Effect.catchTag("ConnectionUnavailable", (cause) =>
+      Effect.logWarning({ component: "onboarding", operation: "repairConnectedRoute", cause }).pipe(
+        Effect.as("deferred" as const)
+      )
+    )
+  );
+
+  if (standing !== "missing") return standing;
+
+  const repaired = yield* repairCommittedRoute(directory, row.user_id, row.exchange_id);
+
+  yield* Effect.logWarning({
+    component: "onboarding",
+    operation: "repairConnectedRoute",
+    outcome: repaired === "deferred" ? "missing" : repaired,
+  });
+
+  return repaired;
+});
+
+export const repairWhatsAppConnectionRoutes = Effect.fn(function* (directory: Directory) {
+  const sql = yield* SqliteClient;
+
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(ConnectedRouteRow))(
+    yield* sql`SELECT id AS user_id,(SELECT c.id FROM consent_history c WHERE c.user_id=users.id AND c.record_type='whatsapp_grant' ORDER BY c.occurred_at_ms DESC,c.rowid DESC LIMIT 1) AS exchange_id FROM users WHERE whatsapp_bsuid IS NOT NULL AND whatsapp_portfolio_id IS NOT NULL AND whatsapp_endpoint IS NOT NULL AND NOT EXISTS(SELECT 1 FROM whatsapp_connection_settlements s WHERE s.user_id=users.id) LIMIT 8`
+  );
+
+  yield* Effect.forEach(rows, (row) => repairConnectedRoute(directory, row), {
+    concurrency: 1,
+    discard: true,
+  });
+});
+
 const requireWrite = (written: boolean): Effect.Effect<void, ConnectionUnavailable> =>
   written ? Effect.void : Effect.fail(new ConnectionUnavailable({ cause: "refused" }));
 

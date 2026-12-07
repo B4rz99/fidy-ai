@@ -555,11 +555,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     yield* completeHostedClarification(runtime, owner, { item: storedText(item.id), batched });
   });
 
-  test.effect("ties statement decisions to the originating Hosted Agent Session and Turn", () =>
-    verifyHostedOrigin(false)
+  test.effect(
+    "executes a signed WhatsApp statement decision against its originating Hosted Agent Session and Turn",
+    () => verifyHostedOrigin(false)
   );
   test.effect(
-    "confirms a signed WhatsApp batch against its originating statement and commits both owners",
+    "executes a signed WhatsApp batch against its originating statement and commits both owners",
     () => verifyHostedOrigin(true)
   );
   test.effect(

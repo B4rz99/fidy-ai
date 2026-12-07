@@ -11,6 +11,7 @@ import { preserveStoreAlarm } from "../runtime/sqlite/operations";
 import { admitWhatsAppCaller as admitCaller } from "./internal/caller-ingress";
 import {
   expireWhatsAppConnections,
+  repairWhatsAppConnectionRoutes,
   repairWhatsAppConnectionSettlements,
   scheduleWhatsAppConnectionCleanup,
 } from "./internal/connection";
@@ -34,6 +35,7 @@ export const advanceOnboarding = Effect.fn(function* (
   storage: DurableObjectStorage
 ) {
   yield* repairWhatsAppConnectionSettlements(environment.DIRECTORY, storage);
+  yield* repairWhatsAppConnectionRoutes(environment.DIRECTORY);
   yield* expireWhatsAppConnections();
   yield* scheduleWhatsAppConnectionCleanup(storage);
 

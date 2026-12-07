@@ -621,13 +621,13 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           ...this.connectionFamilies(current),
           recoverLocalPATExpiry(current, this.ctx.storage),
           ...this.billingOffers(current),
-          deliverThenOffer(this.env, this.ctx.storage, this.owns),
         ] as const;
 
-        type Work = (typeof families)[number];
+        type Work = (typeof families)[number] | ReturnType<typeof deliverThenOffer>;
 
         return recoverUserWork<Effect.Error<Work>, Effect.Services<Work>>({
           families,
+          notices: deliverThenOffer(this.env, this.ctx.storage, this.owns),
           hosted: recoverLocalHosted(this.env, this.ctx.storage, this.owns).pipe(
             Effect.provideService(
               ConnectionSandboxAdmission,

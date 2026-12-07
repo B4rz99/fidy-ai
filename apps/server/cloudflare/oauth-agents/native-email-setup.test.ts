@@ -228,6 +228,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(result.instructions).toContain("Manual forward");
       expect(result.instructions).toContain("tested email capture");
       expect(result.instructions).toContain("walk the User through the same steps");
+      expect(result.instructions).toContain("SupportedSendersChanged");
     })
   );
 

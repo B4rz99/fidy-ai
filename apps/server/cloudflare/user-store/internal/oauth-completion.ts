@@ -17,7 +17,6 @@ import {
   type OAuthBootstrapGrant,
   type RoutedBootstrapProof,
 } from "../../directory/contract";
-import { invalidProvider } from "../../browser-login/operations";
 import { newId } from "../../secret-material/operations";
 
 type Handoff = typeof FrozenBrowserHandoff.Type;
@@ -25,6 +24,8 @@ type Handoff = typeof FrozenBrowserHandoff.Type;
 type OAuthGrant = typeof OAuthBootstrapGrant.Type;
 
 export class BootstrapCommitUnavailable extends Data.TaggedError("BootstrapCommitUnavailable") {}
+
+export class InvalidOAuthCompletion extends Data.TaggedError("InvalidOAuthCompletion") {}
 
 const requireWrite = (
   rows: ReadonlyArray<unknown>
@@ -102,7 +103,7 @@ export const prepareOAuthCompletion = Effect.fn(function* (
 ) {
   const frozen = yield* frozenOAuthMaterial(handoff, input);
 
-  if (Option.isNone(frozen)) return invalidProvider();
+  if (Option.isNone(frozen)) return yield* new InvalidOAuthCompletion();
 
   const material = frozen.value;
   const scopes = requestedScopes(Option.fromUndefinedOr(material.pending.scope));
@@ -112,7 +113,7 @@ export const prepareOAuthCompletion = Effect.fn(function* (
     Option.isNone(scopes) ||
     !reviewedOAuthCompletion({ material, scopes: scopes.value, current: now })
   ) {
-    return invalidProvider();
+    return yield* new InvalidOAuthCompletion();
   }
 
   const digest = yield* Effect.fromResult(Hex.decode(material.grant.digest));
@@ -143,10 +144,7 @@ export const prepareOAuthCompletion = Effect.fn(function* (
   };
 });
 
-export type OAuthCompletion = Exclude<
-  Effect.Success<ReturnType<typeof prepareOAuthCompletion>>,
-  Response
->;
+export type OAuthCompletion = Effect.Success<ReturnType<typeof prepareOAuthCompletion>>;
 
 export const rotateOAuthCompletion = Effect.fn(function* (
   handoff: Handoff,

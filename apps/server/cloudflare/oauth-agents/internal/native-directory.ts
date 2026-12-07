@@ -11,9 +11,9 @@ import {
   OAuthSource,
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
+import { requestedScopes } from "../../../src/core/oauth-agents/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
-import { requestedScopes } from "../../../src/core/oauth-agents/operations";
 import {
   attemptLifetimeMs,
   invalidRequest,

@@ -47,9 +47,11 @@ import {
   type CanonicalRejection,
   type CanonicalWireOutcome,
   CurrentSuggestionCaller,
+  CurrentUpgradeDestination,
   type LocalMutationResult,
   canonicalRejectionStatus,
   canonicalRequestProtection,
+  upgradeDestinationNext,
   validationRejection,
 } from "../contract";
 import {
@@ -57,6 +59,7 @@ import {
   exhausted,
   invalid,
   noAuthority,
+  paywallTierRefusal,
   rateLimited,
   scopeMissing,
 } from "./responses";
@@ -423,7 +426,18 @@ export const charge = Effect.fn(function* (call: Call) {
   if (
     Match.valueTags(meter, { Uncapped: () => false, Limited: ({ remaining }) => remaining === 0 })
   ) {
-    return Option.some(yield* reject(call, exhausted(current)));
+    return Option.some(
+      yield* reject(
+        call,
+        exhausted({
+          current,
+          next: upgradeDestinationNext({
+            destination: yield* CurrentUpgradeDestination,
+            kind: "quota_exhausted",
+          }),
+        })
+      )
+    );
   }
 
   const sql = yield* SqliteClient;
@@ -676,13 +690,12 @@ const policyRefusal = Effect.fn(function* (call: Call) {
   return Option.some(
     yield* reject(
       call,
-      Response.json(
-        {
-          error: { code: "paywall_required", message: "This operation requires Pro access." },
-          next: [],
-        },
-        { status: 402 }
-      )
+      paywallTierRefusal({
+        next: upgradeDestinationNext({
+          destination: yield* CurrentUpgradeDestination,
+          kind: "paywall_required",
+        }),
+      })
     )
   );
 });

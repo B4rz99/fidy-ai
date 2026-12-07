@@ -221,9 +221,9 @@
         "type": "object"
       },
       "Arrays_": {
-        "description": "Where to go next: up to three canonical operations worth calling after this one, best first. Empty when there is nothing worth suggesting, which is an answer rather than an omission. Each entry has passed the target-input and caller-authorization checkpoint.",
+        "description": "Where to go next: up to three canonical operations worth calling after this one, or web destinations worth sending the user to, best first. Empty when there is nothing worth suggesting, which is an answer rather than an omission. Each operation entry has passed the target-input and caller-authorization checkpoint.",
         "items": {
-          "$ref": "#/components/schemas/SuggestedOperation"
+          "$ref": "#/components/schemas/NextStep"
         },
         "maxItems": 3,
         "type": "array"
@@ -3917,6 +3917,16 @@
         "format": "uuid",
         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
         "type": "string"
+      },
+      "NextStep": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SuggestedOperation"
+          },
+          {
+            "$ref": "#/components/schemas/SuggestedDestination"
+          }
+        ]
       },
       "NotFoundEncoded": {
         "additionalProperties": false,
@@ -8830,6 +8840,25 @@
           "paidSubscription",
           "cancellation",
           "recentAttempts"
+        ],
+        "type": "object"
+      },
+      "SuggestedDestination": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 140,
+            "minLength": 1,
+            "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "reason"
         ],
         "type": "object"
       },

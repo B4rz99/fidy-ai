@@ -1,0 +1,25 @@
+GLOSSARY.md
+  s_57839da9a3533d::t_1c252f0d4132da 475-479,481
+docs/adr/0065-mcp-first-onboarding.md
+  s_57839da9a3533d::t_dd978c8d5b423e 1-85
+docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md
+  s_57839da9a3533d::t_89dcd48de54c26 12-14
+docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md
+  s_57839da9a3533d::t_731c72b1c73519 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ebde31aebad1dbd0505f071a6b4b3c0432e893fd",
+  "prompts": {},
+  "sessions": {
+    "s_57839da9a3533d": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "mire-christmas",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

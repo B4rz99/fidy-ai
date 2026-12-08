@@ -96,6 +96,7 @@ import type { ProviderConfiguration } from "../provider-authentication/contract"
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { pollPairing, startPairing } from "./internal/pairing";
+import { appLoginPaths } from "../../src/shell/browser-login/contract";
 import {
   indexedRecoveryHeader,
   ownerCheckRequest,
@@ -481,7 +482,7 @@ const pairRequest = Effect.fn(function* (request: Request, environment: Director
 
   if (Option.isSome(refusal)) return refusal.value;
 
-  return yield* new URL(request.url).pathname === "/web/pairings"
+  return yield* [appLoginPaths.start, "/web/pairings"].includes(new URL(request.url).pathname)
     ? startPairing
     : pollPairing(request, environment.USER_STORE);
 });
@@ -597,7 +598,11 @@ const directoryRequest = Effect.fn(function* (request: Request, environment: Dir
     return yield* patPairingRequest(request, environment);
   }
 
-  if (["/web/pairings", "/web/pairings/redeem"].includes(path)) {
+  if (
+    ["/web/pairings", "/web/pairings/redeem", appLoginPaths.start, appLoginPaths.redeem].includes(
+      path
+    )
+  ) {
     return yield* pairRequest(request, environment);
   }
 

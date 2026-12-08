@@ -6,6 +6,7 @@ import {
 } from "~/shell/browser-transport/contract";
 
 import { cliDistributionResponse } from "./cli-distribution/runtime";
+import { appLoginPaths } from "../src/shell/browser-login/contract";
 import {
   microsoftProviderPaths,
   providerLinkPaths,
@@ -263,6 +264,7 @@ const postPaths = new Set<string>([
   providerPaths.complete,
   ...emailAuthenticationPaths,
   ...pairingPaths,
+  ...Object.values(appLoginPaths),
   statementStagingPath,
   ...hostedBrowserPaths,
 ]);
@@ -427,13 +429,21 @@ const forwardsSession = (request: Request, path: string): boolean =>
   (path === listCategoriesPath && request.headers.has("cookie"));
 
 const credentialPath = (path: string): boolean =>
-  path === userPath || transactionPath(path) || memoryPath(path);
+  path === userPath || path === appLoginPaths.logout || transactionPath(path) || memoryPath(path);
+
+const patBearerPrefix = "Bearer fin_";
+
+const browserHeldSessionBearer = (request: Request): boolean =>
+  request.headers.has("origin") &&
+  request.headers.get("authorization")?.startsWith(patBearerPrefix) !== true;
 
 const credentialBearerHeaders = (request: Request, path: string): Option.Option<Headers> =>
   credentialPath(path) && !request.headers.has("cookie") && request.headers.has("authorization")
     ? Option.some(
         new Headers({
-          authorization: request.headers.get("authorization") ?? "",
+          authorization: browserHeldSessionBearer(request)
+            ? ""
+            : (request.headers.get("authorization") ?? ""),
           "content-type": request.headers.get("content-type") ?? "",
         })
       )
@@ -608,6 +618,8 @@ const needsProviderSource = (path: string): boolean =>
   [
     "/web/pairings",
     "/web/pairings/redeem",
+    appLoginPaths.start,
+    appLoginPaths.redeem,
     ...Object.values(providerPaths),
     ...Object.values(microsoftProviderPaths),
   ].some((owned) => owned === path);
@@ -734,6 +746,12 @@ const mixedConsentCredentials = (request: Request, path: string): boolean =>
   request.headers.has("authorization") &&
   request.headers.has("cookie");
 
+const appPath = (path: string): boolean =>
+  Object.values(appLoginPaths).some((owned) => owned === path);
+
+const browserCarrierOnAppPath = (request: Request, path: string): boolean =>
+  appPath(path) && (request.headers.has("cookie") || request.headers.has("origin"));
+
 const rejectsMcpIngress = (request: Request, browserOrigin: string): boolean => {
   const url = new URL(request.url);
 
@@ -761,6 +779,7 @@ const rejectedBrowserProof = (
   const path = new URL(request.url).pathname;
 
   return (
+    browserCarrierOnAppPath(request, path) ||
     mixedConsentCredentials(request, path) ||
     (requiresBrowserOrigin(request, path) && !Option.contains(origin, environment.BROWSER_ORIGIN))
   );

@@ -69,6 +69,22 @@
         "astro": "7.4.13",
       },
     },
+    "apps/mobile": {
+      "name": "@fidy/mobile",
+      "version": "0.0.0",
+      "bin": {
+        "fidy-app": "cli/main.ts",
+      },
+      "dependencies": {
+        "@effect/platform-bun": "4.1.7",
+        "@fidy/server": "workspace:0.0.0",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.1.7",
+        "vitest": "5.1.2",
+      },
+    },
     "apps/server": {
       "name": "@fidy/server",
       "version": "0.0.0",
@@ -566,6 +582,8 @@
     "@fidy/docs": ["@fidy/docs@workspace:apps/docs"],
 
     "@fidy/docs-infra": ["@fidy/docs-infra@workspace:infra/docs"],
+
+    "@fidy/mobile": ["@fidy/mobile@workspace:apps/mobile"],
 
     "@fidy/server": ["@fidy/server@workspace:apps/server"],
 

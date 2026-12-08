@@ -147,6 +147,22 @@ const sessionRoute = Effect.fn(function* (
   );
 });
 
+const authenticatedResponse = (token: string, carrier: PairingCarrier): Response =>
+  carrier === "app"
+    ? Response.json(
+        { status: "authenticated", session: token },
+        { headers: { "cache-control": "no-store" } }
+      )
+    : Response.json(
+        { status: "authenticated" },
+        { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
+      );
+
+type PairingCarrier = "browser" | "app";
+
+const pairingCarrier = (request: Request): PairingCarrier =>
+  new URL(request.url).pathname === "/app/redeem" ? "app" : "browser";
+
 export const redeemLocalPairing = Effect.fn(function* (
   request: Request,
   directory: Pick<DurableObjectNamespace, "getByName">,
@@ -207,10 +223,7 @@ export const redeemLocalPairing = Effect.fn(function* (
 
     if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
 
-    return Response.json(
-      { status: "authenticated" },
-      { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
-    );
+    return authenticatedResponse(token, pairingCarrier(request));
   }).pipe(withStoreCapacity("growth"));
 
   return yield* sessionRoute(directory, registerSessionUrl, body).pipe(

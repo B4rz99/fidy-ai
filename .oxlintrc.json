@@ -398,7 +398,7 @@
       }
     },
     {
-      "files": ["apps/cli/vitest.config.ts"],
+      "files": ["apps/cli/vitest.config.ts", "apps/mobile/vitest.config.ts"],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -739,6 +739,7 @@
         "apps/server/stryker.config.mjs",
         "apps/web/.dependency-cruiser.mjs",
         "apps/cli/.dependency-cruiser.mjs",
+        "apps/mobile/.dependency-cruiser.mjs",
         "apps/server/.dependency-cruiser.mjs",
         "scripts/oxlint/*.js"
       ],

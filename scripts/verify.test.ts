@@ -47,7 +47,7 @@ done
       [
         "",
         (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stdout).match(/^CHECK /gmu)).toHaveLength(9),
+          expect(decode(result.stdout).match(/^CHECK /gmu)).toHaveLength(10),
       ],
       [
         "cli",

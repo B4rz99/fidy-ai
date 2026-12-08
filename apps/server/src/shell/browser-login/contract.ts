@@ -5,7 +5,8 @@ import {
   browserLoginPollingIntervalSeconds,
 } from "~/core/browser-login/contract";
 import { type Brand, Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
+import { WebSessionBearer } from "~/core/web-session/contract";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
 
@@ -202,3 +203,50 @@ export const BrowserLoginWebAuthGroup = HttpApiGroup.make("browserLogin")
     )
   )
   .add(logoutWebSessionEndpoint);
+
+export const appLoginPaths = {
+  start: "/app/pairings",
+  redeem: "/app/pairings/redeem",
+  logout: "/app/session/logout",
+} as const;
+
+export const AuthenticatedAppPairing = Schema.Struct({
+  status: Schema.Literal("authenticated"),
+  session: Schema.RedactedFromValue(WebSessionBearer),
+}).annotate({ identifier: "AuthenticatedAppPairing", httpApiStatus: 200 });
+
+export type AuthenticatedAppPairing = typeof AuthenticatedAppPairing.Type;
+
+export const AppLoginGroup = HttpApiGroup.make("appLogin")
+  .add(
+    HttpApiEndpoint.post("startPairing", appLoginPaths.start, {
+      success: StartedBrowserLoginPairing,
+      error: [BrowserLoginRateLimitedApi, BrowserLoginUnavailableApi],
+    }).annotate(
+      OpenApi.Description,
+      "Create one short-lived Fidy app login pairing and return its private verifier once."
+    )
+  )
+  .add(
+    HttpApiEndpoint.post("redeemPairing", appLoginPaths.redeem, {
+      payload: RedeemBrowserLoginPairingPayload,
+      success: [PendingBrowserLoginPairing, AuthenticatedAppPairing],
+      error: [
+        BrowserLoginPairingInvalidApi,
+        BrowserLoginPollingRateLimitedApi,
+        BrowserLoginUnavailableApi,
+      ],
+    }).annotate(
+      OpenApi.Description,
+      "Poll one Fidy app pairing and atomically redeem it after approval, disclosing the WebSession bearer once."
+    )
+  )
+  .add(
+    HttpApiEndpoint.post("logout", appLoginPaths.logout, {
+      success: HttpApiSchema.NoContent,
+    }).annotate(OpenApi.Description, "Revoke the Fidy app's current WebSession.")
+  );
+
+export class AppLoginApi extends HttpApi.make("appLogin")
+  .add(AppLoginGroup)
+  .annotate(OpenApi.Title, "fidy-ai AppLogin API") {}

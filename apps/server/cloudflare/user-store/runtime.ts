@@ -328,7 +328,9 @@ type UserStoreEnvironment = {
   }>;
 
 const isBrowserObservation = (command: string, request: Request): boolean =>
-  ["GET /web/session/binding", "POST /web/session/logout"].includes(command) ||
+  ["GET /web/session/binding", "POST /web/session/logout", "POST /app/session/logout"].includes(
+    command
+  ) ||
   (command === "GET /user" && !request.headers.has("authorization"));
 
 const alarmObservation = {
@@ -1200,7 +1202,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       return Option.some(this.runtime.runPromise(claimLocalPAT(request, this.env.DIRECTORY, owns)));
     }
 
-    if (command === "POST /browser/redeem") {
+    if (["POST /browser/redeem", "POST /app/redeem"].includes(command)) {
       return Option.some(
         this.runtime.runPromise(
           redeemLocalPairing(request, this.env.DIRECTORY, owns).pipe(

@@ -8,6 +8,43 @@ export * from "./core-worker";
 
 const revokeUrl = "https://fixture.invalid/revoke-mailbox";
 
+const dropCommitAcknowledgement = (storage: DurableObjectStorage): void => {
+  const sql = storage.sql;
+  const transaction = storage.transaction.bind(storage);
+  let depth = 0;
+  storage.transaction = <Value>(
+    callback: (txn: DurableObjectTransaction) => Promise<Value>
+  ): Promise<Value> => {
+    depth += 1;
+
+    return transaction(callback).then(
+      (result) => {
+        depth -= 1;
+
+        if (
+          depth === 0 &&
+          sql.exec("SELECT 1 FROM sqlite_schema WHERE name='lose_session_commit_ack'").toArray()
+            .length > 0 &&
+          sql
+            .exec(
+              "SELECT 1 FROM browser_handoffs h JOIN web_sessions s ON s.id=h.claim_id WHERE h.state='consumed'"
+            )
+            .toArray().length > 0
+        ) {
+          sql.exec("DROP TABLE lose_session_commit_ack");
+          throw new Error("Fixture dropped the activation commit acknowledgement");
+        }
+
+        return result;
+      },
+      (cause: unknown) => {
+        depth -= 1;
+        throw cause;
+      }
+    );
+  };
+};
+
 export class UserStore extends ProductionUserStore {
   override fetch(request: Request): Promise<Response> {
     if (
@@ -32,26 +69,7 @@ export class UserStore extends ProductionUserStore {
         sql.exec("SELECT 1 FROM sqlite_schema WHERE name='lose_session_commit_ack'").toArray()
           .length > 0
       ) {
-        const transaction = storage.transaction.bind(storage);
-        storage.transaction = <Value>(
-          callback: (txn: DurableObjectTransaction) => Promise<Value>
-        ): Promise<Value> =>
-          transaction(callback).then((result) => {
-            if (
-              sql.exec("SELECT 1 FROM sqlite_schema WHERE name='lose_session_commit_ack'").toArray()
-                .length > 0 &&
-              sql
-                .exec(
-                  "SELECT 1 FROM browser_handoffs h JOIN web_sessions s ON s.id=h.claim_id WHERE h.state='consumed'"
-                )
-                .toArray().length > 0
-            ) {
-              sql.exec("DROP TABLE lose_session_commit_ack");
-              throw new Error("Fixture dropped the activation commit acknowledgement");
-            }
-
-            return result;
-          });
+        dropCommitAcknowledgement(storage);
 
         return super.fetch(request).finally(() => {
           Reflect.deleteProperty(storage, "transaction");

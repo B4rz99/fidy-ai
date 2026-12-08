@@ -775,7 +775,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const counts = yield* signupCounts(runtime);
         expect(counts.users).toBe(1);
         expect(counts.connections).toBe(1);
-        expect(counts.routes.map((route) => route.established).sort()).toEqual([0, 1]);
+        expect(
+          counts.routes.map((route) => route.established).sort((left, right) => left - right)
+        ).toEqual([0, 1]);
       })
   );
 

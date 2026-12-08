@@ -10,10 +10,11 @@ import {
   resolveBoundCanonicalWebSession,
 } from "../../web-session/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { OAuthApprover } from "../contract";
+import { OAuthApprover, type ProveProviderApproval } from "../contract";
+import { RoutedOAuthApproval, oauthProviderApprovalUrl } from "../../directory/contract";
 import { projectReview, readReference } from "./review";
 import { approveOAuthReview } from "./approval";
-import { invalidRequest, isResponse } from "./bootstrap";
+import { decodePayload, invalidRequest, isResponse } from "./bootstrap";
 import { oauthResponse } from "./response";
 import { type Directory, FrozenReview, register } from "./native-registration";
 
@@ -67,7 +68,42 @@ type BrowserInput = {
   directory: Directory;
   owns: (id: string) => boolean;
   origin: string;
+  proveProvider: ProveProviderApproval;
 };
+
+const connectProviderApproval = Effect.fn(function* (input: BrowserInput) {
+  const approval = yield* decodePayload({
+    request: input.request,
+    schema: RoutedOAuthApproval,
+    onExcessProperty: "error",
+  });
+
+  const verified = yield* input.proveProvider({
+    handoff: approval.handoff,
+    pairing: approval.provider,
+    requestId: approval.choice.requestId,
+  });
+
+  const connected = yield* approveOAuthReview({
+    choice: approval.choice,
+    approver: OAuthApprover.ProviderVerified({ verified }),
+    directory: input.directory,
+  });
+
+  return oauthResponse({
+    body: yield* Schema.encodeEffect(OAuthConnected)(connected),
+    status: 200,
+  });
+});
+
+const providerApprovalRefusals = {
+  ReviewNotApprovable: () => Effect.succeed(invalidRequest()),
+  ProcessingConsentInactive: () =>
+    Effect.succeed(oauthResponse({ body: { error: "consent_withdrawn" }, status: 400 })),
+  ApproverRefused: () => Effect.succeed(invalidRequest()),
+  ApprovalUnavailable: () =>
+    Effect.succeed(oauthResponse({ body: { error: "temporarily_unavailable" }, status: 503 })),
+} as const;
 
 type ReadReference = Effect.Success<ReturnType<typeof readReference>>;
 
@@ -357,8 +393,28 @@ const connectReview = Effect.fn(function* (
   });
 });
 
+const connectBrowserReview = Effect.fn(function* (
+  context: Exclude<Effect.Success<ReturnType<typeof prepareBrowser>>, Response>,
+  directory: Directory
+) {
+  const { choice } = context;
+
+  if (!("scopes" in choice)) return invalidRequest();
+
+  const session = context.session,
+    user = context.user;
+
+  if (session === undefined || user === undefined) return invalidRequest();
+
+  return yield* connectReview(session, choice, directory);
+});
+
 export const nativeOAuthBrowser = Effect.fn(
   function* (input: BrowserInput) {
+    if (input.request.url === oauthProviderApprovalUrl) {
+      return yield* connectProviderApproval(input).pipe(Effect.catchTags(providerApprovalRefusals));
+    }
+
     const context = yield* prepareBrowser(input);
 
     if (isResponse(context)) return context;
@@ -369,16 +425,7 @@ export const nativeOAuthBrowser = Effect.fn(
       return yield* inspectReview(context);
     }
 
-    const { choice } = context;
-
-    if (!("scopes" in choice)) return invalidRequest();
-
-    const session = context.session,
-      user = context.user;
-
-    if (session === undefined || user === undefined) return invalidRequest();
-
-    return yield* connectReview(session, choice, input.directory);
+    return yield* connectBrowserReview(context, input.directory);
   },
   Effect.tapError(Effect.logDebug),
   Effect.catchTags({

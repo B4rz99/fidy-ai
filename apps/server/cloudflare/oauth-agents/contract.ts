@@ -44,6 +44,15 @@ export type OAuthApprover = Data.TaggedEnum<{
 
 export const OAuthApprover = Data.taggedEnum<OAuthApprover>();
 
+export type ProveProviderApproval = (input: {
+  readonly handoff: string;
+  readonly pairing: {
+    readonly pairingId: string;
+    readonly privateVerifier: string;
+  };
+  readonly requestId: string;
+}) => Effect.Effect<VerifiedProviderApprover, ApproverRefused | ApprovalUnavailable, SqliteClient>;
+
 export type LocalOAuthInvocation = {
   subject: OAuthCaller;
   admission: OAuthCanonicalAdmission;

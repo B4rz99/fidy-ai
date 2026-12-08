@@ -5,14 +5,15 @@ import type { JSX, ReactNode } from "react";
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarChart } from "../../ui/bar-chart";
 import { categoryEmoji } from "../../ui/category-tone";
+import { Control } from "../../ui/control";
 import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
 import { control, rounded, spacing, typography } from "../../ui/tokens";
@@ -114,7 +115,7 @@ const CategoryRow = ({
   const palette = usePalette();
 
   return (
-    <Pressable
+    <Control
       onPress={onPress}
       accessibilityRole="button"
       accessibilityHint="Abre sus movimientos"
@@ -131,7 +132,7 @@ const CategoryRow = ({
       <Amount variant="label" tone="primary">
         {value}
       </Amount>
-    </Pressable>
+    </Control>
   );
 };
 
@@ -251,6 +252,7 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
 
 const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
 
   return (
     <View
@@ -261,7 +263,7 @@ const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
         paddingVertical: spacing.sm,
       }}
     >
-      <View style={{ height: typography.body.lineHeight, justifyContent: "center" }}>
+      <View style={{ height: typography.body.lineHeight * fontScale, justifyContent: "center" }}>
         <Swatch color={palette.chart[row.tone]} />
       </View>
       <View style={{ flex: 1 }}>
@@ -375,7 +377,7 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
       <Text variant="body" tone="primary">
         Revisa tu conexión e inténtalo de nuevo.
       </Text>
-      <Pressable
+      <Control
         onPress={onRetry}
         accessibilityRole="button"
         style={({ pressed }) => ({
@@ -391,7 +393,7 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
         <Text variant="label" tone="primary" style={{ color: palette.onPrimary }}>
           Reintentar
         </Text>
-      </Pressable>
+      </Control>
     </View>
   );
 };

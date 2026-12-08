@@ -1,7 +1,7 @@
 import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
 import { Option } from "effect";
 import type { JSX } from "react";
-import { Text, View } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 import { Paint, useFont } from "react-native-skia";
 import { Bar, CartesianChart } from "victory-native";
 import type { ChartTone } from "./category-tone";
@@ -58,14 +58,16 @@ export const BarChart = ({
   accessibilityLabel: string;
 }>): JSX.Element => {
   const palette = usePalette();
-  const font = useFont(Poppins_400Regular, typography.caption.fontSize);
+  const { fontScale } = useWindowDimensions();
+  const font = useFont(Poppins_400Regular, typography.caption.fontSize * fontScale);
+  const labelGrowth = labelled ? typography.caption.lineHeight * (fontScale - 1) : 0;
   const data = bars.map((bar, index) => ({ index, share: bar.share }));
   const markers = Option.all(bars.map((bar) => bar.marker));
   const marked = Option.isSome(markers) && bars.length > 0;
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
-      <View style={{ height: chartHeight }}>
+      <View style={{ height: chartHeight + labelGrowth }}>
         <CartesianChart
           data={data}
           xKey="index"

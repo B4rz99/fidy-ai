@@ -30,6 +30,8 @@ The slice that uses a native integration owns its Effect service; the React Nati
 implementation of that service lives in `src/native`, which provides it to the native runtime.
 Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
 web uses, so an amount reads identically on every client.
+The app uses the workspace's single React version, inside React Native's peer range: React-peering
+packages such as `@effect/atom-react` are hoisted and shared, so a second React copy breaks hooks.
 
 ## Headless runtime
 

@@ -104,45 +104,6 @@ export const makeWeeklyQuestionSender = (
   input: Readonly<{ configuration: unknown; outboundHttp: OutboundHttpService }>
 ): WeeklyQuestionSender => buildWeeklyQuestionSender(input);
 
-export const makeHostedSender = ({
-  apiKey,
-  httpClient,
-  sandboxPhoneNumberId,
-}: Readonly<{
-  apiKey: Redacted.Redacted<string>;
-  httpClient: HttpClient.HttpClient;
-  sandboxPhoneNumberId: Option.Option<string>;
-}>) => {
-  const client = makeWhatsAppDelivery({
-    deliveryMode: "bsuid",
-    sandboxPhoneNumberId,
-    outboundHttp: makeKapsoOutboundHttp({ apiKey, httpClient }),
-  });
-
-  return ({
-    recipient,
-    sandboxPhone,
-    businessPhoneNumberId,
-    text,
-    correlationToken,
-    confirmation,
-  }: Readonly<{
-    recipient: WhatsAppBusinessScopedUserId;
-    sandboxPhone: Option.Option<E164PhoneNumber>;
-    businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
-    text: TranscriptText;
-    confirmation: Parameters<WhatsAppDelivery["sendText"]>[0]["confirmation"];
-    correlationToken: HostedDeliveryCorrelationToken;
-  }>): ReturnType<WhatsAppDelivery["sendText"]> =>
-    client.sendText({
-      businessPhoneNumberId,
-      destination: { recipient, sandboxPhone },
-      text,
-      opaqueCallbackData: Option.some(correlationToken),
-      confirmation,
-    });
-};
-
 export const makeWhatsAppDelivery: (
   input: Parameters<typeof buildDelivery>[0]
 ) => WhatsAppDelivery = (input) => buildDelivery(input);
@@ -205,47 +166,3 @@ export const voiceUnavailableSender = (
       opaqueCallbackData: Option.none(),
     });
 };
-
-export class HostedSender extends Context.Service<
-  HostedSender,
-  ReturnType<typeof makeHostedSender>
->()("@fidy/server/shell/channels/whatsapp/runtime/HostedSender") {
-  static readonly make = (
-    input: Parameters<typeof makeHostedSender>[0]
-  ): Effect.Effect<ReturnType<typeof makeHostedSender>> =>
-    Effect.sync(() => makeHostedSender(input));
-
-  static readonly layer = (
-    input: Parameters<typeof makeHostedSender>[0]
-  ): Layer.Layer<HostedSender> => Layer.effect(HostedSender, HostedSender.make(input));
-}
-
-type TemplateSendersService = Readonly<{
-  insight: (configuration: unknown) => InsightTemplateSender;
-  proactivity: (configuration: unknown) => ProactivityTemplateSender;
-  weeklyQuestion: (configuration: unknown) => WeeklyQuestionSender;
-  notice: (configuration: NoticeTemplateConfiguration) => NoticeTemplateSender;
-}>;
-
-export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
-  "@fidy/server/shell/channels/whatsapp/runtime/TemplateSenders"
-) {
-  static readonly make: Effect.Effect<TemplateSendersService, never, OutboundHttp> = Effect.map(
-    Effect.service(OutboundHttp),
-    (outboundHttp) => ({
-      insight: (configuration: unknown) =>
-        buildInsightTemplateSender({ configuration, outboundHttp }),
-      proactivity: (configuration: unknown) =>
-        buildProactivityTemplateSender({ configuration, outboundHttp }),
-      weeklyQuestion: (configuration: unknown) =>
-        buildWeeklyQuestionSender({ configuration, outboundHttp }),
-      notice: (configuration: NoticeTemplateConfiguration) =>
-        buildNoticeTemplateSender({ configuration, outboundHttp }),
-    })
-  );
-
-  static readonly layer: Layer.Layer<TemplateSenders, never, OutboundHttp> = Layer.effect(
-    this,
-    this.make
-  );
-}

@@ -78,7 +78,7 @@ import { UserId } from "../../src/core/identity/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
-import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
+import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/operations";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,

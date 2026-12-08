@@ -46,7 +46,7 @@ import {
   InsightTemplateConfiguration,
   WeeklyQuestionTemplateConfiguration,
 } from "../../src/shell/channels/whatsapp/contract";
-import { TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
+import { TemplateSenders } from "../../src/shell/channels/whatsapp/operations";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
 import {
   captureTraceHeaders,

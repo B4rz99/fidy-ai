@@ -17,7 +17,7 @@ import {
   type WhatsAppSendFailed,
   type WhatsAppSentMessage,
 } from "../../../src/shell/channels/whatsapp/contract";
-import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/runtime";
+import { HostedSender, TemplateSenders } from "../../../src/shell/channels/whatsapp/operations";
 import type {
   NoticeChannelReach,
   NoticeSendOnceInput,

@@ -39,17 +39,3 @@ export const readExpiringOAuthConnections = Effect.fn(function* ({
     )
   );
 });
-
-export const liveOAuthConnection = Effect.fn(function* ({
-  user,
-  id,
-  expiresAt,
-  now,
-}: Readonly<{ user: UserId; id: OAuthConnectionId; expiresAt: number; now: number }>) {
-  const sql = yield* SqliteClient;
-
-  const wanted =
-    yield* sql`SELECT 1 FROM oauth_connections WHERE user_id=${user} AND id=${id} AND expires_at_ms=${expiresAt} AND expires_at_ms>${now} AND revoked_at_ms IS NULL`;
-
-  return wanted.length === 1;
-});

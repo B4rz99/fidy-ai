@@ -1,5 +1,4 @@
 import {
-  liveOAuthConnection as liveOAuthConnectionOwned,
   readExpiringOAuthConnections as readExpiringOAuthConnectionsOwned,
   readLiveOAuthConnections as readLiveOAuthConnectionsOwned,
 } from "./internal/connection-readings";
@@ -37,6 +36,3 @@ export const readLiveOAuthConnections: typeof readLiveOAuthConnectionsOwned = (.
 
 export const readExpiringOAuthConnections: typeof readExpiringOAuthConnectionsOwned = (...args) =>
   readExpiringOAuthConnectionsOwned(...args);
-
-export const liveOAuthConnection: typeof liveOAuthConnectionOwned = (...args) =>
-  liveOAuthConnectionOwned(...args);

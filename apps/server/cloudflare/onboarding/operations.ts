@@ -31,7 +31,6 @@ import { readLocalOnboarding as onboardingStep } from "./internal/step";
 import {
   recordActivation as activation,
   amendOnboardingAnswer as amendAnswer,
-  isLinkReminderWanted as linkReminderWanted,
   recordEmailOfferDelivered as recordEmailOffer,
   onboardingStanding as standingOf,
   onboardingWake as wake,
@@ -45,9 +44,6 @@ export const recordEmailOfferDelivered: typeof recordEmailOffer = (input) =>
   recordEmailOffer(input);
 
 export const onboardingWake: typeof wake = (...args) => wake(...args);
-
-export const isLinkReminderWanted: typeof linkReminderWanted = (...args) =>
-  linkReminderWanted(...args);
 
 export const registerWebUser: typeof registerWeb = (...args) => registerWeb(...args);
 

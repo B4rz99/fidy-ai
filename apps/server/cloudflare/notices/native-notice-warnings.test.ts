@@ -211,4 +211,68 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* listNotices()).toEqual([]);
       })
   );
+
+  test.effect("hides a revoked connection's expiry warning from the agent listing", () =>
+    Effect.gen(function* () {
+      const { runtime, owner, connectionId, alarm, listNotices } = yield* setup;
+      const reader = yield* additionalGrant(runtime);
+      const start = (yield* Clock.currentTimeMillis) - 5000;
+      const expiresAt = start + 3 * dayMs + 1000;
+
+      yield* owner.exec(
+        "UPDATE oauth_connections SET expires_at_ms=? WHERE id=?",
+        expiresAt,
+        connectionId
+      );
+
+      yield* alarm(start + 1000);
+      yield* alarm(start + 1001);
+
+      expect((yield* listNotices()).map(({ notice }) => notice._tag)).toEqual([
+        "OAuthConnectionExpiring",
+      ]);
+
+      yield* owner.exec(
+        "UPDATE oauth_connections SET revoked_at_ms=? WHERE id=?",
+        start + 2000,
+        connectionId
+      );
+
+      expect(yield* listNotices(reader.credential.access_token)).toEqual([]);
+    })
+  );
+
+  test.effect("hides the TrialPeriod-ending Notice from the listing once the User pays", () =>
+    Effect.gen(function* () {
+      const { owner, alarm, listNotices } = yield* setup;
+      const start = (yield* Clock.currentTimeMillis) - 5000;
+      const trialEndsAt = start + dayMs + 1000;
+
+      yield* moveTrialEnd(owner, trialEndsAt);
+      yield* alarm(start + 1000);
+      yield* alarm(start + 1001);
+
+      expect((yield* listNotices()).map(({ notice }) => notice._tag)).toEqual([
+        "TrialPeriodEnding",
+      ]);
+
+      yield* owner.exec(
+        "INSERT INTO subscriptions(id,user_id) VALUES ('subscription',?)",
+        alice.user
+      );
+      yield* owner.exec(
+        "INSERT INTO payment_sources(id,subscription_id,method,wompi_environment,wompi_source_id) VALUES ('source','subscription','card','sandbox',78001)"
+      );
+      yield* owner.exec(
+        "INSERT INTO billing_attempts(id,subscription_id,payment_source_id,paid_starts_at_ms,paid_ends_at_ms,wompi_environment) VALUES ('settled','subscription','source',?,?,'sandbox')",
+        start,
+        start + 30 * dayMs
+      );
+      yield* owner.exec(
+        "UPDATE subscriptions SET current_paid_attempt_id='settled' WHERE id='subscription'"
+      );
+
+      expect(yield* listNotices()).toEqual([]);
+    })
+  );
 });

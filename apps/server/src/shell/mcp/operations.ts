@@ -48,7 +48,8 @@ export const mcpInstructions = (catalog: OperationCatalog): string => {
       : `Always ask the User before changing their mail settings; automatic capture setup reads ${forwarding.id} only after the User agrees. ` +
           "That query is the whole setup: it returns the Forwarding address, the exact Gmail filter for the current supported senders, the ordered steps and the live status. " +
           "With access to the User's Gmail, add the Forwarding address, wait until the status reports verification-confirmed and create the filter exactly as the steps say; without it, walk the User through the same steps. " +
-          "Then prove capture works: make a Manual forward of the User's latest bank email to the Forwarding address, read the resulting Notice and tell the User you tested email capture and it works, showing the recorded Transaction. " +
+          "Then prove the path: make a Manual forward of the User's latest bank email to the Forwarding address, read the resulting Notice and tell the User you tested email capture and it works, showing the recorded Transaction. " +
+          "A Manual forward is only the proof: onboarding stays in email setup after forwarding is registered and is done only when the first automatic bank email capture arrives. " +
           "When a SupportedSendersChanged Notice arrives, read the setup query again and update the User's Gmail filter to its current criteria, so capture keeps working as the supported senders change."
   );
 

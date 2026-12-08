@@ -10,6 +10,7 @@ import {
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
 import {
   captureReviewNoticeSchema,
+  noticeAgentVisibilitySchema,
   noticeSeenSchema,
   noticeWarningSchema,
   senderChangeNoticeSchema,
@@ -1387,6 +1388,11 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 55,
+      id: "notice-agent-visibility",
+      statements: noticeAgentVisibilitySchema(),
+    },
+    {
+      version: 56,
       id: "oauth-approval-generation",
       statements: [
         "ALTER TABLE oauth_connections ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",

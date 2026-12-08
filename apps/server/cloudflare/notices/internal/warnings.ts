@@ -8,7 +8,7 @@ import {
 } from "../../../src/core/notices/operations";
 import { type OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
 import { oauthResource } from "../../../src/shell/oauth-agents/contract";
-import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
+import { trialPeriodUnpaidQuery } from "../../../src/shell/subscription/operations";
 import {
   readExpiringOAuthConnections,
   readLiveOAuthConnections,
@@ -49,13 +49,6 @@ const DueTrial = Schema.Struct({ user_id: UserId, trial_ends_at_ms: Schema.Int }
 const trialNotice = (trialEndsAt: number): Notice =>
   Notice.cases.TrialPeriodEnding.make({ trialEndsAt });
 
-const paysForSubscription = Effect.fn(function* (user: UserId, now: number) {
-  const sql = yield* SqliteClient;
-  const paying = activePaidSubscriptionCondition({ userId: user, nowEpochMs: now });
-
-  return (yield* sql.unsafe(`SELECT 1 WHERE ${paying.sql}`, paying.params)).length === 1;
-});
-
 const dueTrials = Effect.fn(function* (now: number) {
   const sql = yield* SqliteClient;
 
@@ -72,6 +65,13 @@ const futureTrials = Effect.fn(function* (now: number) {
   );
 });
 
+const trialUnpaid = Effect.fn(function* (user: UserId, trialEndsAt: number, now: number) {
+  const sql = yield* SqliteClient;
+  const query = trialPeriodUnpaidQuery({ userId: user, trialEndsAt, nowEpochMs: now });
+
+  return (yield* sql.unsafe(query.sql, query.params)).length === 1;
+});
+
 const stageTrialWarning = Effect.fn(function* (now: number, storage: DurableObjectStorage) {
   const rows = yield* dueTrials(now);
 
@@ -79,7 +79,7 @@ const stageTrialWarning = Effect.fn(function* (now: number, storage: DurableObje
     rows,
     (row) =>
       Effect.gen(function* () {
-        if (yield* paysForSubscription(row.user_id, now)) return [];
+        if (!(yield* trialUnpaid(row.user_id, row.trial_ends_at_ms, now))) return [];
 
         if ((yield* admitNotice(row.user_id, trialNotice(row.trial_ends_at_ms))) !== "staged") {
           return [];
@@ -130,7 +130,7 @@ export const repairNoticeWarningAlarm = Effect.fn(function* (
     trials,
     (row) =>
       Effect.gen(function* () {
-        if (yield* paysForSubscription(row.user_id, current)) return [];
+        if (!(yield* trialUnpaid(row.user_id, row.trial_ends_at_ms, current))) return [];
 
         if ((yield* admitNotice(row.user_id, trialNotice(row.trial_ends_at_ms))) !== "staged") {
           return [];

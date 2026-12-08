@@ -80,6 +80,9 @@ ordinary Corrections.
   The public Gmail guide is generated from the same facts. After creating the filter, the agent
   makes a Manual forward of the latest bank email and tells the User it tested capture and it works.
   When the supported senders change, a Notice tells the agent to update the filter.
+- **Email-capture refusal scope (2026-12-07).** Declining the email-capture offer is
+  conversation-scoped and agent-reported: the agent passes `emailCapture=declined` on a later
+  onboarding query, and Fidy does not persist the refusal as a User fact.
 - **A Notice is one record that isn't tied to a channel.** WhatsApp delivers it at most once, and
   the User's agents read it through a canonical query. A Notice seen through any channel is no longer
   new anywhere: WhatsApp delivery marks it seen, and WhatsApp skips a Notice an agent showed before

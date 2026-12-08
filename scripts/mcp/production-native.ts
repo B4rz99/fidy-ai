@@ -828,47 +828,36 @@ const parseEmbedded = (value: string): Option.Option<Schema.Json> =>
     { onFailure: () => Option.none(), onSuccess: Option.some }
   );
 
-const findId = (value: Schema.Json): string => {
+const findMatchingId = (
+  value: Schema.Json,
+  admissible: (fields: ReturnType<typeof object>) => boolean
+): string => {
   if (Predicate.isString(value)) {
-    return Option.match(parseEmbedded(value), { onNone: () => "", onSome: findId });
+    return Option.match(parseEmbedded(value), {
+      onNone: () => "",
+      onSome: (parsed) => findMatchingId(parsed, admissible),
+    });
   }
 
   const fields = object(value);
 
-  if (Predicate.isString(fields.id) && /^[\da-f-]{36}$/iu.test(fields.id)) return fields.id;
-
-  for (const child of Schema.is(ModelJsonArray)(value) ? value : Object.values(fields)) {
-    const id = findId(child);
-
-    if (id.length > 0) return id;
-  }
-
-  return "";
-};
-
-const findTransactionId = (value: Schema.Json): string => {
-  if (Predicate.isString(value)) {
-    return Option.match(parseEmbedded(value), { onNone: () => "", onSome: findTransactionId });
-  }
-
-  const fields = object(value);
-
-  if (
-    fields.direction !== undefined &&
-    Predicate.isString(fields.id) &&
-    /^[\da-f-]{36}$/iu.test(fields.id)
-  ) {
+  if (Predicate.isString(fields.id) && /^[\da-f-]{36}$/iu.test(fields.id) && admissible(fields)) {
     return fields.id;
   }
 
   for (const child of Schema.is(ModelJsonArray)(value) ? value : Object.values(fields)) {
-    const id = findTransactionId(child);
+    const id = findMatchingId(child, admissible);
 
     if (id.length > 0) return id;
   }
 
   return "";
 };
+
+const findId = (value: Schema.Json): string => findMatchingId(value, () => true);
+
+const findTransactionId = (value: Schema.Json): string =>
+  findMatchingId(value, (fields) => fields.direction !== undefined);
 
 const substituteTransaction = (
   args: Schema.Json,

@@ -22,7 +22,7 @@ const insertNotice = (
   } & Partial<Readonly<{ notBeforeMs: number }>>
 ): Effect.Effect<unknown> =>
   input.exec(
-    "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     input.id,
     alice.user,
     input.kind,
@@ -33,7 +33,8 @@ const insertNotice = (
     input.notBeforeMs ?? input.stagedMs,
     input.stagedMs + dayMs,
     input.stagedMs + 7 * dayMs,
-    input.stagedMs
+    input.stagedMs,
+    input.kind === "WhatsAppConnected" ? 0 : 1
   );
 
 const manualForward = (receipt: string, text: string): string =>
@@ -261,11 +262,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const now = yield* Clock.currentTimeMillis;
         const protocol = protocolFor(runtime);
 
+        const trialEndsAt = now + 7 * dayMs;
+
+        yield* owner.exec(
+          "UPDATE users SET trial_started_at_ms=?,trial_ends_at_ms=? WHERE id=?",
+          now,
+          trialEndsAt,
+          alice.user
+        );
+
         yield* insertNotice({
           exec: owner.exec,
           kind: "ProviderLinkReminder",
-          naturalKey: "future-1",
-          notice: '{"_tag":"ProviderLinkReminder","trialEndsAt":' + String(now + 7 * dayMs) + "}",
+          naturalKey: String(trialEndsAt),
+          notice: '{"_tag":"ProviderLinkReminder","trialEndsAt":' + String(trialEndsAt) + "}",
           stagedMs: now - 1000,
           notBeforeMs: now + dayMs,
           id: "10000000-0000-4000-8000-0000000000d1",

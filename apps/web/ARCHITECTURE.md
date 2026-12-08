@@ -53,7 +53,7 @@ Vite builds one assets-only application Worker for both protected and canonical 
 
 Feature behavior belongs in the `FEATURE.md` files under [features](src/features/), including
 [Transactions](src/features/transactions/FEATURE.md), [Dashboard](src/features/dashboard/FEATURE.md),
-[authentication](src/features/provider-authentication/FEATURE.md), [privacy](src/features/privacy/FEATURE.md)
+[authentication](src/features/provider-sign-in/FEATURE.md), [privacy](src/features/privacy/FEATURE.md)
 and [hosted chat](src/features/agent/FEATURE.md).
 Shared conventions and validation expectations belong in [coding standards](../../CODING_STANDARDS.md)
 and [security standards](../../SECURITY_STANDARDS.md).

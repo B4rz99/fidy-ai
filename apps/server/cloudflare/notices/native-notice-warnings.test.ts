@@ -7,7 +7,7 @@ import { oauthResource } from "../../src/shell/oauth-agents/contract";
 import { alice } from "../financial-user-store.test-fixture";
 import { additionalGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
-import { makeNoticeDue, stageTrialPeriodEnding } from "../notices.test-fixture";
+import { stageTrialPeriodEnding } from "../notices.test-fixture";
 
 const dayMs = 86_400_000;
 
@@ -58,16 +58,25 @@ const setup = Effect.gen(function* () {
     yield* native(() => response.text());
   });
 
-  const makeDue = Effect.fn(function* (kind: string, connectionId?: string) {
-    yield* makeNoticeDue({
-      store: grant.owner.local,
-      user: alice.user,
-      kind,
-      naturalKey: connectionId,
-    });
+  const advanceClock = Effect.fn(function* (instant: number) {
+    yield* grant.owner.exec(
+      "UPDATE oauth_credentials SET expires_at_ms=? WHERE user_id=? AND kind='access'",
+      instant + 3_600_000,
+      alice.user
+    );
+
+    const store = (yield* native(() =>
+      runtime.getDurableObjectNamespace("USER_STORE", "core")
+    )).getByName(alice.user);
+
+    const clocked = yield* native(() =>
+      store.fetch("https://fixture.invalid/set-opportunity-clock?now=" + instant)
+    );
+
+    expect(clocked.status).toBe(204);
   });
 
-  return { ...grant, listNotices, markSeen, makeDue };
+  return { ...grant, listNotices, markSeen, advanceClock };
 });
 
 const expiresAtOf = Effect.fn(function* (
@@ -119,7 +128,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a granted OAuthConnection stages its expiry warning as a fact the agent reads when due",
     () =>
       Effect.gen(function* () {
-        const { owner, connectionId, listNotices, markSeen, makeDue } = yield* setup;
+        const { owner, connectionId, listNotices, markSeen, advanceClock } = yield* setup;
         const expiresAt = yield* expiresAtOf(owner, connectionId);
 
         expect(
@@ -128,7 +137,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([]);
 
-        yield* makeDue("OAuthConnectionExpiring");
+        yield* advanceClock(expiresAt - 3 * dayMs + 1);
 
         const notices = (yield* listNotices()).filter(({ notice }) =>
           Predicate.isTagged(notice, "OAuthConnectionExpiring")
@@ -155,7 +164,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("revoked or already-expired OAuthConnections never surface an expiry warning", () =>
     Effect.gen(function* () {
-      const { runtime, owner, listNotices, makeDue } = yield* setup;
+      const { runtime, owner, listNotices, advanceClock } = yield* setup;
       const now = yield* Clock.currentTimeMillis;
       const revoked = yield* additionalGrant(runtime);
       const expired = yield* additionalGrant(runtime);
@@ -182,7 +191,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expired.connectionId
       );
 
-      yield* makeDue("OAuthConnectionExpiring");
+      yield* advanceClock(now + 4 * dayMs + 60_000);
 
       const surfaced = (yield* listNotices(reader.credential.access_token)).filter(({ notice }) =>
         Predicate.isTagged(notice, "OAuthConnectionExpiring")
@@ -201,7 +210,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("a registered User stages the TrialPeriod-ending Notice read when due", () =>
     Effect.gen(function* () {
-      const { owner, listNotices, markSeen, makeDue } = yield* setup;
+      const { owner, listNotices, markSeen, advanceClock } = yield* setup;
       const trialEndsAt = (yield* Clock.currentTimeMillis) + weekMs;
 
       yield* arrangeTrial(owner, trialEndsAt);
@@ -212,7 +221,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         )
       ).toEqual([]);
 
-      yield* makeDue("TrialPeriodEnding");
+      yield* advanceClock(trialEndsAt - dayMs + 1000);
 
       const notices = (yield* listNotices()).filter(({ notice }) =>
         Predicate.isTagged(notice, "TrialPeriodEnding")
@@ -236,12 +245,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a User with an active paid Subscription never surfaces the TrialPeriod-ending Notice",
     () =>
       Effect.gen(function* () {
-        const { owner, listNotices, makeDue } = yield* setup;
+        const { owner, listNotices, advanceClock } = yield* setup;
         const now = yield* Clock.currentTimeMillis;
 
-        yield* arrangeTrial(owner, now + weekMs);
+        const trialEndsAt = now + weekMs;
+
+        yield* arrangeTrial(owner, trialEndsAt);
         yield* paySubscription(owner, now);
-        yield* makeDue("TrialPeriodEnding");
+        yield* advanceClock(trialEndsAt - dayMs + 1000);
 
         expect(
           (yield* listNotices()).filter(({ notice }) =>
@@ -253,10 +264,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("hides a revoked connection's expiry warning from the agent listing", () =>
     Effect.gen(function* () {
-      const { runtime, owner, connectionId, listNotices, makeDue } = yield* setup;
+      const { runtime, owner, connectionId, listNotices, advanceClock } = yield* setup;
+      const now = yield* Clock.currentTimeMillis;
       const reader = yield* additionalGrant(runtime);
 
-      yield* makeDue("OAuthConnectionExpiring");
+      yield* advanceClock(now + 4 * dayMs + 60_000);
 
       expect(
         (yield* listNotices()).some(
@@ -284,10 +296,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("hides the TrialPeriod-ending Notice from the listing once the User pays", () =>
     Effect.gen(function* () {
-      const { owner, listNotices, makeDue } = yield* setup;
+      const { owner, listNotices, advanceClock } = yield* setup;
 
-      yield* arrangeTrial(owner, (yield* Clock.currentTimeMillis) + weekMs);
-      yield* makeDue("TrialPeriodEnding");
+      const trialEndsAt = (yield* Clock.currentTimeMillis) + weekMs;
+
+      yield* arrangeTrial(owner, trialEndsAt);
+      yield* advanceClock(trialEndsAt - dayMs + 1000);
 
       expect(
         (yield* listNotices()).some(({ notice }) => Predicate.isTagged(notice, "TrialPeriodEnding"))

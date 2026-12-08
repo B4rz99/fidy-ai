@@ -10,44 +10,6 @@ type NoticeStore = Readonly<{
   ): Promise<Array<Row>>;
 }>;
 
-type DueInput = Readonly<{
-  store: NoticeStore;
-  user: string;
-  kind: string;
-}>;
-
-const dueUpdate = Effect.fnUntraced(function* (
-  input: DueInput & Partial<Readonly<{ naturalKey: string }>>
-) {
-  const { store, user, kind, naturalKey } = input;
-  const now = yield* Clock.currentTimeMillis;
-
-  if (naturalKey === undefined) {
-    yield* native(() =>
-      store.exec(
-        "UPDATE notices SET not_before_ms=?,due_ms=? WHERE user_id=? AND kind=?",
-        now - 1,
-        now - 1,
-        user,
-        kind
-      )
-    );
-  } else {
-    yield* native(() =>
-      store.exec(
-        "UPDATE notices SET not_before_ms=?,due_ms=? WHERE user_id=? AND kind=? AND natural_key=?",
-        now - 1,
-        now - 1,
-        user,
-        kind,
-        naturalKey
-      )
-    );
-  }
-});
-
-export const makeNoticeDue = dueUpdate;
-
 export const stageTrialPeriodEnding = Effect.fn(function* (
   store: NoticeStore,
   user: string,

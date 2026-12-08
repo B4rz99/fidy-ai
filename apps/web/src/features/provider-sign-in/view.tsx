@@ -6,6 +6,7 @@ import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
 import { AuthenticationProvider } from "@/transport/client";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
 import { ProviderIcon } from "@/ui/components/provider-icon";
 import type { ProviderSignIn } from "./use-provider-sign-in";
@@ -268,7 +269,7 @@ export const ProviderRecoveryCode = ({
   return (
     <SensitiveClipboardBoundary className={Option.none()} lifetime={sensitiveClipboardLifetime}>
       {(clipboard) => (
-        <Alert role="note" variant="success">
+        <Alert ref={focusAlert} role="note" tabIndex={-1} variant="success">
           <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />
           <AlertTitle>Guarda tu código de recuperación</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">

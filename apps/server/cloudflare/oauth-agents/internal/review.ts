@@ -2,10 +2,10 @@ import { type BootstrapUnavailable } from "../contract";
 import { DateTime, Effect, Array as EffectArray, Schema } from "effect";
 import type { PlatformError } from "effect";
 import {
+  OAuthApproval,
   OAuthRegistration,
   OAuthRequestId,
   OAuthReview,
-  OAuthReviewChoice,
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
 import { type PATScopes } from "../../../src/core/tokens/contract";
@@ -40,7 +40,7 @@ const Reference = Schema.Struct({ requestId: OAuthRequestId });
 
 export const readReference = (
   request: Request
-): Effect.Effect<typeof Reference.Type | OAuthReviewChoice, ReviewFailure> => {
+): Effect.Effect<typeof Reference.Type | OAuthApproval, ReviewFailure> => {
   const path = new URL(request.url).pathname;
 
   if (path === oauthPaths.review) {
@@ -51,7 +51,7 @@ export const readReference = (
 
   return path === oauthPaths.cancel
     ? decodePayload({ request, schema: Reference, onExcessProperty: "error" })
-    : decodePayload({ request, schema: OAuthReviewChoice, onExcessProperty: "error" });
+    : decodePayload({ request, schema: OAuthApproval, onExcessProperty: "error" });
 };
 
 export const projectReview = (

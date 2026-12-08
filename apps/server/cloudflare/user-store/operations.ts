@@ -1370,6 +1370,13 @@ export const userStoreHistory: StoreHistory = {
       id: "forwarding-announced-filter-revision",
       statements: ["ALTER TABLE forwarding_addresses ADD COLUMN announced_filter_revision TEXT"],
     },
+    {
+      version: 56,
+      id: "oauth-approval-generation",
+      statements: [
+        "ALTER TABLE oauth_connections ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };
 

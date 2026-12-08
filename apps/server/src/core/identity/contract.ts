@@ -12,6 +12,10 @@ export const UserId = Schema.String.check(Schema.isUUID())
 
 export type UserId = typeof UserId.Type;
 
+export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
+
+export type AuthenticationProvider = typeof AuthenticationProvider.Type;
+
 export const E164PhoneNumber = Schema.String.check(Schema.isPattern(/^\+[1-9][0-9]{7,14}$/))
   .pipe(Schema.brand("E164PhoneNumber"))
   .annotate({ identifier: "E164PhoneNumber" });

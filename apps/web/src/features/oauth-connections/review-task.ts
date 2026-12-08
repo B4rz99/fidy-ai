@@ -111,7 +111,7 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
             api.oauthReview.review({ query: { requestId } }).pipe(Effect.map(completed)),
           Connect: ({ choice, completed }) =>
             api.oauthReview
-              .connect({ payload: choice })
+              .connect({ payload: { choice } })
               .pipe(Effect.map(Struct.get("callback")), Effect.map(completed)),
           ConnectProvider: ({ choice, provider, revision, popup, completed }) =>
             Effect.gen(function* () {

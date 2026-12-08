@@ -15,4 +15,5 @@ The popup opens synchronously in the click handler and closes on every exit: unm
 callback that attaches this lifetime to the composed screen. One `issueSeverity` table
 classifies every issue; a blocked popup is always a warning. Cancellation before the final
 request is "cancelled"; afterwards the outcome is "uncertain". Only the invoked button shows
-the waiting label, and sensitive proof stays with the mounted owner.
+the waiting label, and sensitive proof stays with the mounted owner. Issues that need one —
+a stale session — carry a caller action inside the feedback piece.

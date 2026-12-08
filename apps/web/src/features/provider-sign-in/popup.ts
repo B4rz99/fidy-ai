@@ -55,7 +55,7 @@ export type ProviderPoll = (
   input: Readonly<{ pairing: ProviderPairing }>
 ) => Effect.Effect<WebAuthSuccess<"providerAuthentication", "status">, StatusError>;
 
-export const makeProviderPoller = (): ProviderPoll => {
+export const createProviderPoll = (): ProviderPoll => {
   const intervalMilliseconds = 1_000;
   let readyAt = 0;
 

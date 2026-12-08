@@ -1,4 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { Link } from "@tanstack/react-router";
 import { Option, Redacted } from "effect";
 import type { Atom } from "effect/reactivity";
 import { type JSX, type ReactNode, useCallback, useState } from "react";
@@ -14,11 +15,23 @@ import {
 import type { ProviderSignIn } from "@/features/provider-sign-in/code";
 import type { BackupRecoveryCode } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
+import { Button } from "@/ui/components/button";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import { useDesktopViewport } from "@/browser/desktop-viewport";
 import { readLinkOfferDismissed, rememberLinkOfferDismissed } from "@/browser/link-offer-dismissal";
 import { providerCredentialStanding } from "./state";
 import { AlreadyLinked, LinkOffer, LinkOfferControl, LinkWaitingFeedback } from "./view";
+
+const signInAgain = (
+  <Button
+    contentLayout="wrap"
+    nativeButton={false}
+    render={<Link to="/login" reloadDocument />}
+    variant="outline"
+  >
+    Iniciar sesión de nuevo
+  </Button>
+);
 
 const linkFeedback = (signIn: ProviderSignIn): ReactNode => {
   if (ProviderSignInState.$is("Pending")(signIn.state)) {
@@ -32,6 +45,7 @@ const linkFeedback = (signIn: ProviderSignIn): ReactNode => {
         signIn={signIn}
         announcePending={false}
         purpose="Link"
+        action={Option.some(signInAgain)}
       />
     );
   }

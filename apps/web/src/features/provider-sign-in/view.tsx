@@ -14,6 +14,7 @@ import {
   type ProviderIssue,
   type ProviderPurpose,
   ProviderSignInState,
+  actionableIssue,
   issueSeverity,
   providerCatalog,
 } from "./sign-in";
@@ -99,10 +100,12 @@ export const ProviderFeedback = ({
   signIn,
   announcePending,
   purpose,
+  action,
 }: Readonly<{
   signIn: ProviderSignIn;
   announcePending: boolean;
   purpose: ProviderPurpose["_tag"];
+  action: Option.Option<ReactNode>;
 }>): JSX.Element => {
   if (ProviderSignInState.$is("Pending")(signIn.state) && announcePending) {
     return <output data-provider-feedback="">Esperando confirmación…</output>;
@@ -125,6 +128,9 @@ export const ProviderFeedback = ({
       />
       <AlertTitle>{copy.title}</AlertTitle>
       <AlertDescription>{copy.body}</AlertDescription>
+      {actionableIssue(issue) && Option.isSome(action) ? (
+        <AlertActions>{action.value}</AlertActions>
+      ) : null}
     </Alert>
   );
 };
@@ -229,6 +235,7 @@ export const ProviderSignInRegion = ({
   presentation,
   verb,
   purpose,
+  action,
   children,
 }: Readonly<{
   signIn: ProviderSignIn;
@@ -237,6 +244,7 @@ export const ProviderSignInRegion = ({
   presentation: "full" | "compact";
   verb: "Continuar con" | "Vincular con";
   purpose: ProviderPurpose["_tag"];
+  action: Option.Option<ReactNode>;
   children: ReactNode;
 }>): JSX.Element => {
   const id = useId();
@@ -246,7 +254,7 @@ export const ProviderSignInRegion = ({
       <h2 id={id}>{title}</h2>
       {description === null ? null : <p>{description}</p>}
       <ProviderConsentCheck signIn={signIn} />
-      <ProviderFeedback signIn={signIn} announcePending={false} purpose={purpose} />
+      <ProviderFeedback signIn={signIn} announcePending={false} purpose={purpose} action={action} />
       <ProviderChoices signIn={signIn} presentation={presentation} verb={verb} />
       {children}
     </section>

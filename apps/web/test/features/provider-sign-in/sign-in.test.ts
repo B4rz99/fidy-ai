@@ -3,7 +3,7 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
 import { afterEach, expect, vi } from "vitest";
-import { openProviderPopup } from "@/browser/provider-popup";
+import { openProviderPopup } from "@/features/provider-sign-in/popup";
 import {
   ProviderPurpose,
   type ProviderResult,

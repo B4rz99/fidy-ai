@@ -1,4 +1,5 @@
 export {
+  actionableIssue,
   ProviderGate,
   ProviderPurpose,
   ProviderResult,

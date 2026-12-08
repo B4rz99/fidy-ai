@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { type RefCallback, useCallback, useContext, useState, useSyncExternalStore } from "react";
-import { openProviderPopup } from "@/browser/provider-popup";
+import { openProviderPopup } from "./popup";
 import { SessionContext, type SessionContextValue } from "@/session/session-context";
 import type { AuthenticationProvider } from "@/transport/client";
 import {

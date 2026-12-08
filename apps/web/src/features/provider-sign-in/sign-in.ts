@@ -15,10 +15,10 @@ import {
   type ProviderPopup,
   awaitProviderVerification,
   closeProviderPopup,
-  makeProviderPoller,
+  createProviderPoll,
   pairingProof,
   providerEndpoints,
-} from "@/browser/provider-popup";
+} from "./popup";
 
 export type ProviderPurpose = Data.TaggedEnum<{
   Account: Readonly<{ intent: "login" | "signup" }>;
@@ -96,6 +96,10 @@ export const providerCatalog: Readonly<
 const retryableIssues: ReadonlyArray<ProviderIssue> = ["popupBlocked", "cancelled", "refused"];
 
 export const retryableIssue = (issue: ProviderIssue): boolean => retryableIssues.includes(issue);
+
+const actionableIssues: ReadonlyArray<ProviderIssue> = ["stale"];
+
+export const actionableIssue = (issue: ProviderIssue): boolean => actionableIssues.includes(issue);
 
 type Client = WebAuthClient["Service"];
 
@@ -472,7 +476,7 @@ const executeVerification = (
     yield* awaitProviderVerification({
       status: endpoints.status,
       pairing,
-      poll: makeProviderPoller(),
+      poll: createProviderPoll(),
     });
   });
 

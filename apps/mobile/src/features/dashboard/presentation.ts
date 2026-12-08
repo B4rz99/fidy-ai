@@ -1,9 +1,5 @@
-import {
-  type DashboardView,
-  type DashboardWidgetView,
-  formatMoney,
-  formatMoneyWithCode,
-} from "@fidy/server/client";
+import type { DashboardView, DashboardWidgetView } from "@fidy/server/client";
+import { formatMoney, formatMoneyWithCode } from "@fidy/server/money";
 import { BigDecimal, DateTime, Match, Option } from "effect";
 import { categoryTone } from "../../ui/category-tone";
 import { moneyShare } from "../../ui/money";
@@ -23,14 +19,14 @@ type Locale = DashboardView["context"]["locale"];
 
 type Widget = DashboardWidgetView["widget"];
 
-type Result<Type extends Widget["type"]> = Extract<
+type WidgetViewOf<Type extends Widget["type"]> = Extract<
   DashboardWidgetView,
   { readonly widget: { readonly type: Type } }
->["result"];
+>;
 
-type Bucket = Result<"spending-chart">["buckets"][number];
+type Bucket = WidgetViewOf<"spending-chart">["result"]["buckets"][number];
 
-type AppliedPeriod = Result<"spending-chart">["appliedPeriod"];
+type AppliedPeriod = WidgetViewOf<"spending-chart">["result"]["appliedPeriod"];
 
 type ViewNode = DashboardView["layout"];
 
@@ -104,7 +100,7 @@ const bucketLabel = (key: Bucket["key"], locale: Locale): Omit<ChartBar, "amount
 
 const spendingSection = (
   widget: Extract<Widget, { readonly type: "spending-chart" }>,
-  result: Result<"spending-chart">,
+  result: WidgetViewOf<"spending-chart">["result"],
   locale: Locale
 ): DashboardSection => {
   const currencies = [
@@ -152,7 +148,7 @@ const spendingSection = (
 
 const budgetSection = (
   widget: Extract<Widget, { readonly type: "budget-bar" }>,
-  result: Result<"budget-bar">,
+  result: WidgetViewOf<"budget-bar">["result"],
   locale: Locale
 ): DashboardSection =>
   BudgetSection.make({
@@ -171,9 +167,11 @@ const budgetSection = (
             over: result.status.type === "over",
             status: Match.value(result.status).pipe(
               Match.discriminatorsExhaustive("type")({
-                under: ({ remaining }) => `Disponible ${formatMoney({ money: remaining, locale })}`,
+                under: ({ remaining }) =>
+                  `Disponible ${formatMoneyWithCode({ money: remaining, locale })}`,
                 reached: () => "Presupuesto alcanzado",
-                over: ({ overBy }) => `Excedido por ${formatMoney({ money: overBy, locale })}`,
+                over: ({ overBy }) =>
+                  `Excedido por ${formatMoneyWithCode({ money: overBy, locale })}`,
               })
             ),
           }),
@@ -181,7 +179,7 @@ const budgetSection = (
 
 const recentSection = (
   widget: Extract<Widget, { readonly type: "transaction-list" }>,
-  result: Result<"transaction-list">,
+  result: WidgetViewOf<"transaction-list">["result"],
   context: DashboardView["context"]
 ): DashboardSection => {
   const day = new Intl.DateTimeFormat(context.locale, {
@@ -189,11 +187,6 @@ const recentSection = (
     month: "short",
     timeZone: context.timeZone,
   });
-
-  const format =
-    new Set(result.transactions.map((transaction) => transaction.money.currency)).size > 1
-      ? formatMoneyWithCode
-      : formatMoney;
 
   return RecentSection.make({
     id: widget.id,
@@ -203,7 +196,7 @@ const recentSection = (
       counterparty: Option.getOrElse(transaction.counterparty, () => transaction.category.label),
       category: transaction.category,
       tone: categoryTone(transaction.category.id),
-      amount: format({ money: transaction.money, locale: context.locale }),
+      amount: formatMoneyWithCode({ money: transaction.money, locale: context.locale }),
       direction: transaction.direction,
       day: day.format(DateTime.toEpochMillis(transaction.occurredAt)),
     })),
@@ -212,7 +205,7 @@ const recentSection = (
 
 const metricSection = (
   widget: Extract<Widget, { readonly type: "custom-metric" }>,
-  result: Result<"custom-metric">,
+  result: WidgetViewOf<"custom-metric">["result"],
   locale: Locale
 ): DashboardSection =>
   MetricSection.make({
@@ -226,11 +219,6 @@ const metricSection = (
     })),
   });
 
-type Pair<Type extends Widget["type"]> = Extract<
-  DashboardWidgetView,
-  { readonly widget: { readonly type: Type } }
->;
-
 const presentWidget = (
   view: DashboardWidgetView,
   context: DashboardView["context"]
@@ -238,18 +226,23 @@ const presentWidget = (
   Match.value(view).pipe(
     Match.when(
       { widget: { type: "spending-chart" } },
-      ({ widget, result }: Pair<"spending-chart">) =>
+      ({ widget, result }: WidgetViewOf<"spending-chart">) =>
         spendingSection(widget, result, context.locale)
     ),
-    Match.when({ widget: { type: "budget-bar" } }, ({ widget, result }: Pair<"budget-bar">) =>
-      budgetSection(widget, result, context.locale)
+    Match.when(
+      { widget: { type: "budget-bar" } },
+      ({ widget, result }: WidgetViewOf<"budget-bar">) =>
+        budgetSection(widget, result, context.locale)
     ),
     Match.when(
       { widget: { type: "transaction-list" } },
-      ({ widget, result }: Pair<"transaction-list">) => recentSection(widget, result, context)
+      ({ widget, result }: WidgetViewOf<"transaction-list">) =>
+        recentSection(widget, result, context)
     ),
-    Match.when({ widget: { type: "custom-metric" } }, ({ widget, result }: Pair<"custom-metric">) =>
-      metricSection(widget, result, context.locale)
+    Match.when(
+      { widget: { type: "custom-metric" } },
+      ({ widget, result }: WidgetViewOf<"custom-metric">) =>
+        metricSection(widget, result, context.locale)
     ),
     Match.exhaustive
   );

@@ -214,7 +214,7 @@ export type {
 
 export { BudgetMonth } from "~/core/budgets/contract";
 
-export { Currency, currencyMetadata, formatMoney, formatMoneyWithCode } from "~/core/_shared/money";
+export { Currency, currencyMetadata } from "~/core/_shared/money";
 
 export {
   Direction,

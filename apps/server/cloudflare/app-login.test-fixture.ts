@@ -1,7 +1,8 @@
-import { Clock, DateTime, Effect, Option, Redacted, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Record, Redacted, Schedule, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { StartedBrowserLoginPairing } from "../src/core/browser-login/contract";
 import { categoryIds } from "../src/core/categories/contract";
+import type { Direction } from "../src/core/transactions/contract";
 import { AuthenticatedAppPairing } from "../src/shell/browser-login/contract";
 import { ownerCheckUrl } from "./maintenance/contract";
 import { productionTopology } from "./runtime/contract";
@@ -147,7 +148,7 @@ export type FixtureLedger = (typeof fixtureLedgers)[number];
 type LedgerEntry = Readonly<{
   amount: string;
   category: keyof typeof categoryIds;
-  direction: "inflow" | "outflow";
+  direction: Direction;
   counterparty: string;
 }>;
 
@@ -193,27 +194,15 @@ const ledgers: Readonly<
         counterparty: longCounterparty,
         direction: "inflow",
       },
-      ...(
-        [
-          "restaurantes",
-          "domicilios",
-          "mercado",
-          "transporte",
-          "vivienda",
-          "servicios",
-          "salud",
-          "educacion",
-          "compras",
-          "entretenimiento",
-          "viajes",
-          "impuestos",
-          "transferencias",
-          "retirosDeEfectivo",
-          "otros",
-        ] as const
-      ).map((category, index) =>
-        outflow(category, String(worstCaseOutflow - index * worstCaseOutflowStep), longCounterparty)
-      ),
+      ...Record.keys(categoryIds)
+        .filter((category) => category !== "ingresos")
+        .map((category, index) =>
+          outflow(
+            category,
+            String(worstCaseOutflow - index * worstCaseOutflowStep),
+            longCounterparty
+          )
+        ),
     ],
   },
 };

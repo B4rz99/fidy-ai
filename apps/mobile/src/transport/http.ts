@@ -39,7 +39,7 @@ const refused = (
     reason: new HttpClientError.TransportError({ request, description }),
   });
 
-type Received = Readonly<{ chunks: ReadonlyArray<Uint8Array>; length: number }>;
+type Received = Readonly<{ chunks: Array<Uint8Array>; length: number }>;
 
 const joined = ({ chunks, length }: Received): Uint8Array<ArrayBuffer> => {
   const bytes = new Uint8Array(length);
@@ -60,13 +60,21 @@ const streamedBytes = (
   Stream.runFoldEffect(
     response.stream,
     (): Received => ({ chunks: [], length: 0 }),
-    ({ chunks, length }, chunk) =>
-      length + chunk.byteLength > maximumResponseBytes
-        ? Effect.fail(refused(request, "response body too large"))
-        : Effect.succeed({ chunks: [...chunks, chunk], length: length + chunk.byteLength })
+    (received, chunk) => {
+      if (received.length + chunk.byteLength > maximumResponseBytes) {
+        return Effect.fail(refused(request, "response body too large"));
+      }
+
+      received.chunks.push(chunk);
+
+      return Effect.succeed({
+        chunks: received.chunks,
+        length: received.length + chunk.byteLength,
+      });
+    }
   ).pipe(Effect.map(joined));
 
-const utf8 = new TextEncoder();
+const utf8Encoder = new TextEncoder();
 
 const bufferedText = (
   request: HttpClientRequest.HttpClientRequest,
@@ -74,7 +82,7 @@ const bufferedText = (
 ): Effect.Effect<string, HttpClientError.HttpClientError> =>
   response.text.pipe(
     Effect.filterOrFail(
-      (text) => utf8.encode(text).byteLength <= maximumResponseBytes,
+      (text) => utf8Encoder.encode(text).byteLength <= maximumResponseBytes,
       () => refused(request, "response body too large")
     )
   );

@@ -5,24 +5,32 @@ export const ChartTone = Schema.Literals(["sage", "sky", "peach", "lavender", "b
 
 export type ChartTone = typeof ChartTone.Type;
 
-const categoryTones = new Map<CategoryId, ChartTone>([
-  [categoryIds.restaurantes, "rose"],
-  [categoryIds.domicilios, "peach"],
-  [categoryIds.mercado, "sage"],
-  [categoryIds.transporte, "lavender"],
-  [categoryIds.vivienda, "butter"],
-  [categoryIds.servicios, "sky"],
-  [categoryIds.salud, "sage"],
-  [categoryIds.educacion, "lavender"],
-  [categoryIds.compras, "sage"],
-  [categoryIds.entretenimiento, "sky"],
-  [categoryIds.viajes, "butter"],
-  [categoryIds.impuestos, "rose"],
-  [categoryIds.transferencias, "sky"],
-  [categoryIds.retirosDeEfectivo, "peach"],
-  [categoryIds.ingresos, "sage"],
-  [categoryIds.otros, "peach"],
+type CategoryVisual = Readonly<{ tone: ChartTone; emoji: string }>;
+
+const categoryVisuals = new Map<CategoryId, CategoryVisual>([
+  [categoryIds.restaurantes, { tone: "rose", emoji: "🍽️" }],
+  [categoryIds.domicilios, { tone: "peach", emoji: "🛵" }],
+  [categoryIds.mercado, { tone: "sage", emoji: "🛒" }],
+  [categoryIds.transporte, { tone: "lavender", emoji: "🚌" }],
+  [categoryIds.vivienda, { tone: "butter", emoji: "🏠" }],
+  [categoryIds.servicios, { tone: "sky", emoji: "💡" }],
+  [categoryIds.salud, { tone: "sage", emoji: "🩺" }],
+  [categoryIds.educacion, { tone: "lavender", emoji: "🎓" }],
+  [categoryIds.compras, { tone: "sage", emoji: "🛍️" }],
+  [categoryIds.entretenimiento, { tone: "sky", emoji: "🎮" }],
+  [categoryIds.viajes, { tone: "butter", emoji: "✈️" }],
+  [categoryIds.impuestos, { tone: "rose", emoji: "🧾" }],
+  [categoryIds.transferencias, { tone: "sky", emoji: "↔️" }],
+  [categoryIds.retirosDeEfectivo, { tone: "peach", emoji: "🏧" }],
+  [categoryIds.ingresos, { tone: "sage", emoji: "💰" }],
+  [categoryIds.otros, { tone: "peach", emoji: "📦" }],
 ]);
 
-export const categoryTone = (categoryId: CategoryId): ChartTone =>
-  categoryTones.get(categoryId) ?? "peach";
+const fallbackVisual: CategoryVisual = { tone: "peach", emoji: "🏷️" };
+
+const visualOf = (categoryId: CategoryId): CategoryVisual =>
+  categoryVisuals.get(categoryId) ?? fallbackVisual;
+
+export const categoryTone = (categoryId: CategoryId): ChartTone => visualOf(categoryId).tone;
+
+export const categoryEmoji = (categoryId: CategoryId): string => visualOf(categoryId).emoji;

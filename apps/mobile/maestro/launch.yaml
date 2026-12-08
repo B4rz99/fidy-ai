@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Launch the development build
+env:
+  APP_ID: com.obarbozaa.Fidy
+  DEV_SERVER: http%3A%2F%2F127.0.0.1%3A8081
+---
+- openLink: "fidy://expo-development-client/?url=${DEV_SERVER}"
+- tapOn:
+    text: "Open"
+    optional: true
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 180000

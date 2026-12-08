@@ -19,11 +19,11 @@ export default {
       name: "app-consumes-server-publication",
       severity: "error",
       comment:
-        "The app derives from the server's public client declarations and native HTTP lifetime owner, never private server implementation.",
+        "The app derives from the server's public client declarations, money presentation and native HTTP lifetime owner, never private server implementation.",
       from: { path: "^(src|cli|test)/" },
       to: {
         path: "^\\.\\./server/",
-        pathNot: "^\\.\\./server/src/(?:client\\.ts|shell/native-http/runtime\\.ts)$",
+        pathNot: "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|shell/native-http/runtime\\.ts)$",
       },
     },
     {
@@ -40,9 +40,17 @@ export default {
       name: "behavior-avoids-ui-components",
       severity: "error",
       comment:
-        "UI components render through React Native, so headless behavior uses only UI values such as tokens and tones.",
+        "UI components and hooks render through React Native, so headless behavior uses only the UI value modules: tokens, tones and money shares.",
       from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
-      to: { path: "^src/ui/[^/]+\\.tsx$" },
+      to: { path: "^src/ui/", pathNot: "^src/ui/(?:tokens|category-tone|money)\\.ts$" },
+    },
+    {
+      name: "behavior-avoids-native-adapters",
+      severity: "error",
+      comment:
+        "Native adapters wrap React Native and Expo, so headless behavior reaches them only through the Effect services it owns.",
+      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+      to: { path: "^src/native/" },
     },
     {
       name: "features-are-sealed",

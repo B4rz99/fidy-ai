@@ -1,10 +1,11 @@
-import type { CategoryId, DashboardPeriod } from "@fidy/server/client";
+import { type CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Host, Picker } from "@expo/ui";
-import { Match, Option } from "effect";
+import { Match, Option, Schema } from "effect";
 import type { JSX, ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarChart } from "../../ui/bar-chart";
+import { categoryEmoji } from "../../ui/category-tone";
 import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
 import { control, rounded, spacing, typography } from "../../ui/tokens";
@@ -53,7 +54,7 @@ const Card = ({
       }}
     >
       <View style={{ gap: spacing.xs }}>
-        <Text variant="label" tone="primary" accessibilityRole="header">
+        <Text variant="sectionTitle" tone="primary" accessibilityRole="header">
           {title}
         </Text>
         {Option.match(caption, {
@@ -88,7 +89,7 @@ const ValueRow = ({
 }: Readonly<{ label: string; value: string; color: Option.Option<string> }>): JSX.Element => (
   <View style={rowStyle}>
     {Option.match(color, { onNone: () => <></>, onSome: (tone) => <Swatch color={tone} /> })}
-    <Text variant="body" tone="primary" style={{ flex: 1 }} numberOfLines={2}>
+    <Text variant="body" tone="primary" style={{ flex: 1 }}>
       {label}
     </Text>
     <Amount variant="label" tone="primary">
@@ -151,7 +152,10 @@ const SpendingCard = ({
                 {group.total}
               </Amount>
               <BarChart
-                bars={group.bars}
+                bars={group.bars.map((bar) => ({
+                  ...bar,
+                  marker: Option.map(bar.category, (category) => categoryEmoji(category.id)),
+                }))}
                 labelled={section.groupBy !== "category"}
                 accessibilityLabel={`${section.title}: ${group.bars
                   .map((bar) => `${bar.label} ${bar.amount}`)
@@ -318,6 +322,8 @@ const Section = ({
     })
   );
 
+const decodePeriod = Schema.decodeUnknownOption(DashboardPeriod);
+
 const PeriodPicker = ({
   period,
   onSelectPeriod,
@@ -331,11 +337,7 @@ const PeriodPicker = ({
       accessibilityLabel="Periodo"
       testID="dashboard-period"
       selectedValue={period}
-      onValueChange={(value) => {
-        const choice = periodChoices.find((candidate) => candidate.period === value);
-
-        if (choice !== undefined) onSelectPeriod(choice.period);
-      }}
+      onValueChange={(value) => Option.map(decodePeriod(value), onSelectPeriod)}
     >
       {periodChoices.map((choice) => (
         <Picker.Item key={choice.period} label={choice.label} value={choice.period} />
@@ -385,6 +387,8 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
   );
 };
 
+const untitledDashboard = "Tablero";
+
 const Header = ({ title, picker }: Readonly<{ title: string; picker: ReactNode }>): JSX.Element => (
   <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
     <Text variant="screenTitle" tone="primary" accessibilityRole="header" style={{ flex: 1 }}>
@@ -430,7 +434,7 @@ const Body = ({
     Match.tagsExhaustive({
       SignedOut: () => (
         <>
-          <Header title="Inicio" picker={<></>} />
+          <Header title={untitledDashboard} picker={<></>} />
           <Empty>Inicia sesión para ver tu tablero.</Empty>
         </>
       ),
@@ -438,7 +442,7 @@ const Body = ({
         Option.match(previous, {
           onNone: () => (
             <>
-              <Header title="Inicio" picker={picker(period)} />
+              <Header title={untitledDashboard} picker={picker(period)} />
               <ActivityIndicator accessibilityLabel="Cargando tablero" color={palette.text} />
             </>
           ),
@@ -460,7 +464,7 @@ const Body = ({
         }),
       Failed: ({ period }) => (
         <>
-          <Header title="Inicio" picker={picker(period)} />
+          <Header title={untitledDashboard} picker={picker(period)} />
           <Retry onRetry={onRefresh} />
         </>
       ),

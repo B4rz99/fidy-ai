@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "bun --bun vitest run",
     "lint:deps": "bun ../../tools/depcruise/run.mjs . src cli test",
-    "check:store-bundle": "bun tools/check-store-bundle.ts"
+    "check:store-bundle": "bun tools/check-store-bundle.ts",
+    "smoke:inicio": "bun tools/smoke-inicio.ts"
   },
   "dependencies": {
     "@effect/atom-react": "4.1.7",

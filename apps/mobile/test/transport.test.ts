@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
-import { HttpClientError, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { nativeHttpClient } from "../src/runtime";
 import { BearerSource, BearerTransport } from "../src/transport/http";
 
@@ -21,6 +21,43 @@ const oversizedServer = Effect.acquireRelease(
   ),
   (server) => Effect.orDie(Effect.tryPromise(() => server.stop(true)))
 );
+
+const withoutBodyStream = (response: Response): Response =>
+  Object.defineProperty(response, "body", { value: null });
+
+const bufferingTransport = BearerTransport.layer.pipe(
+  Layer.provide(Layer.succeed(BearerSource, BearerSource.of({ read: Effect.succeedNone }))),
+  Layer.provide(
+    FetchHttpClient.layer.pipe(
+      Layer.provide(
+        Layer.succeed(
+          FetchHttpClient.Fetch,
+          Object.assign(
+            () => Promise.resolve(withoutBodyStream(new Response(new Uint8Array(oversizedBytes)))),
+            { preconnect: globalThis.fetch.preconnect }
+          )
+        )
+      )
+    )
+  )
+);
+
+it.layer(bufferingTransport)((test) => {
+  test.effect("transport refuses a buffered response body over its bound", () =>
+    Effect.gen(function* () {
+      const { anonymous } = yield* BearerTransport;
+
+      const exit = yield* Effect.exit(
+        anonymous.execute(HttpClientRequest.get("http://127.0.0.1:9/"))
+      );
+
+      const { reason } = Option.getOrThrow(Exit.findErrorOption(exit));
+
+      expect(reason).toBeInstanceOf(HttpClientError.TransportError);
+      expect(reason.message).toContain("response body too large");
+    })
+  );
+});
 
 it.layer(transport)((test) => {
   test.effect("transport refuses a response body over its bound", () =>

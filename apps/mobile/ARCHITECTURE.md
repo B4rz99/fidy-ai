@@ -24,8 +24,12 @@ to the server through the same public client declarations as the web and CLI. Re
 Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
 for headless behavior. Session, transport and UI never import features, commands, the bridge or
 native composition. Only `src/app`, `src/native`, `src/ui` components and feature screens import
-React, React Native, Expo or chart libraries; `lint:deps` enforces all three. A native adapter lives in the slice that uses it as an Effect service and moves to a
-shared owner only when a second slice needs it.
+React, React Native, Expo or chart libraries; headless behavior uses only the UI value modules
+(tokens, tones, money shares) and never imports `src/native`. `lint:deps` enforces these rules.
+The slice that uses a native integration owns its Effect service; the React Native or Expo
+implementation of that service lives in `src/native`, which provides it to the native runtime.
+Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
+web uses, so an amount reads identically on every client.
 
 ## Headless runtime
 
@@ -67,10 +71,15 @@ bun run fidy-app --remote state
 
 The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
 with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which
-approves through the fixture seam. The bridge exposes financial state, so it is loaded only behind
+approves through the fixture seam. The bridge reconnects every second for as long as the
+development build runs, so a CLI started later still finds the app. The bridge exposes financial state, so it is loaded only behind
 `__DEV__`; `bun run check:store-bundle` exports production iOS and Android bundles and fails if
 either contains it, after proving a development bundle does. Development builds read the API from
 the local server; store builds read `extra.apiOrigin` from `app.config.ts`.
+
+React Native's fetch exposes no response body stream, so `src/transport` bounds a native response
+after buffering it; a `Content-Length` over the bound is refused before reading. Headless reads
+stream and are refused as soon as the bound is crossed.
 
 ## WebSession custody
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { type AppCommand, Login, Logout, Open, State } from "../src/commands/catalog";
 import { bridgePort } from "../src/bridge/protocol";
-import { FixtureName } from "../src/commands/login-approval";
+import { FixtureName, postToFixture } from "../src/commands/login-approval";
 import { OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
 import { TabName, tabRoute } from "../src/navigation/routes";
 import { nativeHttpClient } from "../src/runtime";
+import { failureDiagnostic } from "../src/transport/diagnostics";
 import { CommandReply, defaultSocket, sendCommand, serveHost } from "./host";
 import { sendRemoteCommand } from "./remote";
 
@@ -95,8 +96,6 @@ const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =
     : Option.none();
 };
 
-const noContentStatus = 204;
-
 const FixtureLedger = Schema.NonEmptyString;
 
 const SeedOutput = Schema.fromJsonString(
@@ -119,14 +118,14 @@ const seed = Effect.gen(function* () {
     return;
   }
 
-  const http = yield* HttpClient.HttpClient;
-
-  const seedRequest = HttpClientRequest.post(new URL("/seed", yield* fixtureOrigin)).pipe(
-    HttpClientRequest.bodyJsonUnsafe(request.value)
-  );
-
-  const seeded = yield* http.execute(seedRequest).pipe(
-    Effect.map((response) => response.status === noContentStatus),
+  const seeded = yield* postToFixture({
+    client: yield* HttpClient.HttpClient,
+    url: new URL("/seed", yield* fixtureOrigin),
+    body: request.value,
+  }).pipe(
+    Effect.tapError((failure) =>
+      Effect.logWarning("The fixture ledger was not seeded", failureDiagnostic(failure))
+    ),
     Effect.orElseSucceed(() => false)
   );
 

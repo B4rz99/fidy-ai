@@ -9,11 +9,13 @@ const bridgeMarkers = ["RemoteBridge.connection", "AppCommand.run", "LoginApprov
 const containsBridge = (line: string): boolean =>
   bridgeMarkers.some((marker) => line.includes(marker));
 
-const platforms = ["ios", "android"] as const;
+const Platform = Schema.Literals(["ios", "android"]);
 
-type Platform = (typeof platforms)[number];
+type Platform = typeof Platform.Type;
 
-type Build = "store" | "development";
+const Build = Schema.Literals(["store", "development"]);
+
+type Build = typeof Build.Type;
 
 const buildFlags: Readonly<Record<Build, ReadonlyArray<string>>> = {
   store: [],
@@ -24,8 +26,8 @@ class StoreBundleViolation extends Schema.TaggedError<
   StoreBundleViolation,
   { readonly brand: unique symbol }
 >()("StoreBundleViolation", {
-  platform: Schema.String,
-  build: Schema.String,
+  platform: Platform,
+  build: Build,
   message: Schema.String,
 }) {}
 
@@ -97,7 +99,7 @@ const checkPlatform = Effect.fn("checkPlatform")(function* (platform: Platform) 
   yield* Console.log(`${platform}: the store bundle excludes the remote bridge`);
 });
 
-Effect.forEach(platforms, checkPlatform, { discard: true }).pipe(
+Effect.forEach(Platform.literals, checkPlatform, { discard: true }).pipe(
   Effect.provide(BunServices.layer),
   BunRuntime.runMain
 );

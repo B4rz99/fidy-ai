@@ -127,6 +127,14 @@ const designTokens = Effect.gen(function* () {
 });
 
 it.layer(BunServices.layer)("design tokens", (it) => {
+  it("every app color is checked against a design token", () => {
+    const checked = new Set<string>([...paletteTokens, ...frontMatterColors].map(([key]) => key));
+
+    expect(
+      Object.keys(palettes.light).filter((key) => key !== "chart" && !checked.has(key))
+    ).toEqual([]);
+  });
+
   it.effect("app colors match the design tokens in both themes", () =>
     Effect.gen(function* () {
       const tokens = yield* designTokens;

@@ -1,6 +1,7 @@
 import {
   Category,
   CategoryId,
+  Currency,
   DashboardPeriod,
   Direction,
   SpendingGroupBy,
@@ -22,7 +23,7 @@ export const ChartBar = Schema.Struct({
 export type ChartBar = typeof ChartBar.Type;
 
 export const SpendingGroup = Schema.Struct({
-  currency: Schema.String,
+  currency: Currency,
   total: Schema.String,
   bars: Schema.Array(ChartBar),
 });
@@ -85,7 +86,7 @@ export const MetricSection = Schema.TaggedStruct("Metric", {
   title: Schema.String,
   period: Schema.String,
   groups: Schema.Array(
-    Schema.Struct({ currency: Schema.String, inflow: Schema.String, outflow: Schema.String })
+    Schema.Struct({ currency: Currency, inflow: Schema.String, outflow: Schema.String })
   ),
 });
 
@@ -139,13 +140,16 @@ export const DashboardCommand = Schema.Union([SelectPeriod, OpenCategory]);
 
 export type DashboardCommand = typeof DashboardCommand.Type;
 
-export const periodChoices: ReadonlyArray<Readonly<{ period: DashboardPeriod; label: string }>> = [
-  { period: "this-week", label: "Esta semana" },
-  { period: "this-month", label: "Este mes" },
-  { period: "last-week", label: "Semana pasada" },
-  { period: "last-month", label: "Mes pasado" },
-  { period: "last-7-days", label: "Últimos 7 días" },
-  { period: "last-30-days", label: "Últimos 30 días" },
-];
+const periodLabels: Readonly<Record<DashboardPeriod, string>> = {
+  "this-week": "Esta semana",
+  "this-month": "Este mes",
+  "last-week": "Semana pasada",
+  "last-month": "Mes pasado",
+  "last-7-days": "Últimos 7 días",
+  "last-30-days": "Últimos 30 días",
+};
+
+export const periodChoices: ReadonlyArray<Readonly<{ period: DashboardPeriod; label: string }>> =
+  DashboardPeriod.literals.map((period) => ({ period, label: periodLabels[period] }));
 
 export const currentPeriod: DashboardPeriod = "this-month";

@@ -2,7 +2,15 @@ import { Deferred, Effect, Match, Option, Schema, type Scope } from "effect";
 import type { HttpClient } from "effect/http";
 import type { AppCommand, AppState } from "../src/commands/catalog";
 import { LoginApproval } from "../src/commands/login-approval";
-import { Approval, type BridgeReply, FromAppFrame, Run, ToAppFrame } from "../src/bridge/protocol";
+import {
+  Approval,
+  type Approve,
+  type BridgeReply,
+  FromAppFrame,
+  Run,
+  ToAppFrame,
+} from "../src/bridge/protocol";
+import { failureDiagnostic } from "../src/transport/diagnostics";
 import { HostFailure } from "./host";
 
 const connectionDeadline = "30 seconds";
@@ -14,6 +22,18 @@ const decodeFrame = Schema.decodeUnknownOption(FromAppFrame);
 const encodeFrame = Schema.encodeSync(ToAppFrame);
 
 export type RemoteTarget = Readonly<{ fixtureOrigin: string; port: number }>;
+
+const approved = (
+  approval: LoginApproval["Service"],
+  publicCode: (typeof Approve.Type)["publicCode"],
+  as: (typeof Approve.Type)["as"]
+): Effect.Effect<boolean> =>
+  approval.approve(publicCode, as).pipe(
+    Effect.tapError((failure) =>
+      Effect.logWarning("The fixture did not approve the login", failureDiagnostic(failure))
+    ),
+    Effect.isSuccess
+  );
 
 export const sendRemoteCommand = Effect.fn(function* (
   command: AppCommand,
@@ -47,8 +67,7 @@ export const sendRemoteCommand = Effect.fn(function* (
                     Match.tagsExhaustive({
                       Reply: ({ reply }) => Deferred.succeed(replied, reply),
                       Approve: ({ publicCode, as }) =>
-                        approval.approve(publicCode, as).pipe(
-                          Effect.isSuccess,
+                        approved(approval, publicCode, as).pipe(
                           Effect.map((approved) =>
                             socket.send(encodeFrame(Approval.make({ approved })))
                           )

@@ -2,10 +2,11 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
 import { Effect, Layer, Predicate } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
 import { runBridge } from "../src/bridge/remote";
+import { postToFixture } from "../src/commands/login-approval";
 import {
   type AppCommand,
   type AppState,
@@ -24,13 +25,11 @@ const testBridgePort = 4198;
 const restaurantes = categoryIds.restaurantes;
 
 const seedFullLedger = Effect.fn(function* (fixtures: string) {
-  const client = yield* HttpClient.HttpClient;
-
-  return yield* client.execute(
-    HttpClientRequest.post(new URL("/seed", fixtures)).pipe(
-      HttpClientRequest.bodyJsonUnsafe({ as: "alice", ledger: "full" })
-    )
-  );
+  return yield* postToFixture({
+    client: yield* HttpClient.HttpClient,
+    url: new URL("/seed", fixtures),
+    body: { as: "alice", ledger: "full" },
+  });
 });
 
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
@@ -66,7 +65,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           dashboard: DashboardSignedOut.make({}),
         });
 
-        expect((yield* seedFullLedger(server.fixtures)).status).toBe(204);
+        expect(yield* seedFullLedger(server.fixtures)).toBe(true);
 
         const signedIn = yield* remote(Login.make({ as: "alice" }));
 

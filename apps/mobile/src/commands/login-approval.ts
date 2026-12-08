@@ -1,6 +1,6 @@
 import type { StartedBrowserLoginPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Schema } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClient, type HttpClientError, HttpClientRequest } from "effect/http";
 import { SessionFailure } from "../session/contract";
 
 const noContentStatus = 204;
@@ -8,6 +8,21 @@ const noContentStatus = 204;
 export const FixtureName = Schema.NonEmptyString;
 
 export type FixtureName = typeof FixtureName.Type;
+
+export const postToFixture = ({
+  client,
+  url,
+  body,
+}: Readonly<{
+  client: HttpClient.HttpClient;
+  url: URL;
+  body: unknown;
+}>): Effect.Effect<boolean, HttpClientError.HttpClientError> =>
+  HttpClientRequest.post(url).pipe(
+    HttpClientRequest.bodyJsonUnsafe(body),
+    client.execute,
+    Effect.map((response) => response.status === noContentStatus)
+  );
 
 export class LoginApproval extends Context.Service<
   LoginApproval,
@@ -26,14 +41,16 @@ export class LoginApproval extends Context.Service<
 
       return LoginApproval.of({
         approve: (publicCode, fixture) =>
-          HttpClientRequest.post(new URL("/approve", fixtureOrigin)).pipe(
-            HttpClientRequest.bodyJsonUnsafe({ publicCode, as: fixture }),
-            client.execute,
+          postToFixture({
+            client,
+            url: new URL("/approve", fixtureOrigin),
+            body: { publicCode, as: fixture },
+          }).pipe(
             Effect.catchTag("HttpClientError", () =>
               Effect.fail(SessionFailure.make({ reason: "Unavailable" }))
             ),
             Effect.filterOrFail(
-              (response) => response.status === noContentStatus,
+              (approved) => approved,
               () => SessionFailure.make({ reason: "ApprovalRefused" })
             ),
             Effect.asVoid,

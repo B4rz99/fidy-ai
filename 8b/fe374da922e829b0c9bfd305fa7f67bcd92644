@@ -1,0 +1,35 @@
+apps/server/cloudflare/notices.test-fixture.ts
+  s_ef745b7c44c118::t_f5e7d7e29c70e7 1-86
+apps/server/cloudflare/notices/contract.ts
+  s_ef745b7c44c118::t_52cafaf1627684 26
+apps/server/cloudflare/notices/internal/local-notices.ts
+  s_ef745b7c44c118::t_5e13be05dcef65 52,54-126
+apps/server/cloudflare/notices/native-notice-journey.test.ts
+  s_ef745b7c44c118::t_5fc5ee1cf3483e 250-251,257,291,419,443,473,503,535
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  s_ef745b7c44c118::t_0fcfe1a1f18f00 10,62-67,96
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_6ced7429eedd97 260-324
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_fa32470986255f 12-15,422,445-447,449,458,463-464
+apps/web/test/features/provider-sign-in/use-provider-sign-in.test.ts
+  s_ef745b7c44c118::t_175fbed67020cb 8,113
+tools/depcruise/boundaries.mjs
+  s_ef745b7c44c118::t_1a3f81eb1ec433 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8bfe374da922e829b0c9bfd305fa7f67bcd92644",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

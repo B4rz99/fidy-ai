@@ -1385,6 +1385,13 @@ export const userStoreHistory: StoreHistory = {
       id: "capture-review-notice",
       statements: captureReviewNoticeSchema(),
     },
+    {
+      version: 55,
+      id: "oauth-approval-generation",
+      statements: [
+        "ALTER TABLE oauth_connections ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };
 

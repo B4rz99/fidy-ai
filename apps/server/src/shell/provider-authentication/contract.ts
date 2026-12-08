@@ -35,9 +35,7 @@ export const providerLinkPaths = {
   microsoft: "/web/providers/microsoft/link",
 } as const;
 
-export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
-
-export type AuthenticationProvider = typeof AuthenticationProvider.Type;
+export { AuthenticationProvider } from "~/core/identity/contract";
 
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,

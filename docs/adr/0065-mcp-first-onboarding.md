@@ -31,6 +31,15 @@ ordinary Corrections.
 - **Grant defaults.** The review preselects `read write`; `dashboard` stays opt-in. The default
   OAuthConnection lifetime is 365 days (7/30/90 remain selectable). A Notice warns before
   expiry and links to reconnect.
+- **OAuth approval retry (2026-12-07).** The web review sends every approval to one
+  `POST /web/oauth/connect` seam. oauth-agents owns the approval transaction: the Directory claim
+  assigns one stable connection id for the User and review request, only the authorization-code
+  digest crosses the Directory hop, and the User Store write inserts the connection once or rotates
+  only an unconsumed code. A repeated approval therefore returns the same connection with a fresh
+  code; after exchange the same approval is refused rather than re-armed. Concurrent retries carry a
+  per-review generation and only the highest generation remains exchangeable. Withdrawn processing
+  Consent is a typed `consent_withdrawn` refusal before the Directory claim and leaves no connection,
+  route or ConsentRecord.
 - **Agent confirmation is narrowed to what an agent cannot undo.** The operations that keep it:
   - deletions: `deleteTransaction`, `deleteBudget`, `deleteKeywordRule`, `forget`;
   - `abandonStatementSubmission`;

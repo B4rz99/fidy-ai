@@ -139,10 +139,10 @@ const connectAgent = Effect.fn(function* (
     expiresAt: DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(reviewedAt) + weekMs)),
   };
 
-  const foreign = yield* session(oauthPaths.connect, bob, choice);
+  const foreign = yield* session(oauthPaths.connect, bob, { choice });
   expect(foreign.status).toBe(status.invalid);
   yield* native(() => foreign.text());
-  const connect = yield* session(oauthPaths.connect, alice, choice);
+  const connect = yield* session(oauthPaths.connect, alice, { choice });
   expect(connect.status).toBe(status.ok);
 
   const { callback, connectionId } = yield* Schema.decodeUnknownEffect(

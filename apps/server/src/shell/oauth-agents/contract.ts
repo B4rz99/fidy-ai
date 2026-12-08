@@ -1,6 +1,7 @@
 import { type Option, Schema } from "effect";
 import { OAuthRecentActivity } from "~/core/audit/contract";
-import { type UserId } from "~/core/identity/contract";
+import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/core/browser-login/contract";
+import { AuthenticationProvider, type UserId } from "~/core/identity/contract";
 import {
   OAuthClientId,
   OAuthConnectionId,
@@ -153,6 +154,19 @@ export const OAuthReviewChoice = Schema.Struct({
 
 export type OAuthReviewChoice = typeof OAuthReviewChoice.Type;
 
+export const OAuthProviderApproval = Schema.Struct({
+  provider: AuthenticationProvider,
+  pairingId: BrowserLoginPairingId,
+  privateVerifier: BrowserLoginPrivateVerifier,
+});
+
+export const OAuthApproval = Schema.Struct({
+  choice: OAuthReviewChoice,
+  provider: Schema.optionalKey(OAuthProviderApproval),
+});
+
+export type OAuthApproval = typeof OAuthApproval.Type;
+
 export const OAuthConnected = Schema.Struct({
   connectionId: OAuthConnectionId,
   callback: OAuthRedirect,
@@ -168,7 +182,13 @@ const rateLimitedStatus = 429;
 
 const unavailableStatus = 503;
 
-const OAuthInvalid = Schema.Struct({ error: Schema.Literal("invalid_request") }).annotate({
+export const OAuthInvalid = Schema.Struct({ error: Schema.Literal("invalid_request") }).annotate({
+  httpApiStatus: invalidStatus,
+});
+
+export const OAuthConsentWithdrawn = Schema.Struct({
+  error: Schema.Literal("consent_withdrawn"),
+}).annotate({
   httpApiStatus: invalidStatus,
 });
 
@@ -285,10 +305,11 @@ export const OAuthReviewGroup = HttpApiGroup.make("oauthReview")
   )
   .add(
     HttpApiEndpoint.post("connect", oauthPaths.connect, {
-      payload: OAuthReviewChoice,
+      payload: OAuthApproval,
       success: OAuthConnected,
       error: [
         OAuthInvalid,
+        OAuthConsentWithdrawn,
         OAuthUnauthenticated,
         OAuthForbidden,
         OAuthRateLimited,

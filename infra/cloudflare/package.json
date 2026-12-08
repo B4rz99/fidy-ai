@@ -29,6 +29,6 @@
     "alchemy": "2.0.0-beta.87",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.169.1"
+    "wrangler": "4.170.0"
   }
 }

@@ -36,7 +36,7 @@ const isUnauthorizedResponse = (failure: unknown): boolean =>
     (response) => response.status === unauthorizedStatus
   );
 
-const isUnauthenticatedError = (failure: unknown): boolean =>
+export const isUnauthenticatedError = (failure: unknown): boolean =>
   Predicate.isTagged(failure, "Unauthenticated");
 
 export type PairingApprover = (
@@ -118,22 +118,45 @@ const makeSessionRegistry = Effect.gen(function* () {
       if (SubscriptionRef.getUnsafe(registry) === expected) expected.set(atom, value);
     });
 
-  const project = (state: SessionState): Effect.Effect<SessionState> =>
-    Effect.map(SubscriptionRef.get(registry), (current) => {
-      current.set(sessionAtom, state);
-
-      return state;
-    });
-
   return {
     current: SubscriptionRef.get(registry),
     changes: SubscriptionRef.changes(registry),
     retire,
     retireIfCurrent,
     writeIfCurrent,
-    project,
   };
 });
+
+type SessionRegistry = Effect.Success<typeof makeSessionRegistry>;
+
+type Identity = Effect.Success<typeof makeIdentity>;
+
+const projectedSession = (registry: SessionRegistry): Effect.Effect<SessionState> =>
+  Effect.map(registry.current, (current) => current.get(sessionAtom));
+
+const makeLoadUser = (
+  registry: SessionRegistry,
+  identity: Identity
+): Effect.Effect<SessionState, SessionFailure> =>
+  Effect.flatMap(registry.current, (session) =>
+    identity.getCurrentUser().pipe(
+      Effect.flatMap(({ data: { id, serviceMarket, locale, timeZone } }) =>
+        registry.writeIfCurrent(
+          session,
+          sessionAtom,
+          SignedIn.make({ user: { id, serviceMarket, locale, timeZone } })
+        )
+      ),
+      Effect.andThen(projectedSession(registry)),
+      Effect.catchIf(isUnauthenticatedError, () =>
+        Effect.andThen(
+          registry.retireIfCurrent(session),
+          Effect.fail(SessionFailure.make({ reason: "SignedOut" }))
+        )
+      ),
+      Effect.mapError(asSessionFailure)
+    )
+  );
 
 export class WebSessionOwner extends Context.Service<
   WebSessionOwner,
@@ -157,15 +180,8 @@ export class WebSessionOwner extends Context.Service<
     const identity = yield* makeIdentity;
     const { anonymous, authenticated } = yield* makeAppLoginClients;
 
-    const loadUser = identity.getCurrentUser().pipe(
-      Effect.flatMap(({ data: { id, serviceMarket, locale, timeZone } }) =>
-        registry.project(SignedIn.make({ user: { id, serviceMarket, locale, timeZone } }))
-      ),
-      Effect.catchIf(isUnauthenticatedError, () =>
-        Effect.andThen(registry.retire, Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
-      ),
-      Effect.mapError(asSessionFailure)
-    );
+    const projected = projectedSession(registry);
+    const loadUser = makeLoadUser(registry, identity);
 
     const login = Effect.fn("WebSessionOwner.login")(function* (approve: PairingApprover) {
       if (Option.isSome(yield* storage.read)) {
@@ -195,8 +211,6 @@ export class WebSessionOwner extends Context.Service<
 
       return yield* registry.retire;
     }).pipe(Effect.withSpan("WebSessionOwner.logout"));
-
-    const projected = Effect.map(registry.current, (current) => current.get(sessionAtom));
 
     const state = Effect.gen(function* () {
       if (Option.isNone(yield* storage.read)) return yield* projected;

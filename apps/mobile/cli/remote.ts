@@ -1,4 +1,4 @@
-import { Deferred, Effect, Match, Option, Schema, type Scope } from "effect";
+import { Deferred, Effect, FiberSet, Match, Option, Schema, type Scope } from "effect";
 import type { HttpClient } from "effect/http";
 import type { AppCommand, AppState } from "../src/commands/catalog";
 import { LoginApproval } from "../src/commands/login-approval";
@@ -37,18 +37,49 @@ const approved = (
     Effect.isSuccess
   );
 
+const bridgeHosts: ReadonlyArray<string> = ["127.0.0.1", "10.0.2.2"];
+
 const fromBridgeOrigin = (request: Request, port: number): boolean => {
   const origin = request.headers.get("origin");
 
-  return origin === null || (URL.canParse(origin) && new URL(origin).port === String(port));
+  if (origin === null) return true;
+
+  if (!URL.canParse(origin)) return false;
+
+  const { protocol, hostname, port: originPort } = new URL(origin);
+
+  return protocol === "http:" && originPort === String(port) && bridgeHosts.includes(hostname);
 };
+
+const answerApproval = ({
+  command,
+  approval,
+  socket,
+  publicCode,
+  as,
+}: Readonly<{
+  command: AppCommand;
+  approval: LoginApproval["Service"];
+  socket: Readonly<{ send: (data: string) => number; close: () => void }>;
+  publicCode: (typeof Approve.Type)["publicCode"];
+  as: (typeof Approve.Type)["as"];
+}>): Effect.Effect<void> =>
+  Match.value(command).pipe(
+    Match.tag("login", (login) => login.as === as),
+    Match.orElse(() => false)
+  )
+    ? approved(approval, publicCode, as).pipe(
+        Effect.map((ok) => socket.send(encodeFrame(Approval.make({ approved: ok })))),
+        Effect.asVoid
+      )
+    : Effect.sync(() => socket.close());
 
 export const sendRemoteCommand = Effect.fn(function* (
   command: AppCommand,
   { fixtureOrigin, port }: RemoteTarget
 ): Effect.fn.Return<AppState, HostFailure, HttpClient.HttpClient | Scope.Scope> {
   const approval = yield* LoginApproval.make(fixtureOrigin);
-  const run = Effect.runForkWith(yield* Effect.context<never>());
+  const run = yield* FiberSet.makeRuntime();
   const replied = yield* Deferred.make<BridgeReply>();
   const claim = { claimed: false };
 
@@ -78,11 +109,7 @@ export const sendRemoteCommand = Effect.fn(function* (
                     Match.tagsExhaustive({
                       Reply: ({ reply }) => Deferred.succeed(replied, reply),
                       Approve: ({ publicCode, as }) =>
-                        approved(approval, publicCode, as).pipe(
-                          Effect.map((approved) =>
-                            socket.send(encodeFrame(Approval.make({ approved })))
-                          )
-                        ),
+                        answerApproval({ command, approval, socket, publicCode, as }),
                     })
                   )
                 ),

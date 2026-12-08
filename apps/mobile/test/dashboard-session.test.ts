@@ -17,7 +17,11 @@ import { SecureStorage } from "../src/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient } from "../src/runtime";
 import { type LocalServer, localServer } from "./local-server";
 
-type Hold = Readonly<{ entered: Deferred.Deferred<void>; release: Deferred.Deferred<void> }>;
+type Hold = Readonly<{
+  path: string;
+  entered: Deferred.Deferred<void>;
+  release: Deferred.Deferred<void>;
+}>;
 
 type Faults = Readonly<{
   hold: Ref.Ref<Option.Option<Hold>>;
@@ -30,6 +34,21 @@ const unavailableStatus = 503;
 const pathOf = (url: string): string => new URL(url).pathname;
 
 const revokedBearer = "A".repeat(43);
+
+const holdsPath =
+  (path: string) =>
+  (pending: Hold): boolean =>
+    pending.path === path;
+
+const takeHold = (
+  hold: Ref.Ref<Option.Option<Hold>>,
+  path: string
+): Effect.Effect<Option.Option<Hold>> =>
+  Ref.modify(hold, (current) =>
+    Option.exists(current, holdsPath(path))
+      ? [current, Option.none<Hold>()]
+      : [Option.none<Hold>(), current]
+  );
 
 const faultyClient = ({
   hold,
@@ -63,9 +82,9 @@ const faultyClient = ({
             );
           }
 
-          const held = yield* Ref.getAndSet(hold, Option.none());
+          const held = yield* takeHold(hold, path);
 
-          if (path === "/dashboard/view" && Option.isSome(held)) {
+          if (Option.isSome(held)) {
             yield* Deferred.succeed(held.value.entered, undefined);
             yield* Deferred.await(held.value.release);
           }
@@ -110,6 +129,7 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
             yield* runCommand(Login.make({ as: "alice" }));
 
             const hold: Hold = {
+              path: "/dashboard/view",
               entered: yield* Deferred.make<void>(),
               release: yield* Deferred.make<void>(),
             };
@@ -135,6 +155,37 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
             });
           }).pipe(Effect.provideContext(services));
         })
+    );
+
+    it.effect("leaves the next User signed in when a User read outlives its WebSession", () =>
+      Effect.gen(function* () {
+        const { faults, services, users } = yield* faultyApp;
+
+        yield* Effect.gen(function* () {
+          yield* runCommand(Login.make({ as: "alice" }));
+
+          const hold: Hold = {
+            path: "/user",
+            entered: yield* Deferred.make<void>(),
+            release: yield* Deferred.make<void>(),
+          };
+
+          yield* Ref.set(faults.hold, Option.some(hold));
+
+          const late = yield* Effect.forkChild(runCommand(State.make({})));
+
+          yield* Deferred.await(hold.entered);
+          yield* runCommand(Logout.make({}));
+          yield* runCommand(Login.make({ as: "bob" }));
+          yield* Deferred.succeed(hold.release, undefined);
+          yield* Fiber.join(late);
+
+          expect(Option.isSome(yield* (yield* SecureStorage).read)).toBe(true);
+          expect((yield* runCommand(State.make({}))).session).toMatchObject({
+            user: { id: users.bob },
+          });
+        }).pipe(Effect.provideContext(services));
+      })
     );
 
     it.effect("signs out on a Dashboard 401 even when the User read is unavailable", () =>

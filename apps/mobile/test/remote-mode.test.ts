@@ -1,10 +1,11 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { Effect, Fiber, Layer, Predicate, Schedule } from "effect";
+import { Effect, Exit, Fiber, Layer, Option, Predicate, Schedule, Schema, Tracer } from "effect";
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
+import { Approve, FromAppFrame, Run, ToAppFrame } from "../src/bridge/protocol";
 import { runBridge } from "../src/bridge/remote";
 import { postToFixture } from "../src/commands/login-approval";
 import {
@@ -37,6 +38,74 @@ const firstEvent = (
 
     return Effect.sync(() => socket.close());
   });
+
+const encodeFromApp = Schema.encodeSync(FromAppFrame);
+
+const decodeFromApp = Schema.decodeUnknownOption(FromAppFrame);
+
+const encodeToApp = Schema.encodeSync(ToAppFrame);
+
+const fixturePublicCode = Schema.decodeSync(Approve.fields.publicCode)("BCDF-GHJK");
+
+const abandonedBridgePort = 4197;
+
+const endedSpans: Array<Readonly<{ name: string; exit: Exit.Exit<unknown, unknown> }>> = [];
+
+class RecordedSpan extends Tracer.NativeSpan {
+  override end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
+    endedSpans.push({ name: this.name, exit });
+    super.end(endTime, exit);
+  }
+}
+
+const recordingTracer = Tracer.make({ span: (options) => new RecordedSpan(options) });
+
+const isLoginSpan = (span: (typeof endedSpans)[number]): boolean =>
+  span.name === "WebSessionOwner.login";
+
+const endedLogin = Effect.sync(() => endedSpans.find(isLoginSpan));
+
+const abandonLoginAtApproval = Effect.acquireRelease(
+  Effect.sync(() => {
+    const started = { sent: false };
+
+    return Bun.serve({
+      hostname: "127.0.0.1",
+      port: abandonedBridgePort,
+      fetch: (request, bun) => (bun.upgrade(request) ? undefined : new Response(null)),
+      websocket: {
+        open: (socket) => {
+          if (started.sent) return socket.close();
+
+          started.sent = true;
+          socket.send(encodeToApp(Run.make({ command: Login.make({ as: "alice" }) })));
+        },
+        message: (socket, data) => {
+          if (Option.exists(decodeFromApp(String(data)), Predicate.isTagged("Approve"))) {
+            socket.close();
+          }
+        },
+      },
+    });
+  }),
+  (server) =>
+    Effect.tryPromise(() => server.stop(true)).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("The abandoning client did not stop cleanly", cause)
+      )
+    )
+);
+
+const approvalOutsideLogin: Effect.Effect<"message" | "close"> = Effect.callback((resume) => {
+  const socket = new WebSocket(`ws://127.0.0.1:${guardedBridgePort}`);
+
+  socket.addEventListener("message", () =>
+    socket.send(encodeFromApp(Approve.make({ publicCode: fixturePublicCode, as: "alice" })))
+  );
+  socket.addEventListener("close", () => resume(Effect.succeed("close")));
+
+  return Effect.sync(() => socket.close());
+});
 
 const restaurantes = categoryIds.restaurantes;
 
@@ -121,7 +190,31 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
       })
     );
 
-    it.effect("refuses a bridge connection from a browser page", () =>
+    it.effect("interrupts a login waiting on approval when the remote client leaves", () =>
+      Effect.gen(function* () {
+        const server = yield* localServer;
+
+        yield* abandonLoginAtApproval;
+
+        const services = yield* Layer.build(
+          headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+        );
+
+        yield* runBridge({ host: "127.0.0.1", port: abandonedBridgePort }).pipe(
+          Effect.provideContext(services),
+          Effect.provideService(Tracer.Tracer, recordingTracer),
+          Effect.forkScoped
+        );
+
+        yield* endedLogin.pipe(
+          Effect.filterOrFail(Predicate.isNotUndefined),
+          Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") }),
+          Effect.map(({ exit }) => expect(Exit.hasInterrupts(exit)).toBe(true))
+        );
+      })
+    );
+
+    it.effect("refuses browser pages and approvals outside a login", () =>
       Effect.gen(function* () {
         const server = yield* localServer;
 
@@ -140,7 +233,10 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         );
 
         expect(yield* firstEvent({ origin: "https://attacker.example" })).toBe("close");
-        expect(yield* firstEvent({})).toBe("message");
+        expect(yield* firstEvent({ origin: `http://attacker.example:${guardedBridgePort}` })).toBe(
+          "close"
+        );
+        expect(yield* approvalOutsideLogin).toBe("close");
 
         yield* Fiber.interrupt(pending);
       })

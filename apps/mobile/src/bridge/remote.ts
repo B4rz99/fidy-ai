@@ -1,4 +1,4 @@
-import { Effect, Match, Option, Queue, Schedule, Schema } from "effect";
+import { Effect, FiberSet, Match, Option, Queue, Schedule, Schema } from "effect";
 import { type AppCommand, type AppServices, runCommand } from "../commands/catalog";
 import { LoginApproval } from "../commands/login-approval";
 import { SessionFailure } from "../session/contract";
@@ -21,7 +21,7 @@ const replyTo = (command: AppCommand): Effect.Effect<FromApp, never, AppServices
 const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRefused" });
 
 const connection = Effect.fn("RemoteBridge.connection")(function* (origin: string) {
-  const run = Effect.runForkWith(yield* Effect.context<BridgeServices>());
+  const run = yield* FiberSet.makeRuntime<BridgeServices>();
   const approvals = yield* Queue.unbounded<boolean>();
 
   yield* Effect.callback<void>((resume) => {
@@ -62,7 +62,7 @@ const connection = Effect.fn("RemoteBridge.connection")(function* (origin: strin
 
     return Effect.sync(() => socket.close());
   });
-});
+}, Effect.scoped);
 
 export const runBridge = ({
   host,

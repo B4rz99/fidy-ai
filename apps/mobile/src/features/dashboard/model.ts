@@ -9,7 +9,12 @@ import { HttpApiClient } from "effect/http-api";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { Movimientos } from "../../navigation/routes";
 import { Navigator } from "../../navigation/navigator";
-import { ApiOrigin, WebSessionOwner, sessionAtom } from "../../session/owner";
+import {
+  ApiOrigin,
+  WebSessionOwner,
+  isUnauthenticatedError,
+  sessionAtom,
+} from "../../session/owner";
 import { causeDiagnostic } from "../../transport/diagnostics";
 import { BearerTransport } from "../../transport/http";
 import {
@@ -26,9 +31,6 @@ import { presentDashboard } from "./presentation";
 export const dashboardAtom = Atom.make<DashboardState>(DashboardSignedOut.make({})).pipe(
   Atom.keepAlive
 );
-
-const isUnauthenticated = (failure: unknown): boolean =>
-  Predicate.isTagged(failure, "Unauthenticated");
 
 const selectedPeriod = (state: DashboardState): DashboardPeriod =>
   Match.value(state).pipe(
@@ -108,7 +110,7 @@ export class DashboardModel extends Context.Service<
           Effect.flatMap(({ data }) =>
             project(DashboardReady.make({ period, dashboard: presentDashboard(data) }))
           ),
-          Effect.catchIf(isUnauthenticated, () =>
+          Effect.catchIf(isUnauthenticatedError, () =>
             Effect.andThen(owner.retireIfCurrent(registry), project(DashboardSignedOut.make({})))
           ),
           Effect.catchCause((cause) =>

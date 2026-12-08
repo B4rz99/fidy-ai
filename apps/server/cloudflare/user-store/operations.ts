@@ -8,14 +8,8 @@ import {
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
-import {
-  captureReviewNoticeSchema,
-  noticeAgentVisibilitySchema,
-  noticeSeenSchema,
-  noticeWarningSchema,
-  senderChangeNoticeSchema,
-  whatsappNoticeSchema,
-} from "./internal/notice-schema";
+import { whatsappNoticeSchema } from "./internal/notice-schema";
+import { noticeSchema } from "../notices/contract";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1361,8 +1355,8 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 50,
-      id: "notice-seen-state",
-      statements: noticeSeenSchema(),
+      id: "notices",
+      statements: noticeSchema(),
     },
     {
       version: 51,
@@ -1373,26 +1367,11 @@ export const userStoreHistory: StoreHistory = {
     },
     {
       version: 52,
-      id: "supported-senders-changed-notice",
-      statements: senderChangeNoticeSchema(),
+      id: "forwarding-announced-filter-revision",
+      statements: ["ALTER TABLE forwarding_addresses ADD COLUMN announced_filter_revision TEXT"],
     },
     {
       version: 53,
-      id: "lifecycle-warning-notices",
-      statements: noticeWarningSchema(),
-    },
-    {
-      version: 54,
-      id: "capture-review-notice",
-      statements: captureReviewNoticeSchema(),
-    },
-    {
-      version: 55,
-      id: "notice-agent-visibility",
-      statements: noticeAgentVisibilitySchema(),
-    },
-    {
-      version: 56,
       id: "oauth-approval-generation",
       statements: [
         "ALTER TABLE oauth_connections ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",

@@ -1,4 +1,5 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../runtime/sqlite/contract";
 import type { OAuthReviewBinding } from "../oauth-confirmation/contract";
 import type { CanonicalAdmissionFailure } from "../canonical-admission/contract";
 import type { UserId } from "../../src/core/identity/contract";
@@ -34,7 +35,7 @@ export type OAuthApprovalRefusal =
 export type VerifiedProviderApprover = Readonly<{
   user: UserId;
   creates: boolean;
-  admit: Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient>;
+  admit: Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient | StoreAlarm>;
 }>;
 
 export type OAuthApprover = Data.TaggedEnum<{
@@ -58,7 +59,11 @@ export type LocalOAuthInvocation = {
   admission: OAuthCanonicalAdmission;
   review: (
     current: number
-  ) => Effect.Effect<Option.Option<OAuthReviewBinding>, CanonicalAdmissionFailure, SqliteClient>;
+  ) => Effect.Effect<
+    Option.Option<OAuthReviewBinding>,
+    CanonicalAdmissionFailure,
+    SqliteClient | StoreAlarm
+  >;
 };
 
 export const CurrentOAuthInvocation = Context.Reference<Option.Option<LocalOAuthInvocation>>(

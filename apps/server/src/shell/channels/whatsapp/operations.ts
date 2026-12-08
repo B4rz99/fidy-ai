@@ -1,15 +1,38 @@
 import { type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
 import { listLaunchCategories } from "~/core/categories/operations";
 import {
+  type HostedDeliveryCorrelationToken,
+  type InsightTemplateSender,
+  type NoticeTemplateConfiguration,
+  type NoticeTemplateSender,
+  type ProactivityTemplateSender,
+  type WeeklyQuestionSender,
   WhatsAppBatchTooLarge,
+  type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppDelivery,
   WhatsAppDeliveryKey,
   type WhatsAppIdentityChangeEvent,
   type WhatsAppLifecycleAuthentication,
   type WhatsAppWebhookReceipt,
   maxWhatsAppDeliveryEvents,
 } from "./contract";
-import { DateTime, Effect, Array as EffectArray, Option, type Redacted, Schema } from "effect";
-import { WhatsAppBusinessPortfolioId } from "~/core/identity/contract";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Array as EffectArray,
+  Layer,
+  Option,
+  type Redacted,
+  Schema,
+} from "effect";
+import type { HttpClient } from "effect/http";
+import {
+  type E164PhoneNumber,
+  WhatsAppBusinessPortfolioId,
+  type WhatsAppBusinessScopedUserId,
+} from "~/core/identity/contract";
+import { type TranscriptText } from "~/core/agent/contract";
 import {
   RawKapsoEnvelope,
   RawMetaEnvelope,
@@ -20,6 +43,12 @@ import {
   projectHostedStatus,
   projectIdentityChange,
 } from "~/shell/channels/whatsapp/internal/kapso-webhook";
+import { makeWhatsAppDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
+import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/insight-template";
+import { buildNoticeTemplateSender } from "~/shell/channels/whatsapp/internal/notice-template";
+import { buildProactivityTemplateSender } from "~/shell/channels/whatsapp/internal/proactivity-template";
+import { buildWeeklyQuestionSender } from "~/shell/channels/whatsapp/internal/weekly-question";
+import { OutboundHttp, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 
 export const authenticateWhatsAppInbound = Effect.fn(function* (input: {
   readonly rawBody: Uint8Array;
@@ -175,3 +204,86 @@ export const formatWhatsAppCategory = (id: string): Option.Option<string> =>
     Option.fromUndefinedOr(listLaunchCategories().find((category) => category.id === id)),
     ({ label }) => label
   );
+
+export const makeHostedSender = ({
+  apiKey,
+  httpClient,
+  sandboxPhoneNumberId,
+}: Readonly<{
+  apiKey: Redacted.Redacted<string>;
+  httpClient: HttpClient.HttpClient;
+  sandboxPhoneNumberId: Option.Option<string>;
+}>) => {
+  const client = makeWhatsAppDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp({ apiKey, httpClient }),
+  });
+
+  return ({
+    recipient,
+    sandboxPhone,
+    businessPhoneNumberId,
+    text,
+    correlationToken,
+    confirmation,
+  }: Readonly<{
+    recipient: WhatsAppBusinessScopedUserId;
+    sandboxPhone: Option.Option<E164PhoneNumber>;
+    businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+    text: TranscriptText;
+    confirmation: Parameters<WhatsAppDelivery["sendText"]>[0]["confirmation"];
+    correlationToken: HostedDeliveryCorrelationToken;
+  }>): ReturnType<WhatsAppDelivery["sendText"]> =>
+    client.sendText({
+      businessPhoneNumberId,
+      destination: { recipient, sandboxPhone },
+      text,
+      opaqueCallbackData: Option.some(correlationToken),
+      confirmation,
+    });
+};
+
+export class HostedSender extends Context.Service<
+  HostedSender,
+  ReturnType<typeof makeHostedSender>
+>()("@fidy/server/shell/channels/whatsapp/operations/HostedSender") {
+  static readonly make = (
+    input: Parameters<typeof makeHostedSender>[0]
+  ): Effect.Effect<ReturnType<typeof makeHostedSender>> =>
+    Effect.sync(() => makeHostedSender(input));
+
+  static readonly layer = (
+    input: Parameters<typeof makeHostedSender>[0]
+  ): Layer.Layer<HostedSender> => Layer.effect(HostedSender, HostedSender.make(input));
+}
+
+type TemplateSendersService = Readonly<{
+  insight: (configuration: unknown) => InsightTemplateSender;
+  proactivity: (configuration: unknown) => ProactivityTemplateSender;
+  weeklyQuestion: (configuration: unknown) => WeeklyQuestionSender;
+  notice: (configuration: NoticeTemplateConfiguration) => NoticeTemplateSender;
+}>;
+
+export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
+  "@fidy/server/shell/channels/whatsapp/operations/TemplateSenders"
+) {
+  static readonly make: Effect.Effect<TemplateSendersService, never, OutboundHttp> = Effect.map(
+    Effect.service(OutboundHttp),
+    (outboundHttp) => ({
+      insight: (configuration: unknown) =>
+        buildInsightTemplateSender({ configuration, outboundHttp }),
+      proactivity: (configuration: unknown) =>
+        buildProactivityTemplateSender({ configuration, outboundHttp }),
+      weeklyQuestion: (configuration: unknown) =>
+        buildWeeklyQuestionSender({ configuration, outboundHttp }),
+      notice: (configuration: NoticeTemplateConfiguration) =>
+        buildNoticeTemplateSender({ configuration, outboundHttp }),
+    })
+  );
+
+  static readonly layer: Layer.Layer<TemplateSenders, never, OutboundHttp> = Layer.effect(
+    this,
+    this.make
+  );
+}

@@ -32,7 +32,9 @@ const NoticesToolResult = Schema.Struct({
   result: Schema.Struct({
     isError: Schema.Literal(false),
     structuredContent: Schema.Struct({
-      data: Schema.Array(Schema.Struct({ id: Schema.String, notice: Notice })),
+      data: Schema.Array(
+        Schema.Struct({ id: Schema.String, notice: Notice, seenAt: Schema.NullOr(Schema.String) })
+      ),
     }),
   }),
 });
@@ -260,8 +262,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   const senderChangeNotices = (
     reply: typeof NoticesToolResult.Type
   ): typeof NoticesToolResult.Type.result.structuredContent.data =>
-    reply.result.structuredContent.data.filter(({ notice }) =>
-      Predicate.isTagged(notice, "SupportedSendersChanged")
+    reply.result.structuredContent.data.filter(
+      ({ notice, seenAt }) =>
+        Predicate.isTagged(notice, "SupportedSendersChanged") && seenAt === null
     );
 
   const readSenderChange = Effect.fn(function* (
@@ -393,6 +396,78 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(announcement.revision).toBe(filter.revision);
         expect(announcement.criteria).toBe(filter.criteria);
+      })
+  );
+
+  test.effect(
+    "a failed supported-senders-changed staging leaves the revision unannounced so the next alarm retries and stages exactly one Notice",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, credential } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          oauthEmailPlatform
+        );
+
+        const protocol = protocolFor(runtime);
+        const setup = yield* setupForwarding(protocol, credential.access_token);
+        const { filter } = setup.result.structuredContent.data;
+
+        yield* owner.exec(
+          "UPDATE forwarding_addresses SET announced_filter_revision='senders-00000000'"
+        );
+        yield* owner.exec(
+          "CREATE TRIGGER fail_sender_notice BEFORE INSERT ON notices WHEN NEW.kind='SupportedSendersChanged' BEGIN SELECT RAISE(ABORT,'injected staging failure'); END"
+        );
+
+        const store = (yield* native(() =>
+          runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(alice.user);
+
+        const fireAlarm = (): Effect.Effect<number> =>
+          Effect.tryPromise(() =>
+            store.fetch("https://fixture.invalid/clocked-alarm?now=" + owner.now)
+          ).pipe(
+            Effect.map((fired) => fired.status),
+            Effect.orElseSucceed(() => 0)
+          );
+
+        const crashed = yield* fireAlarm();
+        expect(crashed).not.toBe(204);
+
+        expect(
+          yield* owner.exec(
+            "SELECT announced_filter_revision FROM forwarding_addresses WHERE user_id=?",
+            alice.user
+          )
+        ).toEqual([{ announced_filter_revision: "senders-00000000" }]);
+        expect(
+          yield* owner.exec(
+            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
+          )
+        ).toEqual([{ n: 0 }]);
+
+        yield* owner.exec("DROP TRIGGER fail_sender_notice");
+        expect(yield* fireAlarm()).toBe(204);
+
+        expect(
+          yield* owner.exec(
+            "SELECT announced_filter_revision FROM forwarding_addresses WHERE user_id=?",
+            alice.user
+          )
+        ).toEqual([{ announced_filter_revision: filter.revision }]);
+        expect(
+          yield* owner.exec(
+            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
+          )
+        ).toEqual([{ n: 1 }]);
+
+        expect(yield* fireAlarm()).toBe(204);
+
+        expect(
+          yield* owner.exec(
+            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
+          )
+        ).toEqual([{ n: 1 }]);
       })
   );
 });

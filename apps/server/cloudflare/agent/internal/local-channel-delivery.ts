@@ -11,7 +11,7 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "../../../src/core/identity/contract";
 import { HostedDeliveryCorrelationToken } from "../../../src/shell/channels/whatsapp/contract";
-import { HostedSender } from "../../../src/shell/channels/whatsapp/runtime";
+import { HostedSender } from "../../../src/shell/channels/whatsapp/operations";
 import { OutboundHttpLive } from "../../outbound-http/runtime";
 import type { ExternalEventBindings } from "../../directory/contract";
 import { claimRegisteredSend, recordRegisteredSend } from "../../whatsapp/operations";

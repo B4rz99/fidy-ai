@@ -13,6 +13,7 @@ import type { CatalogOperation } from "../../../src/shell/canonical-catalog/cont
 import { atomicBatchOperation } from "../../../src/shell/operations/contract";
 import { operationRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import {
   AgentIteration,
@@ -181,7 +182,7 @@ const describeBatchChild = Effect.fnUntraced(function* (
   return (
     operation: string,
     input: Schema.Json
-  ): Effect.Effect<Option.Option<string>, never, SqliteClient> =>
+  ): Effect.Effect<Option.Option<string>, never, SqliteClient | StoreAlarm> =>
     describeConfirmation({ context: { timeZone: user.timeZone, read }, operation, input });
 });
 

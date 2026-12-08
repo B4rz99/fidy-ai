@@ -29,6 +29,7 @@ import {
 } from "../../maintenance/contract";
 import { digestBytes } from "../../secret-material/operations";
 import {
+  StoreAlarm,
   StoreCapacity,
   type StoreCapacityEvidence,
   StoreCapacityUnavailable,
@@ -447,16 +448,19 @@ export const sqliteStoreLayer = ({
   storage: DurableObjectStorage;
   owner: StoreHistory["owner"];
   ceilingBytes: string;
-}>): Layer.Layer<SqliteClient | Sql.SqlClient | StoreCapacity> =>
-  Layer.merge(
+}>): Layer.Layer<SqliteClient | Sql.SqlClient | StoreCapacity | StoreAlarm> =>
+  Layer.mergeAll(
     layer({ storage }),
-    Layer.succeed(StoreCapacity, makeCapacity(storage, owner, ceilingBytes))
+    Layer.succeed(StoreCapacity, makeCapacity(storage, owner, ceilingBytes)),
+    Layer.succeed(StoreAlarm, { preserve: (instant) => preserveStoreAlarm(storage, instant) })
   );
 
 export const createStoreRuntime = (
   input: Parameters<typeof sqliteStoreLayer>[0]
-): ManagedRuntime.ManagedRuntime<SqliteClient | Sql.SqlClient | StoreCapacity, never> =>
-  ManagedRuntime.make(sqliteStoreLayer(input));
+): ManagedRuntime.ManagedRuntime<
+  SqliteClient | Sql.SqlClient | StoreCapacity | StoreAlarm,
+  never
+> => ManagedRuntime.make(sqliteStoreLayer(input));
 
 export const storeReadiness = Effect.fn(function* ({
   history,

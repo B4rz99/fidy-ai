@@ -1,4 +1,4 @@
-import { Context, Data, type Effect } from "effect";
+import { type Cause, Context, Data, type Effect } from "effect";
 
 export type MigrationStatement =
   | string
@@ -36,6 +36,13 @@ export class StoreCapacity extends Context.Service<
     readonly observe: Effect.Effect<StoreCapacityEvidence, StoreCapacityUnavailable>;
   }
 >()("@fidy/server/cloudflare/runtime/sqlite/contract/StoreCapacity") {}
+
+export class StoreAlarm extends Context.Service<
+  StoreAlarm,
+  {
+    readonly preserve: (instant: number) => Effect.Effect<boolean, Cause.UnknownError>;
+  }
+>()("@fidy/server/cloudflare/runtime/sqlite/contract/StoreAlarm") {}
 
 export const storeReadinessUrl = "https://store.invalid/release-readiness";
 

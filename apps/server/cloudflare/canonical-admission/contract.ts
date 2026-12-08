@@ -1,4 +1,5 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../runtime/sqlite/contract";
 import { Context, Data, type Effect, Option, Schema } from "effect";
 import { OperationAccessCaller } from "../../src/shell/canonical-policy/contract";
 import type { AccessTier } from "../../src/core/access-tier/contract";
@@ -384,10 +385,12 @@ export type LocalReviewFacts = { effect: string; revision: string };
 export type LocalMutationTransaction = "none" | "caller" | "self";
 
 export type LocalMutationPlan = Readonly<{
-  review: Option.Option<Effect.Effect<LocalReviewFacts, CanonicalAdmissionFailure, SqliteClient>>;
+  review: Option.Option<
+    Effect.Effect<LocalReviewFacts, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>
+  >;
   premises: ReadonlyArray<string>;
   targets: ReadonlyArray<string>;
   removedTarget: Option.Option<string>;
   transaction: LocalMutationTransaction;
-  commit: Effect.Effect<LocalMutationResult, CanonicalAdmissionFailure, SqliteClient>;
+  commit: Effect.Effect<LocalMutationResult, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>;
 }>;

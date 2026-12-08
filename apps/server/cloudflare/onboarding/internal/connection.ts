@@ -596,7 +596,7 @@ const attach = Effect.fn(function* (user: UserId, pending: Pending) {
 
 const confirm = Effect.fn(function* (
   session: Session,
-  { directory, storage }: Readonly<{ directory: Directory; storage: DurableObjectStorage }>
+  { directory }: Readonly<{ directory: Directory }>
 ) {
   const pending = yield* findPending(session);
   const { user } = session;

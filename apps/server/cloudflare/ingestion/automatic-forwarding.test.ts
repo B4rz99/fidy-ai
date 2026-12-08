@@ -573,7 +573,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(verification)).toBe(422);
         expect(yield* providerRequests(runtime)).toEqual([]);
-        expect(yield* owner.exec("SELECT count(*) AS n FROM whatsapp_notices")).toEqual([{ n: 0 }]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM notices")).toEqual([{ n: 0 }]);
       })
   );
 });

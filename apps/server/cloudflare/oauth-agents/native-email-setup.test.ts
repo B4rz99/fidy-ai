@@ -32,7 +32,9 @@ const NoticesToolResult = Schema.Struct({
   result: Schema.Struct({
     isError: Schema.Literal(false),
     structuredContent: Schema.Struct({
-      data: Schema.Array(Schema.Struct({ id: Schema.String, notice: Notice })),
+      data: Schema.Array(
+        Schema.Struct({ id: Schema.String, notice: Notice, seenAt: Schema.NullOr(Schema.String) })
+      ),
     }),
   }),
 });
@@ -260,8 +262,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   const senderChangeNotices = (
     reply: typeof NoticesToolResult.Type
   ): typeof NoticesToolResult.Type.result.structuredContent.data =>
-    reply.result.structuredContent.data.filter(({ notice }) =>
-      Predicate.isTagged(notice, "SupportedSendersChanged")
+    reply.result.structuredContent.data.filter(
+      ({ notice, seenAt }) =>
+        Predicate.isTagged(notice, "SupportedSendersChanged") && seenAt === null
     );
 
   const readSenderChange = Effect.fn(function* (

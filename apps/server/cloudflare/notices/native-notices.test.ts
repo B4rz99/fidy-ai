@@ -22,7 +22,7 @@ const insertNotice = (
   } & Partial<Readonly<{ notBeforeMs: number }>>
 ): Effect.Effect<unknown> =>
   input.exec(
-    "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     input.id,
     alice.user,
     input.kind,
@@ -175,9 +175,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           name: "notices.listNotices",
         });
 
-        expect(
-          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(yield* dataOf(reread))
-        ).toEqual([]);
+        const seen = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ seenAt: Schema.NullOr(Schema.String) }))
+        )(yield* dataOf(reread));
+
+        expect(seen).toHaveLength(3);
+        expect(seen.every(({ seenAt }) => seenAt !== null)).toBe(true);
       })
   );
 
@@ -300,7 +303,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toEqual([]);
 
         yield* owner.exec(
-          "UPDATE whatsapp_notices SET not_before_ms=? WHERE id=?",
+          "UPDATE notices SET not_before_ms=? WHERE id=?",
           now - 1,
           "10000000-0000-4000-8000-0000000000d1"
         );

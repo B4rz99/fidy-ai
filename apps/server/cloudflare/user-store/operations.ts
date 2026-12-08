@@ -1038,7 +1038,7 @@ export const userStoreHistory: StoreHistory = {
         "CREATE TRIGGER audit_entries_immutable BEFORE UPDATE ON audit_entries BEGIN SELECT RAISE(ABORT,'audit_immutable'); END",
         `CREATE TABLE browser_handoffs(id TEXT PRIMARY KEY,pairing_id TEXT NOT NULL UNIQUE,user_id TEXT NOT NULL,ordinal INTEGER NOT NULL UNIQUE,
         verifier_digest TEXT NOT NULL,expires_at_ms INTEGER NOT NULL,wrong_attempts INTEGER NOT NULL,last_poll_ms INTEGER,minimum_poll_seconds INTEGER NOT NULL,
-        evidence_json TEXT CHECK(evidence_json IS NULL OR json_valid(evidence_json)),recovery_generation INTEGER NOT NULL DEFAULT 0,claim_id TEXT,claim_at_ms INTEGER,outcome TEXT NOT NULL CHECK(outcome IN ('pending','committed','cancelled')),state TEXT NOT NULL CHECK(state IN ('pending_approval','invalidated','ready','consumed'))) STRICT`,
+        evidence_json TEXT CHECK(evidence_json IS NULL OR json_valid(evidence_json)),recovery_generation INTEGER NOT NULL DEFAULT 0,recovery_digest BLOB,claim_id TEXT,claim_at_ms INTEGER,outcome TEXT NOT NULL CHECK(outcome IN ('pending','committed','cancelled')),state TEXT NOT NULL CHECK(state IN ('pending_approval','invalidated','ready','consumed'))) STRICT`,
         "CREATE INDEX ready_browser_pairings ON browser_handoffs(ordinal) WHERE state='ready'",
       ],
     },

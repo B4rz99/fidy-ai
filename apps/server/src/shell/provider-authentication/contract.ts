@@ -68,7 +68,7 @@ export const StartProviderAuthentication = Schema.Union([
 
 export const ProviderCompletion = Schema.Union([
   Schema.Struct({
-    status: Schema.Literal("created"),
+    status: Schema.Literals(["created", "disclosed"]),
     backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
   }),
   Schema.Struct({ status: Schema.Literal("approved") }),

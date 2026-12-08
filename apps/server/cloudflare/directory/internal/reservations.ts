@@ -1,7 +1,7 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { SessionRoute, bootstrapCancelUrl } from "../contract";
+import { type FrozenBrowserHandoff, SessionRoute, bootstrapCancelUrl } from "../contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { inspectHandoff } from "./provider";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
@@ -107,6 +107,17 @@ export const cancelProviderHandoff = Effect.fn(function* (
   return Response.json({ outcome });
 });
 
+const recoveryReservable = (
+  handoff: Option.Option<typeof FrozenBrowserHandoff.Type>,
+  input: Readonly<{ attempt: string; user: string }>,
+  now: number
+): boolean =>
+  Option.isSome(handoff) &&
+  handoff.value.user_id === input.user &&
+  handoff.value.expires_at_ms > now &&
+  ((handoff.value.established === 0 && handoff.value.creation_attempt === input.attempt) ||
+    handoff.value.intent === "login");
+
 export const registerRecoveryCredential = Effect.fn(function* (request: Request) {
   const input = yield* Schema.decodeUnknownEffect(
     Schema.Struct({
@@ -121,19 +132,13 @@ export const registerRecoveryCredential = Effect.fn(function* (request: Request)
   const sql = yield* SqliteClient;
 
   return yield* Effect.gen(function* () {
-    const handoff = yield* inspectHandoff(input.attempt);
+    const handoff = Option.fromNullishOr(yield* inspectHandoff(input.attempt));
 
-    if (
-      handoff === null ||
-      handoff.user_id !== input.user ||
-      handoff.established !== 0 ||
-      handoff.creation_attempt !== input.attempt ||
-      handoff.expires_at_ms <= (yield* Clock.currentTimeMillis)
-    ) {
+    if (!recoveryReservable(handoff, input, yield* Clock.currentTimeMillis)) {
       return invalidProvider();
     }
 
-    yield* sql`INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(${bytes},${input.user},${input.attempt},1,${input.generation}) ON CONFLICT(user_id) WHERE revision=1 DO UPDATE SET code_digest=excluded.code_digest,generation=excluded.generation WHERE recovery_routes.attempt_id=excluded.attempt_id AND recovery_routes.revision=1 AND recovery_routes.generation<excluded.generation`;
+    yield* sql`INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(${bytes},${input.user},${input.attempt},1,${input.generation}) ON CONFLICT(user_id) WHERE revision=1 DO UPDATE SET code_digest=excluded.code_digest,attempt_id=excluded.attempt_id,generation=excluded.generation`;
 
     const exact =
       yield* sql`SELECT 1 FROM recovery_routes WHERE user_id=${input.user} AND attempt_id=${input.attempt} AND generation=${input.generation} AND code_digest=${bytes}`;

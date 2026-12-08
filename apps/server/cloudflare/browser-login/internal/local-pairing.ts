@@ -20,6 +20,7 @@ import { digestVerifier, invalidPairing, unavailable } from "./proof";
 import { newId, newSecret } from "../../secret-material/operations";
 import { boundedJsonBody } from "../../http/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import { backupRecoveryCodeQuery, installBackupRecoveryCode } from "../../recovery/operations";
 import { sessionSetCookie } from "../../web-session/operations";
 import { UserId } from "../../../src/core/identity/contract";
 
@@ -61,6 +62,7 @@ const Ready = Schema.Struct({
   last_poll_ms: Schema.NullOr(Schema.Int),
   minimum_poll_seconds: Schema.Int,
   state: Schema.Literals(["ready", "invalidated", "consumed", "pending_approval"]),
+  recovery_digest: Schema.OptionFromNullOr(Schema.String),
 });
 
 const localLifecycle = (row: typeof Ready.Type): (typeof Ready.Type)["state"] =>
@@ -74,7 +76,7 @@ const prepareClaim = Effect.fn(function* (
   const current = yield* Clock.currentTimeMillis;
 
   const [raw] =
-    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
+    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state,lower(hex(handoff.recovery_digest)) AS recovery_digest FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
 
   if (raw === undefined) return invalidPairing();
   const row = yield* Schema.decodeUnknownEffect(Ready)(raw);
@@ -129,7 +131,80 @@ const prepareClaim = Effect.fn(function* (
 
   if (changed.length === 0) return invalidPairing();
 
-  return { user: row.user_id, attempt: row.id, current };
+  return { user: row.user_id, attempt: row.id, current, recoveryDigest: row.recovery_digest };
+});
+
+type PreparedClaim = Readonly<{
+  user: string;
+  attempt: string;
+  current: number;
+  recoveryDigest: Option.Option<string>;
+}>;
+
+const installSessionRecovery = Effect.fnUntraced(function* (prepare: PreparedClaim) {
+  if (Option.isNone(prepare.recoveryDigest)) return;
+
+  const sql = yield* SqliteClient;
+  const digestBytes = yield* Effect.fromResult(Hex.decode(prepare.recoveryDigest.value));
+
+  const credential = installBackupRecoveryCode({
+    user: prepare.user,
+    digest: digestBytes,
+    createdAt: prepare.current,
+  });
+
+  const installed = yield* sql.unsafe(credential.sql, credential.params);
+
+  if (installed.length === 1) return;
+
+  const held = backupRecoveryCodeQuery(prepare.user);
+
+  if ((yield* sql.unsafe(held.sql, held.params)).length !== 1) {
+    return yield* new SessionActivationUnavailable();
+  }
+});
+
+const activateClaimedSession = Effect.fn(function* (
+  input: Readonly<{
+    prepare: PreparedClaim;
+    digest: string;
+    tokenDigest: string;
+    sessionId: string;
+    pairingId: string;
+    token: string;
+    freshUntil: number;
+    idleExpiresAt: number;
+    hardExpiresAt: number;
+  }>
+) {
+  const sql = yield* SqliteClient;
+  const { prepare } = input;
+
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        const current = yield* Clock.currentTimeMillis;
+
+        const changed =
+          yield* sql`UPDATE browser_handoffs SET state='consumed' WHERE id=${prepare.attempt} AND outcome='committed' AND state='ready' AND user_id=${prepare.user} AND verifier_digest=${input.digest} AND expires_at_ms>${current} AND wrong_attempts<5 AND claim_id=${input.sessionId} AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING id`;
+
+        if (changed.length !== 1) return invalidPairing();
+        const bytes = yield* Effect.fromResult(Hex.decode(input.tokenDigest));
+
+        const inserted =
+          yield* sql`INSERT INTO web_sessions(id,pairing_id,user_id,token_digest,created_at_ms,fresh_until_ms,idle_expires_at_ms,hard_expires_at_ms) VALUES(${input.sessionId},${input.pairingId},${prepare.user},${bytes},${prepare.current},${input.freshUntil},${input.idleExpiresAt},${input.hardExpiresAt}) RETURNING id`;
+
+        if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
+
+        yield* installSessionRecovery(prepare);
+
+        return Response.json(
+          { status: "authenticated" },
+          { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(input.token) } }
+        );
+      })
+    )
+    .pipe(withStoreCapacity("growth"));
 });
 
 const sessionRoute = Effect.fn(function* (
@@ -193,25 +268,17 @@ export const redeemLocalPairing = Effect.fn(function* (
     if (cancelled.length === 1) yield* sessionRoute(directory, releaseSessionUrl, body);
   });
 
-  const activate = Effect.gen(function* () {
-    const current = yield* Clock.currentTimeMillis;
-
-    const changed =
-      yield* sql`UPDATE browser_handoffs SET state='consumed' WHERE id=${prepare.attempt} AND outcome='committed' AND state='ready' AND user_id=${prepare.user} AND verifier_digest=${digest} AND expires_at_ms>${current} AND wrong_attempts<5 AND claim_id=${sessionId} AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING id`;
-
-    if (changed.length !== 1) return invalidPairing();
-    const bytes = yield* Effect.fromResult(Hex.decode(tokenDigest));
-
-    const inserted =
-      yield* sql`INSERT INTO web_sessions(id,pairing_id,user_id,token_digest,created_at_ms,fresh_until_ms,idle_expires_at_ms,hard_expires_at_ms) VALUES(${sessionId},${pairingId},${prepare.user},${bytes},${prepare.current},${DateTime.toEpochMillis(deadlines.freshUntil)},${DateTime.toEpochMillis(deadlines.idleExpiresAt)},${hard}) RETURNING id`;
-
-    if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
-
-    return Response.json(
-      { status: "authenticated" },
-      { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
-    );
-  }).pipe(withStoreCapacity("growth"));
+  const activate = activateClaimedSession({
+    prepare,
+    digest,
+    tokenDigest,
+    sessionId,
+    pairingId,
+    token,
+    freshUntil: DateTime.toEpochMillis(deadlines.freshUntil),
+    idleExpiresAt: DateTime.toEpochMillis(deadlines.idleExpiresAt),
+    hardExpiresAt: hard,
+  });
 
   return yield* sessionRoute(directory, registerSessionUrl, body).pipe(
     Effect.flatMap((registered) => (registered.ok ? activate : Effect.succeed(unavailable()))),

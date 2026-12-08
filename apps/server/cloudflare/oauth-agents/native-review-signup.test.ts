@@ -10,9 +10,11 @@ import {
   oauthResource,
 } from "../../src/shell/oauth-agents/contract";
 import { type PATScope } from "../../src/core/tokens/contract";
+import { BackupRecoveryCode } from "../../src/core/recovery/contract";
+import { ProviderBrowserProof } from "../../src/shell/provider-authentication/contract";
 import { defaultOAuthConnectionLifetimeDays } from "../../src/core/oauth-agents/contract";
 import { webSignupDisclosure } from "../../src/shell/consent/operations";
-import { browser } from "../browser-bootstrap.test-fixture";
+import { browser, loginOnlyBrowser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
 import { publicClient, tokenPair } from "../native-grant.test-fixture";
 import { alice, seed } from "../financial-user-store.test-fixture";
@@ -42,6 +44,12 @@ type Runtime = Miniflare;
 
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());
+
+const supportAssertion = Effect.fnUntraced(function* (signer: Fetcher) {
+  const response = yield* native(() => signer.fetch("https://fixture.invalid/support-assertion"));
+
+  return yield* native(() => response.text());
+});
 
 const exchangeCode = Effect.fn(function* ({
   runtime,
@@ -981,6 +989,78 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             )
           )
         ).toEqual([{ n: 0 }]);
+      })
+  );
+
+  test.effect(
+    "discloses one BackupRecoveryCode at the OAuth-created User's first web sign-in and installs it with the WebSession",
+    () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeBrowserPlatform)();
+        const subject = "oauth-first-web";
+        const signup = yield* verifiedReviewSignup(runtime, ["read"], subject);
+
+        const connected = yield* connectProvider(
+          signup.post,
+          signup.proof,
+          choiceOf(signup.requestId, signup.projected.reviewedAt, ["read"])
+        );
+
+        expect(connected.status).toBe(200);
+        yield* drain(connected);
+
+        const login = loginOnlyBrowser(runtime);
+        const first = yield* login.login(subject, { provider: "google", scenario: "valid" });
+        const completed = yield* login.post("/web/providers/google/complete", first.proof);
+
+        expect(completed.status).toBe(200);
+
+        const completion = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            status: Schema.Literal("disclosed"),
+            backupRecoveryCode: BackupRecoveryCode,
+          })
+        )(yield* native(() => completed.json()));
+
+        const redeemed = yield* login.post("/web/pairings/redeem", first.proof);
+        expect(redeemed.status).toBe(200);
+        yield* drain(redeemed);
+
+        const pairing = yield* login.post("/web/pairings", {});
+
+        const recovery = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ ...ProviderBrowserProof.fields, publicCode: Schema.String })
+        )(yield* native(() => pairing.json()));
+
+        const { FIXTURE_PROVIDER: signer } = yield* native(() =>
+          runtime.getBindings<{ FIXTURE_PROVIDER: Fetcher }>("core")
+        );
+
+        const assertion = yield* supportAssertion(signer);
+
+        const approved = yield* native(() =>
+          runtime.dispatchFetch(login.api + "/internal/support-recovery", {
+            method: "POST",
+            headers: {
+              "cf-access-jwt-assertion": assertion,
+              connection: "close",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              pairingCode: recovery.publicCode,
+              backupRecoveryCode: completion.backupRecoveryCode,
+            }),
+          })
+        );
+
+        expect(approved.status).toBe(200);
+        yield* drain(approved);
+
+        const second = yield* login.login(subject, { provider: "google", scenario: "valid" });
+        const repeated = yield* login.post("/web/providers/google/complete", second.proof);
+
+        expect(repeated.status).toBe(200);
+        expect(yield* native(() => repeated.json())).toEqual({ status: "approved" });
       })
   );
 

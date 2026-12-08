@@ -3,6 +3,14 @@ import { PendingRead } from "@/ui/components/pending-read";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { type Data, Option, Predicate, Schema } from "effect";
+import {
+  ProviderGate,
+  ProviderPurpose,
+  ProviderResult,
+  ProviderSignInRegion,
+  ProviderSignInState,
+  useProviderSignIn,
+} from "@/features/provider-sign-in/code";
 import { type JSX, type RefCallback, useCallback, useState } from "react";
 import { OAuthRequestId, type OAuthReview, type WebAuthClient } from "@/transport/client";
 import { type CanonicalQueryState, presentCanonicalQuery } from "@/transport/canonical-query";
@@ -10,9 +18,12 @@ import { Button } from "@/ui/components/button";
 import { OAuthState, OAuthWorkspace } from "@/ui/components/oauth-review";
 import { ManagementPage } from "./management-feature";
 import { OAuthReviewView } from "./view";
-import { openProviderPopup } from "@/browser/provider-popup";
-
-import { ReviewTaskState, initialReviewSelection, openReviewTask } from "./review-task";
+import {
+  ReviewTaskState,
+  choiceFromSelection,
+  initialReviewSelection,
+  openReviewTask,
+} from "./review-task";
 
 export const OAuthManagementFeature = (): JSX.Element => {
   const search = useSearch({ strict: false });
@@ -86,7 +97,6 @@ const MountedReviewTask = ({
       initial,
       onChange: setState,
       navigate: (callback): void => window.location.assign(callback),
-      openPopup: openProviderPopup,
     })
   );
 
@@ -105,10 +115,107 @@ const MountedReviewTask = ({
 
   return (
     <div ref={lifecycleRef}>
-      <ReviewTaskContent state={state} actions={actions} />
+      <ReviewTaskContent state={state} actions={actions} task={task} />
     </div>
   );
 };
+
+const SelectionWorkspace = ({
+  selection,
+  actions,
+  task,
+}: Readonly<{
+  selection: Data.TaggedEnum.Value<ReviewTaskState, "Reviewing" | "Connecting" | "Cancelling">;
+  actions: ReturnType<ReturnType<typeof openReviewTask>["actions"]>;
+  task: ReturnType<typeof openReviewTask>;
+}>): JSX.Element => {
+  const review = selection.review;
+  const choice = choiceFromSelection(selection);
+
+  const signIn = useProviderSignIn({
+    purpose:
+      review.visitor === "unknown"
+        ? Option.map(choice, (frozen) => ProviderPurpose.Approval({ choice: frozen }))
+        : Option.none(),
+    gate: ProviderGate.Consent({
+      disclosure: Option.some({
+        revision: review.consentRevision,
+        policyUrl: review.consentPolicyUrl,
+      }),
+    }),
+    onSettled: (result) => {
+      if (ProviderResult.$is("Connected")(result)) {
+        task.redirected(result.callback);
+      } else {
+        task.unavailable();
+      }
+    },
+  });
+
+  const connecting = ReviewTaskState.$is("Connecting")(selection);
+  const cancelling = ReviewTaskState.$is("Cancelling")(selection);
+  const busy = ProviderSignInState.$is("Pending")(signIn.state);
+
+  return (
+    <OAuthWorkspace title="Conectar con Fidy">
+      <OAuthReviewView
+        review={review}
+        scopes={selection.scopes}
+        days={selection.days}
+        locked={busy}
+        approval={
+          review.visitor === "unknown" ? (
+            <ApprovalRegion
+              signIn={signIn}
+              actions={actions}
+              busy={busy}
+              cancelling={cancelling}
+              connecting={connecting}
+              review={review}
+            />
+          ) : null
+        }
+        {...actions}
+        connecting={connecting}
+        cancelling={cancelling}
+      />
+    </OAuthWorkspace>
+  );
+};
+
+const ApprovalRegion = ({
+  signIn,
+  actions,
+  busy,
+  cancelling,
+  connecting,
+  review,
+}: Readonly<{
+  signIn: ReturnType<typeof useProviderSignIn>;
+  actions: ReturnType<ReturnType<typeof openReviewTask>["actions"]>;
+  busy: boolean;
+  cancelling: boolean;
+  connecting: boolean;
+  review: OAuthReview;
+}>): JSX.Element => (
+  <ProviderSignInRegion
+    signIn={signIn}
+    title="Crea tu cuenta al conectar"
+    description={review.consentText}
+    presentation="full"
+    verb="Continuar con"
+    purpose="Approval"
+  >
+    <Button
+      disabled={cancelling || connecting || busy}
+      onClick={actions.cancel}
+      type="button"
+      variant="outline"
+    >
+      {cancelling ? "Cancelando…" : "Cancelar"}
+    </Button>
+  </ProviderSignInRegion>
+);
 
 const CancellationRecovery = ({
   state,
@@ -145,9 +252,11 @@ const CancellationRecovery = ({
 const ReviewTaskContent = ({
   state,
   actions,
+  task,
 }: Readonly<{
   state: ReviewTaskState;
   actions: ReturnType<ReturnType<typeof openReviewTask>["actions"]>;
+  task: ReturnType<typeof openReviewTask>;
 }>): JSX.Element => {
   const recovery = (
     recovering: Data.TaggedEnum.Value<
@@ -158,21 +267,7 @@ const ReviewTaskContent = ({
 
   const workspace = (
     selection: Data.TaggedEnum.Value<ReviewTaskState, "Reviewing" | "Connecting" | "Cancelling">
-  ): JSX.Element => (
-    <OAuthWorkspace title="Conectar con Fidy">
-      <OAuthReviewView
-        review={selection.review}
-        scopes={selection.scopes}
-        days={selection.days}
-        consentAccepted={selection.consentAccepted}
-        providerIssue={selection.providerIssue}
-        pendingProvider={selection.pendingProvider}
-        {...actions}
-        connecting={ReviewTaskState.$is("Connecting")(selection)}
-        cancelling={ReviewTaskState.$is("Cancelling")(selection)}
-      />
-    </OAuthWorkspace>
-  );
+  ): JSX.Element => <SelectionWorkspace selection={selection} actions={actions} task={task} />;
 
   return ReviewTaskState.$match(state, {
     Cancelled: () => <CancelledRequest />,

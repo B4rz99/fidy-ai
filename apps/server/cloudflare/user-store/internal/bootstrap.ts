@@ -6,6 +6,7 @@ import { DisclosureSnapshot } from "../../../src/core/consent/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { registerWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
 import {
@@ -411,7 +412,7 @@ export const completeLocalBootstrap = Effect.fn(function* (
 
 const admitProviderOwner = (
   handoff: Handoff
-): Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient> =>
+): Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient | StoreAlarm> =>
   Effect.gen(function* () {
     const sql = yield* SqliteClient;
     const now = yield* Clock.currentTimeMillis;
@@ -436,6 +437,7 @@ const admitProviderOwner = (
       BootstrapCommitUnavailable: () => Effect.fail(new ApprovalUnavailable()),
       SchemaError: () => Effect.fail(new ApprovalUnavailable()),
       SqlError: () => Effect.fail(new ApprovalUnavailable()),
+      UnknownError: () => Effect.fail(new ApprovalUnavailable()),
     })
   );
 

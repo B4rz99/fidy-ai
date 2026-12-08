@@ -36,7 +36,7 @@ const settledNotices = Effect.fn(function* (
   count: number
 ) {
   return yield* owner
-    .exec("SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL ORDER BY staged_ms")
+    .exec("SELECT kind,outcome FROM notices WHERE outcome IS NOT NULL ORDER BY staged_ms")
     .pipe(
       Effect.filterOrFail(
         (rows) => rows.length >= count,
@@ -237,7 +237,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(yield* Effect.forEach(forwards, send)).toEqual([422, 422, 422, 422]);
-      expect(yield* owner.exec("SELECT count(*) AS n FROM whatsapp_notices")).toEqual([{ n: 3 }]);
+      expect(yield* owner.exec("SELECT count(*) AS n FROM notices")).toEqual([{ n: 3 }]);
       yield* settledNotices(owner, 3);
 
       const explanations = yield* whatsAppMessages(runtime);

@@ -1,4 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { Effect, Option, Schema } from "effect";
 import { grantsRequiredTier } from "../../../src/shell/canonical-operations/operations";
@@ -30,7 +31,7 @@ type HostedContext = Context & {
   describe: (
     operation: string,
     input: Schema.Json
-  ) => Effect.Effect<Option.Option<string>, never, SqliteClient>;
+  ) => Effect.Effect<Option.Option<string>, never, SqliteClient | StoreAlarm>;
   allowed: (operation: CatalogOperation) => boolean;
 };
 

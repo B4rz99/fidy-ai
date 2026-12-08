@@ -114,7 +114,7 @@ export default {
         path: "^cloudflare/",
         pathNot: [
           "^cloudflare/onboarding/",
-          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
+          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|notices|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
           "^cloudflare/runtime/sqlite/(contract|operations)\\.ts$",
           "^cloudflare/insights/runtime\\.ts$",
         ],

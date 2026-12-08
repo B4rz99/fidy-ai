@@ -39,11 +39,8 @@ import {
   type WhatsAppDelivery,
   WhatsAppSendFailed,
 } from "~/shell/channels/whatsapp/contract";
-import {
-  makeHostedSender,
-  makeWhatsAppDelivery,
-  voiceUnavailableSender,
-} from "~/shell/channels/whatsapp/runtime";
+import { makeHostedSender } from "~/shell/channels/whatsapp/operations";
+import { makeWhatsAppDelivery, voiceUnavailableSender } from "~/shell/channels/whatsapp/runtime";
 
 it.effect.each(["123456789", "987654321"])(
   "routes hosted replies only through the configured sandbox endpoint (%s)",

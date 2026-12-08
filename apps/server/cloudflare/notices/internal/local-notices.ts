@@ -1,6 +1,8 @@
-import { Clock, Effect, Option, Schema } from "effect";
+import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
-import { type NoticeId } from "../../../src/core/notices/contract";
+import { Notice, NoticeId } from "../../../src/core/notices/contract";
+import { noticePolicy } from "../../../src/core/notices/operations";
 import { AgentNotice, MarkSeenOutcome } from "../../../src/shell/notices/contract";
 import {
   type SuggestedOperationCaller,
@@ -8,11 +10,8 @@ import {
   suggestOperation,
 } from "../../../src/shell/canonical-operations/operations";
 import type { LocalMutationResult } from "../../canonical-admission/contract";
-import {
-  markNoticesSeen as markWhatsappNoticesSeen,
-  readAgentNotices,
-} from "../../whatsapp/operations";
 import { NextStep } from "../../../src/shell/public-http/contract";
+import { noticeStillWanted } from "./freshness";
 
 const pageSize = 50;
 
@@ -20,23 +19,50 @@ const nextOperationsLimit = 3;
 
 const listNoticesOperation = "notices.listNotices";
 
-const agentNotices = (user: UserId, current: number): ReturnType<typeof readAgentNotices> =>
-  readAgentNotices({ user, current, limit: pageSize });
+const NoticeRow = Schema.Struct({
+  id: NoticeId,
+  notice_json: Schema.String,
+  staged_ms: Schema.Int,
+  seen_ms: Schema.NullOr(Schema.Int),
+});
 
-export const unreadNoticeCount = Effect.fn(function* (user: UserId, current: number) {
-  return (yield* agentNotices(user, current)).unread;
+const listingRows = Effect.fn(function* (user: UserId, current: number) {
+  const sql = yield* SqliteClient;
+
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(NoticeRow))(
+    yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`
+  );
+
+  const decoded = yield* Effect.forEach(rows, (row) =>
+    Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
+      Effect.map((notice) => ({
+        id: row.id,
+        notice,
+        stagedAt: DateTime.makeUnsafe(row.staged_ms),
+        seenAt: Option.fromNullOr(row.seen_ms).pipe(Option.map(DateTime.makeUnsafe)),
+      }))
+    )
+  );
+
+  return yield* Effect.filter(decoded, (row) =>
+    noticeStillWanted(user, noticePolicy(row.notice).wantedWhile, current)
+  );
+});
+
+const unreadExists = Effect.fn(function* (user: UserId, current: number) {
+  const rows = yield* listingRows(user, current);
+
+  return rows.some((row) => Option.isNone(row.seenAt));
 });
 
 export const readLocalNotices = Effect.fn(function* (user: UserId) {
-  const reading = yield* agentNotices(user, yield* Clock.currentTimeMillis);
+  const notices = yield* listingRows(user, yield* Clock.currentTimeMillis);
 
   return {
     status: 200,
     outcome: "success" as const,
     body: {
-      data: yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AgentNotice)))(
-        reading.notices
-      ),
+      data: yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AgentNotice)))(notices),
       next: [],
     },
   } satisfies LocalMutationResult;
@@ -65,7 +91,7 @@ export const unreadNoticesNext = Effect.fn(function* (options: {
 
   if (Option.isNone(decoded)) return body;
 
-  if ((yield* unreadNoticeCount(user, yield* Clock.currentTimeMillis)) === 0) return body;
+  if (!(yield* unreadExists(user, yield* Clock.currentTimeMillis))) return body;
 
   if (decoded.value.next.some((entry) => suggestsNotices(entry))) return body;
 
@@ -94,7 +120,19 @@ export const markLocalNoticesSeen = Effect.fn(function* (
   user: UserId,
   ids: ReadonlyArray<NoticeId>
 ) {
-  const marked = yield* markWhatsappNoticesSeen(user, ids);
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  const counts = yield* Effect.forEach(
+    ids,
+    (id) =>
+      sql`UPDATE notices SET seen_ms=${now} WHERE id=${id} AND user_id=${user} AND seen_ms IS NULL RETURNING 1`.pipe(
+        Effect.map((rows) => rows.length)
+      ),
+    { concurrency: 1 }
+  );
+
+  const marked = counts.reduce((total, count) => total + count, 0);
 
   return {
     status: 200,

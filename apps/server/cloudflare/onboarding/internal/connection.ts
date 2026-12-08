@@ -32,7 +32,7 @@ import { boundedJsonBody } from "../../http/operations";
 import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../identity/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
-import { stageNotice } from "../../whatsapp/operations";
+import { stageNotice } from "../../notices/operations";
 import {
   ConnectCodeRegistration,
   WhatsAppConnectionOffer,
@@ -469,12 +469,11 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
 
 const attachConnection = Effect.fn(function* (input: {
   directory: Directory;
-  storage: DurableObjectStorage;
   user: UserId;
   pending: Pending;
 }) {
   const sql = yield* SqliteClient;
-  const { directory, storage, user, pending } = input;
+  const { directory, user, pending } = input;
   const exchange = pending.exchange_id;
 
   const cancelAfterFailure = Effect.gen(function* () {
@@ -494,7 +493,7 @@ const attachConnection = Effect.fn(function* (input: {
   yield* sql
     .withTransaction(
       Effect.gen(function* () {
-        yield* attach(user, pending, storage);
+        yield* attach(user, pending);
         yield* saveSettlement({
           user_id: user,
           protocol: "committed",
@@ -563,7 +562,7 @@ export const repairWhatsAppConnectionSettlements = Effect.fn(function* (
 const requireWrite = (written: boolean): Effect.Effect<void, ConnectionUnavailable> =>
   written ? Effect.void : Effect.fail(new ConnectionUnavailable({ cause: "refused" }));
 
-const attach = Effect.fn(function* (user: UserId, pending: Pending, storage: DurableObjectStorage) {
+const attach = Effect.fn(function* (user: UserId, pending: Pending) {
   const sql = yield* SqliteClient;
 
   const claimed =
@@ -592,12 +591,12 @@ const attach = Effect.fn(function* (user: UserId, pending: Pending, storage: Dur
   });
 
   yield* requireWrite((yield* sql.unsafe(grant.sql, grant.params)).length === 1);
-  yield* stageNotice(user, Notice.cases.WhatsAppConnected.make({}), storage);
+  yield* stageNotice(user, Notice.cases.WhatsAppConnected.make({}));
 });
 
 const confirm = Effect.fn(function* (
   session: Session,
-  { directory, storage }: Readonly<{ directory: Directory; storage: DurableObjectStorage }>
+  { directory }: Readonly<{ directory: Directory }>
 ) {
   const pending = yield* findPending(session);
   const { user } = session;
@@ -626,7 +625,7 @@ const confirm = Effect.fn(function* (
 
   if (!reserved.ok) return yield* new ConnectionUnavailable({ cause: reserved.status });
 
-  yield* attachConnection({ directory, storage, user, pending });
+  yield* attachConnection({ directory, user, pending });
 
   return yield* respond(WhatsAppConnectionDecided, { status: "connected" }, okStatus);
 });

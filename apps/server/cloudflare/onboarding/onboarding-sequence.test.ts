@@ -275,7 +275,7 @@ const confirmGmailForwarding = (
 ): Effect.Effect<unknown> =>
   native(() =>
     store.exec(
-      "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,outcome) SELECT 'verification',id,'GmailForwardingVerified','verification','76f1b0c4-1f5a-4c1d-9d8e-2a3b4c5d6e7f',?,?,?,?,'accepted' FROM users",
+      "INSERT INTO notices(id,user_id,kind,natural_key,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,outcome) SELECT 'verification',id,'GmailForwardingVerified','verification','76f1b0c4-1f5a-4c1d-9d8e-2a3b4c5d6e7f',?,?,?,?,'accepted' FROM users",
       at,
       at,
       at + 7 * dayMs,
@@ -472,7 +472,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(answer).not.toContain("en un mensaje aparte");
       expect(
         yield* native(() =>
-          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+          store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
         )
       ).toEqual([{ outcome: "rejected" }]);
 
@@ -492,7 +492,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(answer).not.toContain("en un mensaje aparte");
       expect(
         yield* native(() =>
-          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+          store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
         )
       ).toEqual([{ outcome: "ambiguous" }]);
     })
@@ -628,7 +628,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           endpoint
         )
       );
-      yield* native(() => store.exec("DELETE FROM whatsapp_notices"));
+      yield* native(() => store.exec("DELETE FROM notices"));
       yield* native(() => user.fetch("https://fixture.invalid/clear-alarm"));
 
       const due = nextDaytime(start);
@@ -673,7 +673,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect((yield* texts()).length).toBe(before);
         expect(
           yield* native(() =>
-            store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+            store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
           )
         ).toEqual([{ outcome: null }]);
       })

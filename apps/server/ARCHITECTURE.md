@@ -128,14 +128,21 @@ reminder, the OAuthConnection-expiry warning, the TrialPeriod-ending warning, th
 supported-senders change and the capture that needs review. The next-day onboarding offer, the weekly summary and the reminders are proactive
 messages outside that set; Insights delivers them with their own Consent decision, caps and
 retries. The owner of the
-fact stages the Notice in the same SQLite transaction through the WhatsApp slice's `stageNotice`.
-The WhatsApp slice owns Notice persistence, admission and the agent reading despite the channel in
-its name; core Notice operations derive every natural key, cap and per-kind staleness decision.
-The oauth-agents slice owns OAuthConnection persistence and publishes the live and expiring
-connection readings that Notice staging and delivery consume. Staging is idempotent per User, kind
+fact stages the Notice in the same SQLite transaction through the notices slice's `stageNotice`,
+so the Notice rolls back with the fact it announces; staging arms the User's alarm through the
+StoreAlarm service rather than threading Durable Object storage.
+The notices slice owns Notice persistence, admission, the delivery state machine and the agent
+reading; core Notice operations derive every natural key, cap and per-kind staleness decision.
+Warnings are staged with their facts: the OAuthConnection-expiry warning when the connection is
+granted and the TrialPeriod-ending warning when the User registers, each with a future due instant,
+and the listing and delivery recheck the per-kind staleness decision against live facts.
+Staging is idempotent per User, kind
 and natural key and enforces the daily caps (three unsupported-sender explanations, five Gmail
 verifications). The User's alarm delivers due Notices
 before it offers a Turn answer; answers that mention a Notice do not depend on that order.
+WhatsApp is only a delivery channel for Notices: the notices slice drives the state machine and
+the channel answers `whatsappNoticeReach` and `sendWhatsAppOnce`, whose `beforeStart` runs inside
+the start transaction so a started send is never cancelled.
 Delivery waits for the User's established WhatsApp route in the Directory, charges shared and
 User spend, records delivery evidence and starts the send in one transaction that rechecks
 Consent, erasure and the 24-hour window. A failure before the start is logged and retried until the
@@ -145,10 +152,12 @@ reminder, the OAuthConnection-expiry warning and the TrialPeriod-ending warning 
 templates of the single `NOTICE_TEMPLATES_JSON` configuration; the linking reminder waits for the
 last three days of the TrialPeriod and the delivery window, and is withdrawn when a
 ProviderCredential was linked or a paid Subscription is active, because payment is web-only and
-that User already saw the linking prompt. The OAuthConnection-expiry warning is staged three days
+that User already saw the linking prompt. The OAuthConnection-expiry warning becomes due three days
 before expiration and is withdrawn when the connection was revoked or already expired; the
-TrialPeriod-ending warning is staged the day before the TrialPeriod ends and is withdrawn when a
-paid Subscription is active. Signup replies to an unknown caller are not
+TrialPeriod-ending warning becomes due the day before the TrialPeriod ends and is withdrawn when a
+paid Subscription is active. Agents read the fixed listing: agent-visible, due, within retention
+and still wanted, newest first, at most fifty, each with its seen state; unread suggestions use a
+cheap existence check rather than the listing. Signup replies to an unknown caller are not
 Notices; they answer that caller's message directly.
 One onboarding owner answers every WhatsApp caller and decides the welcome, Activation, the email
 offer, the next-day offer and the trial-end reminder. It changes other owners' data only through

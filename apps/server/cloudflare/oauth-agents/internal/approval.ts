@@ -13,7 +13,11 @@ import {
   type OAuthConnected,
   type OAuthReviewChoice,
   oauthIssuer,
+  oauthResource,
 } from "../../../src/shell/oauth-agents/contract";
+import { Notice } from "../../../src/core/notices/contract";
+import { stageNotice } from "../../notices/operations";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { freshSessionConditions } from "../../../src/shell/web-session/operations";
 import { newId, newSecret, secretDigest } from "../../secret-material/operations";
@@ -274,7 +278,17 @@ const writeApprovalTransaction = Effect.fnUntraced(function* (input: WriteInput)
 
   if (written.length !== 1) return yield* classifyUnwritten(input);
 
-  if (prior === undefined) yield* insertFirstGrant(input, expiresAt, current);
+  if (prior === undefined) {
+    yield* insertFirstGrant(input, expiresAt, current);
+    yield* stageNotice(
+      input.user,
+      Notice.cases.OAuthConnectionExpiring.make({
+        connectionId: input.connectionId,
+        expiresAt,
+        reconnectPath: oauthResource,
+      })
+    );
+  }
 
   const connected =
     yield* sql`UPDATE oauth_review_requests SET state='connected' WHERE id=${input.choice.requestId} AND user_id=${input.user} RETURNING id`;
@@ -398,7 +412,7 @@ const approveOAuthReviewInternal = Effect.fn(function* (input: ApprovalInput) {
 
 export const approveOAuthReview = (
   input: ApprovalInput
-): Effect.Effect<typeof OAuthConnected.Type, OAuthApprovalRefusal, SqliteClient> =>
+): Effect.Effect<typeof OAuthConnected.Type, OAuthApprovalRefusal, SqliteClient | StoreAlarm> =>
   approveOAuthReviewInternal(input).pipe(
     Effect.catchTags({
       BootstrapUnavailable: () => Effect.fail(new ApprovalUnavailable()),

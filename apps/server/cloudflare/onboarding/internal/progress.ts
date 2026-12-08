@@ -4,7 +4,6 @@ import { TranscriptText, type TranscriptTurnId } from "../../../src/core/agent/c
 import type { UserId } from "../../../src/core/identity/contract";
 import { nextDayDue } from "../../../src/core/onboarding/operations";
 import type { WebSessionId } from "../../../src/core/web-session/contract";
-import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
 import { forwardingStandingQuery } from "../../ingestion/contract";
 import { providerCredentialQuery } from "../../provider-authentication/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
@@ -93,24 +92,6 @@ export const onboardingWake = Effect.fn(function* (current: number, storage: Dur
     onNone: () => Effect.succeed(false),
     onSome: (due) => preserveStoreAlarm(storage, Math.max(current, due)),
   });
-});
-
-export const isLinkReminderWanted = Effect.fn(function* (
-  user: UserId,
-  trialEndsAt: number,
-  now: number
-) {
-  if ((yield* getProviderCredential(user)) === "established") return false;
-  const sql = yield* SqliteClient;
-  const paying = activePaidSubscriptionCondition({ userId: user, nowEpochMs: now });
-
-  const wanted = yield* sql.unsafe(
-    "SELECT 1 FROM users u WHERE u.id=? AND u.trial_ends_at_ms=? AND u.trial_ends_at_ms>? AND NOT " +
-      paying.sql,
-    [user, trialEndsAt, now, ...paying.params]
-  );
-
-  return wanted.length === 1;
 });
 
 export const onboardingStanding = Effect.fn(function* (user: UserId, session: WebSessionId) {

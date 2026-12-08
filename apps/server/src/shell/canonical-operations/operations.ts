@@ -181,6 +181,15 @@ export const batchRequiresConfirmation = (input: {
       ),
   });
 
+export const operationRequiresConfirmation = (input: {
+  readonly operation: Pick<CatalogOperation, "id" | "policy">;
+  readonly input: unknown;
+  readonly catalog: ReadonlyArray<Pick<CatalogOperation, "id" | "policy">>;
+}): boolean =>
+  input.operation.policy.agentConfirmation === "required" ||
+  (input.operation.id === "operations.executeAtomicBatch" &&
+    batchRequiresConfirmation({ batchInput: input.input, catalog: input.catalog }));
+
 export type CanonicalToolAnnotations = Readonly<{
   title: string;
   readOnlyHint: boolean;

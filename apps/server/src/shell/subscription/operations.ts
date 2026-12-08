@@ -50,6 +50,19 @@ export const activePaidSubscriptionForUserSelection = ({
   params: [...users.params, nowEpochMs, nowEpochMs],
 });
 
+export const trialPeriodUnpaidQuery = ({
+  userId,
+  trialEndsAt,
+  nowEpochMs,
+}: Readonly<{ userId: UserId; trialEndsAt: number; nowEpochMs: number }>): OwnedStatement => {
+  const paying = activePaidSubscriptionCondition({ userId, nowEpochMs });
+
+  return {
+    sql: `SELECT 1 FROM users u WHERE u.id=? AND u.trial_ends_at_ms=? AND u.trial_ends_at_ms>? AND NOT ${paying.sql}`,
+    params: [userId, trialEndsAt, nowEpochMs, ...paying.params],
+  };
+};
+
 export const prepareSubscriptionStatus = (
   input: Readonly<{
     authority: SubscriptionReadAuthority;

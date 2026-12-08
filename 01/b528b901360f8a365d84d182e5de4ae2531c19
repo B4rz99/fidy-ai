@@ -1,0 +1,31 @@
+apps/server/cloudflare/whatsapp/internal/notice-channel.ts
+  s_ef745b7c44c118::t_d82e2ae5971db1 97-103
+apps/server/src/core/_shared/time.ts
+  s_ef745b7c44c118::t_2422f30b0879ec 2
+  s_ef745b7c44c118::t_2a4b1ad91d91a9 72-120
+apps/server/cloudflare/notices/internal/delivery.ts
+  s_ef745b7c44c118::t_e7f7aa64b717b0 49-53
+  s_ef745b7c44c118::t_19fc4cdd00f765 5
+  s_ef745b7c44c118::t_51b1e0e1dc0fdc 54
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_14b98371670859 402
+apps/server/src/core/insights/operations.ts
+  s_ef745b7c44c118::t_f32429fd4e90aa 3
+  s_ef745b7c44c118::t_dc4317a268f392 213-218,220,222-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "01b528b901360f8a365d84d182e5de4ae2531c19",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

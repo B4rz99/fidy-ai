@@ -23,7 +23,8 @@ export default {
       from: { path: "^(src|cli|test)/" },
       to: {
         path: "^\\.\\./server/",
-        pathNot: "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|shell/native-http/runtime\\.ts)$",
+        pathNot:
+          "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|shell/native-http/runtime\\.ts)$",
       },
     },
     {

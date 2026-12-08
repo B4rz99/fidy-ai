@@ -1,0 +1,45 @@
+apps/server/cloudflare/directory/contract.ts
+  s_ef745b7c44c118::t_d00615a4fc19cf 16,66,80-87
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_9e365bd3100ecd 3,12,15,33-34,36,67-77,110-116,188,343,345-348,357,364-404
+apps/server/cloudflare/directory/operations.ts
+  s_ef745b7c44c118::t_3a67a2e32c01ee 43,420-422
+apps/server/cloudflare/directory/runtime.ts
+  s_ef745b7c44c118::t_764cefc03a8ffc 22,585
+apps/server/cloudflare/directory/schema/operations.ts
+  s_ef745b7c44c118::t_25f445c1610647 294
+apps/server/cloudflare/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_7ab57d6146011f 48-56
+apps/server/cloudflare/oauth-agents/internal/native-browser.ts
+  s_ef745b7c44c118::t_e106d87ff90605 13-14,17,71,74-107,396-411,414-417,428
+apps/server/cloudflare/oauth-agents/internal/native-directory.ts
+  s_ef745b7c44c118::t_54f7eb79e8e6ea 9,17-18,209-235,281-300,307,353
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_7526688e8082a5 103-107,115,148-161,170,259,292,296-298,372,401,403,413,466-470,506-511,539,571,575-577,595,613,645-652,685-689,712-714,722-725,727-728,747-748,754,758,765,770,794,797,821-825,833-837,860,864,866,872,911-1004
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_a6c373686416a4 20,147,150-151,159-167,179,181,184,205,218,232,307,355,357,359,411-533
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_8fbbc03b0cf9fe 131,166,247,764-780,826-835,843,845-846,848,852-863,865,867,869-875,1156
+apps/server/src/shell/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_164981d0002c01 6,61
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_3e118a56bff7cf 122-127,138-142,145
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_e1046443d24344 196,255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1982fe4f84c25f35ef71d3b45e141ccbd6593935",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

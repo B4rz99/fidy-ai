@@ -1,8 +1,10 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { OAuthReviewBinding } from "../oauth-confirmation/contract";
 import type { CanonicalAdmissionFailure } from "../canonical-admission/contract";
+import type { UserId } from "../../src/core/identity/contract";
 import type { OAuthCaller } from "../../src/shell/oauth-agents/contract";
 import type { OAuthCanonicalAdmission } from "../../src/shell/mcp/contract";
+import type { FreshSessionSubject } from "../../src/shell/web-session/contract";
 import { Context, Data, type Effect, Option } from "effect";
 
 export class BootstrapUnavailable extends Data.TaggedError("BootstrapUnavailable")<{
@@ -10,6 +12,35 @@ export class BootstrapUnavailable extends Data.TaggedError("BootstrapUnavailable
 }> {}
 
 export class OAuthMcpCallerUnavailable extends Data.TaggedError("OAuthMcpCallerUnavailable") {}
+
+export class ReviewNotApprovable extends Data.TaggedError("ReviewNotApprovable")<{
+  readonly reason: "expired" | "claimed" | "cancelled" | "choice" | "exchanged";
+}> {}
+
+export class ProcessingConsentInactive extends Data.TaggedError("ProcessingConsentInactive") {}
+
+export class ApproverRefused extends Data.TaggedError("ApproverRefused") {}
+
+export class ApprovalUnavailable extends Data.TaggedError("ApprovalUnavailable") {}
+
+export type OAuthApprovalRefusal =
+  | ReviewNotApprovable
+  | ProcessingConsentInactive
+  | ApproverRefused
+  | ApprovalUnavailable;
+
+export type VerifiedProviderApprover = Readonly<{
+  user: UserId;
+  creates: boolean;
+  admit: Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient>;
+}>;
+
+export type OAuthApprover = Data.TaggedEnum<{
+  SignedIn: { readonly session: FreshSessionSubject };
+  ProviderVerified: { readonly verified: VerifiedProviderApprover };
+}>;
+
+export const OAuthApprover = Data.taggedEnum<OAuthApprover>();
 
 export type LocalOAuthInvocation = {
   subject: OAuthCaller;

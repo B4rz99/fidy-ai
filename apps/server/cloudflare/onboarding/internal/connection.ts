@@ -32,7 +32,7 @@ import { boundedJsonBody } from "../../http/operations";
 import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../identity/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
-import { stageNotice } from "../../whatsapp/operations";
+import { stageNotice } from "../../notices/operations";
 import {
   ConnectCodeRegistration,
   WhatsAppConnectionOffer,
@@ -494,7 +494,7 @@ const attachConnection = Effect.fn(function* (input: {
   yield* sql
     .withTransaction(
       Effect.gen(function* () {
-        yield* attach(user, pending, storage);
+        yield* attach(user, pending);
         yield* saveSettlement({
           user_id: user,
           protocol: "committed",
@@ -563,7 +563,7 @@ export const repairWhatsAppConnectionSettlements = Effect.fn(function* (
 const requireWrite = (written: boolean): Effect.Effect<void, ConnectionUnavailable> =>
   written ? Effect.void : Effect.fail(new ConnectionUnavailable({ cause: "refused" }));
 
-const attach = Effect.fn(function* (user: UserId, pending: Pending, storage: DurableObjectStorage) {
+const attach = Effect.fn(function* (user: UserId, pending: Pending) {
   const sql = yield* SqliteClient;
 
   const claimed =
@@ -592,7 +592,7 @@ const attach = Effect.fn(function* (user: UserId, pending: Pending, storage: Dur
   });
 
   yield* requireWrite((yield* sql.unsafe(grant.sql, grant.params)).length === 1);
-  yield* stageNotice(user, Notice.cases.WhatsAppConnected.make({}), storage);
+  yield* stageNotice(user, Notice.cases.WhatsAppConnected.make({}));
 });
 
 const confirm = Effect.fn(function* (

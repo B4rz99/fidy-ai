@@ -18,7 +18,7 @@ import { allowanceConsumptionCount } from "../../../quotas/operations";
 import { newId } from "../../../secret-material/operations";
 import { prepareSourcedCapture } from "../../../transactions/operations";
 import { Notice } from "../../../../src/core/notices/contract";
-import { stageNotice } from "../../../whatsapp/operations";
+import { stageNotice } from "../../../notices/operations";
 import { stageManualForwardOutcome } from "./notices";
 import {
   EmailOutcome,
@@ -201,15 +201,13 @@ const announceEmailOutcome = Effect.fn(function* (
       user: owner.user,
       receipt: owner.receipt.id,
       outcome,
-      storage: owner.storage,
     });
   }
 
   if (owner.receipt.admission === "automatic" && Option.isSome(reviewItem)) {
     yield* stageNotice(
       owner.user,
-      Notice.cases.CaptureNeedsReview.make({ item: reviewItem.value }),
-      owner.storage
+      Notice.cases.CaptureNeedsReview.make({ item: reviewItem.value })
     );
   }
 });

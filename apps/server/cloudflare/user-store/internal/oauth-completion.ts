@@ -6,7 +6,10 @@ import {
   OAuthRegistration,
   OAuthReviewChoice,
   oauthIssuer,
+  oauthResource,
 } from "../../../src/shell/oauth-agents/contract";
+import { Notice } from "../../../src/core/notices/contract";
+import { stageNotice } from "../../notices/operations";
 import {
   isReviewedOAuthExpiration,
   requestedScopes,
@@ -189,5 +192,13 @@ export const recordOAuthCompletion = Effect.fn(function* (
   );
   yield* requireWrite(
     yield* sql`UPDATE oauth_review_requests SET state='connected' WHERE id=${material.choice.requestId} AND user_id=${handoff.user_id} AND state='pending' RETURNING 1`
+  );
+  yield* stageNotice(
+    handoff.user_id,
+    Notice.cases.OAuthConnectionExpiring.make({
+      connectionId: material.connectionId,
+      expiresAt: material.expiresAt,
+      reconnectPath: oauthResource,
+    })
   );
 });

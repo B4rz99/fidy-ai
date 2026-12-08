@@ -9,7 +9,7 @@ import type { PATScopes } from "../../../src/core/tokens/contract";
 import { recordOAuthCall } from "../../../src/shell/audit/operations";
 import { liveOAuthCommitAuthority } from "../../../src/shell/oauth-agents/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { StoreCapacityUnavailable } from "../../runtime/sqlite/contract";
+import type { StoreAlarm, StoreCapacityUnavailable } from "../../runtime/sqlite/contract";
 import {
   preserveStoreAlarm,
   withStoreAdmission,
@@ -201,7 +201,7 @@ type Mutation<A, E> = Readonly<{
     input: A,
     userId: UserId,
     current: number
-  ) => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient>;
+  ) => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient | StoreAlarm>;
 }>;
 
 type Subject = Exclude<
@@ -655,7 +655,7 @@ const authorizedWork = Effect.fn(function* <E>({
   call: Call;
   invocation: Invocation;
   admission: Effect.Effect<void, StoreCapacityUnavailable>;
-  work: () => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient>;
+  work: () => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient | StoreAlarm>;
 }>) {
   const confirmation = yield* confirmCall(call);
 

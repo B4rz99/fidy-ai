@@ -1,4 +1,5 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../runtime/sqlite/contract";
 import type { OAuthReviewBinding } from "../oauth-confirmation/contract";
 import type { CanonicalAdmissionFailure } from "../canonical-admission/contract";
 import type { OAuthCaller } from "../../src/shell/oauth-agents/contract";
@@ -19,7 +20,11 @@ export type LocalOAuthInvocation = {
   admission: OAuthCanonicalAdmission;
   review: (
     current: number
-  ) => Effect.Effect<Option.Option<OAuthReviewBinding>, CanonicalAdmissionFailure, SqliteClient>;
+  ) => Effect.Effect<
+    Option.Option<OAuthReviewBinding>,
+    CanonicalAdmissionFailure,
+    SqliteClient | StoreAlarm
+  >;
 };
 
 export const CurrentOAuthInvocation = Context.Reference<Option.Option<LocalOAuthInvocation>>(

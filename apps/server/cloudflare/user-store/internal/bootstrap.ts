@@ -113,9 +113,9 @@ const establishUser = Effect.fn(function* (
 ) {
   const sql = yield* SqliteClient;
 
-  if (Option.isSome(recovery)) {
+  if (Option.isSome(recovery) && recovery.value.generation !== 0) {
     const exact =
-      yield* sql`SELECT 1 FROM browser_handoffs WHERE id=${handoff.id} AND recovery_generation=${recovery.value.generation} AND recovery_generation>0`;
+      yield* sql`SELECT 1 FROM browser_handoffs WHERE id=${handoff.id} AND recovery_generation=${recovery.value.generation} AND lower(hex(recovery_digest))=${Hex.encode(recovery.value.recoveryDigest)}`;
 
     if (exact.length !== 1) return false;
   }
@@ -145,11 +145,18 @@ const establishUser = Effect.fn(function* (
 });
 
 type CompletionBody = Readonly<
-  { status: "created"; backupRecoveryCode: string } | { status: "approved" }
+  | { status: "created"; backupRecoveryCode: string }
+  | { status: "disclosed"; backupRecoveryCode: string }
+  | { status: "approved" }
 >;
 
-const completionResult = (created: boolean, recovery: Recovery): CompletionBody =>
-  created ? { status: "created", backupRecoveryCode: recovery.code } : { status: "approved" };
+const completionResult = (created: boolean, recovery: Recovery): CompletionBody => {
+  if (created) return { status: "created", backupRecoveryCode: recovery.code };
+
+  return recovery.generation === 0
+    ? { status: "approved" }
+    : { status: "disclosed", backupRecoveryCode: recovery.code };
+};
 
 type OwnerApproval = Readonly<{
   handoff: Handoff;
@@ -179,7 +186,16 @@ const establishOwner = Effect.fn(function* ({
 }>) {
   if (create) return yield* establishUser(handoff, now, Option.some(recovery));
 
-  return yield* proveHandoffOwner(handoff);
+  if (!(yield* proveHandoffOwner(handoff))) return false;
+
+  if (recovery.generation === 0) return true;
+
+  const sql = yield* SqliteClient;
+
+  const exact =
+    yield* sql`SELECT 1 FROM browser_handoffs WHERE id=${handoff.id} AND recovery_generation=${recovery.generation} AND lower(hex(recovery_digest))=${Hex.encode(recovery.recoveryDigest)}`;
+
+  return exact.length === 1;
 });
 
 const approveOwner = Effect.fn(function* ({ handoff, now, recovery }: OwnerApproval) {
@@ -233,26 +249,25 @@ const activate = Effect.fn(function* ({ handoff, digest, recovery }: Activation)
   return yield* approveOwner({ handoff, now, recovery });
 });
 
-const signupRecoveryRequired = (handoff: Handoff): boolean =>
-  unestablishedFirstAttempt(handoff) && handoff.intent === "signup";
-
-const reserveSignupRecovery = Effect.fn(function* ({
+const reserveRecovery = Effect.fn(function* ({
   handoff,
   digest,
   env,
   recoveryDigest,
+  required,
 }: Readonly<{
   handoff: Handoff;
   digest: string;
   env: Environment;
   recoveryDigest: Uint8Array;
+  required: boolean;
 }>) {
   const sql = yield* SqliteClient;
 
-  if (!signupRecoveryRequired(handoff)) return 0;
+  if (!required) return 0;
 
   const [candidate] =
-    yield* sql`UPDATE browser_handoffs SET recovery_generation=recovery_generation+1 WHERE id=${handoff.id} AND outcome='pending' RETURNING recovery_generation`;
+    yield* sql`UPDATE browser_handoffs SET recovery_generation=recovery_generation+1,recovery_digest=${recoveryDigest} WHERE id=${handoff.id} AND outcome='pending' RETURNING recovery_generation`;
 
   if (candidate === undefined) {
     const result = yield* checkHandoff(handoff, digest, yield* Clock.currentTimeMillis);
@@ -299,9 +314,24 @@ const reserveAndActivate = Effect.fn(function* ({
     yield* registerUserLifetime(env.MAINTENANCE, handoff.user_id);
   }
 
+  const sql = yield* SqliteClient;
+  const owner = freshSignup(handoff) || (yield* proveHandoffOwner(handoff));
+
+  const missing =
+    owner &&
+    (yield* sql`SELECT 1 FROM backup_recovery_credentials WHERE user_id=${handoff.user_id}`)
+      .length === 0;
+
   const code = sampleRecoveryCode();
   const recoveryDigest = yield* Effect.tryPromise(() => recoveryCodeDigest(code));
-  const generation = yield* reserveSignupRecovery({ handoff, digest, env, recoveryDigest });
+
+  const generation = yield* reserveRecovery({
+    handoff,
+    digest,
+    env,
+    recoveryDigest,
+    required: missing,
+  });
 
   const recovery = { code, recoveryDigest, generation };
 

@@ -283,7 +283,7 @@ const accountCompletionOutcome = (
 
   if (completion === "refused") return Option.some({ type: "issue", issue: "refused" });
 
-  if (completion.status === "created") {
+  if (completion.status === "created" || completion.status === "disclosed") {
     return Option.some({ type: "disclosed", code: completion.backupRecoveryCode });
   }
 

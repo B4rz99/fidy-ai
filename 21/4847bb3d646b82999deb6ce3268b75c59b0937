@@ -1,0 +1,19 @@
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_7dd47816f55b78 384-393,401-402,22169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "214847bb3d646b82999deb6ce3268b75c59b0937",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

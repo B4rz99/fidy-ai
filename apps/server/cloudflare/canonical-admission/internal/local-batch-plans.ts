@@ -1,4 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { Data, Effect, Option, Schema } from "effect";
 import {
   type CanonicalAdmissionFailure,
@@ -23,7 +24,7 @@ export type Context = { user: UserId; current: number; storage: DurableObjectSto
 export type Prepare = (
   input: unknown,
   context: Context
-) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient>;
+) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>;
 
 export type SelectedChild<Owner> = {
   callId: string;
@@ -74,7 +75,7 @@ type Planned = { child: Child; plan: LocalMutationPlan };
 export type Audit = (
   child: Pick<Child, "operation" | "index">,
   outcome: CanonicalOutcome
-) => Effect.Effect<void, CanonicalAdmissionFailure, SqliteClient>;
+) => Effect.Effect<void, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>;
 
 const reserveTargets = (
   plan: LocalMutationPlan,

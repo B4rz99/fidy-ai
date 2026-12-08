@@ -74,8 +74,7 @@ export const readLocalReviewWorkspace: typeof reviewWorkspace = (...args) =>
 
 export const readLocalForwarding: typeof readForwarding = (...args) => readForwarding(...args);
 
-export const syncLocalFilterRevisions: typeof syncFilterRevisions = (storage) =>
-  syncFilterRevisions(storage);
+export const syncLocalFilterRevisions: typeof syncFilterRevisions = () => syncFilterRevisions();
 
 export const forwardingAddressOf: typeof forwardingAddressOfOwned = (...args) =>
   forwardingAddressOfOwned(...args);

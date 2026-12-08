@@ -1,7 +1,3 @@
-import {
-  deliverNotices as deliverNoticesOwned,
-  repairNoticeAlarm as repairNoticeAlarmOwned,
-} from "./internal/notice-delivery";
 import { refuseVoice } from "./internal/voice-refusal";
 import {
   nativeDeliveryRequest as nativeDeliveryRequestOwned,
@@ -19,9 +15,3 @@ export const routeWhatsAppStatus: typeof routeWhatsAppStatusOwned = (...args) =>
   routeWhatsAppStatusOwned(...args);
 
 export const nativeVoiceRefusal: typeof refuseVoice = (input) => refuseVoice(input);
-
-export const deliverLocalNotices: typeof deliverNoticesOwned = (...args) =>
-  deliverNoticesOwned(...args);
-
-export const repairLocalNoticeAlarm: typeof repairNoticeAlarmOwned = (...args) =>
-  repairNoticeAlarmOwned(...args);

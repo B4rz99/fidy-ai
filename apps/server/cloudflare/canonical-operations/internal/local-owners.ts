@@ -1,3 +1,4 @@
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { recurringDiscoveryIntervalMs } from "../../recurring/contract";
 import {
@@ -84,14 +85,14 @@ type Context = { user: UserId; current: number; storage: DurableObjectStorage } 
 type Prepare = (
   input: unknown,
   context: Context
-) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient>;
+) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>;
 
 const owner = <Id extends OperationId, E>(
   id: Id,
   prepare: (
     input: CanonicalInput<Id>,
     context: Context
-  ) => Effect.Effect<LocalMutationPlan, E, SqliteClient>
+  ) => Effect.Effect<LocalMutationPlan, E, SqliteClient | StoreAlarm>
 ): readonly [string, Prepare] => [
   id,
   (input, context) =>
@@ -145,7 +146,7 @@ const readOwner = <Id extends OperationId, E>(
   read: (
     input: CanonicalInput<Id>,
     context: Context
-  ) => Effect.Effect<LocalMutationResult, E, SqliteClient>
+  ) => Effect.Effect<LocalMutationResult, E, SqliteClient | StoreAlarm>
 ): readonly [string, Prepare] =>
   owner(id, (input, context) =>
     Effect.succeed(
@@ -326,8 +327,8 @@ export const localBatchOwners = new Map<string, Prepare>([
   owner("memory.forget", ({ params }, { user, current }) =>
     prepareLocalMemory({ kind: "forget", id: params.id }, user, current)
   ),
-  owner("ingestion.enableEmailForwarding", (_input, { user, storage }) =>
-    prepareLocalForwardingEnable(user, storage)
+  owner("ingestion.enableEmailForwarding", (_input, { user }) =>
+    prepareLocalForwardingEnable(user)
   ),
   owner("ingestion.skipNeedsReviewItem", ({ params }, context) =>
     Effect.gen(function* () {

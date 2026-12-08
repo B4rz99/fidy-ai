@@ -52,7 +52,6 @@ import {
   repairLocalHostedAlarm,
 } from "../agent/runtime";
 import { replaceLocalProposedAnswer } from "../agent/operations";
-import { forwardingAddressStanding } from "../whatsapp/operations";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
 import { confirmHandoffUrl, localDrainUrl, localPurgeUrl } from "../erasure-store/contract";
 import {
@@ -198,13 +197,13 @@ import {
   statusDeliveryUrl,
   voiceRefusalUrl,
 } from "../whatsapp/contract";
+import { nativeDeliveryRequest, nativeVoiceRefusal } from "../whatsapp/runtime";
+import { sendWhatsAppOnce, whatsappNoticeReach } from "../whatsapp/operations";
 import {
-  deliverLocalNotices,
-  nativeDeliveryRequest,
-  nativeVoiceRefusal,
-  repairLocalNoticeAlarm,
-} from "../whatsapp/runtime";
-import { repairNoticeWarningAlarm, stageNoticeWarnings } from "../notices/operations";
+  deliverNotices,
+  forwardingAddressStanding,
+  repairNoticeAlarm,
+} from "../notices/operations";
 import type { NoticeEnvironment } from "../whatsapp/contract";
 import {
   type LocalBillingCollection,
@@ -382,7 +381,10 @@ const deliverThenOffer = Effect.fn(
   ) {
     const delivered = yield* Effect.scoped(
       Effect.flatMap(Layer.build(noticeSenders(env)), (services) =>
-        deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
+        deliverNotices({
+          reach: whatsappNoticeReach,
+          sendOnce: (input) => sendWhatsAppOnce(input, env),
+        }).pipe(Effect.provideContext(services))
       )
     );
 
@@ -602,8 +604,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
           advanceOnboarding(this.env, this.ctx.storage),
-          stageNoticeWarnings(this.ctx.storage),
-          syncLocalFilterRevisions(this.ctx.storage),
+          syncLocalFilterRevisions(),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),
@@ -851,11 +852,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     return this.runtime.runPromise(
       request.url === localSignupUrl
         ? unavailableOnFailure(
-            createWhatsAppUser(
-              request,
-              { maintenance: this.env.MAINTENANCE, storage: this.ctx.storage },
-              this.owns
-            )
+            createWhatsAppUser(request, { maintenance: this.env.MAINTENANCE }, this.owns)
           )
         : unavailableOnFailure(completeLocalBootstrap(request, this.env, this.owns))
     );
@@ -931,8 +928,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLoginAlarm(current, storage),
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
-            repairLocalNoticeAlarm(current, storage),
-            repairNoticeWarningAlarm(current, storage),
+            repairNoticeAlarm(current),
             onboardingWake(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),

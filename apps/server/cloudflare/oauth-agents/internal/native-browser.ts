@@ -9,7 +9,14 @@ import {
   requestedScopes,
 } from "../../../src/core/oauth-agents/operations";
 import { grantOAuthConsent } from "../../../src/shell/consent/operations";
-import { OAuthConnected, oauthIssuer, oauthPaths } from "../../../src/shell/oauth-agents/contract";
+import {
+  OAuthConnected,
+  oauthIssuer,
+  oauthPaths,
+  oauthResource,
+} from "../../../src/shell/oauth-agents/contract";
+import { Notice } from "../../../src/core/notices/contract";
+import { stageNotice } from "../../notices/operations";
 import { PATScopes } from "../../../src/core/tokens/contract";
 import {
   boundSecuritySessionLookup,
@@ -378,6 +385,14 @@ const connectReview = Effect.fn(function* (
 
     yield* sql`UPDATE oauth_connections SET code_digest=${digest},code_challenge=${pending.code_challenge},code_expires_at_ms=${codeExpires} WHERE id=${connectionId}`;
     yield* sql`UPDATE oauth_review_requests SET state='connected' WHERE id=${choice.requestId}`;
+    yield* stageNotice(
+      user,
+      Notice.cases.OAuthConnectionExpiring.make({
+        connectionId,
+        expiresAt,
+        reconnectPath: oauthResource,
+      })
+    );
     const callback = new URL(pending.redirect_uri);
     callback.searchParams.set("code", Redacted.value(code));
     callback.searchParams.set("iss", oauthIssuer);

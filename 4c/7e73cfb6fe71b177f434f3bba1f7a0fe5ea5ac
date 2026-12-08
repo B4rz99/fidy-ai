@@ -1,0 +1,37 @@
+apps/server/.dependency-cruiser.mjs
+  s_ef745b7c44c118::t_c24cd38483d91b 117
+apps/server/cloudflare/agent/internal/local-channel-delivery.ts
+  s_ef745b7c44c118::t_329f14c7ec448e 14
+apps/server/cloudflare/insights/runtime.ts
+  s_ef745b7c44c118::t_86d9a48e3e2c12 49
+apps/server/cloudflare/notices/internal/delivery.ts
+  s_ef745b7c44c118::t_98669377730a6f 21
+apps/server/cloudflare/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_010f6dcaed66bc 38
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_5f2ad00c552724 9,415,440
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_f27ff38cfbc7df 81
+apps/server/cloudflare/whatsapp/internal/notice-channel.ts
+  s_ef745b7c44c118::t_696e6cdfae6d51 20
+apps/server/src/shell/channels/whatsapp/operations.ts
+  s_ef745b7c44c118::t_47481259664345 4-9,11-12,19-35,46-55,211-293
+apps/server/test/shell/channels/whatsapp/kapso-client.test.ts
+  s_ef745b7c44c118::t_4a77282a94f764 42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c7e73cfb6fe71b177f434f3bba1f7a0fe5ea5ac",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

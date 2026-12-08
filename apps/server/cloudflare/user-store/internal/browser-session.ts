@@ -22,6 +22,7 @@ import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { onboardingStanding } from "../../onboarding/operations";
 import { absentSessionResponse, sessionCookie, sessionDigest } from "../../web-session/operations";
 import { WebSessionId } from "../../../src/core/web-session/contract";
+import { appLoginPaths } from "../../../src/shell/browser-login/contract";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
@@ -164,6 +165,8 @@ const observe = Effect.fn(function* (input: Observation) {
   );
 });
 
+const logoutPaths = new Set<string>(["/web/session/logout", appLoginPaths.logout]);
+
 const bareBinding = (url: URL): boolean =>
   url.pathname === browserSessionBindingPath && !url.searchParams.has("context");
 
@@ -190,13 +193,13 @@ export const browserSessionRequest = Effect.fn(
 
       if (expected !== session.id) return noAuthority();
 
-      if (url.pathname === "/web/session/logout") {
+      if (logoutPaths.has(url.pathname)) {
         const revoked =
           yield* sql`UPDATE web_sessions SET revoked_at_ms=${now} WHERE id=${session.id} AND user_id=${session.user_id} AND revoked_at_ms IS NULL RETURNING id`;
 
         if (revoked.length !== 1) return yield* new SessionWriteUnavailable();
 
-        return absentSessionResponse("/web/session/logout");
+        return absentSessionResponse(url.pathname);
       }
 
       if (bareBinding(url)) return json({ binding: session.id });

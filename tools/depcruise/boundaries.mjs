@@ -11,6 +11,7 @@ const testSource = /(?:\.(?:test|spec|fixture)|\.test-fixture)\.[cm]?[jt]sx?$/u;
 const compositionRoots = new Set([
   "cloudflare/recovery/support-recovery.test.ts",
   "../cli/src/direct-client/runtime.ts",
+  "../mobile/src/runtime.ts",
   "../cli/test/direct-client/resources.test.ts",
   "../web/src/transport/browser-http-policy.ts",
   "../web/test/transport/client.node.test.ts",
@@ -46,7 +47,9 @@ const testRunner = new Set([
 ]);
 
 const sharedTestSupport = new Set([
+  "../../scripts/dev-app-api.ts",
   "../../scripts/dev-browser-api.ts",
+  "cloudflare/app-login.test-fixture.ts",
   "cloudflare/signed-whatsapp.test-fixture.ts",
   "cloudflare/openai.test-fixture.ts",
   "src/shell/testing/credential-evidence-harness.ts",

@@ -1,6 +1,7 @@
 import {
   OperationAccessCaller,
   OperationAccessDecision,
+  type WebSessionCarrier,
 } from "../../../src/shell/canonical-policy/contract";
 import { confirmLocalOAuth } from "../../oauth-confirmation/operations";
 import { resolveLocalOAuthCaller } from "../../oauth-agents/operations";
@@ -30,7 +31,10 @@ import {
   grantsRequiredTier,
 } from "../../../src/shell/canonical-operations/operations";
 import { listLaunchCategories } from "../../../src/core/categories/operations";
-import { decideOperationAccess } from "../../../src/shell/canonical-policy/operations";
+import {
+  admitsAppCarrier,
+  decideOperationAccess,
+} from "../../../src/shell/canonical-policy/operations";
 import { patRouteHeader } from "../../directory/contract";
 import { decodeQuotaStatus, quotaStatusSelection } from "../../quotas/operations";
 import { localPATCredential, patRouteProof } from "../../tokens/operations";
@@ -39,6 +43,7 @@ import {
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
+  sessionCarrier,
 } from "../../web-session/operations";
 import { newId } from "../../secret-material/operations";
 import {
@@ -111,11 +116,13 @@ const bodyResponse = (status: number, body: string): Response =>
 
 const resolveSession = Effect.fn(function* ({
   proof,
+  carrier,
   owns,
   current,
   sessionLookup,
 }: {
   proof: Awaited<ReturnType<typeof readBoundWebSessionProof>>;
+  carrier: WebSessionCarrier;
   owns: (user: string) => boolean;
   current: number;
   sessionLookup: typeof boundSessionLookup;
@@ -136,6 +143,7 @@ const resolveSession = Effect.fn(function* ({
 
   return {
     sessionId: session.value.id,
+    carrier,
     userId: yield* Schema.decodeEffect(UserId)(session.value.userId),
   };
 });
@@ -184,7 +192,7 @@ export const localProof = Effect.fn(function* (
   const proof = yield* Effect.tryPromise(() => readBoundWebSessionProof(request));
 
   return (current: number): ReturnType<typeof resolveSession> =>
-    resolveSession({ proof, owns, current, sessionLookup });
+    resolveSession({ proof, carrier: sessionCarrier(request), owns, current, sessionLookup });
 });
 
 type Mutation<A, E> = Readonly<{
@@ -217,7 +225,10 @@ const suggestionCallerFor = (subject: Subject): SuggestedOperationCaller => {
     };
   }
 
-  return { accessCaller: OperationAccessCaller.WebSession({ fresh: false }), tier: "free" };
+  return {
+    accessCaller: OperationAccessCaller.WebSession({ fresh: false, carrier: subject.carrier }),
+    tier: "free",
+  };
 };
 
 export type Call = Readonly<{
@@ -566,16 +577,22 @@ export const complete = Effect.fn(function* (
   });
 });
 
-const deniedAccess = (call: Pick<Call, "subject" | "operation">): boolean =>
-  !("sessionId" in call.subject) &&
-  !OperationAccessDecision.$is("Allowed")(
+const deniedAccess = (call: Pick<Call, "subject" | "operation">): boolean => {
+  const { subject, operation } = call;
+
+  if ("sessionId" in subject) {
+    return subject.carrier === "app" && !admitsAppCarrier(operation.policy);
+  }
+
+  return !OperationAccessDecision.$is("Allowed")(
     decideOperationAccess(
-      call.operation.policy.access,
-      "oauth" in call.subject
-        ? OperationAccessCaller.OAuthAgent({ capabilities: call.subject.scopes })
-        : OperationAccessCaller.PAT({ capabilities: call.subject.scopes })
+      operation.policy.access,
+      "oauth" in subject
+        ? OperationAccessCaller.OAuthAgent({ capabilities: subject.scopes })
+        : OperationAccessCaller.PAT({ capabilities: subject.scopes })
     )
   );
+};
 
 export const localRetryKey = Effect.fnUntraced(function* (request: Request) {
   return request.headers.has("authorization") || Option.isSome(yield* CurrentOAuthInvocation)

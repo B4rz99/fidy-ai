@@ -1,0 +1,23 @@
+{
+  "name": "@fidy/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "fidy-app": "cli/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --bun vitest run",
+    "lint:deps": "bun ../../tools/depcruise/run.mjs . src cli test"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.7",
+    "@fidy/server": "workspace:0.0.0",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.7",
+    "vitest": "5.1.2"
+  }
+}

@@ -2,8 +2,8 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { RotatedBackupRecoveryCode } from "~/core/recovery/contract";
 import {
   AtomicBatchEligible,
+  browserOperationPolicy,
   freshWebSessionOnly,
-  operationPolicy,
 } from "~/shell/canonical-policy/contract";
 import { OperationResponse } from "~/shell/public-http/contract";
 
@@ -18,7 +18,7 @@ const rotateBackupRecoveryCode = HttpApiEndpoint.post(
   )
   .annotate(AtomicBatchEligible, false)
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",

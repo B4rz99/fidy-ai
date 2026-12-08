@@ -29,6 +29,7 @@ const ownedPaths: ReadonlyArray<{
 }> = [
   { prefix: "apps/server/", jobs: runtimeJobs },
   { prefix: "apps/cli/", jobs: runtimeJobs },
+  { prefix: "apps/mobile/", jobs: runtimeJobs },
   { prefix: "infra/cloudflare/", jobs: runtimeJobs },
   {
     prefix: "apps/site/",

@@ -1,4 +1,5 @@
 import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { appLoginPaths } from "~/shell/browser-login/contract";
 import { Option, Schema } from "effect";
 import { WebSessionId } from "../../src/core/web-session/contract";
 import { type AuthenticatedWebSession, type BoundWebSessionLookup } from "./contract";
@@ -8,7 +9,11 @@ import {
   sessionDigestLookup,
 } from "./internal/authentication";
 import {
+  hasBrowserCarrier as nativeHasBrowserCarrier,
+  sessionBearer as nativeSessionBearer,
+  sessionCarrier as nativeSessionCarrier,
   sessionCookie as nativeSessionCookie,
+  sessionCookieHeader as nativeSessionCookieHeader,
   sessionDigest as nativeSessionDigest,
   sessionSetCookie as nativeSessionSetCookie,
 } from "./internal/credentials";
@@ -58,11 +63,26 @@ export const sessionSetCookie: typeof nativeSessionSetCookie = (...args) =>
 
 export const sessionCookie: typeof nativeSessionCookie = (...args) => nativeSessionCookie(...args);
 
+export const sessionCookieHeader: typeof nativeSessionCookieHeader = (...args) =>
+  nativeSessionCookieHeader(...args);
+
+export const sessionBearer: typeof nativeSessionBearer = (...args) => nativeSessionBearer(...args);
+
+export const hasBrowserCarrier: typeof nativeHasBrowserCarrier = (...args) =>
+  nativeHasBrowserCarrier(...args);
+
+export const sessionCarrier: typeof nativeSessionCarrier = (...args) =>
+  nativeSessionCarrier(...args);
+
 export const sessionDigest: typeof nativeSessionDigest = (...args) => nativeSessionDigest(...args);
 
 export const absentSessionResponse = (path: string): Response => {
   if (path === "/web/session/binding") {
     return Response.json({ binding: null }, { headers: { "cache-control": "no-store" } });
+  }
+
+  if (path === appLoginPaths.logout) {
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
 
   if (path === "/web/session/logout") {

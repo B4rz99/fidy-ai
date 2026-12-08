@@ -17,7 +17,7 @@ import {
   OperationAccessDecision,
   type OperationPolicyValue,
 } from "~/shell/canonical-policy/contract";
-import { decideOperationAccess, isHostedVisible } from "~/shell/canonical-policy/operations";
+import { decideOperationPolicy, isHostedVisible } from "~/shell/canonical-policy/operations";
 import { type PartialInput } from "~/shell/partial-input/contract";
 import {
   NextOperations,
@@ -68,9 +68,8 @@ export const canCallOperation: {
 } = Function.dual(
   2,
   (self: OperationPolicyValue, caller: SuggestedOperationCaller): boolean =>
-    OperationAccessDecision.$is("Allowed")(
-      decideOperationAccess(self.access, caller.accessCaller)
-    ) && grantsRequiredTier({ requiredTier: self.requiredTier, callerTier: caller.tier })
+    OperationAccessDecision.$is("Allowed")(decideOperationPolicy(self, caller.accessCaller)) &&
+    grantsRequiredTier({ requiredTier: self.requiredTier, callerTier: caller.tier })
 );
 
 const validationOptions = {

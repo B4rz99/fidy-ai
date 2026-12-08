@@ -288,5 +288,12 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE whatsapp_routes ADD COLUMN retry_attempts INTEGER NOT NULL DEFAULT 0",
       ],
     },
+    {
+      version: 20,
+      id: "session-route-carrier",
+      statements: [
+        "ALTER TABLE session_routes ADD COLUMN carrier TEXT NOT NULL DEFAULT 'browser' CHECK(carrier IN('browser','app'))",
+      ],
+    },
   ],
 };

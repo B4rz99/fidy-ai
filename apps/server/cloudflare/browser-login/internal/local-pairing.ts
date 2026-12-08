@@ -1,6 +1,7 @@
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { Clock, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schema } from "effect";
-import { proofPolicy } from "../contract";
+import { pairingRedemptionPaths, proofPolicy } from "../contract";
+import type { WebSessionCarrier } from "../../../src/shell/canonical-policy/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import {
   ChannelCallerCheck,
@@ -147,6 +148,20 @@ const sessionRoute = Effect.fn(function* (
   );
 });
 
+const authenticatedResponse = (token: string, carrier: WebSessionCarrier): Response =>
+  carrier === "app"
+    ? Response.json(
+        { status: "authenticated", session: token },
+        { headers: { "cache-control": "no-store" } }
+      )
+    : Response.json(
+        { status: "authenticated" },
+        { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
+      );
+
+const pairingCarrier = (request: Request): WebSessionCarrier =>
+  new URL(request.url).pathname === pairingRedemptionPaths.app ? "app" : "browser";
+
 export const redeemLocalPairing = Effect.fn(function* (
   request: Request,
   directory: Pick<DurableObjectNamespace, "getByName">,
@@ -180,6 +195,7 @@ export const redeemLocalPairing = Effect.fn(function* (
     pairingId,
     attemptId: prepare.attempt,
     hard,
+    carrier: pairingCarrier(request),
   });
 
   const sql = yield* SqliteClient;
@@ -207,10 +223,7 @@ export const redeemLocalPairing = Effect.fn(function* (
 
     if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
 
-    return Response.json(
-      { status: "authenticated" },
-      { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
-    );
+    return authenticatedResponse(token, pairingCarrier(request));
   }).pipe(withStoreCapacity("growth"));
 
   return yield* sessionRoute(directory, registerSessionUrl, body).pipe(

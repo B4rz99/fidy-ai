@@ -7,6 +7,11 @@ import {
 
 import { cliDistributionResponse } from "./cli-distribution/runtime";
 import {
+  appLoginPaths,
+  browserLoginPaths,
+  loginPairingPaths,
+} from "../src/shell/browser-login/contract";
+import {
   microsoftProviderPaths,
   providerLinkPaths,
   providerPaths,
@@ -42,6 +47,8 @@ import { Cause, Effect, Option } from "effect";
 import { cloudflareWorkerTelemetry, observeWorkerRequest } from "./runtime/telemetry/operations";
 import { browserOrigins, productionTopology } from "./runtime/contract";
 import { patBrowserRoute, patDirectRoute, patMethods, patRoute } from "./tokens/operations";
+import { patBearerPrefix } from "../src/core/tokens/contract";
+import { hasBrowserCarrier } from "./web-session/operations";
 import { canonicalMethods, canonicalOperation, canonicalRoute } from "./routing/operations";
 import { bancolombiaSandboxResponse } from "./bancolombia-sandbox/operations";
 import { connectionCallbackPath } from "./connections/contract";
@@ -206,7 +213,11 @@ const callbackPath = "/providers/kapso/callback";
 
 const wompiBillingEventPath = "/providers/wompi/billing-events";
 
-const pairingPaths = ["/web/pairings", "/web/pairings/redeem", "/web/session/logout"] as const;
+const pairingPaths = [
+  browserLoginPaths.start,
+  browserLoginPaths.redeem,
+  "/web/session/logout",
+] as const;
 
 const userPath = "/user";
 
@@ -263,6 +274,7 @@ const postPaths = new Set<string>([
   providerPaths.complete,
   ...emailAuthenticationPaths,
   ...pairingPaths,
+  ...Object.values(appLoginPaths),
   statementStagingPath,
   ...hostedBrowserPaths,
 ]);
@@ -427,13 +439,19 @@ const forwardsSession = (request: Request, path: string): boolean =>
   (path === listCategoriesPath && request.headers.has("cookie"));
 
 const credentialPath = (path: string): boolean =>
-  path === userPath || transactionPath(path) || memoryPath(path);
+  path === userPath || path === appLoginPaths.logout || transactionPath(path) || memoryPath(path);
+
+const browserHeldSessionBearer = (request: Request): boolean =>
+  request.headers.has("origin") &&
+  request.headers.get("authorization")?.startsWith("Bearer " + patBearerPrefix) !== true;
 
 const credentialBearerHeaders = (request: Request, path: string): Option.Option<Headers> =>
   credentialPath(path) && !request.headers.has("cookie") && request.headers.has("authorization")
     ? Option.some(
         new Headers({
-          authorization: request.headers.get("authorization") ?? "",
+          authorization: browserHeldSessionBearer(request)
+            ? ""
+            : (request.headers.get("authorization") ?? ""),
           "content-type": request.headers.get("content-type") ?? "",
         })
       )
@@ -606,8 +624,7 @@ const anonymousSourceHeader = (path: string): string =>
 
 const needsProviderSource = (path: string): boolean =>
   [
-    "/web/pairings",
-    "/web/pairings/redeem",
+    ...loginPairingPaths,
     ...Object.values(providerPaths),
     ...Object.values(microsoftProviderPaths),
   ].some((owned) => owned === path);
@@ -734,6 +751,12 @@ const mixedConsentCredentials = (request: Request, path: string): boolean =>
   request.headers.has("authorization") &&
   request.headers.has("cookie");
 
+const appPath = (path: string): boolean =>
+  Object.values(appLoginPaths).some((owned) => owned === path);
+
+const browserCarrierOnAppPath = (request: Request, path: string): boolean =>
+  appPath(path) && hasBrowserCarrier(request);
+
 const rejectsMcpIngress = (request: Request, browserOrigin: string): boolean => {
   const url = new URL(request.url);
 
@@ -761,6 +784,7 @@ const rejectedBrowserProof = (
   const path = new URL(request.url).pathname;
 
   return (
+    browserCarrierOnAppPath(request, path) ||
     mixedConsentCredentials(request, path) ||
     (requiresBrowserOrigin(request, path) && !Option.contains(origin, environment.BROWSER_ORIGIN))
   );

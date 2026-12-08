@@ -15,12 +15,16 @@ import {
 
 import {
   currentMountedBinding,
+  routeAppSessionRequest,
   routeBootstrapRequest,
   routeBrowserSession,
   routeConnectionCallback,
   routePATRequest,
   routeSessionRequest,
 } from "../../directory/operations";
+import { sessionBearer } from "../../web-session/operations";
+import { admitsAppCarrier } from "../../../src/shell/canonical-policy/operations";
+import { appLoginPaths, loginPairingPaths } from "../../../src/shell/browser-login/contract";
 
 import { sampleReviewPath } from "../../../src/core/ingestion/contract";
 
@@ -230,6 +234,16 @@ const authorizedCanonicalResponse = (
 ): Effect.Effect<Response> => {
   if (operation.id === "ingestion.submitForExtraction") return statementUploadResponse(request);
 
+  if (Option.isSome(sessionBearer(request))) {
+    if (!admitsAppCarrier(operation.policy)) {
+      return Effect.succeed(jsonResponse('{"status":"forbidden"}', HTTP_FORBIDDEN));
+    }
+
+    return routeAppSessionRequest({ request, environment }).pipe(
+      observeCanonicalResponse(operation.id)
+    );
+  }
+
   if (request.headers.has("authorization")) {
     return routePATRequest({ request, environment }).pipe(observeCanonicalResponse(operation.id));
   }
@@ -416,8 +430,7 @@ const reservedBindingResponse = <E, R>(
     : mounted(request, environment, work);
 
 const isPairingRequest = (request: Request): boolean =>
-  request.method === "POST" &&
-  ["/web/pairings", "/web/pairings/redeem"].includes(new URL(request.url).pathname);
+  request.method === "POST" && loginPairingPaths.includes(new URL(request.url).pathname);
 
 const dispatchCoreHttp = ({
   request,
@@ -515,6 +528,26 @@ const nativeSessionWrite = (path: string, nativePrivacy: boolean): boolean =>
     path
   );
 
+const appSessionPath = (request: Request, path: string): boolean =>
+  request.method === "POST"
+    ? path === appLoginPaths.logout
+    : request.method === "GET" && path === "/user" && Option.isSome(sessionBearer(request));
+
+const bearerIdentityResponse = (
+  input: RequestExecution,
+  path: string
+): Option.Option<Effect.Effect<Response>> => {
+  const { request, environment } = input;
+
+  if (appSessionPath(request, path)) {
+    return Option.some(routeAppSessionRequest({ request, environment }));
+  }
+
+  return request.method === "GET" && path === "/user" && request.headers.has("authorization")
+    ? Option.some(routePATRequest({ request, environment }))
+    : Option.none();
+};
+
 const nativeIdentityResponse = (
   input: RequestExecution
 ): Option.Option<Effect.Effect<Response>> => {
@@ -529,9 +562,9 @@ const nativeIdentityResponse = (
     return Option.some(routeSessionRequest({ request, environment }));
   }
 
-  if (request.method === "GET" && path === "/user" && request.headers.has("authorization")) {
-    return Option.some(routePATRequest({ request, environment }));
-  }
+  const bearerIdentity = bearerIdentityResponse(input, path);
+
+  if (Option.isSome(bearerIdentity)) return bearerIdentity;
 
   if (
     ["GET /user", "GET /web/session/binding", "POST /web/session/logout"].includes(

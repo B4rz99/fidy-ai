@@ -35,9 +35,9 @@ import {
   omittedTag,
 } from "~/shell/public-http/contract";
 import {
+  browserOperationPolicy,
   freshWebOrVerifiedWhatsAppHosted,
   freshWebSessionOnly,
-  operationPolicy,
   webOrHosted,
   webSessionOnly,
 } from "~/shell/canonical-policy/contract";
@@ -164,7 +164,7 @@ const listPATs = HttpApiEndpoint.get("listPATs", "/pats", {
     "List safe metadata for the User's currently usable PATs. Credential material and terminal lifecycle history are never returned."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: webOrHosted,
       requiredTier: "free",
       agentConfirmation: "not-required",
@@ -191,7 +191,7 @@ const getPATActivity = HttpApiEndpoint.get("getPATActivity", "/pats/:shortId/act
     "Answer activity questions for one of the User's PATs by safe short id, including expired or revoked grants. Returns at most the latest 50 retained canonical outcomes, newest first. Empty history means no retained activity, not that the PAT was never used; retainedSince gives the retention cutoff and hasMore indicates additional retained entries. Never request or supply a bearer."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: webOrHosted,
       requiredTier: "free",
       agentConfirmation: "not-required",
@@ -209,7 +209,7 @@ const revokePAT = HttpApiEndpoint.delete("revokePAT", "/pats/:shortId", {
     "Revoke one User-owned PAT by safe short id. Unknown and foreign identifiers are indistinguishable; an owned retry is idempotent."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebOrVerifiedWhatsAppHosted,
       requiredTier: "free",
       agentConfirmation: "required",
@@ -225,7 +225,7 @@ const revokeAllPATs = HttpApiEndpoint.delete("revokeAllPATs", "/pats", {
     "Revoke every active PAT and close approved unclaimed PAT authorization for the User. The count describes active PATs only."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebOrVerifiedWhatsAppHosted,
       requiredTier: "free",
       agentConfirmation: "required",
@@ -248,7 +248,7 @@ const createManualPAT = HttpApiEndpoint.post("createManualPAT", "/pats", {
     "Create one PAT after first-party browser review. The response discloses the raw bearer once; retain it securely because Fidy persists only its digest."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",
@@ -312,7 +312,7 @@ const inspectPATPairing = HttpApiEndpoint.post("inspectPATPairing", "/pats/pairi
     "Inspect immutable recipient, scopes, fixed lifetime, and deadlines before approving a client-started PAT request."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: webSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",
@@ -330,7 +330,7 @@ const approvePATPairing = HttpApiEndpoint.post("approvePATPairing", "/pats/pairi
     "Approve exactly one reviewed PAT pairing. The initiating client claims the bearer directly; this response contains no credential."
   )
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: webSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",

@@ -24,7 +24,7 @@ import {
   getBoundOperationCatalog,
 } from "../../../src/shell/canonical-catalog/contract";
 import { grantsRequiredTier } from "../../../src/shell/canonical-operations/operations";
-import { decideOperationAccess } from "../../../src/shell/canonical-policy/operations";
+import { decideOperationPolicy } from "../../../src/shell/canonical-policy/operations";
 import {
   AtomicBatchCallId,
   atomicBatchChildOperations,
@@ -257,6 +257,7 @@ const childCaller = Effect.fn(function* ({ subject, current }: Pick<Call, "subje
   const sql = yield* SqliteClient;
 
   return OperationAccessCaller.WebSession({
+    carrier: subject.carrier,
     fresh:
       (yield* sql`SELECT 1 FROM web_sessions WHERE id=${subject.sessionId} AND user_id=${subject.userId} AND fresh_until_ms>${current}`)
         .length === 1,
@@ -280,7 +281,7 @@ const childAccess = Effect.fn(function* (
     children.find(
       (child) =>
         !OperationAccessDecision.$is("Allowed")(
-          decideOperationAccess(child.operation.policy.access, caller)
+          decideOperationPolicy(child.operation.policy, caller)
         ) || !entitled(child)
     )
   );
@@ -288,7 +289,7 @@ const childAccess = Effect.fn(function* (
   if (Option.isNone(blocked)) return Option.none<Response>();
   const child = blocked.value;
 
-  const access = decideOperationAccess(child.operation.policy.access, caller);
+  const access = decideOperationPolicy(child.operation.policy, caller);
 
   if (OperationAccessDecision.$is("Denied")(access)) {
     yield* audit({ ...call, operation: child.operation }, "validation_failed");
@@ -430,7 +431,7 @@ const reserveRoutes = Effect.fn(function* (
         children.value.children.every(
           (child) =>
             OperationAccessDecision.$is("Allowed")(
-              decideOperationAccess(child.operation.policy.access, caller)
+              decideOperationPolicy(child.operation.policy, caller)
             ) &&
             grantsRequiredTier({
               requiredTier: child.operation.policy.requiredTier,

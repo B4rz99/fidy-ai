@@ -8,6 +8,7 @@ import {
   type OperationAccessDenial,
   type OperationPolicyValue,
   type UserOwnedAgentScopeCheck,
+  isSessionOnlyAccess,
 } from "./contract";
 
 const isPat = OperationAccessCaller.$is("PAT");
@@ -82,6 +83,25 @@ export const decideOperationAccess: {
   })
 );
 
+const admitsCarrier = (policy: OperationPolicyValue, caller: OperationAccessCaller): boolean =>
+  !OperationAccessCaller.$is("WebSession")(caller) ||
+  policy.webSessionCarriers === "browser-and-app" ||
+  caller.carrier === "browser";
+
+export const decideOperationPolicy: {
+  (caller: OperationAccessCaller): (self: OperationPolicyValue) => OperationAccessDecision;
+  (self: OperationPolicyValue, caller: OperationAccessCaller): OperationAccessDecision;
+} = Function.dual(2, (policy: OperationPolicyValue, caller: OperationAccessCaller) =>
+  admitsCarrier(policy, caller)
+    ? decideOperationAccess(policy.access, caller)
+    : denied("caller_ineligible")
+);
+
+export const admitsAppCarrier = (policy: OperationPolicyValue): boolean =>
+  OperationAccessDecision.$is("Allowed")(
+    decideOperationPolicy(policy, OperationAccessCaller.WebSession({ fresh: true, carrier: "app" }))
+  );
+
 export const isHostedVisible: {
   (authorityRoot: CanonicalAuthorityRoot): (self: OperationAccess) => boolean;
   (self: OperationAccess, authorityRoot: CanonicalAuthorityRoot): boolean;
@@ -101,8 +121,5 @@ export const completesHostedTurn = (policy: OperationPolicyValue): boolean => {
     );
   }
 
-  return (
-    !Predicate.isTagged(policy.access, "FreshWebSessionOnly") &&
-    !Predicate.isTagged(policy.access, "WebSessionOnly")
-  );
+  return !isSessionOnlyAccess(policy.access);
 };

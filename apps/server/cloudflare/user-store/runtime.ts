@@ -1,3 +1,5 @@
+import { appLoginPaths } from "../../src/shell/browser-login/contract";
+import { pairingRedemptionPaths } from "../browser-login/contract";
 import { betaUserUrl } from "../beta-pro/contract";
 import { runBetaUserCommand } from "../beta-pro/operations";
 import {
@@ -327,8 +329,10 @@ type UserStoreEnvironment = {
     >;
   }>;
 
-const isBrowserObservation = (command: string, request: Request): boolean =>
-  ["GET /web/session/binding", "POST /web/session/logout"].includes(command) ||
+const isSessionObservation = (command: string, request: Request): boolean =>
+  ["GET /web/session/binding", "POST /web/session/logout", "POST " + appLoginPaths.logout].includes(
+    command
+  ) ||
   (command === "GET /user" && !request.headers.has("authorization"));
 
 const alarmObservation = {
@@ -1181,7 +1185,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
 
     if (Option.isSome(privacy)) return privacy;
 
-    if (isBrowserObservation(command, request)) {
+    if (isSessionObservation(command, request)) {
       return Option.some(this.runtime.runPromise(browserSessionRequest(request, owns)));
     }
 
@@ -1200,7 +1204,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       return Option.some(this.runtime.runPromise(claimLocalPAT(request, this.env.DIRECTORY, owns)));
     }
 
-    if (command === "POST /browser/redeem") {
+    if (Object.values(pairingRedemptionPaths).some((path) => command === "POST " + path)) {
       return Option.some(
         this.runtime.runPromise(
           redeemLocalPairing(request, this.env.DIRECTORY, owns).pipe(

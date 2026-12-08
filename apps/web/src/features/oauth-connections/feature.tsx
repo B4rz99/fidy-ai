@@ -224,6 +224,7 @@ const ApprovalRegion = ({
     presentation="full"
     verb="Continuar con"
     purpose="Approval"
+    action={Option.none()}
   >
     <Button
       disabled={cancelling || connecting || busy}

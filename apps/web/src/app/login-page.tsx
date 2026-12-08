@@ -89,7 +89,7 @@ const SignupConsent = ({
   disclosure: AsyncResult.AsyncResult<SignupDisclosure, unknown>;
   refresh: () => void;
 }>): JSX.Element => (
-  <div data-access-consent="">
+  <>
     {AsyncResult.match(disclosure, {
       onInitial: () => <PendingRead label="Cargando información de Consentimiento" />,
       onFailure: () => (
@@ -102,7 +102,7 @@ const SignupConsent = ({
       ),
       onSuccess: () => <ProviderConsentCheck signIn={signIn} />,
     })}
-  </div>
+  </>
 );
 
 const TokenConfirmation = (): JSX.Element => (
@@ -143,6 +143,15 @@ const gateFor = (
           : Option.none(),
       })
     : ProviderGate.Open();
+
+const AccountFeedback = ({ signIn }: Readonly<{ signIn: ProviderSignIn }>): JSX.Element => (
+  <ProviderFeedback
+    signIn={signIn}
+    announcePending={false}
+    purpose="Account"
+    action={Option.none()}
+  />
+);
 
 const PrincipalAccess = ({
   intent,
@@ -190,7 +199,7 @@ const PrincipalAccess = ({
       {intent === "signup" && (
         <SignupConsent signIn={signIn} disclosure={disclosure} refresh={refresh} />
       )}
-      <ProviderFeedback signIn={signIn} announcePending={false} purpose="Account" />
+      <AccountFeedback signIn={signIn} />
       <ProviderChoices signIn={signIn} presentation="full" verb="Continuar con" />
       {intent === "login" ? children : null}
       {router.state.location.search.resume === undefined && (

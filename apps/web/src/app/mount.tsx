@@ -1,5 +1,4 @@
 import { preloadWebRouteCode } from "./entry-code";
-import { tryMountProviderReturn } from "./provider-return";
 import { beginInitialBrowserRequest } from "@/transport/initial-request";
 import { browserApiOrigin } from "@/transport/origin";
 import { observeInitialBrowserRequest } from "@/session/initial-request";
@@ -11,7 +10,6 @@ const reportStartupDefect = (error: "preparation_failed" | "render_uncaught"): v
 };
 
 export const mountWebApplication = (): void => {
-  if (tryMountProviderReturn()) return;
   const ready = Promise.withResolvers<void>();
 
   if (document.readyState === "loading") {

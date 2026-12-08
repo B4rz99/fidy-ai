@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { closeProviderPopup } from "@/browser/provider-popup";
+import { closeProviderPopup } from "@/features/provider-sign-in/popup";
 
 it("closes an app-opened popup without reading its cross-origin location", () => {
   const frame = document.createElement("iframe");

@@ -78,7 +78,7 @@
     "@enfect/oxlint": "0.10.1",
     "@interfere/landmines": "0.0.0",
     "@oxlint/plugins": "1.94.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@shadcn/lint": "0.2.5",
     "@types/css-tree": "3.2.0",
     "@types/istanbul-lib-coverage": "2.0.6",

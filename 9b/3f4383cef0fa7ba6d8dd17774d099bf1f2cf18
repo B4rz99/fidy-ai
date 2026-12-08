@@ -1,0 +1,129 @@
+apps/server/.dependency-cruiser.mjs
+  s_ef745b7c44c118::t_849eba5241e348 117
+apps/server/ARCHITECTURE.md
+  s_ef745b7c44c118::t_177a831266d180 131-139,143-145,155,157-160
+apps/server/cloudflare/agent/internal/confirmation-description.ts
+  s_ef745b7c44c118::t_a7650d83897e7c 2,51,57-58,82,118,131,168,180,214,262,331,356,400,424,486,591,614,636,643,737,770,783,815,871,906,954,996,1013
+apps/server/cloudflare/agent/internal/local-channel-delivery.ts
+  s_ef745b7c44c118::t_0bd973232c7b1a 14
+apps/server/cloudflare/agent/internal/local-tool.ts
+  s_ef745b7c44c118::t_eef4b0a5021076 16,185
+apps/server/cloudflare/canonical-admission/contract.ts
+  s_ef745b7c44c118::t_70b16cdeb6f1ac 2,388-390,395
+apps/server/cloudflare/canonical-admission/internal/local-batch-plans.ts
+  s_ef745b7c44c118::t_7a535c4bd314e4 2,27,78
+apps/server/cloudflare/canonical-admission/internal/local-hosted-batch.ts
+  s_ef745b7c44c118::t_c5b319aa7b7708 2,34
+apps/server/cloudflare/canonical-admission/internal/local-mutation.ts
+  s_ef745b7c44c118::t_2dcf38161e3147 12,204,658
+apps/server/cloudflare/canonical-admission/operations.ts
+  s_ef745b7c44c118::t_cabe2fcd942ffa 4,75,83-87,107-111,120-124,130,142
+apps/server/cloudflare/canonical-operations/internal/local-owners.ts
+  s_ef745b7c44c118::t_4fb027c4350ecb 1,88,95,149,330-331
+apps/server/cloudflare/identity/operations.ts
+  s_ef745b7c44c118::t_67a197c3b4409e 17-18,82-85,87-98
+apps/server/cloudflare/ingestion/automatic-forwarding.test.ts
+  s_ef745b7c44c118::t_fb2a9029bd7971 576
+apps/server/cloudflare/ingestion/internal/email-capture/arrival.ts
+  s_ef745b7c44c118::t_abaab731eda243 266,293
+apps/server/cloudflare/ingestion/internal/email-capture/notices.ts
+  s_ef745b7c44c118::t_6308cd9dc0255b 23,82,93,112,135
+apps/server/cloudflare/ingestion/internal/email-capture/receipts.ts
+  s_ef745b7c44c118::t_dc4998c3ce9a03 21,210
+apps/server/cloudflare/ingestion/internal/email-capture/serve.ts
+  s_ef745b7c44c118::t_b50c133f528ffe 4,47-49
+apps/server/cloudflare/ingestion/internal/native-forwarding.ts
+  s_ef745b7c44c118::t_636597c53d7f8a 31,199,202-204,206-207,209,211-218,224,231,260,269,295,301,305,316
+apps/server/cloudflare/ingestion/manual-forward-replies.test.ts
+  s_ef745b7c44c118::t_920e72700606fe 39,240
+apps/server/cloudflare/ingestion/native-ingestion-batch.test.ts
+  s_ef745b7c44c118::t_986b183564e63a 83
+apps/server/cloudflare/ingestion/operations.ts
+  s_ef745b7c44c118::t_87fe9c4e4bc724 77
+apps/server/cloudflare/insights/runtime.ts
+  s_ef745b7c44c118::t_176fc0d625dcbf 49
+apps/server/cloudflare/notices/contract.ts
+  s_ef745b7c44c118::t_dbc8ab958e0de5 1-67
+apps/server/cloudflare/notices/internal/delivery.ts
+  s_ef745b7c44c118::t_e75ef8b3c283c6 2-6,8-10,12-17,19-41,43,45,47-57,59-77,79-86,88,91-96,99-103,105-107,109-113,116,119-125,128-133,135-136,138,140-143,145-146,148-149,151-152,154-175,177-191,194-198,201-237,239,241,243-245,247-249,251-263,265-266,268-276,278-279,281,283
+apps/server/cloudflare/notices/internal/local-notices.ts
+  s_ef745b7c44c118::t_7799c8973bbdcc 1-2,4-5,14,22-53,55,59,65,94,123-135
+apps/server/cloudflare/notices/internal/staging.ts
+  s_ef745b7c44c118::t_0f075d3c283056 2,4,10,20,23,34,38,52,57
+apps/server/cloudflare/notices/internal/standing.ts
+  s_ef745b7c44c118::t_a46a50f5f41ba7 18
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_89714fab7ccbdf 77,103-105,213-219,242-248,258,292
+apps/server/cloudflare/notices/native-notice-journey.test.ts
+  s_ef745b7c44c118::t_d9249405086fd4 1-587
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  s_ef745b7c44c118::t_b30ac6af26dacc 3,38-40,60-83,86-99,103-104,111-142,147,150-151,153-157,159,161-163,165,171,175-180,184,186,193,209,213-217,219-226,230,232-233,235,237-241,243,245-249,254-259,264,267,270-272,274-278,284,287,289-295,299,303-309,315,317-318,320-322,324,326-328
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_f25010eaf597a7 25,178-183,306
+apps/server/cloudflare/notices/operations.ts
+  s_ef745b7c44c118::t_c4358e1c548510 1-4,11-24,32-33
+apps/server/cloudflare/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_7b2b41f5cc0bb3 2,38,62-66
+apps/server/cloudflare/oauth-agents/internal/approval.ts
+  s_ef745b7c44c118::t_0bf3a895ed176d 16,18-20,281-291,415
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_050cadfb00ca6a 35-37,265-267,401-472
+apps/server/cloudflare/onboarding/internal/connection.ts
+  s_ef745b7c44c118::t_728cfceab345c8 35,476,496,565,594,599,628
+apps/server/cloudflare/onboarding/internal/registration.ts
+  s_ef745b7c44c118::t_89123c9e192a90 13,46,68,73,80,84
+apps/server/cloudflare/onboarding/onboarding-sequence.test.ts
+  s_ef745b7c44c118::t_96cb617281fee1 278,475,495,631,676
+apps/server/cloudflare/onboarding/whatsapp-connection.test.ts
+  s_ef745b7c44c118::t_c63242f0cb4ccb 417-418
+apps/server/cloudflare/onboarding/whatsapp-signup.test.ts
+  s_ef745b7c44c118::t_8af2b836c34d71 344,993,1030
+apps/server/cloudflare/runtime/sqlite/contract.ts
+  s_ef745b7c44c118::t_e0e8ab48bb2372 1,40-46
+apps/server/cloudflare/runtime/sqlite/operations.ts
+  s_ef745b7c44c118::t_2918a87adcfff6 32,451-452,454-455,460-463
+apps/server/cloudflare/transactions/operations.ts
+  s_ef745b7c44c118::t_f81e84b602b251 9,105,110
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_a525eaa4f19135 9,415,440
+apps/server/cloudflare/user-store/internal/whatsapp-signup.ts
+  s_ef745b7c44c118::t_2921908b2b1fb4 35
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_8154e04d97adbd 11-12,1358-1359,1370-1371
+apps/server/cloudflare/user-store/runtime.ts
+  s_ef745b7c44c118::t_2b90bb26f6923c 81,202-203,205-208,386-389,609,883,959
+apps/server/cloudflare/whatsapp/internal/delivery-lifecycle.ts
+  s_ef745b7c44c118::t_07fce7964e40a5 1,3-8,10,12-13,15-56,58-59,61-70,73-94,96,98-115,117-124
+apps/server/cloudflare/whatsapp/internal/native-delivery.ts
+  s_ef745b7c44c118::t_b0e84f1e5c5e16 11,23-28,64
+apps/server/cloudflare/whatsapp/internal/notice-channel.ts
+  s_ef745b7c44c118::t_cb34015437ceda 2,8,13,20-28,30-32,49,59,61,63-76,79-85,87,89-97,111,115,118-120,123,128-130,137,141,145-146,152-156,158-175,178-179,183,186,188-191,193,195-198,200,202-203,206-214,217
+apps/server/cloudflare/whatsapp/operations.ts
+  s_ef745b7c44c118::t_5fa8cf196d4ec1 2-4,10-12
+apps/server/contracts/openapi.json
+  s_ef745b7c44c118::t_729af7120c0580 384-393,401-402,22169
+apps/server/src/shell/channels/whatsapp/operations.ts
+  s_ef745b7c44c118::t_1143328fdb26af 4-9,11-12,19-35,46-51,207-289
+apps/server/src/shell/channels/whatsapp/runtime.ts
+  s_ef745b7c44c118::t_4f59eb72fccbc9 4,15
+apps/server/src/shell/notices/contract.ts
+  s_ef745b7c44c118::t_e4abf068568e6e 12,33-37
+apps/server/test/shell/channels/whatsapp/kapso-client.test.ts
+  s_ef745b7c44c118::t_91c5686a29b0e3 42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9b3f4383cef0fa7ba6d8dd17774d099bf1f2cf18",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

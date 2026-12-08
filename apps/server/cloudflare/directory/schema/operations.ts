@@ -291,7 +291,7 @@ export const directoryHistory: StoreHistory = {
     {
       version: 20,
       id: "oauth-review-provider-attempt",
-      statements: ["ALTER TABLE provider_attempts ADD COLUMN review_json TEXT"],
+      statements: ["ALTER TABLE provider_attempts ADD COLUMN review_request_id TEXT"],
     },
     {
       version: 21,

@@ -1,7 +1,6 @@
 import { proofPolicy } from "../../browser-login/contract";
 import { chargeBootstrapWindows } from "./admission";
-import { Clock, Effect, Option, Redacted, Result, Schema } from "effect";
-import { Hex } from "effect/encoding";
+import { Clock, Effect, Option, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type AuthenticationProvider,
@@ -10,12 +9,10 @@ import {
   microsoftProviderPaths,
   providerPaths,
 } from "../../../src/shell/provider-authentication/contract";
-import { OAuthReviewChoice } from "../../../src/shell/oauth-agents/contract";
-import { oauthAuthorizationCodeExpiresAt } from "../../../src/core/oauth-agents/operations";
-import { OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
+import type { OAuthApproval } from "../../../src/shell/oauth-agents/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { boundedJsonBody } from "../../http/operations";
-import { digestBytes, newId, newSecret, secretDigest } from "../../secret-material/operations";
+import { digestBytes, newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import {
   callbackRedirect,
@@ -33,7 +30,10 @@ import {
   DirectoryWriteUnavailable,
   FrozenBrowserHandoff,
   RoutedBootstrapProof,
+  RoutedOAuthApproval,
+  type UserStoreBindings,
   bootstrapCompleteUrl,
+  oauthProviderApprovalUrl,
 } from "../contract";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
 
@@ -62,6 +62,17 @@ export const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
   }
 
   return Option.some(yield* Schema.decodeUnknownEffect(Schema.Int)(row.expires_at_ms));
+});
+
+const reviewableRequest = Effect.fn(function* (requestId: Option.Option<string>, current: number) {
+  if (Option.isNone(requestId)) return true;
+
+  const sql = yield* SqliteClient;
+
+  const reviewable =
+    yield* sql`SELECT 1 FROM oauth_review_requests WHERE id=${requestId.value} AND expires_at_ms>${current} AND completed=0`;
+
+  return reviewable.length === 1;
 });
 
 const start = Effect.fn(function* (
@@ -96,7 +107,13 @@ const start = Effect.fn(function* (
 
     if (Option.isNone(proof)) return invalidProvider();
 
-    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" || intent === "oauth" ? prepared.snapshot : null},${intent === "signup" || intent === "oauth" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
+    const reviewRequest = Option.fromUndefinedOr(
+      input.value.intent === "oauth" ? input.value.requestId : undefined
+    );
+
+    if (!(yield* reviewableRequest(reviewRequest, prepared.current))) return invalidProvider();
+
+    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state,review_request_id) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" || intent === "oauth" ? prepared.snapshot : null},${intent === "signup" || intent === "oauth" ? prepared.current : null},${proof.value},'pending',${Option.getOrNull(reviewRequest)}) ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL,review_request_id=excluded.review_request_id`;
 
     return startedResponse({ environment, provider, ...prepared });
   }).pipe(withStoreCapacity("growth"));
@@ -168,7 +185,7 @@ export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.review_json,review.request_json AS oauth_request_json,client.metadata_json AS oauth_metadata_json,review.expires_at_ms AS oauth_expires_at_ms FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id LEFT JOIN oauth_review_requests review ON review.id=json_extract(attempt.review_json,'$.requestId') AND ((review.completed=0 AND review.user_id IS NULL) OR review.user_id=p.user_id) LEFT JOIN oauth_public_clients client ON client.id=review.client_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.review_request_id FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });
@@ -193,20 +210,6 @@ const completableSubject = (attempt: typeof Attempt.Type): boolean =>
   attempt.issuer !== null &&
   attempt.subject !== null;
 
-const freezeOAuthReview = Effect.fn(function* (
-  attempt: typeof Attempt.Type,
-  proof: typeof ProviderBrowserProof.Type
-) {
-  if (proof.review === undefined) return false;
-  const sql = yield* SqliteClient;
-
-  const review = yield* Schema.encodeEffect(Schema.fromJsonString(OAuthReviewChoice))(proof.review);
-
-  yield* sql`UPDATE provider_attempts SET review_json=${review} WHERE id=${attempt.id}`;
-
-  return true;
-});
-
 const reserveCreationRoute = Effect.fn(function* (attempt: typeof Attempt.Type) {
   if (attempt.intent !== "signup" && attempt.intent !== "oauth") return;
 
@@ -223,10 +226,6 @@ const reserveProvider = Effect.fn(function* (
   const { pairingId } = proof;
 
   if (!completableSubject(attempt)) return invalidProvider();
-
-  if (attempt.intent === "oauth" && !(yield* freezeOAuthReview(attempt, proof))) {
-    return invalidProvider();
-  }
 
   yield* reserveCreationRoute(attempt);
 
@@ -248,39 +247,6 @@ const reserveProvider = Effect.fn(function* (
   );
 
   return { user, id: attempt.id, intent: attempt.intent };
-});
-
-const reserveOAuthCode = Effect.fn(function* (user: string, choice: OAuthReviewChoice) {
-  const sql = yield* SqliteClient;
-
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const [prior] =
-        yield* sql`SELECT connection_id FROM oauth_routes WHERE kind='code' AND user_id=${user} AND operation=${choice.requestId} LIMIT 1`;
-
-      const connectionId =
-        prior === undefined
-          ? OAuthConnectionId.make(newId())
-          : yield* Schema.decodeUnknownEffect(OAuthConnectionId)(prior.connection_id);
-
-      const secret = yield* newSecret;
-      const digest = yield* secretDigest({ purpose: "oauth-code", value: secret });
-      const expiresAtMs = oauthAuthorizationCodeExpiresAt(yield* Clock.currentTimeMillis);
-      const encoded = Hex.encode(digest);
-
-      yield* sql`DELETE FROM oauth_routes WHERE kind='code' AND user_id=${user} AND operation=${choice.requestId}`;
-      yield* requireWrite(
-        yield* sql`INSERT INTO oauth_routes(kind,digest,user_id,connection_id,record_id,operation,expires_at_ms) VALUES('code',${encoded},${user},${connectionId},${connectionId},${choice.requestId},${expiresAtMs}) RETURNING 1`
-      );
-
-      return {
-        connectionId,
-        code: Redacted.value(secret),
-        digest: encoded,
-        expiresAtMs,
-      };
-    })
-  );
 });
 
 const prepareHandoff = Effect.fn(function* (
@@ -322,42 +288,13 @@ const refuseProviderPoll = Effect.fn(function* (complete: boolean, privateVerifi
 
 type RoutedAttempt = Exclude<Effect.Success<ReturnType<typeof prepareHandoff>>, Response>;
 
-const reserveCompletionOAuth = Effect.fn(function* ({
-  complete,
-  result,
-  review,
-}: Readonly<{
-  complete: boolean;
-  result: RoutedAttempt;
-  review: Option.Option<OAuthReviewChoice>;
-}>) {
-  if (!complete || result.intent !== "oauth" || Option.isNone(review)) return Option.none();
-
-  const sql = yield* SqliteClient;
-
-  const claimed = yield* requireWrite(
-    yield* sql`UPDATE oauth_review_requests SET user_id=${result.user} WHERE id=${review.value.requestId} AND (user_id=${result.user} OR (user_id IS NULL AND completed=0)) RETURNING 1`
-  ).pipe(
-    Effect.as(true),
-    Effect.catchTag("DirectoryWriteUnavailable", () => Effect.succeed(false))
-  );
-
-  if (!claimed) return invalidProvider();
-
-  const grant = yield* reserveOAuthCode(result.user, review.value);
-
-  return isResponse(grant) ? grant : Option.some(grant);
-});
-
 const acknowledgeCompletion = Effect.fn(function* ({
   complete,
   result,
-  review,
   response,
 }: Readonly<{
   complete: boolean;
   result: RoutedAttempt;
-  review: Option.Option<OAuthReviewChoice>;
   response: Result.Result<Response, unknown>;
 }>) {
   const sql = yield* SqliteClient;
@@ -373,12 +310,6 @@ const acknowledgeCompletion = Effect.fn(function* ({
       if (Result.isFailure(response) || !response.success.ok) return false;
       yield* sql`UPDATE provider_attempts SET acknowledged=1 WHERE id=${result.id} AND state='bound'`;
       yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
-
-      if (result.intent === "oauth" && Option.isSome(review)) {
-        yield* requireWrite(
-          yield* sql`UPDATE oauth_review_requests SET completed=1 WHERE id=${review.value.requestId} AND user_id=${result.user} RETURNING 1`
-        );
-      }
 
       return false;
     })
@@ -409,16 +340,12 @@ const routeProvider = Effect.fn(function* (
 
   if (isResponse(result)) return result;
 
-  const review = Option.fromUndefinedOr(proof.value.review);
-  const oauth = yield* reserveCompletionOAuth({ complete, result, review });
+  if (complete && result.intent === "oauth") return invalidProvider();
 
-  if (isResponse(oauth)) return oauth;
-
-  const routed = Option.isSome(oauth)
-    ? { ...proof.value, id: result.id, oauth: oauth.value }
-    : { ...proof.value, id: result.id };
-
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedBootstrapProof))(routed);
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedBootstrapProof))({
+    ...proof.value,
+    id: result.id,
+  });
 
   const response = yield* Effect.tryPromise((signal) =>
     environment.USER_STORE.getByName(result.user).fetch(
@@ -427,12 +354,53 @@ const routeProvider = Effect.fn(function* (
     )
   ).pipe(Effect.result);
 
-  if (yield* acknowledgeCompletion({ complete, result, review, response })) {
+  if (yield* acknowledgeCompletion({ complete, result, response })) {
     return invalidProvider();
   }
 
   return yield* Effect.fromResult(response);
 });
+
+export const connectOAuthProviderApproval = Effect.fn(
+  function* (
+    approval: OAuthApproval,
+    environment: Readonly<{ USER_STORE: UserStoreBindings["USER_STORE"] }>
+  ) {
+    const provider = approval.provider;
+
+    if (provider === undefined) return invalidProvider();
+
+    const result = yield* prepareHandoff(provider, provider.provider, true).pipe(
+      withStoreCapacity("growth")
+    );
+
+    if (isResponse(result)) return result;
+
+    if (result.intent !== "oauth") return invalidProvider();
+
+    const body = yield* Schema.encodeEffect(Schema.fromJsonString(RoutedOAuthApproval))({
+      choice: approval.choice,
+      provider,
+      handoff: result.id,
+    });
+
+    const response = yield* Effect.tryPromise((signal) =>
+      environment.USER_STORE.getByName(result.user).fetch(oauthProviderApprovalUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal,
+      })
+    ).pipe(Effect.result);
+
+    if (yield* acknowledgeCompletion({ complete: true, result, response })) {
+      return invalidProvider();
+    }
+
+    return yield* Effect.fromResult(response);
+  },
+  Effect.catchCause(() => Effect.succeed(unavailable()))
+);
 
 const getProvider = Effect.fn(function* (
   request: Request,

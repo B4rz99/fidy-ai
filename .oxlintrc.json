@@ -322,9 +322,9 @@
   },
   "overrides": [
     {
-      "files": ["apps/mobile/src/native/entry.ts"],
+      "files": ["apps/mobile/src/native/intl-polyfills.ts"],
       "rules": {
-        "import/extensions": "off"
+        "import/extensions": ["error", "never", { "pattern": { "js": "always" } }]
       }
     },
     {

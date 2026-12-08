@@ -48,11 +48,7 @@ import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/i
 import { buildNoticeTemplateSender } from "~/shell/channels/whatsapp/internal/notice-template";
 import { buildProactivityTemplateSender } from "~/shell/channels/whatsapp/internal/proactivity-template";
 import { buildWeeklyQuestionSender } from "~/shell/channels/whatsapp/internal/weekly-question";
-import {
-  OutboundHttp,
-  type OutboundHttpService,
-  makeKapsoOutboundHttp,
-} from "~/shell/outbound-http/operations";
+import { OutboundHttp, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 
 export const authenticateWhatsAppInbound = Effect.fn(function* (input: {
   readonly rawBody: Uint8Array;

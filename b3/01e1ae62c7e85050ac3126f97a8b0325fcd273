@@ -1,0 +1,14 @@
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  h_c6d49c804e0ad2 10,61-76,79,131,140,167,194,213,224,248,251-253,255,267-268,271,299,301-304
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b301e1ae62c7e85050ac3126f97a8b0325fcd273",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

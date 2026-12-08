@@ -7,6 +7,7 @@ import {
   ProviderGate,
   ProviderPurpose,
   ProviderResult,
+  type ProviderSignIn,
   ProviderSignInRegion,
   ProviderSignInState,
   useProviderSignIn,
@@ -120,6 +121,41 @@ const MountedReviewTask = ({
   );
 };
 
+const useApprovalSignIn = ({
+  review,
+  choice,
+  task,
+}: Readonly<{
+  review: OAuthReview;
+  choice: ReturnType<typeof choiceFromSelection>;
+  task: ReturnType<typeof openReviewTask>;
+}>): ReturnType<typeof useProviderSignIn> => {
+  const settled = useCallback(
+    (result: ProviderResult): void => {
+      if (ProviderResult.$is("Connected")(result)) {
+        task.redirected(result.callback);
+      } else {
+        task.unavailable();
+      }
+    },
+    [task]
+  );
+
+  return useProviderSignIn({
+    purpose:
+      review.visitor === "unknown"
+        ? Option.map(choice, (frozen) => ProviderPurpose.Approval({ choice: frozen }))
+        : Option.none(),
+    gate: ProviderGate.Consent({
+      disclosure: Option.some({
+        revision: review.consentRevision,
+        policyUrl: review.consentPolicyUrl,
+      }),
+    }),
+    onSettled: settled,
+  });
+};
+
 const SelectionWorkspace = ({
   selection,
   actions,
@@ -131,55 +167,38 @@ const SelectionWorkspace = ({
 }>): JSX.Element => {
   const review = selection.review;
   const choice = choiceFromSelection(selection);
-
-  const signIn = useProviderSignIn({
-    purpose:
-      review.visitor === "unknown"
-        ? Option.map(choice, (frozen) => ProviderPurpose.Approval({ choice: frozen }))
-        : Option.none(),
-    gate: ProviderGate.Consent({
-      disclosure: Option.some({
-        revision: review.consentRevision,
-        policyUrl: review.consentPolicyUrl,
-      }),
-    }),
-    onSettled: (result) => {
-      if (ProviderResult.$is("Connected")(result)) {
-        task.redirected(result.callback);
-      } else {
-        task.unavailable();
-      }
-    },
-  });
+  const { mounted, ...signIn } = useApprovalSignIn({ review, choice, task });
 
   const connecting = ReviewTaskState.$is("Connecting")(selection);
   const cancelling = ReviewTaskState.$is("Cancelling")(selection);
   const busy = ProviderSignInState.$is("Pending")(signIn.state);
 
   return (
-    <OAuthWorkspace title="Conectar con Fidy">
-      <OAuthReviewView
-        review={review}
-        scopes={selection.scopes}
-        days={selection.days}
-        locked={busy}
-        approval={
-          review.visitor === "unknown" ? (
-            <ApprovalRegion
-              signIn={signIn}
-              actions={actions}
-              busy={busy}
-              cancelling={cancelling}
-              connecting={connecting}
-              review={review}
-            />
-          ) : null
-        }
-        {...actions}
-        connecting={connecting}
-        cancelling={cancelling}
-      />
-    </OAuthWorkspace>
+    <div className="contents" ref={mounted}>
+      <OAuthWorkspace title="Conectar con Fidy">
+        <OAuthReviewView
+          review={review}
+          scopes={selection.scopes}
+          days={selection.days}
+          locked={busy}
+          approval={
+            review.visitor === "unknown" ? (
+              <ApprovalRegion
+                signIn={signIn}
+                actions={actions}
+                busy={busy}
+                cancelling={cancelling}
+                connecting={connecting}
+                review={review}
+              />
+            ) : null
+          }
+          {...actions}
+          connecting={connecting}
+          cancelling={cancelling}
+        />
+      </OAuthWorkspace>
+    </div>
   );
 };
 
@@ -191,7 +210,7 @@ const ApprovalRegion = ({
   connecting,
   review,
 }: Readonly<{
-  signIn: ReturnType<typeof useProviderSignIn>;
+  signIn: ProviderSignIn;
   actions: ReturnType<ReturnType<typeof openReviewTask>["actions"]>;
   busy: boolean;
   cancelling: boolean;

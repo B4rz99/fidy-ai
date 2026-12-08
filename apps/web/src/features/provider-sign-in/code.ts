@@ -19,7 +19,11 @@ export type {
 
 export { useProviderSignIn } from "./use-provider-sign-in";
 
-export type { ProviderSignIn, ProviderSignInConsent } from "./use-provider-sign-in";
+export type {
+  MountedProviderSignIn,
+  ProviderSignIn,
+  ProviderSignInConsent,
+} from "./use-provider-sign-in";
 
 export {
   ProviderChoices,

@@ -11,7 +11,8 @@ caller finish callbacks. Gates are open or Consent; the Consent gate owns the ch
 the revision sent to the server is the one the screen showed.
 
 The popup opens synchronously in the click handler and closes on every exit: unmount,
-`pagehide`, authentication end and superseded attempts. One `issueSeverity` table classifies
-every issue; a blocked popup is always a warning. Cancellation before the final request is
-"cancelled"; afterwards the outcome is "uncertain". Only the invoked button shows the
-waiting label, and sensitive proof stays with the mounted owner.
+`pagehide`, authentication end and superseded attempts. The hook returns the mounted ref
+callback that attaches this lifetime to the composed screen. One `issueSeverity` table
+classifies every issue; a blocked popup is always a warning. Cancellation before the final
+request is "cancelled"; afterwards the outcome is "uncertain". Only the invoked button shows
+the waiting label, and sensitive proof stays with the mounted owner.

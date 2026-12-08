@@ -127,7 +127,7 @@ export const ProviderSignInCommand = Data.taggedEnum<ProviderSignInCommand>();
 
 type Owner = {
   attempt: Attempt;
-  publish: (state: ProviderSignInState) => void;
+  listeners: Set<() => void>;
   settled: (result: ProviderResult) => void;
   authenticated: () => void;
 };
@@ -335,7 +335,7 @@ const finishAttempt = (
 
 const publishOwned = (owner: Owner, state: ProviderSignInState): void => {
   owner.attempt.current = state;
-  owner.publish(state);
+  owner.listeners.forEach((listener) => listener());
 };
 
 const publishCurrent = (owner: Owner, generation: number, state: ProviderSignInState): boolean => {
@@ -598,7 +598,6 @@ const makeCommandHandler = (
 
 export type ProviderSignInOwnerInput = Readonly<{
   client: WebAuthClient;
-  onChange: (state: ProviderSignInState) => void;
   onSettled: (result: ProviderResult) => void;
   onAuthenticated: () => void;
 }>;
@@ -606,6 +605,7 @@ export type ProviderSignInOwnerInput = Readonly<{
 export type ProviderSignInOwner = Readonly<{
   atom: Atom.AtomResultFn<ProviderSignInCommand, void, never>;
   state: () => ProviderSignInState;
+  subscribe: (listener: () => void) => () => void;
   active: () => boolean;
   begin: (
     input: Readonly<{
@@ -619,7 +619,10 @@ export type ProviderSignInOwner = Readonly<{
   cancel: () => boolean;
   reset: () => boolean;
   acknowledge: () => Option.Option<ProviderSignInCommand>;
-  mount: () => () => void;
+  observeSettlement: (
+    input: Readonly<{ settled: (result: ProviderResult) => void; authenticated: () => void }>
+  ) => void;
+  mount: (interrupt: () => void) => () => void;
 }>;
 
 const beginAttempt = (
@@ -726,21 +729,27 @@ const publishPopupBlocked = (owner: Owner, provider: AuthenticationProvider): vo
   );
 };
 
-const mountOwner = (owner: Owner, retire: () => void): (() => void) => {
+const mountOwner = (owner: Owner, retire: () => void, interrupt: () => void): (() => void) => {
+  const retireMounted = (): void => {
+    if (!owner.attempt.active) return;
+
+    retire();
+    interrupt();
+  };
+
   owner.attempt.active = true;
-  window.addEventListener("pagehide", retire);
-  window.addEventListener(authenticationEndedEvent, retire);
+  window.addEventListener("pagehide", retireMounted);
+  window.addEventListener(authenticationEndedEvent, retireMounted);
 
   return (): void => {
-    window.removeEventListener("pagehide", retire);
-    window.removeEventListener(authenticationEndedEvent, retire);
-    retire();
+    window.removeEventListener("pagehide", retireMounted);
+    window.removeEventListener(authenticationEndedEvent, retireMounted);
+    retireMounted();
   };
 };
 
 export const openProviderSignIn = ({
   client,
-  onChange,
   onSettled,
   onAuthenticated,
 }: ProviderSignInOwnerInput): ProviderSignInOwner => {
@@ -755,7 +764,7 @@ export const openProviderSignIn = ({
       pairing: Option.none(),
       current: initialProviderSignInState,
     },
-    publish: onChange,
+    listeners: new Set(),
     settled: onSettled,
     authenticated: onAuthenticated,
   };
@@ -775,12 +784,23 @@ export const openProviderSignIn = ({
   return {
     atom,
     state: () => attempt.current,
+    subscribe: (listener) => {
+      owner.listeners.add(listener);
+
+      return () => {
+        owner.listeners.delete(listener);
+      };
+    },
     active: () => attempt.active,
     begin: (input) => beginAttempt(owner, input),
     popupBlocked: (provider) => publishPopupBlocked(owner, provider),
     cancel: () => cancelAttempt(owner),
     reset: () => resetAttempt(owner),
     acknowledge: () => acknowledgeAttempt(owner),
-    mount: () => mountOwner(owner, retire),
+    observeSettlement: (input) => {
+      owner.settled = input.settled;
+      owner.authenticated = input.authenticated;
+    },
+    mount: (interrupt) => mountOwner(owner, retire, interrupt),
   };
 };

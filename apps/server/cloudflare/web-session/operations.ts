@@ -9,7 +9,9 @@ import {
   sessionDigestLookup,
 } from "./internal/authentication";
 import {
+  hasBrowserCarrier as nativeHasBrowserCarrier,
   sessionBearer as nativeSessionBearer,
+  sessionCarrier as nativeSessionCarrier,
   sessionCookie as nativeSessionCookie,
   sessionCookieHeader as nativeSessionCookieHeader,
   sessionDigest as nativeSessionDigest,
@@ -65,6 +67,12 @@ export const sessionCookieHeader: typeof nativeSessionCookieHeader = (...args) =
   nativeSessionCookieHeader(...args);
 
 export const sessionBearer: typeof nativeSessionBearer = (...args) => nativeSessionBearer(...args);
+
+export const hasBrowserCarrier: typeof nativeHasBrowserCarrier = (...args) =>
+  nativeHasBrowserCarrier(...args);
+
+export const sessionCarrier: typeof nativeSessionCarrier = (...args) =>
+  nativeSessionCarrier(...args);
 
 export const sessionDigest: typeof nativeSessionDigest = (...args) => nativeSessionDigest(...args);
 

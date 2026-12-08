@@ -3,9 +3,9 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { type AppCommand, AppState, Login, Logout, State } from "../src/driver/catalog";
-import { FixtureName } from "../src/session/contract";
+import { FixtureName } from "../src/driver/fixture-approval";
 import { nativeHttpClient } from "../src/runtime";
-import { defaultSocket, sendCommand, serveHost } from "./host";
+import { HostError, defaultSocket, sendCommand, serveHost } from "./host";
 
 const usage = `Usage:
   fidy-app host [--socket <path>]
@@ -14,10 +14,10 @@ const usage = `Usage:
   fidy-app logout [--socket <path>]`;
 
 const CommandOutput = Schema.fromJsonString(
-  Schema.Union([AppState, Schema.Struct({ error: Schema.String })])
+  Schema.Union([AppState, Schema.Struct({ error: HostError })])
 );
 
-const option = (args: ReadonlyArray<string>, name: string): Option.Option<string> => {
+const flagValue = (args: ReadonlyArray<string>, name: string): Option.Option<string> => {
   const index = args.indexOf(name);
 
   return index === -1 ? Option.none() : Option.fromNullishOr(args[index + 1]);
@@ -27,7 +27,7 @@ const args = Bun.argv.slice(2);
 
 const [verb] = args;
 
-const socket = Option.match(option(args, "--socket"), {
+const socket = Option.match(flagValue(args, "--socket"), {
   onNone: () => defaultSocket,
   onSome: Effect.succeed,
 });
@@ -52,7 +52,7 @@ const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =
   if (name === "logout") return Option.some(Logout.make({}));
 
   return name === "login"
-    ? option(input, "--as").pipe(
+    ? flagValue(input, "--as").pipe(
         Option.flatMap(Schema.decodeUnknownOption(FixtureName)),
         Option.map((as) => Login.make({ as }))
       )
@@ -69,15 +69,17 @@ const client = Effect.gen(function* () {
     return;
   }
 
-  const reply = yield* sendCommand(command.value).pipe(
-    Effect.orElseSucceed(() => ({ ok: false as const, error: "HostUnavailable" }))
+  const output = yield* sendCommand(command.value).pipe(
+    Effect.catchTag("HostFailure", ({ reason }) =>
+      Effect.sync(() => {
+        process.exitCode = 1;
+
+        return { error: reason };
+      })
+    )
   );
 
-  yield* Console.log(
-    yield* Schema.encodeEffect(CommandOutput)(reply.ok ? reply.state : { error: reply.error })
-  );
-
-  if (!reply.ok) process.exitCode = 1;
+  yield* Console.log(yield* Schema.encodeEffect(CommandOutput)(output));
 });
 
 const hostTransport = Layer.unwrap(

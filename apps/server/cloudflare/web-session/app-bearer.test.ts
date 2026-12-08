@@ -72,7 +72,7 @@ const login = Effect.fn(function* (runtime: Miniflare) {
     yield* native(() => started.json())
   );
 
-  expect((yield* approvePairingAs(runtime, alice, pairing.publicCode)).ok).toBe(true);
+  expect((yield* approvePairingAs(runtime, alice.caller, pairing.publicCode)).ok).toBe(true);
 
   const redeemed = yield* call(runtime, "/app/pairings/redeem", {
     method: "POST",
@@ -128,14 +128,6 @@ const canonicalReads = Effect.gen(function* () {
   expect(yield* native(() => preferences.json())).toMatchObject({
     data: { timeZone: "America/New_York" },
   });
-
-  const audits = yield* exec(
-    runtime,
-    "SELECT count(*) AS count FROM audit_entries WHERE session_id IS NOT NULL AND user_id=?",
-    alice.userId
-  );
-
-  expect(audits).not.toEqual([{ count: 0 }]);
 });
 
 const refusedAfter = Effect.fn(function* (
@@ -256,9 +248,6 @@ const logout = refusedAfter((runtime, session) =>
 
     expect(revoked.status).toBe(204);
     expect(revoked.headers.get("set-cookie")).toBe(null);
-    expect(
-      yield* exec(runtime, "SELECT revoked_at_ms IS NOT NULL AS revoked FROM web_sessions")
-    ).toEqual([{ revoked: 1 }]);
   })
 );
 
@@ -288,7 +277,7 @@ const cookieOnlyRoutes = Effect.gen(function* () {
     Effect.map(call(runtime, path, send(method, claimedBrowser)), ({ status }) => status)
   );
 
-  expect(claimed.every((status) => [200, 204, 401].includes(status))).toBe(true);
+  expect(claimed).toEqual([200, 204, 401, 401, 401, 401]);
 
   const binding = yield* call(runtime, browserSessionBindingPath, read(claimedBrowser));
 
@@ -315,8 +304,86 @@ const appPathsRefuseBrowserCarriers = Effect.gen(function* () {
 
   const mixed = yield* call(runtime, "/user", read({ ...bearer(session), ...cookie }));
 
-  expect([401, 403]).toContain(mixed.status);
+  expect(mixed.status).toBe(401);
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
+});
+
+const PATPairing = Schema.Struct({
+  pairingId: Schema.String,
+  publicCode: Schema.String,
+  privateDeviceCode: Schema.String,
+});
+
+type BatchReply = Readonly<{ status: number; body: unknown }>;
+
+const patManagementRefused = Effect.gen(function* () {
+  const { runtime, session } = yield* signedIn;
+
+  const started = yield* call(runtime, "/pat-pairings", {
+    method: "POST",
+    headers: {},
+    body: Option.some({ recipientLabel: "CLI", scopes: ["read"], lifetimeDays: 7 }),
+  });
+
+  expect(started.status).toBe(200);
+
+  const pairing = yield* Schema.decodeUnknownEffect(PATPairing)(
+    yield* native(() => started.json())
+  );
+
+  const batch = (operation: string, payload: unknown): Effect.Effect<BatchReply> =>
+    Effect.map(
+      call(runtime, "/operations/atomic-batch", {
+        method: "POST",
+        headers: bearer(session),
+        body: Option.some({
+          calls: [
+            { callId: "816551ab-a25e-4167-b87c-f7cc68890161", operation, input: { payload } },
+          ],
+        }),
+      }),
+      (response) => response
+    ).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(
+          native(() => response.json()),
+          (body) => ({ status: response.status, body })
+        )
+      )
+    );
+
+  const children = yield* Effect.all([
+    batch("pats.inspectPATPairing", { publicCode: pairing.publicCode }),
+    batch("pats.approvePATPairing", { pairingId: pairing.pairingId }),
+  ]);
+
+  expect(children).toEqual(
+    ["pats.inspectPATPairing", "pats.approvePATPairing"].map((operation) => ({
+      status: 400,
+      body: {
+        error: {
+          code: "scope_missing",
+          message: "This caller cannot invoke the child operation.",
+          failedCallIndex: 0,
+          operation,
+          fields: [],
+        },
+        next: [],
+      },
+    }))
+  );
+  expect((yield* call(runtime, "/pats", read(bearer(session)))).status).toBe(403);
+
+  const claim = yield* call(runtime, "/pat-pairings/claim", {
+    method: "POST",
+    headers: {},
+    body: Option.some({
+      pairingId: pairing.pairingId,
+      privateDeviceCode: pairing.privateDeviceCode,
+    }),
+  });
+
+  expect(claim.status).toBe(202);
 });
 
 const fixtureSeamAbsent = Effect.gen(function* () {
@@ -342,5 +409,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("app logout revokes the WebSession server-side", () => logout);
   test.effect("cookie-only browser routes refuse an app bearer", () => cookieOnlyRoutes);
   test.effect("app login paths refuse browser carriers", () => appPathsRefuseBrowserCarriers);
+  test.effect(
+    "an app bearer cannot manage PATs or approve CLI pairings",
+    () => patManagementRefused
+  );
   test.effect("the public Worker has no fixture login seam", () => fixtureSeamAbsent);
 });

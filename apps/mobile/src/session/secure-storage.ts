@@ -1,5 +1,6 @@
 import type { AuthenticatedAppPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Option, Ref } from "effect";
+import { BearerSource } from "../transport/http";
 
 export type StoredBearer = AuthenticatedAppPairing["session"];
 
@@ -22,4 +23,13 @@ export class SecureStorage extends Context.Service<
   });
 
   static readonly memory = Layer.effect(this, this.makeMemory);
+
+  static readonly bearerSource = Layer.effect(
+    BearerSource,
+    Effect.gen(function* () {
+      const { read } = yield* SecureStorage;
+
+      return BearerSource.of({ read });
+    })
+  );
 }

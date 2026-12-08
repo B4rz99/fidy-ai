@@ -45,11 +45,16 @@ const decideUserOwnedAgentScoped = (
   return decideAgentScope(requirement.scope, caller.capabilities);
 };
 
+const isBrowserWebSession = (caller: OperationAccessCaller): boolean =>
+  OperationAccessCaller.$is("WebSession")(caller) && caller.carrier === "browser";
+
 const decideWebSession = (caller: OperationAccessCaller): OperationAccessDecision =>
-  OperationAccessCaller.$is("WebSession")(caller) ? allowed : denied("caller_ineligible");
+  isBrowserWebSession(caller) ? allowed : denied("caller_ineligible");
 
 const decideFreshWebSession = (caller: OperationAccessCaller): OperationAccessDecision => {
-  if (!OperationAccessCaller.$is("WebSession")(caller)) return denied("caller_ineligible");
+  if (!OperationAccessCaller.$is("WebSession")(caller) || !isBrowserWebSession(caller)) {
+    return denied("caller_ineligible");
+  }
 
   return caller.fresh ? allowed : denied("fresh_web_session_required");
 };
@@ -81,6 +86,11 @@ export const decideOperationAccess: {
     FreshWebOrVerifiedWhatsAppHosted: () => decideFreshWebOrVerifiedWhatsApp(caller),
   })
 );
+
+export const admitsAppCarrier = (access: OperationAccess): boolean =>
+  OperationAccessDecision.$is("Allowed")(
+    decideOperationAccess(access, OperationAccessCaller.WebSession({ fresh: true, carrier: "app" }))
+  );
 
 export const isHostedVisible: {
   (authorityRoot: CanonicalAuthorityRoot): (self: OperationAccess) => boolean;

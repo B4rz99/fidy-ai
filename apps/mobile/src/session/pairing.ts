@@ -5,17 +5,28 @@ import {
   PendingBrowserLoginPairing,
   type StartedBrowserLoginPairing,
 } from "@fidy/server/client";
-import { DateTime, Duration, Effect, Redacted, Result, Schema } from "effect";
+import { Data, DateTime, Duration, Effect, Redacted, Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
 import type { StoredBearer } from "./secure-storage";
 
 export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 
+type Redemption = Data.TaggedEnum<{
+  Redeemed: { readonly bearer: StoredBearer };
+  Pending: { readonly retryAfter: Duration.Duration };
+}>;
+
+const Redemption = Data.taggedEnum<Redemption>();
+
+const pending = (retryAfter: Duration.Duration): Redemption => Redemption.Pending({ retryAfter });
+
+const redeemedWith = (bearer: StoredBearer): Redemption => Redemption.Redeemed({ bearer });
+
 const redeemOnce = (
   client: AppLoginClient,
   started: StartedBrowserLoginPairing
-): Effect.Effect<Result.Result<StoredBearer, Duration.Duration>, SessionFailure> =>
+): Effect.Effect<Redemption, SessionFailure> =>
   client.appLogin
     .redeemPairing({
       payload: {
@@ -26,11 +37,11 @@ const redeemOnce = (
     .pipe(
       Effect.map((redeemed) =>
         Schema.is(PendingBrowserLoginPairing)(redeemed)
-          ? Result.fail(Duration.seconds(redeemed.pollingIntervalSeconds))
-          : Result.succeed(redeemed.session)
+          ? pending(Duration.seconds(redeemed.pollingIntervalSeconds))
+          : redeemedWith(redeemed.session)
       ),
       Effect.catchIf(Schema.is(BrowserLoginPollingRateLimitedApi), (limited) =>
-        Effect.succeed(Result.fail(Duration.seconds(limited.error.retryAfterSeconds)))
+        Effect.succeed(pending(Duration.seconds(limited.error.retryAfterSeconds)))
       ),
       Effect.mapError((failure) =>
         SessionFailure.make({
@@ -58,7 +69,9 @@ export const redeemApprovedPairing = ({
 
       const redeemed = yield* redeemOnce(client, started);
 
-      return Result.isSuccess(redeemed) ? redeemed.success : yield* poll(redeemed.failure);
+      return Redemption.$is("Redeemed")(redeemed)
+        ? redeemed.bearer
+        : yield* poll(redeemed.retryAfter);
     });
 
   return poll(Duration.zero);

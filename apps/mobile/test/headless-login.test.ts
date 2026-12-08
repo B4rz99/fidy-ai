@@ -13,8 +13,8 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { AppState, Login, Logout, runCommand } from "../src/driver/catalog";
-import { SignedIn, signedOut } from "../src/session/contract";
+import { AppState, Login, Logout, State, runCommand } from "../src/driver/catalog";
+import { SignedIn, SignedInUser, signedOut } from "../src/session/contract";
 import { WebSessionOwner, sessionAtom } from "../src/session/owner";
 import { SecureStorage } from "../src/session/secure-storage";
 import {
@@ -33,7 +33,12 @@ type CommandResult = Readonly<{ code: number; output: Option.Option<AppState> }>
 
 const fixtureUser = (id: string): typeof SignedIn.Type =>
   SignedIn.make({
-    user: { id, serviceMarket: "CO", locale: "es-CO", timeZone: "America/Bogota" },
+    user: Schema.decodeSync(SignedInUser)({
+      id,
+      serviceMarket: "CO",
+      locale: "es-CO",
+      timeZone: "America/Bogota",
+    }),
   });
 
 const statusOf = Effect.fn(function* (server: LocalServer, bearer: string) {
@@ -134,6 +139,34 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           expect(fresh.get(sessionAtom)).toEqual(signedOut);
           expect(yield* statusOf(server, bearer)).toBe(401);
         }).pipe(Effect.scoped)
+    );
+
+    it.effect("state retires a session the server already ended", () =>
+      Effect.gen(function* () {
+        const server = yield* localServer;
+        const services = yield* Layer.build(headlessApp(configOf(server)));
+
+        const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
+          Effect.provideContext(effect, services);
+
+        yield* inApp(runCommand(Login.make({ as: "alice" })));
+
+        const stored = yield* inApp(SecureStorage.use((storage) => storage.read));
+        const bearer = Redacted.value(Option.getOrThrow(stored));
+        const client = yield* HttpClient.HttpClient;
+
+        const revoked = yield* client.execute(
+          HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
+            HttpClientRequest.bearerToken(bearer)
+          )
+        );
+
+        expect(revoked.status).toBe(204);
+        expect(yield* inApp(runCommand(State.make({})))).toEqual({ session: signedOut });
+        expect(Option.isNone(yield* inApp(SecureStorage.use((storage) => storage.read)))).toBe(
+          true
+        );
+      }).pipe(Effect.scoped)
     );
 
     it.effect("separate fidy-app commands share one host runtime", () =>

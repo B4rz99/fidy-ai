@@ -24,7 +24,11 @@ import {
 const pat = (capabilities: ReadonlyArray<"read" | "write" | "dashboard">): OperationAccessCaller =>
   OperationAccessCaller.PAT({ capabilities });
 
-const web = (fresh: boolean): OperationAccessCaller => OperationAccessCaller.WebSession({ fresh });
+const web = (fresh: boolean): OperationAccessCaller =>
+  OperationAccessCaller.WebSession({ fresh, carrier: "browser" });
+
+const app = (fresh: boolean): OperationAccessCaller =>
+  OperationAccessCaller.WebSession({ fresh, carrier: "app" });
 
 const hosted = (
   authorityRoot: "verified-whatsapp" | "no-verified-whatsapp-authority"
@@ -108,6 +112,17 @@ it("decides every canonical caller class from one access requirement", () => {
       OperationAccessDecision.Denied({ reason: "caller_ineligible" })
     );
   }
+
+  for (const access of [webSessionOnly, freshWebSessionOnly, freshWebOrVerifiedWhatsAppHosted]) {
+    expect(decideOperationAccess(access, app(true))).toEqual(
+      OperationAccessDecision.Denied({ reason: "caller_ineligible" })
+    );
+  }
+
+  expect(decideOperationAccess(webOrHosted, app(false))).toEqual(OperationAccessDecision.Allowed());
+  expect(decideOperationAccess(userOwnedAgentScoped("write"), app(false))).toEqual(
+    OperationAccessDecision.Allowed()
+  );
 
   expect(decideOperationAccess(webOrHosted, web(false))).toEqual(OperationAccessDecision.Allowed());
   expect(decideOperationAccess(webOrHosted, hosted("no-verified-whatsapp-authority"))).toEqual(

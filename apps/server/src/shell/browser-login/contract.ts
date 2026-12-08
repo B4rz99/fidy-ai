@@ -178,9 +178,14 @@ export const AuthenticatedBrowserLoginPairing = Schema.Struct({
 
 export type AuthenticatedBrowserLoginPairing = typeof AuthenticatedBrowserLoginPairing.Type;
 
+export const browserLoginPaths = {
+  start: "/web/pairings",
+  redeem: "/web/pairings/redeem",
+} as const;
+
 export const BrowserLoginWebAuthGroup = HttpApiGroup.make("browserLogin")
   .add(
-    HttpApiEndpoint.post("startPairing", "/web/pairings", {
+    HttpApiEndpoint.post("startPairing", browserLoginPaths.start, {
       success: StartedBrowserLoginPairing,
       error: [BrowserLoginRateLimitedApi, BrowserLoginUnavailableApi],
     }).annotate(
@@ -189,7 +194,7 @@ export const BrowserLoginWebAuthGroup = HttpApiGroup.make("browserLogin")
     )
   )
   .add(
-    HttpApiEndpoint.post("redeemPairing", "/web/pairings/redeem", {
+    HttpApiEndpoint.post("redeemPairing", browserLoginPaths.redeem, {
       payload: RedeemBrowserLoginPairingPayload,
       success: [PendingBrowserLoginPairing, AuthenticatedBrowserLoginPairing],
       error: [
@@ -209,6 +214,13 @@ export const appLoginPaths = {
   redeem: "/app/pairings/redeem",
   logout: "/app/session/logout",
 } as const;
+
+export const loginPairingPaths: ReadonlyArray<string> = [
+  browserLoginPaths.start,
+  browserLoginPaths.redeem,
+  appLoginPaths.start,
+  appLoginPaths.redeem,
+];
 
 export const AuthenticatedAppPairing = Schema.Struct({
   status: Schema.Literal("authenticated"),

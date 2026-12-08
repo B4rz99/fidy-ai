@@ -28,6 +28,7 @@ import {
   sessionDigest,
 } from "../web-session/operations";
 import type { WebSessionBearer } from "../../src/core/web-session/contract";
+import { appCarrierHeader } from "../web-session/contract";
 import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import {
@@ -117,16 +118,18 @@ const userStoreHeaders = (
   token: WebSessionBearer
 ): Headers => {
   const headers = new Headers(request.headers);
+  headers.delete(appCarrierHeader);
 
   if (carrier === "app") {
     headers.delete("authorization");
     headers.set("cookie", sessionCookieHeader(token));
+    headers.set(appCarrierHeader, "app");
   }
 
   return headers;
 };
 
-const routeCookie = ({
+const routeCarriedSession = ({
   request,
   environment,
   carrier,
@@ -180,13 +183,13 @@ const routeCookie = ({
   );
 
 export const routeSessionRequest = (input: SessionRequest): Effect.Effect<Response> =>
-  routeCookie({ ...input, carrier: "browser" });
+  routeCarriedSession({ ...input, carrier: "browser" });
 
 export const routeAppSessionRequest = (input: SessionRequest): Effect.Effect<Response> =>
-  routeCookie({ ...input, carrier: "app" });
+  routeCarriedSession({ ...input, carrier: "app" });
 
 export const routeConnectionCallback = (input: SessionRequest): Effect.Effect<Response> =>
-  routeCookie({ ...input, carrier: "browser-handoff" });
+  routeCarriedSession({ ...input, carrier: "browser-handoff" });
 
 const includesMountedSession = (request: Request): boolean =>
   (request.headers.get("cookie") ?? "")

@@ -225,7 +225,7 @@ it("hides non-PAT operations from PAT suggestions while allowing an eligible web
   expect(canCallOperation(policy, freeCaller)).toBe(false);
   expect(
     canCallOperation(policy, {
-      accessCaller: OperationAccessCaller.WebSession({ fresh: false }),
+      accessCaller: OperationAccessCaller.WebSession({ fresh: false, carrier: "browser" }),
       tier: "free",
     })
   ).toBe(true);

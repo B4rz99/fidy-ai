@@ -106,7 +106,10 @@ export const permitsFreshBrowserReplacement = (operation: ReplacementOperation):
   return (
     Predicate.isTagged(access, "FreshWebSessionOnly") &&
     OperationAccessDecision.$is("Allowed")(
-      decideOperationAccess(access, OperationAccessCaller.WebSession({ fresh: true }))
+      decideOperationAccess(
+        access,
+        OperationAccessCaller.WebSession({ fresh: true, carrier: "browser" })
+      )
     )
   );
 };

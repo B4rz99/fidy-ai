@@ -1,17 +1,27 @@
-import { Effect, FileSystem, Layer, Path, Schema, Semaphore } from "effect";
+import { Console, Effect, FileSystem, Layer, Path, Schema, Semaphore } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AppCommand, AppState, runCommand } from "../src/driver/catalog";
-import type { WebSessionOwner } from "../src/session/owner";
-import { type HeadlessConfig, headlessApp } from "../src/runtime";
+import { SessionFailureReason } from "../src/session/contract";
+import { type HeadlessApp, type HeadlessConfig, headlessApp } from "../src/runtime";
 
 const ownerOnly = 0o600;
 
+export const HostError = Schema.Union([
+  SessionFailureReason,
+  Schema.Literals(["InvalidCommand", "HostUnavailable"]),
+]);
+
 export const HostReply = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true), state: AppState }),
-  Schema.Struct({ ok: Schema.Literal(false), error: Schema.String }),
+  Schema.Struct({ ok: Schema.Literal(false), error: HostError }),
 ]);
 
 export type HostReply = typeof HostReply.Type;
+
+export class HostFailure extends Schema.TaggedError<
+  HostFailure,
+  { readonly brand: unique symbol }
+>()("HostFailure", { reason: HostError }) {}
 
 const HostRequest = Schema.fromJsonString(AppCommand);
 
@@ -27,17 +37,23 @@ export const defaultSocket = Effect.gen(function* () {
   return path.join(directory, "fidy-app.sock");
 });
 
+const reportedShutdown = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<void, never, R> =>
+  effect.pipe(
+    Effect.tapCause((cause) => Console.error("fidy-app host shutdown failed", cause)),
+    Effect.ignore
+  );
+
 export const serveHost = Effect.fn(function* (socket: string, config: HeadlessConfig) {
   const fs = yield* FileSystem.FileSystem;
   const services = yield* Layer.build(headlessApp(config));
   const serial = yield* Semaphore.make(1);
 
-  const run: (effect: Effect.Effect<Response, never, WebSessionOwner>) => Promise<Response> =
+  const run: (effect: Effect.Effect<Response, never, HeadlessApp>) => Promise<Response> =
     Effect.runPromiseWith(services);
 
-  const reply = (body: string): Effect.Effect<Response, never, WebSessionOwner> =>
+  const reply = (body: string): Effect.Effect<Response, never, HeadlessApp> =>
     Schema.decodeEffect(HostRequest)(body).pipe(
-      Effect.mapError(() => "InvalidCommand"),
+      Effect.mapError(() => "InvalidCommand" as const),
       Effect.flatMap((command) =>
         runCommand(command).pipe(Effect.mapError((failure) => failure.reason))
       ),
@@ -59,15 +75,15 @@ export const serveHost = Effect.fn(function* (socket: string, config: HeadlessCo
   });
 
   yield* Effect.addFinalizer(() =>
-    Effect.tryPromise({ try: () => server.stop(true), catch: () => "HostStopFailed" }).pipe(
-      Effect.andThen(fs.remove(socket, { force: true })),
-      Effect.ignore
+    Effect.andThen(
+      reportedShutdown(Effect.tryPromise(() => server.stop(true))),
+      reportedShutdown(fs.remove(socket, { force: true }))
     )
   );
   yield* fs.chmod(socket, ownerOnly);
 });
 
-export const sendCommand = Effect.fn(function* (command: AppCommand) {
+const exchange = Effect.fn(function* (command: AppCommand) {
   const client = yield* HttpClient.HttpClient;
 
   const response = yield* HttpClientRequest.post("http://fidy-app/").pipe(
@@ -79,4 +95,15 @@ export const sendCommand = Effect.fn(function* (command: AppCommand) {
   );
 
   return yield* HttpClientResponse.schemaBodyJson(HostReply)(response);
+});
+
+export const sendCommand = Effect.fn(function* (command: AppCommand) {
+  const reply = yield* exchange(command).pipe(
+    Effect.tapCause((cause) => Console.error("fidy-app host unreachable", cause)),
+    Effect.mapError(() => HostFailure.make({ reason: "HostUnavailable" }))
+  );
+
+  if (!reply.ok) return yield* HostFailure.make({ reason: reply.error });
+
+  return reply.state;
 });

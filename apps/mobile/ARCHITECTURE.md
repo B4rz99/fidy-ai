@@ -13,8 +13,8 @@ to the server through the same public client declarations as the web and CLI. Re
 | `src/app`        | Expo Router routes; composes features only                                                   |
 | `src/features/*` | One vertical slice each: screens, Atom state, commands, its native adapters and `FEATURE.md` |
 | `src/session`    | The app's WebSession owner and its secure-storage service                                    |
-| `src/transport`  | Bearer HTTP beneath the `@fidy/server` clients                                               |
-| `src/driver`     | The command catalog shared by tests, the `fidy-app` CLI and remote mode                      |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer      |
+| `src/driver`     | The command catalog and fixture approval shared by tests, the CLI and remote mode            |
 | `src/ui`         | The Fidy kit, tokens and charts                                                              |
 | `cli`            | The `fidy-app` host process and its command-line client                                      |
 
@@ -38,12 +38,15 @@ bun run fidy-app logout
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
-script. The app then redeems the pairing exactly as in production.
+script. The driver supplies that approval step to the WebSession owner, which then redeems the
+pairing exactly as in production.
 
 ## WebSession custody
 
 The app carries its WebSession as `Authorization: Bearer`. The bearer is returned once by
 `/app/pairings/redeem` and lives only in secure storage: never in an Atom, plain storage, logs,
 command arguments, URLs or caches. Logout revokes the WebSession on the server, deletes the bearer
-and replaces the Atom registry so no session-bound state survives. A `401` retires the session the
-same way. The app never holds a PAT or an OAuthConnection.
+and replaces the Atom registry so no session-bound state survives. Reading state reloads the User,
+so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
+the same way. The app never holds a PAT or an OAuthConnection, and the server refuses its bearer for
+web-session-only operations such as PAT, CLI pairing and email-authentication management.

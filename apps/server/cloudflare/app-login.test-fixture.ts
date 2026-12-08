@@ -16,7 +16,9 @@ export const appFixtureUsers = {
   bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob" },
 } as const satisfies Record<string, FixtureUser>;
 
-export type AppFixtureName = keyof typeof appFixtureUsers;
+export const appFixtureNames = ["alice", "bob"] as const satisfies ReadonlyArray<
+  keyof typeof appFixtureUsers
+>;
 
 export const prepareFixtureUser = Effect.fn(function* (
   runtime: Miniflare,
@@ -67,7 +69,7 @@ export const prepareFixtureUser = Effect.fn(function* (
 
 export const approvePairingAs = Effect.fn(function* (
   runtime: Miniflare,
-  { caller }: FixtureUser,
+  caller: string,
   publicCode: string
 ) {
   return yield* chatWith(runtime, {

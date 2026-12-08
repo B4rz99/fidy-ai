@@ -23,7 +23,8 @@ import {
   routeSessionRequest,
 } from "../../directory/operations";
 import { sessionBearer } from "../../web-session/operations";
-import { appLoginPaths } from "../../../src/shell/browser-login/contract";
+import { admitsAppCarrier } from "../../../src/shell/canonical-policy/operations";
+import { appLoginPaths, loginPairingPaths } from "../../../src/shell/browser-login/contract";
 
 import { sampleReviewPath } from "../../../src/core/ingestion/contract";
 
@@ -234,6 +235,10 @@ const authorizedCanonicalResponse = (
   if (operation.id === "ingestion.submitForExtraction") return statementUploadResponse(request);
 
   if (Option.isSome(sessionBearer(request))) {
+    if (!admitsAppCarrier(operation.policy.access)) {
+      return Effect.succeed(jsonResponse('{"status":"forbidden"}', HTTP_FORBIDDEN));
+    }
+
     return routeAppSessionRequest({ request, environment }).pipe(
       observeCanonicalResponse(operation.id)
     );
@@ -425,10 +430,7 @@ const reservedBindingResponse = <E, R>(
     : mounted(request, environment, work);
 
 const isPairingRequest = (request: Request): boolean =>
-  request.method === "POST" &&
-  ["/web/pairings", "/web/pairings/redeem", appLoginPaths.start, appLoginPaths.redeem].some(
-    (path) => path === new URL(request.url).pathname
-  );
+  request.method === "POST" && loginPairingPaths.includes(new URL(request.url).pathname);
 
 const dispatchCoreHttp = ({
   request,

@@ -1,15 +1,9 @@
-import { Schema } from "effect";
+import { User } from "@fidy/server/client";
+import { Schema, Struct } from "effect";
 
-export const FixtureName = Schema.Literals(["alice", "bob"]);
-
-export type FixtureName = typeof FixtureName.Type;
-
-export const SignedInUser = Schema.Struct({
-  id: Schema.String,
-  serviceMarket: Schema.String,
-  locale: Schema.String,
-  timeZone: Schema.String,
-});
+export const SignedInUser = User.mapFields(
+  Struct.pick(["id", "serviceMarket", "locale", "timeZone"])
+);
 
 export const SignedOut = Schema.TaggedStruct("SignedOut", {});
 
@@ -21,16 +15,16 @@ export type SessionState = typeof SessionState.Type;
 
 export const signedOut: SessionState = SignedOut.make({});
 
+export const SessionFailureReason = Schema.Literals([
+  "AlreadySignedIn",
+  "SignedOut",
+  "PairingExpired",
+  "PairingRefused",
+  "ApprovalRefused",
+  "Unavailable",
+]);
+
 export class SessionFailure extends Schema.TaggedError<
   SessionFailure,
   { readonly brand: unique symbol }
->()("SessionFailure", {
-  reason: Schema.Literals([
-    "AlreadySignedIn",
-    "SignedOut",
-    "PairingExpired",
-    "PairingRefused",
-    "ApprovalRefused",
-    "Unavailable",
-  ]),
-}) {}
+>()("SessionFailure", { reason: SessionFailureReason }) {}

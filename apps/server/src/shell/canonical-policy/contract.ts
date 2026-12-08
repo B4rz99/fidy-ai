@@ -134,10 +134,12 @@ export type PublishedOperationAccess = typeof PublishedOperationAccess.Type;
 
 export type CanonicalAuthorityRoot = "verified-whatsapp" | "no-verified-whatsapp-authority";
 
+export type WebSessionCarrier = "browser" | "app";
+
 export type OperationAccessCaller = Data.TaggedEnum<{
   PAT: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
   OAuthAgent: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
-  WebSession: { readonly fresh: boolean };
+  WebSession: { readonly fresh: boolean; readonly carrier: WebSessionCarrier };
   HostedAgentSession: { readonly authorityRoot: CanonicalAuthorityRoot };
 }>;
 

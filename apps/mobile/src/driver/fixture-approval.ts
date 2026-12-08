@@ -1,25 +1,30 @@
-import { Context, Effect, Layer } from "effect";
+import type { StartedBrowserLoginPairing } from "@fidy/server/client";
+import { Context, Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { type FixtureName, SessionFailure } from "./contract";
+import { SessionFailure } from "../session/contract";
 
 const noContentStatus = 204;
 
-export class PairingApproval extends Context.Service<
-  PairingApproval,
+export const FixtureName = Schema.Literals(["alice", "bob"]);
+
+export type FixtureName = typeof FixtureName.Type;
+
+export class FixtureApproval extends Context.Service<
+  FixtureApproval,
   {
     readonly approve: (
-      publicCode: string,
+      publicCode: StartedBrowserLoginPairing["publicCode"],
       fixture: FixtureName
     ) => Effect.Effect<void, SessionFailure>;
   }
->()("@fidy/mobile/session/pairing-approval/PairingApproval") {
-  static readonly makeFixture = (
+>()("@fidy/mobile/driver/fixture-approval/FixtureApproval") {
+  static readonly make = (
     fixtureOrigin: string
-  ): Effect.Effect<PairingApproval["Service"], never, HttpClient.HttpClient> =>
+  ): Effect.Effect<FixtureApproval["Service"], never, HttpClient.HttpClient> =>
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
 
-      return PairingApproval.of({
+      return FixtureApproval.of({
         approve: (publicCode, fixture) =>
           HttpClientRequest.post(new URL("/approve", fixtureOrigin)).pipe(
             HttpClientRequest.bodyJsonUnsafe({ publicCode, as: fixture }),
@@ -31,13 +36,14 @@ export class PairingApproval extends Context.Service<
               (response) => response.status === noContentStatus,
               () => SessionFailure.make({ reason: "ApprovalRefused" })
             ),
-            Effect.asVoid
+            Effect.asVoid,
+            Effect.withSpan("FixtureApproval.approve")
           ),
       });
     });
 
-  static readonly fixture = (
+  static readonly layer = (
     fixtureOrigin: string
-  ): Layer.Layer<PairingApproval, never, HttpClient.HttpClient> =>
-    Layer.effect(this, this.makeFixture(fixtureOrigin));
+  ): Layer.Layer<FixtureApproval, never, HttpClient.HttpClient> =>
+    Layer.effect(this, this.make(fixtureOrigin));
 }

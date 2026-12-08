@@ -1,8 +1,8 @@
 import { ownNativeFetch } from "@fidy/server/native-http";
 import { Layer } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
+import { FixtureApproval } from "./driver/fixture-approval";
 import { ApiOrigin, WebSessionOwner } from "./session/owner";
-import { PairingApproval } from "./session/pairing-approval";
 import { SecureStorage } from "./session/secure-storage";
 import { BearerTransport } from "./transport/http";
 
@@ -18,7 +18,7 @@ export type HeadlessConfig = Readonly<{ apiOrigin: string; fixtureOrigin: string
 export type HeadlessApp =
   | WebSessionOwner
   | BearerTransport
-  | PairingApproval
+  | FixtureApproval
   | SecureStorage
   | HttpClient.HttpClient;
 
@@ -28,7 +28,8 @@ export const headlessApp = ({
 }: HeadlessConfig): Layer.Layer<HeadlessApp> =>
   WebSessionOwner.layer.pipe(
     Layer.provideMerge(BearerTransport.layer),
-    Layer.provideMerge(PairingApproval.fixture(fixtureOrigin)),
+    Layer.provideMerge(SecureStorage.bearerSource),
+    Layer.provideMerge(FixtureApproval.layer(fixtureOrigin)),
     Layer.provideMerge(SecureStorage.memory),
     Layer.provideMerge(nativeHttpClient),
     Layer.provide(Layer.succeed(ApiOrigin, apiOrigin))

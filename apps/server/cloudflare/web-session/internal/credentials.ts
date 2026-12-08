@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 import { WebSessionBearer } from "../../../src/core/web-session/contract";
+import type { WebSessionCarrier } from "../../../src/shell/canonical-policy/contract";
+import { appCarrierHeader } from "../contract";
 
 const cookieName = "__Host-fidy_session=";
 
@@ -19,12 +21,16 @@ export const sessionCookie = (request: Request): Option.Option<WebSessionBearer>
 
 const bearerPrefix = "Bearer ";
 
+export const hasBrowserCarrier = (request: Request): boolean =>
+  request.headers.has("cookie") || request.headers.has("origin");
+
+export const sessionCarrier = (request: Request): WebSessionCarrier =>
+  request.headers.get(appCarrierHeader) === "app" ? "app" : "browser";
+
 export const sessionBearer = (request: Request): Option.Option<WebSessionBearer> => {
   const authorization = request.headers.get("authorization");
 
-  const browserCarrier = request.headers.has("cookie") || request.headers.has("origin");
-
-  if (browserCarrier || authorization?.startsWith(bearerPrefix) !== true) {
+  if (hasBrowserCarrier(request) || authorization?.startsWith(bearerPrefix) !== true) {
     return Option.none();
   }
 

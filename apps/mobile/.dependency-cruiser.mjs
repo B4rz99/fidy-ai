@@ -52,6 +52,22 @@ export default {
       to: { path: "^src/(?:features|driver|app)/" },
     },
     {
+      name: "transport-sits-beneath-session",
+      severity: "error",
+      comment:
+        "Transport owns bearer HTTP policy; session supplies the bearer through BearerSource.",
+      from: { path: "^src/transport/" },
+      to: { path: "^src/session/" },
+    },
+    {
+      name: "driver-stays-out-of-the-app",
+      severity: "error",
+      comment:
+        "The driver and its fixture approval reach the app only through the headless runtime.",
+      from: { path: "^src/", pathNot: "^src/(?:driver/|runtime\\.ts$)" },
+      to: { path: "^src/driver/" },
+    },
+    {
       name: "app-never-imports-the-cli",
       severity: "error",
       comment: "The headless host and its socket protocol stay outside the app bundle.",

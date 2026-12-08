@@ -1,6 +1,7 @@
 import { Effect, Match, Schema } from "effect";
-import { FixtureName, type SessionFailure, SessionState } from "../session/contract";
+import { type SessionFailure, SessionState } from "../session/contract";
 import { WebSessionOwner } from "../session/owner";
+import { FixtureApproval, FixtureName } from "./fixture-approval";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 
@@ -18,12 +19,13 @@ export type AppState = typeof AppState.Type;
 
 export const runCommand = Effect.fn(function* (
   command: AppCommand
-): Effect.fn.Return<AppState, SessionFailure, WebSessionOwner> {
+): Effect.fn.Return<AppState, SessionFailure, WebSessionOwner | FixtureApproval> {
   const owner = yield* WebSessionOwner;
+  const approval = yield* FixtureApproval;
 
   yield* Match.value(command).pipe(
     Match.tagsExhaustive({
-      login: ({ as }) => owner.login(as),
+      login: ({ as }) => owner.login((publicCode) => approval.approve(publicCode, as)),
       logout: () => owner.logout,
       state: () => owner.state,
     })

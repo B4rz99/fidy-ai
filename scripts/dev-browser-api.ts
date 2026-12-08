@@ -3,9 +3,10 @@ import {
   prepareFixtureUser,
 } from "../apps/server/cloudflare/app-login.test-fixture";
 import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { browserOrigins } from "../apps/server/cloudflare/runtime/contract";
+import { BrowserLoginPublicCode } from "../apps/server/src/core/browser-login/contract";
 import { native, nativeBrowserPlatform } from "../apps/server/cloudflare/user-store.test-fixture";
 
 const noContent = 204;
@@ -31,12 +32,12 @@ export const approve = Effect.fn(function* (runtime: Miniflare, request: Request
     request.headers.has("origin") ||
     request.method !== "POST" ||
     url.pathname !== "/approve" ||
-    !/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/u.test(code)
+    !Schema.is(BrowserLoginPublicCode)(code)
   ) {
     return new Response(null, { status: 403 });
   }
 
-  const response = yield* approvePairingAs(runtime, { userId: recurringUser, caller }, code);
+  const response = yield* approvePairingAs(runtime, caller, code);
 
   return new Response(null, { status: response.ok ? noContent : response.status });
 });

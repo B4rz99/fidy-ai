@@ -2,11 +2,13 @@ import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
 import { Effect, Layer, Option, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import {
+  appFixtureNames,
   appFixtureUsers,
   approvePairingAs,
   prepareFixtureUser,
 } from "../apps/server/cloudflare/app-login.test-fixture";
 import { productionTopology } from "../apps/server/cloudflare/runtime/contract";
+import { BrowserLoginPublicCode } from "../apps/server/src/core/browser-login/contract";
 import { native } from "../apps/server/cloudflare/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 
@@ -17,10 +19,8 @@ const defaultApiPort = 4176;
 const defaultFixturePort = 4177;
 
 const ApprovalRequest = Schema.Struct({
-  publicCode: Schema.String.check(
-    Schema.isPattern(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/u)
-  ),
-  as: Schema.Literals(["alice", "bob"]),
+  publicCode: BrowserLoginPublicCode,
+  as: Schema.Literals(appFixtureNames),
 });
 
 const port = (name: string, fallback: number): number =>
@@ -63,7 +63,7 @@ export const approve = Effect.fn(function* (runtime: Miniflare, request: Request
 
   if (Option.isNone(approval)) return new Response(null, { status: 400 });
   const { publicCode, as } = approval.value;
-  const response = yield* approvePairingAs(runtime, appFixtureUsers[as], publicCode);
+  const response = yield* approvePairingAs(runtime, appFixtureUsers[as].caller, publicCode);
 
   return new Response(null, { status: response.ok ? noContent : response.status });
 });

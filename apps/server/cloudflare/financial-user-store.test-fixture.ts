@@ -108,7 +108,7 @@ export const seed = Effect.fn(function* (
   expect(yield* receivedStatus(history(runtime, subject))).toBe(unauthorizedStatus);
   yield* native(() =>
     directory.exec(
-      "INSERT INTO session_routes VALUES (?,?,?,?,?)",
+      "INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms) VALUES (?,?,?,?,?)",
       digest,
       subject.user,
       subject.session,

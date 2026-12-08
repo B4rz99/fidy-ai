@@ -744,7 +744,7 @@
       "id": "pats.approvePATPairing",
       "policy": {
         "access": {
-          "type": "web-session-only"
+          "type": "browser-session-only"
         },
         "agentConfirmation": "not-required",
         "kind": "mutation",
@@ -777,7 +777,7 @@
       "id": "pats.inspectPATPairing",
       "policy": {
         "access": {
-          "type": "web-session-only"
+          "type": "browser-session-only"
         },
         "agentConfirmation": "not-required",
         "kind": "mutation",

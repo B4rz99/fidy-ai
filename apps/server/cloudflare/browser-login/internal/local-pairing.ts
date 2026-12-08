@@ -1,6 +1,7 @@
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { Clock, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schema } from "effect";
-import { proofPolicy } from "../contract";
+import { pairingRedemptionPaths, proofPolicy } from "../contract";
+import type { WebSessionCarrier } from "../../../src/shell/canonical-policy/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import {
   ChannelCallerCheck,
@@ -147,7 +148,7 @@ const sessionRoute = Effect.fn(function* (
   );
 });
 
-const authenticatedResponse = (token: string, carrier: PairingCarrier): Response =>
+const authenticatedResponse = (token: string, carrier: WebSessionCarrier): Response =>
   carrier === "app"
     ? Response.json(
         { status: "authenticated", session: token },
@@ -158,10 +159,8 @@ const authenticatedResponse = (token: string, carrier: PairingCarrier): Response
         { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
       );
 
-type PairingCarrier = "browser" | "app";
-
-const pairingCarrier = (request: Request): PairingCarrier =>
-  new URL(request.url).pathname === "/app/redeem" ? "app" : "browser";
+const pairingCarrier = (request: Request): WebSessionCarrier =>
+  new URL(request.url).pathname === pairingRedemptionPaths.app ? "app" : "browser";
 
 export const redeemLocalPairing = Effect.fn(function* (
   request: Request,
@@ -196,6 +195,7 @@ export const redeemLocalPairing = Effect.fn(function* (
     pairingId,
     attemptId: prepare.attempt,
     hard,
+    carrier: pairingCarrier(request),
   });
 
   const sql = yield* SqliteClient;

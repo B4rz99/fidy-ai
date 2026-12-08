@@ -49,6 +49,9 @@ const isBrowserWebSession = (caller: OperationAccessCaller): boolean =>
   OperationAccessCaller.$is("WebSession")(caller) && caller.carrier === "browser";
 
 const decideWebSession = (caller: OperationAccessCaller): OperationAccessDecision =>
+  OperationAccessCaller.$is("WebSession")(caller) ? allowed : denied("caller_ineligible");
+
+const decideBrowserSession = (caller: OperationAccessCaller): OperationAccessDecision =>
   isBrowserWebSession(caller) ? allowed : denied("caller_ineligible");
 
 const decideFreshWebSession = (caller: OperationAccessCaller): OperationAccessDecision => {
@@ -81,6 +84,7 @@ export const decideOperationAccess: {
     UserOwnedAgentScoped: (scoped) => decideUserOwnedAgentScoped(scoped, caller),
     FreshWebSessionOnly: () => decideFreshWebSession(caller),
     WebSessionOnly: () => decideWebSession(caller),
+    BrowserSessionOnly: () => decideBrowserSession(caller),
     WebOrHosted: () => (isUserAgent(caller) ? denied("caller_ineligible") : allowed),
     VerifiedWhatsAppHostedOnly: () => decideVerifiedWhatsAppHosted(caller),
     FreshWebOrVerifiedWhatsAppHosted: () => decideFreshWebOrVerifiedWhatsApp(caller),
@@ -113,6 +117,7 @@ export const completesHostedTurn = (policy: OperationPolicyValue): boolean => {
 
   return (
     !Predicate.isTagged(policy.access, "FreshWebSessionOnly") &&
-    !Predicate.isTagged(policy.access, "WebSessionOnly")
+    !Predicate.isTagged(policy.access, "WebSessionOnly") &&
+    !Predicate.isTagged(policy.access, "BrowserSessionOnly")
   );
 };

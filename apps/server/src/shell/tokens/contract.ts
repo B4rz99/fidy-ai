@@ -35,11 +35,11 @@ import {
   omittedTag,
 } from "~/shell/public-http/contract";
 import {
+  browserSessionOnly,
   freshWebOrVerifiedWhatsAppHosted,
   freshWebSessionOnly,
   operationPolicy,
   webOrHosted,
-  webSessionOnly,
 } from "~/shell/canonical-policy/contract";
 import { type AuditCredentialOperation } from "~/shell/audit/contract";
 
@@ -313,7 +313,7 @@ const inspectPATPairing = HttpApiEndpoint.post("inspectPATPairing", "/pats/pairi
   )
   .annotateMerge(
     operationPolicy({
-      access: webSessionOnly,
+      access: browserSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",
       kind: "mutation",
@@ -331,7 +331,7 @@ const approvePATPairing = HttpApiEndpoint.post("approvePATPairing", "/pats/pairi
   )
   .annotateMerge(
     operationPolicy({
-      access: webSessionOnly,
+      access: browserSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",
       kind: "mutation",

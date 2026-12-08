@@ -1,4 +1,5 @@
 import { appLoginPaths } from "../../src/shell/browser-login/contract";
+import { pairingRedemptionPaths } from "../browser-login/contract";
 import { betaUserUrl } from "../beta-pro/contract";
 import { runBetaUserCommand } from "../beta-pro/operations";
 import {
@@ -1203,7 +1204,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       return Option.some(this.runtime.runPromise(claimLocalPAT(request, this.env.DIRECTORY, owns)));
     }
 
-    if (["POST /browser/redeem", "POST /app/redeem"].includes(command)) {
+    if (Object.values(pairingRedemptionPaths).some((path) => command === "POST " + path)) {
       return Option.some(
         this.runtime.runPromise(
           redeemLocalPairing(request, this.env.DIRECTORY, owns).pipe(

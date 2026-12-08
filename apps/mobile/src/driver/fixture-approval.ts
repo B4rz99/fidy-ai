@@ -5,7 +5,7 @@ import { SessionFailure } from "../session/contract";
 
 const noContentStatus = 204;
 
-export const FixtureName = Schema.Literals(["alice", "bob"]);
+export const FixtureName = Schema.NonEmptyString;
 
 export type FixtureName = typeof FixtureName.Type;
 

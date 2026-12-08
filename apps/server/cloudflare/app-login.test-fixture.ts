@@ -11,14 +11,12 @@ const trialLengthMs = 604800000;
 
 export type FixtureUser = Readonly<{ userId: string; caller: string }>;
 
-export const appFixtureUsers = {
+export const appFixtureNames = ["alice", "bob"] as const;
+
+export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], FixtureUser>> = {
   alice: { userId: "24000000-0000-4000-8000-000000000501", caller: "CO.Alice" },
   bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob" },
-} as const satisfies Record<string, FixtureUser>;
-
-export const appFixtureNames = ["alice", "bob"] as const satisfies ReadonlyArray<
-  keyof typeof appFixtureUsers
->;
+};
 
 export const prepareFixtureUser = Effect.fn(function* (
   runtime: Miniflare,

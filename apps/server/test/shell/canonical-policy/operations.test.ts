@@ -4,6 +4,7 @@ import {
   OperationAccess,
   OperationAccessCaller,
   OperationAccessDecision,
+  browserSessionOnly,
   freshWebOrVerifiedWhatsAppHosted,
   freshWebSessionOnly,
   isUserOwnedAgentScoped,
@@ -52,6 +53,7 @@ it("round-trips every published access variant through the canonical codec", () 
       canonical: freshWebSessionOnly,
     },
     { published: { type: "web-session-only" }, canonical: webSessionOnly },
+    { published: { type: "browser-session-only" }, canonical: browserSessionOnly },
     { published: { type: "web-or-hosted" }, canonical: webOrHosted },
     {
       published: { type: "verified-whatsapp-hosted-only" },
@@ -113,12 +115,22 @@ it("decides every canonical caller class from one access requirement", () => {
     );
   }
 
-  for (const access of [webSessionOnly, freshWebSessionOnly, freshWebOrVerifiedWhatsAppHosted]) {
+  for (const access of [
+    browserSessionOnly,
+    freshWebSessionOnly,
+    freshWebOrVerifiedWhatsAppHosted,
+  ]) {
     expect(decideOperationAccess(access, app(true))).toEqual(
       OperationAccessDecision.Denied({ reason: "caller_ineligible" })
     );
   }
 
+  expect(decideOperationAccess(browserSessionOnly, web(false))).toEqual(
+    OperationAccessDecision.Allowed()
+  );
+  expect(decideOperationAccess(webSessionOnly, app(false))).toEqual(
+    OperationAccessDecision.Allowed()
+  );
   expect(decideOperationAccess(webOrHosted, app(false))).toEqual(OperationAccessDecision.Allowed());
   expect(decideOperationAccess(userOwnedAgentScoped("write"), app(false))).toEqual(
     OperationAccessDecision.Allowed()

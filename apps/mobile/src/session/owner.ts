@@ -147,7 +147,11 @@ export class WebSessionOwner extends Context.Service<
 
       return yield* loadUser.pipe(
         Effect.catch((failure) =>
-          failure.reason === "SignedOut" ? Effect.succeed(signedOut) : projected
+          failure.reason === "SignedOut"
+            ? Effect.succeed(signedOut)
+            : Effect.logWarning("WebSession state kept the last projection", failure).pipe(
+                Effect.andThen(projected)
+              )
         )
       );
     }).pipe(Effect.withSpan("WebSessionOwner.state"));

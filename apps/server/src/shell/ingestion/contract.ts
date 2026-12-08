@@ -117,7 +117,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
     })
       .annotate(
         OpenApi.Description,
-        "Browser-only, no-store source references and unconfirmed excerpts for one inbox page. At most 50 excerpts of 180 characters; expired or unavailable originals are omitted. Unavailable as an agent tool."
+        "WebSession-only (browser or Fidy app), no-store source references and unconfirmed excerpts for one inbox page. At most 50 excerpts of 180 characters; expired or unavailable originals are omitted. Unavailable as an agent tool."
       )
       .annotateMerge(
         operationPolicy({
@@ -136,7 +136,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
     })
       .annotate(
         OpenApi.Description,
-        "Browser-only, no-store original evidence delivery while the original purpose remains unexpired. Escaped text only; media locators never promise retained bytes. Unavailable as an agent tool."
+        "WebSession-only (browser or Fidy app), no-store original evidence delivery while the original purpose remains unexpired. Escaped text only; media locators never promise retained bytes. Unavailable as an agent tool."
       )
       .annotateMerge(
         operationPolicy({

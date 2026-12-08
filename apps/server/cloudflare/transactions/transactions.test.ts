@@ -2920,19 +2920,6 @@ it("neither a foreign opaque id nor another session can observe a Transaction", 
             })
           )
         )).status
-      ).toBe(200);
-
-      expect(
-        (yield* fromTestPromise(() =>
-          db.send(
-            new Request("https://api.fidyapp.com/transactions", {
-              headers: {
-                authorization: `Bearer ${"9".repeat(43)}`,
-                "x-provider-id": users[0] ?? "",
-              },
-            })
-          )
-        )).status
       ).toBe(401);
 
       const ownerLookupResponse = yield* fromTestPromise(() =>

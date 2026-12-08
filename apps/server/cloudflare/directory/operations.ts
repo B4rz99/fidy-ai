@@ -28,6 +28,7 @@ import {
   sessionDigest,
 } from "../web-session/operations";
 import type { WebSessionBearer } from "../../src/core/web-session/contract";
+import type { WebSessionCarrier } from "../../src/shell/canonical-policy/contract";
 import { appCarrierHeader } from "../web-session/contract";
 import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
@@ -101,10 +102,21 @@ const pressureStatus = 429;
 
 type SessionRequest = { request: Request; environment: Partial<UserStoreBindings> };
 
-type SessionCarrier = "browser" | "browser-handoff" | "app";
+type SessionCarrier = WebSessionCarrier | "browser-handoff";
 
 const missingMountedSession = (carrier: SessionCarrier, expected: Option.Option<string>): boolean =>
   carrier === "browser" && Option.isNone(expected);
+
+const issuedCarrier = (carrier: SessionCarrier): WebSessionCarrier =>
+  carrier === "app" ? "app" : "browser";
+
+const admitsRoute = (
+  route: typeof SessionRoute.Type,
+  expected: Option.Option<string>,
+  carrier: SessionCarrier
+): boolean =>
+  route.carrier === issuedCarrier(carrier) &&
+  !Option.exists(expected, (id) => id !== route.sessionId);
 
 const carriedSession = (
   request: Request,
@@ -162,7 +174,7 @@ const routeCarriedSession = ({
       Effect.flatMap(Schema.decodeUnknownEffect(SessionRoute))
     );
 
-    if (Option.exists(expected, (id) => id !== route.sessionId)) return noAuthority();
+    if (!admitsRoute(route, expected, carrier)) return noAuthority();
     const headers = userStoreHeaders(request, carrier, token.value);
     headers.set(browserSessionBindingHeader, route.sessionId);
 
@@ -300,11 +312,13 @@ const browserContextRefusal = ({
   return Option.none();
 };
 
-const matchesMountedRoute = (request: Request, session: string): boolean => {
+const matchesMountedRoute = (request: Request, route: typeof SessionRoute.Type): boolean => {
   const expected = request.headers.get(browserSessionBindingHeader);
 
+  if (route.carrier !== "browser") return false;
+
   return (
-    expected === session ||
+    expected === route.sessionId ||
     (expected === null && new URL(request.url).pathname === "/web/session/binding")
   );
 };
@@ -342,7 +356,7 @@ export const routeBrowserSession = Effect.fn(
       yield* Effect.tryPromise(() => response.json())
     );
 
-    if (!matchesMountedRoute(request, route.sessionId)) return noAuthority();
+    if (!matchesMountedRoute(request, route)) return noAuthority();
     const headers = new Headers(request.headers);
     headers.set(browserSessionBindingHeader, route.sessionId);
 

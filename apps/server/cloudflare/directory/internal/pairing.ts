@@ -1,5 +1,5 @@
 import { drainBootstrapExpiry } from "./expiry";
-import { proofPolicy } from "../../browser-login/contract";
+import { pairingRedemptionPaths, proofPolicy } from "../../browser-login/contract";
 import {
   digestVerifier,
   invalidPairing,
@@ -118,8 +118,8 @@ const inspectPairing = Effect.fn(function* (pairingId: string, digest: string) {
 
 const redemptionUrl = (request: Request): string =>
   new URL(request.url).pathname === appLoginPaths.redeem
-    ? "https://user.invalid/app/redeem"
-    : "https://user.invalid/browser/redeem";
+    ? "https://user.invalid" + pairingRedemptionPaths.app
+    : "https://user.invalid" + pairingRedemptionPaths.browser;
 
 export const pollPairing = Effect.fn(function* (
   request: Request,

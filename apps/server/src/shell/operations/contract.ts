@@ -99,7 +99,8 @@ const mutationOperations = (catalog: OperationCatalog): ReadonlyArray<CatalogOpe
       operation.policy.kind === "mutation" &&
       (isUserOwnedAgentScoped(operation.policy.access) ||
         Predicate.isTagged(operation.policy.access, "FreshWebSessionOnly") ||
-        Predicate.isTagged(operation.policy.access, "WebSessionOnly"))
+        Predicate.isTagged(operation.policy.access, "WebSessionOnly") ||
+        Predicate.isTagged(operation.policy.access, "BrowserSessionOnly"))
   );
 
 export const atomicBatchChildOperations = (

@@ -48,5 +48,7 @@ The app carries its WebSession as `Authorization: Bearer`. The bearer is returne
 command arguments, URLs or caches. Logout revokes the WebSession on the server, deletes the bearer
 and replaces the Atom registry so no session-bound state survives. Reading state reloads the User,
 so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
-the same way. The app never holds a PAT or an OAuthConnection, and the server refuses its bearer for
-web-session-only operations such as PAT, CLI pairing and email-authentication management.
+the same way. The app never holds a PAT or an OAuthConnection. The Directory records which carrier
+each WebSession was issued to, so an app WebSession is refused as a browser cookie and a browser
+WebSession as a bearer, and the server refuses app bearers for browser-session-only and fresh
+operations such as PAT, CLI pairing, email-authentication and recovery management.

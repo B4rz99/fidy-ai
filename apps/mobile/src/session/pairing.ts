@@ -19,10 +19,6 @@ type Redemption = Data.TaggedEnum<{
 
 const Redemption = Data.taggedEnum<Redemption>();
 
-const pending = (retryAfter: Duration.Duration): Redemption => Redemption.Pending({ retryAfter });
-
-const redeemedWith = (bearer: StoredBearer): Redemption => Redemption.Redeemed({ bearer });
-
 const redeemOnce = (
   client: AppLoginClient,
   started: StartedBrowserLoginPairing
@@ -37,11 +33,13 @@ const redeemOnce = (
     .pipe(
       Effect.map((redeemed) =>
         Schema.is(PendingBrowserLoginPairing)(redeemed)
-          ? pending(Duration.seconds(redeemed.pollingIntervalSeconds))
-          : redeemedWith(redeemed.session)
+          ? Redemption.Pending({ retryAfter: Duration.seconds(redeemed.pollingIntervalSeconds) })
+          : Redemption.Redeemed({ bearer: redeemed.session })
       ),
       Effect.catchIf(Schema.is(BrowserLoginPollingRateLimitedApi), (limited) =>
-        Effect.succeed(pending(Duration.seconds(limited.error.retryAfterSeconds)))
+        Effect.succeed(
+          Redemption.Pending({ retryAfter: Duration.seconds(limited.error.retryAfterSeconds) })
+        )
       ),
       Effect.mapError((failure) =>
         SessionFailure.make({

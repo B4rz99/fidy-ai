@@ -24,12 +24,15 @@ import {
   nativeHttpClient,
 } from "../src/runtime";
 import { type LocalServer, localServer } from "./local-server";
+import { HostError } from "../cli/host";
 
-const CommandOutput = Schema.fromJsonString(AppState);
+const CommandReply = Schema.Union([AppState, Schema.Struct({ error: HostError })]);
+
+const CommandOutput = Schema.fromJsonString(CommandReply);
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
 
-type CommandResult = Readonly<{ code: number; output: Option.Option<AppState> }>;
+type CommandResult = Readonly<{ code: number; output: Option.Option<typeof CommandReply.Type> }>;
 
 const fixtureUser = (id: string): typeof SignedIn.Type =>
   SignedIn.make({
@@ -200,8 +203,8 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
 
         expect(yield* fidyApp(server, socket, ["login", "--as", "mallory"])).toEqual({
-          code: 2,
-          output: Option.none(),
+          code: 1,
+          output: Option.some({ error: "ApprovalRefused" }),
         });
       }).pipe(Effect.scoped)
     );

@@ -4,11 +4,9 @@ import { Clock, Effect, Option, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "../../src/core/browser-login/contract";
+import { StartedPATPairing } from "../../src/core/tokens/contract";
 import { AuthenticatedAppPairing } from "../../src/shell/browser-login/contract";
-import {
-  browserSessionBindingHeader,
-  browserSessionBindingPath,
-} from "../../src/shell/browser-transport/contract";
+import { browserSessionBindingPath } from "../../src/shell/browser-transport/contract";
 import { appFixtureUsers, approvePairingAs, prepareFixtureUser } from "../app-login.test-fixture";
 import { browserOrigins, productionTopology } from "../runtime/contract";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
@@ -185,15 +183,14 @@ const erasure = refusedAfter((runtime) =>
   )
 );
 
-const browserCarrier = Effect.fn(function* (runtime: Miniflare, session: string) {
-  const headers = { cookie: "__Host-fidy_session=" + session, origin: browserOrigins.production };
-  const response = yield* call(runtime, browserSessionBindingPath, read(headers));
+const appSessionRefusedAsCookie = Effect.gen(function* () {
+  const { runtime, session } = yield* signedIn;
+  const cookie = { cookie: "__Host-fidy_session=" + session, origin: browserOrigins.production };
 
-  const { binding } = yield* Schema.decodeUnknownEffect(Schema.Struct({ binding: Schema.String }))(
-    yield* native(() => response.json())
-  );
+  const binding = yield* call(runtime, browserSessionBindingPath, read(cookie));
 
-  return { ...headers, [browserSessionBindingHeader]: binding };
+  expect(binding.status).toBe(401);
+  expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
 });
 
 const consentChecked = [
@@ -202,26 +199,19 @@ const consentChecked = [
   { path: "/user/preferences", method: "PATCH" },
 ] as const;
 
-const carriersAgree = Effect.fn(function* (runtime: Miniflare, session: string) {
-  const cookie = yield* browserCarrier(runtime, session);
-
-  const statuses = yield* Effect.forEach(consentChecked, ({ path, method }) =>
-    Effect.all({
-      path: Effect.succeed(path),
-      app: Effect.map(call(runtime, path, send(method, bearer(session))), ({ status }) => status),
-      browser: Effect.map(call(runtime, path, send(method, cookie)), ({ status }) => status),
-    })
+const consentStatuses = (
+  runtime: Miniflare,
+  session: string,
+  checked: ReadonlyArray<(typeof consentChecked)[number]>
+): Effect.Effect<ReadonlyArray<number>> =>
+  Effect.forEach(checked, ({ path, method }) =>
+    Effect.map(call(runtime, path, send(method, bearer(session))), ({ status }) => status)
   );
-
-  expect(statuses.map(({ path, browser }) => ({ path, status: browser }))).toEqual(
-    statuses.map(({ path, app }) => ({ path, status: app }))
-  );
-});
 
 const consentWithdrawal = Effect.gen(function* () {
   const { runtime, session } = yield* signedIn;
 
-  yield* carriersAgree(runtime, session);
+  expect(yield* consentStatuses(runtime, session, consentChecked)).toEqual([200, 200, 400]);
 
   yield* exec(
     runtime,
@@ -229,13 +219,7 @@ const consentWithdrawal = Effect.gen(function* () {
     yield* Clock.currentTimeMillis
   );
 
-  yield* carriersAgree(runtime, session);
-
-  const statuses = yield* Effect.forEach(consentChecked.slice(1), ({ path, method }) =>
-    Effect.map(call(runtime, path, send(method, bearer(session))), ({ status }) => status)
-  );
-
-  expect(statuses).toEqual([401, 401]);
+  expect(yield* consentStatuses(runtime, session, consentChecked.slice(1))).toEqual([401, 401]);
 });
 
 const logout = refusedAfter((runtime, session) =>
@@ -308,12 +292,6 @@ const appPathsRefuseBrowserCarriers = Effect.gen(function* () {
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
 });
 
-const PATPairing = Schema.Struct({
-  pairingId: Schema.String,
-  publicCode: Schema.String,
-  privateDeviceCode: Schema.String,
-});
-
 type BatchReply = Readonly<{ status: number; body: unknown }>;
 
 const patManagementRefused = Effect.gen(function* () {
@@ -327,23 +305,18 @@ const patManagementRefused = Effect.gen(function* () {
 
   expect(started.status).toBe(200);
 
-  const pairing = yield* Schema.decodeUnknownEffect(PATPairing)(
+  const pairing = yield* Schema.decodeUnknownEffect(StartedPATPairing)(
     yield* native(() => started.json())
   );
 
   const batch = (operation: string, payload: unknown): Effect.Effect<BatchReply> =>
-    Effect.map(
-      call(runtime, "/operations/atomic-batch", {
-        method: "POST",
-        headers: bearer(session),
-        body: Option.some({
-          calls: [
-            { callId: "816551ab-a25e-4167-b87c-f7cc68890161", operation, input: { payload } },
-          ],
-        }),
+    call(runtime, "/operations/atomic-batch", {
+      method: "POST",
+      headers: bearer(session),
+      body: Option.some({
+        calls: [{ callId: "816551ab-a25e-4167-b87c-f7cc68890161", operation, input: { payload } }],
       }),
-      (response) => response
-    ).pipe(
+    }).pipe(
       Effect.flatMap((response) =>
         Effect.map(
           native(() => response.json()),
@@ -379,7 +352,7 @@ const patManagementRefused = Effect.gen(function* () {
     headers: {},
     body: Option.some({
       pairingId: pairing.pairingId,
-      privateDeviceCode: pairing.privateDeviceCode,
+      privateDeviceCode: Redacted.value(pairing.privateDeviceCode),
     }),
   });
 
@@ -408,6 +381,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("an app bearer stops authorizing after Consent withdrawal", () => consentWithdrawal);
   test.effect("app logout revokes the WebSession server-side", () => logout);
   test.effect("cookie-only browser routes refuse an app bearer", () => cookieOnlyRoutes);
+
+  test.effect(
+    "an app-issued WebSession is refused as a browser cookie",
+    () => appSessionRefusedAsCookie
+  );
   test.effect("app login paths refuse browser carriers", () => appPathsRefuseBrowserCarriers);
   test.effect(
     "an app bearer cannot manage PATs or approve CLI pairings",

@@ -32,6 +32,8 @@ const FreshWebSessionOnly = Schema.TaggedStruct("FreshWebSessionOnly", {});
 
 const WebSessionOnly = Schema.TaggedStruct("WebSessionOnly", {});
 
+const BrowserSessionOnly = Schema.TaggedStruct("BrowserSessionOnly", {});
+
 const WebOrHosted = Schema.TaggedStruct("WebOrHosted", {});
 
 const VerifiedWhatsAppHostedOnly = Schema.TaggedStruct("VerifiedWhatsAppHostedOnly", {});
@@ -45,6 +47,7 @@ const CanonicalOperationAccess = Schema.Union([
   UserOwnedAgentScoped,
   FreshWebSessionOnly,
   WebSessionOnly,
+  BrowserSessionOnly,
   WebOrHosted,
   VerifiedWhatsAppHostedOnly,
   FreshWebOrVerifiedWhatsAppHosted,
@@ -63,6 +66,7 @@ const PublishedOperationAccessWire = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("fresh-web-session-only") }),
   Schema.Struct({ type: Schema.Literal("web-session-only") }),
+  Schema.Struct({ type: Schema.Literal("browser-session-only") }),
   Schema.Struct({ type: Schema.Literal("web-or-hosted") }),
   Schema.Struct({ type: Schema.Literal("verified-whatsapp-hosted-only") }),
   Schema.Struct({ type: Schema.Literal("fresh-web-or-verified-whatsapp-hosted") }),
@@ -87,6 +91,8 @@ const decodePublishedAccess = (access: PublishedOperationAccessWire): CanonicalO
       return FreshWebSessionOnly.make({});
     case "web-session-only":
       return WebSessionOnly.make({});
+    case "browser-session-only":
+      return BrowserSessionOnly.make({});
     case "web-or-hosted":
       return WebOrHosted.make({});
     case "verified-whatsapp-hosted-only":
@@ -107,6 +113,7 @@ const encodePublishedAccess = (access: CanonicalOperationAccess): PublishedOpera
     }),
     FreshWebSessionOnly: (): PublishedOperationAccessWire => ({ type: "fresh-web-session-only" }),
     WebSessionOnly: (): PublishedOperationAccessWire => ({ type: "web-session-only" }),
+    BrowserSessionOnly: (): PublishedOperationAccessWire => ({ type: "browser-session-only" }),
     WebOrHosted: (): PublishedOperationAccessWire => ({ type: "web-or-hosted" }),
     VerifiedWhatsAppHostedOnly: (): PublishedOperationAccessWire => ({
       type: "verified-whatsapp-hosted-only",
@@ -134,7 +141,9 @@ export type PublishedOperationAccess = typeof PublishedOperationAccess.Type;
 
 export type CanonicalAuthorityRoot = "verified-whatsapp" | "no-verified-whatsapp-authority";
 
-export type WebSessionCarrier = "browser" | "app";
+export const WebSessionCarrier = Schema.Literals(["browser", "app"]);
+
+export type WebSessionCarrier = typeof WebSessionCarrier.Type;
 
 export type OperationAccessCaller = Data.TaggedEnum<{
   PAT: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
@@ -167,6 +176,8 @@ export const userOwnedAgentScopedChildren: OperationAccess = UserOwnedAgentScope
 export const freshWebSessionOnly: OperationAccess = FreshWebSessionOnly.make({});
 
 export const webSessionOnly: OperationAccess = WebSessionOnly.make({});
+
+export const browserSessionOnly: OperationAccess = BrowserSessionOnly.make({});
 
 export const webOrHosted: OperationAccess = WebOrHosted.make({});
 

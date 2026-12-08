@@ -435,7 +435,8 @@ const credentialLookup = Effect.fn(function* (request: Request) {
     Effect.gen(function* () {
       const current = yield* Clock.currentTimeMillis;
 
-      const rows = yield* sql`SELECT user_id AS userId,session_id AS sessionId FROM session_routes
+      const rows =
+        yield* sql`SELECT user_id AS userId,session_id AS sessionId,carrier FROM session_routes
           WHERE token_digest=${digest} AND hard_expires_at_ms>${current}`;
 
       if (rows.length === 0) return new Response(null, { status: 404 });

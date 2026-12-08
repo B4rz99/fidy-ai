@@ -1,10 +1,9 @@
-import { Effect, Layer, Option, Predicate, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
 import { afterEach, expect, vi } from "vitest";
 import { OAuthReview, makeWebAuthClient } from "@/transport/client";
-import { type ProviderPopup, type ProviderPopupOpener } from "@/browser/provider-popup";
 import {
   type ReviewTask,
   type ReviewTaskActions,
@@ -15,29 +14,14 @@ import {
 
 const resources: Array<() => void> = [];
 
-const noPopup = (): Option.Option<ProviderPopup> => Option.none();
-
-let openPopup: ProviderPopupOpener = noPopup;
-
-const currentPopup = (): Option.Option<ProviderPopup> => openPopup();
-
 afterEach(() => {
   resources.reverse().forEach((dispose) => dispose());
   resources.length = 0;
   vi.useRealTimers();
   vi.restoreAllMocks();
-  openPopup = noPopup;
 });
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-
-const pendingOf = (state: ReviewTaskState): string =>
-  "pendingProvider" in state
-    ? Option.match(state.pendingProvider, {
-        onNone: () => "none",
-        onSome: (provider) => provider,
-      })
-    : "none";
 
 const requestId = "10000000-0000-4000-8000-000000000001";
 
@@ -135,7 +119,6 @@ const fixture = (
       state = next;
     },
     navigate,
-    openPopup: currentPopup,
   };
 
   state = options.initial;
@@ -172,55 +155,6 @@ const unknownReview = Schema.decodeSync(OAuthReview)({
   defaultLifetimeDays: 7,
 });
 
-const pairingReply: Reply = {
-  body: {
-    pairingId: requestId,
-    privateVerifier: "a".repeat(43),
-    publicCode: "BCDF-GHJK",
-    expiresAt: "2026-11-10T13:10:00Z",
-    pollingIntervalSeconds: 5,
-  },
-  status: 200,
-  wait: Promise.resolve(),
-};
-
-const providerReplies = (outcome: "verified" | "rejected"): ReadonlyArray<Reply> => [
-  pairingReply,
-  {
-    body: { authorizationUrl: "https://provider.test/authorize" },
-    status: 200,
-    wait: Promise.resolve(),
-  },
-  { body: { status: outcome }, status: 200, wait: Promise.resolve() },
-  {
-    body: { connectionId: requestId, callback },
-    status: 200,
-    wait: Promise.resolve(),
-  },
-];
-
-type PopupFixture = Readonly<{
-  popup: ProviderPopup;
-  close: ReturnType<typeof vi.fn>;
-}>;
-
-const popupFixture = (): PopupFixture => {
-  const popup: ProviderPopup = {
-    closed: false,
-    close: () => undefined,
-    location: { replace: vi.fn() },
-  };
-
-  const close = vi.fn(() => {
-    popup.closed = true;
-  });
-
-  popup.close = close;
-  openPopup = (): Option.Option<ProviderPopup> => Option.some(popup);
-
-  return { popup, close };
-};
-
 it("uses the server-provided duration preselection", () => {
   const current = fixture(() => undefined);
   const initial = initialReviewSelection(unknownReview);
@@ -228,83 +162,6 @@ it("uses the server-provided duration preselection", () => {
   expect(initial.days).toBe(7);
   expect(current.state()).toEqual(initialReviewSelection(review));
 });
-
-it.effect("signs up through a provider inside the review and hands off the returned callback", () =>
-  Effect.gen(function* () {
-    const assigned: Array<string> = [];
-    const { close } = popupFixture();
-
-    const current = fixture(
-      (destination) => {
-        assigned.push(destination);
-      },
-      providerReplies("verified"),
-      unknownReview
-    );
-
-    current.actions().acceptConsent(true);
-    current.actions().connectProvider("google");
-    expect(current.state()._tag).toBe("Connecting");
-    expect(pendingOf(current.state())).toBe("google");
-    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
-
-    expect(current.sent).toEqual([
-      "/web/pairings",
-      "/web/providers/google/start",
-      "/web/providers/google/status",
-      "/web/oauth/connect",
-    ]);
-    expect(assigned).toEqual([callback]);
-    expect(close).toHaveBeenCalled();
-    expect(current.state()).toEqual(ReviewTaskState.Redirecting());
-  })
-);
-
-it.effect("does not start a provider signup until Consent is ticked", () =>
-  Effect.gen(function* () {
-    popupFixture();
-    const current = fixture(() => undefined, providerReplies("verified"), unknownReview);
-
-    current.actions().connectProvider("google");
-    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
-
-    expect(current.sent).toEqual([]);
-    expect(current.state()._tag).toBe("Reviewing");
-    expect(current.state()).toMatchObject({ consentAccepted: false });
-  })
-);
-
-it.effect("keeps a provider failure reviewable and reports a blocked popup without a request", () =>
-  Effect.gen(function* () {
-    const { close } = popupFixture();
-    const failed = fixture(() => undefined, providerReplies("rejected"), unknownReview);
-
-    failed.actions().acceptConsent(true);
-    failed.actions().connectProvider("microsoft");
-    expect(failed.state()._tag).toBe("Connecting");
-    expect(pendingOf(failed.state())).toBe("microsoft");
-    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
-    expect(failed.sent).toEqual([
-      "/web/pairings",
-      "/web/providers/microsoft/start",
-      "/web/providers/microsoft/status",
-    ]);
-    expect(failed.state()._tag).toBe("Reviewing");
-    expect(failed.state()).toMatchObject({ providerIssue: Option.some("failed" as const) });
-    expect(pendingOf(failed.state())).toBe("none");
-    expect(close).toHaveBeenCalled();
-
-    openPopup = noPopup;
-    const blocked = fixture(() => undefined, [], unknownReview);
-    blocked.actions().acceptConsent(true);
-    blocked.actions().connectProvider("google");
-    expect(blocked.sent).toEqual([]);
-    expect(blocked.state()._tag).toBe("Reviewing");
-    expect(blocked.state()).toMatchObject({
-      providerIssue: Option.some("popupBlocked" as const),
-    });
-  })
-);
 
 it.effect(
   "preselects the requested scopes with a 365 day lifetime and submits the resulting expiration",

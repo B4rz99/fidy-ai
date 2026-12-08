@@ -201,6 +201,8 @@ export { PATActivity } from "~/shell/tokens/contract";
 
 export { AuthenticationProvider } from "~/shell/web-authentication/contract";
 
+export { StartProviderAuthentication } from "~/shell/web-authentication/contract";
+
 export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
 
 export { connectCommand } from "~/shell/onboarding/contract";

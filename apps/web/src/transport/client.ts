@@ -40,7 +40,10 @@ export {
   TransactionQueryValues,
 } from "@fidy/server/client";
 
-export { defaultOAuthConnectionLifetimeDays } from "@fidy/server/client";
+export {
+  defaultOAuthConnectionLifetimeDays,
+  StartProviderAuthentication,
+} from "@fidy/server/client";
 
 export {
   ConnectionAttemptReference,

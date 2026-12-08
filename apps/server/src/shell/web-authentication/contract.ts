@@ -17,6 +17,8 @@ export { fidyWhatsAppUrl } from "~/shell/provider-authentication/contract";
 
 export { AuthenticationProvider } from "~/shell/provider-authentication/contract";
 
+export { StartProviderAuthentication } from "~/shell/provider-authentication/contract";
+
 export {
   BrowserLoginWebAuthGroup,
   BrowserLoginRateLimitedApi,

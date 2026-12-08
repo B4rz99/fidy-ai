@@ -119,7 +119,12 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
               const endpoints = providerEndpoints({ client: api, provider });
 
               const authorization = yield* endpoints.start({
-                payload: { ...pairingProof(pairing), intent: "oauth", consentRevision: revision },
+                payload: {
+                  ...pairingProof(pairing),
+                  intent: "oauth",
+                  consentRevision: revision,
+                  requestId: choice.requestId,
+                },
               });
 
               if (popup.closed) return yield* Effect.fail("cancelled" as const);
@@ -130,12 +135,14 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
                 poll: makeProviderPoller(),
               });
 
-              const result = yield* endpoints.complete({
-                payload: { ...pairingProof(pairing), review: choice },
+              const connected = yield* api.oauthReview.connect({
+                payload: {
+                  choice,
+                  provider: { provider, ...pairingProof(pairing) },
+                },
               });
 
-              if (result.status !== "connected") return yield* Effect.fail("rejected" as const);
-              completed(result.callback);
+              completed(connected.callback);
             }).pipe(Effect.ensuring(Effect.sync(() => closeProviderPopup(popup)))),
           Cancel: ({ requestId, completed }) =>
             api.oauthReview

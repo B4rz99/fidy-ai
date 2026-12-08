@@ -94,6 +94,13 @@ const bodyOf = Effect.fn(function* (message: NoticeMessage, env: NoticeEnvironme
         env.NOTICE_TEMPLATES_JSON
       ).pipe(
         Effect.map((configuration) => Option.some(Body.Template({ template, configuration }))),
+        Effect.tapError((cause) =>
+          Effect.logWarning({
+            component: "notice-channel",
+            outcome: "template_unavailable",
+            cause,
+          })
+        ),
         Effect.orElseSucceed(() => Option.none<Body>())
       ),
   });

@@ -1,0 +1,48 @@
+apps/web/src/features/provider-sign-in/provider-sign-in.css
+  s_ef745b7c44c118::t_076c64750a4c9d 54,56-59,62-106
+apps/web/src/features/provider-sign-in/view.tsx
+  s_ef745b7c44c118::t_9a2a172ae76f0a 103,108,131-133,238
+  s_ef745b7c44c118::t_22bdf411ed91e6 17,247,257
+apps/web/src/app/login-page.tsx
+  s_ef745b7c44c118::t_c944e3cbae3674 92,105,147-155,202
+apps/web/src/features/oauth-connections/feature.tsx
+  s_ef745b7c44c118::t_2dc71a6f461c04 227
+apps/web/src/features/provider-link/FEATURE.md
+  s_ef745b7c44c118::t_9696cd6cc719a4 16-17
+apps/web/src/features/provider-link/feature.tsx
+  s_ef745b7c44c118::t_7ae37f35ed6f6e 2,18,25-35,48
+apps/web/src/features/provider-sign-in/FEATURE.md
+  s_ef745b7c44c118::t_f4f58953b99a3b 18-19
+apps/web/src/features/provider-sign-in/code.ts
+  s_ef745b7c44c118::t_b29296e665ed9d 2
+apps/web/src/features/provider-sign-in/popup.ts
+  s_ef745b7c44c118::t_20cf8954bfba62 58
+apps/web/src/features/provider-sign-in/sign-in.ts
+  s_ef745b7c44c118::t_2c16c259619bd7 18,21,100-103,479
+apps/web/src/features/provider-sign-in/use-provider-sign-in.ts
+  s_ef745b7c44c118::t_a88bbdcc0e2ba6 6
+apps/web/src/ui/components/access.tsx
+  s_ef745b7c44c118::t_6b8a015d8df990 42
+apps/web/test/features/provider-link/feature.test.ts
+  s_ef745b7c44c118::t_267131262bf791 436-449
+apps/web/test/features/provider-sign-in/popup.test.ts
+  s_ef745b7c44c118::t_fff747181881a6 2
+apps/web/test/features/provider-sign-in/sign-in.test.ts
+  s_ef745b7c44c118::t_f0ee339b39fd28 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aac0ea859df95a377d983a999369341dd4ce075c",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -109,10 +109,7 @@ const hookPage = (): HookPage => {
               createElement(
                 RegistryContext.Provider,
                 { value: registry },
-                createElement(RouterContextProvider, {
-                  router,
-                  children: createElement(SignInProbe),
-                })
+                createElement(RouterContextProvider, { router }, createElement(SignInProbe))
               )
             )
           )

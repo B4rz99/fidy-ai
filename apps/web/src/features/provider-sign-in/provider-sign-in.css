@@ -1,12 +1,9 @@
-[data-provider-choice] {
-  --provider-choice-border: light-dark(#c0b7ae, #5b5b55);
-}
 [data-provider-choice][data-presentation="full"] {
   display: flex;
   font-weight: 600;
   width: 100%;
   min-height: 56px;
-  border: 1px solid var(--provider-choice-border);
+  border: 1px solid var(--fidy-border-control);
   border-radius: 12px;
   background: light-dark(#ffffffc7, #202020a8);
   box-shadow: 0 3px 0 #14141406;
@@ -15,6 +12,7 @@
   padding: 12px 14px;
   align-items: center;
   justify-content: center;
+  transition: transform var(--fidy-motion-fast);
 }
 [data-provider-choice][data-presentation="full"] img {
   width: 20px;
@@ -22,8 +20,12 @@
   flex: none;
 }
 [data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
-  transform: translateY(-2px);
   border-color: var(--fidy-border-control);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
 }
 [data-provider-choice][data-presentation="full"]:active:not(:disabled) {
   transform: translateY(0);
@@ -34,10 +36,9 @@
   border-color: var(--fidy-border-control);
 }
 [data-provider-choice][data-gated]:disabled {
-  opacity: 0.58;
-  background: transparent;
-  color: inherit;
-  border-color: var(--provider-choice-border);
+  background: var(--fidy-button-disabled-background);
+  color: var(--fidy-button-disabled-foreground);
+  border-color: var(--fidy-button-disabled-border);
   box-shadow: none;
 }
 [data-provider-choice][aria-busy="true"] {
@@ -64,15 +65,15 @@
   height: 20px;
   flex: 0 0 20px;
   margin: 2px 0 0;
-  border: 1.5px solid light-dark(#8b8278, #8a8a80);
-  border-radius: 6px;
+  border: 1.5px solid var(--fidy-border-control);
+  border-radius: var(--fidy-radius-label);
   background: var(--fidy-background-surface);
   cursor: pointer;
   position: relative;
 }
 [data-provider-consent-check] input:checked {
   background: var(--fidy-lime);
-  border-color: var(--fidy-lime);
+  border-color: var(--fidy-border-control);
 }
 [data-provider-consent-check] input:checked::after {
   content: "";

@@ -1,0 +1,83 @@
+apps/server/cloudflare/notices/internal/freshness.ts
+  s_ef745b7c44c118::t_0baa49820e2a84 2,5-48
+  s_ef745b7c44c118::t_3521f19eada771 50-57
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_32d24a6174e124 1010,1028-1030,1032-1033,1035-1041,1043-1046
+  s_ef745b7c44c118::t_5991af782070e5 45-58,1070,1078-1079
+apps/server/cloudflare/browser-login/internal/local-pairing.ts
+  s_ef745b7c44c118::t_cf8d12eae092af 77,132
+apps/server/cloudflare/directory/internal/provider.ts
+  s_ef745b7c44c118::t_68a77ea5730ff7 13,40,293-319,332,341-347
+apps/server/cloudflare/directory/internal/reservations.ts
+  s_ef745b7c44c118::t_429cfc0710e476 1,4
+apps/server/cloudflare/notices/contract.ts
+  s_ef745b7c44c118::t_ccc41d964b8c9e 16-17,20,23,29
+apps/server/cloudflare/notices/internal/delivery.ts
+  s_ef745b7c44c118::t_ed01a8092e9be4 9,135,141
+apps/server/cloudflare/notices/internal/local-notices.ts
+  s_ef745b7c44c118::t_77147a69202640 13,31-32,34-37,40,52,54,56-60
+apps/server/cloudflare/notices/internal/staging.ts
+  s_ef745b7c44c118::t_05ed3d9b5d691e 2,6,16-52,89-90,92-93
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_649f40b6bbb5b0 22-31,43-59,61,348-426
+apps/server/cloudflare/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_900a0e8fad2f6a 82-96,107-119
+apps/server/cloudflare/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_c5f8040db57f07 15-17,19-27
+apps/server/cloudflare/provider-authentication/native-provider.test-fixture.ts
+  s_ef745b7c44c118::t_188e5c7cf0e133 81-87,89-90,241
+apps/server/cloudflare/resource-admission/operations.ts
+  s_ef745b7c44c118::t_814c9cd61b2917 7-8
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_5f3d033854a52d 22-26,107,111,135-140,142-143,171,173,191-200,206,253,351,365
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_837760e3555db3 1041
+apps/server/cloudflare/whatsapp/internal/notice-channel.ts
+  s_ef745b7c44c118::t_ac08fb5e69c0cb 27,187
+apps/server/src/client.ts
+  s_ef745b7c44c118::t_c984e47e3c71e7 33-37,40-41,208-212
+apps/server/src/core/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_e0836245a03f56 11-34,40
+apps/server/src/shell/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_8d707e05eddac1 8,13,143,151
+apps/server/src/shell/subscription/operations.ts
+  s_ef745b7c44c118::t_4c9c892c4b8d87 53-72,78-82,85-86
+apps/server/src/shell/web-authentication/contract.ts
+  s_ef745b7c44c118::t_6b8d34dcf113f7 18-22
+apps/web/src/app/provider-return-page.tsx
+  s_ef745b7c44c118::t_9be4f4664c722e 2,10-20
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_9455e2e876538e 5,15,37,96-99
+apps/web/src/features/oauth-connections/view.tsx
+  s_ef745b7c44c118::t_7f1253de429693 4,7,24,26,62-63,69,75
+apps/web/src/features/provider-sign-in/provider-sign-in.css
+  s_ef745b7c44c118::t_e06fa0a5de1358 24,63,67
+apps/web/src/features/provider-sign-in/sign-in.ts
+  s_ef745b7c44c118::t_860a4d8ff86bbd 2-3,8-9,11-12,190-191,193-198,200-201,204-215,238,241-242,244-247,249-253,255-256,259,276,317
+apps/web/src/features/provider-sign-in/view.tsx
+  s_ef745b7c44c118::t_c19560a9f4d30a 9,148-149,152
+apps/web/src/transport/client.ts
+  s_ef745b7c44c118::t_f135f0c5e18484 35-38,49,57
+apps/web/test/app/login-page.test.ts
+  s_ef745b7c44c118::t_ee69a474016431 348-349
+apps/web/test/features/provider-sign-in/sign-in.test.ts
+  s_ef745b7c44c118::t_d689ad0ca57e46 312,329-352
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_43265879bec29c 29-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "92131bbedccea908bdafd57a178e39b512bab1d0",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

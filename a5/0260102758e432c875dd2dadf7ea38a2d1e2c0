@@ -1,0 +1,21 @@
+apps/server/src/shell/channels/whatsapp/operations.ts
+  s_ef745b7c44c118::t_74a9abf682064c 51
+apps/server/src/shell/channels/whatsapp/runtime.ts
+  s_ef745b7c44c118::t_5938f6729ac427 4,15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a50260102758e432c875dd2dadf7ea38a2d1e2c0",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -179,8 +179,8 @@ type FinishOutcome =
   | Readonly<{ type: "issue"; issue: ProviderIssue }>
   | Readonly<{ type: "lost" }>;
 
-const lostOutcome = (): Effect.Effect<FinishOutcome, never> =>
-  Effect.succeed<FinishOutcome>({ type: "lost" });
+const lostOutcome = (cause: Cause.Cause<unknown>): Effect.Effect<FinishOutcome, never> =>
+  Effect.as(Effect.logDebug(cause), { type: "lost" });
 
 const issueOutcome = (issue: ProviderIssue): Effect.Effect<FinishOutcome, never> =>
   Effect.succeed<FinishOutcome>({ type: "issue", issue });
@@ -269,7 +269,7 @@ const redeem = (
 ): Effect.Effect<"authenticated" | "lost", never> =>
   api.browserLogin.redeemPairing({ payload: pairingProof(pairing) }).pipe(
     Effect.map((redeemed) => redeemed.status),
-    Effect.orElseSucceed((): "authenticated" | "lost" => "lost"),
+    Effect.tapCause(Effect.logDebug),
     Effect.catchCause((): Effect.Effect<"authenticated" | "lost", never> => Effect.succeed("lost")),
     Effect.map((status) => (status === "authenticated" ? status : "lost"))
   );
@@ -302,6 +302,7 @@ const finishAccount = (
       .complete({ payload: pairingProof(input.pairing) })
       .pipe(
         Effect.orElseSucceed(() => "refused" as const),
+        Effect.tapCause(Effect.logDebug),
         Effect.catchCause(() => Effect.succeed("lost" as const))
       );
 
@@ -512,6 +513,7 @@ const executeStart = (
     );
   }).pipe(
     Effect.ensuring(Effect.sync(() => closeProviderPopup(input.command.popup))),
+    Effect.tapCause(Effect.logDebug),
     Effect.catchCause((cause) =>
       failAttempt({
         owner: input.owner,
@@ -577,6 +579,7 @@ const executeAcknowledge = (
       }
     });
   }).pipe(
+    Effect.tapCause(Effect.logDebug),
     Effect.catchCause((cause) =>
       failAttempt({
         owner: input.owner,

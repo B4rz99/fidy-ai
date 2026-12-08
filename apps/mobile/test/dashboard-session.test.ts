@@ -1,21 +1,29 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer, Option, Predicate, Ref } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { type FixtureName, LoginApproval } from "../src/commands/login-approval";
+import { Login, Logout, State, runCommand } from "../src/commands/catalog";
+import { LoginApproval } from "../src/commands/login-approval";
 import { appCore } from "../src/composition";
-import { DashboardSignedOut } from "../src/features/dashboard/contract";
-import { DashboardModel } from "../src/features/dashboard/model";
+import {
+  DashboardFailed,
+  DashboardSignedOut,
+  SelectPeriod,
+} from "../src/features/dashboard/contract";
 import { Navigator } from "../src/navigation/navigator";
 import { signedOut } from "../src/session/contract";
-import { ApiOrigin, WebSessionOwner } from "../src/session/owner";
+import { ApiOrigin } from "../src/session/owner";
 import { SecureStorage } from "../src/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient } from "../src/runtime";
 import { type LocalServer, localServer } from "./local-server";
 
 type Hold = Readonly<{ entered: Deferred.Deferred<void>; release: Deferred.Deferred<void> }>;
 
-type Faults = Readonly<{ hold: Ref.Ref<Option.Option<Hold>>; rejected: Ref.Ref<boolean> }>;
+type Faults = Readonly<{
+  hold: Ref.Ref<Option.Option<Hold>>;
+  rejected: Ref.Ref<boolean>;
+  unavailable: Ref.Ref<boolean>;
+}>;
 
 const unavailableStatus = 503;
 
@@ -23,7 +31,11 @@ const pathOf = (url: string): string => new URL(url).pathname;
 
 const revokedBearer = "A".repeat(43);
 
-const faultyClient = ({ hold, rejected }: Faults): Layer.Layer<HttpClient.HttpClient> =>
+const faultyClient = ({
+  hold,
+  rejected,
+  unavailable,
+}: Faults): Layer.Layer<HttpClient.HttpClient> =>
   Layer.effect(
     HttpClient.HttpClient,
     Effect.map(HttpClient.HttpClient, (base) =>
@@ -42,6 +54,13 @@ const faultyClient = ({ hold, rejected }: Faults): Layer.Layer<HttpClient.HttpCl
                 new Response(null, { status: unavailableStatus })
               );
             }
+          }
+
+          if (path === "/dashboard/view" && (yield* Ref.get(unavailable))) {
+            return HttpClientResponse.fromWeb(
+              request,
+              new Response(null, { status: unavailableStatus })
+            );
           }
 
           const held = yield* Ref.getAndSet(hold, Option.none());
@@ -66,39 +85,29 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provide(Layer.succeed(ApiOrigin, server.api))
   );
 
-const loginAs = Effect.fn(function* (as: FixtureName) {
-  const owner = yield* WebSessionOwner;
-  const approval = yield* LoginApproval;
-
-  return yield* owner.login((publicCode) => approval.approve(publicCode, as));
-});
-
 const faultyApp = Effect.gen(function* () {
   const server = yield* localServer;
 
   const faults: Faults = {
     hold: yield* Ref.make(Option.none<Hold>()),
     rejected: yield* Ref.make(false),
+    unavailable: yield* Ref.make(false),
   };
 
-  return { faults, services: yield* Layer.build(appWith(server, faults)) };
+  return { faults, users: server.users, services: yield* Layer.build(appWith(server, faults)) };
 });
 
 it.layer(BunServices.layer, { excludeTestServices: true })(
-  "the Dashboard model across WebSession changes",
+  "the Dashboard across WebSession changes",
   (it) => {
     it.effect(
       "writes a Dashboard read that outlives its WebSession only to the retired session",
       () =>
         Effect.gen(function* () {
-          const { faults, services } = yield* faultyApp;
+          const { faults, services, users } = yield* faultyApp;
 
           yield* Effect.gen(function* () {
-            const owner = yield* WebSessionOwner;
-            const dashboard = yield* DashboardModel;
-
-            yield* loginAs("alice");
-            yield* dashboard.reload;
+            yield* runCommand(Login.make({ as: "alice" }));
 
             const hold: Hold = {
               entered: yield* Deferred.make<void>(),
@@ -107,16 +116,20 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
 
             yield* Ref.set(faults.hold, Option.some(hold));
 
-            const late = yield* Effect.forkChild(dashboard.selectPeriod("last-month"));
+            const late = yield* Effect.forkChild(
+              runCommand(SelectPeriod.make({ period: "last-month" }))
+            );
 
             yield* Deferred.await(hold.entered);
-            yield* owner.logout;
-            yield* loginAs("bob");
+            yield* runCommand(Logout.make({}));
+            yield* runCommand(Login.make({ as: "bob" }));
             yield* Deferred.succeed(hold.release, undefined);
             yield* Fiber.join(late);
 
-            expect(Predicate.isTagged(yield* dashboard.state, "Ready")).toBe(false);
-            expect(yield* dashboard.reload).toMatchObject({
+            const state = yield* runCommand(State.make({}));
+
+            expect(state.session).toMatchObject({ user: { id: users.bob } });
+            expect(state.dashboard).toMatchObject({
               period: "this-month",
               dashboard: { title: "Tablero" },
             });
@@ -129,16 +142,30 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
         const { faults, services } = yield* faultyApp;
 
         yield* Effect.gen(function* () {
-          const owner = yield* WebSessionOwner;
-          const dashboard = yield* DashboardModel;
-          const storage = yield* SecureStorage;
-
-          yield* loginAs("alice");
+          yield* runCommand(Login.make({ as: "alice" }));
           yield* Ref.set(faults.rejected, true);
 
-          expect(yield* dashboard.reload).toEqual(DashboardSignedOut.make({}));
-          expect(yield* owner.state).toEqual(signedOut);
-          expect(Option.isNone(yield* storage.read)).toBe(true);
+          expect(yield* runCommand(SelectPeriod.make({ period: "last-month" }))).toMatchObject({
+            session: signedOut,
+            dashboard: DashboardSignedOut.make({}),
+          });
+          expect(Option.isNone(yield* (yield* SecureStorage).read)).toBe(true);
+        }).pipe(Effect.provideContext(services));
+      })
+    );
+
+    it.effect("keeps the WebSession when a Dashboard read fails for another reason", () =>
+      Effect.gen(function* () {
+        const { faults, services, users } = yield* faultyApp;
+
+        yield* Effect.gen(function* () {
+          yield* runCommand(Login.make({ as: "alice" }));
+          yield* Ref.set(faults.unavailable, true);
+
+          const state = yield* runCommand(SelectPeriod.make({ period: "last-month" }));
+
+          expect(state.session).toMatchObject({ user: { id: users.alice } });
+          expect(state.dashboard).toEqual(DashboardFailed.make({ period: "last-month" }));
         }).pipe(Effect.provideContext(services));
       })
     );

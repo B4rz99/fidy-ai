@@ -1,8 +1,15 @@
 import { type CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Host, Picker } from "@expo/ui";
-import { Match, Option, Schema } from "effect";
+import { Match, Option, Predicate, Schema } from "effect";
 import type { JSX, ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarChart } from "../../ui/bar-chart";
 import { categoryEmoji } from "../../ui/category-tone";
@@ -114,7 +121,7 @@ const CategoryRow = ({
       style={({ pressed }) => ({
         ...rowStyle,
         borderRadius: rounded.label,
-        backgroundColor: pressed ? palette.canvas : "transparent",
+        backgroundColor: pressed ? palette.secondaryPressed : "transparent",
       })}
     >
       <Swatch color={color} />
@@ -225,12 +232,14 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
                   style={{
                     width: `${progress.share * 100}%`,
                     height: "100%",
-                    backgroundColor: progress.over ? palette.error : palette.primary,
+                    backgroundColor: Predicate.isTagged(progress.status, "Over")
+                      ? palette.error
+                      : palette.primary,
                   }}
                 />
               </View>
               <Text variant="body" tone="secondary">
-                {progress.status}
+                {progress.status.label}
               </Text>
             </View>
           ),
@@ -390,8 +399,13 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
 const untitledDashboard = "Tablero";
 
 const Header = ({ title, picker }: Readonly<{ title: string; picker: ReactNode }>): JSX.Element => (
-  <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-    <Text variant="screenTitle" tone="primary" accessibilityRole="header" style={{ flex: 1 }}>
+  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm }}>
+    <Text
+      variant="screenTitle"
+      tone="primary"
+      accessibilityRole="header"
+      style={{ flexGrow: 1, flexShrink: 1 }}
+    >
       {title}
     </Text>
     {picker}
@@ -484,7 +498,11 @@ export const DashboardScreen = ({ refreshing, ...props }: DashboardScreenProps):
       <ScrollView
         testID="inicio"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}
+        contentContainerStyle={{
+          padding: spacing.md,
+          paddingTop: Platform.OS === "android" ? top + spacing.md : spacing.md,
+          gap: spacing.md,
+        }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={props.onRefresh} />}
       >
         <Body {...props} />

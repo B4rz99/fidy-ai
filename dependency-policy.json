@@ -22,6 +22,12 @@
   ],
   "deferredUpdates": [
     {
+      "name": "react",
+      "manifest": "apps/mobile/package.json",
+      "reason": "Expo SDK 58 lists react 19.3.0 in expo@58.1.0 bundledNativeModules.json and react-native 0.88.1 ships the matching 19.3.0 renderer; #2553 pins the app to the SDK's React. Move to the version the next Expo SDK lists when the app upgrades.",
+      "until": "2027-03-01T00:00:00Z"
+    },
+    {
       "name": "oxlint",
       "manifest": "package.json",
       "reason": "1.95.0 reports explicit-function-return-type on contextually typed callbacks and object-literal members that 1.94.0 accepts, adding 131 errors across unchanged server and web code (for example `update: (draft) => {` in apps/web/src/features/pats/issuance.ts). Reproduced on 2026-11-30 with oxlint-tsgolint 7.0.2008. Revisit when oxlint restores the typed-function-expression exemption or the repo decides to annotate those callbacks, then rerun lint:type-aware before updating.",

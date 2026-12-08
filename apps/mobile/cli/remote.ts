@@ -17,6 +17,8 @@ const connectionDeadline = "30 seconds";
 
 const upgradeRequired = 426;
 
+const forbidden = 403;
+
 const decodeFrame = Schema.decodeUnknownOption(FromAppFrame);
 
 const encodeFrame = Schema.encodeSync(ToAppFrame);
@@ -35,6 +37,12 @@ const approved = (
     Effect.isSuccess
   );
 
+const fromBridgeOrigin = (request: Request, port: number): boolean => {
+  const origin = request.headers.get("origin");
+
+  return origin === null || (URL.canParse(origin) && new URL(origin).port === String(port));
+};
+
 export const sendRemoteCommand = Effect.fn(function* (
   command: AppCommand,
   { fixtureOrigin, port }: RemoteTarget
@@ -49,8 +57,11 @@ export const sendRemoteCommand = Effect.fn(function* (
       Bun.serve({
         hostname: "127.0.0.1",
         port,
-        fetch: (request, bun) =>
-          bun.upgrade(request) ? undefined : new Response(null, { status: upgradeRequired }),
+        fetch: (request, bun) => {
+          if (!fromBridgeOrigin(request, port)) return new Response(null, { status: forbidden });
+
+          return bun.upgrade(request) ? undefined : new Response(null, { status: upgradeRequired });
+        },
         websocket: {
           open: (socket) => {
             if (claim.claimed) return socket.close();

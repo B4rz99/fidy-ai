@@ -51,6 +51,7 @@ const paletteTokens: ReadonlyArray<readonly [keyof Omit<Palette, "chart">, strin
   ["focus", "focus-ring-color"],
   ["primaryBorder", "button-primary-default-border"],
   ["primaryPressedBorder", "button-primary-pressed-border"],
+  ["secondaryPressed", "button-secondary-pressed-background"],
   ["errorForeground", "semantic-error-foreground"],
   ["errorSubtle", "semantic-error-subtle-background"],
 ];

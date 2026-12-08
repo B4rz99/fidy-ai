@@ -1,7 +1,8 @@
 # Web architecture
 
 `apps/web` is Fidy's React/Vite product application at `app.fidyapp.com`. It owns browser routing,
-product presentation and interaction state. Read the repository [architecture](../../ARCHITECTURE.md)
+product presentation and interaction state; amounts render through the server's
+`@fidy/server/money` formatter, re-exported by `src/transport`. Read the repository [architecture](../../ARCHITECTURE.md)
 for system boundaries; marketing and legal content belong to `apps/site`.
 
 ## Application shape

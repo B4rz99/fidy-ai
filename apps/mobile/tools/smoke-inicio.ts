@@ -58,6 +58,8 @@ const smoke = Effect.fn("smokeInicio")(function* (platform: Platform) {
   yield* step("launch", "maestro", maestro("maestro/launch.yaml"));
   yield* step("logout", process.execPath, app(["--remote", "logout"]));
   yield* step("login", process.execPath, app(["--remote", "login", "--as", "alice"]));
+  yield* step("open inicio", process.execPath, app(["--remote", "open", "inicio"]));
+  yield* step("state", process.execPath, app(["--remote", "state"]));
   yield* step("inicio", "maestro", maestro("maestro/inicio.yaml"));
 });
 

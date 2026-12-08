@@ -8,6 +8,7 @@ export type Palette = Readonly<{
   primaryPressed: string;
   primaryBorder: string;
   primaryPressedBorder: string;
+  secondaryPressed: string;
   canvas: string;
   surface: string;
   raised: string;
@@ -54,6 +55,7 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     primaryPressed: "#6BA414",
     primaryBorder: "#141414",
     primaryPressedBorder: "#141414",
+    secondaryPressed: "#E8DED5",
     canvas: "#FFFAF6",
     surface: "#FFFFFF",
     raised: "#FFFFFF",
@@ -73,6 +75,7 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     primaryPressed: "#6BA414",
     primaryBorder: brandGreen,
     primaryPressedBorder: "#6BA414",
+    secondaryPressed: "#383838",
     canvas: "#141414",
     surface: "#202020",
     raised: "#2E2E2E",

@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { Effect, Layer, Predicate } from "effect";
+import { Effect, Fiber, Layer, Predicate, Schedule } from "effect";
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
@@ -21,6 +21,22 @@ import { headlessApp, nativeHttpClient } from "../src/runtime";
 import { localServer } from "./local-server";
 
 const testBridgePort = 4198;
+
+const guardedBridgePort = 4199;
+
+const upgradeRequired = 426;
+
+const firstEvent = (
+  headers: Readonly<Record<string, string>>
+): Effect.Effect<"message" | "close"> =>
+  Effect.callback((resume) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${guardedBridgePort}`, { headers });
+
+    socket.addEventListener("message", () => resume(Effect.succeed("message")));
+    socket.addEventListener("close", () => resume(Effect.succeed("close")));
+
+    return Effect.sync(() => socket.close());
+  });
 
 const restaurantes = categoryIds.restaurantes;
 
@@ -94,9 +110,39 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           route: Movimientos.make({}),
         });
 
+        expect(yield* remote(Open.make({ route: Inicio.make({}) }))).toMatchObject({
+          route: Inicio.make({}),
+          dashboard: { period: "last-month", dashboard: { title: "Tablero" } },
+        });
+
         expect(yield* remote(Logout.make({}))).toMatchObject({
           dashboard: DashboardSignedOut.make({}),
         });
+      })
+    );
+
+    it.effect("refuses a bridge connection from a browser page", () =>
+      Effect.gen(function* () {
+        const server = yield* localServer;
+
+        const pending = yield* Effect.forkChild(
+          Effect.scoped(
+            sendRemoteCommand(State.make({}), {
+              fixtureOrigin: server.fixtures,
+              port: guardedBridgePort,
+            })
+          )
+        );
+
+        yield* (yield* HttpClient.HttpClient).get(`http://127.0.0.1:${guardedBridgePort}`).pipe(
+          Effect.filterOrFail((response) => response.status === upgradeRequired),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        expect(yield* firstEvent({ origin: "https://attacker.example" })).toBe("close");
+        expect(yield* firstEvent({})).toBe("message");
+
+        yield* Fiber.interrupt(pending);
       })
     );
   }

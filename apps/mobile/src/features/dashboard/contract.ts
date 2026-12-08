@@ -40,12 +40,21 @@ export type SpendingSection = typeof SpendingSection.Type;
 
 export const BudgetMissing = Schema.TaggedStruct("Missing", {});
 
+const statusLabel = { label: Schema.String };
+
+export const BudgetUnder = Schema.TaggedStruct("Under", statusLabel);
+
+export const BudgetReached = Schema.TaggedStruct("Reached", statusLabel);
+
+export const BudgetOver = Schema.TaggedStruct("Over", statusLabel);
+
+export const BudgetStatus = Schema.Union([BudgetUnder, BudgetReached, BudgetOver]);
+
 export const BudgetTracked = Schema.TaggedStruct("Tracked", {
   spent: Schema.String,
   cap: Schema.String,
   share: Schema.Finite,
-  status: Schema.String,
-  over: Schema.Boolean,
+  status: BudgetStatus,
 });
 
 export const BudgetProgressView = Schema.Union([BudgetMissing, BudgetTracked]);

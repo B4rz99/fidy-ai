@@ -5,8 +5,11 @@ import { categoryTone } from "../../ui/category-tone";
 import { moneyShare } from "../../ui/money";
 import {
   BudgetMissing,
+  BudgetOver,
+  BudgetReached,
   BudgetSection,
   BudgetTracked,
+  BudgetUnder,
   type ChartBar,
   type DashboardPresentation,
   type DashboardSection,
@@ -36,17 +39,6 @@ const monthKeyLength = "YYYY-MM".length;
 
 const viewLeaves = (node: ViewNode): ReadonlyArray<DashboardWidgetView> =>
   node.kind === "leaf" ? [node.widget] : node.children.flatMap((child) => viewLeaves(child.node));
-
-const titleOf = (widget: Widget): string =>
-  widget.title ??
-  Match.value(widget).pipe(
-    Match.discriminatorsExhaustive("type")({
-      "spending-chart": () => "Gastos",
-      "budget-bar": () => "Presupuesto",
-      "transaction-list": () => "Transacciones recientes",
-      "custom-metric": ({ label }) => label,
-    })
-  );
 
 const periodLabel = (period: AppliedPeriod, locale: Locale): string => {
   const month = period.requested === "this-month" || period.requested === "last-month";
@@ -139,7 +131,7 @@ const spendingSection = (
 
   return SpendingSection.make({
     id: widget.id,
-    title: titleOf(widget),
+    title: widget.title ?? "Gastos",
     period: periodLabel(result.appliedPeriod, locale),
     groupBy: widget.groupBy,
     groups,
@@ -153,7 +145,7 @@ const budgetSection = (
 ): DashboardSection =>
   BudgetSection.make({
     id: widget.id,
-    title: titleOf(widget),
+    title: widget.title ?? "Presupuesto",
     period: periodLabel(result.appliedPeriod, locale),
     category: result.category,
     tone: categoryTone(result.category.id),
@@ -164,14 +156,17 @@ const budgetSection = (
             spent: formatMoneyWithCode({ money: result.spent, locale }),
             cap: formatMoneyWithCode({ money: result.cap, locale }),
             share: moneyShare({ part: result.spent.amount, whole: result.cap.amount }),
-            over: result.status.type === "over",
             status: Match.value(result.status).pipe(
               Match.discriminatorsExhaustive("type")({
                 under: ({ remaining }) =>
-                  `Disponible ${formatMoneyWithCode({ money: remaining, locale })}`,
-                reached: () => "Presupuesto alcanzado",
+                  BudgetUnder.make({
+                    label: `Disponible ${formatMoneyWithCode({ money: remaining, locale })}`,
+                  }),
+                reached: () => BudgetReached.make({ label: "Presupuesto alcanzado" }),
                 over: ({ overBy }) =>
-                  `Excedido por ${formatMoneyWithCode({ money: overBy, locale })}`,
+                  BudgetOver.make({
+                    label: `Excedido por ${formatMoneyWithCode({ money: overBy, locale })}`,
+                  }),
               })
             ),
           }),
@@ -190,7 +185,7 @@ const recentSection = (
 
   return RecentSection.make({
     id: widget.id,
-    title: titleOf(widget),
+    title: widget.title ?? "Transacciones recientes",
     rows: result.transactions.map((transaction) => ({
       id: transaction.id,
       counterparty: Option.getOrElse(transaction.counterparty, () => transaction.category.label),
@@ -210,7 +205,7 @@ const metricSection = (
 ): DashboardSection =>
   MetricSection.make({
     id: widget.id,
-    title: titleOf(widget),
+    title: widget.title ?? widget.label,
     period: periodLabel(result.appliedPeriod, locale),
     groups: result.moneyGroups.map((group) => ({
       currency: group.currency,

@@ -130,6 +130,14 @@ export const appBearerAs = Effect.fn(function* (runtime: Miniflare, user: Fixtur
     body: Option.some(yield* Schema.encodeEffect(StartedBrowserLoginPairing)(pairing)),
   });
 
+  if (
+    !redeemed.ok ||
+    redeemed.headers.get("set-cookie") !== null ||
+    redeemed.headers.get("cache-control") !== "no-store"
+  ) {
+    return yield* Effect.die("The fixture app pairing redemption broke the app bearer contract");
+  }
+
   const { session } = yield* Schema.decodeUnknownEffect(AuthenticatedAppPairing)(
     yield* native(() => redeemed.json())
   );

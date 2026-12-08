@@ -1,0 +1,31 @@
+apps/server/cloudflare/browser-login/internal/local-pairing.ts
+  s_ef745b7c44c118::t_ee683426cc9e0a 23,65,79,134-207,271-281
+apps/server/cloudflare/directory/internal/reservations.ts
+  s_ef745b7c44c118::t_81ef7e6693dfc6 1,4,110-120,135-137,141
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_9f12aa6ad47432 13-14,17,48-53,995-1066
+apps/server/cloudflare/user-store/internal/bootstrap.ts
+  s_ef745b7c44c118::t_3bc4e706631b25 116,118,148-150,153-159,189-198,252,257,263,267,270,317-324,327-334
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_42e386ac7c4f6c 1041
+apps/server/src/shell/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_4ffa08d2d64a4f 71
+apps/web/src/features/provider-sign-in/sign-in.ts
+  s_ef745b7c44c118::t_acf2f01ed95b63 286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "394ef91e74acb54eac7ca9adb748dfa68b04605a",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -33,7 +33,7 @@ type WebRouterOptions = WebRouterContext &
   }>;
 
 const ProviderReturnFeature = lazyRouteComponent(
-  () => import("@/features/provider-authentication/feature"),
+  () => import("./provider-return-page"),
   "ProviderReturnFeature"
 );
 

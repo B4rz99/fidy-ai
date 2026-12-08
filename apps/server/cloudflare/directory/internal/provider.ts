@@ -10,6 +10,7 @@ import {
   providerPaths,
 } from "../../../src/shell/provider-authentication/contract";
 import type { OAuthApproval } from "../../../src/shell/oauth-agents/contract";
+import { BackupRecoveryCode } from "../../../src/core/recovery/contract";
 import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { boundedJsonBody } from "../../http/operations";
 import { digestBytes, newId } from "../../secret-material/operations";
@@ -36,6 +37,7 @@ import {
   oauthProviderApprovalUrl,
 } from "../contract";
 import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
+import { recoveryCodeDigest } from "../../recovery/operations";
 
 type Environment = ProviderConfiguration &
   Readonly<{ USER_STORE: Pick<DurableObjectNamespace, "getByName"> }>;
@@ -288,6 +290,33 @@ const refuseProviderPoll = Effect.fn(function* (complete: boolean, privateVerifi
 
 type RoutedAttempt = Exclude<Effect.Success<ReturnType<typeof prepareHandoff>>, Response>;
 
+const CompletionBody = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literals(["created", "disclosed"]),
+    backupRecoveryCode: BackupRecoveryCode,
+  }),
+  Schema.Struct({ status: Schema.Literal("approved") }),
+]);
+
+const disclosedRecoveryDigest = Effect.fn(function* (
+  intent: string,
+  response: Result.Result<Response, unknown>
+) {
+  if (intent === "oauth" || Result.isFailure(response) || !response.success.ok) {
+    return Option.none<Uint8Array>();
+  }
+
+  const completion = yield* Schema.decodeUnknownEffect(CompletionBody)(
+    yield* Effect.tryPromise(() => response.success.clone().json())
+  );
+
+  if (!("backupRecoveryCode" in completion)) return Option.none<Uint8Array>();
+
+  return Option.some(
+    yield* Effect.tryPromise(() => recoveryCodeDigest(completion.backupRecoveryCode))
+  );
+});
+
 const acknowledgeCompletion = Effect.fn(function* ({
   complete,
   result,
@@ -300,6 +329,7 @@ const acknowledgeCompletion = Effect.fn(function* ({
   const sql = yield* SqliteClient;
 
   if (!complete) return false;
+  const recoveryDigest = yield* disclosedRecoveryDigest(result.intent, response);
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
@@ -308,6 +338,13 @@ const acknowledgeCompletion = Effect.fn(function* ({
       }
 
       if (Result.isFailure(response) || !response.success.ok) return false;
+
+      if (Option.isSome(recoveryDigest)) {
+        yield* requireWrite(
+          yield* sql`INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(${recoveryDigest.value},${result.user},${result.id},1,1) RETURNING 1`
+        );
+      }
+
       yield* sql`UPDATE provider_attempts SET acknowledged=1 WHERE id=${result.id} AND state='bound'`;
       yield* sql`UPDATE provider_routes SET established=1 WHERE creation_attempt=${result.id} AND user_id=${result.user}`;
 

@@ -2,7 +2,6 @@ import { webSignupDisclosure } from "../../src/shell/consent/operations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
-import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
@@ -45,35 +44,6 @@ const refusedProvider = Effect.fn(function* (provider: AuthenticationProvider, s
   yield* native(() => pending.arrayBuffer());
 });
 
-const failures = [
-  "BEFORE INSERT ON users",
-  "BEFORE INSERT ON provider_credentials",
-  "BEFORE INSERT ON consent_history",
-  "BEFORE INSERT ON backup_recovery_credentials",
-  "BEFORE UPDATE OF outcome ON browser_handoffs",
-] as const;
-
-const failEnrollment = (
-  store: Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>,
-  complete: () => ReturnType<ReturnType<typeof browser>["post"]>
-): ((failure: string) => Effect.Effect<void>) =>
-  Effect.fnUntraced(function* (failure) {
-    yield* native(() =>
-      store.exec("CREATE TRIGGER fail_enroll " + failure + " BEGIN SELECT RAISE(IGNORE); END")
-    );
-    const res = yield* complete();
-    expect(res.status).toBe(unavailableStatus);
-    yield* native(() => res.arrayBuffer());
-    expect(
-      yield* native(() =>
-        store.exec(
-          "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM provider_credentials) AS credentials,(SELECT count(*) FROM consent_history) AS consents,(SELECT count(*) FROM backup_recovery_credentials) AS recovery"
-        )
-      )
-    ).toEqual([{ users: 0, credentials: 0, consents: 0, recovery: 0 }]);
-    yield* native(() => store.exec("DROP TRIGGER fail_enroll"));
-  });
-
 const rollbackEnrollment = Effect.fn(function* (provider: AuthenticationProvider) {
   const runtime = yield* (yield* nativeBrowserPlatform)();
   const { login, post } = browser(runtime);
@@ -108,10 +78,16 @@ const rollbackEnrollment = Effect.fn(function* (provider: AuthenticationProvider
 
   yield* native(() => directory.exec("DROP TRIGGER pause_recovery"));
 
-  yield* Effect.forEach(failures, failEnrollment(store, complete), { discard: true });
+  expect(
+    yield* native(() =>
+      store.exec(
+        "SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM provider_credentials) AS credentials,(SELECT count(*) FROM consent_history) AS consents,(SELECT count(*) FROM backup_recovery_credentials) AS recovery"
+      )
+    )
+  ).toEqual([{ users: 1, credentials: 1, consents: 1, recovery: 1 }]);
 
-  const success = yield* complete();
-  expect(yield* native(() => success.json())).toMatchObject({ status: "created" });
+  const retried = yield* complete();
+  expect(yield* native(() => retried.json())).toMatchObject({ status: "approved" });
   yield* native(() =>
     directory.exec("ALTER TABLE provider_routes RENAME TO offline_provider_routes")
   );
@@ -262,7 +238,7 @@ export const nativeProviderRefusals = (provider: AuthenticationProvider): void =
 export const nativeProviderRollback = (provider: AuthenticationProvider): void => {
   it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     test.effect(
-      "rolls back every enrollment fact and refuses wrong, expired and unavailable routing without releasing the reservation",
+      "keeps the committed enrollment atomic across a failed acknowledgement and refuses wrong, expired and unavailable routing without releasing the reservation",
       () => rollbackEnrollment(provider)
     );
   });

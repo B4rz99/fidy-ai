@@ -120,8 +120,6 @@ export const FrozenChannelApproval = Schema.Struct({
   received_ms: Schema.Int,
 });
 
-export const reserveRecoveryUrl = "https://directory.invalid/bootstrap/recovery";
-
 export class DirectoryWriteUnavailable extends Data.TaggedError("DirectoryWriteUnavailable") {}
 
 export const rotateRecoveryRouteUrl = "https://directory.invalid/recovery/rotation";

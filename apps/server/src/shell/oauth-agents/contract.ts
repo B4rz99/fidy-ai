@@ -5,11 +5,12 @@ import { AuthenticationProvider, type UserId } from "~/core/identity/contract";
 import {
   OAuthClientId,
   OAuthConnectionId,
+  OAuthConnectionLifetimeDays,
   type OAuthCredentialId,
 } from "~/core/oauth-agents/contract";
 import type { CanonicalCapability } from "~/core/canonical-operations/contract";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { PATLifetimeDays, PATScope, PATScopes } from "~/core/tokens/contract";
+import { PATScope, PATScopes } from "~/core/tokens/contract";
 
 export { OAuthConnectionId } from "~/core/oauth-agents/contract";
 
@@ -139,7 +140,7 @@ export const OAuthReview = Schema.Struct({
   consentRevision: Schema.String,
   consentText: Schema.String,
   consentPolicyUrl: Schema.String,
-  defaultLifetimeDays: PATLifetimeDays,
+  defaultLifetimeDays: OAuthConnectionLifetimeDays,
 });
 
 export type OAuthReview = typeof OAuthReview.Type;
@@ -147,7 +148,7 @@ export type OAuthReview = typeof OAuthReview.Type;
 export const OAuthReviewChoice = Schema.Struct({
   requestId: OAuthRequestId,
   scopes: PATScopes,
-  lifetimeDays: PATLifetimeDays,
+  lifetimeDays: OAuthConnectionLifetimeDays,
   reviewedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
 });

@@ -1,10 +1,10 @@
 import { DateTime, Duration } from "effect";
 import { type JSX, type ReactNode } from "react";
 import {
+  OAuthConnectionLifetimeDays,
   type OAuthReview,
-  PATLifetimeDays,
   type PATScope,
-  patLifetimeDayOptions,
+  oauthConnectionLifetimeDayOptions,
 } from "@/transport/client";
 import { Button } from "@/ui/components/button";
 import { OAuthClient } from "@/ui/components/oauth-review";
@@ -21,9 +21,9 @@ type ReviewProps = Readonly<{
   locked: boolean;
   approval: ReactNode;
   scopes: ReadonlyArray<PATScope>;
-  days: PATLifetimeDays;
+  days: OAuthConnectionLifetimeDays;
   toggle: (scope: PATScope, checked: boolean) => void;
-  select: (days: PATLifetimeDays) => void;
+  select: (days: OAuthConnectionLifetimeDays) => void;
 }>;
 
 const PermissionChoices = (
@@ -59,20 +59,20 @@ const PermissionChoices = (
 
 const DurationChoices = (
   input: Readonly<{
-    days: PATLifetimeDays;
-    select: (days: PATLifetimeDays) => void;
+    days: OAuthConnectionLifetimeDays;
+    select: (days: OAuthConnectionLifetimeDays) => void;
     disabled: boolean;
   }>
 ): JSX.Element => (
   <fieldset className="oauth-duration" disabled={input.disabled}>
     <legend>Duración</legend>
-    {patLifetimeDayOptions.map((option) => (
+    {oauthConnectionLifetimeDayOptions.map((option) => (
       <Button
         aria-pressed={input.days === option}
         key={option}
         type="button"
         variant={input.days === option ? "default" : "outline"}
-        onClick={() => input.select(PATLifetimeDays.make(option))}
+        onClick={() => input.select(OAuthConnectionLifetimeDays.make(option))}
       >
         {option} días
       </Button>

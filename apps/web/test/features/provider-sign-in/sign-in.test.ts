@@ -309,7 +309,7 @@ it.effect("keeps a rejected verification reviewable and closes the popup", () =>
   })
 );
 
-it.effect("a lost approval response is retryable as a refusal", () =>
+it.effect("a transport failure losing the approval response is uncertain", () =>
   Effect.gen(function* () {
     openPopup();
 
@@ -326,7 +326,30 @@ it.effect("a lost approval response is retryable as a refusal", () =>
     const state = current.state();
     expect(state._tag).toBe("Ready");
     expect(ProviderSignInState.$is("Ready")(state) && state.issue).toEqual(
-      Option.some("refused" as const)
+      Option.some("uncertain" as const)
+    );
+    expect(current.settled).toEqual([]);
+  })
+);
+
+it.effect("an undeclared connect failure is uncertain rather than refused", () =>
+  Effect.gen(function* () {
+    openPopup();
+
+    const current = fixture([
+      pairingReply,
+      startedReply("google"),
+      statusReply("verified"),
+      immediate({ error: "unexpected_future_refusal" }, 400),
+    ]);
+
+    current.choose("google", approvalPurpose);
+    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
+
+    const state = current.state();
+    expect(state._tag).toBe("Ready");
+    expect(ProviderSignInState.$is("Ready")(state) && state.issue).toEqual(
+      Option.some("uncertain" as const)
     );
     expect(current.settled).toEqual([]);
   })

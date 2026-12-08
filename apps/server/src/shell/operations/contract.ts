@@ -1,5 +1,5 @@
 import * as Arr from "effect/Array";
-import { type Brand, Option, Predicate, Schema } from "effect";
+import { type Brand, Option, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import {
@@ -10,6 +10,7 @@ import {
 } from "~/shell/public-http/contract";
 import type { CatalogOperation, OperationCatalog } from "~/shell/canonical-catalog/contract";
 import {
+  isSessionOnlyAccess,
   isUserOwnedAgentScoped,
   operationPolicy,
   userOwnedAgentScopedChildren,
@@ -98,9 +99,7 @@ const mutationOperations = (catalog: OperationCatalog): ReadonlyArray<CatalogOpe
       operation.atomicBatchEligible &&
       operation.policy.kind === "mutation" &&
       (isUserOwnedAgentScoped(operation.policy.access) ||
-        Predicate.isTagged(operation.policy.access, "FreshWebSessionOnly") ||
-        Predicate.isTagged(operation.policy.access, "WebSessionOnly") ||
-        Predicate.isTagged(operation.policy.access, "BrowserSessionOnly"))
+        isSessionOnlyAccess(operation.policy.access))
   );
 
 export const atomicBatchChildOperations = (

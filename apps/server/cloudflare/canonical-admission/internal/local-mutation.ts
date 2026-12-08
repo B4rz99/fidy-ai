@@ -581,7 +581,7 @@ const deniedAccess = (call: Pick<Call, "subject" | "operation">): boolean => {
   const { subject, operation } = call;
 
   if ("sessionId" in subject) {
-    return subject.carrier === "app" && !admitsAppCarrier(operation.policy.access);
+    return subject.carrier === "app" && !admitsAppCarrier(operation.policy);
   }
 
   return !OperationAccessDecision.$is("Allowed")(

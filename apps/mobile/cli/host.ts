@@ -18,6 +18,8 @@ export const HostReply = Schema.Union([
 
 export type HostReply = typeof HostReply.Type;
 
+export const CommandReply = Schema.Union([AppState, Schema.Struct({ error: HostError })]);
+
 export class HostFailure extends Schema.TaggedError<
   HostFailure,
   { readonly brand: unique symbol }

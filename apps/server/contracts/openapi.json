@@ -14919,7 +14919,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/budget-status": {
@@ -15151,7 +15152,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/budgets": {
@@ -15284,7 +15286,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Create one positive Money cap for a stable Category and Currency. Supply month (YYYY-MM) to save a monthly plan and groupName to organize the view. Other saved months retain their amounts; new plans inherit previous amounts without rollover.",
@@ -15419,7 +15422,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/budgets/{id}": {
@@ -15555,7 +15559,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "get": {
         "description": "Fetch one caller-owned Budget by stable identity.",
@@ -15702,7 +15707,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "put": {
         "description": "Replace a Budget's Category and positive cap. Supply month (YYYY-MM) to edit only that saved month and groupName to organize it. Supply groupCategoryIds with groupName to rename the caller-owned category collection across months. Currency is immutable; reached monthly alert marks remain latched.",
@@ -15846,7 +15852,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/categories": {
@@ -15979,7 +15986,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/category-keyword-rules": {
@@ -16112,7 +16120,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Teach future capture that a counterparty containing this case- and accent-insensitive keyword belongs to one stable Category. More specific longer matching keywords win.",
@@ -16247,7 +16256,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/category-keyword-rules/{id}": {
@@ -16383,7 +16393,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "put": {
         "description": "Replace one of the caller's keyword instructions for future capture. Existing Transaction Categories remain unchanged.",
@@ -16527,7 +16538,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/connections": {
@@ -16660,7 +16672,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Create or reuse your stable Connection and a ten-minute browser authorization attempt. Reuse a live attempt; an Active Connection returns already connected. This operation grants no institution authority.",
@@ -16795,7 +16808,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/connections/{id}": {
@@ -16944,7 +16958,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/connections/{id}/accounts": {
@@ -17096,7 +17111,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/dashboard": {
@@ -17236,7 +17252,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/dashboard/catalog": {
@@ -17382,7 +17399,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/dashboard/edits": {
@@ -17519,7 +17537,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/dashboard/initialize": {
@@ -17636,7 +17655,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/dashboard/view": {
@@ -17776,7 +17796,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/email/replacement": {
@@ -17912,7 +17933,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/ingestion/email-forwarding": {
@@ -18042,7 +18064,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Idempotently enable one permanent unpredictable forwarding address for the caller. Later calls return the same address.",
@@ -18157,7 +18180,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/needs-review": {
@@ -18317,7 +18341,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/needs-review/{id}/resolve": {
@@ -18463,7 +18488,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/needs-review/{id}/skip": {
@@ -18599,7 +18625,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/review-workspace": {
@@ -18783,7 +18810,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/review-workspace/{id}": {
@@ -18932,7 +18960,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/review-workspace/{id}/material": {
@@ -19125,7 +19154,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/review-workspace/context": {
@@ -19316,7 +19346,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/review-workspace/edits": {
@@ -19443,7 +19474,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/statements": {
@@ -19579,7 +19611,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/statements/{id}": {
@@ -19728,7 +19761,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/ingestion/statements/{id}/abandon": {
@@ -19864,7 +19898,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/{id}/delivered": {
@@ -20010,7 +20045,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/{id}/dismissed": {
@@ -20146,7 +20182,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/{id}/read": {
@@ -20282,7 +20319,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/pending": {
@@ -20424,7 +20462,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/recurring/{id}": {
@@ -20573,7 +20612,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/insights/reminder": {
@@ -20710,7 +20750,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Revise your existing reminder cadence, local time and IANA zone with the version you read. A stale version is refused: read again before retrying. This does not activate reminders, change delivery Consent, or rewrite historical occurrences.",
@@ -20845,7 +20886,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/institutions": {
@@ -20978,7 +21020,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/memories": {
@@ -21108,7 +21151,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Retain formatting-normalized free text the User explicitly chose as durable economic context. Warn the User not to include credentials or unnecessary sensitive information; never solicit those values.",
@@ -21243,7 +21287,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/memories/{id}": {
@@ -21379,7 +21424,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "put": {
         "description": "Replace one current Memory's formatting-normalized prose in place. The id and creation order remain stable; the complete resulting aggregate must fit Memory capacity.",
@@ -21533,7 +21579,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/operations/atomic-batch": {
@@ -21717,7 +21764,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/pats": {
@@ -21843,7 +21891,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       },
       "get": {
         "description": "List safe metadata for the User's currently usable PATs. Credential material and terminal lifecycle history are never returned.",
@@ -21967,7 +22016,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       },
       "post": {
         "description": "Create one PAT after first-party browser review. The response discloses the raw bearer once; retain it securely because Fidy persists only its digest.",
@@ -22114,7 +22164,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/pats/{shortId}": {
@@ -22259,7 +22310,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/pats/{shortId}/activity": {
@@ -22404,7 +22456,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/pats/pairings/approve": {
@@ -22533,11 +22586,12 @@
           "pats"
         ],
         "x-fidy-access": {
-          "type": "browser-session-only"
+          "type": "web-session-only"
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/pats/pairings/inspect": {
@@ -22666,11 +22720,12 @@
           "pats"
         ],
         "x-fidy-access": {
-          "type": "browser-session-only"
+          "type": "web-session-only"
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/quota": {
@@ -22825,7 +22880,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/recovery/backup-code/rotate": {
@@ -22951,7 +23007,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     },
     "/recurring-plans": {
@@ -23360,7 +23417,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/recurring-plans/edits": {
@@ -23487,7 +23545,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/recurring-series": {
@@ -23627,7 +23686,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/subscription/cancellation": {
@@ -23754,7 +23814,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/subscription/offers": {
@@ -23884,7 +23945,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/subscription/status": {
@@ -24014,7 +24076,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/subscription/upgrade-url": {
@@ -24144,7 +24207,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions": {
@@ -24340,7 +24404,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "post": {
         "description": "Record one exact movement of Money for the caller. Include a Counterparty only when the captured material explicitly identifies the person or organization; omit it rather than inferring one from an item, purpose, or context. Supply a stable Category id when known; omit it only at capture so a user keyword rule or the categorization fallback can assign it before storage. The result includes the stored Category.",
@@ -24475,7 +24540,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/{id}": {
@@ -24611,7 +24677,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "get": {
         "description": "Fetch one owned Transaction by id. Independent records return directly; either member of a linked pair succeeds and explains the earliest-created visible Transaction. The reconciliation field exposes both retained originals for review before unlinking. Unknown, deleted, and another user's ids all answer not_found.",
@@ -24758,7 +24825,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       },
       "put": {
         "description": "Correct only the supplied normalized facts on the same Transaction. Supply its current revision (zero at capture); stale revisions fail. Null clears Counterparty or notes. Explicit User decisions remain authoritative over later provider metadata. Keyword rule edits do not change past Transactions. SourceAttestations remain unchanged.",
@@ -24902,7 +24970,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/{id}/source-attestations": {
@@ -25054,7 +25123,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/corrections": {
@@ -25191,7 +25261,8 @@
         },
         "x-fidy-agent-confirmation": "required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/link": {
@@ -25328,7 +25399,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/search": {
@@ -25534,7 +25606,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/transactions/unlink": {
@@ -25671,7 +25744,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/user": {
@@ -25788,7 +25862,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "query",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/user/preferences": {
@@ -25915,7 +25990,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
       }
     },
     "/web/email/replacement/verify": {
@@ -26108,7 +26184,8 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free"
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser"
       }
     }
   },

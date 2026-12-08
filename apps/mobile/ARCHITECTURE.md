@@ -50,5 +50,6 @@ and replaces the Atom registry so no session-bound state survives. Reading state
 so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
 the same way. The app never holds a PAT or an OAuthConnection. The Directory records which carrier
 each WebSession was issued to, so an app WebSession is refused as a browser cookie and a browser
-WebSession as a bearer, and the server refuses app bearers for browser-session-only and fresh
-operations such as PAT, CLI pairing, email-authentication and recovery management.
+WebSession as a bearer. Operations that declare the browser as their only WebSession carrier, such as
+PAT and CLI pairing management, email replacement and BackupRecoveryCode rotation, refuse the app
+bearer.

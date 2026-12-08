@@ -2,10 +2,10 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { type AppCommand, AppState, Login, Logout, State } from "../src/driver/catalog";
+import { type AppCommand, Login, Logout, State } from "../src/driver/catalog";
 import { FixtureName } from "../src/driver/fixture-approval";
 import { nativeHttpClient } from "../src/runtime";
-import { HostError, defaultSocket, sendCommand, serveHost } from "./host";
+import { CommandReply, defaultSocket, sendCommand, serveHost } from "./host";
 
 const usage = `Usage:
   fidy-app host [--socket <path>]
@@ -13,9 +13,7 @@ const usage = `Usage:
   fidy-app state [--socket <path>]
   fidy-app logout [--socket <path>]`;
 
-const CommandOutput = Schema.fromJsonString(
-  Schema.Union([AppState, Schema.Struct({ error: HostError })])
-);
+const CommandOutput = Schema.fromJsonString(CommandReply);
 
 const flagValue = (args: ReadonlyArray<string>, name: string): Option.Option<string> => {
   const index = args.indexOf(name);

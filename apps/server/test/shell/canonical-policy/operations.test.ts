@@ -4,7 +4,6 @@ import {
   OperationAccess,
   OperationAccessCaller,
   OperationAccessDecision,
-  browserSessionOnly,
   freshWebOrVerifiedWhatsAppHosted,
   freshWebSessionOnly,
   isUserOwnedAgentScoped,
@@ -17,8 +16,10 @@ import {
   webSessionOnly,
 } from "~/shell/canonical-policy/contract";
 import {
+  admitsAppCarrier,
   completesHostedTurn,
   decideOperationAccess,
+  decideOperationPolicy,
   isHostedVisible,
 } from "~/shell/canonical-policy/operations";
 
@@ -53,7 +54,6 @@ it("round-trips every published access variant through the canonical codec", () 
       canonical: freshWebSessionOnly,
     },
     { published: { type: "web-session-only" }, canonical: webSessionOnly },
-    { published: { type: "browser-session-only" }, canonical: browserSessionOnly },
     { published: { type: "web-or-hosted" }, canonical: webOrHosted },
     {
       published: { type: "verified-whatsapp-hosted-only" },
@@ -115,19 +115,13 @@ it("decides every canonical caller class from one access requirement", () => {
     );
   }
 
-  for (const access of [
-    browserSessionOnly,
-    freshWebSessionOnly,
-    freshWebOrVerifiedWhatsAppHosted,
-  ]) {
-    expect(decideOperationAccess(access, app(true))).toEqual(
-      OperationAccessDecision.Denied({ reason: "caller_ineligible" })
+  for (const access of [freshWebSessionOnly, freshWebOrVerifiedWhatsAppHosted]) {
+    expect(decideOperationAccess(access, app(true))).toEqual(OperationAccessDecision.Allowed());
+    expect(decideOperationAccess(access, app(false))).toEqual(
+      OperationAccessDecision.Denied({ reason: "fresh_web_session_required" })
     );
   }
 
-  expect(decideOperationAccess(browserSessionOnly, web(false))).toEqual(
-    OperationAccessDecision.Allowed()
-  );
   expect(decideOperationAccess(webSessionOnly, app(false))).toEqual(
     OperationAccessDecision.Allowed()
   );
@@ -174,6 +168,31 @@ it("decides every canonical caller class from one access requirement", () => {
   );
 });
 
+it("admits only the declared WebSession carrier when an operation names one", () => {
+  const anyCarrier = {
+    access: webOrHosted,
+    requiredTier: "free",
+    agentConfirmation: "not-required",
+    kind: "query",
+    webSessionCarriers: "browser-and-app",
+  } as const;
+
+  const browserOnly = { ...anyCarrier, webSessionCarriers: "browser" } as const;
+
+  expect(decideOperationPolicy(browserOnly, web(false))).toEqual(OperationAccessDecision.Allowed());
+  expect(decideOperationPolicy(browserOnly, app(true))).toEqual(
+    OperationAccessDecision.Denied({ reason: "caller_ineligible" })
+  );
+  expect(decideOperationPolicy(browserOnly, hosted("no-verified-whatsapp-authority"))).toEqual(
+    OperationAccessDecision.Allowed()
+  );
+  expect(decideOperationPolicy(browserOnly, pat(["read"]))).toEqual(
+    OperationAccessDecision.Denied({ reason: "caller_ineligible" })
+  );
+  expect(admitsAppCarrier(browserOnly)).toBe(false);
+  expect(admitsAppCarrier(anyCarrier)).toBe(true);
+});
+
 it("derives PAT and hosted discovery from the same access requirement", () => {
   expect(isUserOwnedAgentScoped(userOwnedAgentScoped("read"))).toBe(true);
   expect(isUserOwnedAgentScoped(freshWebSessionOnly)).toBe(false);
@@ -203,6 +222,7 @@ it("derives hosted turn completion without a separate operation allowlist", () =
     requiredTier: "free",
     agentConfirmation: "not-required",
     kind: "mutation",
+    webSessionCarriers: "browser-and-app",
   } as const;
 
   expect(completesHostedTurn({ ...mutationPolicy, access: userOwnedAgentScoped("write") })).toBe(

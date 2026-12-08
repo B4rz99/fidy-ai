@@ -13,7 +13,7 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { AppState, Login, Logout, State, runCommand } from "../src/driver/catalog";
+import { type AppState, Login, Logout, State, runCommand } from "../src/driver/catalog";
 import { SignedIn, SignedInUser, signedOut } from "../src/session/contract";
 import { WebSessionOwner, sessionAtom } from "../src/session/owner";
 import { SecureStorage } from "../src/session/secure-storage";
@@ -24,9 +24,7 @@ import {
   nativeHttpClient,
 } from "../src/runtime";
 import { type LocalServer, localServer } from "./local-server";
-import { HostError } from "../cli/host";
-
-const CommandReply = Schema.Union([AppState, Schema.Struct({ error: HostError })]);
+import { CommandReply } from "../cli/host";
 
 const CommandOutput = Schema.fromJsonString(CommandReply);
 

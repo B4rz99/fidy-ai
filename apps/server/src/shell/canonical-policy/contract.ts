@@ -32,8 +32,6 @@ const FreshWebSessionOnly = Schema.TaggedStruct("FreshWebSessionOnly", {});
 
 const WebSessionOnly = Schema.TaggedStruct("WebSessionOnly", {});
 
-const BrowserSessionOnly = Schema.TaggedStruct("BrowserSessionOnly", {});
-
 const WebOrHosted = Schema.TaggedStruct("WebOrHosted", {});
 
 const VerifiedWhatsAppHostedOnly = Schema.TaggedStruct("VerifiedWhatsAppHostedOnly", {});
@@ -47,7 +45,6 @@ const CanonicalOperationAccess = Schema.Union([
   UserOwnedAgentScoped,
   FreshWebSessionOnly,
   WebSessionOnly,
-  BrowserSessionOnly,
   WebOrHosted,
   VerifiedWhatsAppHostedOnly,
   FreshWebOrVerifiedWhatsAppHosted,
@@ -66,7 +63,6 @@ const PublishedOperationAccessWire = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("fresh-web-session-only") }),
   Schema.Struct({ type: Schema.Literal("web-session-only") }),
-  Schema.Struct({ type: Schema.Literal("browser-session-only") }),
   Schema.Struct({ type: Schema.Literal("web-or-hosted") }),
   Schema.Struct({ type: Schema.Literal("verified-whatsapp-hosted-only") }),
   Schema.Struct({ type: Schema.Literal("fresh-web-or-verified-whatsapp-hosted") }),
@@ -91,8 +87,6 @@ const decodePublishedAccess = (access: PublishedOperationAccessWire): CanonicalO
       return FreshWebSessionOnly.make({});
     case "web-session-only":
       return WebSessionOnly.make({});
-    case "browser-session-only":
-      return BrowserSessionOnly.make({});
     case "web-or-hosted":
       return WebOrHosted.make({});
     case "verified-whatsapp-hosted-only":
@@ -113,7 +107,6 @@ const encodePublishedAccess = (access: CanonicalOperationAccess): PublishedOpera
     }),
     FreshWebSessionOnly: (): PublishedOperationAccessWire => ({ type: "fresh-web-session-only" }),
     WebSessionOnly: (): PublishedOperationAccessWire => ({ type: "web-session-only" }),
-    BrowserSessionOnly: (): PublishedOperationAccessWire => ({ type: "browser-session-only" }),
     WebOrHosted: (): PublishedOperationAccessWire => ({ type: "web-or-hosted" }),
     VerifiedWhatsAppHostedOnly: (): PublishedOperationAccessWire => ({
       type: "verified-whatsapp-hosted-only",
@@ -144,6 +137,10 @@ export type CanonicalAuthorityRoot = "verified-whatsapp" | "no-verified-whatsapp
 export const WebSessionCarrier = Schema.Literals(["browser", "app"]);
 
 export type WebSessionCarrier = typeof WebSessionCarrier.Type;
+
+export const OperationWebSessionCarriers = Schema.Literals(["browser-and-app", "browser"]);
+
+export type OperationWebSessionCarriers = typeof OperationWebSessionCarriers.Type;
 
 export type OperationAccessCaller = Data.TaggedEnum<{
   PAT: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
@@ -177,8 +174,6 @@ export const freshWebSessionOnly: OperationAccess = FreshWebSessionOnly.make({})
 
 export const webSessionOnly: OperationAccess = WebSessionOnly.make({});
 
-export const browserSessionOnly: OperationAccess = BrowserSessionOnly.make({});
-
 export const webOrHosted: OperationAccess = WebOrHosted.make({});
 
 export const verifiedWhatsAppHostedOnly: OperationAccess = VerifiedWhatsAppHostedOnly.make({});
@@ -193,6 +188,9 @@ export const publishOperationAccess = (access: OperationAccess): PublishedOperat
 
 export const isUserOwnedAgentScoped = (access: OperationAccess): boolean =>
   Predicate.isTagged(access, "UserOwnedAgentScoped");
+
+export const isSessionOnlyAccess = (access: OperationAccess): boolean =>
+  Predicate.isTagged(access, "FreshWebSessionOnly") || Predicate.isTagged(access, "WebSessionOnly");
 
 const scopeCapability = (scope: UserOwnedAgentScopeCheck): Option.Option<CanonicalCapability> =>
   Predicate.isTagged(scope, "Operation") ? Option.some(scope.capability) : Option.none();
@@ -209,7 +207,10 @@ export type OperationPolicyValue = {
   readonly requiredTier: AccessTier;
   readonly agentConfirmation: AgentConfirmation;
   readonly kind: CanonicalOperationKind;
+  readonly webSessionCarriers: OperationWebSessionCarriers;
 };
+
+type OperationPolicyInput = Omit<OperationPolicyValue, "webSessionCarriers">;
 
 export class OperationPolicy extends Context.Service<OperationPolicy, OperationPolicyValue>()(
   "@fidy/server/shell/canonical-policy/contract/OperationPolicy"
@@ -222,7 +223,7 @@ type PolicyAnnotatedOperation = {
 export const getOperationPolicy = (endpoint: PolicyAnnotatedOperation): OperationPolicyValue =>
   Context.getUnsafe(endpoint.annotations, OperationPolicy);
 
-export const operationPolicy = (
+const policyAnnotations = (
   policy: OperationPolicyValue
 ): Context.Context<OperationPolicy | OpenApi.Override> =>
   Context.make(OperationPolicy, policy).pipe(
@@ -231,5 +232,16 @@ export const operationPolicy = (
       "x-fidy-required-tier": policy.requiredTier,
       "x-fidy-agent-confirmation": policy.agentConfirmation,
       "x-fidy-operation-kind": policy.kind,
+      "x-fidy-web-session-carriers": policy.webSessionCarriers,
     })
   );
+
+export const operationPolicy = (
+  policy: OperationPolicyInput
+): Context.Context<OperationPolicy | OpenApi.Override> =>
+  policyAnnotations({ ...policy, webSessionCarriers: "browser-and-app" });
+
+export const browserOperationPolicy = (
+  policy: OperationPolicyInput
+): Context.Context<OperationPolicy | OpenApi.Override> =>
+  policyAnnotations({ ...policy, webSessionCarriers: "browser" });

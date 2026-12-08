@@ -193,6 +193,53 @@ const appSessionRefusedAsCookie = Effect.gen(function* () {
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
 });
 
+const browserLogin = Effect.fn(function* (runtime: Miniflare) {
+  const browser = { origin: browserOrigins.production };
+  const started = yield* call(runtime, "/web/pairings", { ...read(browser), method: "POST" });
+
+  expect(started.status).toBe(200);
+
+  const proof: unknown = yield* native(() => started.json());
+  const pairing = yield* Schema.decodeUnknownEffect(StartedBrowserLoginPairing)(proof);
+
+  expect((yield* approvePairingAs(runtime, alice.caller, pairing.publicCode)).ok).toBe(true);
+
+  const redeemed = yield* call(runtime, "/web/pairings/redeem", {
+    method: "POST",
+    headers: browser,
+    body: Option.some(proof),
+  });
+
+  expect(redeemed.status).toBe(200);
+
+  const [cookie = ""] = (redeemed.headers.get("set-cookie") ?? "").split(";");
+
+  return { ...browser, cookie };
+});
+
+const browserSessionRefusedAsBearer = Effect.gen(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+
+  yield* prepareFixtureUser(runtime, alice);
+
+  const browser = yield* browserLogin(runtime);
+
+  const replayed = bearer(browser.cookie.replace("__Host-fidy_session=", ""));
+
+  const replays = [
+    { path: "/user", method: "GET" },
+    { path: "/user/preferences", method: "PATCH" },
+    { path: "/app/session/logout", method: "POST" },
+  ] as const;
+
+  const statuses = yield* Effect.forEach(replays, ({ path, method }) =>
+    Effect.map(call(runtime, path, send(method, replayed)), ({ status }) => status)
+  );
+
+  expect(statuses).toEqual([401, 401, 401]);
+  expect((yield* call(runtime, browserSessionBindingPath, read(browser))).status).toBe(200);
+});
+
 const consentChecked = [
   { path: "/user", method: "GET" },
   { path: "/categories", method: "GET" },
@@ -385,6 +432,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "an app-issued WebSession is refused as a browser cookie",
     () => appSessionRefusedAsCookie
+  );
+  test.effect(
+    "a browser-issued WebSession is refused as an app bearer",
+    () => browserSessionRefusedAsBearer
   );
   test.effect("app login paths refuse browser carriers", () => appPathsRefuseBrowserCarriers);
   test.effect(

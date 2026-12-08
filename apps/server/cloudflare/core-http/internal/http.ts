@@ -235,7 +235,7 @@ const authorizedCanonicalResponse = (
   if (operation.id === "ingestion.submitForExtraction") return statementUploadResponse(request);
 
   if (Option.isSome(sessionBearer(request))) {
-    if (!admitsAppCarrier(operation.policy.access)) {
+    if (!admitsAppCarrier(operation.policy)) {
       return Effect.succeed(jsonResponse('{"status":"forbidden"}', HTTP_FORBIDDEN));
     }
 

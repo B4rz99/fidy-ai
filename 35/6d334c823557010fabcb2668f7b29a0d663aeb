@@ -1,0 +1,45 @@
+apps/server/cloudflare/notices/native-notice-warnings.test.ts
+  s_ef745b7c44c118::t_539d844d179e02 38-40,60-83,86-99,103-104,111-142,147,150-151,153-157,159,161-163,165,171,175-180,184,186,193,209,213-217,219-226,230,232-233,235,237-241,243,245-249,254-259,264,267,270,274,284,292-293
+  s_ef745b7c44c118::t_8b882eaf5edd0b 271-272
+  s_ef745b7c44c118::t_dddb9570dec883 275-277
+  s_ef745b7c44c118::t_296e179cceea2f 289-291
+  s_ef745b7c44c118::t_302a2c4ec9944e 294-295
+apps/server/ARCHITECTURE.md
+  s_ef745b7c44c118::t_ea1d84848fcc5d 131-139,143-145,155,157-160
+apps/server/cloudflare/ingestion/automatic-forwarding.test.ts
+  s_ef745b7c44c118::t_d006d25bf45c7a 576
+apps/server/cloudflare/ingestion/manual-forward-replies.test.ts
+  s_ef745b7c44c118::t_ab24b1b6865c4e 39,240
+apps/server/cloudflare/ingestion/native-ingestion-batch.test.ts
+  s_ef745b7c44c118::t_07029216ebdba4 83
+apps/server/cloudflare/notices/native-notice-channels.test.ts
+  s_ef745b7c44c118::t_096719bf439082 77,103-105,213-219,242-248,258,292
+apps/server/cloudflare/notices/native-notices.test.ts
+  s_ef745b7c44c118::t_bb1b765df38d3d 25,178-183,306
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  s_ef745b7c44c118::t_f87f96e4679954 35-37,265-267
+apps/server/cloudflare/onboarding/internal/connection.ts
+  s_ef745b7c44c118::t_31010db2520075 599
+apps/server/cloudflare/onboarding/onboarding-sequence.test.ts
+  s_ef745b7c44c118::t_0306199d3339cf 278,475,495,631,676
+apps/server/cloudflare/onboarding/whatsapp-connection.test.ts
+  s_ef745b7c44c118::t_3bb46b9c2f059a 417-418
+apps/server/cloudflare/onboarding/whatsapp-signup.test.ts
+  s_ef745b7c44c118::t_2f9afc600d31b0 344,993,1030
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "356d334c823557010fabcb2668f7b29a0d663aeb",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

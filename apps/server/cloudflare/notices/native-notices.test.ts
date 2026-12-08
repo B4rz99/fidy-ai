@@ -257,6 +257,71 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
+  test.effect("suggests an unread Notice beyond the first listing page", () =>
+    Effect.gen(function* () {
+      const { owner, credential, runtime } = yield* nativeGrant;
+      const now = yield* Clock.currentTimeMillis;
+      const protocol = protocolFor(runtime);
+
+      yield* insertNotice({
+        exec: owner.exec,
+        kind: "ManualForwardOutcome",
+        naturalKey: "receipt-scan-oldest",
+        notice: manualForward("10000000-0000-4000-8000-000000000904", "Registré $8.000 en Café."),
+        stagedMs: now - 51_000,
+        id: "10000000-0000-4000-8000-0000000000f1",
+      });
+
+      yield* Effect.forEach(
+        Array.from({ length: 50 }, (_, index) => index),
+        (index) =>
+          insertNotice({
+            exec: owner.exec,
+            kind: "ManualForwardOutcome",
+            naturalKey: "receipt-scan-" + String(index),
+            notice: manualForward(
+              "10000000-0000-4000-8000-0000000009" + String(10 + index),
+              "Registré $12.000 en Café."
+            ),
+            stagedMs: now - index * 1000,
+            id: "10000000-0000-4000-8000-" + (0x100 + index).toString(16).padStart(12, "0"),
+          }),
+        { discard: true }
+      );
+
+      const listed = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "notices.listNotices",
+      });
+
+      const firstPage = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String }))
+      )(yield* dataOf(listed));
+
+      expect(firstPage).toHaveLength(50);
+      expect(firstPage.some(({ id }) => id === "10000000-0000-4000-8000-0000000000f1")).toBe(false);
+
+      yield* markSeen({
+        protocol,
+        token: credential.access_token,
+        ids: firstPage.map(({ id }) => id),
+      });
+
+      const suggested = yield* callTool({
+        protocol,
+        token: credential.access_token,
+        name: "categories.listCategories",
+      });
+
+      expect(
+        (yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ tool: Schema.String })))(
+          yield* nextOf(suggested)
+        ))[0]?.tool
+      ).toBe("notices.listNotices");
+    })
+  );
+
   test.effect(
     "a Notice staged for the future is neither listed nor suggested until it is due",
     () =>

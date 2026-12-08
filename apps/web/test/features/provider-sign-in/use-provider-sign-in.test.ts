@@ -5,6 +5,7 @@ import { HttpClient } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
 import { type JSX, StrictMode, act, createElement } from "react";
+import { jsx } from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, vi } from "vitest";
 import { createWebRouter } from "@/app/routes";
@@ -109,7 +110,7 @@ const hookPage = (): HookPage => {
               createElement(
                 RegistryContext.Provider,
                 { value: registry },
-                createElement(RouterContextProvider, { router }, createElement(SignInProbe))
+                jsx(RouterContextProvider, { router, children: createElement(SignInProbe) })
               )
             )
           )

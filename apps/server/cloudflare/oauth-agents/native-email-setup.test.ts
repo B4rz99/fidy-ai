@@ -9,6 +9,10 @@ import { alice } from "../financial-user-store.test-fixture";
 import { manualForward } from "../forwarding-journey.test-fixture";
 import { native, nativeOAuthEmailPlatform } from "../user-store.test-fixture";
 import { nativeGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
+import {
+  clearSenderNoticeStagingFailure,
+  failNextSenderNoticeStaging,
+} from "../notices.test-fixture";
 
 const ForwardingToolResult = Schema.Struct({
   result: Schema.Struct({
@@ -415,9 +419,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* owner.exec(
           "UPDATE forwarding_addresses SET announced_filter_revision='senders-00000000'"
         );
-        yield* owner.exec(
-          "CREATE TRIGGER fail_sender_notice BEFORE INSERT ON notices WHEN NEW.kind='SupportedSendersChanged' BEGIN SELECT RAISE(ABORT,'injected staging failure'); END"
-        );
+        yield* failNextSenderNoticeStaging(owner.local);
 
         const store = (yield* native(() =>
           runtime.getDurableObjectNamespace("USER_STORE", "core")
@@ -440,13 +442,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             alice.user
           )
         ).toEqual([{ announced_filter_revision: "senders-00000000" }]);
-        expect(
-          yield* owner.exec(
-            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
-          )
-        ).toEqual([{ n: 0 }]);
+        expect(senderChangeNotices(yield* readNotices(protocol, credential.access_token))).toEqual(
+          []
+        );
 
-        yield* owner.exec("DROP TRIGGER fail_sender_notice");
+        yield* clearSenderNoticeStagingFailure(owner.local);
         expect(yield* fireAlarm()).toBe(204);
 
         expect(
@@ -455,19 +455,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             alice.user
           )
         ).toEqual([{ announced_filter_revision: filter.revision }]);
-        expect(
-          yield* owner.exec(
-            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
-          )
-        ).toEqual([{ n: 1 }]);
+        expect(yield* readSenderChange(protocol, credential.access_token)).toHaveLength(1);
 
         expect(yield* fireAlarm()).toBe(204);
 
         expect(
-          yield* owner.exec(
-            "SELECT count(*) AS n FROM notices WHERE kind='SupportedSendersChanged'"
-          )
-        ).toEqual([{ n: 1 }]);
+          senderChangeNotices(yield* readNotices(protocol, credential.access_token))
+        ).toHaveLength(1);
       })
   );
 });

@@ -41,6 +41,7 @@ const redeemOnce = (
           Redemption.Pending({ retryAfter: Duration.seconds(limited.error.retryAfterSeconds) })
         )
       ),
+      Effect.tapError((cause) => Effect.logWarning("The app pairing was not redeemed", cause)),
       Effect.mapError((failure) =>
         SessionFailure.make({
           reason: Schema.is(BrowserLoginPairingInvalidApi)(failure)

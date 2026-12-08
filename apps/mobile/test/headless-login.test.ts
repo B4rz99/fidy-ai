@@ -13,7 +13,9 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { type AppState, Login, Logout, State, runCommand } from "../src/driver/catalog";
+import { type AppState, Login, Logout, State, runCommand } from "../src/commands/catalog";
+import { DashboardSignedOut } from "../src/features/dashboard/contract";
+import { Inicio } from "../src/navigation/routes";
 import { SignedIn, SignedInUser, signedOut } from "../src/session/contract";
 import { WebSessionOwner, sessionAtom } from "../src/session/owner";
 import { SecureStorage } from "../src/session/secure-storage";
@@ -163,7 +165,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         );
 
         expect(revoked.status).toBe(204);
-        expect(yield* inApp(runCommand(State.make({})))).toEqual({ session: signedOut });
+        expect((yield* inApp(runCommand(State.make({})))).session).toEqual(signedOut);
         expect(Option.isNone(yield* inApp(SecureStorage.use((storage) => storage.read)))).toBe(
           true
         );
@@ -192,12 +194,24 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           Effect.retry(Schedule.spaced("50 millis").pipe(Schedule.upTo({ duration: "20 seconds" })))
         );
 
-        const loggedOut = succeeded({ session: signedOut });
-        const loggedIn = succeeded({ session: fixtureUser(server.users.bob) });
+        const loggedOut = succeeded({
+          session: signedOut,
+          route: Inicio.make({}),
+          dashboard: DashboardSignedOut.make({}),
+        });
+
+        const loggedIn = {
+          code: 0,
+          output: Option.some({
+            session: fixtureUser(server.users.bob),
+            route: Inicio.make({}),
+            dashboard: { period: "this-month", dashboard: { title: "Tablero" } },
+          }),
+        };
 
         expect(yield* fidyApp(server, socket, ["state"])).toEqual(loggedOut);
-        expect(yield* fidyApp(server, socket, ["login", "--as", "bob"])).toEqual(loggedIn);
-        expect(yield* fidyApp(server, socket, ["state"])).toEqual(loggedIn);
+        expect(yield* fidyApp(server, socket, ["login", "--as", "bob"])).toMatchObject(loggedIn);
+        expect(yield* fidyApp(server, socket, ["state"])).toMatchObject(loggedIn);
         expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
 
         expect(yield* fidyApp(server, socket, ["login", "--as", "mallory"])).toEqual({

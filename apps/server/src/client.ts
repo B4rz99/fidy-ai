@@ -113,13 +113,14 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView, DashboardViewQuery } from "~/shell/dashboard/contract";
 
 export {
   DashboardCatalogEntry,
   DashboardDocument,
   type LayoutNodeFor,
   DashboardEdit,
+  DashboardPeriod,
   maximumSplitWeight,
   minimumSplitWeight,
   SplitWeight,
@@ -216,7 +217,7 @@ export { Currency, currencyMetadata } from "~/core/_shared/money";
 
 export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
 
-export { Category } from "~/core/categories/contract";
+export { Category, CategoryId } from "~/core/categories/contract";
 
 export { User } from "~/core/identity/contract";
 

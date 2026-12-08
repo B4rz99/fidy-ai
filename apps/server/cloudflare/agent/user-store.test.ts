@@ -70,7 +70,7 @@ const financialQueries = [
   ["budgets__getBudgetStatus", { query: { timeZone: "America/Bogota" } }],
   ["dashboard__listDashboardCatalog", {}],
   ["dashboard__getDashboard", {}],
-  ["dashboard__getDashboardView", {}],
+  ["dashboard__getDashboardView", { query: {} }],
   ["recurring__listRecurringSeries", { query: {} }],
   ["recurringPlans__getRecurringWorkspace", { query: { month: "2026-10", view: "compact" } }],
 ] as const;

@@ -9,22 +9,22 @@ export const FixtureName = Schema.NonEmptyString;
 
 export type FixtureName = typeof FixtureName.Type;
 
-export class FixtureApproval extends Context.Service<
-  FixtureApproval,
+export class LoginApproval extends Context.Service<
+  LoginApproval,
   {
     readonly approve: (
       publicCode: StartedBrowserLoginPairing["publicCode"],
       fixture: FixtureName
     ) => Effect.Effect<void, SessionFailure>;
   }
->()("@fidy/mobile/driver/fixture-approval/FixtureApproval") {
+>()("@fidy/mobile/commands/login-approval/LoginApproval") {
   static readonly make = (
     fixtureOrigin: string
-  ): Effect.Effect<FixtureApproval["Service"], never, HttpClient.HttpClient> =>
+  ): Effect.Effect<LoginApproval["Service"], never, HttpClient.HttpClient> =>
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
 
-      return FixtureApproval.of({
+      return LoginApproval.of({
         approve: (publicCode, fixture) =>
           HttpClientRequest.post(new URL("/approve", fixtureOrigin)).pipe(
             HttpClientRequest.bodyJsonUnsafe({ publicCode, as: fixture }),
@@ -37,13 +37,13 @@ export class FixtureApproval extends Context.Service<
               () => SessionFailure.make({ reason: "ApprovalRefused" })
             ),
             Effect.asVoid,
-            Effect.withSpan("FixtureApproval.approve")
+            Effect.withSpan("LoginApproval.approve")
           ),
       });
     });
 
   static readonly layer = (
     fixtureOrigin: string
-  ): Layer.Layer<FixtureApproval, never, HttpClient.HttpClient> =>
+  ): Layer.Layer<LoginApproval, never, HttpClient.HttpClient> =>
     Layer.effect(this, this.make(fixtureOrigin));
 }

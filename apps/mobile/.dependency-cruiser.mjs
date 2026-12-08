@@ -30,8 +30,8 @@ export default {
       name: "behavior-runs-headlessly",
       severity: "error",
       comment:
-        "App behavior runs under Bun without React Native or Expo; only screens and native adapters may import them.",
-      from: { path: "^src/", pathNot: "(?:screen|feature)\\.tsx$" },
+        "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI and feature screens may import them.",
+      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
       to: { path: "(?:^|/)node_modules/(?:react-native|expo|expo-[^/]+|@expo/[^/]+)/" },
     },
     {
@@ -49,7 +49,7 @@ export default {
       severity: "error",
       comment: "Session, transport and UI are shared beneath features and never depend on them.",
       from: { path: "^src/(?:session|transport|ui)/" },
-      to: { path: "^src/(?:features|driver|app)/" },
+      to: { path: "^src/(?:features|commands|bridge|native|app)/" },
     },
     {
       name: "transport-sits-beneath-session",
@@ -60,12 +60,20 @@ export default {
       to: { path: "^src/session/" },
     },
     {
-      name: "driver-stays-out-of-the-app",
+      name: "fixture-approval-stays-out-of-the-app",
       severity: "error",
       comment:
-        "The driver and its fixture approval reach the app only through the headless runtime.",
-      from: { path: "^src/", pathNot: "^src/(?:driver/|runtime\\.ts$)" },
-      to: { path: "^src/driver/" },
+        "Fixture login approval reaches the app only through the command catalog, the development bridge and the headless runtime.",
+      from: { path: "^src/", pathNot: "^src/(?:commands/|bridge/|runtime\\.ts$)" },
+      to: { path: "^src/commands/login-approval\\.ts$" },
+    },
+    {
+      name: "bridge-only-in-development",
+      severity: "error",
+      comment:
+        "The remote bridge exposes financial state, so only the development-gated loader may import it.",
+      from: { path: "^src/", pathNot: "^src/(?:bridge/|native/development-bridge\\.ts$)" },
+      to: { path: "^src/bridge/" },
     },
     {
       name: "app-never-imports-the-cli",
@@ -86,7 +94,7 @@ export default {
     tsConfig: { fileName: "tsconfig.dependencies.json" },
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "node_modules|dist/" },
+    exclude: { path: "dist/" },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "types", "default"],

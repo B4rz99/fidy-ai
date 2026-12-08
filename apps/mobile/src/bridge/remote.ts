@@ -1,0 +1,68 @@
+import { Effect, Match, Option, Queue, Schedule, Schema } from "effect";
+import { type AppCommand, type AppServices, runCommand } from "../commands/catalog";
+import { LoginApproval } from "../commands/login-approval";
+import { SessionFailure } from "../session/contract";
+import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame } from "./protocol";
+
+export type BridgeServices = Exclude<AppServices, LoginApproval>;
+
+const decodeFrame = Schema.decodeUnknownOption(ToAppFrame);
+
+const encodeFrame = Schema.encodeSync(FromAppFrame);
+
+const replyTo = (command: AppCommand): Effect.Effect<FromApp, never, AppServices> =>
+  runCommand(command).pipe(
+    Effect.match({
+      onFailure: (failure) => Reply.make({ reply: { ok: false, error: failure.reason } }),
+      onSuccess: (state) => Reply.make({ reply: { ok: true, state } }),
+    })
+  );
+
+const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRefused" });
+
+const connection = Effect.fn("RemoteBridge.connection")(function* (origin: string) {
+  const run = Effect.runForkWith(yield* Effect.context<BridgeServices>());
+  const approvals = yield* Queue.unbounded<boolean>();
+
+  yield* Effect.callback<void>((resume) => {
+    const socket = new WebSocket(origin);
+    const send = (frame: FromApp): void => socket.send(encodeFrame(frame));
+
+    const approval = LoginApproval.of({
+      approve: (publicCode, as) =>
+        Effect.sync(() => send(Approve.make({ publicCode, as }))).pipe(
+          Effect.andThen(Queue.take(approvals)),
+          Effect.filterOrFail((approved) => approved, refused),
+          Effect.asVoid
+        ),
+    });
+
+    const receive = (data: unknown): void =>
+      Option.match(decodeFrame(data), {
+        onNone: () => socket.close(),
+        onSome: (message) => {
+          run(
+            Match.value(message).pipe(
+              Match.tagsExhaustive({
+                Run: ({ command }) =>
+                  replyTo(command).pipe(
+                    Effect.provideService(LoginApproval, approval),
+                    Effect.map(send)
+                  ),
+                Approval: ({ approved }) => Queue.offer(approvals, approved),
+              })
+            )
+          );
+        },
+      });
+
+    socket.onmessage = (event): void => receive(event.data);
+
+    socket.onclose = (): void => resume(Effect.void);
+
+    return Effect.sync(() => socket.close());
+  });
+});
+
+export const runBridge = (origin: string): Effect.Effect<never, never, BridgeServices> =>
+  connection(origin).pipe(Effect.repeat(Schedule.spaced("1 second")), Effect.andThen(Effect.never));

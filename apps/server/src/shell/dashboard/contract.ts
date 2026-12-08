@@ -7,6 +7,7 @@ import {
   DashboardChartBucket,
   DashboardDocument,
   DashboardEdit,
+  DashboardPeriod,
   DashboardQueryContext,
   DashboardTitle,
   type ProjectedRange,
@@ -148,7 +149,13 @@ export class DashboardUninitialized extends Schema.Error<
 
 export const GetDashboardCanonicalInput = Schema.Struct({});
 
-export const GetDashboardViewCanonicalInput = Schema.Struct({});
+export const DashboardViewQuery = Schema.Struct({
+  period: Schema.optionalKey(DashboardPeriod),
+}).annotate({ identifier: "DashboardViewQuery" });
+
+export type DashboardViewQuery = typeof DashboardViewQuery.Type;
+
+export const GetDashboardViewCanonicalInput = Schema.Struct({ query: DashboardViewQuery });
 
 export const DashboardGroup = HttpApiGroup.make("dashboard")
   .add(
@@ -190,13 +197,15 @@ export const DashboardGroup = HttpApiGroup.make("dashboard")
   )
   .add(
     HttpApiEndpoint.get("getDashboardView", "/dashboard/view", {
+      query: DashboardViewQuery,
       success: OperationResponse(DashboardView),
       error: DashboardUninitialized,
     })
       .annotate(
         OpenApi.Description,
         "Observe one complete enriched projection using current User context and exact facts " +
-          "without changing domain state. If uninitialized, explicitly initialize your Dashboard, then read again."
+          "without changing domain state. An optional period projects every period-bound Widget " +
+          "over that DashboardPeriod for this read only; the stored DashboardDocument is unchanged. If uninitialized, explicitly initialize your Dashboard, then read again."
       )
       .annotateMerge(
         operationPolicy({

@@ -242,13 +242,14 @@ export const hostedOwners = new Map<string, Prepare>([
   readOwner("budgets.getBudgetStatus", ({ query }, { user, current }) =>
     readLocalBudget({ id: Option.none(), query: Option.some(query) }, user, current)
   ),
-  ...(
-    [
-      "dashboard.getDashboard",
-      "dashboard.getDashboardView",
-      "dashboard.listDashboardCatalog",
-    ] as const
-  ).map((id) => readOwner(id, (_, { user, current }) => readLocalDashboard(id, user, current))),
+  ...(["dashboard.getDashboard", "dashboard.listDashboardCatalog"] as const).map((id) =>
+    readOwner(id, (_, { user, current }) =>
+      readLocalDashboard({ operation: id, query: {} }, user, current)
+    )
+  ),
+  readOwner("dashboard.getDashboardView", ({ query }, { user, current }) =>
+    readLocalDashboard({ operation: "dashboard.getDashboardView", query }, user, current)
+  ),
   readOwner("recurring.listRecurringSeries", ({ query }, { user }) =>
     readLocalRecurringSeries(Option.fromUndefinedOr(query.cursor), user)
   ),

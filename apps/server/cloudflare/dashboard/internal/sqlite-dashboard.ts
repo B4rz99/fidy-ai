@@ -11,17 +11,23 @@ import {
   DashboardCatalog,
   DashboardDocument,
   DashboardEdit,
+  type DashboardPeriod,
 } from "../../../src/core/dashboard/contract";
 import {
   applyDashboardEdit,
   collectDashboardCategoryReferences,
   dashboardCatalog,
+  withDashboardPeriod,
 } from "../../../src/core/dashboard/operations";
 import { categoryIds } from "../../../src/core/categories/contract";
 import { listLaunchCategories } from "../../../src/core/categories/operations";
 import type { UserId } from "../../../src/core/identity/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
-import { DashboardUnavailable, DashboardView } from "../../../src/shell/dashboard/contract";
+import {
+  DashboardUnavailable,
+  DashboardView,
+  DashboardViewQuery,
+} from "../../../src/shell/dashboard/contract";
 import { renderDashboardView } from "../../../src/shell/dashboard/operations";
 import {
   type CanonicalRejection,
@@ -149,11 +155,14 @@ export const prepareDashboardDocument = Effect.fn(function* (
   });
 });
 
+type DashboardRun = Readonly<{
+  operation: typeof dashboardOperations.Type;
+  edit: Option.Option<DashboardEdit>;
+  period: Option.Option<DashboardPeriod>;
+}>;
+
 const runDashboard = Effect.fn(function* (
-  {
-    operation,
-    edit,
-  }: { operation: typeof dashboardOperations.Type; edit: Option.Option<DashboardEdit> },
+  { operation, edit, period }: DashboardRun,
   user: UserId,
   current: number
 ) {
@@ -181,9 +190,14 @@ const runDashboard = Effect.fn(function* (
     return success(yield* Schema.encodeEffect(Schema.toCodecJson(DashboardDocument))(document));
   }
 
+  const projected = Option.match(period, {
+    onNone: () => document,
+    onSome: (requested) => withDashboardPeriod({ document, period: requested }),
+  });
+
   const now = DateTime.makeUnsafe(current);
-  const facts = yield* localDashboardFacts(user, document, now);
-  const view = yield* renderDashboardView({ document, facts, now });
+  const facts = yield* localDashboardFacts(user, projected, now);
+  const view = yield* renderDashboardView({ document: projected, facts, now });
 
   return success(yield* Schema.encodeEffect(Schema.toCodecJson(DashboardView))(view));
 });
@@ -204,12 +218,16 @@ export const dispatchLocalDashboard = Effect.fn(
             request,
             policy: editBodyPolicy,
             schema: Schema.toCodecJson(DashboardEdit),
-          }).pipe(Effect.map(Option.map((edit) => ({ operation, edit: Option.some(edit) }))))
-        : Effect.succeed(
-            new URL(request.url).search.length > 0
-              ? Option.none()
-              : Option.some({ operation, edit: Option.none<DashboardEdit>() })
-          );
+          }).pipe(
+            Effect.map(
+              Option.map((edit): DashboardRun => ({
+                operation,
+                edit: Option.some(edit),
+                period: Option.none(),
+              }))
+            )
+          )
+        : Effect.succeed(readInput(operation, new URL(request.url)));
 
     return yield* runLocalMutation({ ...unit, input, work: runDashboard });
   },
@@ -233,12 +251,47 @@ export const prepareLocalDashboard = Effect.fnUntraced(function* (
 });
 
 export const readDashboard = Effect.fnUntraced(function* (
-  operation:
-    | "dashboard.getDashboard"
-    | "dashboard.getDashboardView"
-    | "dashboard.listDashboardCatalog",
+  {
+    operation,
+    query,
+  }: Readonly<{
+    operation:
+      | "dashboard.getDashboard"
+      | "dashboard.getDashboardView"
+      | "dashboard.listDashboardCatalog";
+    query: DashboardViewQuery;
+  }>,
   user: UserId,
   current: number
 ) {
-  return yield* runDashboard({ operation, edit: Option.none() }, user, current);
+  return yield* runDashboard(
+    { operation, edit: Option.none(), period: Option.fromUndefinedOr(query.period) },
+    user,
+    current
+  );
 });
+
+const decodeViewQuery = Schema.decodeUnknownOption(DashboardViewQuery, {
+  onExcessProperty: "error",
+});
+
+const readInput = (
+  operation: typeof dashboardOperations.Type,
+  url: URL
+): Option.Option<DashboardRun> => {
+  if (operation !== "dashboard.getDashboardView") {
+    return url.search.length > 0
+      ? Option.none()
+      : Option.some({ operation, edit: Option.none(), period: Option.none() });
+  }
+
+  const entries = [...url.searchParams];
+
+  if (new Set(entries.map(([name]) => name)).size !== entries.length) return Option.none();
+
+  return Option.map(decodeViewQuery(Object.fromEntries(entries)), (query) => ({
+    operation,
+    edit: Option.none(),
+    period: Option.fromUndefinedOr(query.period),
+  }));
+};

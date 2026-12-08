@@ -2414,6 +2414,23 @@
           }
         ]
       },
+      "DashboardViewQueryPartial": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "enum": [
+              "this-week",
+              "this-month",
+              "last-week",
+              "last-month",
+              "last-7-days",
+              "last-30-days"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DashboardWidgetView": {
         "anyOf": [
           {
@@ -9481,6 +9498,16 @@
           {
             "additionalProperties": false,
             "properties": {
+              "args": {
+                "additionalProperties": false,
+                "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/DashboardViewQueryPartial"
+                  }
+                },
+                "type": "object"
+              },
               "hint": {
                 "maxLength": 140,
                 "minLength": 1,
@@ -17661,9 +17688,18 @@
     },
     "/dashboard/view": {
       "get": {
-        "description": "Observe one complete enriched projection using current User context and exact facts without changing domain state. If uninitialized, explicitly initialize your Dashboard, then read again.",
+        "description": "Observe one complete enriched projection using current User context and exact facts without changing domain state. An optional period projects every period-bound Widget over that DashboardPeriod for this read only; the stored DashboardDocument is unchanged. If uninitialized, explicitly initialize your Dashboard, then read again.",
         "operationId": "dashboard.getDashboardView",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Union_7"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -35,7 +35,7 @@ import {
   type ReadonlyMoney,
   currencyMetadata,
 } from "~/core/_shared/money";
-import { layoutLeaves } from "~/core/dashboard/internal/layout";
+import { layoutLeaves, mapLayoutLeaves } from "~/core/dashboard/internal/layout";
 import {
   applyAdd,
   applyMove,
@@ -543,6 +543,17 @@ export const dashboardProjectionRanges: {
 
 export const collectLayoutWidgets = (node: Readonly<LayoutNode>): ReadonlyArray<Widget> =>
   layoutLeaves(node).map((leaf) => leaf.widget);
+
+export const withDashboardPeriod = ({
+  document,
+  period,
+}: Readonly<{ document: DashboardDocument; period: DashboardPeriod }>): DashboardDocument => ({
+  ...document,
+  layout: mapLayoutLeaves((leaf) => ({
+    ...leaf,
+    widget: "period" in leaf.widget ? { ...leaf.widget, period } : leaf.widget,
+  }))(document.layout),
+});
 
 type FilteredWidget = SpendingChartWidget | TransactionListWidget | CustomMetricWidget;
 

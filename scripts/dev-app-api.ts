@@ -5,7 +5,9 @@ import {
   appFixtureNames,
   appFixtureUsers,
   approvePairingAs,
+  fixtureLedgers,
   prepareFixtureUser,
+  seedFixtureLedger,
 } from "../apps/server/cloudflare/app-login.test-fixture";
 import { productionTopology } from "../apps/server/cloudflare/runtime/contract";
 import { BrowserLoginPublicCode } from "../apps/server/src/core/browser-login/contract";
@@ -21,6 +23,11 @@ const defaultFixturePort = 4177;
 const ApprovalRequest = Schema.Struct({
   publicCode: BrowserLoginPublicCode,
   as: Schema.Literals(appFixtureNames),
+});
+
+const SeedRequest = Schema.Struct({
+  as: Schema.Literals(appFixtureNames),
+  ledger: Schema.Literals(fixtureLedgers),
 });
 
 const port = (name: string, fallback: number): number =>
@@ -51,14 +58,7 @@ export const forward = Effect.fn(function* (runtime: Miniflare, request: Request
   return new Response(response.body, { status: response.status, headers: response.headers });
 });
 
-export const approve = Effect.fn(function* (runtime: Miniflare, request: Request) {
-  const url = new URL(request.url);
-
-  if (request.method !== "POST" || url.pathname !== "/approve" || request.headers.has("origin")) {
-    return new Response(null, { status: 403 });
-  }
-
-  const body = yield* native(() => request.json());
+const approve = Effect.fn(function* (runtime: Miniflare, body: unknown) {
   const approval = Schema.decodeUnknownOption(ApprovalRequest)(body);
 
   if (Option.isNone(approval)) return new Response(null, { status: 400 });
@@ -66,6 +66,32 @@ export const approve = Effect.fn(function* (runtime: Miniflare, request: Request
   const response = yield* approvePairingAs(runtime, appFixtureUsers[as].caller, publicCode);
 
   return new Response(null, { status: response.ok ? noContent : response.status });
+});
+
+const seed = Effect.fn(function* (runtime: Miniflare, body: unknown) {
+  const request = Schema.decodeUnknownOption(SeedRequest)(body);
+
+  if (Option.isNone(request)) return new Response(null, { status: 400 });
+  const { as, ledger } = request.value;
+  yield* seedFixtureLedger(runtime, appFixtureUsers[as], ledger);
+
+  return new Response(null, { status: noContent });
+});
+
+const fixtureRoutes = { "/approve": approve, "/seed": seed } as const;
+
+export const fixture = Effect.fn(function* (runtime: Miniflare, request: Request) {
+  const route = Option.fromNullishOr(
+    Object.entries(fixtureRoutes).find(([path]) => path === new URL(request.url).pathname)
+  );
+
+  if (request.method !== "POST" || request.headers.has("origin") || Option.isNone(route)) {
+    return new Response(null, { status: 403 });
+  }
+
+  const [, handle] = route.value;
+
+  return yield* handle(runtime, yield* native(() => request.json()));
 });
 
 const loopback = Effect.gen(function* () {
@@ -89,7 +115,7 @@ const loopback = Effect.gen(function* () {
   const fixtures = Bun.serve({
     hostname: "127.0.0.1",
     port: port("FIDY_APP_FIXTURE_PORT", defaultFixturePort),
-    fetch: (request) => run(approve(runtime, request)),
+    fetch: (request) => run(fixture(runtime, request)),
   });
 
   yield* Effect.addFinalizer(() =>

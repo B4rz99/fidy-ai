@@ -1,6 +1,16 @@
-import { Console, Effect, FileSystem, Layer, Path, Schema, Semaphore } from "effect";
+import {
+  Config,
+  Console,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Schema,
+  Semaphore,
+} from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { AppCommand, AppState, runCommand } from "../src/driver/catalog";
+import { AppCommand, AppState, runCommand } from "../src/commands/catalog";
 import { SessionFailureReason } from "../src/session/contract";
 import { type HeadlessApp, type HeadlessConfig, headlessApp } from "../src/runtime";
 
@@ -33,8 +43,11 @@ export const defaultSocket = Effect.gen(function* () {
   const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
 
-  const directory =
-    Bun.env.XDG_RUNTIME_DIR ?? (yield* fs.makeTempDirectory({ prefix: "fidy-app-" }));
+  const runtimeDirectory = yield* Config.option(Config.String("XDG_RUNTIME_DIR"));
+
+  const directory = Option.isSome(runtimeDirectory)
+    ? runtimeDirectory.value
+    : yield* fs.makeTempDirectory({ prefix: "fidy-app-" });
 
   return path.join(directory, "fidy-app.sock");
 });

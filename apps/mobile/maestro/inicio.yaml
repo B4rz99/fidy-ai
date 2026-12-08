@@ -1,0 +1,24 @@
+appId: com.obarbozaa.Fidy
+name: Inicio smoke
+---
+- openLink: "fidy://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081"
+- tapOn:
+    text: "Open"
+    optional: true
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 180000
+- assertVisible: "Inicio"
+- tapOn: "Movimientos"
+- assertVisible: "Tus transacciones llegarán aquí pronto."
+- tapOn: "Presupuestos"
+- assertVisible: "Presupuestos"
+- tapOn: "Asistente"
+- assertVisible: "Asistente"
+- tapOn: "Inicio"
+- assertVisible:
+    id: "inicio"

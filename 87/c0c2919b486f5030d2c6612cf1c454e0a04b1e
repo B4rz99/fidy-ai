@@ -1,0 +1,26 @@
+apps/web/test/features/provider-sign-in/use-provider-sign-in.test.ts
+  s_ef745b7c44c118::t_68cee8e3777601 112
+apps/web/src/features/provider-sign-in/provider-sign-in.css
+  s_ef745b7c44c118::t_4c14b42f130ae7 76
+  s_ef745b7c44c118::t_d39d59bde61bcc 39-41
+  s_ef745b7c44c118::t_9fcc2df92a1fe0 6,15
+  s_ef745b7c44c118::t_6af7f069589dd4 68-69
+  s_ef745b7c44c118::t_7630baf9e97836 25-28
+  s_ef745b7c44c118::t_db97295d414c20 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87c0c2919b486f5030d2c6612cf1c454e0a04b1e",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

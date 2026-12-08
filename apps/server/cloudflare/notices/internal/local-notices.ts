@@ -49,10 +49,81 @@ const listingRows = Effect.fn(function* (user: UserId, current: number) {
   );
 });
 
-const unreadExists = Effect.fn(function* (user: UserId, current: number) {
-  const rows = yield* listingRows(user, current);
+type UnreadCursor = Readonly<{ staged: number; id: string }>;
 
-  return rows.some((row) => Option.isNone(row.seenAt));
+const unreadRows = Effect.fn(function* (
+  user: UserId,
+  current: number,
+  cursor: Option.Option<UnreadCursor>
+) {
+  const sql = yield* SqliteClient;
+
+  const rows = Option.isNone(cursor)
+    ? yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND seen_ms IS NULL AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`
+    : yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND seen_ms IS NULL AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} AND (staged_ms<${cursor.value.staged} OR staged_ms=${cursor.value.staged} AND id<${cursor.value.id}) ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`;
+
+  return yield* Schema.decodeUnknownEffect(Schema.Array(NoticeRow))(rows);
+});
+
+const firstWanted = Effect.fnUntraced(function* (
+  user: UserId,
+  current: number,
+  rows: ReadonlyArray<typeof NoticeRow.Type>
+) {
+  return yield* Effect.reduce(
+    rows,
+    () => false,
+    (found, row) => {
+      if (found) return Effect.succeed(true);
+
+      return Effect.gen(function* () {
+        const notice = yield* Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json);
+
+        return yield* noticeStillWanted(user, noticePolicy(notice).wantedWhile, current);
+      });
+    }
+  );
+});
+
+const unreadExists = Effect.fnUntraced(function* (user: UserId, current: number) {
+  let cursor = Option.none<UnreadCursor>();
+  let found = false;
+  let done = false;
+
+  yield* Effect.whileLoop({
+    while: () => !found && !done,
+    body: () =>
+      Effect.gen(function* () {
+        const rows = yield* unreadRows(user, current, cursor);
+
+        if (rows.length === 0) {
+          done = true;
+
+          return;
+        }
+
+        found = yield* firstWanted(user, current, rows);
+
+        if (rows.length < pageSize) {
+          done = true;
+
+          return;
+        }
+
+        const last = rows.at(-1);
+
+        if (last === undefined) {
+          done = true;
+
+          return;
+        }
+
+        cursor = Option.some({ staged: last.staged_ms, id: last.id });
+      }),
+    step: () => undefined,
+  });
+
+  return found;
 });
 
 export const readLocalNotices = Effect.fn(function* (user: UserId) {

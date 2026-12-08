@@ -23,6 +23,7 @@ export const noticeSchema = (): ReadonlyArray<string> => [
   "CREATE INDEX notice_due ON notices(due_ms) WHERE outcome IS NULL",
   "CREATE INDEX notice_retention ON notices(retain_until_ms) WHERE outcome IS NOT NULL",
   "CREATE INDEX notice_caps ON notices(user_id,kind,staged_ms)",
+  "CREATE INDEX notice_unread_agent ON notices(user_id,seen_ms,staged_ms,id)",
 ];
 
 export type NoticeChannelContact = WhatsAppAddress &

@@ -58,6 +58,7 @@ const sharedTestSupport = new Set([
   "cloudflare/browser-bootstrap.test-fixture.ts",
   "cloudflare/workflow-test-runtime.ts",
   "cloudflare/native-grant.test-fixture.ts",
+  "cloudflare/notices.test-fixture.ts",
   "cloudflare/forwarding-journey.test-fixture.ts",
   "cloudflare/dkim-signing.test-fixture.ts",
 ]);

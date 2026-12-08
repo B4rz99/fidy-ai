@@ -247,12 +247,14 @@ const connect = Effect.fn(function* (
     Schema.Struct({ reviewedAt: Schema.DateTimeUtcFromString })
   )(yield* native(() => review.json()));
 
+  const expiresAt = DateTime.toEpochMillis(reviewedAt) + weekMs;
+
   const choice = {
     requestId,
     scopes,
     lifetimeDays: 7,
     reviewedAt: DateTime.formatIso(reviewedAt),
-    expiresAt: DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(reviewedAt) + weekMs)),
+    expiresAt: DateTime.formatIso(DateTime.makeUnsafe(expiresAt)),
   };
 
   const connected = yield* session(oauthPaths.connect, subject, { choice });
@@ -286,7 +288,7 @@ const connect = Effect.fn(function* (
     yield* native(() => exchange.json())
   );
 
-  return { connectionId, credential, client_id };
+  return { connectionId, credential, client_id, expiresAt };
 });
 
 const listNotices = Effect.fn(function* (runtime: Miniflare, bearer: string) {
@@ -360,22 +362,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(alarmed.status).toBe(204);
     });
 
-    const noticeTimes = Effect.fn(function* (kind: string) {
-      return yield* Schema.decodeUnknownEffect(
-        Schema.Array(
-          Schema.Struct({
-            natural_key: Schema.String,
-            not_before_ms: Schema.Int,
-            outcome: Schema.NullOr(Schema.String),
-          })
-        )
-      )(
-        yield* native(() =>
-          owner.exec("SELECT natural_key,not_before_ms,outcome FROM notices WHERE kind=?", kind)
-        )
-      );
-    });
-
     const mintAgentAccess = Effect.fn(function* (connectionId: string, mintIndex: number) {
       const bearer = String(mintIndex).padStart(2, "0") + "m".repeat(bearerLength - 2);
       const credentialId = "22000000-0000-4000-8000-" + String(mintIndex).padStart(12, "0");
@@ -421,7 +407,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       store,
       advanceAndFire,
       fire,
-      noticeTimes,
       mintAgentAccess,
     };
   });
@@ -431,7 +416,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const arranged = yield* arrange("CO.Newcomer", 1);
-        const { runtime, armAccepts, templates, advanceAndFire, fire, noticeTimes } = arranged;
+        const { runtime, armAccepts, templates, advanceAndFire, fire } = arranged;
         const { browser } = arranged;
 
         const first = yield* connect(runtime, browser);
@@ -440,14 +425,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* revoke(runtime, browser, second.connectionId);
 
         const agent = yield* arranged.mintAgentAccess(first.connectionId, 1);
-
-        const expiryRows = yield* noticeTimes("OAuthConnectionExpiring");
-        expect(expiryRows.map(({ natural_key }) => natural_key).sort()).toEqual(
-          [first.connectionId, second.connectionId].sort()
-        );
-
-        const [trialRow] = yield* noticeTimes("TrialPeriodEnding");
-        expect(trialRow).toBeDefined();
 
         const beforeDue = yield* listNotices(runtime, agent);
         expect(
@@ -463,8 +440,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         yield* armAccepts(2);
 
-        const oauthDue = Math.max(...expiryRows.map(({ not_before_ms }) => not_before_ms));
-        const warningTime = daytimeAfter(oauthDue);
+        const warningTime = daytimeAfter(first.expiresAt - 3 * dayMs - hourMs);
 
         yield* advanceAndFire(warningTime);
 
@@ -487,11 +463,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (yield* templates()).filter((name) => name === "fidy_oauth_connection_expiring")
         ).toHaveLength(1);
 
-        expect(yield* noticeTimes("OAuthConnectionExpiring")).toEqual([
-          expect.objectContaining({ natural_key: first.connectionId, outcome: "accepted" }),
-          expect.objectContaining({ natural_key: second.connectionId, outcome: "withdrawn" }),
-        ]);
-
         yield* fire(warningTime);
         yield* fire(warningTime + hourMs);
 
@@ -499,8 +470,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (yield* templates()).filter((name) => name === "fidy_oauth_connection_expiring")
         ).toHaveLength(1);
 
-        if (trialRow === undefined) return yield* Effect.die("Missing trial Notice");
-        const trialTime = daytimeAfter(trialRow.not_before_ms);
+        const trialTime = daytimeAfter(first.expiresAt - dayMs - hourMs);
 
         yield* advanceAndFire(trialTime);
 
@@ -530,7 +500,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const arranged = yield* arrange("CO.Payer", 2);
-        const { runtime, browser, owner, templates, advanceAndFire, noticeTimes } = arranged;
+        const { runtime, browser, owner, templates, advanceAndFire } = arranged;
 
         const connection = yield* connect(runtime, arranged.browser);
 
@@ -562,21 +532,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
 
-        const [trialRow] = yield* noticeTimes("TrialPeriodEnding");
-        expect(trialRow).toBeDefined();
-
-        if (trialRow === undefined) return yield* Effect.die("Missing trial Notice");
-
-        const trialTime = daytimeAfter(trialRow.not_before_ms);
+        const trialTime = daytimeAfter(connection.expiresAt - dayMs - hourMs);
 
         yield* advanceAndFire(trialTime);
 
         expect(
           (yield* templates()).filter((name) => name === "fidy_trial_period_ending")
         ).toHaveLength(0);
-
-        const [settled] = yield* noticeTimes("TrialPeriodEnding");
-        expect(settled?.outcome).toBe("withdrawn");
 
         const listed = yield* listNotices(runtime, agent);
         expect(

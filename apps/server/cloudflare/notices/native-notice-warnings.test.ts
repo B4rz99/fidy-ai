@@ -7,6 +7,7 @@ import { oauthResource } from "../../src/shell/oauth-agents/contract";
 import { alice } from "../financial-user-store.test-fixture";
 import { additionalGrant, nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
+import { makeNoticeDue, stageTrialPeriodEnding } from "../notices.test-fixture";
 
 const dayMs = 86_400_000;
 
@@ -58,26 +59,12 @@ const setup = Effect.gen(function* () {
   });
 
   const makeDue = Effect.fn(function* (kind: string, connectionId?: string) {
-    const now = yield* Clock.currentTimeMillis;
-
-    if (connectionId === undefined) {
-      yield* grant.owner.exec(
-        "UPDATE notices SET not_before_ms=?,due_ms=? WHERE user_id=? AND kind=?",
-        now - 1,
-        now - 1,
-        alice.user,
-        kind
-      );
-    } else {
-      yield* grant.owner.exec(
-        "UPDATE notices SET not_before_ms=?,due_ms=? WHERE user_id=? AND kind=? AND natural_key=?",
-        now - 1,
-        now - 1,
-        alice.user,
-        kind,
-        connectionId
-      );
-    }
+    yield* makeNoticeDue({
+      store: grant.owner.local,
+      user: alice.user,
+      kind,
+      naturalKey: connectionId,
+    });
   });
 
   return { ...grant, listNotices, markSeen, makeDue };
@@ -100,28 +87,13 @@ const arrangeTrial = Effect.fn(function* (
   owner: Effect.Success<typeof setup>["owner"],
   trialEndsAt: number
 ) {
-  const now = yield* Clock.currentTimeMillis;
-
   yield* owner.exec(
     "UPDATE users SET trial_started_at_ms=?,trial_ends_at_ms=? WHERE id=?",
     trialEndsAt - weekMs,
     trialEndsAt,
     alice.user
   );
-  yield* owner.exec(
-    "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-    "10000000-0000-4000-8000-0000000000e1",
-    alice.user,
-    "TrialPeriodEnding",
-    String(trialEndsAt),
-    '{"_tag":"TrialPeriodEnding","trialEndsAt":' + String(trialEndsAt) + "}",
-    "10000000-0000-4000-8000-0000000000e2",
-    now,
-    trialEndsAt - dayMs,
-    trialEndsAt,
-    trialEndsAt,
-    trialEndsAt - dayMs
-  );
+  yield* stageTrialPeriodEnding(owner.local, alice.user, trialEndsAt);
 });
 
 const paySubscription = Effect.fn(function* (

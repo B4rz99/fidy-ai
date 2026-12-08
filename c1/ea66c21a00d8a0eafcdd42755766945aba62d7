@@ -1,0 +1,14 @@
+apps/server/cloudflare/oauth-agents/native-email-setup.test.ts
+  h_c6d49c804e0ad2 431
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1ea66c21a00d8a0eafcdd42755766945aba62d7",
+  "prompts": {},
+  "humans": {
+    "h_c6d49c804e0ad2": {
+      "author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
+export const appIds = { ios: "com.obarbozaa.Fidy", android: "com.obarbozaa.fidy" } as const;
+
 export default (): ExpoConfig => ({
   name: "Fidy",
   slug: "fidy",
@@ -8,8 +10,8 @@ export default (): ExpoConfig => ({
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   backgroundColor: "#FFFAF6",
-  ios: { bundleIdentifier: "com.obarbozaa.Fidy", supportsTablet: false },
-  android: { package: "com.obarbozaa.fidy" },
+  ios: { bundleIdentifier: appIds.ios, supportsTablet: false },
+  android: { package: appIds.android },
   plugins: ["expo-router", "expo-secure-store", "expo-font"],
   extra: { apiOrigin: "https://api.fidyapp.com" },
 });

@@ -111,6 +111,21 @@ export const typography = {
   caption: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
 } as const satisfies Record<string, TypeStyle>;
 
+export const largestFontScale: Readonly<Record<keyof typeof typography, number>> = {
+  amount: 1.5,
+  screenTitle: 1.5,
+  sectionTitle: 1.6,
+  body: 2,
+  label: 2,
+  caption: 2,
+};
+
+export const cappedFontScale = ({
+  variant,
+  fontScale,
+}: Readonly<{ variant: keyof typeof typography; fontScale: number }>): number =>
+  Math.min(fontScale, largestFontScale[variant]);
+
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 export const rounded = { label: 8, control: 12, card: 20, full: 9999 } as const;

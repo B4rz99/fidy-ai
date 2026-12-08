@@ -1,17 +1,15 @@
 import { ownNativeFetch } from "@fidy/server/native-http";
 import { Layer } from "effect";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "./composition";
 import { LoginApproval } from "./commands/login-approval";
 import { Navigator } from "./navigation/navigator";
 import { ApiOrigin } from "./session/owner";
 import { SecureStorage } from "./session/secure-storage";
+import { fetchHttpClient } from "./transport/http";
 
-export const nativeHttpClient: Layer.Layer<HttpClient.HttpClient> = FetchHttpClient.layer.pipe(
-  Layer.provide(Layer.succeed(FetchHttpClient.Fetch, ownNativeFetch(globalThis.fetch))),
-  Layer.provide(
-    Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual", credentials: "omit" })
-  )
+export const nativeHttpClient: Layer.Layer<HttpClient.HttpClient> = fetchHttpClient(
+  ownNativeFetch(globalThis.fetch)
 );
 
 export type HeadlessConfig = Readonly<{ apiOrigin: string; fixtureOrigin: string }>;

@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from "react";
 import { Text as NativeText, type TextProps } from "react-native";
 import { usePalette } from "./theme";
-import { typography } from "./tokens";
+import { largestFontScale, typography } from "./tokens";
 
 export type TextVariant = keyof typeof typography;
 
@@ -20,6 +20,7 @@ export const Text = ({
 
   return (
     <NativeText
+      maxFontSizeMultiplier={largestFontScale[variant]}
       {...props}
       style={[
         typography[variant],

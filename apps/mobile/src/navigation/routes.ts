@@ -94,6 +94,9 @@ export const routeHref = (route: AppRoute): string =>
 
 const decodeFilter = Schema.decodeUnknownOption(MovimientosFilter);
 
+export const movimientosFilterAt = (params: unknown): typeof MovimientosFilter.Type =>
+  Option.getOrElse(decodeFilter(params), () => ({}));
+
 const tabRoutes: Readonly<Record<TabName, AppRoute>> = {
   inicio: Inicio.make({}),
   movimientos: Movimientos.make({}),
@@ -111,6 +114,6 @@ export const routeAt = (
     Option.fromUndefinedOr(tabs.find((tab) => tab.pathname === location.pathname)),
     (tab): AppRoute =>
       tab.name === "movimientos"
-        ? Movimientos.make(Option.getOrElse(decodeFilter(location.params), () => ({})))
+        ? Movimientos.make(movimientosFilterAt(location.params))
         : tabRoutes[tab.name]
   );

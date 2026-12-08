@@ -6,7 +6,7 @@ import { Paint, useFont } from "react-native-skia";
 import { Bar, CartesianChart } from "victory-native";
 import type { ChartTone } from "./category-tone";
 import { usePalette } from "./theme";
-import { spacing, typography } from "./tokens";
+import { cappedFontScale, spacing, typography } from "./tokens";
 
 export type ChartBarDatum = Readonly<{
   key: string;
@@ -58,7 +58,8 @@ export const BarChart = ({
   accessibilityLabel: string;
 }>): JSX.Element => {
   const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale: systemScale } = useWindowDimensions();
+  const fontScale = cappedFontScale({ variant: "caption", fontScale: systemScale });
   const font = useFont(Poppins_400Regular, typography.caption.fontSize * fontScale);
   const labelGrowth = labelled ? typography.caption.lineHeight * (fontScale - 1) : 0;
   const data = bars.map((bar, index) => ({ index, share: bar.share }));

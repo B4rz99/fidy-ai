@@ -1,12 +1,13 @@
 import { Effect, Layer, Schema } from "effect";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "../composition";
 import { Navigator } from "../navigation/navigator";
 import { routeHref } from "../navigation/routes";
 import { ApiOrigin } from "../session/owner";
 import type { SecureStorage } from "../session/secure-storage";
+import { fetchHttpClient } from "../transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
 import { nativeSecureStorage } from "./secure-storage";
@@ -21,12 +22,7 @@ const apiOrigin = __DEV__
   ? `http://${developmentHost}:${developmentApiPort}`
   : Schema.decodeUnknownSync(AppExtra)(Constants.expoConfig?.extra).apiOrigin;
 
-const httpClient: Layer.Layer<HttpClient.HttpClient> = FetchHttpClient.layer.pipe(
-  Layer.provide(Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch)),
-  Layer.provide(
-    Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual", credentials: "omit" })
-  )
-);
+const httpClient: Layer.Layer<HttpClient.HttpClient> = fetchHttpClient(globalThis.fetch);
 
 const routerNavigator = Navigator.layer((route) =>
   Effect.sync(() => router.navigate(routeHref(route)))

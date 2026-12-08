@@ -120,7 +120,7 @@ export default {
     tsConfig: { fileName: "tsconfig.dependencies.json" },
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "dist/" },
+    exclude: { path: "^dist/" },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "types", "default"],

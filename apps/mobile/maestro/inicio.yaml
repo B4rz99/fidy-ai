@@ -1,7 +1,5 @@
 appId: ${APP_ID}
 name: Inicio smoke
-env:
-  APP_ID: com.obarbozaa.Fidy
 ---
 - extendedWaitUntil:
     visible: "Gastos por categoría"

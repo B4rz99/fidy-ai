@@ -1,5 +1,6 @@
 import { Context, Effect, Layer, Option, type Redacted, Schema, Stream } from "effect";
 import {
+  FetchHttpClient,
   Headers,
   HttpClient,
   HttpClientError,
@@ -20,6 +21,16 @@ const resetContent = 205;
 const notModified = 304;
 
 const bodilessStatuses = new Set([switchingProtocols, noContent, resetContent, notModified]);
+
+export const fetchHttpClient = (
+  fetch: typeof globalThis.fetch
+): Layer.Layer<HttpClient.HttpClient> =>
+  FetchHttpClient.layer.pipe(
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)),
+    Layer.provide(
+      Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual", credentials: "omit" })
+    )
+  );
 
 export class BearerSource extends Context.Service<
   BearerSource,

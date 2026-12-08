@@ -51,14 +51,19 @@ const abandonedBridgePort = 4197;
 
 const endedSpans: Array<Readonly<{ name: string; exit: Exit.Exit<unknown, unknown> }>> = [];
 
-class RecordedSpan extends Tracer.NativeSpan {
-  override end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
-    endedSpans.push({ name: this.name, exit });
-    super.end(endTime, exit);
-  }
-}
+const recordingTracer = Tracer.make({
+  span: (options) => {
+    const span = new Tracer.NativeSpan(options);
+    const end = span.end.bind(span);
 
-const recordingTracer = Tracer.make({ span: (options) => new RecordedSpan(options) });
+    span.end = (endTime, exit): void => {
+      endedSpans.push({ name: span.name, exit });
+      end(endTime, exit);
+    };
+
+    return span;
+  },
+});
 
 const isLoginSpan = (span: (typeof endedSpans)[number]): boolean =>
   span.name === "WebSessionOwner.login";

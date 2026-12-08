@@ -3,14 +3,15 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Effect, Path, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { appIds } from "../app.config";
 
 const Platform = Schema.Literals(["ios", "android"]);
 
 type Platform = typeof Platform.Type;
 
 const devices: Readonly<Record<Platform, Readonly<{ appId: string; devServer: string }>>> = {
-  ios: { appId: "com.obarbozaa.Fidy", devServer: "http%3A%2F%2F127.0.0.1%3A8081" },
-  android: { appId: "com.obarbozaa.fidy", devServer: "http%3A%2F%2F10.0.2.2%3A8081" },
+  ios: { appId: appIds.ios, devServer: "http%3A%2F%2F127.0.0.1%3A8081" },
+  android: { appId: appIds.android, devServer: "http%3A%2F%2F10.0.2.2%3A8081" },
 };
 
 class SmokeFailure extends Schema.TaggedError<SmokeFailure, { readonly brand: unique symbol }>()(

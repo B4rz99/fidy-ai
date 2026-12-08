@@ -16,7 +16,7 @@ import { categoryEmoji } from "../../ui/category-tone";
 import { Control } from "../../ui/control";
 import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
-import { control, rounded, spacing, typography } from "../../ui/tokens";
+import { cappedFontScale, control, rounded, spacing, typography } from "../../ui/tokens";
 import {
   type BudgetSection,
   type DashboardPresentation,
@@ -231,14 +231,21 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
           Missing: () => <Empty>No hay presupuesto para este mes.</Empty>,
           Tracked: (progress) => (
             <View style={{ gap: spacing.sm }}>
-              <Text variant="sectionTitle" tone="primary">
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: spacing.xs,
+                }}
+              >
                 <Amount variant="sectionTitle" tone="primary">
                   {progress.spent}
                 </Amount>
                 <Amount variant="body" tone="secondary">
-                  {` de ${progress.cap}`}
+                  {`de ${progress.cap}`}
                 </Amount>
-              </Text>
+              </View>
               <View
                 accessibilityRole="progressbar"
                 accessibilityValue={{ min: 0, max: 100, now: Math.round(progress.share * 100) }}
@@ -285,7 +292,12 @@ const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
       }}
     >
       <View style={{ ...leadingStyle, alignItems: "flex-start" }}>
-        <View style={{ height: typography.body.lineHeight * fontScale, justifyContent: "center" }}>
+        <View
+          style={{
+            height: typography.body.lineHeight * cappedFontScale({ variant: "body", fontScale }),
+            justifyContent: "center",
+          }}
+        >
           <Swatch color={palette.chart[row.tone]} />
         </View>
         <View style={{ flexShrink: 1 }}>

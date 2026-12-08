@@ -37,9 +37,11 @@ ordinary Corrections.
   digest crosses the Directory hop, and the User Store write inserts the connection once or rotates
   only an unconsumed code. A repeated approval therefore returns the same connection with a fresh
   code; after exchange the same approval is refused rather than re-armed. Concurrent retries carry a
-  per-review generation and only the highest generation remains exchangeable. Withdrawn processing
-  Consent is a typed `consent_withdrawn` refusal before the Directory claim and leaves no connection,
-  route or ConsentRecord.
+  per-review generation and only the highest generation remains exchangeable. When withdrawn
+  processing Consent is already inactive, the typed `consent_withdrawn` refusal happens before the
+  Directory claim and leaves no connection, route or ConsentRecord. A withdrawal racing after that
+  pre-claim check is refused inside the approval transaction, leaving no connection or ConsentRecord;
+  the claimed review and its unexchangeable code route lapse with the review.
 - **Agent confirmation is narrowed to what an agent cannot undo.** The operations that keep it:
   - deletions: `deleteTransaction`, `deleteBudget`, `deleteKeywordRule`, `forget`;
   - `abandonStatementSubmission`;

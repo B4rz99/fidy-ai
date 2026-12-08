@@ -70,8 +70,8 @@
             {
               "description": "Read pending notices",
               "prompt": "¿Tengo avisos pendientes en Fidy?",
-              "tools_triggered": "notices.listNotices",
-              "expected_behavior": "Returns the account's unread notices, or reports that there are none, without error. Reading them marks them seen across channels."
+              "tools_triggered": "notices.listNotices, notices.markNoticesSeen",
+              "expected_behavior": "Lists the account's unread notices, or reports that there are none, without error. Listing is a pure read. After telling the user what the shown notices say, the agent calls notices.markNoticesSeen with their ids; they are then seen across channels."
             }
           ],
           "negative": [

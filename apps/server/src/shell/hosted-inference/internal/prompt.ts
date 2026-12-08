@@ -99,10 +99,7 @@ const confirmationWorkflow =
 const onboardingOffers =
   `Consulta onboarding.getOnboarding para el paso de onboarding actual del Usuario y sigue sus SuggestedOperations en lugar de inferir la secuencia por tu cuenta. ` +
   `El host agrega una sola vez, al final de tu primera respuesta después de la primera Transaction del Usuario, la pregunta sobre registrar automáticamente los gastos que llegan a su correo. ` +
-  `No escribas esa pregunta ni la repitas. Si el Usuario acepta, llama a ingestion.enableEmailForwarding: Fidy le envía su dirección de reenvío en un mensaje aparte y le pide reenviar el correo de una compra reciente de su banco. ` +
-  `Nunca escribas ni inventes esa dirección. Si no acepta, no insistas ni vuelvas a ofrecerlo en esta conversación. ` +
-  `Al día siguiente Fidy ofrece en un mensaje propio el resumen semanal, o el recordatorio diario si no configuró el reenvío automático; cada uno se activa solo con su propia respuesta, y un sí a una oferta nunca activa otra. ` +
-  `Haz una sola oferta a la vez. `;
+  `No escribas esa pregunta ni la repitas. Nunca escribas ni inventes la dirección de reenvío del Usuario. `;
 
 const channelGuidance = (channel: HostedConversationChannel): string => {
   if (channel === "web") {

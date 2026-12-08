@@ -689,17 +689,21 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
   test.effect(
-    "describes the onboarding offers to the agent without asking the email question itself",
+    "delegates the onboarding sequence to its query without asking the email question itself",
     () =>
       Effect.gen(function* () {
         const { turn, start, systemPrompt } = yield* activatedUser();
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
 
         const prompt = yield* systemPrompt();
-        expect(prompt).toContain("El host agrega una sola vez");
-        expect(prompt).not.toContain("Fidy le pregunta una sola vez");
-        expect(prompt).toContain("resumen semanal");
-        expect(prompt).toContain("recordatorio diario");
+        expect(prompt).toContain("Consulta onboarding.getOnboarding");
+        expect(prompt).toContain("sigue sus SuggestedOperations");
+        expect(prompt).toContain("No escribas esa pregunta");
+        expect(prompt).toContain("Nunca escribas ni inventes la dirección de reenvío");
+        expect(prompt).not.toContain("Si el Usuario acepta");
+        expect(prompt).not.toContain("resumen semanal");
+        expect(prompt).not.toContain("recordatorio diario");
+        expect(prompt).not.toContain("una sola oferta a la vez");
       })
   );
 });

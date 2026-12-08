@@ -303,7 +303,6 @@ const inspectReview = Effect.fn(function* ({
     if (!(yield* active)) return invalidRequest();
 
     if (url.pathname === oauthPaths.cancel) {
-      if (visitor === "unknown") return invalidRequest();
       yield* sql`UPDATE oauth_review_requests SET state='cancelled' WHERE id=${choice.requestId}`;
 
       return oauthResponse({ body: { cancelled: true }, status: 200 });

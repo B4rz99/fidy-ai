@@ -1,0 +1,23 @@
+apps/web/src/features/provider-sign-in/sign-in.ts
+  s_ef745b7c44c118::t_06f384d8e80660 182-183
+  s_ef745b7c44c118::t_5aa4334b59fe0f 272
+  s_ef745b7c44c118::t_903f7ed65c8721 582
+  s_ef745b7c44c118::t_a550a37f0b58a4 516
+  s_ef745b7c44c118::t_8874d1a246f80f 305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "12ce42fce7a9acc3bc754b53064ca0285b92d5da",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

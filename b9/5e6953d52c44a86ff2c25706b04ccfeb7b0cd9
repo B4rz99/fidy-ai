@@ -1,0 +1,25 @@
+bun.lock
+  s_ef745b7c44c118::t_8c851196c7b58b 218,1813
+package.json
+  s_ef745b7c44c118::t_898d1a1dd40660 125
+tools/mutation/bun.lock
+  s_ef745b7c44c118::t_7a61a8abec5a20 32,375
+tools/mutation/package.json
+  s_ef745b7c44c118::t_2055bfd82146b1 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b95e6953d52c44a86ff2c25706b04ccfeb7b0cd9",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

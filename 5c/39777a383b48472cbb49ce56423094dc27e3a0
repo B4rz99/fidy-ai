@@ -1,0 +1,19 @@
+apps/web/src/features/provider-sign-in/FEATURE.md
+  s_ef745b7c44c118::t_a316b6bc6c61de 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c39777a383b48472cbb49ce56423094dc27e3a0",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

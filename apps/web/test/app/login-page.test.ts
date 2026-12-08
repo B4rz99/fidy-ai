@@ -345,8 +345,8 @@ it("signs up with the shown Consent revision and discloses the BackupRecoveryCod
         expect(container.textContent).toContain("Acepto el tratamiento de datos")
       );
       yield* reactWork(() => {
-        const check = container.querySelector<HTMLInputElement>(
-          "[data-provider-consent-check] input"
+        const check = container.querySelector<HTMLButtonElement>(
+          "[data-provider-consent-check] [data-slot='checkbox']"
         );
 
         if (check === null) throw new Error("Missing consent check");

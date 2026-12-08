@@ -12,7 +12,16 @@ export type ProviderConfiguration = Readonly<{ BROWSER_ORIGIN: string }> &
     }>
   >;
 
-export const providerCredentialQuery = (user: string): OwnedStatement => ({
-  sql: "SELECT EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=?) AS established",
-  params: [user],
+export const providerCredentialExistsCondition = (user: OwnedStatement): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM provider_credentials WHERE user_id=${user.sql})`,
+  params: user.params,
 });
+
+export const providerCredentialQuery = (user: string): OwnedStatement => {
+  const exists = providerCredentialExistsCondition({ sql: "?", params: [user] });
+
+  return {
+    sql: `SELECT ${exists.sql} AS established`,
+    params: exists.params,
+  };
+};

@@ -6,7 +6,7 @@ import { type DeliveryWindow, decideDaytimeDeliveryWindow } from "../../../src/c
 import { UserId } from "../../../src/core/identity/contract";
 import { Notice, NoticeDecision, type NoticeOutcome } from "../../../src/core/notices/contract";
 import { decideNotice, noticePolicy, retryNoticeAt } from "../../../src/core/notices/operations";
-import { chargeLocalProvider } from "../../resource-admission/operations";
+import { chargeLocalProvider, noticeSendSpend } from "../../resource-admission/operations";
 import {
   StoreAlarm,
   type StoreCapacity,
@@ -24,8 +24,6 @@ import { noticeStillWanted } from "./freshness";
 const pageSize = 32;
 
 const retentionPage = 128;
-
-const spend = { phase: "noticeSend", units: 1 } as const;
 
 const NoticeRow = Schema.Struct({
   id: Schema.String,
@@ -134,15 +132,13 @@ const beforeStart = (
 
     const now = yield* Clock.currentTimeMillis;
 
-    if (
-      !(yield* noticeStillWanted(staged.row.user_id, noticePolicy(staged.notice).wantedWhile, now))
-    ) {
+    if (!(yield* noticeStillWanted(staged.row.user_id, staged.row.id, now))) {
       yield* settle(staged, "withdrawn");
 
       return false;
     }
 
-    if (!(yield* chargeLocalProvider(spend, "user", now))) {
+    if (!(yield* chargeLocalProvider(noticeSendSpend, "user", now))) {
       yield* logRetry(staged.notice, "user_spend_unavailable");
 
       return false;

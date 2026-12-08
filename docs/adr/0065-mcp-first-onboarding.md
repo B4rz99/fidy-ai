@@ -26,8 +26,12 @@ ordinary Corrections.
   name, the requested permissions and duration, the onboarding Consent disclosure and the Google or
   Microsoft buttons on one screen. Choosing a provider after accepting Consent creates the User,
   ConsentRecord, TrialPeriod, ProviderCredential and OAuthConnection, then returns to the client.
-  A returning User sees the same screen without the Consent box. The BackupRecoveryCode is deferred
-  to the first web access, as for WhatsApp-only Users.
+  A signed-in returning User sees the same screen without the Consent box. A signed-out visitor
+  always sees it, because the server cannot know before provider sign-in whether the visitor already
+  has a processing grant. When the provider-verified approval turns out to belong to an existing
+  User, no new processing grant is recorded: their earlier grant stands, and only a first-time
+  signup writes the `processing_grant` ConsentRecord. The BackupRecoveryCode is deferred to the
+  first web access, as for WhatsApp-only Users.
 - **Grant defaults.** The review preselects `read write`; `dashboard` stays opt-in. The default
   OAuthConnection lifetime is 365 days (7/30/90 remain selectable). A Notice warns before
   expiry and links to reconnect.

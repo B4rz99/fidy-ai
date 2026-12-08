@@ -42,6 +42,20 @@ const choiceOf = (
 
 type Runtime = Miniflare;
 
+const Completion = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literals(["created", "disclosed"]),
+    backupRecoveryCode: BackupRecoveryCode,
+  }),
+  Schema.Struct({ status: Schema.Literal("approved") }),
+]);
+
+const readCompletion = (response: Response): Effect.Effect<typeof Completion.Type, unknown> =>
+  Effect.flatMap(
+    native(() => response.json()),
+    Schema.decodeUnknownEffect(Completion)
+  );
+
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());
 
@@ -993,7 +1007,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
-    "discloses one BackupRecoveryCode at the OAuth-created User's first web sign-in and installs it with the WebSession",
+    "discloses exactly one working BackupRecoveryCode across overlapping first web sign-ins",
     () =>
       Effect.gen(function* () {
         const runtime = yield* (yield* nativeBrowserPlatform)();
@@ -1011,20 +1025,25 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const login = loginOnlyBrowser(runtime);
         const first = yield* login.login(subject, { provider: "google", scenario: "valid" });
-        const completed = yield* login.post("/web/providers/google/complete", first.proof);
+        const second = yield* login.login(subject, { provider: "google", scenario: "valid" });
+        const firstCompleted = yield* login.post("/web/providers/google/complete", first.proof);
+        const secondCompleted = yield* login.post("/web/providers/google/complete", second.proof);
 
-        expect(completed.status).toBe(200);
+        expect(firstCompleted.status).toBe(200);
+        expect(secondCompleted.status).toBe(200);
 
-        const completion = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({
-            status: Schema.Literal("disclosed"),
-            backupRecoveryCode: BackupRecoveryCode,
-          })
-        )(yield* native(() => completed.json()));
+        const firstCompletion = yield* readCompletion(firstCompleted);
+        const secondCompletion = yield* readCompletion(secondCompleted);
+        const completions = [firstCompletion, secondCompletion];
 
-        const redeemed = yield* login.post("/web/pairings/redeem", first.proof);
-        expect(redeemed.status).toBe(200);
-        yield* drain(redeemed);
+        const codes = completions.flatMap((completion) =>
+          "backupRecoveryCode" in completion ? [completion.backupRecoveryCode] : []
+        );
+
+        expect(codes).toHaveLength(1);
+        const [backupRecoveryCode] = codes;
+
+        if (backupRecoveryCode === undefined) return yield* Effect.die("Missing disclosure");
 
         const pairing = yield* login.post("/web/pairings", {});
 
@@ -1048,7 +1067,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             },
             body: JSON.stringify({
               pairingCode: recovery.publicCode,
-              backupRecoveryCode: completion.backupRecoveryCode,
+              backupRecoveryCode,
             }),
           })
         );
@@ -1056,8 +1075,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(approved.status).toBe(200);
         yield* drain(approved);
 
-        const second = yield* login.login(subject, { provider: "google", scenario: "valid" });
-        const repeated = yield* login.post("/web/providers/google/complete", second.proof);
+        const later = yield* login.login(subject, { provider: "google", scenario: "valid" });
+        const repeated = yield* login.post("/web/providers/google/complete", later.proof);
 
         expect(repeated.status).toBe(200);
         expect(yield* native(() => repeated.json())).toEqual({ status: "approved" });

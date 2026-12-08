@@ -24,14 +24,12 @@ import type {
   NoticeSendOnceResult,
   NoticeSendOutcome,
 } from "../../notices/contract";
-import { reserveSharedProviderSpend } from "../../resource-admission/operations";
+import { noticeSendSpend, reserveSharedProviderSpend } from "../../resource-admission/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { digestBytes } from "../../secret-material/operations";
 import type { NoticeEnvironment } from "../contract";
 import { type DeliverySend } from "../contract";
 import { recordDeliveryReply, reserveDelivery, startDelivery } from "./delivery-lifecycle";
-
-const spend = { phase: "noticeSend", units: 1 } as const;
 
 const Recipient = Schema.Struct({
   time_zone: IanaTimeZone,
@@ -186,7 +184,7 @@ export const sendWhatsAppOnce = Effect.fn(function* (
     return "unavailable" satisfies NoticeSendOnceResult;
   }
 
-  if (!(yield* reserveSharedProviderSpend(env.DIRECTORY, spend))) {
+  if (!(yield* reserveSharedProviderSpend(env.DIRECTORY, noticeSendSpend))) {
     return "unavailable" satisfies NoticeSendOnceResult;
   }
 

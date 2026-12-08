@@ -20,7 +20,6 @@ import { digestVerifier, invalidPairing, unavailable } from "./proof";
 import { newId, newSecret } from "../../secret-material/operations";
 import { boundedJsonBody } from "../../http/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { backupRecoveryCodeQuery, installBackupRecoveryCode } from "../../recovery/operations";
 import { sessionSetCookie } from "../../web-session/operations";
 import { UserId } from "../../../src/core/identity/contract";
 
@@ -62,7 +61,6 @@ const Ready = Schema.Struct({
   last_poll_ms: Schema.NullOr(Schema.Int),
   minimum_poll_seconds: Schema.Int,
   state: Schema.Literals(["ready", "invalidated", "consumed", "pending_approval"]),
-  recovery_digest: Schema.OptionFromNullOr(Schema.String),
 });
 
 const localLifecycle = (row: typeof Ready.Type): (typeof Ready.Type)["state"] =>
@@ -76,7 +74,7 @@ const prepareClaim = Effect.fn(function* (
   const current = yield* Clock.currentTimeMillis;
 
   const [raw] =
-    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state,nullif(lower(hex(handoff.recovery_digest)),'') AS recovery_digest FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
+    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
 
   if (raw === undefined) return invalidPairing();
   const row = yield* Schema.decodeUnknownEffect(Ready)(raw);
@@ -131,38 +129,14 @@ const prepareClaim = Effect.fn(function* (
 
   if (changed.length === 0) return invalidPairing();
 
-  return { user: row.user_id, attempt: row.id, current, recoveryDigest: row.recovery_digest };
+  return { user: row.user_id, attempt: row.id, current };
 });
 
 type PreparedClaim = Readonly<{
   user: string;
   attempt: string;
   current: number;
-  recoveryDigest: Option.Option<string>;
 }>;
-
-const installSessionRecovery = Effect.fnUntraced(function* (prepare: PreparedClaim) {
-  if (Option.isNone(prepare.recoveryDigest)) return;
-
-  const sql = yield* SqliteClient;
-  const digestBytes = yield* Effect.fromResult(Hex.decode(prepare.recoveryDigest.value));
-
-  const credential = installBackupRecoveryCode({
-    user: prepare.user,
-    digest: digestBytes,
-    createdAt: prepare.current,
-  });
-
-  const installed = yield* sql.unsafe(credential.sql, credential.params);
-
-  if (installed.length === 1) return;
-
-  const held = backupRecoveryCodeQuery(prepare.user);
-
-  if ((yield* sql.unsafe(held.sql, held.params)).length !== 1) {
-    return yield* new SessionActivationUnavailable();
-  }
-});
 
 const activateClaimedSession = Effect.fn(function* (
   input: Readonly<{
@@ -195,8 +169,6 @@ const activateClaimedSession = Effect.fn(function* (
           yield* sql`INSERT INTO web_sessions(id,pairing_id,user_id,token_digest,created_at_ms,fresh_until_ms,idle_expires_at_ms,hard_expires_at_ms) VALUES(${input.sessionId},${input.pairingId},${prepare.user},${bytes},${prepare.current},${input.freshUntil},${input.idleExpiresAt},${input.hardExpiresAt}) RETURNING id`;
 
         if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
-
-        yield* installSessionRecovery(prepare);
 
         return Response.json(
           { status: "authenticated" },

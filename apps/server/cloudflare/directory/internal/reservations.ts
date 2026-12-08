@@ -1,7 +1,7 @@
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { type FrozenBrowserHandoff, SessionRoute, bootstrapCancelUrl } from "../contract";
+import { SessionRoute, bootstrapCancelUrl } from "../contract";
 import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
 import { inspectHandoff } from "./provider";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
@@ -97,7 +97,6 @@ export const cancelProviderHandoff = Effect.fn(function* (
         yield* sql`UPDATE provider_attempts SET state='cancelled' WHERE id=${id} AND state='bound'`;
 
         if (fenced.length !== 0) return;
-        yield* sql`DELETE FROM recovery_routes WHERE user_id=${handoff.user_id} AND attempt_id=${id}`;
         yield* sql`DELETE FROM whatsapp_routes WHERE user_id=${handoff.user_id} AND attempt_id=${id} AND established=0`;
         yield* sql`DELETE FROM provider_routes WHERE user_id=${handoff.user_id} AND creation_attempt=${id} AND established=0`;
       }
@@ -105,44 +104,4 @@ export const cancelProviderHandoff = Effect.fn(function* (
   );
 
   return Response.json({ outcome });
-});
-
-const recoveryReservable = (
-  handoff: Option.Option<typeof FrozenBrowserHandoff.Type>,
-  input: Readonly<{ attempt: string; user: string }>,
-  now: number
-): boolean =>
-  Option.isSome(handoff) &&
-  handoff.value.user_id === input.user &&
-  handoff.value.expires_at_ms > now &&
-  ((handoff.value.established === 0 && handoff.value.creation_attempt === input.attempt) ||
-    handoff.value.intent === "login");
-
-export const registerRecoveryCredential = Effect.fn(function* (request: Request) {
-  const input = yield* Schema.decodeUnknownEffect(
-    Schema.Struct({
-      attempt: Schema.String,
-      user: SessionRoute.fields.userId,
-      digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u)),
-      generation: Schema.Int,
-    })
-  )(yield* Effect.tryPromise(() => request.json()));
-
-  const bytes = yield* Effect.fromResult(Hex.decode(input.digest));
-  const sql = yield* SqliteClient;
-
-  return yield* Effect.gen(function* () {
-    const handoff = Option.fromNullishOr(yield* inspectHandoff(input.attempt));
-
-    if (!recoveryReservable(handoff, input, yield* Clock.currentTimeMillis)) {
-      return invalidProvider();
-    }
-
-    yield* sql`INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(${bytes},${input.user},${input.attempt},1,${input.generation}) ON CONFLICT(user_id) WHERE revision=1 DO UPDATE SET code_digest=excluded.code_digest,attempt_id=excluded.attempt_id,generation=excluded.generation`;
-
-    const exact =
-      yield* sql`SELECT 1 FROM recovery_routes WHERE user_id=${input.user} AND attempt_id=${input.attempt} AND generation=${input.generation} AND code_digest=${bytes}`;
-
-    return exact.length === 1 ? new Response(null, { status: 204 }) : invalidProvider();
-  }).pipe(withStoreCapacity("growth"));
 });

@@ -19,10 +19,16 @@ const insertNotice = (
     readonly notice: string;
     readonly stagedMs: number;
     readonly id: string;
-  } & Partial<Readonly<{ notBeforeMs: number }>>
-): Effect.Effect<unknown> =>
-  input.exec(
-    "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+  } & Partial<
+    Readonly<{
+      notBeforeMs: number;
+      dependency: Readonly<{ kind: "ProviderLink"; trialEndsAt: number }>;
+    }>
+  >
+): Effect.Effect<unknown> => {
+  const dependency = input.dependency;
+
+  const base = [
     input.id,
     alice.user,
     input.kind,
@@ -34,8 +40,25 @@ const insertNotice = (
     input.stagedMs + dayMs,
     input.stagedMs + 7 * dayMs,
     input.stagedMs,
-    input.kind === "WhatsAppConnected" ? 0 : 1
+    input.kind === "WhatsAppConnected" ? 0 : 1,
+  ];
+
+  if (dependency === undefined) {
+    return input.exec(
+      "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      ...base
+    );
+  }
+
+  return input.exec(
+    "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,dependency_kind,dependency_trial_ends_ms,dependency_expires_ms,agent_visible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ...base.slice(0, 11),
+    dependency.kind,
+    dependency.trialEndsAt,
+    null,
+    base[11]
   );
+};
 
 const manualForward = (receipt: string, text: string): string =>
   '{"_tag":"ManualForwardOutcome","receipt":"' + receipt + '","text":"' + text + '"}';
@@ -320,6 +343,85 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ))[0]?.tool
       ).toBe("notices.listNotices");
     })
+  );
+
+  test.effect(
+    "lists a wanted Notice beyond fifty unwanted newer ones and stops suggesting it once seen",
+    () =>
+      Effect.gen(function* () {
+        const { owner, credential, runtime } = yield* nativeGrant;
+        const now = yield* Clock.currentTimeMillis;
+        const protocol = protocolFor(runtime);
+        const wantedId = "10000000-0000-4000-8000-0000000000e1";
+
+        yield* owner.exec(
+          "INSERT INTO provider_credentials(issuer,subject,user_id,established_at_ms) VALUES(?,?,?,?)",
+          "https://issuer.example",
+          "notice-filter-subject",
+          alice.user,
+          now
+        );
+        yield* insertNotice({
+          exec: owner.exec,
+          kind: "ManualForwardOutcome",
+          naturalKey: "receipt-wanted-oldest",
+          notice: manualForward("10000000-0000-4000-8000-000000000905", "Registré $8.000 en Café."),
+          stagedMs: now - 51_000,
+          id: wantedId,
+        });
+
+        yield* Effect.forEach(
+          Array.from({ length: 50 }, (_, index) => index),
+          (index) => {
+            const trialEndsAt = now + (index + 2) * dayMs;
+
+            return insertNotice({
+              exec: owner.exec,
+              kind: "ProviderLinkReminder",
+              naturalKey: "unwanted-" + String(index),
+              notice: '{"_tag":"ProviderLinkReminder","trialEndsAt":' + String(trialEndsAt) + "}",
+              stagedMs: now - index * 1000,
+              id: "10000000-0000-4000-8000-" + (0x200 + index).toString(16).padStart(12, "0"),
+              dependency: { kind: "ProviderLink", trialEndsAt },
+            });
+          },
+          { discard: true }
+        );
+
+        const listed = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "notices.listNotices",
+        });
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: Schema.String })))(
+            yield* dataOf(listed)
+          )
+        ).toEqual([{ id: wantedId }]);
+
+        const unread = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "categories.listCategories",
+        });
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ tool: Schema.String })))(
+            yield* nextOf(unread)
+          ))[0]?.tool
+        ).toBe("notices.listNotices");
+
+        yield* markSeen({ protocol, token: credential.access_token, ids: [wantedId] });
+
+        const settled = yield* callTool({
+          protocol,
+          token: credential.access_token,
+          name: "categories.listCategories",
+        });
+
+        expect(yield* nextOf(settled)).toEqual([]);
+      })
   );
 
   test.effect(

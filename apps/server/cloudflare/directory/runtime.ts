@@ -39,7 +39,6 @@ import {
   releaseSessionUrl,
   replaceIdentityUrl,
   reserveProviderLinkUrl,
-  reserveRecoveryUrl,
   rotateRecoveryRouteUrl,
   sessionRouteUrl,
   settleProviderLinkUrl,
@@ -84,7 +83,6 @@ import { admitBootstrap } from "./internal/admission";
 import {
   cancelProviderHandoff,
   registerBrowserSession,
-  registerRecoveryCredential,
   releaseBrowserSession,
 } from "./internal/reservations";
 
@@ -548,8 +546,6 @@ const internalRequest = Effect.fn(function* (request: Request, environment: Dire
       return yield* evidenceResponse(request);
     case registerSessionUrl:
       return yield* registerBrowserSession(request);
-    case reserveRecoveryUrl:
-      return yield* registerRecoveryCredential(request);
     case handoffCancelUrl:
       return yield* cancelProviderHandoff(
         yield* Effect.tryPromise(() => request.text()),

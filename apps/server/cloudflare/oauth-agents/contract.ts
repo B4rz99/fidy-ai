@@ -79,6 +79,21 @@ export const oauthClientIdleMs = 2_592_000_000;
 
 export const oauthClientUnusedMs = 86_400_000;
 
+export const liveOAuthConnectionExistsCondition = ({
+  user,
+  id,
+  expiresAt,
+  now,
+}: Readonly<{
+  user: OwnedStatement;
+  id: OwnedStatement;
+  expiresAt: OwnedStatement;
+  now: number;
+}>): OwnedStatement => ({
+  sql: `EXISTS(SELECT 1 FROM oauth_connections WHERE user_id=${user.sql} AND id=${id.sql} AND expires_at_ms=${expiresAt.sql} AND expires_at_ms>? AND revoked_at_ms IS NULL)`,
+  params: [...user.params, ...id.params, ...expiresAt.params, now],
+});
+
 export const liveOAuthConnectionCondition = ({
   user,
   id,
@@ -89,7 +104,16 @@ export const liveOAuthConnectionCondition = ({
   id: OAuthConnectionId;
   expiresAt: number;
   now: number;
-}>): OwnedStatement => ({
-  sql: "SELECT 1 FROM oauth_connections WHERE user_id=? AND id=? AND expires_at_ms=? AND expires_at_ms>? AND revoked_at_ms IS NULL",
-  params: [user, id, expiresAt, now],
-});
+}>): OwnedStatement => {
+  const exists = liveOAuthConnectionExistsCondition({
+    user: { sql: "?", params: [user] },
+    id: { sql: "?", params: [id] },
+    expiresAt: { sql: "?", params: [expiresAt] },
+    now,
+  });
+
+  return {
+    sql: `SELECT 1 WHERE ${exists.sql}`,
+    params: exists.params,
+  };
+};

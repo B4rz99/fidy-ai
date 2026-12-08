@@ -6,6 +6,7 @@ import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
 import { AuthenticationProvider } from "@/transport/client";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { Checkbox } from "@/ui/components/checkbox";
 import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
 import { ProviderIcon } from "@/ui/components/provider-icon";
@@ -144,11 +145,11 @@ export const ProviderConsentCheck = ({
 
   return (
     <label data-provider-consent-check="">
-      <input
-        type="checkbox"
+      <Checkbox
+        className="mt-1"
         checked={consent.accepted}
         disabled={consent.disabled}
-        onChange={(event) => consent.accept(event.target.checked)}
+        onCheckedChange={(checked) => consent.accept(checked)}
       />
       <span>
         Acepto el tratamiento de datos descrito en la{" "}

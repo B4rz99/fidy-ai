@@ -2,9 +2,9 @@ import { authenticationEndedEvent } from "@/session/authentication-channel";
 import { Data, DateTime, Duration, Effect, Match, Option, Schema, Struct } from "effect";
 import type { Atom } from "effect/reactivity";
 import {
+  type OAuthConnectionLifetimeDays,
   type OAuthReview,
   OAuthReviewChoice,
-  type PATLifetimeDays,
   type PATScope,
   type WebAuthClient,
 } from "@/transport/client";
@@ -12,7 +12,7 @@ import {
 type Selection = Readonly<{
   review: OAuthReview;
   scopes: ReadonlyArray<PATScope>;
-  days: PATLifetimeDays;
+  days: OAuthConnectionLifetimeDays;
 }>;
 
 export type ReviewTaskState = Data.TaggedEnum<{
@@ -34,7 +34,7 @@ type ReviewingState = Data.TaggedEnum.Value<ReviewTaskState, "Reviewing">;
 
 export type ReviewTaskActions = Readonly<{
   toggle: (scope: PATScope, checked: boolean) => void;
-  select: (days: PATLifetimeDays) => void;
+  select: (days: OAuthConnectionLifetimeDays) => void;
   connect: () => void;
   cancel: () => void;
   readAgain: () => void;
@@ -93,7 +93,10 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
               .cancel({ payload: { requestId } })
               .pipe(Effect.andThen(Effect.sync(completed))),
         });
-      }).pipe(Effect.catchCause(() => Effect.sync(decision.failed))),
+      }).pipe(
+        Effect.tapCause(Effect.logDebug),
+        Effect.catchCause(() => Effect.sync(decision.failed))
+      ),
     { concurrent: false }
   );
 

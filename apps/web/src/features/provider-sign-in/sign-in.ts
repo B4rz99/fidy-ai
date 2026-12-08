@@ -1,10 +1,15 @@
 import { authenticationEndedEvent } from "@/session/authentication-channel";
-import { Cause, Clock, Data, DateTime, Effect, Option, Predicate, type Redacted } from "effect";
+import { Cause, Clock, Data, DateTime, Effect, Option, type Redacted, Schema } from "effect";
+import { HttpClientError } from "effect/http";
 import type { Atom } from "effect/reactivity";
 import {
   type AuthenticationProvider,
   type BackupRecoveryCode,
+  OAuthConsentWithdrawn,
+  OAuthInvalid,
   type OAuthReviewChoice,
+  ProviderLinkConflict,
+  ProviderLinkStale,
   type StartProviderAuthentication,
   type WebAuthClient,
   type WebAuthSuccess,
@@ -182,24 +187,32 @@ type FinishOutcome =
 const lostOutcome = (cause: Cause.Cause<unknown>): Effect.Effect<FinishOutcome, never> =>
   Effect.as(Effect.logDebug(cause), { type: "lost" });
 
-const issueOutcome = (issue: ProviderIssue): Effect.Effect<FinishOutcome, never> =>
-  Effect.succeed<FinishOutcome>({ type: "issue", issue });
+const approvalRefusal = (error: unknown): Option.Option<FinishOutcome> => {
+  if (HttpClientError.isHttpClientError(error)) return Option.none();
 
-const approvalRefusal = (error: unknown): Effect.Effect<FinishOutcome, never> => {
-  if (Predicate.isObject(error) && "error" in error) {
-    const code: unknown = error.error;
-
-    if (code === "invalid_request") {
-      return Effect.succeed<FinishOutcome>({
-        type: "settled",
-        result: ProviderResult.ReviewUnavailable(),
-      });
-    }
-
-    if (code === "consent_withdrawn") return issueOutcome("consentWithdrawn");
+  if (Schema.is(OAuthInvalid)(error)) {
+    return Option.some<FinishOutcome>({
+      type: "settled",
+      result: ProviderResult.ReviewUnavailable(),
+    });
   }
 
-  return issueOutcome("refused");
+  if (Schema.is(OAuthConsentWithdrawn)(error)) {
+    return Option.some<FinishOutcome>({ type: "issue", issue: "consentWithdrawn" });
+  }
+
+  return Option.some<FinishOutcome>({ type: "issue", issue: "refused" });
+};
+
+const refusalOutcome = (
+  cause: Cause.Cause<unknown>,
+  classify: (error: unknown) => Option.Option<FinishOutcome>
+): Effect.Effect<FinishOutcome, never> => {
+  const classified = Option.flatMap(Cause.findErrorOption(cause), classify);
+
+  if (Option.isSome(classified)) return Effect.succeed(classified.value);
+
+  return lostOutcome(cause);
 };
 
 const finishApproval = (
@@ -222,27 +235,28 @@ const finishApproval = (
         type: "settled",
         result: ProviderResult.Connected({ callback: success.callback }),
       })),
-      Effect.catch(approvalRefusal),
-      Effect.catchCause(lostOutcome)
+      Effect.catchCause((cause) => refusalOutcome(cause, approvalRefusal))
     );
 
-const linkRefusal = (error: unknown): Effect.Effect<FinishOutcome, never> => {
-  if (Predicate.isObject(error) && "status" in error) {
-    const status: unknown = error.status;
+const linkRefusal = (error: unknown): Option.Option<FinishOutcome> => {
+  if (HttpClientError.isHttpClientError(error)) return Option.none();
 
-    if (status === "owned") return issueOutcome("owned");
-
-    if (status === "stale") return issueOutcome("stale");
-
-    if (status === "linked") {
-      return Effect.succeed<FinishOutcome>({
-        type: "settled",
-        result: ProviderResult.AlreadyLinked(),
-      });
+  if (Schema.is(ProviderLinkConflict)(error)) {
+    if (error.status === "owned") {
+      return Option.some<FinishOutcome>({ type: "issue", issue: "owned" });
     }
+
+    return Option.some<FinishOutcome>({
+      type: "settled",
+      result: ProviderResult.AlreadyLinked(),
+    });
   }
 
-  return issueOutcome("refused");
+  if (Schema.is(ProviderLinkStale)(error)) {
+    return Option.some<FinishOutcome>({ type: "issue", issue: "stale" });
+  }
+
+  return Option.some<FinishOutcome>({ type: "issue", issue: "refused" });
 };
 
 const finishLink = (
@@ -259,8 +273,7 @@ const finishLink = (
         type: "disclosed",
         code: linked.backupRecoveryCode,
       })),
-      Effect.catch(linkRefusal),
-      Effect.catchCause(lostOutcome)
+      Effect.catchCause((cause) => refusalOutcome(cause, linkRefusal))
     );
 
 const redeem = (
@@ -301,6 +314,7 @@ const finishAccount = (
     const completion = yield* providerEndpoints({ client: input.api, provider: input.provider })
       .complete({ payload: pairingProof(input.pairing) })
       .pipe(
+        Effect.tapError(Effect.logDebug),
         Effect.orElseSucceed(() => "refused" as const),
         Effect.tapCause(Effect.logDebug),
         Effect.catchCause(() => Effect.succeed("lost" as const))

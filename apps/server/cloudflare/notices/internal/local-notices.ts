@@ -2,7 +2,6 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice, NoticeId } from "../../../src/core/notices/contract";
-import { noticePolicy } from "../../../src/core/notices/operations";
 import { AgentNotice, MarkSeenOutcome } from "../../../src/shell/notices/contract";
 import {
   type SuggestedOperationCaller,
@@ -11,7 +10,7 @@ import {
 } from "../../../src/shell/canonical-operations/operations";
 import type { LocalMutationResult } from "../../canonical-admission/contract";
 import { NextStep } from "../../../src/shell/public-http/contract";
-import { noticeStillWanted } from "./freshness";
+import { noticeWantedCondition } from "./freshness";
 
 const pageSize = 50;
 
@@ -29,11 +28,16 @@ const NoticeRow = Schema.Struct({
 const listingRows = Effect.fn(function* (user: UserId, current: number) {
   const sql = yield* SqliteClient;
 
+  const wanted = noticeWantedCondition({ user, now: current });
+
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(NoticeRow))(
-    yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`
+    yield* sql.unsafe(
+      `SELECT n.id,n.notice_json,n.staged_ms,n.seen_ms FROM notices n WHERE n.user_id=? AND n.agent_visible=1 AND n.not_before_ms<=? AND n.retain_until_ms>? AND ${wanted.sql} ORDER BY n.staged_ms DESC,n.id DESC LIMIT ${pageSize}`,
+      [user, current, current, ...wanted.params]
+    )
   );
 
-  const decoded = yield* Effect.forEach(rows, (row) =>
+  return yield* Effect.forEach(rows, (row) =>
     Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json).pipe(
       Effect.map((notice) => ({
         id: row.id,
@@ -43,87 +47,18 @@ const listingRows = Effect.fn(function* (user: UserId, current: number) {
       }))
     )
   );
-
-  return yield* Effect.filter(decoded, (row) =>
-    noticeStillWanted(user, noticePolicy(row.notice).wantedWhile, current)
-  );
-});
-
-type UnreadCursor = Readonly<{ staged: number; id: string }>;
-
-const unreadRows = Effect.fn(function* (
-  user: UserId,
-  current: number,
-  cursor: Option.Option<UnreadCursor>
-) {
-  const sql = yield* SqliteClient;
-
-  const rows = Option.isNone(cursor)
-    ? yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND seen_ms IS NULL AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`
-    : yield* sql`SELECT id,notice_json,staged_ms,seen_ms FROM notices WHERE user_id=${user} AND seen_ms IS NULL AND agent_visible=1 AND not_before_ms<=${current} AND retain_until_ms>${current} AND (staged_ms<${cursor.value.staged} OR staged_ms=${cursor.value.staged} AND id<${cursor.value.id}) ORDER BY staged_ms DESC,id DESC LIMIT ${pageSize}`;
-
-  return yield* Schema.decodeUnknownEffect(Schema.Array(NoticeRow))(rows);
-});
-
-const firstWanted = Effect.fnUntraced(function* (
-  user: UserId,
-  current: number,
-  rows: ReadonlyArray<typeof NoticeRow.Type>
-) {
-  return yield* Effect.reduce(
-    rows,
-    () => false,
-    (found, row) => {
-      if (found) return Effect.succeed(true);
-
-      return Effect.gen(function* () {
-        const notice = yield* Schema.decodeEffect(Schema.fromJsonString(Notice))(row.notice_json);
-
-        return yield* noticeStillWanted(user, noticePolicy(notice).wantedWhile, current);
-      });
-    }
-  );
 });
 
 const unreadExists = Effect.fnUntraced(function* (user: UserId, current: number) {
-  let cursor = Option.none<UnreadCursor>();
-  let found = false;
-  let done = false;
+  const sql = yield* SqliteClient;
+  const wanted = noticeWantedCondition({ user, now: current });
 
-  yield* Effect.whileLoop({
-    while: () => !found && !done,
-    body: () =>
-      Effect.gen(function* () {
-        const rows = yield* unreadRows(user, current, cursor);
-
-        if (rows.length === 0) {
-          done = true;
-
-          return;
-        }
-
-        found = yield* firstWanted(user, current, rows);
-
-        if (rows.length < pageSize) {
-          done = true;
-
-          return;
-        }
-
-        const last = rows.at(-1);
-
-        if (last === undefined) {
-          done = true;
-
-          return;
-        }
-
-        cursor = Option.some({ staged: last.staged_ms, id: last.id });
-      }),
-    step: () => undefined,
-  });
-
-  return found;
+  return (
+    (yield* sql.unsafe(
+      `SELECT 1 WHERE EXISTS(SELECT 1 FROM notices n WHERE n.user_id=? AND n.seen_ms IS NULL AND n.agent_visible=1 AND n.not_before_ms<=? AND n.retain_until_ms>? AND ${wanted.sql})`,
+      [user, current, current, ...wanted.params]
+    )).length === 1
+  );
 });
 
 export const readLocalNotices = Effect.fn(function* (user: UserId) {

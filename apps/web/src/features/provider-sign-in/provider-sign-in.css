@@ -21,6 +21,7 @@
 }
 [data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
   border-color: var(--fidy-border-control);
+  background: var(--fidy-button-secondary-hover-background);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
@@ -59,50 +60,11 @@
   font-size: 16px;
   line-height: 1.7;
 }
-[data-provider-consent-check] input {
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  margin: 2px 0 0;
-  border: 1.5px solid var(--fidy-border-control);
-  border-radius: var(--fidy-radius-label);
-  background: var(--fidy-background-surface);
-  cursor: pointer;
-  position: relative;
-}
-[data-provider-consent-check] input:checked {
-  background: var(--fidy-lime);
-  border-color: var(--fidy-border-control);
-}
-[data-provider-consent-check] input:checked::after {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 4px;
-  border-left: 2px solid var(--fidy-ink);
-  border-bottom: 2px solid var(--fidy-ink);
-  transform: rotate(-45deg);
-  top: 5px;
-  left: 4px;
-}
-[data-provider-consent-check]:has(input:disabled) {
+[data-provider-consent-check]:has(button:disabled) {
   cursor: not-allowed;
   opacity: 0.58;
 }
-[data-provider-consent-check] input:disabled {
-  cursor: not-allowed;
-  background: var(--fidy-button-disabled-background);
-  border-color: var(--fidy-button-disabled-border);
-}
-[data-provider-consent-check] input:disabled:checked {
-  background: var(--fidy-button-disabled-background);
-  border-color: var(--fidy-button-disabled-border);
-}
-[data-provider-consent-check] input:disabled:checked::after {
-  border-color: var(--fidy-button-disabled-foreground);
-}
-[data-provider-consent-check] input:disabled + span {
+[data-provider-consent-check]:has(button:disabled) span {
   color: var(--fidy-button-disabled-foreground);
   cursor: not-allowed;
 }
@@ -110,10 +72,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   color: inherit;
-}
-[data-provider-consent-check] :focus-visible {
-  outline: 2px solid var(--fidy-focus-ring-color);
-  outline-offset: var(--fidy-focus-offset-px);
 }
 [data-provider-sign-in-region] h2 {
   font-size: 1.125rem;

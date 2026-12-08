@@ -32,6 +32,10 @@ export type {
 
 export {
   AuthenticationProvider,
+  OAuthConsentWithdrawn,
+  OAuthInvalid,
+  ProviderLinkConflict,
+  ProviderLinkStale,
   connectCommand,
   fidyWhatsAppUrl,
   TransactionId,
@@ -42,6 +46,7 @@ export {
 
 export {
   defaultOAuthConnectionLifetimeDays,
+  oauthConnectionLifetimeDayOptions,
   StartProviderAuthentication,
 } from "@fidy/server/client";
 
@@ -49,6 +54,7 @@ export {
   ConnectionAttemptReference,
   ConnectionContinuationReview,
   OAuthConnectionId,
+  OAuthConnectionLifetimeDays,
   OAuthConnectionList,
   OAuthConnectionListQuery,
   OAuthConnectionMetadata,

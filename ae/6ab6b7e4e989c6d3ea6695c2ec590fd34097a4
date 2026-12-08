@@ -1,0 +1,20 @@
+apps/server/cloudflare/oauth-agents/native-review-signup.test.ts
+  s_ef745b7c44c118::t_bc6af382f118fa 778
+  s_ef745b7c44c118::t_2d0daef0e24ffb 779-780
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ae6ab6b7e4e989c6d3ea6695c2ec590fd34097a4",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

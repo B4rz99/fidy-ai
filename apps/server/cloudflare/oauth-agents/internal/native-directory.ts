@@ -6,6 +6,7 @@ import { BootstrapUnavailable, oauthClientIdleMs, oauthClientUnusedMs } from "..
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import {
+  OAuthApproval,
   OAuthAuthorization,
   OAuthRegistration,
   OAuthSource,
@@ -13,6 +14,8 @@ import {
 } from "../../../src/shell/oauth-agents/contract";
 import { requestedScopes } from "../../../src/core/oauth-agents/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
+import type { StoreCapacity } from "../../runtime/sqlite/contract";
+import type * as Sql from "effect/sql/SqlClient";
 import { newId } from "../../secret-material/operations";
 import {
   attemptLifetimeMs,
@@ -203,6 +206,33 @@ const flowForPath = (path: string): Flow =>
 const anonymousReviewRequest = (path: string, request: Request): boolean =>
   path === oauthPaths.review && request.method === "GET" && Option.isNone(sessionCookie(request));
 
+type ConnectProviderRoute = (
+  approval: OAuthApproval
+) => Effect.Effect<Response, never, SqliteClient | StoreCapacity | Sql.SqlClient>;
+
+const connectProviderApprovalRequest = Effect.fn(function* (
+  request: Request,
+  routeConnectProvider: ConnectProviderRoute
+) {
+  const body = yield* Effect.option(Effect.tryPromise(() => request.clone().json()));
+
+  if (Option.isNone(body)) return undefined;
+
+  const probed = Schema.decodeUnknownOption(
+    Schema.Struct({ provider: Schema.optionalKey(Schema.Unknown) })
+  )(body.value);
+
+  if (Option.isNone(probed) || probed.value.provider === undefined) return undefined;
+
+  const approval = Schema.decodeUnknownOption(OAuthApproval, { onExcessProperty: "error" })(
+    body.value
+  );
+
+  if (Option.isNone(approval)) return invalidRequest();
+
+  return yield* routeConnectProvider(approval.value);
+});
+
 const anonymousReview = Effect.fn(function* (request: Request, browserOrigin: string) {
   if (request.headers.get("origin") !== browserOrigin) {
     return oauthResponse({ body: { error: "forbidden_origin" }, status: 403 });
@@ -248,12 +278,33 @@ const anonymousReview = Effect.fn(function* (request: Request, browserOrigin: st
   });
 });
 
+const routeWebOAuth = Effect.fn(function* (
+  request: Request,
+  path: string,
+  input: Readonly<{
+    routeBrowser: () => Effect.Effect<Response>;
+    routeConnectProvider: ConnectProviderRoute;
+  }>
+) {
+  if (path === oauthPaths.connect && request.method === "POST") {
+    const providerApproval = yield* connectProviderApprovalRequest(
+      request,
+      input.routeConnectProvider
+    );
+
+    if (providerApproval !== undefined) return providerApproval;
+  }
+
+  return yield* input.routeBrowser();
+});
+
 export const nativePublicOAuth = Effect.fn(
   function* (input: {
     request: Request;
     browserOrigin: string;
     environment: UserStoreBindings;
     routeBrowser: () => Effect.Effect<Response>;
+    routeConnectProvider: ConnectProviderRoute;
   }) {
     const { request } = input,
       path = new URL(request.url).pathname;
@@ -299,7 +350,7 @@ export const nativePublicOAuth = Effect.fn(
           }
 
           if (path.startsWith("/web/oauth/")) {
-            return yield* input.routeBrowser();
+            return yield* routeWebOAuth(request, path, input);
           }
 
           return discoveryResponse(path);

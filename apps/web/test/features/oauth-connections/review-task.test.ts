@@ -193,7 +193,7 @@ const providerReplies = (outcome: "verified" | "rejected"): ReadonlyArray<Reply>
   },
   { body: { status: outcome }, status: 200, wait: Promise.resolve() },
   {
-    body: { status: "connected", connectionId: requestId, callback },
+    body: { connectionId: requestId, callback },
     status: 200,
     wait: Promise.resolve(),
   },
@@ -252,7 +252,7 @@ it.effect("signs up through a provider inside the review and hands off the retur
       "/web/pairings",
       "/web/providers/google/start",
       "/web/providers/google/status",
-      "/web/providers/google/complete",
+      "/web/oauth/connect",
     ]);
     expect(assigned).toEqual([callback]);
     expect(close).toHaveBeenCalled();

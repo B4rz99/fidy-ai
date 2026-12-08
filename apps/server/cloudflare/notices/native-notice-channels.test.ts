@@ -74,7 +74,7 @@ const hostedSetup = Effect.gen(function* () {
 
   const insertNotice = Effect.fn(function* (id: string, stagedMs: number) {
     yield* owner.exec(
-      "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,started_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms,started_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       id,
       alice.user,
       "ManualForwardOutcome",
@@ -100,7 +100,9 @@ const hostedSetup = Effect.gen(function* () {
 
   const notices = Effect.fn(function* () {
     return yield* Schema.decodeUnknownEffect(OutcomeRows)(
-      yield* owner.exec("SELECT outcome,seen_ms,started_ms FROM whatsapp_notices")
+      yield* owner.exec(
+        "SELECT outcome,seen_ms,started_ms FROM notices WHERE kind='ManualForwardOutcome'"
+      )
     );
   });
 
@@ -208,7 +210,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* insertNotice("10000000-0000-4000-8000-0000000000c4", now - 1000);
 
         expect(yield* readAndMarkSeen(reader.credential.access_token)).toHaveLength(1);
-        expect(yield* listNotices(other.credential.access_token)).toEqual([]);
+
+        const acknowledged = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ seenAt: Schema.NullOr(Schema.String) }))
+        )(yield* listNotices(other.credential.access_token));
+
+        expect(acknowledged).toHaveLength(1);
+        expect(acknowledged[0]?.seenAt).not.toBeNull();
 
         yield* alarm(now + 1000);
 
@@ -231,7 +239,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(row?.outcome).toBe("accepted");
       expect(row?.seen_ms).not.toBeNull();
       expect(yield* deliveries()).toEqual([{ state: "accepted" }]);
-      expect(yield* listNotices()).toEqual([]);
+
+      const listed = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ seenAt: Schema.NullOr(Schema.String) }))
+      )(yield* listNotices());
+
+      expect(listed).toHaveLength(1);
+      expect(listed[0]?.seenAt).not.toBeNull();
     })
   );
 
@@ -241,7 +255,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       yield* insertNotice("10000000-0000-4000-8000-0000000000c3", now - 1000);
       yield* owner.exec(
-        "UPDATE whatsapp_notices SET started_ms=? WHERE id=?",
+        "UPDATE notices SET started_ms=? WHERE id=?",
         now - 500,
         "10000000-0000-4000-8000-0000000000c3"
       );
@@ -275,7 +289,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toBe(204);
 
         const settled = yield* owner
-          .exec("SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL")
+          .exec("SELECT kind,outcome FROM notices WHERE outcome IS NOT NULL")
           .pipe(
             Effect.filterOrFail(
               (rows) => rows.length >= 1,

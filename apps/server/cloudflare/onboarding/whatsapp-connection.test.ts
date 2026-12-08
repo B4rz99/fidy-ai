@@ -414,7 +414,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           whatsappConnectDisclosure().text,
           "Listo. Vuelve a la web de Fidy y confirma que este es tu WhatsApp para terminar de conectarlo.",
         ]);
-        expect(yield* native(() => store.exec("SELECT kind FROM whatsapp_notices"))).toEqual([
+        expect(yield* native(() => store.exec("SELECT kind FROM notices"))).toEqual([
+          { kind: "TrialPeriodEnding" },
           { kind: "WhatsAppConnected" },
         ]);
       })

@@ -1,0 +1,21 @@
+apps/server/cloudflare/onboarding/internal/connection.ts
+  s_ef745b7c44c118::t_625278a0ea1a07 476,628
+apps/server/cloudflare/whatsapp/internal/native-delivery.ts
+  s_ef745b7c44c118::t_e7a4102d18b93f 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8f61def90db7eb5ddd4c04d21da2050db615aef6",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

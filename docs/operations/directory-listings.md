@@ -121,7 +121,7 @@ concrete without any real personal data. In summary:
 3. Query the month's spending by category — exact dates and currency, no invented movements.
 4. Set up automatic email capture — asks before touching mail settings, returns the forwarding
    address, the exact Gmail filter, the steps and the live status.
-5. Read pending notices — returns unread Notices or reports none, without error.
+5. Read pending notices — lists unread Notices or reports none, tells the User what they say, then acknowledges the shown ids with `notices.markNoticesSeen`.
 
 **Negative**
 

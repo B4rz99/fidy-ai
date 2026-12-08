@@ -90,16 +90,33 @@ const rowStyle = {
   gap: spacing.sm,
 } as const;
 
+const stackedRowStyle = { ...rowStyle, flexDirection: "column", alignItems: "flex-start" } as const;
+
+const stackedFontScale = 1.5;
+
+const useRowStyle = (): typeof rowStyle | typeof stackedRowStyle =>
+  useWindowDimensions().fontScale >= stackedFontScale ? stackedRowStyle : rowStyle;
+
+const leadingStyle = {
+  flexDirection: "row",
+  alignItems: "center",
+  flexGrow: 1,
+  flexShrink: 1,
+  gap: spacing.sm,
+} as const;
+
 const ValueRow = ({
   label,
   value,
   color,
 }: Readonly<{ label: string; value: string; color: Option.Option<string> }>): JSX.Element => (
-  <View style={rowStyle}>
-    {Option.match(color, { onNone: () => <></>, onSome: (tone) => <Swatch color={tone} /> })}
-    <Text variant="body" tone="primary" style={{ flex: 1 }}>
-      {label}
-    </Text>
+  <View style={useRowStyle()}>
+    <View style={leadingStyle}>
+      {Option.match(color, { onNone: () => <></>, onSome: (tone) => <Swatch color={tone} /> })}
+      <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
+        {label}
+      </Text>
+    </View>
     <Amount variant="label" tone="primary">
       {value}
     </Amount>
@@ -113,6 +130,7 @@ const CategoryRow = ({
   onPress,
 }: Readonly<{ label: string; value: string; color: string; onPress: () => void }>): JSX.Element => {
   const palette = usePalette();
+  const row = useRowStyle();
 
   return (
     <Control
@@ -120,15 +138,17 @@ const CategoryRow = ({
       accessibilityRole="button"
       accessibilityHint="Abre sus movimientos"
       style={({ pressed }) => ({
-        ...rowStyle,
+        ...row,
         borderRadius: rounded.label,
         backgroundColor: pressed ? palette.secondaryPressed : "transparent",
       })}
     >
-      <Swatch color={color} />
-      <Text variant="body" tone="primary" style={{ flex: 1 }}>
-        {label}
-      </Text>
+      <View style={leadingStyle}>
+        <Swatch color={color} />
+        <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
+          {label}
+        </Text>
+      </View>
       <Amount variant="label" tone="primary">
         {value}
       </Amount>
@@ -253,26 +273,29 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
 const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
+  const rowLayout = useRowStyle();
 
   return (
     <View
       style={{
-        ...rowStyle,
+        ...rowLayout,
         minHeight: control.recordRowHeight,
         alignItems: "flex-start",
         paddingVertical: spacing.sm,
       }}
     >
-      <View style={{ height: typography.body.lineHeight * fontScale, justifyContent: "center" }}>
-        <Swatch color={palette.chart[row.tone]} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text variant="body" tone="primary">
-          {row.counterparty}
-        </Text>
-        <Text variant="caption" tone="secondary">
-          {`${row.category.label} · ${row.day}`}
-        </Text>
+      <View style={{ ...leadingStyle, alignItems: "flex-start" }}>
+        <View style={{ height: typography.body.lineHeight * fontScale, justifyContent: "center" }}>
+          <Swatch color={palette.chart[row.tone]} />
+        </View>
+        <View style={{ flexShrink: 1 }}>
+          <Text variant="body" tone="primary">
+            {row.counterparty}
+          </Text>
+          <Text variant="caption" tone="secondary">
+            {`${row.category.label} · ${row.day}`}
+          </Text>
+        </View>
       </View>
       <Amount variant="label" tone="primary" style={{ lineHeight: typography.body.lineHeight }}>
         {`${row.direction === "inflow" ? "+" : "−"}${row.amount}`}
@@ -401,7 +424,7 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
 const untitledDashboard = "Tablero";
 
 const Header = ({ title, picker }: Readonly<{ title: string; picker: ReactNode }>): JSX.Element => (
-  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm }}>
+  <View style={{ ...useRowStyle(), minHeight: undefined }}>
     <Text
       variant="screenTitle"
       tone="primary"

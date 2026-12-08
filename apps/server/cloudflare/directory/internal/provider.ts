@@ -399,6 +399,7 @@ export const connectOAuthProviderApproval = Effect.fn(
 
     return yield* Effect.fromResult(response);
   },
+  Effect.tapCause(Effect.logDebug),
   Effect.catchCause(() => Effect.succeed(unavailable()))
 );
 

@@ -2,8 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type SqlClient, type SqlError } from "effect/sql";
 import { type Cause, Clock, DateTime, Effect, Option, type PlatformError, Schema } from "effect";
 import { type IanaTimeZone } from "../../../src/core/_shared/context";
-import type { DeliveryWindow } from "../../../src/core/_shared/time";
-import { decideInsightDelivery, deliveryWindowOf } from "../../../src/core/insights/operations";
+import { type DeliveryWindow, decideDaytimeDeliveryWindow } from "../../../src/core/_shared/time";
 import { UserId } from "../../../src/core/identity/contract";
 import { Notice, NoticeDecision, type NoticeOutcome } from "../../../src/core/notices/contract";
 import { decideNotice, noticePolicy, retryNoticeAt } from "../../../src/core/notices/operations";
@@ -47,14 +46,12 @@ type Staged = Readonly<{ row: NoticeRow; notice: Notice }>;
 const deliveryWindowAt = (
   facts: Readonly<{ now: number; expiresAt: number; timeZone: IanaTimeZone }>
 ): DeliveryWindow =>
-  deliveryWindowOf(
-    decideInsightDelivery({
-      now: DateTime.makeUnsafe(facts.now),
-      scheduledAt: DateTime.makeUnsafe(facts.now),
-      expiresAt: DateTime.makeUnsafe(facts.expiresAt),
-      timeZone: facts.timeZone,
-    })
-  );
+  decideDaytimeDeliveryWindow({
+    now: DateTime.makeUnsafe(facts.now),
+    earliestAt: DateTime.makeUnsafe(facts.now),
+    expiresAt: DateTime.makeUnsafe(facts.expiresAt),
+    timeZone: facts.timeZone,
+  });
 
 const decide = (
   { row, notice }: Staged,

@@ -50,7 +50,7 @@ export const issueSeverity: Readonly<Record<ProviderIssue, "warning" | "error">>
   popupBlocked: "warning",
   cancelled: "warning",
   uncertain: "warning",
-  stale: "warning",
+  stale: "error",
   refused: "error",
   consentWithdrawn: "error",
   owned: "error",

@@ -31,3 +31,9 @@ export const Text = ({
     </NativeText>
   );
 };
+
+const tabular = { fontVariant: ["tabular-nums"] } as const;
+
+export const Amount = ({ style, ...props }: Parameters<typeof Text>[0]): JSX.Element => (
+  <Text {...props} style={[tabular, style]} />
+);

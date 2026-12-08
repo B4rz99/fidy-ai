@@ -1,7 +1,9 @@
 import { AuthenticatedAppPairing } from "@fidy/server/client";
 import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import * as SecureStore from "expo-secure-store";
+import { SessionFailure } from "../session/contract";
 import { SecureStorage } from "../session/secure-storage";
+import { failureDiagnostic } from "../transport/diagnostics";
 
 const bearerKey = "fidy.websession";
 
@@ -13,8 +15,8 @@ const decodeBearer = Schema.decodeUnknownOption(AuthenticatedAppPairing.fields.s
 
 const reportedFailure =
   (operation: string) =>
-  (cause: unknown): Effect.Effect<void> =>
-    Effect.logError(`Secure storage ${operation} failed`, cause);
+  (failure: unknown): Effect.Effect<void> =>
+    Effect.logError(`Secure storage ${operation} failed`, failureDiagnostic(failure));
 
 export const nativeSecureStorage: Layer.Layer<SecureStorage> = Layer.succeed(
   SecureStorage,
@@ -27,10 +29,12 @@ export const nativeSecureStorage: Layer.Layer<SecureStorage> = Layer.succeed(
     write: (bearer) =>
       Effect.tryPromise(() =>
         SecureStore.setItemAsync(bearerKey, Redacted.value(bearer), keychain)
-      ).pipe(Effect.tapError(reportedFailure("write")), Effect.orDie),
+      ).pipe(
+        Effect.tapError(reportedFailure("write")),
+        Effect.mapError(() => SessionFailure.make({ reason: "Unavailable" }))
+      ),
     remove: Effect.tryPromise(() => SecureStore.deleteItemAsync(bearerKey, keychain)).pipe(
-      Effect.tapError(reportedFailure("removal")),
-      Effect.orDie
+      Effect.catch(reportedFailure("removal"))
     ),
   })
 );

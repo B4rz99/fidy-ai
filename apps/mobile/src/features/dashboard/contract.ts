@@ -2,6 +2,8 @@ import {
   Category,
   CategoryId,
   DashboardPeriod,
+  Direction,
+  SpendingGroupBy,
   TransactionId,
   WidgetId,
 } from "@fidy/server/client";
@@ -29,7 +31,7 @@ export const SpendingSection = Schema.TaggedStruct("Spending", {
   id: WidgetId,
   title: Schema.String,
   period: Schema.String,
-  groupBy: Schema.Literals(["category", "day", "month"]),
+  groupBy: SpendingGroupBy,
   groups: Schema.Array(SpendingGroup),
 });
 
@@ -64,7 +66,7 @@ export const RecentRow = Schema.Struct({
   category: Category,
   tone: ChartTone,
   amount: Schema.String,
-  direction: Schema.Literals(["inflow", "outflow"]),
+  direction: Direction,
   day: Schema.String,
 });
 
@@ -108,7 +110,10 @@ export type DashboardPresentation = typeof DashboardPresentation.Type;
 
 export const DashboardSignedOut = Schema.TaggedStruct("SignedOut", {});
 
-export const DashboardLoading = Schema.TaggedStruct("Loading", { period: DashboardPeriod });
+export const DashboardLoading = Schema.TaggedStruct("Loading", {
+  period: DashboardPeriod,
+  previous: Schema.OptionFromNullOr(DashboardPresentation),
+});
 
 export const DashboardReady = Schema.TaggedStruct("Ready", {
   period: DashboardPeriod,

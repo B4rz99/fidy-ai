@@ -1,12 +1,13 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Option } from "effect";
+import { Effect, FileSystem, Option, Schema } from "effect";
 import {
   type ColorScheme,
   type Palette,
   control,
   palettes,
   rounded,
+  spacing,
   typography,
 } from "../src/ui/tokens";
 
@@ -48,7 +49,59 @@ const paletteTokens: ReadonlyArray<readonly [keyof Omit<Palette, "chart">, strin
   ["border", "border-decorative-divider"],
   ["borderControl", "border-control"],
   ["focus", "focus-ring-color"],
+  ["primaryBorder", "button-primary-default-border"],
+  ["primaryPressedBorder", "button-primary-pressed-border"],
+  ["errorForeground", "semantic-error-foreground"],
+  ["errorSubtle", "semantic-error-subtle-background"],
 ];
+
+const frontMatterColors: ReadonlyArray<readonly [keyof Omit<Palette, "chart">, string, string]> = [
+  ["primary", "primary", "primary"],
+  ["onPrimary", "on-primary", "on-primary"],
+  ["primaryPressed", "primary-pressed", "primary-pressed"],
+  ["canvas", "neutral", "dark-canvas"],
+  ["surface", "surface", "dark-surface"],
+  ["text", "on-surface", "dark-text"],
+  ["textSecondary", "text-secondary", "dark-text-secondary"],
+  ["border", "border", "dark-border"],
+  ["borderControl", "border-control", "dark-border-control"],
+  ["focus", "focus", "dark-focus"],
+  ["success", "success", "success"],
+  ["warning", "warning", "warning"],
+  ["error", "error", "error"],
+  ["information", "information", "information"],
+  ["pending", "pending", "pending"],
+  ["onPastel", "on-pastel", "on-pastel"],
+];
+
+const DesignFrontMatter = Schema.Struct({
+  colors: Schema.Record(Schema.String, Schema.String),
+  spacing: Schema.Record(Schema.String, Schema.String),
+  rounded: Schema.Record(Schema.String, Schema.String),
+});
+
+const colorReference = /^\{colors\.([\w-]+)\}$/u;
+
+const frontMatterColor = (colors: Readonly<Record<string, string>>, name: string): string => {
+  const value = Option.getOrThrow(Option.fromUndefinedOr(colors[name]));
+
+  return Option.match(Option.fromNullishOr(colorReference.exec(value)), {
+    onNone: () => value.toUpperCase(),
+    onSome: ([, referenced = ""]) => frontMatterColor(colors, referenced),
+  });
+};
+
+const designFrontMatter = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+
+  const document = yield* fs.readFileString(
+    new URL("../../../DESIGN.md", import.meta.url).pathname
+  );
+
+  const [, yaml = ""] = document.split(/^---$/mu);
+
+  return yield* Schema.decodeUnknownEffect(DesignFrontMatter)(Bun.YAML.parse(yaml));
+});
 
 const typeTokens: ReadonlyArray<readonly [keyof typeof typography, string]> = [
   ["amount", "amount"],
@@ -87,6 +140,37 @@ it.layer(BunServices.layer)("design tokens", (it) => {
           ]);
         }
       }
+    })
+  );
+
+  it.effect("app colors, chart tones and spacing match the DESIGN.md front matter", () =>
+    Effect.gen(function* () {
+      const { colors, spacing: designSpacing, rounded: designRounded } = yield* designFrontMatter;
+
+      for (const scheme of ["light", "dark"] as const) {
+        for (const [key, light, dark] of frontMatterColors) {
+          expect([scheme, key, palettes[scheme][key]]).toEqual([
+            scheme,
+            key,
+            frontMatterColor(colors, scheme === "light" ? light : dark),
+          ]);
+        }
+
+        for (const [tone, value] of Object.entries(palettes[scheme].chart)) {
+          expect([scheme, tone, value]).toEqual([
+            scheme,
+            tone,
+            frontMatterColor(colors, `chart-${tone}`),
+          ]);
+        }
+      }
+
+      expect(
+        Object.fromEntries(Object.entries(spacing).map(([size, value]) => [size, `${value}px`]))
+      ).toEqual(
+        Object.fromEntries(Object.keys(spacing).map((size) => [size, designSpacing[size]]))
+      );
+      expect(`${rounded.full}px`).toBe(designRounded["full"]);
     })
   );
 

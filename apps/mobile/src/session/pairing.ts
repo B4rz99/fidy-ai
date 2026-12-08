@@ -9,6 +9,7 @@ import { Data, DateTime, Duration, Effect, Redacted, Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
 import type { StoredBearer } from "./secure-storage";
+import { failureDiagnostic } from "../transport/diagnostics";
 
 export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 
@@ -41,7 +42,9 @@ const redeemOnce = (
           Redemption.Pending({ retryAfter: Duration.seconds(limited.error.retryAfterSeconds) })
         )
       ),
-      Effect.tapError((cause) => Effect.logWarning("The app pairing was not redeemed", cause)),
+      Effect.tapError((failure) =>
+        Effect.logWarning("The app pairing was not redeemed", failureDiagnostic(failure))
+      ),
       Effect.mapError((failure) =>
         SessionFailure.make({
           reason: Schema.is(BrowserLoginPairingInvalidApi)(failure)

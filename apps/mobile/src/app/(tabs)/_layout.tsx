@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
 import { Navigator } from "../../navigation/navigator";
@@ -11,22 +11,12 @@ const segmentOf = (pathname: string): string => (pathname === "/" ? "index" : pa
 
 const pathnameOf = (segment: string): string => (segment === "index" ? "/" : `/${segment}`);
 
-const TabParams = Schema.Struct({ category: Schema.String });
-
-const decodeCategory = Schema.decodeUnknownOption(TabParams);
-
 const observeRoute = (route: AppRoute): void =>
   run(Effect.flatMap(Effect.service(Navigator), (navigator) => navigator.observe(route)));
 
 const observeFocus: NonNullable<NativeTabsProps["screenListeners"]> = ({ route }) => ({
   focus: () =>
-    Option.map(
-      routeAt({
-        pathname: pathnameOf(route.name),
-        category: Option.map(decodeCategory(route.params), ({ category }) => category),
-      }),
-      observeRoute
-    ),
+    Option.map(routeAt({ pathname: pathnameOf(route.name), params: route.params }), observeRoute),
 });
 
 export default function TabsLayout(): JSX.Element {

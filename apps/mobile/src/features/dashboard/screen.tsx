@@ -5,11 +5,12 @@ import type { JSX, ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarChart } from "../../ui/bar-chart";
-import { Text } from "../../ui/text";
+import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
-import { control, rounded, spacing } from "../../ui/tokens";
+import { control, rounded, spacing, typography } from "../../ui/tokens";
 import {
   type BudgetSection,
+  type DashboardPresentation,
   type DashboardSection,
   type DashboardState,
   type MetricSection,
@@ -90,9 +91,9 @@ const ValueRow = ({
     <Text variant="body" tone="primary" style={{ flex: 1 }} numberOfLines={2}>
       {label}
     </Text>
-    <Text variant="label" tone="primary">
+    <Amount variant="label" tone="primary">
       {value}
-    </Text>
+    </Amount>
   </View>
 );
 
@@ -101,22 +102,30 @@ const CategoryRow = ({
   value,
   color,
   onPress,
-}: Readonly<{ label: string; value: string; color: string; onPress: () => void }>): JSX.Element => (
-  <Pressable
-    onPress={onPress}
-    accessibilityRole="button"
-    accessibilityHint="Abre sus movimientos"
-    style={rowStyle}
-  >
-    <Swatch color={color} />
-    <Text variant="body" tone="primary" style={{ flex: 1 }} numberOfLines={2}>
-      {label}
-    </Text>
-    <Text variant="label" tone="primary">
-      {value}
-    </Text>
-  </Pressable>
-);
+}: Readonly<{ label: string; value: string; color: string; onPress: () => void }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint="Abre sus movimientos"
+      style={({ pressed }) => ({
+        ...rowStyle,
+        borderRadius: rounded.label,
+        backgroundColor: pressed ? palette.canvas : "transparent",
+      })}
+    >
+      <Swatch color={color} />
+      <Text variant="body" tone="primary" style={{ flex: 1 }}>
+        {label}
+      </Text>
+      <Amount variant="label" tone="primary">
+        {value}
+      </Amount>
+    </Pressable>
+  );
+};
 
 const Empty = ({ children }: Readonly<{ children: string }>): JSX.Element => (
   <Text variant="body" tone="secondary">
@@ -138,9 +147,9 @@ const SpendingCard = ({
         <View style={{ gap: spacing.md }}>
           {section.groups.map((group) => (
             <View key={group.currency} style={{ gap: spacing.sm }}>
-              <Text variant="sectionTitle" tone="primary">
+              <Amount variant="sectionTitle" tone="primary">
                 {group.total}
-              </Text>
+              </Amount>
               <BarChart
                 bars={group.bars}
                 labelled={section.groupBy !== "category"}
@@ -148,18 +157,25 @@ const SpendingCard = ({
                   .map((bar) => `${bar.label} ${bar.amount}`)
                   .join(", ")}`}
               />
-              {group.bars.flatMap((bar) =>
+              {group.bars.map((bar) =>
                 Option.match(bar.category, {
-                  onNone: () => [],
-                  onSome: (category) => [
+                  onNone: () => (
+                    <ValueRow
+                      key={bar.key}
+                      label={bar.label}
+                      value={bar.amount}
+                      color={Option.some(palette.chart[bar.tone])}
+                    />
+                  ),
+                  onSome: (category) => (
                     <CategoryRow
                       key={bar.key}
                       label={bar.label}
                       value={bar.amount}
                       color={palette.chart[bar.tone]}
                       onPress={() => onOpenCategory(category.id)}
-                    />,
-                  ],
+                    />
+                  ),
                 })
               )}
             </View>
@@ -184,10 +200,12 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
           Tracked: (progress) => (
             <View style={{ gap: spacing.sm }}>
               <Text variant="sectionTitle" tone="primary">
-                {progress.spent}
-                <Text variant="body" tone="secondary">
+                <Amount variant="sectionTitle" tone="primary">
+                  {progress.spent}
+                </Amount>
+                <Amount variant="body" tone="secondary">
                   {` de ${progress.cap}`}
-                </Text>
+                </Amount>
               </Text>
               <View
                 accessibilityRole="progressbar"
@@ -203,7 +221,7 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
                   style={{
                     width: `${progress.share * 100}%`,
                     height: "100%",
-                    backgroundColor: progress.over ? palette.error : palette.chart[section.tone],
+                    backgroundColor: progress.over ? palette.error : palette.primary,
                   }}
                 />
               </View>
@@ -218,46 +236,44 @@ const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Elem
   );
 };
 
-const RecentItem = ({
-  row,
-  onOpenCategory,
-}: Readonly<{ row: RecentRow; onOpenCategory: OpenCategory }>): JSX.Element => {
+const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
   const palette = usePalette();
 
   return (
-    <Pressable
-      onPress={() => onOpenCategory(row.category.id)}
-      accessibilityRole="button"
-      accessibilityHint="Abre los movimientos de esta categoría"
-      style={{ ...rowStyle, minHeight: control.recordRowHeight }}
+    <View
+      style={{
+        ...rowStyle,
+        minHeight: control.recordRowHeight,
+        alignItems: "flex-start",
+        paddingVertical: spacing.sm,
+      }}
     >
-      <Swatch color={palette.chart[row.tone]} />
+      <View style={{ height: typography.body.lineHeight, justifyContent: "center" }}>
+        <Swatch color={palette.chart[row.tone]} />
+      </View>
       <View style={{ flex: 1 }}>
-        <Text variant="body" tone="primary" numberOfLines={1}>
+        <Text variant="body" tone="primary">
           {row.counterparty}
         </Text>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="caption" tone="secondary">
           {`${row.category.label} · ${row.day}`}
         </Text>
       </View>
-      <Text variant="label" tone="primary">
+      <Amount variant="label" tone="primary" style={{ lineHeight: typography.body.lineHeight }}>
         {`${row.direction === "inflow" ? "+" : "−"}${row.amount}`}
-      </Text>
-    </Pressable>
+      </Amount>
+    </View>
   );
 };
 
-const RecentCard = ({
-  section,
-  onOpenCategory,
-}: Readonly<{ section: RecentSection; onOpenCategory: OpenCategory }>): JSX.Element => (
+const RecentCard = ({ section }: Readonly<{ section: RecentSection }>): JSX.Element => (
   <Card title={section.title} caption={Option.none()}>
     {section.rows.length === 0 ? (
       <Empty>Aún no hay transacciones.</Empty>
     ) : (
       <View>
         {section.rows.map((row) => (
-          <RecentItem key={row.id} row={row} onOpenCategory={onOpenCategory} />
+          <RecentItem key={row.id} row={row} />
         ))}
       </View>
     )}
@@ -297,7 +313,7 @@ const Section = ({
     Match.tagsExhaustive({
       Spending: (spending) => <SpendingCard section={spending} onOpenCategory={onOpenCategory} />,
       Budget: (budget) => <BudgetCard section={budget} />,
-      Recent: (recent) => <RecentCard section={recent} onOpenCategory={onOpenCategory} />,
+      Recent: (recent) => <RecentCard section={recent} />,
       Metric: (metric) => <MetricCard section={metric} />,
     })
   );
@@ -332,8 +348,22 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
   const palette = usePalette();
 
   return (
-    <View style={{ gap: spacing.md, paddingVertical: spacing.xl, alignItems: "flex-start" }}>
-      <Empty>No pudimos cargar tu tablero.</Empty>
+    <View
+      accessibilityRole="alert"
+      style={{
+        gap: spacing.md,
+        padding: spacing.md,
+        alignItems: "flex-start",
+        borderRadius: rounded.control,
+        backgroundColor: palette.errorSubtle,
+      }}
+    >
+      <Text variant="label" tone="primary" style={{ color: palette.errorForeground }}>
+        No pudimos cargar tu tablero.
+      </Text>
+      <Text variant="body" tone="primary">
+        Revisa tu conexión e inténtalo de nuevo.
+      </Text>
       <Pressable
         onPress={onRetry}
         accessibilityRole="button"
@@ -342,6 +372,8 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
           paddingHorizontal: spacing.lg,
           justifyContent: "center",
           borderRadius: rounded.control,
+          borderWidth: 1,
+          borderColor: pressed ? palette.primaryPressedBorder : palette.primaryBorder,
           backgroundColor: pressed ? palette.primaryPressed : palette.primary,
         })}
       >
@@ -360,6 +392,26 @@ const Header = ({ title, picker }: Readonly<{ title: string; picker: ReactNode }
     </Text>
     {picker}
   </View>
+);
+
+const Loaded = ({
+  dashboard,
+  picker,
+  onOpenCategory,
+}: Readonly<{
+  dashboard: DashboardPresentation;
+  picker: ReactNode;
+  onOpenCategory: OpenCategory;
+}>): JSX.Element => (
+  <>
+    <Header title={dashboard.title} picker={picker} />
+    {dashboard.sections.map((section) => (
+      <Section key={section.id} section={section} onOpenCategory={onOpenCategory} />
+    ))}
+    <Text variant="caption" tone="secondary">
+      {`Calculado a las ${dashboard.calculatedAt}`}
+    </Text>
+  </>
 );
 
 const Body = ({
@@ -382,12 +434,30 @@ const Body = ({
           <Empty>Inicia sesión para ver tu tablero.</Empty>
         </>
       ),
-      Loading: ({ period }) => (
-        <>
-          <Header title="Inicio" picker={picker(period)} />
-          <ActivityIndicator accessibilityLabel="Cargando tablero" color={palette.text} />
-        </>
-      ),
+      Loading: ({ period, previous }) =>
+        Option.match(previous, {
+          onNone: () => (
+            <>
+              <Header title="Inicio" picker={picker(period)} />
+              <ActivityIndicator accessibilityLabel="Cargando tablero" color={palette.text} />
+            </>
+          ),
+          onSome: (dashboard) => (
+            <Loaded
+              dashboard={dashboard}
+              picker={
+                <>
+                  <ActivityIndicator
+                    accessibilityLabel="Actualizando tablero"
+                    color={palette.text}
+                  />
+                  {picker(period)}
+                </>
+              }
+              onOpenCategory={onOpenCategory}
+            />
+          ),
+        }),
       Failed: ({ period }) => (
         <>
           <Header title="Inicio" picker={picker(period)} />
@@ -395,15 +465,7 @@ const Body = ({
         </>
       ),
       Ready: ({ period, dashboard }) => (
-        <>
-          <Header title={dashboard.title} picker={picker(period)} />
-          {dashboard.sections.map((section) => (
-            <Section key={section.id} section={section} onOpenCategory={onOpenCategory} />
-          ))}
-          <Text variant="caption" tone="secondary">
-            {`Calculado a las ${dashboard.calculatedAt}`}
-          </Text>
-        </>
+        <Loaded dashboard={dashboard} picker={picker(period)} onOpenCategory={onOpenCategory} />
       ),
     })
   );

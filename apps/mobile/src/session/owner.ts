@@ -20,6 +20,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
 import { redeemApprovedPairing } from "./pairing";
 import { SecureStorage } from "./secure-storage";
+import { failureDiagnostic } from "../transport/diagnostics";
 import { BearerTransport } from "../transport/http";
 
 const unauthorizedStatus = 401;
@@ -84,14 +85,38 @@ const makeSessionRegistry = Effect.gen(function* () {
 
   yield* Effect.addFinalizer(() => Effect.map(SubscriptionRef.get(registry), disposeRegistry));
 
-  const retire = Effect.gen(function* () {
-    yield* storage.remove;
-    const previous = yield* SubscriptionRef.getAndSet(registry, AtomRegistry.make());
+  const replaceIfCurrent = (
+    expected: AtomRegistry.AtomRegistry
+  ): Effect.Effect<Option.Option<AtomRegistry.AtomRegistry>> =>
+    SubscriptionRef.modifySome(registry, (current) =>
+      current === expected
+        ? [Option.some(current), Option.some(AtomRegistry.make())]
+        : [Option.none(), Option.none()]
+    );
 
-    previous.dispose();
+  const retireIfCurrent = Effect.fnUntraced(function* (
+    expected: AtomRegistry.AtomRegistry
+  ): Effect.fn.Return<SessionState> {
+    const retired = yield* replaceIfCurrent(expected);
+
+    if (Option.isNone(retired)) return signedOut;
+
+    yield* storage.remove;
+    retired.value.dispose();
 
     return signedOut;
   });
+
+  const retire = Effect.flatMap(SubscriptionRef.get(registry), retireIfCurrent);
+
+  const writeIfCurrent = <Value, Update>(
+    expected: AtomRegistry.AtomRegistry,
+    atom: Atom.Writable<Value, Update>,
+    value: Update
+  ): Effect.Effect<void> =>
+    Effect.sync(() => {
+      if (SubscriptionRef.getUnsafe(registry) === expected) expected.set(atom, value);
+    });
 
   const project = (state: SessionState): Effect.Effect<SessionState> =>
     Effect.map(SubscriptionRef.get(registry), (current) => {
@@ -104,6 +129,8 @@ const makeSessionRegistry = Effect.gen(function* () {
     current: SubscriptionRef.get(registry),
     changes: SubscriptionRef.changes(registry),
     retire,
+    retireIfCurrent,
+    writeIfCurrent,
     project,
   };
 });
@@ -114,6 +141,12 @@ export class WebSessionOwner extends Context.Service<
     readonly login: (approve: PairingApprover) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
+    readonly retireIfCurrent: (registry: AtomRegistry.AtomRegistry) => Effect.Effect<SessionState>;
+    readonly writeIfCurrent: <Value, Update>(
+      registry: AtomRegistry.AtomRegistry,
+      atom: Atom.Writable<Value, Update>,
+      value: Update
+    ) => Effect.Effect<void>;
     readonly registry: Effect.Effect<AtomRegistry.AtomRegistry>;
     readonly registries: Stream.Stream<AtomRegistry.AtomRegistry>;
   }
@@ -140,7 +173,9 @@ export class WebSessionOwner extends Context.Service<
       }
 
       const started = yield* anonymous.appLogin.startPairing().pipe(
-        Effect.tapError((cause) => Effect.logWarning("The app pairing did not start", cause)),
+        Effect.tapError((failure) =>
+          Effect.logWarning("The app pairing did not start", failureDiagnostic(failure))
+        ),
         Effect.mapError(() => unavailable())
       );
 
@@ -170,9 +205,9 @@ export class WebSessionOwner extends Context.Service<
         Effect.catch((failure) =>
           failure.reason === "SignedOut"
             ? Effect.succeed(signedOut)
-            : Effect.logWarning("WebSession state kept the last projection", failure).pipe(
-                Effect.andThen(projected)
-              )
+            : Effect.logWarning("WebSession state kept the last projection", {
+                reason: failure.reason,
+              }).pipe(Effect.andThen(projected))
         )
       );
     }).pipe(Effect.withSpan("WebSessionOwner.state"));
@@ -181,6 +216,8 @@ export class WebSessionOwner extends Context.Service<
       login,
       logout,
       state,
+      retireIfCurrent: registry.retireIfCurrent,
+      writeIfCurrent: registry.writeIfCurrent,
       registry: registry.current,
       registries: registry.changes,
     });

@@ -39,7 +39,7 @@ const settle = Effect.gen(function* () {
     : yield* dashboard.state;
 });
 
-export const runCommand = Effect.fn(function* (
+export const runCommand = Effect.fn("AppCommand.run")(function* (
   command: AppCommand
 ): Effect.fn.Return<AppState, SessionFailure, AppServices> {
   const owner = yield* WebSessionOwner;

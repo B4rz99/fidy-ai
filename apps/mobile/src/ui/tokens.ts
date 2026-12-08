@@ -6,6 +6,8 @@ export type Palette = Readonly<{
   primary: string;
   onPrimary: string;
   primaryPressed: string;
+  primaryBorder: string;
+  primaryPressedBorder: string;
   canvas: string;
   surface: string;
   raised: string;
@@ -17,6 +19,8 @@ export type Palette = Readonly<{
   success: string;
   warning: string;
   error: string;
+  errorForeground: string;
+  errorSubtle: string;
   information: string;
   pending: string;
   onPastel: string;
@@ -48,6 +52,8 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     primary: brandGreen,
     onPrimary: "#141414",
     primaryPressed: "#6BA414",
+    primaryBorder: "#141414",
+    primaryPressedBorder: "#141414",
     canvas: "#FFFAF6",
     surface: "#FFFFFF",
     raised: "#FFFFFF",
@@ -57,12 +63,16 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     borderControl: "#76716B",
     focus: "#141414",
     ...pastels,
+    errorForeground: "#9F2723",
+    errorSubtle: "#FDEAE7",
     chart,
   },
   dark: {
     primary: brandGreen,
     onPrimary: "#141414",
     primaryPressed: "#6BA414",
+    primaryBorder: brandGreen,
+    primaryPressedBorder: "#6BA414",
     canvas: "#141414",
     surface: "#202020",
     raised: "#2E2E2E",
@@ -72,6 +82,8 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     borderControl: "#858585",
     focus: "#FFF6EF",
     ...pastels,
+    errorForeground: "#FFB0A8",
+    errorSubtle: "#3B2323",
     chart,
   },
 };

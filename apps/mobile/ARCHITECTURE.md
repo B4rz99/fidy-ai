@@ -21,9 +21,10 @@ to the server through the same public client declarations as the web and CLI. Re
 | `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                              |
 | `cli`            | The `fidy-app` host process and its command-line client                                         |
 
-Features import each other only through `feature.tsx`. Session, transport and UI never import
-features, commands, the bridge or native composition. Only `src/app`, `src/native`, `src/ui` and
-feature screens import React Native or Expo; `lint:deps` enforces both. A native adapter lives in the slice that uses it as an Effect service and moves to a
+Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
+for headless behavior. Session, transport and UI never import features, commands, the bridge or
+native composition. Only `src/app`, `src/native`, `src/ui` components and feature screens import
+React, React Native, Expo or chart libraries; `lint:deps` enforces all three. A native adapter lives in the slice that uses it as an Effect service and moves to a
 shared owner only when a second slice needs it.
 
 ## Headless runtime
@@ -41,13 +42,15 @@ bun run fidy-app state
 bun run fidy-app logout
 bun run fidy-app open movimientos
 bun run fidy-app period last-month
+bun run fidy-app seed --as alice --ledger full
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
 script. The same seam seeds a fixture User's ledger for screens that need data:
-`curl -X POST 127.0.0.1:4177/seed -d '{"as":"alice","ledger":"full"}'` (`full` or `worst-case`, once
-per server run). The driver supplies that approval step to the WebSession owner, which then redeems the
-pairing exactly as in production.
+`bun run fidy-app seed --as alice --ledger full` (`full` or `worst-case`, once per server run).
+`LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
+exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
+the Dashboard failure state.
 
 ## Remote mode
 

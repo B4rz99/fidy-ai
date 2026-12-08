@@ -4,7 +4,10 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-const bridgeMarker = "RemoteBridge.connection";
+const bridgeMarkers = ["RemoteBridge.connection", "AppCommand.run", "LoginApproval.approve"];
+
+const containsBridge = (line: string): boolean =>
+  bridgeMarkers.some((marker) => line.includes(marker));
 
 const platforms = ["ios", "android"] as const;
 
@@ -66,12 +69,9 @@ const exportBundle = Effect.fn("exportBundle")(function* (platform: Platform, bu
   const bundles = yield* fs.readDirectory(bundleDir);
 
   const matches = yield* Effect.forEach(bundles, (bundle) =>
-    fs.stream(path.join(bundleDir, bundle)).pipe(
-      Stream.decodeText(),
-      Stream.splitLines,
-      Stream.filter((line) => line.includes(bridgeMarker)),
-      Stream.runHead
-    )
+    fs
+      .stream(path.join(bundleDir, bundle))
+      .pipe(Stream.decodeText(), Stream.splitLines, Stream.filter(containsBridge), Stream.runHead)
   );
 
   return matches.some(Option.isSome);
@@ -82,7 +82,7 @@ const checkPlatform = Effect.fn("checkPlatform")(function* (platform: Platform) 
     return yield* StoreBundleViolation.make({
       platform,
       build: "development",
-      message: `the development bundle lacks ${bridgeMarker}, so the store check proves nothing`,
+      message: `the development bundle lacks the bridge markers, so the store check proves nothing`,
     });
   }
 

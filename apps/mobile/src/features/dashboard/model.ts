@@ -4,16 +4,18 @@ import {
   FidyApi,
   TokenAuthorizationClientAnonymousLive,
 } from "@fidy/server/client";
-import { Context, Effect, Layer, Match, Predicate, Semaphore } from "effect";
+import { Context, Effect, Layer, Match, Option, Predicate, Semaphore } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { Atom } from "effect/reactivity";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 import { Movimientos } from "../../navigation/routes";
 import { Navigator } from "../../navigation/navigator";
 import { ApiOrigin, WebSessionOwner, sessionAtom } from "../../session/owner";
+import { causeDiagnostic } from "../../transport/diagnostics";
 import { BearerTransport } from "../../transport/http";
 import {
   DashboardFailed,
   DashboardLoading,
+  type DashboardPresentation,
   DashboardReady,
   DashboardSignedOut,
   type DashboardState,
@@ -34,8 +36,21 @@ const selectedPeriod = (state: DashboardState): DashboardPeriod =>
     Match.orElse(({ period }) => period)
   );
 
-const isSettled = (state: DashboardState): boolean =>
-  Predicate.isTagged(state, "Ready") || Predicate.isTagged(state, "Loading");
+const loadedContent = (state: DashboardState): Option.Option<DashboardPresentation> =>
+  Match.value(state).pipe(
+    Match.tag("Ready", ({ dashboard }) => Option.some(dashboard)),
+    Match.tag("Loading", ({ previous }) => previous),
+    Match.orElse(() => Option.none())
+  );
+
+const projectInto = (
+  owner: WebSessionOwner["Service"],
+  registry: AtomRegistry.AtomRegistry,
+  state: DashboardState
+): Effect.Effect<DashboardState> =>
+  Effect.as(owner.writeIfCurrent(registry, dashboardAtom, state), state);
+
+const isSettled = (state: DashboardState): boolean => !Predicate.isTagged(state, "SignedOut");
 
 const makeDashboardClient = Effect.gen(function* () {
   const transport = yield* BearerTransport;
@@ -64,13 +79,6 @@ export class DashboardModel extends Context.Service<
     const client = yield* makeDashboardClient;
     const serial = yield* Semaphore.make(1);
 
-    const project = (state: DashboardState): Effect.Effect<DashboardState> =>
-      Effect.map(owner.registry, (registry) => {
-        registry.set(dashboardAtom, state);
-
-        return state;
-      });
-
     const state = Effect.map(owner.registry, (registry) => registry.get(dashboardAtom)).pipe(
       Effect.withSpan("DashboardModel.state")
     );
@@ -79,11 +87,16 @@ export class DashboardModel extends Context.Service<
       Effect.gen(function* () {
         const registry = yield* owner.registry;
 
+        const project = (next: DashboardState): Effect.Effect<DashboardState> =>
+          projectInto(owner, registry, next);
+
         if (Predicate.isTagged(registry.get(sessionAtom), "SignedOut")) {
           return yield* project(DashboardSignedOut.make({}));
         }
 
-        yield* project(DashboardLoading.make({ period }));
+        yield* project(
+          DashboardLoading.make({ period, previous: loadedContent(registry.get(dashboardAtom)) })
+        );
 
         return yield* client.getDashboardView({ query: { period } }).pipe(
           Effect.catchTag("DashboardUninitialized", () =>
@@ -96,10 +109,10 @@ export class DashboardModel extends Context.Service<
             project(DashboardReady.make({ period, dashboard: presentDashboard(data) }))
           ),
           Effect.catchIf(isUnauthenticated, () =>
-            Effect.andThen(owner.state, project(DashboardSignedOut.make({})))
+            Effect.andThen(owner.retireIfCurrent(registry), project(DashboardSignedOut.make({})))
           ),
           Effect.catchCause((cause) =>
-            Effect.logWarning("Dashboard read failed", cause).pipe(
+            Effect.logWarning("Dashboard read failed", causeDiagnostic(cause)).pipe(
               Effect.andThen(project(DashboardFailed.make({ period })))
             )
           )
@@ -116,9 +129,9 @@ export class DashboardModel extends Context.Service<
       ),
       selectPeriod: load,
       openCategory: (category) =>
-        navigator
-          .open(Movimientos.make({ category }))
-          .pipe(Effect.withSpan("DashboardModel.openCategory")),
+        Effect.flatMap(state, (current) =>
+          navigator.open(Movimientos.make({ category, period: selectedPeriod(current) }))
+        ).pipe(Effect.withSpan("DashboardModel.openCategory")),
     });
   });
 

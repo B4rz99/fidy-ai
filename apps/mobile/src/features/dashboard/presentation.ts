@@ -1,7 +1,12 @@
-import type { DashboardView, DashboardWidgetView } from "@fidy/server/client";
+import {
+  type DashboardView,
+  type DashboardWidgetView,
+  formatMoney,
+  formatMoneyWithCode,
+} from "@fidy/server/client";
 import { BigDecimal, DateTime, Match, Option } from "effect";
 import { categoryTone } from "../../ui/category-tone";
-import { formatMoney, moneyShare } from "../../ui/money";
+import { moneyShare } from "../../ui/money";
 import {
   BudgetMissing,
   BudgetSection,
@@ -127,7 +132,7 @@ const spendingSection = (
 
     return {
       currency,
-      total: formatMoney({ money: { amount: total, currency }, locale }),
+      total: formatMoneyWithCode({ money: { amount: total, currency }, locale }),
       bars: spent.map(({ bucket, outflow }) => ({
         ...bucketLabel(bucket.key, locale),
         amount: formatMoney({ money: { amount: outflow, currency }, locale }),
@@ -160,8 +165,8 @@ const budgetSection = (
       result.availability === "missing-budget"
         ? BudgetMissing.make({})
         : BudgetTracked.make({
-            spent: formatMoney({ money: result.spent, locale }),
-            cap: formatMoney({ money: result.cap, locale }),
+            spent: formatMoneyWithCode({ money: result.spent, locale }),
+            cap: formatMoneyWithCode({ money: result.cap, locale }),
             share: moneyShare({ part: result.spent.amount, whole: result.cap.amount }),
             over: result.status.type === "over",
             status: Match.value(result.status).pipe(
@@ -185,6 +190,11 @@ const recentSection = (
     timeZone: context.timeZone,
   });
 
+  const format =
+    new Set(result.transactions.map((transaction) => transaction.money.currency)).size > 1
+      ? formatMoneyWithCode
+      : formatMoney;
+
   return RecentSection.make({
     id: widget.id,
     title: titleOf(widget),
@@ -193,7 +203,7 @@ const recentSection = (
       counterparty: Option.getOrElse(transaction.counterparty, () => transaction.category.label),
       category: transaction.category,
       tone: categoryTone(transaction.category.id),
-      amount: formatMoney({ money: transaction.money, locale: context.locale }),
+      amount: format({ money: transaction.money, locale: context.locale }),
       direction: transaction.direction,
       day: day.format(DateTime.toEpochMillis(transaction.occurredAt)),
     })),

@@ -1,6 +1,7 @@
 import type { AuthenticatedAppPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Option, Ref } from "effect";
 import { BearerSource } from "../transport/http";
+import type { SessionFailure } from "./contract";
 
 export type StoredBearer = AuthenticatedAppPairing["session"];
 
@@ -8,7 +9,7 @@ export class SecureStorage extends Context.Service<
   SecureStorage,
   {
     readonly read: Effect.Effect<Option.Option<StoredBearer>>;
-    readonly write: (bearer: StoredBearer) => Effect.Effect<void>;
+    readonly write: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly remove: Effect.Effect<void>;
   }
 >()("@fidy/mobile/session/secure-storage/SecureStorage") {

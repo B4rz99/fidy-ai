@@ -32,7 +32,17 @@ export default {
       comment:
         "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI and feature screens may import them.",
       from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
-      to: { path: "(?:^|/)node_modules/(?:react-native|expo|expo-[^/]+|@expo/[^/]+)/" },
+      to: {
+        path: "(?:^|/)node_modules/(?:react|react-native|react-native-[^/]+|@effect/atom-react|victory-native|expo|expo-[^/]+|@expo/[^/]+|@expo-google-fonts/[^/]+)/",
+      },
+    },
+    {
+      name: "behavior-avoids-ui-components",
+      severity: "error",
+      comment:
+        "UI components render through React Native, so headless behavior uses only UI values such as tokens and tones.",
+      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+      to: { path: "^src/ui/[^/]+\\.tsx$" },
     },
     {
       name: "features-are-sealed",
@@ -41,7 +51,10 @@ export default {
       from: { path: "^src/features/([^/]+)/" },
       to: {
         path: "^src/features/",
-        pathNot: ["^src/features/$1/", "^src/features/[^/]+/feature\\.tsx$"],
+        pathNot: [
+          "^src/features/$1/",
+          "^src/features/[^/]+/(?:feature\\.tsx|contract\\.ts|model\\.ts)$",
+        ],
       },
     },
     {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { type AppCommand, Login, Logout, Open, State } from "../src/commands/catalog";
 import { bridgePort } from "../src/bridge/protocol";
@@ -20,6 +20,7 @@ const usage = `Usage:
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
   fidy-app [--remote] category <CategoryId>
+  fidy-app seed --as <alice|bob> --ledger <full|worst-case>
 
 --remote drives the development build running in a simulator instead of the headless host.`;
 
@@ -94,6 +95,50 @@ const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =
     : Option.none();
 };
 
+const noContentStatus = 204;
+
+const FixtureLedger = Schema.NonEmptyString;
+
+const SeedOutput = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({ seeded: Schema.Struct({ as: FixtureName, ledger: FixtureLedger }) }),
+    Schema.Struct({ error: Schema.Literal("Unavailable") }),
+  ])
+);
+
+const seed = Effect.gen(function* () {
+  const request = Option.all({
+    as: Option.flatMap(flagValue(args, "--as"), Schema.decodeUnknownOption(FixtureName)),
+    ledger: Option.flatMap(flagValue(args, "--ledger"), Schema.decodeUnknownOption(FixtureLedger)),
+  });
+
+  if (Option.isNone(request)) {
+    yield* Console.error(usage);
+    process.exitCode = 2;
+
+    return;
+  }
+
+  const http = yield* HttpClient.HttpClient;
+
+  const seedRequest = HttpClientRequest.post(new URL("/seed", yield* fixtureOrigin)).pipe(
+    HttpClientRequest.bodyJsonUnsafe(request.value)
+  );
+
+  const seeded = yield* http.execute(seedRequest).pipe(
+    Effect.map((response) => response.status === noContentStatus),
+    Effect.orElseSucceed(() => false)
+  );
+
+  if (!seeded) process.exitCode = 1;
+
+  yield* Console.log(
+    yield* Schema.encodeEffect(SeedOutput)(
+      seeded ? { seeded: request.value } : { error: "Unavailable" }
+    )
+  );
+});
+
 const client = Effect.gen(function* () {
   const command = parseCommand(args);
 
@@ -134,13 +179,15 @@ const hostTransport = Layer.unwrap(
 const program = Effect.gen(function* () {
   if (verb === "host") return yield* host;
 
+  if (verb === "seed") return yield* seed;
+
   return yield* client;
 });
 
 BunRuntime.runMain(
   program.pipe(
     Effect.provide(
-      (verb === "host" || remote ? nativeHttpClient : hostTransport).pipe(
+      (verb === "host" || verb === "seed" || remote ? nativeHttpClient : hostTransport).pipe(
         Layer.provideMerge(BunServices.layer)
       )
     )

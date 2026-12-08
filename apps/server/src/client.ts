@@ -121,6 +121,7 @@ export {
   type LayoutNodeFor,
   DashboardEdit,
   DashboardPeriod,
+  SpendingGroupBy,
   maximumSplitWeight,
   minimumSplitWeight,
   SplitWeight,
@@ -213,11 +214,16 @@ export type {
 
 export { BudgetMonth } from "~/core/budgets/contract";
 
-export { Currency, currencyMetadata } from "~/core/_shared/money";
+export { Currency, currencyMetadata, formatMoney, formatMoneyWithCode } from "~/core/_shared/money";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
+export {
+  Direction,
+  Transaction,
+  TransactionId,
+  TransactionQueryValues,
+} from "~/core/transactions/contract";
 
-export { Category, CategoryId } from "~/core/categories/contract";
+export { Category, CategoryId, categoryIds } from "~/core/categories/contract";
 
 export { User } from "~/core/identity/contract";
 

@@ -1,27 +1,28 @@
+import { type CategoryId, categoryIds } from "@fidy/server/client";
 import { Schema } from "effect";
 
 export const ChartTone = Schema.Literals(["sage", "sky", "peach", "lavender", "butter", "rose"]);
 
 export type ChartTone = typeof ChartTone.Type;
 
-const categoryTones = new Map<string, ChartTone>([
-  ["10000000-0000-4000-8000-000000000001", "rose"],
-  ["10000000-0000-4000-8000-000000000002", "peach"],
-  ["10000000-0000-4000-8000-000000000003", "sage"],
-  ["10000000-0000-4000-8000-000000000004", "lavender"],
-  ["10000000-0000-4000-8000-000000000005", "butter"],
-  ["10000000-0000-4000-8000-000000000006", "sky"],
-  ["10000000-0000-4000-8000-000000000007", "sage"],
-  ["10000000-0000-4000-8000-000000000008", "lavender"],
-  ["10000000-0000-4000-8000-000000000009", "sage"],
-  ["10000000-0000-4000-8000-000000000010", "sky"],
-  ["10000000-0000-4000-8000-000000000011", "butter"],
-  ["10000000-0000-4000-8000-000000000012", "rose"],
-  ["10000000-0000-4000-8000-000000000013", "sky"],
-  ["10000000-0000-4000-8000-000000000014", "peach"],
-  ["10000000-0000-4000-8000-000000000015", "sage"],
-  ["10000000-0000-4000-8000-000000000016", "peach"],
+const categoryTones = new Map<CategoryId, ChartTone>([
+  [categoryIds.restaurantes, "rose"],
+  [categoryIds.domicilios, "peach"],
+  [categoryIds.mercado, "sage"],
+  [categoryIds.transporte, "lavender"],
+  [categoryIds.vivienda, "butter"],
+  [categoryIds.servicios, "sky"],
+  [categoryIds.salud, "sage"],
+  [categoryIds.educacion, "lavender"],
+  [categoryIds.compras, "sage"],
+  [categoryIds.entretenimiento, "sky"],
+  [categoryIds.viajes, "butter"],
+  [categoryIds.impuestos, "rose"],
+  [categoryIds.transferencias, "sky"],
+  [categoryIds.retirosDeEfectivo, "peach"],
+  [categoryIds.ingresos, "sage"],
+  [categoryIds.otros, "peach"],
 ]);
 
-export const categoryTone = (categoryId: string): ChartTone =>
+export const categoryTone = (categoryId: CategoryId): ChartTone =>
   categoryTones.get(categoryId) ?? "peach";

@@ -2,7 +2,7 @@ import { Effect, Match, Option, Queue, Schedule, Schema } from "effect";
 import { type AppCommand, type AppServices, runCommand } from "../commands/catalog";
 import { LoginApproval } from "../commands/login-approval";
 import { SessionFailure } from "../session/contract";
-import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame } from "./protocol";
+import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 
 export type BridgeServices = Exclude<AppServices, LoginApproval>;
 
@@ -64,5 +64,14 @@ const connection = Effect.fn("RemoteBridge.connection")(function* (origin: strin
   });
 });
 
-export const runBridge = (origin: string): Effect.Effect<never, never, BridgeServices> =>
-  connection(origin).pipe(Effect.repeat(Schedule.spaced("1 second")), Effect.andThen(Effect.never));
+export const runBridge = ({
+  host,
+  port,
+}: Readonly<{ host: string; port: number }>): Effect.Effect<never, never, BridgeServices> =>
+  connection(`ws://${host}:${port}`).pipe(
+    Effect.repeat(Schedule.spaced("1 second")),
+    Effect.andThen(Effect.never)
+  );
+
+export const runDevelopmentBridge = (host: string): Effect.Effect<never, never, BridgeServices> =>
+  runBridge({ host, port: bridgePort });

@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { CategoryId } from "@fidy/server/client";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { categoryIds } from "@fidy/server/client";
+import { Effect, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
@@ -21,7 +21,7 @@ import { localServer } from "./local-server";
 
 const testBridgePort = 4198;
 
-const restaurantes = Schema.decodeSync(CategoryId)("10000000-0000-4000-8000-000000000001");
+const restaurantes = categoryIds.restaurantes;
 
 const seedFullLedger = Effect.fn(function* (fixtures: string) {
   const client = yield* HttpClient.HttpClient;
@@ -51,7 +51,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
         );
 
-        yield* runBridge(`ws://127.0.0.1:${testBridgePort}`).pipe(
+        yield* runBridge({ host: "127.0.0.1", port: testBridgePort }).pipe(
           Effect.provideContext(services),
           Effect.forkScoped
         );
@@ -88,7 +88,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         });
 
         expect(yield* remote(OpenCategory.make({ category: restaurantes }))).toMatchObject({
-          route: Movimientos.make({ category: restaurantes }),
+          route: Movimientos.make({ category: restaurantes, period: "last-month" }),
         });
 
         expect(yield* remote(Open.make({ route: Movimientos.make({}) }))).toMatchObject({

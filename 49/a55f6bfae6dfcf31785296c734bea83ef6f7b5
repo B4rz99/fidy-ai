@@ -1,0 +1,22 @@
+apps/server/cloudflare/browser-login/internal/local-pairing.ts
+  s_ef745b7c44c118::t_a7e945fb831257 79
+apps/server/cloudflare/login-email-worker.test-fixture.ts
+  s_ef745b7c44c118::t_5bc15b2c267456 72
+  s_ef745b7c44c118::t_e7931db84b5915 11-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "49a55f6bfae6dfcf31785296c734bea83ef6f7b5",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

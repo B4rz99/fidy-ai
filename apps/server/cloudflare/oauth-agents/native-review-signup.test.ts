@@ -50,7 +50,9 @@ const Completion = Schema.Union([
   Schema.Struct({ status: Schema.Literal("approved") }),
 ]);
 
-const readCompletion = (response: Response): Effect.Effect<typeof Completion.Type, unknown> =>
+const readCompletion = (
+  response: Pick<Response, "json">
+): Effect.Effect<typeof Completion.Type, Schema.SchemaError> =>
   Effect.flatMap(
     native(() => response.json()),
     Schema.decodeUnknownEffect(Completion)

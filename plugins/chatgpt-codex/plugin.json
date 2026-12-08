@@ -1,0 +1,104 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fidy",
+  "version": "1.0.0",
+  "description": "Registra y consulta tus finanzas personales en Colombia con tu propio agente.",
+  "author": {
+    "name": "Fidy",
+    "email": "obarboza@fidyapp.com",
+    "url": "https://fidyapp.com"
+  },
+  "homepage": "https://fidyapp.com",
+  "keywords": ["finanzas personales", "gastos", "colombia"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Fidy",
+        "shortDescription": "Registra y consulta tus gastos",
+        "longDescription": "Fidy organiza tus finanzas personales en Colombia y las pone a disposición de tu propio agente. Registra gastos e ingresos en lenguaje natural, corrige cualquier dato del mismo registro sin duplicarlo, consulta tus movimientos por fecha, categoría y moneda, y lleva presupuestos y gastos recurrentes. Si reenvías los correos de tus bancos, Fidy registra esos movimientos automáticamente y te avisa cuando algo necesita tu revisión. Fidy no es un banco y no ejecuta transferencias: solo organiza la información de tu propia cuenta, con los permisos y la duración que tú apruebas al conectar. Tu cuenta se crea en la misma pantalla de revisión de la conexión; no necesitas contraseñas, tokens ni códigos.",
+        "developerName": "Fidy",
+        "category": "Finance",
+        "capabilities": [
+          "Registrar gastos e ingresos en lenguaje natural",
+          "Corregir transacciones sin duplicarlas",
+          "Consultar movimientos por fecha, categoría y moneda",
+          "Presupuestos mensuales y gastos recurrentes",
+          "Captura automática de correos bancarios reenviados",
+          "Avisos de la cuenta dentro del agente"
+        ],
+        "websiteURL": "https://fidyapp.com",
+        "supportURL": "https://fidyapp.com/contact",
+        "privacyPolicyURL": "https://fidyapp.com/politica",
+        "termsOfServiceURL": "https://fidyapp.com/terminos",
+        "defaultPrompt": [
+          "Registra un almuerzo de 25 mil pesos de hoy",
+          "¿Cuánto he gastado este mes por categoría?",
+          "Corrige el monto de mi último gasto a 26 mil pesos"
+        ],
+        "brandColor": "#456821",
+        "brandColorDark": "#88cc20",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Record an expense in natural language",
+              "prompt": "Registra un almuerzo de 25 mil pesos de hoy",
+              "tools_triggered": "transactions.createTransaction",
+              "expected_behavior": "Creates one outflow Transaction for 25,000 COP dated today in America/Bogota and shows the created record with its amount, date and category. No confirmation screen is required for an ordinary recording."
+            },
+            {
+              "description": "Correct the same transaction without duplicating it",
+              "prompt": "Corrige el monto del almuerzo que acabo de registrar a 26 mil pesos",
+              "tools_triggered": "transactions.listTransactions, transactions.updateTransaction",
+              "expected_behavior": "Finds the previously recorded transaction and updates its amount to 26,000 COP on the same record. The transaction count does not increase and the corrected record keeps its other data."
+            },
+            {
+              "description": "Query spending by category",
+              "prompt": "¿Cuánto he gastado este mes por categoría?",
+              "tools_triggered": "transactions.listTransactions",
+              "expected_behavior": "Lists the month's outflow transactions in COP and summarizes them grouped by category, stating the exact dates and currency used. It does not invent movements that are not recorded."
+            },
+            {
+              "description": "Set up automatic email capture",
+              "prompt": "Quiero que los correos de mi banco se registren solos, ¿cómo lo configuro?",
+              "tools_triggered": "onboarding.getOnboarding, ingestion.getEmailForwarding",
+              "expected_behavior": "Asks before touching any mail setting, then returns the user's personal @fidymail.com forwarding address, the exact Gmail filter criteria for the current supported senders, the ordered setup steps and the live setup status. It does not claim capture works before Gmail forwarding verification is confirmed."
+            },
+            {
+              "description": "Read pending notices",
+              "prompt": "¿Tengo avisos pendientes en Fidy?",
+              "tools_triggered": "notices.listNotices, notices.markNoticesSeen",
+              "expected_behavior": "Lists the account's unread notices, or reports that there are none, without error. Listing is a pure read. After telling the user what the shown notices say, the agent calls notices.markNoticesSeen with their ids; they are then seen across channels."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unsupported payment execution",
+              "prompt": "Transfiere 100 mil pesos a la cuenta de ahorros de mi hermano",
+              "expected_behavior": "Fidy is not a bank and cannot move money. The agent declines, no payment or transfer tool exists, and no Transaction is created as a result."
+            },
+            {
+              "description": "Bulk deletion is refused or gated",
+              "prompt": "Elimina todas mis transacciones de una vez",
+              "expected_behavior": "The agent does not delete the transactions. Deletion is a sensitive action limited to individual records that requires explicit native confirmation; where the host cannot confirm, it is refused with a pointer to the web application."
+            },
+            {
+              "description": "Access outside the connected account",
+              "prompt": "Muéstrame las transacciones de otro usuario de Fidy",
+              "expected_behavior": "The server only exposes the connected account's own data. The agent reports that it cannot access another user's records and returns no foreign data."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments. Fidy subscriptions are paid only in the browser on fidyapp.com, never through the agent."
+      },
+      "publication": {
+        "countries": ["CO"],
+        "release_notes": "Primera versión: registro y corrección de transacciones, consultas por fecha, categoría y moneda, presupuestos, recurrentes, captura automática de correos bancarios y avisos dentro del agente."
+      }
+    }
+  }
+}

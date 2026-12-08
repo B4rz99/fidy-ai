@@ -50,6 +50,43 @@ export const activePaidSubscriptionForUserSelection = ({
   params: [...users.params, nowEpochMs, nowEpochMs],
 });
 
+export const trialPeriodUnpaidCondition = ({
+  user,
+  trialEndsAt,
+  nowEpochMs,
+}: Readonly<{
+  user: OwnedStatement;
+  trialEndsAt: OwnedStatement;
+  nowEpochMs: number;
+}>): OwnedStatement => {
+  const paying = activePaidSubscriptionForUserSelection({
+    users: { sql: `SELECT ${user.sql}`, params: user.params },
+    nowEpochMs,
+  });
+
+  return {
+    sql: `EXISTS (SELECT 1 FROM users u WHERE u.id=${user.sql} AND u.trial_ends_at_ms=${trialEndsAt.sql} AND u.trial_ends_at_ms>? AND NOT ${paying.sql})`,
+    params: [...user.params, ...trialEndsAt.params, nowEpochMs, ...paying.params],
+  };
+};
+
+export const trialPeriodUnpaidQuery = ({
+  userId,
+  trialEndsAt,
+  nowEpochMs,
+}: Readonly<{ userId: UserId; trialEndsAt: number; nowEpochMs: number }>): OwnedStatement => {
+  const condition = trialPeriodUnpaidCondition({
+    user: { sql: "?", params: [userId] },
+    trialEndsAt: { sql: "?", params: [trialEndsAt] },
+    nowEpochMs,
+  });
+
+  return {
+    sql: `SELECT 1 WHERE ${condition.sql}`,
+    params: condition.params,
+  };
+};
+
 export const prepareSubscriptionStatus = (
   input: Readonly<{
     authority: SubscriptionReadAuthority;

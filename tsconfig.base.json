@@ -115,6 +115,7 @@
             "include": [
               "./scripts/mcp/native-confirmation-hosts.ts",
               "./scripts/mcp/production-catalog.test.ts",
+              "./scripts/mcp/production-journey.ts",
               "./scripts/mcp/production-native.test.ts",
               "./scripts/titular-requests/main.ts",
               "./scripts/dev-browser.ts",
@@ -130,6 +131,7 @@
             "include": [
               "./scripts/mcp/production-native.ts",
               "./scripts/mcp/native-confirmation-hosts.ts",
+              "./scripts/mcp/production-journey.ts",
               "./scripts/mcp/production-native.test.ts"
             ],
             "options": {

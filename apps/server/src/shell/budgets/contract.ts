@@ -24,14 +24,14 @@ const read = operationPolicy({
   kind: "query",
 });
 
-const additiveWrite = operationPolicy({
+const unconfirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "not-required",
   kind: "mutation",
 });
 
-const destructiveWrite = operationPolicy({
+const confirmedWrite = operationPolicy({
   access: userOwnedAgentScoped("write"),
   requiredTier: "free",
   agentConfirmation: "required",
@@ -49,7 +49,7 @@ export const BudgetsGroup = HttpApiGroup.make("budgets")
         OpenApi.Description,
         "Create one positive Money cap for a stable Category and Currency. Supply month (YYYY-MM) to save a monthly plan and groupName to organize the view. Other saved months retain their amounts; new plans inherit previous amounts without rollover."
       )
-      .annotateMerge(additiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.get("listBudgets", "/budgets", {
@@ -81,7 +81,7 @@ export const BudgetsGroup = HttpApiGroup.make("budgets")
         OpenApi.Description,
         "Replace a Budget's Category and positive cap. Supply month (YYYY-MM) to edit only that saved month and groupName to organize it. Supply groupCategoryIds with groupName to rename the caller-owned category collection across months. Currency is immutable; reached monthly alert marks remain latched."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(unconfirmedWrite)
   )
   .add(
     HttpApiEndpoint.delete("deleteBudget", "/budgets/:id", {
@@ -93,7 +93,7 @@ export const BudgetsGroup = HttpApiGroup.make("budgets")
         OpenApi.Description,
         "Permanently delete one Budget and its operational monthly alert marks."
       )
-      .annotateMerge(destructiveWrite)
+      .annotateMerge(confirmedWrite)
   )
   .add(
     HttpApiEndpoint.get("getBudgetStatus", "/budget-status", {

@@ -1,18 +1,18 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Clock, Effect, Schedule } from "effect";
+import { Clock, Effect, FileSystem, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { generateDkimKey, signDkim, signDkimWithTags } from "./dkim-signing.test-fixture";
+import { generateDkimKey, signDkim, signDkimWithTags } from "../dkim-signing.test-fixture";
 import {
   forwardingJourney,
   providerRequests,
   publishKey,
   whatsAppContact,
   whatsAppMessages,
-} from "./forwarding-journey.test-fixture";
+} from "../forwarding-journey.test-fixture";
 
 const davibankHtml = `<p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
 <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`;
@@ -122,6 +122,30 @@ const googleSigner = Effect.fn(function* (runtime: Miniflare) {
       selector: "20230601",
       headers: ["from", "to", "subject", "date", "content-type"],
     });
+});
+
+const forwardingSetup = Effect.fn(function* (runtime: Miniflare) {
+  const get = yield* native(() =>
+    runtime.dispatchFetch("https://api.fidyapp.com/ingestion/email-forwarding", {
+      headers: {
+        origin: "https://app.fidyapp.com",
+        cookie: "__Host-fidy_session=" + alice.bearer,
+        "Fidy-Session-Binding": alice.session,
+      },
+    })
+  );
+
+  expect(get.status).toBe(200);
+
+  return yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      data: Schema.Struct({
+        filter: Schema.Struct({ criteria: Schema.String, revision: Schema.String }),
+        steps: Schema.Array(Schema.Struct({ id: Schema.String, instruction: Schema.String })),
+        setupStatus: Schema.String,
+      }),
+    })
+  )(yield* native(() => get.json()));
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -269,6 +293,65 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([]);
         expect(yield* whatsAppMessages(runtime)).toEqual([]);
+      })
+  );
+
+  test.effect(
+    "advances the setup status from not started to verification confirmed to first automatic capture, with the guide filter matching the setup query",
+    () =>
+      Effect.gen(function* () {
+        const { runtime, owner, recipient, send } = yield* forwardingJourney();
+        yield* whatsAppContact(owner, runtime);
+
+        const initial = yield* forwardingSetup(runtime);
+        expect(initial.data.setupStatus).toBe("not-started");
+        expect(initial.data.filter.criteria).toBe(
+          "from:(BBVA@bbvanet.com.co OR DAVIbankInforma@davibank.com OR noreply@rappicard.co)"
+        );
+        expect(initial.data.filter.revision).toMatch(/^senders-[0-9a-f]{8}$/u);
+        expect(initial.data.steps.map((step) => step.id)).toEqual([
+          "add-forwarding-address",
+          "await-verification",
+          "create-filter",
+        ]);
+        expect(initial.data.steps[2]?.instruction).toContain("Reenviarlo a");
+
+        const fs = yield* FileSystem.FileSystem;
+
+        const guide = yield* fs.readFileString(
+          new URL("../../../docs/src/content/docs/correo/gmail.md", import.meta.url).pathname
+        );
+
+        expect(guide).toContain(initial.data.filter.criteria);
+
+        const signByGoogle = yield* googleSigner(runtime);
+        const verification = yield* signByGoogle(gmailVerification(recipient));
+        expect(yield* send(verification)).toBe(204);
+
+        const confirmed = yield* forwardingSetup(runtime);
+        expect(confirmed.data.setupStatus).toBe("verification-confirmed");
+
+        const key = yield* generateDkimKey();
+        yield* publishKey(runtime, "bank2026._domainkey.davibank.com", key);
+
+        const signed = yield* signDkim(bankEmail(recipient), {
+          key,
+          domain: "davibank.com",
+          selector: "bank2026",
+          headers: ["from", "to", "subject", "date", "content-type"],
+        });
+
+        expect(yield* send(signed)).toBe(204);
+
+        const captured = yield* forwardingSetup(runtime).pipe(
+          Effect.filterOrFail(
+            (reading) => reading.data.setupStatus === "first-automatic-capture",
+            () => "pending" as const
+          ),
+          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        );
+
+        expect(captured.data.filter).toEqual(initial.data.filter);
       })
   );
   test.effect(
@@ -490,7 +573,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(verification)).toBe(422);
         expect(yield* providerRequests(runtime)).toEqual([]);
-        expect(yield* owner.exec("SELECT count(*) AS n FROM whatsapp_notices")).toEqual([{ n: 0 }]);
+        expect(yield* owner.exec("SELECT count(*) AS n FROM notices")).toEqual([{ n: 0 }]);
       })
   );
 });

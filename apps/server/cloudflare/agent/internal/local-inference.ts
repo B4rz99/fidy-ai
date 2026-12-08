@@ -1,6 +1,7 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
 import { reserveBatchForwarding } from "../../ingestion/operations";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
+import { operationRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
 import { captureWithoutCommit } from "./capture-reply";
 import {
   HostedToolAction,
@@ -271,10 +272,14 @@ const invalidToolGroup = (
 ): boolean =>
   new Set(calls.map((tool) => tool.id)).size !== calls.length ||
   (calls.length > 1 &&
-    calls.some(
-      (tool) =>
-        catalog.find((op) => op.id === tool.operation)?.policy.agentConfirmation === "required"
-    ));
+    calls.some((tool) => {
+      const operation = catalog.find((op) => op.id === tool.operation);
+
+      return (
+        operation !== undefined &&
+        operationRequiresConfirmation({ operation, input: tool.params, catalog })
+      );
+    }));
 
 const reserveToolRoutes = Effect.fn(function* (
   tool: HostedTextToolCall,

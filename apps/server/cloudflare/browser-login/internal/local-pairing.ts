@@ -132,6 +132,53 @@ const prepareClaim = Effect.fn(function* (
   return { user: row.user_id, attempt: row.id, current };
 });
 
+type PreparedClaim = Readonly<{
+  user: string;
+  attempt: string;
+  current: number;
+}>;
+
+const activateClaimedSession = Effect.fn(function* (
+  input: Readonly<{
+    prepare: PreparedClaim;
+    digest: string;
+    tokenDigest: string;
+    sessionId: string;
+    pairingId: string;
+    token: string;
+    freshUntil: number;
+    idleExpiresAt: number;
+    hardExpiresAt: number;
+  }>
+) {
+  const sql = yield* SqliteClient;
+  const { prepare } = input;
+
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        const current = yield* Clock.currentTimeMillis;
+
+        const changed =
+          yield* sql`UPDATE browser_handoffs SET state='consumed' WHERE id=${prepare.attempt} AND outcome='committed' AND state='ready' AND user_id=${prepare.user} AND verifier_digest=${input.digest} AND expires_at_ms>${current} AND wrong_attempts<5 AND claim_id=${input.sessionId} AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING id`;
+
+        if (changed.length !== 1) return invalidPairing();
+        const bytes = yield* Effect.fromResult(Hex.decode(input.tokenDigest));
+
+        const inserted =
+          yield* sql`INSERT INTO web_sessions(id,pairing_id,user_id,token_digest,created_at_ms,fresh_until_ms,idle_expires_at_ms,hard_expires_at_ms) VALUES(${input.sessionId},${input.pairingId},${prepare.user},${bytes},${prepare.current},${input.freshUntil},${input.idleExpiresAt},${input.hardExpiresAt}) RETURNING id`;
+
+        if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
+
+        return Response.json(
+          { status: "authenticated" },
+          { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(input.token) } }
+        );
+      })
+    )
+    .pipe(withStoreCapacity("growth"));
+});
+
 const sessionRoute = Effect.fn(function* (
   directory: Pick<DurableObjectNamespace, "getByName">,
   url: string,
@@ -193,25 +240,17 @@ export const redeemLocalPairing = Effect.fn(function* (
     if (cancelled.length === 1) yield* sessionRoute(directory, releaseSessionUrl, body);
   });
 
-  const activate = Effect.gen(function* () {
-    const current = yield* Clock.currentTimeMillis;
-
-    const changed =
-      yield* sql`UPDATE browser_handoffs SET state='consumed' WHERE id=${prepare.attempt} AND outcome='committed' AND state='ready' AND user_id=${prepare.user} AND verifier_digest=${digest} AND expires_at_ms>${current} AND wrong_attempts<5 AND claim_id=${sessionId} AND NOT EXISTS(SELECT 1 FROM erasure_requests) RETURNING id`;
-
-    if (changed.length !== 1) return invalidPairing();
-    const bytes = yield* Effect.fromResult(Hex.decode(tokenDigest));
-
-    const inserted =
-      yield* sql`INSERT INTO web_sessions(id,pairing_id,user_id,token_digest,created_at_ms,fresh_until_ms,idle_expires_at_ms,hard_expires_at_ms) VALUES(${sessionId},${pairingId},${prepare.user},${bytes},${prepare.current},${DateTime.toEpochMillis(deadlines.freshUntil)},${DateTime.toEpochMillis(deadlines.idleExpiresAt)},${hard}) RETURNING id`;
-
-    if (inserted.length !== 1) return yield* new SessionActivationUnavailable();
-
-    return Response.json(
-      { status: "authenticated" },
-      { headers: { "cache-control": "no-store", "set-cookie": sessionSetCookie(token) } }
-    );
-  }).pipe(withStoreCapacity("growth"));
+  const activate = activateClaimedSession({
+    prepare,
+    digest,
+    tokenDigest,
+    sessionId,
+    pairingId,
+    token,
+    freshUntil: DateTime.toEpochMillis(deadlines.freshUntil),
+    idleExpiresAt: DateTime.toEpochMillis(deadlines.idleExpiresAt),
+    hardExpiresAt: hard,
+  });
 
   return yield* sessionRoute(directory, registerSessionUrl, body).pipe(
     Effect.flatMap((registered) => (registered.ok ? activate : Effect.succeed(unavailable()))),

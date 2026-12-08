@@ -122,6 +122,24 @@ const noticeTemplates = {
       approval: "approved",
       body: "Confirmé la verificación de Gmail. Ahora crea el filtro de tus bancos con el paso 2 de la guía: https://docs.fidyapp.com/correo/gmail",
     },
+    OAuthConnectionExpiring: {
+      name: "fidy_oauth_connection_expiring",
+      language: "es",
+      approval: "approved",
+      body: "La conexión de tu agente con Fidy está por vencer. Para reconectarlo, inicia una nueva conexión desde tu agente con https://api.fidyapp.com/mcp.",
+    },
+    TrialPeriodEnding: {
+      name: "fidy_trial_period_ending",
+      language: "es",
+      approval: "approved",
+      body: "Tu periodo de prueba de Fidy termina mañana. Para conservar Pro, suscríbete en https://app.fidyapp.com/upgrade.",
+    },
+    CaptureNeedsReview: {
+      name: "fidy_capture_needs_review",
+      language: "es",
+      approval: "approved",
+      body: "Recibí un correo de tu banco por reenvío automático, pero no pude registrarlo con certeza, así que lo dejé en Por revisar. Escríbeme «¿Qué tengo por revisar?» y lo completamos aquí.",
+    },
   }),
 };
 
@@ -311,7 +329,8 @@ type NativeFixture =
   | "billing"
   | "browser"
   | "login"
-  | "oauth";
+  | "oauth"
+  | "oauth-email";
 
 const minuteMs = 60000;
 
@@ -405,6 +424,7 @@ const fixtureModules: Partial<Record<NativeFixture, string>> = {
   custody: "./erasure-worker.test-fixture.ts",
   login: "./login-email-worker.test-fixture.ts",
   connection: "./connection-worker.test-fixture.ts",
+  "oauth-email": "./agent/hosted-alarm.test-fixture.ts",
 };
 
 const billingFeature = {
@@ -431,7 +451,7 @@ type FixtureWorkers = Readonly<{
 }>;
 
 const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
-  const withBilling = ["billing", "erasure", "custody"].includes(mode);
+  const withBilling = ["billing", "erasure", "custody", "oauth-email"].includes(mode);
   const withOidc = ["browser", "browser-alarm", "login", "custody"].includes(mode);
 
   return {
@@ -440,7 +460,7 @@ const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
     billing: withBilling ? billingFeature : disabledFeature,
     oidc: withOidc ? oidcFeature : disabledFeature,
     coreModule: fixtureModules[mode] ?? "./core-worker.ts",
-    ingressOptions: ["oauth", "connection"].includes(mode)
+    ingressOptions: ["oauth", "connection", "hosted", "oauth-email"].includes(mode)
       ? { upstream: "https://api.fidyapp.com" }
       : {},
   };
@@ -713,6 +733,8 @@ export const nativeUserPlatform = createUserPlatform("user");
 export const nativeBillingPlatform = createUserPlatform("billing");
 
 export const nativeOAuthPlatform = createUserPlatform("oauth");
+
+export const nativeOAuthEmailPlatform = createUserPlatform("oauth-email");
 
 export const nativeFleetPlatform = createUserPlatform("fleet");
 

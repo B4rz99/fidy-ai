@@ -7,7 +7,8 @@ Astro and Starlight produce static Spanish documentation with Pagefind search. R
 ## Content ownership
 
 Maintained content in `src/content/docs` supplies rendered HTML, Markdown exports and agent discovery.
-Guides are authored directly. API reference pages and the public OpenAPI subset are committed
+Guides are authored directly; the Gmail guide's sender filter is rewritten from the server's
+supported-sender data at every build. API reference pages and the public OpenAPI subset are committed
 snapshots derived from server declarations; reference generation is explicit and separate from an
 ordinary site build.
 

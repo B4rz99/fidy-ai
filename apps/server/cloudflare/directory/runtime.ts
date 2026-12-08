@@ -19,7 +19,7 @@ import {
 } from "../erasure-store/contract";
 import { nativePATDirectoryUrl } from "../tokens/contract";
 import { oauthRouteCommandUrl } from "../oauth-agents/contract";
-import { routeSessionRequest } from "./operations";
+import { connectOAuthProviderApproval, routeSessionRequest } from "./operations";
 import { oauthPaths } from "../../src/shell/oauth-agents/contract";
 import { handleOAuthRouteCommand, publicOAuthRequest } from "../oauth-agents/operations";
 import {
@@ -39,7 +39,6 @@ import {
   releaseSessionUrl,
   replaceIdentityUrl,
   reserveProviderLinkUrl,
-  reserveRecoveryUrl,
   rotateRecoveryRouteUrl,
   sessionRouteUrl,
   settleProviderLinkUrl,
@@ -84,7 +83,6 @@ import { admitBootstrap } from "./internal/admission";
 import {
   cancelProviderHandoff,
   registerBrowserSession,
-  registerRecoveryCredential,
   releaseBrowserSession,
 } from "./internal/reservations";
 
@@ -548,8 +546,6 @@ const internalRequest = Effect.fn(function* (request: Request, environment: Dire
       return yield* evidenceResponse(request);
     case registerSessionUrl:
       return yield* registerBrowserSession(request);
-    case reserveRecoveryUrl:
-      return yield* registerRecoveryCredential(request);
     case handoffCancelUrl:
       return yield* cancelProviderHandoff(
         yield* Effect.tryPromise(() => request.text()),
@@ -582,6 +578,7 @@ const directoryRequest = Effect.fn(function* (request: Request, environment: Dir
       browserOrigin: environment.BROWSER_ORIGIN,
       environment,
       routeBrowser: () => routeSessionRequest({ request, environment }),
+      routeConnectProvider: (approval) => connectOAuthProviderApproval(approval, environment),
     });
   }
 

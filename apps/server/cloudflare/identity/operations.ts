@@ -14,6 +14,8 @@ import {
   type WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
 import { trialPeriodStartingAt } from "../../src/core/identity/operations";
+import { Notice } from "../../src/core/notices/contract";
+import { stageNotice } from "../notices/operations";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
@@ -77,10 +79,23 @@ export const registerUser = Effect.fn(function* (
     onSome: (identity) => identity,
   });
 
-  const created =
-    yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${DateTime.toEpochMillis(trial.startedAt)},${DateTime.toEpochMillis(trial.endsAt)},${whatsapp.portfolio},${whatsapp.bsuid},${whatsapp.endpoint},${whatsapp.verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
+  const created = yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const inserted =
+        yield* sql`INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_endpoint,whatsapp_verified_at_ms,lifetime_registered) VALUES(${user},'CO','es-CO','America/Bogota',${now},${DateTime.toEpochMillis(trial.startedAt)},${DateTime.toEpochMillis(trial.endsAt)},${whatsapp.portfolio},${whatsapp.bsuid},${whatsapp.endpoint},${whatsapp.verifiedAt},1) ON CONFLICT DO NOTHING RETURNING 1`;
 
-  return created.length === 1 ? Option.some(trial) : Option.none();
+      if (inserted.length !== 1) return false;
+
+      yield* stageNotice(
+        user,
+        Notice.cases.TrialPeriodEnding.make({ trialEndsAt: DateTime.toEpochMillis(trial.endsAt) })
+      );
+
+      return true;
+    })
+  );
+
+  return created ? Option.some(trial) : Option.none();
 });
 
 export const attachWhatsAppIdentity = Effect.fn(function* (

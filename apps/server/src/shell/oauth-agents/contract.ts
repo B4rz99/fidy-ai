@@ -1,14 +1,16 @@
 import { type Option, Schema } from "effect";
 import { OAuthRecentActivity } from "~/core/audit/contract";
-import { type UserId } from "~/core/identity/contract";
+import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/core/browser-login/contract";
+import { AuthenticationProvider, type UserId } from "~/core/identity/contract";
 import {
   OAuthClientId,
   OAuthConnectionId,
+  OAuthConnectionLifetimeDays,
   type OAuthCredentialId,
 } from "~/core/oauth-agents/contract";
 import type { CanonicalCapability } from "~/core/canonical-operations/contract";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { PATLifetimeDays, PATScope, PATScopes } from "~/core/tokens/contract";
+import { PATScope, PATScopes } from "~/core/tokens/contract";
 
 export { OAuthConnectionId } from "~/core/oauth-agents/contract";
 
@@ -134,6 +136,11 @@ export const OAuthReview = Schema.Struct({
   requestExpiresAt: Schema.DateTimeUtcFromString,
   reviewedAt: Schema.DateTimeUtcFromString,
   connectAvailable: Schema.Literal(true),
+  visitor: Schema.Literals(["unknown", "signed-in-user"]),
+  consentRevision: Schema.String,
+  consentText: Schema.String,
+  consentPolicyUrl: Schema.String,
+  defaultLifetimeDays: OAuthConnectionLifetimeDays,
 });
 
 export type OAuthReview = typeof OAuthReview.Type;
@@ -141,12 +148,25 @@ export type OAuthReview = typeof OAuthReview.Type;
 export const OAuthReviewChoice = Schema.Struct({
   requestId: OAuthRequestId,
   scopes: PATScopes,
-  lifetimeDays: PATLifetimeDays,
+  lifetimeDays: OAuthConnectionLifetimeDays,
   reviewedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
 });
 
 export type OAuthReviewChoice = typeof OAuthReviewChoice.Type;
+
+export const OAuthProviderApproval = Schema.Struct({
+  provider: AuthenticationProvider,
+  pairingId: BrowserLoginPairingId,
+  privateVerifier: BrowserLoginPrivateVerifier,
+});
+
+export const OAuthApproval = Schema.Struct({
+  choice: OAuthReviewChoice,
+  provider: Schema.optionalKey(OAuthProviderApproval),
+});
+
+export type OAuthApproval = typeof OAuthApproval.Type;
 
 export const OAuthConnected = Schema.Struct({
   connectionId: OAuthConnectionId,
@@ -163,7 +183,13 @@ const rateLimitedStatus = 429;
 
 const unavailableStatus = 503;
 
-const OAuthInvalid = Schema.Struct({ error: Schema.Literal("invalid_request") }).annotate({
+export const OAuthInvalid = Schema.Struct({ error: Schema.Literal("invalid_request") }).annotate({
+  httpApiStatus: invalidStatus,
+});
+
+export const OAuthConsentWithdrawn = Schema.Struct({
+  error: Schema.Literal("consent_withdrawn"),
+}).annotate({
   httpApiStatus: invalidStatus,
 });
 
@@ -280,10 +306,11 @@ export const OAuthReviewGroup = HttpApiGroup.make("oauthReview")
   )
   .add(
     HttpApiEndpoint.post("connect", oauthPaths.connect, {
-      payload: OAuthReviewChoice,
+      payload: OAuthApproval,
       success: OAuthConnected,
       error: [
         OAuthInvalid,
+        OAuthConsentWithdrawn,
         OAuthUnauthenticated,
         OAuthForbidden,
         OAuthRateLimited,

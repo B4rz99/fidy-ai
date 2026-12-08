@@ -14,6 +14,8 @@ import {
   ExchangePurpose,
   type NextDayFacts,
   NextDayStep,
+  type OnboardingFacts,
+  type OnboardingStep,
   type SentInvitation,
 } from "./contract";
 
@@ -151,6 +153,8 @@ export const nextDayEarliest = (
   );
 
 export const decideNextDay = (facts: NextDayFacts): NextDayStep => {
+  if (!facts.whatsAppIdentity) return NextDayStep.Drop();
+
   const until = facts.window.status === "deferred" ? facts.window.until : nextDayEarliest(facts);
 
   return until > facts.now
@@ -158,4 +162,14 @@ export const decideNextDay = (facts: NextDayFacts): NextDayStep => {
     : NextDayStep.Offer({
         kind: facts.automaticForwarding ? "weekly-summary" : "manual-entry-reminder",
       });
+};
+
+export const decideOnboardingStep = (facts: OnboardingFacts): OnboardingStep => {
+  if (!facts.activated) return "first-expense";
+
+  if (facts.automaticCapture) return "done";
+
+  if (facts.forwardingRegistered) return "email-setup";
+
+  return facts.emailCaptureDeclined ? "quiet" : "email-capture";
 };

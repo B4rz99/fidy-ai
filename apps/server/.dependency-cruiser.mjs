@@ -36,7 +36,7 @@ export default {
       to: {
         path: "^src/",
         pathNot: [
-          "^src/core/(browser-login|budgets|categories|connections|dashboard|email-authentication|identity|ingestion|insights|recurring-plans|recovery|subscription|tokens)/contract\\.ts$",
+          "^src/core/(browser-login|budgets|categories|connections|dashboard|email-authentication|identity|ingestion|insights|oauth-agents|recurring-plans|recovery|subscription|tokens)/contract\\.ts$",
           "^src/core/tokens/operations\\.ts$",
           "^src/core/transactions/contract\\.ts$",
           "^src/core/_shared/money\\.ts$",
@@ -114,7 +114,7 @@ export default {
         path: "^cloudflare/",
         pathNot: [
           "^cloudflare/onboarding/",
-          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
+          "^cloudflare/(agent|browser-login|canonical-admission|directory|http|identity|ingestion|insights|notices|provider-authentication|secret-material|web-session|whatsapp)/(contract|operations)\\.ts$",
           "^cloudflare/runtime/sqlite/(contract|operations)\\.ts$",
           "^cloudflare/insights/runtime\\.ts$",
         ],
@@ -186,7 +186,7 @@ export default {
         path: "^src/",
         pathNot: [
           "^src/shell/public-http/contract\\.ts$",
-          "^src/shell/(identity|categories|transactions|subscription|budgets|dashboard|insights|recurring|recurring-plans|connections|email-authentication|tokens|browser-login|recovery|ingestion|memory|quotas|canonical-catalog|authorization|operations)/contract\\.ts$",
+          "^src/shell/(identity|categories|transactions|subscription|budgets|dashboard|insights|recurring|recurring-plans|connections|email-authentication|tokens|browser-login|recovery|ingestion|memory|quotas|canonical-catalog|authorization|operations|onboarding|notices)/contract\\.ts$",
         ],
       },
     },

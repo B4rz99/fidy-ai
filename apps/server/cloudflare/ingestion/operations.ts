@@ -11,6 +11,7 @@ import {
   prepareLocalForwardingEnable as prepareAddress,
   readForwarding,
   reserveBatchForwarding as reserveBatchAddress,
+  syncAnnouncedFilterRevisions as syncFilterRevisions,
 } from "./internal/native-forwarding";
 import {
   prepareLocalAbandon as localAbandon,
@@ -72,6 +73,8 @@ export const readLocalReviewWorkspace: typeof reviewWorkspace = (...args) =>
   reviewWorkspace(...args);
 
 export const readLocalForwarding: typeof readForwarding = (...args) => readForwarding(...args);
+
+export const syncLocalFilterRevisions: typeof syncFilterRevisions = () => syncFilterRevisions();
 
 export const forwardingAddressOf: typeof forwardingAddressOfOwned = (...args) =>
   forwardingAddressOfOwned(...args);

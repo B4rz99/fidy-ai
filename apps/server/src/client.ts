@@ -31,6 +31,14 @@ export {
 } from "~/shell/agent/contract";
 
 export {
+  OAuthConnectionLifetimeDays,
+  defaultOAuthConnectionLifetimeDays,
+  oauthConnectionLifetimeDayOptions,
+} from "~/core/oauth-agents/contract";
+
+export {
+  OAuthConsentWithdrawn,
+  OAuthInvalid,
   OAuthConnectionId,
   OAuthConnectionList,
   OAuthConnectionListQuery,
@@ -197,7 +205,13 @@ export { RecurringDigestReport, RecurringDigestReportParams } from "~/core/insig
 
 export { PATActivity } from "~/shell/tokens/contract";
 
-export type { AuthenticationProvider } from "~/shell/web-authentication/contract";
+export {
+  AuthenticationProvider,
+  ProviderLinkConflict,
+  ProviderLinkStale,
+} from "~/shell/web-authentication/contract";
+
+export { StartProviderAuthentication } from "~/shell/web-authentication/contract";
 
 export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
 

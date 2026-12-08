@@ -52,7 +52,6 @@ import {
   repairLocalHostedAlarm,
 } from "../agent/runtime";
 import { replaceLocalProposedAnswer } from "../agent/operations";
-import { forwardingAddressStanding } from "../whatsapp/operations";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
 import { confirmHandoffUrl, localDrainUrl, localPurgeUrl } from "../erasure-store/contract";
 import {
@@ -79,7 +78,7 @@ import { UserId } from "../../src/core/identity/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
-import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
+import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/operations";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
@@ -129,6 +128,7 @@ import {
 import {
   CurrentOAuthInvocation,
   OAuthMcpCallerUnavailable,
+  type ProveProviderApproval,
   oauthTokenDestinationUrl,
 } from "../oauth-agents/contract";
 import { oauthPaths } from "../../src/shell/oauth-agents/contract";
@@ -163,6 +163,7 @@ import {
   localIdentityCommitUrl,
   localRecoveryCheckUrl,
   localSupportUrl,
+  oauthProviderApprovalUrl,
 } from "../directory/contract";
 import {
   type NativeLoginEmailWork,
@@ -198,12 +199,13 @@ import {
   statusDeliveryUrl,
   voiceRefusalUrl,
 } from "../whatsapp/contract";
+import { nativeDeliveryRequest, nativeVoiceRefusal } from "../whatsapp/runtime";
+import { sendWhatsAppOnce, whatsappNoticeReach } from "../whatsapp/operations";
 import {
-  deliverLocalNotices,
-  nativeDeliveryRequest,
-  nativeVoiceRefusal,
-  repairLocalNoticeAlarm,
-} from "../whatsapp/runtime";
+  deliverNotices,
+  forwardingAddressStanding,
+  repairNoticeAlarm,
+} from "../notices/operations";
 import type { NoticeEnvironment } from "../whatsapp/contract";
 import {
   type LocalBillingCollection,
@@ -232,6 +234,7 @@ import {
   forwardingAddressOf,
   isLocalForwardingOperation,
   isLocalReviewOperation,
+  syncLocalFilterRevisions,
 } from "../ingestion/operations";
 import { dispatchLocalDashboard, isLocalDashboardOperation } from "../dashboard/operations";
 import {
@@ -241,7 +244,7 @@ import {
 } from "../budgets/operations";
 import { browserSessionRequest } from "./internal/browser-session";
 import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
-import { completeLocalBootstrap } from "./internal/bootstrap";
+import { completeLocalBootstrap, proveProviderApproval } from "./internal/bootstrap";
 import { createWhatsAppUser } from "./internal/whatsapp-signup";
 
 import {
@@ -273,6 +276,7 @@ import {
   repairReceiptAlarm,
   runLocalMutation,
 } from "../canonical-admission/operations";
+import { CurrentUpgradeDestination } from "../canonical-admission/contract";
 import { observeUserRegistration, recoverUserWork, userStoreHistory } from "./operations";
 import {
   type StoreReleaseEnvironment,
@@ -379,7 +383,10 @@ const deliverThenOffer = Effect.fn(
   ) {
     const delivered = yield* Effect.scoped(
       Effect.flatMap(Layer.build(noticeSenders(env)), (services) =>
-        deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
+        deliverNotices({
+          reach: whatsappNoticeReach,
+          sendOnce: (input) => sendWhatsAppOnce(input, env),
+        }).pipe(Effect.provideContext(services))
       )
     );
 
@@ -503,6 +510,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     this.runtime = ManagedRuntime.make(
       Layer.mergeAll(
         Layer.succeed(HostedPauseNotice, nativePauseNotice),
+        Layer.succeed(CurrentUpgradeDestination, new URL("/upgrade", env.BROWSER_ORIGIN)),
         sqliteStoreLayer({
           storage: state.storage,
           owner: "user",
@@ -598,6 +606,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             Effect.mapError((cause) => new Cause.UnknownError(cause))
           ),
           advanceOnboarding(this.env, this.ctx.storage),
+          syncLocalFilterRevisions(),
           recoverLocalRecurringSeries(current, this.ctx.storage, this.owns),
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),
@@ -615,13 +624,13 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           ...this.connectionFamilies(current),
           recoverLocalPATExpiry(current, this.ctx.storage),
           ...this.billingOffers(current),
-          deliverThenOffer(this.env, this.ctx.storage, this.owns),
         ] as const;
 
-        type Work = (typeof families)[number];
+        type Work = (typeof families)[number] | ReturnType<typeof deliverThenOffer>;
 
         return recoverUserWork<Effect.Error<Work>, Effect.Services<Work>>({
           families,
+          notices: deliverThenOffer(this.env, this.ctx.storage, this.owns),
           hosted: recoverLocalHosted(this.env, this.ctx.storage, this.owns).pipe(
             Effect.provideService(
               ConnectionSandboxAdmission,
@@ -752,6 +761,23 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
   private readonly owns = (userId: string): boolean =>
     this.ctx.id.equals(this.env.USER_STORE.idFromName(userId));
 
+  private readonly proveProvider: ProveProviderApproval = (input) =>
+    proveProviderApproval({ ...input, env: this.env, owns: this.owns });
+
+  private providerApproval(request: Request): Promise<Response> {
+    return this.runtime.runPromise(
+      unavailableOnFailure(
+        handleOAuthReview({
+          request,
+          directory: this.env.DIRECTORY,
+          owns: this.owns,
+          origin: this.env.BROWSER_ORIGIN,
+          proveProvider: this.proveProvider,
+        })
+      )
+    );
+  }
+
   private registration(): Promise<Effect.Success<ReturnType<typeof observeUserRegistration>>> {
     return this.runtime.runPromise(observeUserRegistration(this.env.MAINTENANCE, this.owns));
   }
@@ -797,6 +823,16 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       )
     );
   }
+  private releaseProbe(request: Request): Promise<Response> {
+    if (request.method === "POST") {
+      return Promise.resolve(verifyReleaseTransaction(this.ctx.storage));
+    }
+
+    return this.runtime.runPromise(
+      storeReadiness({ history: userStoreHistory, release: this.env.CF_VERSION_METADATA.id })
+    );
+  }
+
   override fetch(request: Request): Promise<Response> {
     if (request.method === "POST" && [localDrainUrl, localPurgeUrl].includes(request.url)) {
       return this.erasureCommand(request);
@@ -804,40 +840,39 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
 
     if (this.erased) return this.erasedResponse(request);
 
-    if (this.isReleaseProbe(request)) {
-      if (request.method === "POST") {
-        return Promise.resolve(verifyReleaseTransaction(this.ctx.storage));
-      }
+    if (this.isReleaseProbe(request)) return this.releaseProbe(request);
 
-      return this.runtime.runPromise(
-        storeReadiness({ history: userStoreHistory, release: this.env.CF_VERSION_METADATA.id })
-      );
-    }
+    if (request.method === "POST") {
+      if (bootstrapUrls.includes(request.url)) return this.bootstrap(request);
 
-    if (request.method === "POST" && bootstrapUrls.includes(request.url)) {
-      return this.bootstrap(request);
+      if (request.url === oauthProviderApprovalUrl) return this.providerApproval(request);
     }
 
     return this.registration().then(
-      (registration) => {
-        if (registration === "unavailable" && request.url === betaUserUrl) {
-          return canonicalAdmissionUnavailable();
-        }
-
-        if (ownerCheckRequest(request)) return this.ownerInspection(request, registration);
-
-        if (registration !== "registered") return this.registeredRequest(request, false);
-
-        return this.runtime.runPromise(
-          this.recovery
-            .run(
-              () => this.registeredRequest(request, true),
-              (response) => response.ok
-            )
-            .pipe(Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable())))
-        );
-      },
+      (registration) => this.registeredUserRequest(request, registration),
       () => canonicalAdmissionUnavailable()
+    );
+  }
+
+  private registeredUserRequest(
+    request: Request,
+    registration: Effect.Success<ReturnType<typeof observeUserRegistration>>
+  ): Response | Promise<Response> {
+    if (registration === "unavailable" && request.url === betaUserUrl) {
+      return canonicalAdmissionUnavailable();
+    }
+
+    if (ownerCheckRequest(request)) return this.ownerInspection(request, registration);
+
+    if (registration !== "registered") return this.registeredRequest(request, false);
+
+    return this.runtime.runPromise(
+      this.recovery
+        .run(
+          () => this.registeredRequest(request, true),
+          (response) => response.ok
+        )
+        .pipe(Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable())))
     );
   }
 
@@ -845,11 +880,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     return this.runtime.runPromise(
       request.url === localSignupUrl
         ? unavailableOnFailure(
-            createWhatsAppUser(
-              request,
-              { maintenance: this.env.MAINTENANCE, storage: this.ctx.storage },
-              this.owns
-            )
+            createWhatsAppUser(request, { maintenance: this.env.MAINTENANCE }, this.owns)
           )
         : unavailableOnFailure(completeLocalBootstrap(request, this.env, this.owns))
     );
@@ -925,7 +956,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             repairLoginAlarm(current, storage),
             repairLocalHostedAlarm(current, storage),
             repairLocalReminderAlarm(current, storage, remindersEnabled),
-            repairLocalNoticeAlarm(current, storage),
+            repairNoticeAlarm(current),
             onboardingWake(current, storage),
             repairReplacementAlarm(current, storage),
             repairRecoveryAlarm(current, storage),
@@ -1122,6 +1153,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
             directory: this.env.DIRECTORY,
             owns,
             origin: this.env.BROWSER_ORIGIN,
+            proveProvider: this.proveProvider,
           })
         )
       );

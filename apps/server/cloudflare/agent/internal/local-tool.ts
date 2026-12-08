@@ -11,7 +11,9 @@ import {
 } from "../../canonical-admission/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { atomicBatchOperation } from "../../../src/shell/operations/contract";
+import { operationRequiresConfirmation } from "../../../src/shell/canonical-operations/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import {
   AgentIteration,
@@ -28,6 +30,8 @@ import type { ConsentSubject } from "../../../src/shell/consent/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { prepareHostedBatchOwner, prepareHostedOwner } from "../../canonical-operations/operations";
+import { unreadNoticesNext } from "../../notices/operations";
+import { OperationAccessCaller } from "../../../src/shell/canonical-policy/contract";
 import {
   admitLocalRequest,
   commitLocalPlan,
@@ -178,7 +182,7 @@ const describeBatchChild = Effect.fnUntraced(function* (
   return (
     operation: string,
     input: Schema.Json
-  ): Effect.Effect<Option.Option<string>, never, SqliteClient> =>
+  ): Effect.Effect<Option.Option<string>, never, SqliteClient | StoreAlarm> =>
     describeConfirmation({ context: { timeZone: user.timeZone, read }, operation, input });
 });
 
@@ -286,16 +290,42 @@ const executeOwner = Effect.fn(function* (
 
   if (Option.isNone(prepared.plan)) return failure("unavailable");
 
+  const requiresConfirmation = operationRequiresConfirmation({
+    operation,
+    input,
+    catalog: action.catalog,
+  });
+
   if (
     !(yield* approve(prepared.plan.value, tool, {
       action,
-      required: operation.policy.agentConfirmation === "required",
+      required: requiresConfirmation,
     }))
   ) {
     return failure("user_action_required");
   }
 
   const result = yield* settleLocalPlan(prepared.plan.value);
+
+  if (result.outcome === "success") {
+    return yield* decodedOutcome(
+      {
+        ...result,
+        body: yield* unreadNoticesNext({
+          operation: operation.id,
+          user: action.turn.user_id,
+          body: result.body,
+          caller: {
+            accessCaller: OperationAccessCaller.HostedAgentSession({
+              authorityRoot: "verified-whatsapp",
+            }),
+            tier: "free",
+          },
+        }),
+      },
+      operation
+    );
+  }
 
   return yield* decodedOutcome(result, operation);
 });

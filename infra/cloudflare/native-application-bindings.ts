@@ -127,7 +127,13 @@ const NoticeTemplatesJson = Schema.String.check(
   )
 );
 
-const { ProviderLinkReminder, GmailForwardingVerified } = NoticeTemplateConfiguration.fields;
+const {
+  ProviderLinkReminder,
+  GmailForwardingVerified,
+  OAuthConnectionExpiring,
+  TrialPeriodEnding,
+  CaptureNeedsReview,
+} = NoticeTemplateConfiguration.fields;
 
 const developmentNoticeTemplates = Schema.encodeSync(
   Schema.fromJsonString(NoticeTemplateConfiguration)
@@ -143,6 +149,24 @@ const developmentNoticeTemplates = Schema.encodeSync(
     language: "es",
     approval: "approved",
     body: GmailForwardingVerified.fields.body.literal,
+  },
+  OAuthConnectionExpiring: {
+    name: "fidy_oauth_connection_expiring",
+    language: "es",
+    approval: "approved",
+    body: OAuthConnectionExpiring.fields.body.literal,
+  },
+  TrialPeriodEnding: {
+    name: "fidy_trial_period_ending",
+    language: "es",
+    approval: "approved",
+    body: TrialPeriodEnding.fields.body.literal,
+  },
+  CaptureNeedsReview: {
+    name: "fidy_capture_needs_review",
+    language: "es",
+    approval: "approved",
+    body: CaptureNeedsReview.fields.body.literal,
   },
 });
 

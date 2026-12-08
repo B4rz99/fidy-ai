@@ -288,5 +288,18 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE whatsapp_routes ADD COLUMN retry_attempts INTEGER NOT NULL DEFAULT 0",
       ],
     },
+    {
+      version: 20,
+      id: "oauth-review-provider-attempt",
+      statements: ["ALTER TABLE provider_attempts ADD COLUMN review_request_id TEXT"],
+    },
+    {
+      version: 21,
+      id: "oauth-approval-generation",
+      statements: [
+        "ALTER TABLE oauth_review_requests ADD COLUMN connection_id TEXT",
+        "ALTER TABLE oauth_review_requests ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };

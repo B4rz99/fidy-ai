@@ -6,6 +6,7 @@ import type { LocalMutationResult } from "../canonical-admission/contract";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";
 import * as planningFacts from "./internal/planning-read";
 import { readLocalTransactionAggregate as localAggregate } from "./internal/sqlite-aggregate";
+import type { StoreAlarm } from "../runtime/sqlite/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { dashboardListStatement, decodeDashboardTransactions } from "./internal/dashboard-query";
 import { type DashboardTransactionList, TransactionAggregatesUnavailable } from "./contract";
@@ -101,12 +102,12 @@ const wakeForFacts = <A, E>(
     input: A,
     user: UserId,
     current: number
-  ) => Effect.Effect<LocalMutationResult, E, SqliteClient>
+  ) => Effect.Effect<LocalMutationResult, E, SqliteClient | StoreAlarm>
 ): ((
   input: A,
   user: UserId,
   current: number
-) => Effect.Effect<LocalMutationResult, E | Cause.UnknownError, SqliteClient>) =>
+) => Effect.Effect<LocalMutationResult, E | Cause.UnknownError, SqliteClient | StoreAlarm>) =>
   Effect.fn(function* (input: A, user: UserId, current: number) {
     const outcome = yield* work(input, user, current);
 

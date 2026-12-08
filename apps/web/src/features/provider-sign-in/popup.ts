@@ -36,7 +36,13 @@ export const pairingProof = (pairing: ProviderPairing): PairingProof => ({
   privateVerifier: Redacted.value(pairing.privateVerifier),
 });
 
-export const closeProviderPopup = (popup: Window): void => {
+export type ProviderPopup = {
+  closed: boolean;
+  location: Pick<Location, "replace">;
+  close: () => void;
+};
+
+export const closeProviderPopup = (popup: ProviderPopup): void => {
   if (!popup.closed) popup.close();
 };
 
@@ -47,7 +53,7 @@ export type ProviderPoll = (
   input: Readonly<{ pairing: ProviderPairing }>
 ) => Effect.Effect<WebAuthSuccess<"providerAuthentication", "status">, StatusError>;
 
-export const makeProviderPoller = (): ProviderPoll => {
+export const createProviderPoll = (): ProviderPoll => {
   const intervalMilliseconds = 1_000;
   let readyAt = 0;
 
@@ -98,7 +104,7 @@ export const awaitProviderVerification = (
     );
   });
 
-export const openProviderPopup = (): Option.Option<Window> => {
+export const openProviderPopup = (): Option.Option<ProviderPopup> => {
   const popup = window.open("about:blank", "_blank", "popup,width=500,height=700");
 
   if (popup !== null) popup.opener = null;

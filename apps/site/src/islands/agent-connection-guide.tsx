@@ -29,16 +29,16 @@ const mcpSetup = (
     <p>
       Servidor: <code>https://api.fidyapp.com/mcp</code> (HTTP).
     </p>
-    <h3>Claude Code · solo lectura</h3>
+    <h3>Claude Code</h3>
     <pre>
-      <code>{`claude mcp add-json fidy '{"type":"http","url":"https://api.fidyapp.com/mcp","oauth":{"scopes":"read"}}'`}</code>
+      <code>{`claude mcp add --transport http fidy https://api.fidyapp.com/mcp`}</code>
     </pre>
     <p>
       Abre <code>/mcp</code> en Claude Code y elige autenticar Fidy.
     </p>
-    <h3>Codex · solo lectura</h3>
+    <h3>Codex</h3>
     <pre>
-      <code>{`codex mcp add fidy --url https://api.fidyapp.com/mcp\ncodex mcp login fidy --scopes read`}</code>
+      <code>{`codex mcp add fidy --url https://api.fidyapp.com/mcp\ncodex mcp login fidy`}</code>
     </pre>
     <p>
       Inicia sesión en <code>app.fidyapp.com</code>, revisa el destinatario, selecciona los permisos

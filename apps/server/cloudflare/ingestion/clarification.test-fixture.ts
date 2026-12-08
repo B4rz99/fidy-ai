@@ -69,7 +69,7 @@ const checkCompleted = Effect.fnUntraced(function* (
       "SELECT outcome FROM hosted_tool_calls WHERE operation=? ORDER BY occurred_ms",
       batched ? "operations.executeAtomicBatch" : "ingestion.skipNeedsReviewItem"
     )
-  ).toEqual([{ outcome: "CanonicalOperationFailed" }, { outcome: "Succeeded" }]);
+  ).toEqual([{ outcome: "Succeeded" }]);
 
   yield* Effect.gen(function* () {
     expect(
@@ -135,12 +135,6 @@ export const completeHostedClarification = Effect.fnUntraced(function* (
     "wamid.statement-skip",
     (batched ? "Confirma el lote fila-prueba " : "Omite la fila-prueba ") + item
   );
-  const challenge = yield* observe("SELECT command AS value FROM hosted_confirmations");
-  expect(
-    yield* owner.exec("SELECT workspace_state FROM ingestion_review_items WHERE id=?", item)
-  ).toEqual([{ workspace_state: null }]);
-  yield* delivered("wamid.review-received");
-  yield* say("wamid.statement-confirmation", challenge.value);
   yield* observe(
     "SELECT 'skipped' AS value FROM ingestion_review_items WHERE workspace_state='skipped'"
   );

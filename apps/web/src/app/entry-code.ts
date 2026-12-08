@@ -23,10 +23,8 @@ const entryCode = {
   "/settings/access": (): Promise<void> => loaded(import("./access-page")),
   "/settings/privacy": (): Promise<void> => loaded(import("@/features/privacy/feature")),
   "/upgrade": preloadSubscriptionScreen,
-  "/auth/google-return": (): Promise<void> =>
-    loaded(import("@/features/provider-authentication/feature")),
-  "/auth/microsoft-return": (): Promise<void> =>
-    loaded(import("@/features/provider-authentication/feature")),
+  "/auth/google-return": (): Promise<void> => loaded(import("./provider-return-page")),
+  "/auth/microsoft-return": (): Promise<void> => loaded(import("./provider-return-page")),
 } satisfies Readonly<Record<string, () => Promise<void>>>;
 
 const entryCodeByPath = new Map(Object.entries(entryCode));

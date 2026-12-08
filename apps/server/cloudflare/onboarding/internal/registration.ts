@@ -10,7 +10,7 @@ import {
 } from "../../../src/shell/consent/operations";
 import { registerUser } from "../../identity/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { stageNotice } from "../../whatsapp/operations";
+import { stageNotice } from "../../notices/operations";
 import { RegistrationRefused, type SignupReservation } from "../contract";
 
 const requireWrite = (written: boolean): Effect.Effect<void, RegistrationRefused> =>
@@ -43,10 +43,7 @@ export const isSignupRecorded = Effect.fn(function* (reservation: typeof SignupR
   return (yield* sql.unsafe(granted.sql, granted.params)).length === 1;
 });
 
-const createUser = Effect.fn(function* (
-  reservation: typeof SignupReservation.Type,
-  storage: DurableObjectStorage
-) {
+const createUser = Effect.fn(function* (reservation: typeof SignupReservation.Type) {
   const sql = yield* SqliteClient;
   const { user, caller, consent } = reservation;
 
@@ -68,25 +65,21 @@ const createUser = Effect.fn(function* (
   const grant = recordWhatsAppGrant({ ...consent, record: "processing_grant", user });
 
   yield* requireWrite((yield* sql.unsafe(grant.sql, grant.params)).length === 1);
-  yield* stageNotice(user, Notice.cases.Welcome.make({}), storage);
+  yield* stageNotice(user, Notice.cases.Welcome.make({}));
   yield* stageNotice(
     user,
     Notice.cases.ProviderLinkReminder.make({
       trialEndsAt: DateTime.toEpochMillis(registered.value.endsAt),
-    }),
-    storage
+    })
   );
 
   return "created" as const;
 });
 
 export const registerWhatsAppUser = Effect.fn(function* (
-  reservation: typeof SignupReservation.Type,
-  storage: DurableObjectStorage
+  reservation: typeof SignupReservation.Type
 ) {
   const sql = yield* SqliteClient;
 
-  return yield* sql
-    .withTransaction(createUser(reservation, storage))
-    .pipe(withStoreCapacity("growth"));
+  return yield* sql.withTransaction(createUser(reservation)).pipe(withStoreCapacity("growth"));
 });

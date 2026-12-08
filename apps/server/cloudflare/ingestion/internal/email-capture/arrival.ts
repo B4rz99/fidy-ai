@@ -24,6 +24,7 @@ import {
   retentionMs,
 } from "../email-envelope";
 import { settleObservedOriginal, trackOriginalPut } from "../original-writers";
+import { syncAnnouncedFilterRevision } from "../native-forwarding";
 import { emailStageRetryMs, isResponse, nothing, parseReadableEmail, refused } from "./hops";
 import { Sha256Digest } from "../../../../src/core/consent/contract";
 import { confirmGmailForwarding, explainUnsupportedSender } from "./notices";
@@ -262,6 +263,7 @@ export const admitEmail = Effect.fn(
     const before = yield* findAddressTimeZone(userId, id, part);
 
     if (Option.isNone(before)) return refused();
+    yield* syncAnnouncedFilterRevision(userId);
     const material = yield* readRequestMaterial(request);
 
     if (Option.isNone(material)) return refused();
@@ -284,12 +286,11 @@ export const admitEmail = Effect.fn(
           digest,
           confirmation,
           directory: env.DIRECTORY,
-          storage,
         }).pipe(Effect.map((confirmed) => (confirmed === "accepted" ? nothing() : refused()))),
       ManualForward: () => retainEmail(owner, { bytes, digest, admission: "manual" }),
       AutomaticForward: () => retainEmail(owner, { bytes, digest, admission: "automatic" }),
       UnsupportedManualForward: () =>
-        explainUnsupportedSender({ user: userId, digest, storage }).pipe(Effect.as(refused())),
+        explainUnsupportedSender({ user: userId, digest }).pipe(Effect.as(refused())),
       Refused: () => Effect.succeed(refused()),
     });
   },

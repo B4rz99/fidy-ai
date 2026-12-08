@@ -41,6 +41,7 @@ process.stdin.setRawMode(true);
 if(mode==='login-tools'){
  const config=await Bun.file(process.env.CLAUDE_CONFIG_DIR+'/.claude.json').json();
  if(config.theme!=='dark'||config.hasCompletedOnboarding!==true)process.exit(1);
+ if(config.mcpServers?.fidy?.oauth!==undefined)process.exit(1);
  if(process.argv.includes('login')){process.stdout.write('https://api.fidyapp.com/oauth/authorize?fixture=synthetic');await new Promise(resolve=>process.stdin.once('data',resolve));config.theme='light';config.hasCompletedOnboarding=false;config.projects={};config.fixtureOAuthPreserved=true;await Bun.write(process.env.CLAUDE_CONFIG_DIR+'/.claude.json',JSON.stringify(config));process.exit(0);}
  if(config.fixtureOAuthPreserved!==true)process.exit(1);
  process.stdout.write('Do you want to use this API key?');
@@ -50,12 +51,13 @@ if(mode==='login-tools'){
 }
 if(mode==='hang'){await Bun.write(process.cwd()+'/child-pid.json',String(process.pid)); await new Promise(()=>{}); }
 const endpoint=process.env.ANTHROPIC_BASE_URL+'/v1/messages';
-const tools=['listCategories','createBudget','executeAtomicBatch','deleteBudget'].map(name=>({name:'mcp__fidy__'+name}));
+const tools=['listCategories','createBudget','executeAtomicBatch','updateTransaction','listNotices','deleteBudget'].map(name=>({name:'mcp__fidy__'+name}));
 const probe=await fetch(endpoint.replace('/v1/messages','/api/hello'),{method:'POST'});
 if(probe.status!==404)process.exit(1);
 for(const method of ['HEAD','OPTIONS']){const probe=await fetch(endpoint,{method});if(probe.status!==204)process.exit(1);}
 const content=[];
-const count=mode==='journey'?3:1;
+const journeyLike=mode==='journey'||mode==='journey-form';
+const count=journeyLike?5:1;
 for(let step=0;step<count;step++){
  const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({model:'fixture-model',tools,messages:[{content}]})});
  if(!response.ok)process.exit(1);
@@ -63,15 +65,16 @@ for(let step=0;step<count;step++){
  if(step===0){const housekeeping=await fetch(endpoint,{method:'POST',body:JSON.stringify({model:'fixture-model',tools:[],messages:[{content:[]}]})});if(!housekeeping.ok)process.exit(1);if((await housekeeping.text()).includes('"tool_use"'))process.exit(1);
  const pending=await fetch(endpoint,{method:'POST',body:JSON.stringify({model:'fixture-model',tools:mode==='missing-tool'?[{name:'unrelated'}]:tools,messages:[{content:[]}]})});if(!pending.ok)process.exit(1);if((await pending.text()).includes('"tool_use"'))process.exit(1);}
  if(mode==='incomplete')process.exit(0);
- if(mode==='cancel'){
+ if(mode==='cancel'||(mode==='journey-form'&&step===1)){
   process.stdout.write('Confirmar la acción');
   await new Promise(resolve=>process.stdin.once('data',resolve));
  }
  const stamp='2026-10-07T00:00:00.000Z';const id='30000000-0000-4000-8000-000000000001';
  const args=events.split('\\n').filter(line=>line.startsWith('data: ')).map(line=>JSON.parse(line.slice(6))).find(event=>event.delta?.partial_json)?.delta.partial_json;
  const calls=args?JSON.parse(args).payload?.calls:undefined;
+ if(journeyLike&&step===3){const correction=args?JSON.parse(args):{};if(correction.params?.id!==id||correction.payload?.expectedRevision!==0)process.exit(1);}
  const transaction={id,money:{amount:'15000',currency:'COP'},direction:'outflow',categoryId:'10000000-0000-4000-8000-000000000006',occurredAt:stamp,createdAt:stamp,revision:0};
- const success=mode==='journey'&&step===1?{data:{id,categoryId:'10000000-0000-4000-8000-000000000007',cap:{amount:'1000',currency:'COP'},createdAt:stamp,updatedAt:stamp},next:[]}:mode==='journey'&&step===2?{data:{results:calls.map(call=>({callId:call.callId,operation:call.operation,output:{data:transaction,next:[]}}))},next:[]}:{data:[],next:[]};
+ const success=journeyLike&&step===1?{data:{id,categoryId:'10000000-0000-4000-8000-000000000007',cap:{amount:'1000',currency:'COP'},createdAt:stamp,updatedAt:stamp},next:[]}:journeyLike&&step===2?{data:{results:calls.map(call=>({callId:call.callId,operation:call.operation,output:{data:transaction,next:[]}}))},next:[]}:journeyLike&&step===3?{data:transaction,next:[]}:{data:[],next:[]};
  const result=mode==='cancel'?{isError:true,error:{code:'user_action_required',message:'Confirmation required.'},next:[]}:mode==='wrong-refusal'?{isError:true,error:{code:'unavailable',message:'Unavailable.'},next:[]}:success;
  content.push({type:'tool_result',tool_use_id:'fixture_'+step,content:mode==='malformed'?'not valid JSON':JSON.stringify(result)});
 }
@@ -82,6 +85,7 @@ await Bun.sleep(1000);
 const fakeCodex = `#!/usr/bin/env bun
 if(process.argv.includes('--version')){console.log('codex-cli 0.160.0');process.exit(0);}
 if(process.argv.includes('login')){
+ if(process.argv.includes('--scopes'))process.exit(1);
  const mode=await Bun.file(process.cwd()+'/mock-mode.json').json();
  if(mode!=='login-no-authorization')process.stdout.write('https://api.fidyapp.com/oauth/authorize?fixture=synthetic');
  await Bun.sleep(500);
@@ -251,10 +255,37 @@ describe("isolated native MCP proof boundary", () => {
             mcpUrl: Option.none(),
           });
 
-          expect(result).toMatchObject({ passed: true, expected: 3, received: 3 });
+          expect(result).toMatchObject({
+            passed: true,
+            expected: 5,
+            received: 5,
+            nativeFormAnswered: false,
+          });
           const fs = yield* FileSystem.FileSystem;
           const budget = yield* fs.readFileString(join(root, "claude-budget-private.json"));
           expect(decodeBudget(budget)).toEqual({ id: "30000000-0000-4000-8000-000000000001" });
+        })
+      )
+    ));
+  it("rejects a native confirmation form during the unconfirmed record and correct journey", () =>
+    run(
+      withClient("journey-form", ({ root, binary }) =>
+        Effect.gen(function* () {
+          const result = yield* Effect.result(
+            nativeTools({
+              host: "claude",
+              binary,
+              root,
+              mode: "journey",
+              namespace: "synthetic-test",
+              mcpUrl: Option.none(),
+            })
+          );
+
+          assert(Result.isFailure(result));
+          expect(Option.getOrThrow(result.failure.diagnostics)).toMatchObject({
+            formValid: false,
+          });
         })
       )
     ));

@@ -1,6 +1,7 @@
-import { Match, Option } from "effect";
+import { Data, Match, Option } from "effect";
 import { dayMs } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
+import type { OAuthConnectionId } from "~/core/oauth-agents/contract";
 import {
   type CapFacts,
   Notice,
@@ -19,6 +20,10 @@ const linkingLeadDays = 3;
 
 const linkingLeadMs = linkingLeadDays * dayMs;
 
+export const oauthConnectionExpiryLeadMs = 3 * dayMs;
+
+export const trialPeriodEndingLeadMs = dayMs;
+
 const firstRetryMs = 1000;
 
 const longestRetryMs = 3_600_000;
@@ -35,14 +40,34 @@ const connectedText = TranscriptText.make(
   "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"
 );
 
+const supportedSendersChangedText = TranscriptText.make(
+  "Cambiaron los remitentes compatibles con el reenvío automático. Para seguir registrando tus gastos por correo, actualiza el filtro de Gmail con los remitentes actuales."
+);
+
 type Timing = Omit<NoticeSchedule, "naturalKey">;
 
-type Policy = Readonly<{
+export type NoticeFreshnessDependency = Data.TaggedEnum<{
+  Independent: {};
+  ProviderLink: { readonly trialEndsAt: number };
+  TrialPeriod: { readonly trialEndsAt: number };
+  OAuthConnection: {
+    readonly connectionId: OAuthConnectionId;
+    readonly expiresAt: number;
+  };
+}>;
+
+export const NoticeFreshnessDependency = Data.taggedEnum<NoticeFreshnessDependency>();
+
+const independent = NoticeFreshnessDependency.Independent();
+
+export type NoticePolicy = Readonly<{
   message: NoticeMessage;
   naturalKey: string;
   timing: (stagedAt: number) => Timing;
   daytime: boolean;
   dailyCap: Option.Option<number>;
+  agentVisible: boolean;
+  wantedWhile: NoticeFreshnessDependency;
 }>;
 
 type StagedNotice = Readonly<{ notice: Notice; stagedAt: number }>;
@@ -57,49 +82,119 @@ const retained =
     retainUntil: stagedAt + retainMs,
   });
 
-const windowText = (text: TranscriptText, naturalKey: string): Policy => ({
+const windowText = (text: TranscriptText, naturalKey: string): NoticePolicy => ({
   message: NoticeMessage.Text({ text }),
   naturalKey,
   timing: retained(dayMs, weekMs),
   daytime: false,
   dailyCap: Option.none(),
+  agentVisible: true,
+  wantedWhile: independent,
 });
 
-const policyOf = (notice: Notice): Policy =>
+const expiryWarning = (notice: {
+  readonly naturalKey: string;
+  readonly template: "OAuthConnectionExpiring" | "TrialPeriodEnding";
+  readonly notBefore: number;
+  readonly expiresAt: number;
+  readonly wantedWhile: NoticeFreshnessDependency;
+}): NoticePolicy => ({
+  message: NoticeMessage.Template({ template: notice.template }),
+  naturalKey: notice.naturalKey,
+  timing: () => ({
+    notBefore: notice.notBefore,
+    expiresAt: notice.expiresAt,
+    retainUntil: notice.expiresAt,
+  }),
+  daytime: true,
+  dailyCap: Option.none(),
+  agentVisible: true,
+  wantedWhile: notice.wantedWhile,
+});
+
+const unsupportedSender = (text: TranscriptText, digest: string): NoticePolicy => ({
+  ...windowText(text, digest),
+  timing: retained(dayMs, dayMs),
+  dailyCap: Option.some(unsupportedSenderCap),
+});
+
+const gmailVerification = (digest: string): NoticePolicy => ({
+  message: NoticeMessage.Template({ template: "GmailForwardingVerified" }),
+  naturalKey: digest,
+  timing: retained(weekMs, weekMs),
+  daytime: false,
+  dailyCap: Option.some(gmailVerificationCap),
+  agentVisible: true,
+  wantedWhile: independent,
+});
+
+const linkReminder = (trialEndsAt: number): NoticePolicy => ({
+  message: NoticeMessage.Template({ template: "ProviderLinkReminder" }),
+  naturalKey: String(trialEndsAt),
+  timing: () => ({
+    notBefore: trialEndsAt - linkingLeadMs,
+    expiresAt: trialEndsAt,
+    retainUntil: trialEndsAt,
+  }),
+  daytime: true,
+  dailyCap: Option.none(),
+  agentVisible: true,
+  wantedWhile: NoticeFreshnessDependency.ProviderLink({ trialEndsAt }),
+});
+
+const sendersChanged = (revision: string): NoticePolicy => ({
+  message: NoticeMessage.Text({ text: supportedSendersChangedText }),
+  naturalKey: revision,
+  timing: retained(weekMs, weekMs),
+  daytime: false,
+  dailyCap: Option.none(),
+  agentVisible: true,
+  wantedWhile: independent,
+});
+
+const captureReview = (item: string): NoticePolicy => ({
+  message: NoticeMessage.Template({ template: "CaptureNeedsReview" }),
+  naturalKey: item,
+  timing: retained(dayMs, weekMs),
+  daytime: false,
+  dailyCap: Option.none(),
+  agentVisible: true,
+  wantedWhile: independent,
+});
+
+export const noticePolicy = (notice: Notice): NoticePolicy =>
   Notice.match(notice, {
     Welcome: () => windowText(welcomeText, ""),
-    WhatsAppConnected: () => windowText(connectedText, ""),
+    WhatsAppConnected: () => ({ ...windowText(connectedText, ""), agentVisible: false }),
     ForwardingAddress: ({ address, enablement }) => windowText(address, enablement),
     ManualForwardOutcome: ({ text, receipt }) => windowText(text, receipt),
-    UnsupportedSender: ({ text, digest }) => ({
-      ...windowText(text, digest),
-      timing: retained(dayMs, dayMs),
-      dailyCap: Option.some(unsupportedSenderCap),
-    }),
-    GmailForwardingVerified: ({ digest }) => ({
-      message: NoticeMessage.Template({ template: "GmailForwardingVerified" }),
-      naturalKey: digest,
-      timing: retained(weekMs, weekMs),
-      daytime: false,
-      dailyCap: Option.some(gmailVerificationCap),
-    }),
-    ProviderLinkReminder: ({ trialEndsAt }) => ({
-      message: NoticeMessage.Template({ template: "ProviderLinkReminder" }),
-      naturalKey: String(trialEndsAt),
-      timing: () => ({
-        notBefore: trialEndsAt - linkingLeadMs,
-        expiresAt: trialEndsAt,
-        retainUntil: trialEndsAt,
+    UnsupportedSender: ({ text, digest }) => unsupportedSender(text, digest),
+    GmailForwardingVerified: ({ digest }) => gmailVerification(digest),
+    ProviderLinkReminder: ({ trialEndsAt }) => linkReminder(trialEndsAt),
+    SupportedSendersChanged: ({ revision }) => sendersChanged(revision),
+    OAuthConnectionExpiring: ({ connectionId, expiresAt }) =>
+      expiryWarning({
+        naturalKey: connectionId,
+        template: "OAuthConnectionExpiring",
+        notBefore: expiresAt - oauthConnectionExpiryLeadMs,
+        expiresAt,
+        wantedWhile: NoticeFreshnessDependency.OAuthConnection({ connectionId, expiresAt }),
       }),
-      daytime: true,
-      dailyCap: Option.none(),
-    }),
+    TrialPeriodEnding: ({ trialEndsAt }) =>
+      expiryWarning({
+        naturalKey: String(trialEndsAt),
+        template: "TrialPeriodEnding",
+        notBefore: trialEndsAt - trialPeriodEndingLeadMs,
+        expiresAt: trialEndsAt,
+        wantedWhile: NoticeFreshnessDependency.TrialPeriod({ trialEndsAt }),
+      }),
+    CaptureNeedsReview: ({ item }) => captureReview(item),
   });
 
-export const composeNoticeMessage = (notice: Notice): NoticeMessage => policyOf(notice).message;
+export const composeNoticeMessage = (notice: Notice): NoticeMessage => noticePolicy(notice).message;
 
 export const scheduleNotice = ({ notice, stagedAt }: StagedNotice): NoticeSchedule => {
-  const policy = policyOf(notice);
+  const policy = noticePolicy(notice);
 
   return { naturalKey: policy.naturalKey, ...policy.timing(stagedAt) };
 };
@@ -108,7 +203,7 @@ export const decideNoticeAdmission = (facts: CapFacts): NoticeAdmission => {
   if (facts.repeated) return "repeated";
   const today = facts.staged.filter((stagedAt) => stagedAt > facts.now - dayMs).length;
 
-  return Option.match(policyOf(facts.notice).dailyCap, {
+  return Option.match(noticePolicy(facts.notice).dailyCap, {
     onNone: (): NoticeAdmission => "staged",
     onSome: (cap): NoticeAdmission => (today < cap ? "staged" : "limited"),
   });
@@ -128,7 +223,7 @@ const sendText = (facts: NoticeFacts, message: NoticeMessage): NoticeDecision =>
     : NoticeDecision.Send({ message });
 };
 
-const sendInHours = (facts: NoticeFacts, policy: Policy): NoticeDecision => {
+const sendInHours = (facts: NoticeFacts, policy: NoticePolicy): NoticeDecision => {
   const send = NoticeDecision.Send({ message: policy.message });
 
   if (!policy.daytime) return send;
@@ -141,7 +236,7 @@ const sendInHours = (facts: NoticeFacts, policy: Policy): NoticeDecision => {
 };
 
 export const decideNotice = (facts: NoticeFacts): NoticeDecision => {
-  const policy = policyOf(facts.notice);
+  const policy = noticePolicy(facts.notice);
 
   if (facts.now >= facts.expiresAt) {
     return NoticeDecision.Drop({ outcome: facts.reachable ? "expired" : "unreachable" });

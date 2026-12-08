@@ -1,5 +1,8 @@
 import { Option, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
+import { OnboardingStep } from "~/core/onboarding/contract";
+import { OperationResponse } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
 
 const invalidStatus = 400;
 
@@ -126,3 +129,30 @@ export const WhatsAppConnectionGroup = HttpApiGroup.make("whatsappConnection")
       "Confirm or reject the WhatsApp caller that accepted the WhatsApp Consent with this session's code, or withdraw a code nobody has accepted yet."
     )
   );
+
+export const OnboardingQuery = Schema.Struct({
+  emailCapture: Schema.optionalKey(Schema.Literal("declined")),
+}).annotate({ identifier: "OnboardingQuery" });
+
+export const OnboardingState = Schema.Struct({
+  step: OnboardingStep,
+}).annotate({ identifier: "OnboardingState" });
+
+const onboardingRead = operationPolicy({
+  access: userOwnedAgentScoped("read"),
+  requiredTier: "free",
+  agentConfirmation: "not-required",
+  kind: "query",
+});
+
+export const OnboardingGroup = HttpApiGroup.make("onboarding").add(
+  HttpApiEndpoint.get("getOnboarding", "/onboarding", {
+    query: OnboardingQuery,
+    success: OperationResponse(OnboardingState),
+  })
+    .annotate(
+      OpenApi.Description,
+      "Read the User's current onboarding step and what to suggest next. Right after signup the step is first-expense: invite the User to record a first expense in their own words, such as \"almuerzo 25 mil\", and record it. After Activation the step is email-capture: offer automatic capture of the expenses arriving in the User's email, asking before changing any mail setting. When the User agrees, set up forwarding with the setup query and prove the path with a Manual forward of the latest bank email, then tell the User email capture was tested and works, showing the recorded Transaction. Once forwarding is registered the step is email-setup until the first automatic capture arrives. When the User declines that offer, call again with emailCapture=declined so the suggestion stops for this conversation. The step is done only after the first automatic capture."
+    )
+    .annotateMerge(onboardingRead)
+);

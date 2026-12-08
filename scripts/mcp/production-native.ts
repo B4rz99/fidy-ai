@@ -142,6 +142,8 @@ const codexRepeat = 10;
 
 const transactionAmounts = ["15000", "16000"] as const;
 
+const transactionPlaceholder = "00000000-0000-4000-8000-000000000000";
+
 const terminalEscape = "\x1b";
 
 const hashLength = 8;
@@ -470,9 +472,6 @@ const prepareProfile = (
               fidy: {
                 type: "http",
                 url: mcpUrl,
-                oauth: {
-                  scopes: "read write dashboard",
-                },
               },
             },
             projects: {
@@ -622,16 +621,11 @@ const runLogin = (input: NativeInput, signal: AbortSignal): LoginEffect =>
 
       const terminal = createTerminal(state);
 
-      const child = Bun.spawn(
-        [binary, "mcp", "login", "fidy", "--no-browser"].concat(
-          host === "codex" ? ["--scopes", "read,write,dashboard"] : []
-        ),
-        {
-          cwd: root,
-          env: environment(host, root),
-          terminal,
-        }
-      );
+      const child = Bun.spawn([binary, "mcp", "login", "fidy", "--no-browser"], {
+        cwd: root,
+        env: environment(host, root),
+        terminal,
+      });
 
       return yield* Effect.gen(function* () {
         yield* pollLogin(
@@ -751,6 +745,21 @@ const plannedBudget = (host: NativeHost): PlannedTool => ({
   },
 });
 
+const plannedCorrection = (namespace: string): PlannedTool => ({
+  name: "updateTransaction",
+  args: {
+    params: {
+      id: transactionPlaceholder,
+    },
+    payload: {
+      expectedRevision: 0,
+      changes: {
+        notes: `${namespace} correction`,
+      },
+    },
+  },
+});
+
 const toolPlan = ({
   host,
   mode,
@@ -803,6 +812,11 @@ const toolPlan = ({
         },
       },
     },
+    plannedCorrection(namespace),
+    {
+      name: "listNotices",
+      args: {},
+    },
   ];
 };
 
@@ -814,22 +828,54 @@ const parseEmbedded = (value: string): Option.Option<Schema.Json> =>
     { onFailure: () => Option.none(), onSuccess: Option.some }
   );
 
-const findId = (value: Schema.Json): string => {
+const findMatchingId = (
+  value: Schema.Json,
+  admissible: (fields: ReturnType<typeof object>) => boolean
+): string => {
   if (Predicate.isString(value)) {
-    return Option.match(parseEmbedded(value), { onNone: () => "", onSome: findId });
+    return Option.match(parseEmbedded(value), {
+      onNone: () => "",
+      onSome: (parsed) => findMatchingId(parsed, admissible),
+    });
   }
 
   const fields = object(value);
 
-  if (Predicate.isString(fields.id) && /^[\da-f-]{36}$/iu.test(fields.id)) return fields.id;
+  if (Predicate.isString(fields.id) && /^[\da-f-]{36}$/iu.test(fields.id) && admissible(fields)) {
+    return fields.id;
+  }
 
   for (const child of Schema.is(ModelJsonArray)(value) ? value : Object.values(fields)) {
-    const id = findId(child);
+    const id = findMatchingId(child, admissible);
 
     if (id.length > 0) return id;
   }
 
   return "";
+};
+
+const findId = (value: Schema.Json): string => findMatchingId(value, () => true);
+
+const findTransactionId = (value: Schema.Json): string =>
+  findMatchingId(value, (fields) => fields.direction !== undefined);
+
+const substituteTransaction = (
+  args: Schema.Json,
+  outputs: ReadonlyArray<Schema.Json>
+): Schema.Json => {
+  const serialized = stringify(args);
+
+  if (!serialized.includes(transactionPlaceholder)) return args;
+
+  for (const output of outputs) {
+    const id = findTransactionId(output);
+
+    if (id.length > 0) {
+      return parseJson(serialized.replaceAll(transactionPlaceholder, id));
+    }
+  }
+
+  return args;
 };
 
 const failedOutput = (value: Schema.Json): boolean => {
@@ -1187,7 +1233,7 @@ const cannedResponse = (input: ToolInput, state: ModelState, body: JsonObject): 
 
   const args = Option.match(target, {
     onNone: () => ({}),
-    onSome: (value) => value.args,
+    onSome: (value) => substituteTransaction(value.args, state.outputs),
   });
 
   const tool = Option.map(found, (value) => text(value.value.name ?? ""));
@@ -1498,6 +1544,8 @@ const prepareTools = (
             "categories.listCategories",
             "budgets.createBudget",
             "operations.executeAtomicBatch",
+            "transactions.updateTransaction",
+            "notices.listNotices",
             "budgets.deleteBudget",
           ]
             .map(
@@ -1918,7 +1966,7 @@ const summarizeTools = (
         return plan !== undefined && validPlannedOutput({ host, plan, value, refusal });
       });
 
-      const formValid = !["cancel", "accept"].includes(mode) || answered;
+      const formValid = ["cancel", "accept"].includes(mode) ? answered : !answered;
 
       const passed =
         !state.failed && state.outputs.length === input.plan.length && resultsValid && formValid;

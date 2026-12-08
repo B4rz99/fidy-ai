@@ -1,0 +1,79 @@
+[data-provider-choice][data-presentation="full"] {
+  display: flex;
+  font-weight: 600;
+  width: 100%;
+  min-height: 56px;
+  border: 1px solid var(--fidy-border-control);
+  border-radius: 12px;
+  background: light-dark(#ffffffc7, #202020a8);
+  box-shadow: 0 3px 0 #14141406;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--fidy-motion-fast);
+}
+[data-provider-choice][data-presentation="full"] img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+[data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
+  border-color: var(--fidy-border-control);
+  background: var(--fidy-button-secondary-hover-background);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-provider-choice][data-presentation="full"]:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+}
+[data-provider-choice][data-presentation="full"]:active:not(:disabled) {
+  transform: translateY(0);
+  background: var(--fidy-button-secondary-pressed-background);
+  box-shadow: none;
+}
+[data-provider-choice][data-presentation="full"]:not(:disabled) {
+  border-color: var(--fidy-border-control);
+}
+[data-provider-choice][data-gated]:disabled {
+  background: var(--fidy-button-disabled-background);
+  color: var(--fidy-button-disabled-foreground);
+  border-color: var(--fidy-button-disabled-border);
+  box-shadow: none;
+}
+[data-provider-choice][aria-busy="true"] {
+  transform: none;
+  box-shadow: 0 3px 0 #14141406;
+}
+[data-provider-choices][data-presentation="compact"] {
+  display: flex;
+  gap: 12px;
+}
+[data-provider-consent-check] {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  cursor: pointer;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1.7;
+}
+[data-provider-consent-check]:has(button:disabled) {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+[data-provider-consent-check]:has(button:disabled) span {
+  color: var(--fidy-button-disabled-foreground);
+  cursor: not-allowed;
+}
+[data-provider-consent-check] a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+}
+[data-provider-sign-in-region] h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}

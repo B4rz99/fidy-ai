@@ -40,6 +40,7 @@ import {
   reserveWhatsAppRoute as reserveRoute,
 } from "./internal/whatsapp-route";
 import { Clock, Effect, Option, Schema } from "effect";
+import { connectOAuthProviderApproval as connectProviderApproval } from "./internal/provider";
 import {
   canonicalAdmissionUnavailable,
   noAuthority,
@@ -416,3 +417,6 @@ export const sendIngestionCapacity = Effect.fn(function* (
       })
   );
 });
+
+export const connectOAuthProviderApproval: typeof connectProviderApproval = (...args) =>
+  connectProviderApproval(...args);

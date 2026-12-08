@@ -9,6 +9,7 @@ import {
 } from "./internal/onboarding-schema";
 import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
 import { whatsappNoticeSchema } from "./internal/notice-schema";
+import { noticeSchema } from "../notices/contract";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";
 import {
@@ -1037,7 +1038,7 @@ export const userStoreHistory: StoreHistory = {
         "CREATE TRIGGER audit_entries_immutable BEFORE UPDATE ON audit_entries BEGIN SELECT RAISE(ABORT,'audit_immutable'); END",
         `CREATE TABLE browser_handoffs(id TEXT PRIMARY KEY,pairing_id TEXT NOT NULL UNIQUE,user_id TEXT NOT NULL,ordinal INTEGER NOT NULL UNIQUE,
         verifier_digest TEXT NOT NULL,expires_at_ms INTEGER NOT NULL,wrong_attempts INTEGER NOT NULL,last_poll_ms INTEGER,minimum_poll_seconds INTEGER NOT NULL,
-        evidence_json TEXT CHECK(evidence_json IS NULL OR json_valid(evidence_json)),recovery_generation INTEGER NOT NULL DEFAULT 0,claim_id TEXT,claim_at_ms INTEGER,outcome TEXT NOT NULL CHECK(outcome IN ('pending','committed','cancelled')),state TEXT NOT NULL CHECK(state IN ('pending_approval','invalidated','ready','consumed'))) STRICT`,
+        evidence_json TEXT CHECK(evidence_json IS NULL OR json_valid(evidence_json)),claim_id TEXT,claim_at_ms INTEGER,outcome TEXT NOT NULL CHECK(outcome IN ('pending','committed','cancelled')),state TEXT NOT NULL CHECK(state IN ('pending_approval','invalidated','ready','consumed'))) STRICT`,
         "CREATE INDEX ready_browser_pairings ON browser_handoffs(ordinal) WHERE state='ready'",
       ],
     },
@@ -1352,52 +1353,90 @@ export const userStoreHistory: StoreHistory = {
       id: "whatsapp-grant-consent",
       statements: whatsappGrantConsentSchema(),
     },
+    {
+      version: 50,
+      id: "notices",
+      statements: noticeSchema(),
+    },
+    {
+      version: 51,
+      id: "forwarding-verification-standing",
+      statements: [
+        "ALTER TABLE forwarding_addresses ADD COLUMN verification_confirmed_at_ms INTEGER",
+      ],
+    },
+    {
+      version: 52,
+      id: "forwarding-announced-filter-revision",
+      statements: ["ALTER TABLE forwarding_addresses ADD COLUMN announced_filter_revision TEXT"],
+    },
+    {
+      version: 53,
+      id: "oauth-approval-generation",
+      statements: [
+        "ALTER TABLE oauth_connections ADD COLUMN code_generation INTEGER NOT NULL DEFAULT 0",
+      ],
+    },
   ],
 };
 
 type RecoveryFamily<E, R> = Effect.Effect<Readonly<{ attempted: number; failed: number }>, E, R>;
+
+type RecoveryTally = Readonly<{ failedFamilies: number; attempted: number; failedOffers: number }>;
 
 export const recoverUserWork = <E, R>(
   jobs:
     | ReadonlyArray<RecoveryFamily<E, R>>
     | {
         families: ReadonlyArray<RecoveryFamily<E, R>>;
+        notices: RecoveryFamily<E, R>;
         hosted: RecoveryFamily<E, R>;
         timeoutMs: number;
       }
-): Effect.Effect<
-  Readonly<{ failedFamilies: number; attempted: number; failedOffers: number }>,
-  never,
-  R
-> =>
-  Effect.forEach(
-    "hosted" in jobs
-      ? [
-          ...jobs.families.map((family) => family.pipe(Effect.timeout("45 seconds"))),
-          jobs.hosted.pipe(Effect.timeout(jobs.timeoutMs)),
-        ]
-      : jobs.map((family) => family.pipe(Effect.timeout("45 seconds"))),
-    (family) => Effect.exit(family),
-    {
-      concurrency: 4,
-    }
-  ).pipe(
-    Effect.map((results) => {
-      let failedFamilies = 0,
-        attempted = 0,
-        failedOffers = 0;
+): Effect.Effect<RecoveryTally, never, R> => {
+  const tally = <ErrorType>(
+    results: ReadonlyArray<Exit.Exit<{ attempted: number; failed: number }, ErrorType>>
+  ): RecoveryTally => {
+    let failedFamilies = 0,
+      attempted = 0,
+      failedOffers = 0;
 
-      for (const result of results) {
-        if (Exit.isFailure(result)) failedFamilies++;
-        else {
-          attempted += result.value.attempted;
-          failedOffers += result.value.failed;
-        }
+    for (const result of results) {
+      if (Exit.isFailure(result)) failedFamilies++;
+      else {
+        attempted += result.value.attempted;
+        failedOffers += result.value.failed;
       }
+    }
 
-      return { failedFamilies, attempted, failedOffers };
-    })
+    return { failedFamilies, attempted, failedOffers };
+  };
+
+  if (!("hosted" in jobs)) {
+    return Effect.forEach(
+      jobs.map((family) => family.pipe(Effect.timeout("45 seconds"))),
+      (family) => Effect.exit(family),
+      {
+        concurrency: 4,
+      }
+    ).pipe(Effect.map(tally));
+  }
+
+  return Effect.zipWith(
+    Effect.forEach(
+      [
+        ...jobs.families.map((family) => family.pipe(Effect.timeout("45 seconds"))),
+        jobs.hosted.pipe(Effect.timeout(jobs.timeoutMs)),
+      ],
+      (family) => Effect.exit(family),
+      {
+        concurrency: 4,
+      }
+    ),
+    Effect.exit(jobs.notices.pipe(Effect.timeout("45 seconds"))),
+    (staged, delivered) => tally([...staged, delivered])
   );
+};
 
 export const observeUserRegistration = Effect.fn(function* (
   maintenance: Pick<DurableObjectNamespace, "getByName">,

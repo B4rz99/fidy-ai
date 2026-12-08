@@ -2,18 +2,17 @@ import { authenticationEndedEvent } from "@/session/authentication-channel";
 import { Data, DateTime, Duration, Effect, Match, Option, Schema, Struct } from "effect";
 import type { Atom } from "effect/reactivity";
 import {
+  type OAuthConnectionLifetimeDays,
   type OAuthReview,
   OAuthReviewChoice,
-  type PATLifetimeDays,
   type PATScope,
   type WebAuthClient,
-  defaultPATLifetimeDays,
 } from "@/transport/client";
 
 type Selection = Readonly<{
   review: OAuthReview;
   scopes: ReadonlyArray<PATScope>;
-  days: PATLifetimeDays;
+  days: OAuthConnectionLifetimeDays;
 }>;
 
 export type ReviewTaskState = Data.TaggedEnum<{
@@ -35,7 +34,7 @@ type ReviewingState = Data.TaggedEnum.Value<ReviewTaskState, "Reviewing">;
 
 export type ReviewTaskActions = Readonly<{
   toggle: (scope: PATScope, checked: boolean) => void;
-  select: (days: PATLifetimeDays) => void;
+  select: (days: OAuthConnectionLifetimeDays) => void;
   connect: () => void;
   cancel: () => void;
   readAgain: () => void;
@@ -87,18 +86,21 @@ const makeDecision = (client: WebAuthClient): Atom.AtomResultFn<Decision, void, 
             api.oauthReview.review({ query: { requestId } }).pipe(Effect.map(completed)),
           Connect: ({ choice, completed }) =>
             api.oauthReview
-              .connect({ payload: choice })
+              .connect({ payload: { choice } })
               .pipe(Effect.map(Struct.get("callback")), Effect.map(completed)),
           Cancel: ({ requestId, completed }) =>
             api.oauthReview
               .cancel({ payload: { requestId } })
               .pipe(Effect.andThen(Effect.sync(completed))),
         });
-      }).pipe(Effect.catchCause(() => Effect.sync(decision.failed))),
+      }).pipe(
+        Effect.tapCause(Effect.logDebug),
+        Effect.catchCause(() => Effect.sync(decision.failed))
+      ),
     { concurrent: false }
   );
 
-const choose = (selection: Selection): Option.Option<OAuthReviewChoice> =>
+export const choiceFromSelection = (selection: Selection): Option.Option<OAuthReviewChoice> =>
   Schema.decodeOption(Schema.toType(OAuthReviewChoice))({
     requestId: selection.review.requestId,
     scopes: selection.scopes,
@@ -130,35 +132,48 @@ const admit = (owner: Owner, admitted: ReviewTaskState): Admission => {
   };
 };
 
-const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
+const withReviewingChoice = (
+  owner: Owner,
+  rendered: ReviewTaskState,
+  consume: (selection: Selection, choice: OAuthReviewChoice) => void
+): void =>
   Option.match(
     Option.flatMap(reviewing(owner, rendered), (selection) =>
-      Option.map(choose(selection), (choice) => ({ selection, choice }))
+      Option.map(choiceFromSelection(selection), (choice) => ({ selection, choice }))
     ),
     {
       onNone: () => undefined,
-      onSome: ({ selection, choice }) => {
-        const admitted = admit(owner, ReviewTaskState.Connecting(selection));
-
-        dispatch(
-          Decision.Connect({
-            choice,
-            completed: (callback): void => {
-              if (!admitted.current()) return;
-              owner.navigate(callback);
-              admitted.complete(ReviewTaskState.Redirecting());
-            },
-            failed: (): void => admitted.complete(ReviewTaskState.Uncertain()),
-          })
-        );
-      },
+      onSome: ({ selection, choice }) => consume(selection, choice),
     }
   );
+
+const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
+  withReviewingChoice(owner, rendered, (selection, choice) => {
+    const admitted = admit(owner, ReviewTaskState.Connecting(selection));
+
+    dispatch(
+      Decision.Connect({
+        choice,
+        completed: (callback): void => {
+          if (!admitted.current()) return;
+          owner.navigate(callback);
+          admitted.complete(ReviewTaskState.Redirecting());
+        },
+        failed: (): void => admitted.complete(ReviewTaskState.Uncertain()),
+      })
+    );
+  });
 
 const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
   Option.match(reviewing(owner, rendered), {
     onNone: () => undefined,
     onSome: (selection) => {
+      if (selection.review.visitor === "unknown") {
+        publish(owner, ReviewTaskState.Cancelled());
+
+        return;
+      }
+
       const admitted = admit(owner, ReviewTaskState.Cancelling(selection));
 
       dispatch(
@@ -172,7 +187,11 @@ const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): vo
   });
 
 export const initialReviewSelection = (review: OAuthReview): ReviewingState =>
-  ReviewTaskState.Reviewing({ review, scopes: review.scopes, days: defaultPATLifetimeDays });
+  ReviewTaskState.Reviewing({
+    review,
+    scopes: review.scopes,
+    days: review.defaultLifetimeDays,
+  });
 
 const edit = (
   owner: Owner,
@@ -246,8 +265,45 @@ const readAgain = (owner: Owner, state: ReviewTaskState, dispatch: Dispatch): vo
 export type ReviewTask = Readonly<{
   atom: Atom.AtomResultFn<Decision, void, never>;
   mount: () => () => void;
+  redirected: (callback: string) => void;
+  unavailable: () => void;
   actions: (state: ReviewTaskState, dispatch: Dispatch) => ReviewTaskActions;
 }>;
+
+const redirected = (owner: Owner, callback: string): void => {
+  if (
+    !owner.active ||
+    !(
+      ReviewTaskState.$is("Reviewing")(owner.current) ||
+      ReviewTaskState.$is("Connecting")(owner.current) ||
+      ReviewTaskState.$is("Cancelling")(owner.current)
+    )
+  ) {
+    return;
+  }
+
+  try {
+    owner.navigate(callback);
+    publish(owner, ReviewTaskState.Redirecting());
+  } catch {
+    publish(owner, ReviewTaskState.Uncertain());
+  }
+};
+
+const unavailable = (owner: Owner): void => {
+  if (
+    !owner.active ||
+    !(
+      ReviewTaskState.$is("Reviewing")(owner.current) ||
+      ReviewTaskState.$is("Connecting")(owner.current) ||
+      ReviewTaskState.$is("Cancelling")(owner.current)
+    )
+  ) {
+    return;
+  }
+
+  publish(owner, ReviewTaskState.Unavailable());
+};
 
 export const openReviewTask = ({
   client,
@@ -271,6 +327,8 @@ export const openReviewTask = ({
   return {
     atom: makeDecision(client),
     mount: () => mount(owner),
+    redirected: (callback): void => redirected(owner, callback),
+    unavailable: (): void => unavailable(owner),
     actions: (state, dispatch) => ({
       toggle: (scope, checked): void =>
         edit(owner, state, (selection) => {

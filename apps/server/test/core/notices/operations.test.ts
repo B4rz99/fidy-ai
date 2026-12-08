@@ -3,11 +3,21 @@ import { Option } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { TranscriptText } from "~/core/agent/contract";
 import { Sha256Digest } from "~/core/consent/contract";
-import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
+import { NeedsReviewItemId } from "~/core/ingestion/contract";
 import {
+  Notice,
+  NoticeDecision,
+  type NoticeFacts,
+  type NoticeKind,
+  NoticeMessage,
+} from "~/core/notices/contract";
+import { OAuthConnectionId } from "~/core/oauth-agents/contract";
+import {
+  NoticeFreshnessDependency,
   composeNoticeMessage,
   decideNotice,
   decideNoticeAdmission,
+  noticePolicy,
   scheduleNotice,
 } from "~/core/notices/operations";
 
@@ -120,6 +130,54 @@ it("schedules the trial-end linking reminder for the last three days of the Tria
   });
 });
 
+it("schedules lifecycle warnings before their OAuthConnection or TrialPeriod expires", () => {
+  const connectionId = OAuthConnectionId.make("10000000-0000-4000-8000-000000000901");
+  const expiresAt = now + 30 * dayMs;
+
+  const connection = Notice.cases.OAuthConnectionExpiring.make({
+    connectionId,
+    expiresAt,
+    reconnectPath: "https://api.fidyapp.com/mcp",
+  });
+
+  const ending = Notice.cases.TrialPeriodEnding.make({ trialEndsAt: expiresAt });
+
+  expect(scheduleNotice({ notice: connection, stagedAt: now })).toEqual({
+    naturalKey: connectionId,
+    notBefore: expiresAt - 3 * dayMs,
+    expiresAt,
+    retainUntil: expiresAt,
+  });
+  expect(composeNoticeMessage(connection)).toEqual(
+    NoticeMessage.Template({ template: "OAuthConnectionExpiring" })
+  );
+  expect(scheduleNotice({ notice: ending, stagedAt: now })).toEqual({
+    naturalKey: String(expiresAt),
+    notBefore: expiresAt - dayMs,
+    expiresAt,
+    retainUntil: expiresAt,
+  });
+  expect(composeNoticeMessage(ending)).toEqual(
+    NoticeMessage.Template({ template: "TrialPeriodEnding" })
+  );
+});
+
+it("schedules the capture review announcement with the review item as its natural key", () => {
+  const item = NeedsReviewItemId.make("10000000-0000-4000-8000-000000000902");
+
+  const notice = Notice.cases.CaptureNeedsReview.make({ item });
+
+  expect(scheduleNotice({ notice, stagedAt: now })).toEqual({
+    naturalKey: item,
+    notBefore: now,
+    expiresAt: now + dayMs,
+    retainUntil: now + 7 * dayMs,
+  });
+  expect(composeNoticeMessage(notice)).toEqual(
+    NoticeMessage.Template({ template: "CaptureNeedsReview" })
+  );
+});
+
 it("expires window text after a day and remembers a Gmail verification for a week", () => {
   const digest = Sha256Digest.make("b".repeat(64));
 
@@ -139,6 +197,29 @@ it("expires window text after a day and remembers a Gmail verification for a wee
   });
   expect(scheduleNotice({ notice: Notice.cases.Welcome.make({}), stagedAt: now }).naturalKey).toBe(
     ""
+  );
+});
+
+it("keys the supported-senders-changed Notice by its filter revision and keeps it for a week", () => {
+  const changed = Notice.cases.SupportedSendersChanged.make({
+    revision: "senders-1a2b3c4d",
+    criteria: "from:(BBVA@bbvanet.com.co)",
+  });
+
+  expect(scheduleNotice({ notice: changed, stagedAt: now })).toEqual({
+    naturalKey: "senders-1a2b3c4d",
+    notBefore: now,
+    expiresAt: now + 7 * dayMs,
+    retainUntil: now + 7 * dayMs,
+  });
+  expect(decideNotice(facts({ notice: changed }))).toEqual(
+    NoticeDecision.Send({
+      message: NoticeMessage.Text({
+        text: TranscriptText.make(
+          "Cambiaron los remitentes compatibles con el reenvío automático. Para seguir registrando tus gastos por correo, actualiza el filtro de Gmail con los remitentes actuales."
+        ),
+      }),
+    })
   );
 });
 
@@ -210,4 +291,179 @@ it("retries an unreachable User with growing backoff and settles it unreachable 
   expect(decideNotice(facts({ reachable: false, expiresAt: now }))).toEqual(
     NoticeDecision.Drop({ outcome: "unreachable" })
   );
+});
+
+it("holds every per-kind rule in one policy record", () => {
+  const digest = Sha256Digest.make("e".repeat(64));
+  const connectionId = OAuthConnectionId.make("10000000-0000-4000-8000-000000000901");
+  const item = NeedsReviewItemId.make("10000000-0000-4000-8000-000000000902");
+  const trialEndsAt = now + 7 * dayMs;
+  const expiresAt = now + 30 * dayMs;
+  const independent = NoticeFreshnessDependency.Independent();
+
+  const cases: Record<
+    NoticeKind,
+    Readonly<{
+      notice: Notice;
+      naturalKey: string;
+      timing: Readonly<{ notBefore: number; expiresAt: number; retainUntil: number }>;
+      message: NoticeMessage;
+      daytime: boolean;
+      dailyCap: Option.Option<number>;
+      agentVisible: boolean;
+      wantedWhile: NoticeFreshnessDependency;
+    }>
+  > = {
+    Welcome: {
+      notice: Notice.cases.Welcome.make({}),
+      naturalKey: "",
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Text({
+        text: TranscriptText.make(
+          "¡Listo! Ya tienes tu cuenta en Fidy. Cuéntame tus gastos como se los contarías a un amigo y yo los registro.\n\nPrueba: *almuerzo 25 mil*"
+        ),
+      }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    WhatsAppConnected: {
+      notice: Notice.cases.WhatsAppConnected.make({}),
+      naturalKey: "",
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Text({
+        text: TranscriptText.make(
+          "¡Listo! Este WhatsApp ya está conectado a tu cuenta de Fidy. Escríbeme tus gastos cuando quieras, por ejemplo: *almuerzo 25 mil*"
+        ),
+      }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: false,
+      wantedWhile: independent,
+    },
+    ForwardingAddress: {
+      notice: Notice.cases.ForwardingAddress.make({
+        enablement: "2b0e6a8e-0d1f-4d63-8f5b-6a7c1d2e3f40",
+        address: TranscriptText.make("0a1b2c@fidymail.com"),
+      }),
+      naturalKey: "2b0e6a8e-0d1f-4d63-8f5b-6a7c1d2e3f40",
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Text({ text: TranscriptText.make("0a1b2c@fidymail.com") }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    ManualForwardOutcome: {
+      notice: Notice.cases.ManualForwardOutcome.make({
+        receipt: "6f1c2a52-6f43-4d70-9d2f-0b6e8b5d6f21",
+        text: outcome,
+      }),
+      naturalKey: "6f1c2a52-6f43-4d70-9d2f-0b6e8b5d6f21",
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Text({ text: outcome }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    UnsupportedSender: {
+      notice: Notice.cases.UnsupportedSender.make({ digest, text: outcome }),
+      naturalKey: digest,
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + dayMs },
+      message: NoticeMessage.Text({ text: outcome }),
+      daytime: false,
+      dailyCap: Option.some(3),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    GmailForwardingVerified: {
+      notice: Notice.cases.GmailForwardingVerified.make({ digest }),
+      naturalKey: digest,
+      timing: { notBefore: now, expiresAt: now + 7 * dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Template({ template: "GmailForwardingVerified" }),
+      daytime: false,
+      dailyCap: Option.some(5),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    ProviderLinkReminder: {
+      notice: Notice.cases.ProviderLinkReminder.make({ trialEndsAt }),
+      naturalKey: String(trialEndsAt),
+      timing: {
+        notBefore: trialEndsAt - 3 * dayMs,
+        expiresAt: trialEndsAt,
+        retainUntil: trialEndsAt,
+      },
+      message: NoticeMessage.Template({ template: "ProviderLinkReminder" }),
+      daytime: true,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: NoticeFreshnessDependency.ProviderLink({ trialEndsAt }),
+    },
+    SupportedSendersChanged: {
+      notice: Notice.cases.SupportedSendersChanged.make({
+        revision: "senders-1a2b3c4d",
+        criteria: "from:(BBVA@bbvanet.com.co)",
+      }),
+      naturalKey: "senders-1a2b3c4d",
+      timing: { notBefore: now, expiresAt: now + 7 * dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Text({
+        text: TranscriptText.make(
+          "Cambiaron los remitentes compatibles con el reenvío automático. Para seguir registrando tus gastos por correo, actualiza el filtro de Gmail con los remitentes actuales."
+        ),
+      }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+    OAuthConnectionExpiring: {
+      notice: Notice.cases.OAuthConnectionExpiring.make({
+        connectionId,
+        expiresAt,
+        reconnectPath: "https://api.fidyapp.com/mcp",
+      }),
+      naturalKey: connectionId,
+      timing: { notBefore: expiresAt - 3 * dayMs, expiresAt, retainUntil: expiresAt },
+      message: NoticeMessage.Template({ template: "OAuthConnectionExpiring" }),
+      daytime: true,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: NoticeFreshnessDependency.OAuthConnection({ connectionId, expiresAt }),
+    },
+    TrialPeriodEnding: {
+      notice: Notice.cases.TrialPeriodEnding.make({ trialEndsAt }),
+      naturalKey: String(trialEndsAt),
+      timing: { notBefore: trialEndsAt - dayMs, expiresAt: trialEndsAt, retainUntil: trialEndsAt },
+      message: NoticeMessage.Template({ template: "TrialPeriodEnding" }),
+      daytime: true,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: NoticeFreshnessDependency.TrialPeriod({ trialEndsAt }),
+    },
+    CaptureNeedsReview: {
+      notice: Notice.cases.CaptureNeedsReview.make({ item }),
+      naturalKey: item,
+      timing: { notBefore: now, expiresAt: now + dayMs, retainUntil: now + 7 * dayMs },
+      message: NoticeMessage.Template({ template: "CaptureNeedsReview" }),
+      daytime: false,
+      dailyCap: Option.none(),
+      agentVisible: true,
+      wantedWhile: independent,
+    },
+  };
+
+  for (const [kind, entry] of Object.entries(cases)) {
+    const policy = noticePolicy(entry.notice);
+
+    expect(policy.naturalKey, kind).toBe(entry.naturalKey);
+    expect(policy.timing(now), kind).toEqual(entry.timing);
+    expect(policy.message, kind).toEqual(entry.message);
+    expect(policy.daytime, kind).toBe(entry.daytime);
+    expect(policy.dailyCap, kind).toEqual(entry.dailyCap);
+    expect(policy.agentVisible, kind).toBe(entry.agentVisible);
+    expect(policy.wantedWhile, kind).toEqual(entry.wantedWhile);
+  }
 });

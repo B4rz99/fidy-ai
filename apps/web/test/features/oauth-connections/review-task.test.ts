@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
@@ -18,6 +18,7 @@ afterEach(() => {
   resources.reverse().forEach((dispose) => dispose());
   resources.length = 0;
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -34,6 +35,11 @@ const review = Schema.decodeSync(OAuthReview)({
   reviewedAt: "2026-11-10T13:00:00Z",
   requestExpiresAt: "2026-11-10T13:15:00Z",
   connectAvailable: true,
+  visitor: "signed-in-user",
+  consentRevision: "web-provider-2026-10-09-browser-agents",
+  consentText: "Fidy usa tus datos para proteger tu cuenta y organizar tus finanzas.",
+  consentPolicyUrl: "https://fidyapp.com/privacidad",
+  defaultLifetimeDays: 365,
 });
 
 type Reply = Readonly<{ body: Schema.Json; status: number; wait: Promise<void> }>;
@@ -48,6 +54,7 @@ type ReviewTaskFixture = Readonly<{
   task: ReviewTask;
   registry: AtomRegistry.AtomRegistry;
   sent: Array<string>;
+  payloads: Array<unknown>;
   state: () => ReviewTaskState;
   actions: () => ReviewTaskActions;
   dispose: () => void;
@@ -56,15 +63,25 @@ type ReviewTaskFixture = Readonly<{
 
 const fixture = (
   navigate: (destination: string) => void,
-  replies: ReadonlyArray<Reply> = [approved]
+  replies: ReadonlyArray<Reply> = [approved],
+  subject: OAuthReview = review
 ): ReviewTaskFixture => {
   vi.useFakeTimers();
+  vi.setSystemTime(1794315600000);
   const sent: Array<string> = [];
+  const payloads: Array<unknown> = [];
 
   const http = HttpClient.make((request) => {
     const path = new URL(request.url).pathname;
     const reply = replies[sent.length] ?? approved;
     sent.push(path);
+
+    if (
+      Predicate.isTagged("Uint8Array")(request.body) &&
+      request.body.contentType === "application/json"
+    ) {
+      payloads.push(JSON.parse(request.body.text ?? ""));
+    }
 
     return Effect.tryPromise({
       try: () => reply.wait,
@@ -93,11 +110,11 @@ const fixture = (
     httpClient: Layer.succeed(HttpClient.HttpClient, http),
   });
 
-  let state: ReviewTaskState = initialReviewSelection(review);
+  let state: ReviewTaskState = initialReviewSelection(subject);
 
   const options = {
     client,
-    initial: initialReviewSelection(review),
+    initial: initialReviewSelection(subject),
     onChange: (next: ReviewTaskState): void => {
       state = next;
     },
@@ -126,10 +143,49 @@ const fixture = (
     },
     registry,
     sent,
+    payloads,
     state: (): ReviewTaskState => state,
     actions: (): ReviewTaskActions => task.actions(state, dispatch),
   };
 };
+
+const unknownReview = Schema.decodeSync(OAuthReview)({
+  ...Schema.encodeSync(OAuthReview)(review),
+  visitor: "unknown",
+  defaultLifetimeDays: 7,
+});
+
+it("uses the server-provided duration preselection", () => {
+  const current = fixture(() => undefined);
+  const initial = initialReviewSelection(unknownReview);
+
+  expect(initial.days).toBe(7);
+  expect(current.state()).toEqual(initialReviewSelection(review));
+});
+
+it.effect(
+  "preselects the requested scopes with a 365 day lifetime and submits the resulting expiration",
+  () =>
+    Effect.gen(function* () {
+      const current = fixture(() => undefined);
+      expect(initialReviewSelection(review).days).toBe(365);
+      expect(current.state()).toEqual(initialReviewSelection(review));
+      current.actions().connect();
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(0));
+      expect(current.sent).toEqual(["/web/oauth/connect"]);
+      expect(current.payloads).toEqual([
+        {
+          choice: {
+            requestId,
+            scopes: ["read"],
+            lifetimeDays: 365,
+            reviewedAt: "2026-11-10T13:00:00.000Z",
+            expiresAt: "2027-11-10T13:00:00.000Z",
+          },
+        },
+      ]);
+    })
+);
 
 it.effect(
   "keeps a decoded approval unresolved when exact callback navigation throws without replay or disclosure",

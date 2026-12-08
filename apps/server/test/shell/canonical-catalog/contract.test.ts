@@ -111,28 +111,25 @@ it("decodes a batch child with the same normalization as its typed catalog input
   expect(direct.value.payload.text).toBe("Rent is due Friday.");
 });
 
-it("a read-only capability exposes only queries and cannot name any mutation batch child", () => {
-  const children = getAtomicBatchCallSchema();
+it("a read-only capability exposes queries and only the Notice acknowledgement mutation", () => {
+  const mutations = operationCatalog.operations.filter(
+    (operation) =>
+      Option.exists(
+        userOwnedAgentCapability(operation.policy.access),
+        (scope) => scope === "read"
+      ) && operation.policy.kind === "mutation"
+  );
 
-  for (const operation of operationCatalog.operations) {
-    if (
-      !Option.exists(userOwnedAgentCapability(operation.policy.access), (scope) => scope === "read")
-    ) {
-      continue;
-    }
-
-    expect(operation.policy.kind, operation.id).toBe("query");
-    expect(
-      Option.isNone(
-        Schema.decodeOption(children)({
-          callId: "00000000-0000-4000-8000-000000000001",
-          operation: operation.id,
-          input: {},
-        })
-      ),
-      operation.id
-    ).toBe(true);
-  }
+  expect(mutations.map((operation) => operation.id)).toEqual(["notices.markNoticesSeen"]);
+  expect(
+    Option.isSome(
+      Schema.decodeOption(getAtomicBatchCallSchema())({
+        callId: "00000000-0000-4000-8000-000000000001",
+        operation: "notices.markNoticesSeen",
+        input: { payload: { ids: ["00000000-0000-4000-8000-000000000002"] } },
+      })
+    )
+  ).toBe(true);
 });
 
 it("rejects an OpenAPI operation id that is not the group-qualified identifier", () => {

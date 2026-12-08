@@ -13,8 +13,13 @@ import {
   freeForwardedEmailCap,
   freeForwardedEmailDeferredCap,
 } from "../../../src/core/ingestion/contract";
-import { emailAllowancePeriod } from "../../../src/core/ingestion/operations";
-import type { UserId } from "../../../src/core/identity/contract";
+import {
+  emailAllowancePeriod,
+  emailForwardingSetupSteps,
+  gmailForwardingFilterCriteria,
+  gmailForwardingFilterRevision,
+} from "../../../src/core/ingestion/operations";
+import { UserId } from "../../../src/core/identity/contract";
 import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
@@ -23,7 +28,7 @@ import { allowanceConsumptionCount } from "../../quotas/operations";
 import { DirectoryWriteUnavailable, type UserStoreBindings } from "../../directory/contract";
 import { reserveExternalEventRoute } from "../../directory/operations";
 import { newId } from "../../secret-material/operations";
-import { stageNotice } from "../../whatsapp/operations";
+import { stageNotice } from "../../notices/operations";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { Notice } from "../../../src/core/notices/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
@@ -114,6 +119,25 @@ const forwardingStatus = Effect.fn(function* ({
   data: { id: string; address: string; createdAt: string };
 }) {
   const stats = yield* forwardingAllowance(userId, current);
+  const sql = yield* SqliteClient;
+
+  const [standing] = yield* sql.unsafe(
+    "SELECT verification_confirmed_at_ms AS verified,EXISTS(SELECT 1 FROM forwarded_email_receipts WHERE user_id=? AND admission='automatic') AS automatic FROM forwarding_addresses WHERE user_id=? AND id=?",
+    [userId, userId, data.id]
+  );
+
+  const progress = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      verified: Schema.NullOr(Schema.Int),
+      automatic: Schema.Literals([0, 1]),
+    })
+  )(standing);
+
+  const verificationStanding =
+    progress.verified === null ? ("not-started" as const) : ("verification-confirmed" as const);
+
+  const setupStatus =
+    progress.automatic === 1 ? ("first-automatic-capture" as const) : verificationStanding;
 
   return {
     status: 200,
@@ -121,6 +145,12 @@ const forwardingStatus = Effect.fn(function* ({
     body: {
       data: {
         address: data,
+        filter: {
+          criteria: gmailForwardingFilterCriteria,
+          revision: gmailForwardingFilterRevision,
+        },
+        steps: [...emailForwardingSetupSteps],
+        setupStatus,
         ...Option.match(
           Option.liftPredicate(stats, (usage) => usage.pro !== 1),
           {
@@ -166,6 +196,45 @@ export const forwardingAddressOf = Effect.fn(function* (userId: UserId) {
   return forwardingAddress(address.local_part);
 });
 
+export const syncAnnouncedFilterRevision = Effect.fn(function* (userId: UserId) {
+  const sql = yield* SqliteClient;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`UPDATE forwarding_addresses SET announced_filter_revision=${gmailForwardingFilterRevision} WHERE user_id=${userId} AND route_registered=1 AND announced_filter_revision IS NULL`;
+
+      const changed =
+        yield* sql`UPDATE forwarding_addresses SET announced_filter_revision=${gmailForwardingFilterRevision} WHERE user_id=${userId} AND route_registered=1 AND announced_filter_revision<>${gmailForwardingFilterRevision} RETURNING 1`;
+
+      if (changed.length !== 1) return;
+
+      yield* stageNotice(
+        userId,
+        Notice.cases.SupportedSendersChanged.make({
+          revision: gmailForwardingFilterRevision,
+          criteria: gmailForwardingFilterCriteria,
+        })
+      );
+    })
+  );
+});
+
+const StaleForwardingUsers = Schema.Array(Schema.Struct({ user_id: UserId }));
+
+export const syncAnnouncedFilterRevisions = Effect.fn(function* () {
+  const sql = yield* SqliteClient;
+
+  const users = yield* Schema.decodeUnknownEffect(StaleForwardingUsers)(
+    yield* sql`SELECT DISTINCT user_id FROM forwarding_addresses WHERE route_registered=1 AND (announced_filter_revision IS NULL OR announced_filter_revision<>${gmailForwardingFilterRevision})`
+  );
+
+  yield* Effect.forEach(users, ({ user_id }) => syncAnnouncedFilterRevision(user_id), {
+    discard: true,
+  });
+
+  return { attempted: users.length, failed: 0 };
+});
+
 export const dispatchLocalForwarding = Effect.fn(
   function* (unit: {
     request: Request;
@@ -188,6 +257,8 @@ export const dispatchLocalForwarding = Effect.fn(
             return yield* new DirectoryWriteUnavailable();
           }
 
+          yield* syncAnnouncedFilterRevision(userId);
+
           const data = {
             id: address.id,
             address: forwardingAddress(address.local_part),
@@ -195,7 +266,7 @@ export const dispatchLocalForwarding = Effect.fn(
           };
 
           if (unit.operation.id === "ingestion.enableEmailForwarding") {
-            yield* announceAddress(userId, data.address, unit.storage);
+            yield* announceAddress(userId, data.address);
 
             return { status: 200, outcome: "success", body: { data, next: [] } } as const;
           }
@@ -221,25 +292,17 @@ export const reserveBatchForwarding = Effect.fn(function* (
   yield* registerAddress(Option.some(user), directory);
 });
 
-const announceAddress = Effect.fn(function* (
-  user: UserId,
-  address: string,
-  storage: DurableObjectStorage
-) {
+const announceAddress = Effect.fn(function* (user: UserId, address: string) {
   yield* stageNotice(
     user,
     Notice.cases.ForwardingAddress.make({
       enablement: newId(),
       address: TranscriptText.make(address),
-    }),
-    storage
+    })
   );
 });
 
-export const prepareLocalForwardingEnable = Effect.fn(function* (
-  userId: UserId,
-  storage: DurableObjectStorage
-) {
+export const prepareLocalForwardingEnable = Effect.fn(function* (userId: UserId) {
   const sql = yield* SqliteClient;
   const address = yield* addressFor(userId);
 
@@ -250,7 +313,7 @@ export const prepareLocalForwardingEnable = Effect.fn(function* (
 
   return prepareLocalWrite({
     targets: ["forwarding"],
-    commit: Effect.as(announceAddress(userId, forwardingAddress(address.local_part), storage), {
+    commit: Effect.as(announceAddress(userId, forwardingAddress(address.local_part)), {
       status: 200,
       outcome: "success",
       body: {

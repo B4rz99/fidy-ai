@@ -1,3 +1,4 @@
+import type { StoreAlarm } from "../../runtime/sqlite/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { recurringDiscoveryIntervalMs } from "../../recurring/contract";
 import {
@@ -23,6 +24,8 @@ import type { OperationId } from "../../../src/shell/api";
 import type { UserId } from "../../../src/core/identity/contract";
 import { getCanonicalOperationInput } from "../../../src/shell/canonical-operations/operations";
 import type { CanonicalInput } from "../../../src/shell/canonical-operations/contract";
+import { markLocalNoticesSeen, readLocalNotices } from "../../notices/operations";
+import { readLocalOnboarding } from "../../onboarding/operations";
 import {
   prepareLocalCapture,
   prepareLocalCorrection,
@@ -82,14 +85,14 @@ type Context = { user: UserId; current: number; storage: DurableObjectStorage } 
 type Prepare = (
   input: unknown,
   context: Context
-) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient>;
+) => Effect.Effect<LocalMutationPlan, CanonicalAdmissionFailure, SqliteClient | StoreAlarm>;
 
 const owner = <Id extends OperationId, E>(
   id: Id,
   prepare: (
     input: CanonicalInput<Id>,
     context: Context
-  ) => Effect.Effect<LocalMutationPlan, E, SqliteClient>
+  ) => Effect.Effect<LocalMutationPlan, E, SqliteClient | StoreAlarm>
 ): readonly [string, Prepare] => [
   id,
   (input, context) =>
@@ -143,7 +146,7 @@ const readOwner = <Id extends OperationId, E>(
   read: (
     input: CanonicalInput<Id>,
     context: Context
-  ) => Effect.Effect<LocalMutationResult, E, SqliteClient>
+  ) => Effect.Effect<LocalMutationResult, E, SqliteClient | StoreAlarm>
 ): readonly [string, Prepare] =>
   owner(id, (input, context) =>
     Effect.succeed(
@@ -175,6 +178,7 @@ const credentialMetadata = Effect.fnUntraced(function* ({
 });
 
 export const hostedOwners = new Map<string, Prepare>([
+  readOwner("notices.listNotices", (_, { user }) => readLocalNotices(user)),
   readOwner("ingestion.submitForExtraction", ({ payload }, { user, current, hostedTurn }) =>
     readLocalDocumentPublication(payload, {
       user,
@@ -220,6 +224,9 @@ export const hostedOwners = new Map<string, Prepare>([
   ),
   readOwner("ingestion.getEmailForwarding", (_, { user, current }) =>
     readLocalForwarding(user, current)
+  ),
+  readOwner("onboarding.getOnboarding", ({ query }, { user }) =>
+    readLocalOnboarding(user, { emailCaptureDeclined: query.emailCapture === "declined" })
   ),
   readOwner("insights.getRecurringDigestReport", ({ params }, { user }) =>
     readLocalDigestReport({ userId: user, id: params.id })
@@ -303,6 +310,14 @@ export const localBatchOwners = new Map<string, Prepare>([
   owner("insights.updateReminderSchedule", ({ payload }, { user, current, storage }) =>
     prepareLocalReminder(payload, { user, current, storage })
   ),
+  owner("notices.markNoticesSeen", ({ payload }, { user }) =>
+    Effect.succeed(
+      prepareLocalWrite({
+        targets: ["notices"],
+        commit: markLocalNoticesSeen(user, payload.ids),
+      })
+    )
+  ),
   owner("memory.remember", ({ payload }, { user, current }) =>
     prepareLocalMemory({ kind: "remember", text: payload.text }, user, current)
   ),
@@ -312,8 +327,8 @@ export const localBatchOwners = new Map<string, Prepare>([
   owner("memory.forget", ({ params }, { user, current }) =>
     prepareLocalMemory({ kind: "forget", id: params.id }, user, current)
   ),
-  owner("ingestion.enableEmailForwarding", (_input, { user, storage }) =>
-    prepareLocalForwardingEnable(user, storage)
+  owner("ingestion.enableEmailForwarding", (_input, { user }) =>
+    prepareLocalForwardingEnable(user)
   ),
   owner("ingestion.skipNeedsReviewItem", ({ params }, context) =>
     Effect.gen(function* () {

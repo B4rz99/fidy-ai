@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/core/browser-login/contract";
 import { BackupRecoveryCode } from "~/core/recovery/contract";
 import { PolicyUrl } from "~/core/consent/contract";
+import { OAuthRequestId } from "~/shell/oauth-agents/contract";
 
 const maximumRevisionLength = 128;
 
@@ -34,9 +35,7 @@ export const providerLinkPaths = {
   microsoft: "/web/providers/microsoft/link",
 } as const;
 
-export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
-
-export type AuthenticationProvider = typeof AuthenticationProvider.Type;
+export { AuthenticationProvider } from "~/core/identity/contract";
 
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,
@@ -57,13 +56,19 @@ export const StartProviderAuthentication = Schema.Union([
   }),
   Schema.Struct({
     ...ProviderBrowserProof.fields,
+    intent: Schema.Literal("oauth"),
+    consentRevision: Schema.String.check(Schema.isMaxLength(maximumRevisionLength)),
+    requestId: OAuthRequestId,
+  }),
+  Schema.Struct({
+    ...ProviderBrowserProof.fields,
     intent: Schema.Literals(["login", "link"]),
   }),
 ]);
 
 export const ProviderCompletion = Schema.Union([
   Schema.Struct({
-    status: Schema.Literal("created"),
+    status: Schema.Literals(["created", "disclosed"]),
     backupRecoveryCode: Schema.RedactedFromValue(BackupRecoveryCode),
   }),
   Schema.Struct({ status: Schema.Literal("approved") }),

@@ -26,11 +26,26 @@ ordinary Corrections.
   name, the requested permissions and duration, the onboarding Consent disclosure and the Google or
   Microsoft buttons on one screen. Choosing a provider after accepting Consent creates the User,
   ConsentRecord, TrialPeriod, ProviderCredential and OAuthConnection, then returns to the client.
-  A returning User sees the same screen without the Consent box. The BackupRecoveryCode is deferred
-  to the first web access, as for WhatsApp-only Users.
+  A signed-in returning User sees the same screen without the Consent box. A signed-out visitor
+  always sees it, because the server cannot know before provider sign-in whether the visitor already
+  has a processing grant. When the provider-verified approval turns out to belong to an existing
+  User, no new processing grant is recorded: their earlier grant stands, and only a first-time
+  signup writes the `processing_grant` ConsentRecord. The BackupRecoveryCode is deferred to the
+  first web access, as for WhatsApp-only Users.
 - **Grant defaults.** The review preselects `read write`; `dashboard` stays opt-in. The default
   OAuthConnection lifetime is 365 days (7/30/90 remain selectable). A Notice warns before
   expiry and links to reconnect.
+- **OAuth approval retry (2026-12-07).** The web review sends every approval to one
+  `POST /web/oauth/connect` seam. oauth-agents owns the approval transaction: the Directory claim
+  assigns one stable connection id for the User and review request, only the authorization-code
+  digest crosses the Directory hop, and the User Store write inserts the connection once or rotates
+  only an unconsumed code. A repeated approval therefore returns the same connection with a fresh
+  code; after exchange the same approval is refused rather than re-armed. Concurrent retries carry a
+  per-review generation and only the highest generation remains exchangeable. When withdrawn
+  processing Consent is already inactive, the typed `consent_withdrawn` refusal happens before the
+  Directory claim and leaves no connection, route or ConsentRecord. A withdrawal racing after that
+  pre-claim check is refused inside the approval transaction, leaving no connection or ConsentRecord;
+  the claimed review and its unexchangeable code route lapse with the review.
 - **Agent confirmation is narrowed to what an agent cannot undo.** The operations that keep it:
   - deletions: `deleteTransaction`, `deleteBudget`, `deleteKeywordRule`, `forget`;
   - `abandonStatementSubmission`;
@@ -54,6 +69,12 @@ ordinary Corrections.
   skill is static and re-reviewed with every change, while the server's guidance is live, specific
   to each User and reaches Users who connect by URL. Add a generated skill only if the host checks
   show agents failing a step despite the `instructions`.
+- **Tool annotations satisfy both directories from the canonical policy.** Every MCP tool carries
+  a `title` derived from its operation, `readOnlyHint` on queries, and `openWorldHint: false`
+  because canonical tools close over the User's own Fidy data rather than an open world of
+  external entities. `destructiveHint` follows Claude's definition — set on every tool that
+  modifies or deletes User data — which is a superset of OpenAI's deleting, overwriting or
+  irreversible effects, so one derived value satisfies both directories.
 - **Activation and onboarding steps are channel-independent.** Activation is the first Transaction,
   whichever client wrote it. The onboarding owner decides steps from the User's facts: a User with a
   ProviderCredential gets no linking reminder, and a User without a WhatsAppIdentity gets no
@@ -65,15 +86,33 @@ ordinary Corrections.
   The public Gmail guide is generated from the same facts. After creating the filter, the agent
   makes a Manual forward of the latest bank email and tells the User it tested capture and it works.
   When the supported senders change, a Notice tells the agent to update the filter.
+- **Email-capture refusal scope (2026-12-07).** Declining the email-capture offer is
+  conversation-scoped and agent-reported: the agent passes `emailCapture=declined` on a later
+  onboarding query, and Fidy does not persist the refusal as a User fact.
 - **A Notice is one record that isn't tied to a channel.** WhatsApp delivers it at most once, and
   the User's agents read it through a canonical query. A Notice seen through any channel is no longer
   new anywhere: WhatsApp delivery marks it seen, and WhatsApp skips a Notice an agent showed before
   its send started. While Notices are unread, responses carry a SuggestedOperation to read them.
   MCP Events (Beta, unsupported by every Claude surface) may later deliver the same stream.
+- **Notice acknowledgement (2026-12-07).** Agents acknowledge Notices explicitly with
+  `notices.markNoticesSeen`; `notices.listNotices` stays a pure query and never marks them seen.
+  The acknowledgement is a mutation available to the `read` capability because an agent acknowledging
+  what it showed is part of reading and changes no financial data. Keeping it a mutation preserves an
+  honest `readOnlyHint` for directory review, while the explicit call is the agent's assertion that it
+  showed the Notice to the User. An unacknowledged Notice is still delivered on WhatsApp when that
+  channel is available: duplication is preferable to losing the Notice.
 - **After the TrialPeriod**, `paywall_required` and `quota_exhausted` responses carry the upgrade
   destination, and agents get a Notice before the TrialPeriod ends. Payment stays in the browser
   (ADR 0059).
 - **Launch.** This work closes ADR 0033's remaining production onboarding and launch gates.
+- **Reviewer sign-in (2026-12-07).** Directory reviewers sign in with a dedicated Google Workspace
+  reviewer identity linked to one User holding synthetic sample data, provisioned and re-seeded by
+  an operator through the existing signup and canonical operations. No new sign-in code path is
+  added for reviewers: a dedicated test-only authentication path would weaken the account-security
+  boundary of SECURITY_STANDARDS.md for a purely operational need, and the workspace identity is
+  controlled by the operator, so device challenges are resolved inside the operator's own Google
+  Workspace administration rather than in the product. The provisioning procedure lives in
+  [Reviewer account provisioning](../operations/reviewer-account.md).
 
 ## Consequences
 

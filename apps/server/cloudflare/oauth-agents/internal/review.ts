@@ -2,13 +2,15 @@ import { type BootstrapUnavailable } from "../contract";
 import { DateTime, Effect, Array as EffectArray, Schema } from "effect";
 import type { PlatformError } from "effect";
 import {
+  OAuthApproval,
   OAuthRegistration,
   OAuthRequestId,
   OAuthReview,
-  OAuthReviewChoice,
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
 import { type PATScopes } from "../../../src/core/tokens/contract";
+import { defaultOAuthConnectionLifetimeDays } from "../../../src/core/oauth-agents/contract";
+import { webSignupDisclosure } from "../../../src/shell/consent/operations";
 import { oauthScopeCopy } from "../../../src/core/oauth-agents/operations";
 import { oauthResponse as response } from "./response";
 import { type BootstrapInvalid, decodePayload } from "./bootstrap";
@@ -38,7 +40,7 @@ const Reference = Schema.Struct({ requestId: OAuthRequestId });
 
 export const readReference = (
   request: Request
-): Effect.Effect<typeof Reference.Type | OAuthReviewChoice, ReviewFailure> => {
+): Effect.Effect<typeof Reference.Type | OAuthApproval, ReviewFailure> => {
   const path = new URL(request.url).pathname;
 
   if (path === oauthPaths.review) {
@@ -49,11 +51,17 @@ export const readReference = (
 
   return path === oauthPaths.cancel
     ? decodePayload({ request, schema: Reference, onExcessProperty: "error" })
-    : decodePayload({ request, schema: OAuthReviewChoice, onExcessProperty: "error" });
+    : decodePayload({ request, schema: OAuthApproval, onExcessProperty: "error" });
 };
 
 export const projectReview = (
-  input: Readonly<{ row: typeof Row.Type; requestId: string; scopes: PATScopes; current: number }>
+  input: Readonly<{
+    row: typeof Row.Type;
+    requestId: string;
+    scopes: PATScopes;
+    current: number;
+    visitor: typeof OAuthReview.Type.visitor;
+  }>
 ): Effect.Effect<Response, Schema.SchemaError> =>
   Effect.gen(function* () {
     const client = yield* Schema.decodeEffect(Schema.fromJsonString(OAuthRegistration))(
@@ -72,6 +80,11 @@ export const projectReview = (
       requestExpiresAt: DateTime.formatIso(input.row.expires_at_ms),
       reviewedAt: DateTime.formatIso(DateTime.makeUnsafe(input.current)),
       connectAvailable: true,
+      visitor: input.visitor,
+      consentRevision: webSignupDisclosure().revision,
+      consentText: webSignupDisclosure().text,
+      consentPolicyUrl: webSignupDisclosure().policy.publicUrl,
+      defaultLifetimeDays: defaultOAuthConnectionLifetimeDays,
     });
 
     return response({

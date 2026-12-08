@@ -275,7 +275,7 @@ const confirmGmailForwarding = (
 ): Effect.Effect<unknown> =>
   native(() =>
     store.exec(
-      "INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,outcome) SELECT 'verification',id,'GmailForwardingVerified','verification','76f1b0c4-1f5a-4c1d-9d8e-2a3b4c5d6e7f',?,?,?,?,'accepted' FROM users",
+      "INSERT INTO notices(id,user_id,kind,natural_key,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,outcome) SELECT 'verification',id,'GmailForwardingVerified','verification','76f1b0c4-1f5a-4c1d-9d8e-2a3b4c5d6e7f',?,?,?,?,'accepted' FROM users",
       at,
       at,
       at + 7 * dayMs,
@@ -472,7 +472,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(answer).not.toContain("en un mensaje aparte");
       expect(
         yield* native(() =>
-          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+          store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
         )
       ).toEqual([{ outcome: "rejected" }]);
 
@@ -492,7 +492,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(answer).not.toContain("en un mensaje aparte");
       expect(
         yield* native(() =>
-          store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+          store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
         )
       ).toEqual([{ outcome: "ambiguous" }]);
     })
@@ -568,6 +568,28 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* templates()).toEqual(["fidy_reminder"]);
       })
   );
+  test.effect("never offers the next-day message to a User without a WhatsAppIdentity", () =>
+    Effect.gen(function* () {
+      const { turn, start, alarmAt, templates, store } = yield* activatedUser();
+      yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+      yield* native(() =>
+        store.exec(
+          "UPDATE users SET whatsapp_portfolio_id=NULL,whatsapp_bsuid=NULL,whatsapp_verified_at_ms=NULL"
+        )
+      );
+
+      yield* alarmAt(nextDaytime(start));
+      yield* alarmAt(nextDaytime(start) + 1000);
+      expect(yield* templates()).toEqual([]);
+      expect(yield* native(() => store.exec("SELECT next_offer FROM onboarding_progress"))).toEqual(
+        [{ next_offer: "none" }]
+      );
+
+      yield* alarmAt(nextDaytime(start) + dayMs);
+      yield* alarmAt(nextDaytime(start) + dayMs + 1000);
+      expect(yield* templates()).toEqual([]);
+    })
+  );
   test.effect(
     "reschedules the next-day offer instead of dropping it when the User already reached the day's disclosure limit",
     () =>
@@ -606,7 +628,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           endpoint
         )
       );
-      yield* native(() => store.exec("DELETE FROM whatsapp_notices"));
+      yield* native(() => store.exec("DELETE FROM notices"));
       yield* native(() => user.fetch("https://fixture.invalid/clear-alarm"));
 
       const due = nextDaytime(start);
@@ -651,7 +673,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect((yield* texts()).length).toBe(before);
         expect(
           yield* native(() =>
-            store.exec("SELECT outcome FROM whatsapp_notices WHERE kind='ForwardingAddress'")
+            store.exec("SELECT outcome FROM notices WHERE kind='ForwardingAddress'")
           )
         ).toEqual([{ outcome: null }]);
       })
@@ -667,17 +689,21 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
   test.effect(
-    "describes the onboarding offers to the agent without asking the email question itself",
+    "delegates the onboarding sequence to its query without asking the email question itself",
     () =>
       Effect.gen(function* () {
         const { turn, start, systemPrompt } = yield* activatedUser();
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
 
         const prompt = yield* systemPrompt();
-        expect(prompt).toContain("El host agrega una sola vez");
-        expect(prompt).not.toContain("Fidy le pregunta una sola vez");
-        expect(prompt).toContain("resumen semanal");
-        expect(prompt).toContain("recordatorio diario");
+        expect(prompt).toContain("Consulta onboarding.getOnboarding");
+        expect(prompt).toContain("sigue sus SuggestedOperations");
+        expect(prompt).toContain("No escribas esa pregunta");
+        expect(prompt).toContain("Nunca escribas ni inventes la dirección de reenvío");
+        expect(prompt).not.toContain("Si el Usuario acepta");
+        expect(prompt).not.toContain("resumen semanal");
+        expect(prompt).not.toContain("recordatorio diario");
+        expect(prompt).not.toContain("una sola oferta a la vez");
       })
   );
 });

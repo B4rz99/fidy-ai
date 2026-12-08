@@ -1,7 +1,7 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Context, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
-import type { StoreCapacity } from "../../../runtime/sqlite/contract";
+import type { StoreAlarm, StoreCapacity } from "../../../runtime/sqlite/contract";
 import { HttpClient } from "effect/http";
 import { DkimKeyLookup, GmailForwardingHttp } from "../../../../src/shell/outbound-http/operations";
 import type { OpenAiEnvironment } from "../../../ai/contract";
@@ -44,7 +44,9 @@ const answered = <Failure, Requirements>(
 
 export const serveEmailCapture = (
   scope: EmailStoreScope
-): Option.Option<Effect.Effect<Response, never, SqlClient | SqliteClient | StoreCapacity>> => {
+): Option.Option<
+  Effect.Effect<Response, never, SqlClient | SqliteClient | StoreAlarm | StoreCapacity>
+> => {
   switch (scope.request.url) {
     case arrivalUrl:
       return Option.some(answered(arrival(scope)));

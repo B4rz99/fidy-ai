@@ -43,10 +43,14 @@ export const OAuthClient = ({
 export const OAuthNotice = ({
   kind,
   children,
-}: Readonly<{ kind: "warning" | "information"; children: ReactNode }>): JSX.Element => (
-  <Alert variant={kind} role="note" className="oauth-notice">
+}: Readonly<{ kind: "warning" | "information" | "error"; children: ReactNode }>): JSX.Element => (
+  <Alert
+    variant={kind === "error" ? "destructive" : kind}
+    role={kind === "error" ? "alert" : "note"}
+    className="oauth-notice"
+  >
     <HugeiconsIcon
-      icon={kind === "warning" ? Alert02Icon : InformationCircleIcon}
+      icon={kind === "information" ? InformationCircleIcon : Alert02Icon}
       size={24}
       className="size-6"
       aria-hidden="true"

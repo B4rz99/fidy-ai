@@ -215,8 +215,41 @@ export const EmailForwardingAddress = Schema.Struct({
 
 export type EmailForwardingAddress = typeof EmailForwardingAddress.Type;
 
+export const EmailForwardingSetupStatus = Schema.Literals([
+  "not-started",
+  "verification-confirmed",
+  "first-automatic-capture",
+]).annotate({ identifier: "EmailForwardingSetupStatus" });
+
+export type EmailForwardingSetupStatus = typeof EmailForwardingSetupStatus.Type;
+
+export const EmailForwardingFilter = Schema.Struct({
+  criteria: Schema.NonEmptyString,
+  revision: Schema.NonEmptyString,
+}).annotate({ identifier: "EmailForwardingFilter" });
+
+export type EmailForwardingFilter = typeof EmailForwardingFilter.Type;
+
+export const EmailForwardingSetupStepId = Schema.Literals([
+  "add-forwarding-address",
+  "await-verification",
+  "create-filter",
+]);
+
+export type EmailForwardingSetupStepId = typeof EmailForwardingSetupStepId.Type;
+
+export const EmailForwardingSetupStep = Schema.Struct({
+  id: EmailForwardingSetupStepId,
+  instruction: Schema.NonEmptyString,
+}).annotate({ identifier: "EmailForwardingSetupStep" });
+
+export type EmailForwardingSetupStep = typeof EmailForwardingSetupStep.Type;
+
 export const EmailForwardingStatus = Schema.Struct({
   address: Schema.OptionFromOptionalKey(EmailForwardingAddress),
+  filter: EmailForwardingFilter,
+  steps: Schema.NonEmptyArray(EmailForwardingSetupStep),
+  setupStatus: EmailForwardingSetupStatus,
   remainingThisMonth: Schema.OptionFromOptionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 50 }))
   ),

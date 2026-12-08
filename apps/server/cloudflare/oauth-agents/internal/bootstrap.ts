@@ -1,7 +1,6 @@
 import { type BootstrapUnavailable } from "../contract";
 import { Data, Effect, Option, Schema } from "effect";
 import { OAuthRegistration } from "../../../src/shell/oauth-agents/contract";
-import { PATScopes } from "../../../src/core/tokens/contract";
 import { RequestBodyPolicy } from "../../http/contract";
 import { readBoundedRequestBody } from "../../http/operations";
 import { newId } from "../../secret-material/operations";
@@ -116,15 +115,4 @@ export const registeredRedirect = ({
   callback.port = original.port;
 
   return callback.href === registered;
-};
-
-export const requestedScopes = (scope: Option.Option<string>): Option.Option<PATScopes> => {
-  const scopes = Option.match(scope, {
-    onNone: () => ["read"],
-    onSome: (value) => value.split(" "),
-  });
-
-  if (new Set(scopes).size !== scopes.length) return Option.none();
-
-  return Schema.decodeUnknownOption(PATScopes)(scopes);
 };

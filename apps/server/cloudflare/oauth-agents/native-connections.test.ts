@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { expect } from "vitest";
 import { native, nativeConnectionPlatform } from "../user-store.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
+import { nativeGrantWithScopes, protocolFor } from "../native-grant.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("uses the live OAuth grant for Connection discovery, start and exact retry", () =>

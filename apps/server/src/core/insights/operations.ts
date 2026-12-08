@@ -1,6 +1,6 @@
 import { Cron, Data, DateTime, Effect } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
-import type { DeliveryWindow } from "~/core/_shared/time";
+import { type DeliveryWindow, decideDaytimeDeliveryWindow } from "~/core/_shared/time";
 import type {
   ConfirmationDay,
   InsightDeliveryDecision,
@@ -128,10 +128,6 @@ export const latestReminderOccurrence = (
   );
 };
 
-const deliveryOpeningHour = 9;
-
-const deliveryClosingHour = 19;
-
 export const weeklyPeriods = (
   input: Readonly<{
     scheduledAt: DateTime.Utc;
@@ -214,36 +210,17 @@ export const decideInsightDelivery = (
     now: DateTime.Utc;
   }>
 ): InsightDeliveryDecision => {
-  if (input.now.epochMilliseconds >= input.expiresAt.epochMilliseconds) return Delivery.Expired();
+  const window = decideDaytimeDeliveryWindow({
+    now: input.now,
+    earliestAt: input.scheduledAt,
+    expiresAt: input.expiresAt,
+    timeZone: input.timeZone,
+  });
 
-  const earliest = DateTime.makeUnsafe(
-    Math.max(input.now.epochMilliseconds, input.scheduledAt.epochMilliseconds)
-  );
+  if (window.status === "expired") return Delivery.Expired();
 
-  const local = DateTime.setZoneNamedUnsafe(earliest, input.timeZone);
-  const hour = DateTime.getPart(local, "hour");
-  let eligible = local;
-
-  if (hour < deliveryOpeningHour) {
-    eligible = DateTime.setParts(local, {
-      hour: deliveryOpeningHour,
-      minute: 0,
-      second: 0,
-      millisecond: 0,
-    });
-  } else if (hour >= deliveryClosingHour) {
-    eligible = DateTime.setParts(DateTime.add(local, { days: 1 }), {
-      hour: deliveryOpeningHour,
-      minute: 0,
-      second: 0,
-      millisecond: 0,
-    });
-  }
-
-  if (eligible.epochMilliseconds >= input.expiresAt.epochMilliseconds) return Delivery.Expired();
-
-  return eligible.epochMilliseconds > input.now.epochMilliseconds
-    ? Delivery.Deferred({ nextEligibleAt: DateTime.toUtc(eligible) })
+  return window.status === "deferred"
+    ? Delivery.Deferred({ nextEligibleAt: DateTime.makeUnsafe(window.until) })
     : Delivery.Ready();
 };
 

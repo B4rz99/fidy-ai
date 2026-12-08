@@ -10,7 +10,7 @@ export default {
       from: { path: "^src/features/([^/]+)/" },
       to: {
         path: "^src/features/[^/]+/",
-        pathNot: "^src/features/$1/",
+        pathNot: ["^src/features/$1/", "^src/features/[^/]+/(?:feature\\.tsx|code\\.ts)$"],
       },
     },
     {

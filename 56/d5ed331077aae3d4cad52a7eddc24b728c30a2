@@ -1,0 +1,23 @@
+plugins/chatgpt-codex/plugin.json
+  s_ef745b7c44c118::t_9c5d7b68e2e955 73-74
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_030f6983fa7d70 40-44
+docs/operations/directory-listings.md
+  s_ef745b7c44c118::t_61a32cccecf441 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "56d5ed331077aae3d4cad52a7eddc24b728c30a2",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

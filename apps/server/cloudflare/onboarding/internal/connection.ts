@@ -469,12 +469,11 @@ const releaseRefusedConnection = Effect.fn(function* (input: {
 
 const attachConnection = Effect.fn(function* (input: {
   directory: Directory;
-  storage: DurableObjectStorage;
   user: UserId;
   pending: Pending;
 }) {
   const sql = yield* SqliteClient;
-  const { directory, storage, user, pending } = input;
+  const { directory, user, pending } = input;
   const exchange = pending.exchange_id;
 
   const cancelAfterFailure = Effect.gen(function* () {
@@ -626,7 +625,7 @@ const confirm = Effect.fn(function* (
 
   if (!reserved.ok) return yield* new ConnectionUnavailable({ cause: reserved.status });
 
-  yield* attachConnection({ directory, storage, user, pending });
+  yield* attachConnection({ directory, user, pending });
 
   return yield* respond(WhatsAppConnectionDecided, { status: "connected" }, okStatus);
 });

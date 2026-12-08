@@ -18,7 +18,7 @@ import { HostedDeliveryCorrelationToken } from "../../../src/shell/channels/what
 import {
   type HostedSender,
   type TemplateSenders,
-} from "../../../src/shell/channels/whatsapp/runtime";
+} from "../../../src/shell/channels/whatsapp/operations";
 import type { NoticeChannel, NoticeChannelReach } from "../contract";
 import { noticeStillWanted } from "./freshness";
 

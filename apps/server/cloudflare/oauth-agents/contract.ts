@@ -35,7 +35,7 @@ export type OAuthApprovalRefusal =
 export type VerifiedProviderApprover = Readonly<{
   user: UserId;
   creates: boolean;
-  admit: Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient>;
+  admit: Effect.Effect<void, ApproverRefused | ApprovalUnavailable, SqliteClient | StoreAlarm>;
 }>;
 
 export type OAuthApprover = Data.TaggedEnum<{

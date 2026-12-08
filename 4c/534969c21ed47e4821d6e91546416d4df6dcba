@@ -1,0 +1,83 @@
+apps/web/test/features/provider-sign-in/use-provider-sign-in.test.ts
+  s_ef745b7c44c118::t_b10d270b2ffd88 139,141
+  s_ef745b7c44c118::t_084b6ede2ffa7c 23-26
+  s_ef745b7c44c118::t_f27638f413e052 27
+  s_ef745b7c44c118::t_8de3a1c30bbf01 112-115
+  s_ef745b7c44c118::t_257deb411f76de 161,179
+  s_ef745b7c44c118::t_acbb5466ed7921 39
+  s_ef745b7c44c118::t_0de1b8ae020935 7
+  s_ef745b7c44c118::t_9ce7804ff183b0 69,74,76
+  s_ef745b7c44c118::t_49c5c663541090 85
+  s_ef745b7c44c118::t_6a8f169c87be09 1-5,8-22,28-38,40-68,70-73,75,77-84,86-111,116-138,140,142-149,152-155,163-164,166,168-169,172-176,181-182,184-186,188
+  s_ef745b7c44c118::t_2f11779bc4b63c 157,178
+  s_ef745b7c44c118::t_ef97aab71c9beb 159
+  s_ef745b7c44c118::t_2e6bad1a126574 6,150-151,156,158,160,162,165,167,170-171,177,180,183,187,189-190
+apps/web/src/features/oauth-connections/feature.tsx
+  s_ef745b7c44c118::t_8bc0f3b3ce95a1 10
+  s_ef745b7c44c118::t_0540a2f7687880 213
+  s_ef745b7c44c118::t_56fdd3599209fe 170
+  s_ef745b7c44c118::t_301ef7d214c6d5 124-126,129-130,158
+  s_ef745b7c44c118::t_1726f74262eea1 177
+  s_ef745b7c44c118::t_b0b217e78c4f67 178-201
+  s_ef745b7c44c118::t_69e48de8ab073e 132-142,144,155,157
+  s_ef745b7c44c118::t_03195de0a4ba72 159-161,167-169
+apps/web/src/features/provider-sign-in/FEATURE.md
+  s_ef745b7c44c118::t_162af8a0460b39 14-18
+apps/web/test/features/provider-sign-in/sign-in.test.ts
+  s_ef745b7c44c118::t_2082d59fa4f9a6 177
+  s_ef745b7c44c118::t_504be88d038150 488
+  s_ef745b7c44c118::t_eb913c06764784 171-172,181-182
+  s_ef745b7c44c118::t_7a83bfc9336cf0 476-487,489-491
+  s_ef745b7c44c118::t_abfca0f6bb0938 173-174
+apps/web/src/features/provider-sign-in/sign-in.ts
+  s_ef745b7c44c118::t_35f97a4ef99c2c 732-739,741-742,745-747
+  s_ef745b7c44c118::t_9a9d2f9aed5120 767
+  s_ef745b7c44c118::t_729de0761b8003 787-793
+  s_ef745b7c44c118::t_bf332c828f9d2a 608
+  s_ef745b7c44c118::t_cbaa0dca8f270c 130
+  s_ef745b7c44c118::t_f7f852ef7b6b2c 625
+  s_ef745b7c44c118::t_dcf3bb526b5eec 338
+  s_ef745b7c44c118::t_1b001a8f1e7cfd 800-803
+  s_ef745b7c44c118::t_2b9627e248cbc3 804
+  s_ef745b7c44c118::t_b311c9d0f2d82f 622-624
+apps/web/src/features/provider-sign-in/use-provider-sign-in.ts
+  s_ef745b7c44c118::t_bcf43964df607a 12
+  s_ef745b7c44c118::t_0538cd38f2e6ac 7
+  s_ef745b7c44c118::t_ba6ac778f5ab51 109-113,120,130,132-133,135-137,141
+  s_ef745b7c44c118::t_df4304cf8ba4a5 5
+  s_ef745b7c44c118::t_51fd75a5a7384a 138
+  s_ef745b7c44c118::t_2d857e8c2f9da7 178-179
+  s_ef745b7c44c118::t_2706f786eaccd6 126,142-143,147,163-164,175,180
+  s_ef745b7c44c118::t_8bc4bc84f0b059 146,153,161
+  s_ef745b7c44c118::t_500c54ddea1a79 144
+  s_ef745b7c44c118::t_18a96fe9bfb131 119
+  s_ef745b7c44c118::t_469129b4a08ead 139,148-151,154-160,162,189,194
+  s_ef745b7c44c118::t_320ebe6ee01bc5 127-128,134
+  s_ef745b7c44c118::t_da8867274827e8 176
+  s_ef745b7c44c118::t_0f4667cdab6fb2 38-39
+  s_ef745b7c44c118::t_114a45b6bbc5a0 40
+  s_ef745b7c44c118::t_940154967389e6 114-118
+  s_ef745b7c44c118::t_31252cc0d80c8b 121
+  s_ef745b7c44c118::t_b433f1b53d60db 124-125
+  s_ef745b7c44c118::t_cf563ed208466a 129
+  s_ef745b7c44c118::t_4d49ce2e16490c 140
+  s_ef745b7c44c118::t_58ee2344006e72 152
+apps/web/src/features/provider-sign-in/code.ts
+  s_ef745b7c44c118::t_265451b89368f3 22-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c534969c21ed47e4821d6e91546416d4df6dcba",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

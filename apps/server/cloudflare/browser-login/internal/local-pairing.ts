@@ -76,7 +76,7 @@ const prepareClaim = Effect.fn(function* (
   const current = yield* Clock.currentTimeMillis;
 
   const [raw] =
-    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state,lower(hex(handoff.recovery_digest)) AS recovery_digest FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
+    yield* sql`SELECT handoff.user_id,handoff.id,handoff.verifier_digest=${digest} AS matches,handoff.expires_at_ms,handoff.wrong_attempts,handoff.last_poll_ms,handoff.minimum_poll_seconds,handoff.state,nullif(lower(hex(handoff.recovery_digest)),'') AS recovery_digest FROM browser_handoffs handoff JOIN users u ON u.id=handoff.user_id WHERE handoff.pairing_id=${id} AND handoff.outcome='committed' AND u.lifetime_registered=1 AND NOT EXISTS(SELECT 1 FROM erasure_requests)`;
 
   if (raw === undefined) return invalidPairing();
   const row = yield* Schema.decodeUnknownEffect(Ready)(raw);

@@ -1,0 +1,25 @@
+apps/server/package.json
+  s_ef745b7c44c118::t_10fd9ddc21d870 349
+apps/web/package.json
+  s_ef745b7c44c118::t_47291d3b48e3af 60
+bun.lock
+  s_ef745b7c44c118::t_9820d1091f95f5 100,165,185,409,2213,2491,2495,2931,2933,2935,2937,2939
+infra/cloudflare/package.json
+  s_ef745b7c44c118::t_ef4f657d5f73e9 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "25b299a5f6786c452fddcf15c658eca484025151",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

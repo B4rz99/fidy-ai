@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Inicio smoke
+env:
+  APP_ID: com.obarbozaa.Fidy
+---
+- extendedWaitUntil:
+    visible: "Gastos por categoría"
+    timeout: 30000
+- assertVisible: "Tablero"
+- tapOn: "Movimientos"
+- assertVisible: "Tus transacciones llegarán aquí pronto."
+- tapOn: "Presupuestos"
+- assertVisible: "Presupuestos"
+- tapOn: "Asistente"
+- assertVisible: "Asistente"
+- tapOn: "Inicio"
+- assertVisible: "Gastos por categoría"

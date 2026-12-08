@@ -220,12 +220,13 @@ it("hides non-PAT operations from PAT suggestions while allowing an eligible web
     requiredTier: "free",
     agentConfirmation: "not-required",
     kind: "query",
+    webSessionCarriers: "browser-and-app",
   } as const;
 
   expect(canCallOperation(policy, freeCaller)).toBe(false);
   expect(
     canCallOperation(policy, {
-      accessCaller: OperationAccessCaller.WebSession({ fresh: false }),
+      accessCaller: OperationAccessCaller.WebSession({ fresh: false, carrier: "browser" }),
       tier: "free",
     })
   ).toBe(true);
@@ -237,6 +238,7 @@ it("keeps Pro operations out of free responses", () => {
     requiredTier: "pro",
     agentConfirmation: "not-required",
     kind: "query",
+    webSessionCarriers: "browser-and-app",
   } as const;
 
   expect(canCallOperation(policy, freeCaller)).toBe(false);

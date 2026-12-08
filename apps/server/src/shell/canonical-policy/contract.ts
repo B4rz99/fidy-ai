@@ -134,10 +134,18 @@ export type PublishedOperationAccess = typeof PublishedOperationAccess.Type;
 
 export type CanonicalAuthorityRoot = "verified-whatsapp" | "no-verified-whatsapp-authority";
 
+export const WebSessionCarrier = Schema.Literals(["browser", "app"]);
+
+export type WebSessionCarrier = typeof WebSessionCarrier.Type;
+
+export const OperationWebSessionCarriers = Schema.Literals(["browser-and-app", "browser"]);
+
+export type OperationWebSessionCarriers = typeof OperationWebSessionCarriers.Type;
+
 export type OperationAccessCaller = Data.TaggedEnum<{
   PAT: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
   OAuthAgent: { readonly capabilities: ReadonlyArray<CanonicalCapability> };
-  WebSession: { readonly fresh: boolean };
+  WebSession: { readonly fresh: boolean; readonly carrier: WebSessionCarrier };
   HostedAgentSession: { readonly authorityRoot: CanonicalAuthorityRoot };
 }>;
 
@@ -181,6 +189,9 @@ export const publishOperationAccess = (access: OperationAccess): PublishedOperat
 export const isUserOwnedAgentScoped = (access: OperationAccess): boolean =>
   Predicate.isTagged(access, "UserOwnedAgentScoped");
 
+export const isSessionOnlyAccess = (access: OperationAccess): boolean =>
+  Predicate.isTagged(access, "FreshWebSessionOnly") || Predicate.isTagged(access, "WebSessionOnly");
+
 const scopeCapability = (scope: UserOwnedAgentScopeCheck): Option.Option<CanonicalCapability> =>
   Predicate.isTagged(scope, "Operation") ? Option.some(scope.capability) : Option.none();
 
@@ -196,7 +207,10 @@ export type OperationPolicyValue = {
   readonly requiredTier: AccessTier;
   readonly agentConfirmation: AgentConfirmation;
   readonly kind: CanonicalOperationKind;
+  readonly webSessionCarriers: OperationWebSessionCarriers;
 };
+
+type OperationPolicyInput = Omit<OperationPolicyValue, "webSessionCarriers">;
 
 export class OperationPolicy extends Context.Service<OperationPolicy, OperationPolicyValue>()(
   "@fidy/server/shell/canonical-policy/contract/OperationPolicy"
@@ -209,7 +223,7 @@ type PolicyAnnotatedOperation = {
 export const getOperationPolicy = (endpoint: PolicyAnnotatedOperation): OperationPolicyValue =>
   Context.getUnsafe(endpoint.annotations, OperationPolicy);
 
-export const operationPolicy = (
+const policyAnnotations = (
   policy: OperationPolicyValue
 ): Context.Context<OperationPolicy | OpenApi.Override> =>
   Context.make(OperationPolicy, policy).pipe(
@@ -218,5 +232,16 @@ export const operationPolicy = (
       "x-fidy-required-tier": policy.requiredTier,
       "x-fidy-agent-confirmation": policy.agentConfirmation,
       "x-fidy-operation-kind": policy.kind,
+      "x-fidy-web-session-carriers": policy.webSessionCarriers,
     })
   );
+
+export const operationPolicy = (
+  policy: OperationPolicyInput
+): Context.Context<OperationPolicy | OpenApi.Override> =>
+  policyAnnotations({ ...policy, webSessionCarriers: "browser-and-app" });
+
+export const browserOperationPolicy = (
+  policy: OperationPolicyInput
+): Context.Context<OperationPolicy | OpenApi.Override> =>
+  policyAnnotations({ ...policy, webSessionCarriers: "browser" });

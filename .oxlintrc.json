@@ -322,6 +322,12 @@
   },
   "overrides": [
     {
+      "files": ["apps/mobile/src/native/intl-polyfills.ts"],
+      "rules": {
+        "import/extensions": ["error", "never", { "pattern": { "js": "always" } }]
+      }
+    },
+    {
       "files": ["scripts/comment-syntax.ts"],
       "rules": {
         "import/extensions": [
@@ -398,7 +404,13 @@
       }
     },
     {
-      "files": ["apps/cli/vitest.config.ts"],
+      "files": [
+        "apps/cli/vitest.config.ts",
+        "apps/mobile/vitest.config.ts",
+        "apps/mobile/app.config.ts",
+        "apps/mobile/metro.config.ts",
+        "apps/mobile/src/app/**/*.tsx"
+      ],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -739,6 +751,7 @@
         "apps/server/stryker.config.mjs",
         "apps/web/.dependency-cruiser.mjs",
         "apps/cli/.dependency-cruiser.mjs",
+        "apps/mobile/.dependency-cruiser.mjs",
         "apps/server/.dependency-cruiser.mjs",
         "scripts/oxlint/*.js"
       ],

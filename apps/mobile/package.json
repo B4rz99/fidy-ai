@@ -1,0 +1,54 @@
+{
+  "name": "@fidy/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "fidy-app": "cli/main.ts"
+  },
+  "type": "module",
+  "main": "src/native/entry.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --bun vitest run",
+    "lint:deps": "bun ../../tools/depcruise/run.mjs . src cli test",
+    "check:store-bundle": "bun tools/check-store-bundle.ts",
+    "smoke:inicio": "bun tools/smoke-inicio.ts"
+  },
+  "dependencies": {
+    "@effect/atom-react": "4.1.7",
+    "@effect/platform-bun": "4.1.7",
+    "@expo-google-fonts/poppins": "0.4.1",
+    "@expo/ui": "58.0.30",
+    "@fidy/server": "workspace:0.0.0",
+    "@formatjs/intl-locale": "5.5.2",
+    "@formatjs/intl-numberformat": "10.1.2",
+    "@formatjs/intl-pluralrules": "7.1.2",
+    "@formatjs/intl-segmenter": "12.3.4",
+    "effect": "4.1.7",
+    "expo": "58.1.0",
+    "expo-constants": "58.0.16",
+    "expo-dev-client": "58.0.22",
+    "expo-font": "58.0.12",
+    "expo-linking": "58.0.17",
+    "expo-router": "58.0.33",
+    "expo-secure-store": "58.0.3",
+    "expo-splash-screen": "58.0.15",
+    "expo-status-bar": "58.0.5",
+    "expo-symbols": "58.0.5",
+    "expo-system-ui": "58.0.7",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "3.5.1",
+    "react-native-reanimated": "4.8.0",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.30.1",
+    "react-native-skia": "2.15.7",
+    "react-native-worklets": "0.14.1",
+    "victory-native": "43.1.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.7",
+    "@types/react": "19.3.3",
+    "vitest": "5.1.2"
+  }
+}

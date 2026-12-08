@@ -194,7 +194,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         yield* native(() =>
           journey.directory.exec(
-            "INSERT INTO session_routes SELECT ?,user_id,?,?,hard_expires_at_ms FROM session_routes WHERE session_id=?",
+            "INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms) SELECT ?,user_id,?,?,hard_expires_at_ms FROM session_routes WHERE session_id=?",
             digest,
             otherSession.session,
             otherSession.session,

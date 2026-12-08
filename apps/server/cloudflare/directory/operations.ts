@@ -20,7 +20,16 @@ import {
   sessionRouteUrl,
   sourcePressureUrl,
 } from "./contract";
-import { absentSessionResponse, sessionCookie, sessionDigest } from "../web-session/operations";
+import {
+  absentSessionResponse,
+  sessionBearer,
+  sessionCookie,
+  sessionCookieHeader,
+  sessionDigest,
+} from "../web-session/operations";
+import type { WebSessionBearer } from "../../src/core/web-session/contract";
+import type { WebSessionCarrier } from "../../src/shell/canonical-policy/contract";
+import { appCarrierHeader } from "../web-session/contract";
 import { patRouteProof } from "../tokens/operations";
 import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
 import {
@@ -93,22 +102,58 @@ const pressureStatus = 429;
 
 type SessionRequest = { request: Request; environment: Partial<UserStoreBindings> };
 
-const missingMountedSession = (handoff: boolean, expected: Option.Option<string>): boolean =>
-  !handoff && Option.isNone(expected);
+type SessionCarrier = WebSessionCarrier | "browser-handoff";
 
-const routeCookie = ({
+const missingMountedSession = (carrier: SessionCarrier, expected: Option.Option<string>): boolean =>
+  carrier === "browser" && Option.isNone(expected);
+
+const issuedCarrier = (carrier: SessionCarrier): WebSessionCarrier =>
+  carrier === "app" ? "app" : "browser";
+
+const admitsRoute = (
+  route: typeof SessionRoute.Type,
+  expected: Option.Option<string>,
+  carrier: SessionCarrier
+): boolean =>
+  route.carrier === issuedCarrier(carrier) &&
+  !Option.exists(expected, (id) => id !== route.sessionId);
+
+const carriedSession = (
+  request: Request,
+  carrier: SessionCarrier
+): Option.Option<WebSessionBearer> =>
+  carrier === "app" ? sessionBearer(request) : sessionCookie(request);
+
+const userStoreHeaders = (
+  request: Request,
+  carrier: SessionCarrier,
+  token: WebSessionBearer
+): Headers => {
+  const headers = new Headers(request.headers);
+  headers.delete(appCarrierHeader);
+
+  if (carrier === "app") {
+    headers.delete("authorization");
+    headers.set("cookie", sessionCookieHeader(token));
+    headers.set(appCarrierHeader, "app");
+  }
+
+  return headers;
+};
+
+const routeCarriedSession = ({
   request,
   environment,
-  browserHandoff,
-}: SessionRequest & { browserHandoff: boolean }): Effect.Effect<Response> =>
+  carrier,
+}: SessionRequest & { carrier: SessionCarrier }): Effect.Effect<Response> =>
   Effect.gen(function* () {
-    const cookie = sessionCookie(request);
+    const token = carriedSession(request, carrier);
 
-    if (Option.isNone(cookie)) return noAuthority();
+    if (Option.isNone(token)) return noAuthority();
     const expected = Option.fromNullishOr(request.headers.get(browserSessionBindingHeader));
 
-    if (missingMountedSession(browserHandoff, expected)) return noAuthority();
-    const digest = yield* Effect.tryPromise(() => sessionDigest(cookie.value));
+    if (missingMountedSession(carrier, expected)) return noAuthority();
+    const digest = yield* Effect.tryPromise(() => sessionDigest(token.value));
     const { DIRECTORY, USER_STORE } = environment;
 
     if (DIRECTORY === undefined || USER_STORE === undefined) return canonicalAdmissionUnavailable();
@@ -129,8 +174,8 @@ const routeCookie = ({
       Effect.flatMap(Schema.decodeUnknownEffect(SessionRoute))
     );
 
-    if (Option.exists(expected, (id) => id !== route.sessionId)) return noAuthority();
-    const headers = new Headers(request.headers);
+    if (!admitsRoute(route, expected, carrier)) return noAuthority();
+    const headers = userStoreHeaders(request, carrier, token.value);
     headers.set(browserSessionBindingHeader, route.sessionId);
 
     return yield* Effect.tryPromise((signal) =>
@@ -150,10 +195,13 @@ const routeCookie = ({
   );
 
 export const routeSessionRequest = (input: SessionRequest): Effect.Effect<Response> =>
-  routeCookie({ ...input, browserHandoff: false });
+  routeCarriedSession({ ...input, carrier: "browser" });
+
+export const routeAppSessionRequest = (input: SessionRequest): Effect.Effect<Response> =>
+  routeCarriedSession({ ...input, carrier: "app" });
 
 export const routeConnectionCallback = (input: SessionRequest): Effect.Effect<Response> =>
-  routeCookie({ ...input, browserHandoff: true });
+  routeCarriedSession({ ...input, carrier: "browser-handoff" });
 
 const includesMountedSession = (request: Request): boolean =>
   (request.headers.get("cookie") ?? "")
@@ -264,11 +312,13 @@ const browserContextRefusal = ({
   return Option.none();
 };
 
-const matchesMountedRoute = (request: Request, session: string): boolean => {
+const matchesMountedRoute = (request: Request, route: typeof SessionRoute.Type): boolean => {
   const expected = request.headers.get(browserSessionBindingHeader);
 
+  if (route.carrier !== "browser") return false;
+
   return (
-    expected === session ||
+    expected === route.sessionId ||
     (expected === null && new URL(request.url).pathname === "/web/session/binding")
   );
 };
@@ -306,7 +356,7 @@ export const routeBrowserSession = Effect.fn(
       yield* Effect.tryPromise(() => response.json())
     );
 
-    if (!matchesMountedRoute(request, route.sessionId)) return noAuthority();
+    if (!matchesMountedRoute(request, route)) return noAuthority();
     const headers = new Headers(request.headers);
     headers.set(browserSessionBindingHeader, route.sessionId);
 

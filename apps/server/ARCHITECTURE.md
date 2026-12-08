@@ -13,6 +13,9 @@
 | `contracts/`    | Generated public-contract artifacts                                    |
 | `src/client.ts` | Browser/CLI-safe declaration publication                               |
 
+`@fidy/server/money` publishes Money values, exact arithmetic and the one locale formatter the web
+and mobile apps render amounts with, so an exact amount reads the same on every client.
+
 Public ingress owns edge HTTP policy. Private Core composes each transport and routes User data to its named SQLite Durable Object. Directory, Pricing, Maintenance and Erasure hold their own shared state. Infrastructure supplies bindings and resources. Domain policy stays with its server owner.
 
 ## 2. Ownership and publication

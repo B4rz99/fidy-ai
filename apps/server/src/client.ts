@@ -5,6 +5,8 @@ export {
 
 export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "~/shell/api";
 
+export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/web-authentication/contract";
+
 export { ConnectInstitutionResult } from "~/core/connections/contract";
 
 export { decideOperationAccess } from "~/shell/canonical-policy/operations";
@@ -111,13 +113,15 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView, DashboardViewQuery } from "~/shell/dashboard/contract";
 
 export {
   DashboardCatalogEntry,
   DashboardDocument,
   type LayoutNodeFor,
   DashboardEdit,
+  DashboardPeriod,
+  SpendingGroupBy,
   maximumSplitWeight,
   minimumSplitWeight,
   SplitWeight,
@@ -212,9 +216,14 @@ export { BudgetMonth } from "~/core/budgets/contract";
 
 export { Currency, currencyMetadata } from "~/core/_shared/money";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
+export {
+  Direction,
+  Transaction,
+  TransactionId,
+  TransactionQueryValues,
+} from "~/core/transactions/contract";
 
-export { Category } from "~/core/categories/contract";
+export { Category, CategoryId, categoryIds } from "~/core/categories/contract";
 
 export { User } from "~/core/identity/contract";
 

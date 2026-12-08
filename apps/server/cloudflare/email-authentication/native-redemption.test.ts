@@ -209,7 +209,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const { owner, directory, proof, code, verify, post } = yield* deliveredProof();
       expect((yield* verify(code)).status).toBe(200);
       yield* directory(
-        "CREATE TRIGGER competing_reservation BEFORE INSERT ON session_routes WHEN NEW.reservation_id<>'other' BEGIN INSERT INTO session_routes VALUES(NEW.token_digest,'another-user','another-session','other',NEW.hard_expires_at_ms); END"
+        "CREATE TRIGGER competing_reservation BEFORE INSERT ON session_routes WHEN NEW.reservation_id<>'other' BEGIN INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms) VALUES(NEW.token_digest,'another-user','another-session','other',NEW.hard_expires_at_ms); END"
       );
       const refused = yield* post("/web/pairings/redeem", proof);
       expect(refused.status).toBe(503);

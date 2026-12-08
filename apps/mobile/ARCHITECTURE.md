@@ -1,0 +1,97 @@
+# Fidy app architecture
+
+`apps/mobile` is the Fidy app for iOS and Android. It is built with Expo and React Native and talks
+to the server through the same public client declarations as the web and CLI. Read the repository
+[architecture](../../ARCHITECTURE.md) for cross-application boundaries, and ADRs
+[0066](../../docs/adr/0066-fidy-app-carries-the-websession-as-a-bearer.md) and
+[0069](../../docs/adr/0069-the-fidy-app-runs-headlessly-for-agents.md) for the decisions below.
+
+## Ownership
+
+| Area             | Responsibility                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                      |
+| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                             |
+| `src/session`    | The app's WebSession owner and its secure-storage service                                       |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer         |
+| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode         |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service     |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`       |
+| `src/native`     | Native composition: Keychain/Keystore storage, router navigation, the runtime the screens share |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                              |
+| `cli`            | The `fidy-app` host process and its command-line client                                         |
+
+Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
+for headless behavior. Session, transport and UI never import features, commands, the bridge or
+native composition. Only `src/app`, `src/native`, `src/ui` components and feature screens import
+React, React Native, Expo or chart libraries; headless behavior uses only the UI value modules
+(tokens, tones, money shares) and never imports `src/native`. `lint:deps` enforces these rules.
+The slice that uses a native integration owns its Effect service; the React Native or Expo
+implementation of that service lives in `src/native`, which provides it to the native runtime.
+Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
+web uses, so an amount reads identically on every client.
+The app uses the workspace's single React version, inside React Native's peer range: React-peering
+packages such as `@effect/atom-react` are hoisted and shared, so a second React copy breaks hooks.
+
+## Headless runtime
+
+Behavior runs without React Native or Expo. Screens render Atom state and invoke actions; they own
+no business behavior. `src/runtime.ts` composes the headless app: in-memory secure storage, the
+native HTTP client, and fake native services. The `fidy-app` CLI boots that runtime under Bun so
+tests and agents drive the app through the same commands in milliseconds:
+
+```text
+bun run dev:app                 # local server with fixture Users alice and bob
+bun run fidy-app host           # one persistent runtime on a private Unix socket
+bun run fidy-app login --as alice
+bun run fidy-app state
+bun run fidy-app logout
+bun run fidy-app open movimientos
+bun run fidy-app period last-month
+bun run fidy-app seed --as alice --ledger full
+```
+
+`login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
+script. The same seam seeds a fixture User's ledger for screens that need data:
+`bun run fidy-app seed --as alice --ledger full` (`full` or `worst-case`, once per server run).
+`LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
+exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
+the Dashboard failure state.
+
+## Remote mode
+
+`fidy-app --remote <command>` runs the same catalog commands inside a development build on a
+simulator or emulator, so an agent can drive the real screens and take screenshots:
+
+```text
+bun run dev:app
+bunx expo start --dev-client      # in apps/mobile, with the development build installed
+bun run fidy-app --remote login --as alice
+bun run fidy-app --remote open inicio
+bun run fidy-app --remote state
+```
+
+The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
+with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which
+approves through the fixture seam. The bridge reconnects every second for as long as the
+development build runs, so a CLI started later still finds the app. The bridge exposes financial state, so it is loaded only behind
+`__DEV__`; `bun run check:store-bundle` exports production iOS and Android bundles and fails if
+either contains it, after proving a development bundle does. Development builds read the API from
+the local server; store builds read `extra.apiOrigin` from `app.config.ts`.
+
+React Native's fetch exposes no response body stream, so `src/transport` bounds a native response
+after buffering it; a `Content-Length` over the bound is refused before reading. Headless reads
+stream and are refused as soon as the bound is crossed.
+
+## WebSession custody
+
+The app carries its WebSession as `Authorization: Bearer`. The bearer is returned once by
+`/app/pairings/redeem` and lives only in secure storage: never in an Atom, plain storage, logs,
+command arguments, URLs or caches. Logout revokes the WebSession on the server, deletes the bearer
+and replaces the Atom registry so no session-bound state survives. Reading state reloads the User,
+so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
+the same way. The app never holds a PAT or an OAuthConnection. The Directory records which carrier
+each WebSession was issued to, so an app WebSession is refused as a browser cookie and a browser
+WebSession as a bearer. Operations that declare the browser as their only WebSession carrier, such as
+PAT and CLI pairing management, email replacement and BackupRecoveryCode rotation, refuse the app
+bearer.

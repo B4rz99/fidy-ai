@@ -1118,6 +1118,43 @@ const initializedDocument = Effect.fn(function* (store: Journey) {
   return yield* native(() => response.json());
 });
 
+scenario("projects period-bound Widgets over a requested DashboardPeriod for one read only", () =>
+  runNative(
+    Effect.gen(function* () {
+      const store = yield* setup();
+      const stored = yield* initializedDocument(store);
+
+      const periods = (widgets: ReturnType<typeof viewWidgets>): ReadonlyArray<string> =>
+        widgets.flatMap((widget) =>
+          "appliedPeriod" in widget.result && widget.widget.type !== "budget-bar"
+            ? [widget.result.appliedPeriod.requested]
+            : []
+        );
+
+      expect(periods(yield* fetchView(store))).toEqual(["this-month", "this-month"]);
+      expect(periods(yield* fetchView(store, "/dashboard/view?period=last-month"))).toEqual([
+        "last-month",
+        "last-month",
+      ]);
+
+      const document = yield* native(() => send(store, 0, "/dashboard"));
+      expect(yield* native(() => document.json())).toEqual(stored);
+
+      const refused = yield* Effect.forEach(
+        [
+          "/dashboard/view?period=yesterday",
+          "/dashboard/view?period=last-month&period=this-month",
+          "/dashboard/view?period=last-month&layout=compact",
+          "/dashboard?period=last-month",
+        ],
+        (path) => native(() => send(store, 0, path))
+      );
+
+      expect(refused.map((response) => response.status)).toEqual([400, 400, 400, 400]);
+    })
+  )
+);
+
 scenario(
   "serializes concurrent initialization and edits without overwriting an established Dashboard",
   () =>

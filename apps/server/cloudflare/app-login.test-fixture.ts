@@ -1,0 +1,267 @@
+import { Clock, DateTime, Effect, Option, Record, Redacted, Schedule, Schema } from "effect";
+import type { Miniflare } from "miniflare";
+import { StartedBrowserLoginPairing } from "../src/core/browser-login/contract";
+import { categoryIds } from "../src/core/categories/contract";
+import type { Direction } from "../src/core/transactions/contract";
+import { AuthenticatedAppPairing } from "../src/shell/browser-login/contract";
+import { ownerCheckUrl } from "./maintenance/contract";
+import { productionTopology } from "./runtime/contract";
+import { storeReadinessUrl } from "./runtime/sqlite/contract";
+import { chatWith } from "./signed-whatsapp.test-fixture";
+import { native } from "./user-store.test-fixture";
+
+const secondMs = 1000;
+
+const trialLengthMs = 604800000;
+
+export type FixtureUser = Readonly<{ userId: string; caller: string }>;
+
+export const appFixtureNames = ["alice", "bob"] as const;
+
+export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], FixtureUser>> = {
+  alice: { userId: "24000000-0000-4000-8000-000000000501", caller: "CO.Alice" },
+  bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob" },
+};
+
+export const prepareFixtureUser = Effect.fn(function* (
+  runtime: Miniflare,
+  { userId, caller }: FixtureUser
+) {
+  const user = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
+  const directory = yield* native(() => runtime.getDurableObjectNamespace("DIRECTORY", "core"));
+  const ready = yield* native(() => directory.getByName("directory-v1").fetch(storeReadinessUrl));
+
+  if (!ready.ok) return yield* Effect.die("Native directory is unavailable");
+  yield* native(() => user.getByName(userId).fetch(ownerCheckUrl, { method: "POST" }));
+
+  const owner = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: userId })
+  );
+
+  const routes = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const now = yield* Clock.currentTimeMillis;
+  yield* native(() =>
+    owner.exec(
+      "INSERT INTO users(id,service_market,locale,time_zone,created_at_ms,trial_started_at_ms,trial_ends_at_ms,whatsapp_portfolio_id,whatsapp_bsuid,whatsapp_verified_at_ms) VALUES(?,'CO','es-CO','America/Bogota',?,?,?,'portfolio',?,?)",
+      userId,
+      now,
+      now,
+      now + trialLengthMs,
+      caller,
+      now - secondMs
+    )
+  );
+  yield* native(() =>
+    owner.exec(
+      "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('fixture-grant',?,'processing_grant',?)",
+      userId,
+      now
+    )
+  );
+  yield* native(() =>
+    routes.exec(
+      "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES('portfolio',?,?,'dev-fixture',1)",
+      caller,
+      userId
+    )
+  );
+});
+
+export const approvePairingAs = Effect.fn(function* (
+  runtime: Miniflare,
+  caller: string,
+  publicCode: string
+) {
+  return yield* chatWith(runtime, {
+    text: "Aprueba el código de inicio de sesión " + publicCode,
+    caller,
+  });
+});
+
+const api = `https://${productionTopology.ingress.hostname}`;
+
+const appCall = (
+  runtime: Miniflare,
+  path: string,
+  {
+    authorization,
+    body,
+  }: Readonly<{
+    authorization: Option.Option<string>;
+    body: Option.Option<unknown>;
+  }>
+): Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>> =>
+  native(() => {
+    const headers = new Headers({
+      "content-type": "application/json",
+      "CF-Connecting-IP": "192.0.2.1",
+    });
+
+    Option.map(authorization, (value) => headers.set("authorization", value));
+
+    return runtime.dispatchFetch(api + path, {
+      method: "POST",
+      headers,
+      body: Option.getOrUndefined(Option.map(body, (value) => JSON.stringify(value))),
+    });
+  });
+
+export const appBearerAs = Effect.fn(function* (runtime: Miniflare, user: FixtureUser) {
+  const started = yield* appCall(runtime, "/app/pairings", {
+    authorization: Option.none(),
+    body: Option.none(),
+  });
+
+  if (!started.ok) return yield* Effect.die("The fixture app pairing did not start");
+
+  const pairing = yield* Schema.decodeUnknownEffect(StartedBrowserLoginPairing)(
+    yield* native(() => started.json())
+  );
+
+  if (!(yield* approvePairingAs(runtime, user.caller, pairing.publicCode)).ok) {
+    return yield* Effect.die("The fixture app pairing was not approved");
+  }
+
+  const redeemed = yield* appCall(runtime, "/app/pairings/redeem", {
+    authorization: Option.none(),
+    body: Option.some(yield* Schema.encodeEffect(StartedBrowserLoginPairing)(pairing)),
+  });
+
+  if (
+    !redeemed.ok ||
+    redeemed.headers.get("set-cookie") !== null ||
+    redeemed.headers.get("cache-control") !== "no-store"
+  ) {
+    return yield* Effect.die("The fixture app pairing redemption broke the app bearer contract");
+  }
+
+  const { session } = yield* Schema.decodeUnknownEffect(AuthenticatedAppPairing)(
+    yield* native(() => redeemed.json())
+  );
+
+  return Redacted.value(session);
+});
+
+const rateLimitedStatus = 429;
+
+const rateLimitRetries = 10;
+
+export const fixtureLedgers = ["full", "worst-case"] as const;
+
+export type FixtureLedger = (typeof fixtureLedgers)[number];
+
+type LedgerEntry = Readonly<{
+  amount: string;
+  category: keyof typeof categoryIds;
+  direction: Direction;
+  counterparty: string;
+}>;
+
+const outflow = (
+  category: LedgerEntry["category"],
+  amount: string,
+  counterparty: string
+): LedgerEntry => ({ category, amount, counterparty, direction: "outflow" });
+
+const maximumCounterpartyLength = 120;
+
+const worstCaseOutflow = 123_456_789_012;
+
+const worstCaseOutflowStep = 7_654_321;
+
+const longCounterparty = "Almacenes y Supermercados La Gran Esquina del Barrio Chapinero Alto "
+  .repeat(2)
+  .slice(0, maximumCounterpartyLength)
+  .trim();
+
+const ledgers: Readonly<
+  Record<FixtureLedger, Readonly<{ entries: ReadonlyArray<LedgerEntry>; restaurantCap: string }>>
+> = {
+  full: {
+    restaurantCap: "400000",
+    entries: [
+      { category: "ingresos", amount: "4800000", counterparty: "Acme S.A.", direction: "inflow" },
+      outflow("restaurantes", "48500", "El Corral"),
+      outflow("restaurantes", "92000", "Crepes & Waffles"),
+      outflow("mercado", "236400", "Éxito"),
+      outflow("transporte", "18000", "Cabify"),
+      outflow("vivienda", "1650000", "Arriendo"),
+      outflow("servicios", "128900", "Claro"),
+      outflow("entretenimiento", "45900", "Cine Colombia"),
+    ],
+  },
+  "worst-case": {
+    restaurantCap: "50000",
+    entries: [
+      {
+        category: "ingresos",
+        amount: "987654321098.99",
+        counterparty: longCounterparty,
+        direction: "inflow",
+      },
+      ...Record.keys(categoryIds)
+        .filter((category) => category !== "ingresos")
+        .map((category, index) =>
+          outflow(
+            category,
+            String(worstCaseOutflow - index * worstCaseOutflowStep),
+            longCounterparty
+          )
+        ),
+    ],
+  },
+};
+
+export const seedFixtureLedger = Effect.fn(function* (
+  runtime: Miniflare,
+  user: FixtureUser,
+  ledger: FixtureLedger
+) {
+  const authorization = Option.some("Bearer " + (yield* appBearerAs(runtime, user)));
+  const now = yield* DateTime.now;
+  const { entries, restaurantCap } = ledgers[ledger];
+
+  const budget = yield* appCall(runtime, "/budgets", {
+    authorization,
+    body: Option.some({
+      categoryId: categoryIds.restaurantes,
+      cap: { amount: restaurantCap, currency: "COP" },
+    }),
+  });
+
+  if (!budget.ok) return yield* Effect.die("The fixture Budget was not created");
+
+  yield* Effect.forEach(
+    entries,
+    Effect.fnUntraced(function* (entry, index) {
+      const recorded = yield* appCall(runtime, "/transactions", {
+        authorization,
+        body: Option.some({
+          money: { amount: entry.amount, currency: "COP" },
+          categoryId: categoryIds[entry.category],
+          direction: entry.direction,
+          counterparty: entry.counterparty,
+          occurredAt: DateTime.formatIso(DateTime.subtract(now, { minutes: index })),
+        }),
+      }).pipe(
+        Effect.repeat({
+          while: (response) => response.status === rateLimitedStatus,
+          schedule: Schedule.spaced("1 second"),
+          times: rateLimitRetries,
+        })
+      );
+
+      if (!recorded.ok) {
+        return yield* Effect.die(
+          `The fixture Transaction was not recorded: ${recorded.status} ${yield* native(() => recorded.text())}`
+        );
+      }
+    }),
+    { discard: true }
+  );
+
+  yield* appCall(runtime, "/app/session/logout", { authorization, body: Option.none() });
+});

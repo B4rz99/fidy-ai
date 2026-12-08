@@ -343,6 +343,10 @@ Use Hugeicons outline with a consistent 1.5px stroke, normally 20px in controls 
 24px standalone. Icons inherit readable foregrounds; pastel backing can supply
 emphasis. Hide decorative icons from assistive technology. Category emojis in
 charts and the supplied brand artwork are intentional exceptions to the icon family.
+The iOS and Android apps use the platform's native tab bar glyphs, including the
+filled selected state, and native menu and picker triggers in the platform font;
+these native controls are intentional exceptions to the icon family, pill
+triggers, and Poppins.
 
 Motion explains an action and its result. Prefer finite opacity and transform
 transitions with stable layout. Shared control timings are 150ms for fast feedback

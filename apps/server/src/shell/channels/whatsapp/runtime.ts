@@ -1,7 +1,7 @@
 import { buildProactivityTemplateSender } from "~/shell/channels/whatsapp/internal/proactivity-template";
 import type { ProactivityTemplateSender } from "./contract";
 import { buildWeeklyQuestionSender } from "~/shell/channels/whatsapp/internal/weekly-question";
-import { Context, Effect, Layer, Option, type Redacted } from "effect";
+import { Effect, Option, type Redacted } from "effect";
 import type { HttpClient } from "effect/http";
 import {
   LookupCorrelation,
@@ -10,22 +10,13 @@ import {
   projectHostedStatus,
 } from "~/shell/channels/whatsapp/internal/kapso-webhook";
 import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/insight-template";
-import { buildNoticeTemplateSender } from "~/shell/channels/whatsapp/internal/notice-template";
-import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
 import { TranscriptText } from "~/core/agent/contract";
 import { makeWhatsAppDelivery as buildDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
+import { type OutboundHttpService, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 import {
-  OutboundHttp,
-  type OutboundHttpService,
-  makeKapsoOutboundHttp,
-} from "~/shell/outbound-http/operations";
-import {
-  type HostedDeliveryCorrelationToken,
   type InsightTemplateSender,
   type InvalidWhatsAppPayload,
   type InvalidWhatsAppSignature,
-  type NoticeTemplateConfiguration,
-  type NoticeTemplateSender,
   type WeeklyQuestionSender,
   type WhatsAppBusinessPhoneNumberId,
   type WhatsAppDelivery,

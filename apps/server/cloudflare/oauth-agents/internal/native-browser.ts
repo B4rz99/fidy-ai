@@ -1,34 +1,18 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
-import { Hex } from "effect/encoding";
-import { OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";
-import {
-  isReviewedOAuthExpiration,
-  oauthAuthorizationCodeExpiresAt,
-  requestedScopes,
-} from "../../../src/core/oauth-agents/operations";
-import { grantOAuthConsent } from "../../../src/shell/consent/operations";
-import {
-  OAuthConnected,
-  oauthIssuer,
-  oauthPaths,
-  oauthResource,
-} from "../../../src/shell/oauth-agents/contract";
-import { Notice } from "../../../src/core/notices/contract";
-import { stageNotice } from "../../notices/operations";
-import { PATScopes } from "../../../src/core/tokens/contract";
+import { requestedScopes } from "../../../src/core/oauth-agents/operations";
+import { OAuthConnected, oauthPaths } from "../../../src/shell/oauth-agents/contract";
 import {
   boundSecuritySessionLookup,
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "../../web-session/operations";
-import { newId, newSecret, secretDigest } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { BootstrapUnavailable } from "../contract";
+import { OAuthApprover } from "../contract";
 import { projectReview, readReference } from "./review";
-import { grantStatement } from "./approval";
+import { approveOAuthReview } from "./approval";
 import { invalidRequest, isResponse } from "./bootstrap";
 import { oauthResponse } from "./response";
 import { type Directory, FrozenReview, register } from "./native-registration";
@@ -85,7 +69,11 @@ type BrowserInput = {
   origin: string;
 };
 
-type ReviewReference = Effect.Success<ReturnType<typeof readReference>>;
+type ReadReference = Effect.Success<ReturnType<typeof readReference>>;
+
+type ReviewReference =
+  | Exclude<ReadReference, { readonly choice: unknown }>
+  | Extract<ReadReference, { readonly choice: unknown }>["choice"];
 
 type BrowserContextInput = Readonly<{
   input: BrowserInput;
@@ -172,33 +160,86 @@ const signedInReviewContext = Effect.fn(function* ({
 const publiclyReviewable = (request: Request, url: URL, anonymous: boolean): boolean =>
   request.method === "GET" && url.pathname === oauthPaths.review && anonymous;
 
+const readUniqueChoice = Effect.fn(function* (request: Request, query: URLSearchParams) {
+  if (new Set(query.keys()).size !== Array.from(query.keys()).length) return invalidRequest();
+  const reference = yield* readReference(request);
+
+  if ("choice" in reference && reference.provider !== undefined) return invalidRequest();
+
+  const choice: ReviewReference = "choice" in reference ? reference.choice : reference;
+
+  return choice;
+});
+
+type BrowserSession = Readonly<{ id: string; user_id: UserId }>;
+
+type ConnectContext = Readonly<{
+  url: URL;
+  choice: ReviewReference;
+  user: UserId;
+  session: BrowserSession;
+}>;
+
+const connectContext = (
+  url: URL,
+  choice: ReviewReference,
+  session: BrowserSession
+): ConnectContext => ({
+  url,
+  choice,
+  user: session.user_id,
+  session,
+});
+
+const admitBrowser = Effect.fn(function* () {
+  if (!(yield* admitUserOAuth.pipe(withStoreCapacity("growth")))) {
+    return oauthResponse({ body: { error: "slow_down" }, status: 429 });
+  }
+
+  return true;
+});
+
+const connectBrowserContext = (
+  url: URL,
+  choice: ReviewReference,
+  session: Option.Option<BrowserSession>
+): Option.Option<Response | ReturnType<typeof connectContext>> => {
+  if (url.pathname !== oauthPaths.connect) return Option.none();
+
+  if (Option.isNone(session)) return Option.some(denied());
+
+  return Option.some(connectContext(url, choice, session.value));
+};
+
 const prepareBrowser = Effect.fn(function* (input: BrowserInput) {
   if (input.request.headers.get("origin") !== input.origin) {
     return oauthResponse({ body: { error: "forbidden_origin" }, status: 403 });
   }
 
   const proof = yield* Effect.tryPromise(() => readBoundWebSessionProof(input.request));
+  const url = new URL(input.request.url);
 
   const session = yield* oauthSession({
     proof,
     owns: input.owns,
     fresh: true,
-    requireConsent: true,
+    requireConsent: url.pathname !== oauthPaths.connect,
   });
-
-  const url = new URL(input.request.url),
-    query = url.searchParams;
 
   const publicReview = publiclyReviewable(input.request, url, Option.isNone(session));
 
   if (Option.isNone(session) && !publicReview) return denied();
 
-  if (!(yield* admitUserOAuth.pipe(withStoreCapacity("growth")))) {
-    return oauthResponse({ body: { error: "slow_down" }, status: 429 });
-  }
+  const capacity = yield* admitBrowser();
 
-  if (new Set(query.keys()).size !== Array.from(query.keys()).length) return invalidRequest();
-  const choice = yield* readReference(input.request);
+  if (capacity !== true) return capacity;
+  const choice = yield* readUniqueChoice(input.request, url.searchParams);
+
+  if (isResponse(choice)) return choice;
+
+  const connected = connectBrowserContext(url, choice, session);
+
+  if (Option.isSome(connected)) return connected.value;
 
   if (Option.isNone(session)) {
     return yield* anonymousReviewContext({ input, url, choice });
@@ -219,7 +260,7 @@ const activeReview = Effect.fn(function* ({
   owns: BrowserInput["owns"];
   user: UserId;
   deadline: number;
-  choice: Effect.Success<ReturnType<typeof readReference>>;
+  choice: ReviewReference;
   pending: (typeof FrozenReview.Type)["request_json"];
 }) {
   const sql = yield* SqliteClient;
@@ -241,12 +282,9 @@ const activeReview = Effect.fn(function* ({
   );
 });
 
-type ReviewContext = Exclude<Effect.Success<ReturnType<typeof prepareBrowser>>, Response>;
+type BrowserContext = Exclude<Effect.Success<ReturnType<typeof prepareBrowser>>, Response>;
 
-type AuthenticatedReviewContext = Omit<ReviewContext, "user" | "session"> & {
-  user: UserId;
-  session: NonNullable<ReviewContext["session"]>;
-};
+type ReviewContext = Extract<BrowserContext, { readonly client: unknown }>;
 
 const inspectReview = Effect.fn(function* ({
   url,
@@ -265,7 +303,6 @@ const inspectReview = Effect.fn(function* ({
     if (!(yield* active)) return invalidRequest();
 
     if (url.pathname === oauthPaths.cancel) {
-      if (visitor === "unknown") return invalidRequest();
       yield* sql`UPDATE oauth_review_requests SET state='cancelled' WHERE id=${choice.requestId}`;
 
       return oauthResponse({ body: { cancelled: true }, status: 200 });
@@ -292,121 +329,32 @@ const inspectReview = Effect.fn(function* ({
 
 type ApprovedChoice = Extract<ReviewContext["choice"], { scopes: unknown }>;
 
-const reserveGrant = Effect.fn(function* ({
-  directory,
-  user,
-  choice,
-  active,
-}: {
-  directory: Directory;
-  user: UserId;
-  choice: ApprovedChoice;
-  active: ReviewContext["active"];
-}) {
-  const current = yield* Clock.currentTimeMillis;
-  const expiresAt = DateTime.toEpochMillis(choice.expiresAt);
-
-  const reviewed = (time: number): boolean =>
-    isReviewedOAuthExpiration({
-      current: time,
-      reviewedAt: DateTime.toEpochMillis(choice.reviewedAt),
-      expiresAt,
-      lifetimeDays: choice.lifetimeDays,
-    });
-
-  if (!reviewed(current) || !(yield* active.pipe(withStoreCapacity("growth")))) {
-    return invalidRequest();
-  }
-
-  const connectionId = OAuthConnectionId.make(newId()),
-    code = yield* newSecret;
-
-  const digest = yield* secretDigest({ purpose: "oauth-code", value: code });
-  const codeExpires = oauthAuthorizationCodeExpiresAt(current);
-
-  const route = yield* register(
-    directory,
-    {
-      action: "reserve",
-      user,
-      connection: connectionId,
-      operation: choice.requestId,
-      routes: [
-        { kind: "code", digest: Hex.encode(digest), record: connectionId, expires: codeExpires },
-      ],
-    },
-    Schema.Boolean
-  );
-
-  if (Option.isNone(route)) return yield* new BootstrapUnavailable({ cause: Option.none() });
-  const scopesJson = yield* Schema.encodeEffect(Schema.fromJsonString(PATScopes))(choice.scopes);
-
-  return { connectionId, code, digest, codeExpires, reviewed, expiresAt, scopesJson };
-});
-
 const connectReview = Effect.fn(function* (
-  review: AuthenticatedReviewContext,
+  session: Readonly<{ id: string; user_id: UserId }>,
   choice: ApprovedChoice,
   directory: Directory
 ) {
-  const { user, session, active, finish, pending, client } = review;
-  const reserved = yield* reserveGrant({ directory, user, choice, active });
-
-  if (isResponse(reserved)) return reserved;
-  const { connectionId, code, digest, codeExpires, reviewed, expiresAt, scopesJson } = reserved;
-  const sql = yield* SqliteClient;
-
-  return yield* Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-
-    if (!reviewed(now) || codeExpires <= now || !(yield* active)) return invalidRequest();
-
-    const add = grantStatement({
-      input: { current: now, session, pending, client, choice },
-      material: { connectionId, scopesJson, expiresAt, digest },
-    });
-
-    if ((yield* sql.unsafe(add.sql + " RETURNING id", add.params)).length !== 1) {
-      return invalidRequest();
-    }
-
-    const evidence = grantOAuthConsent({
-      id: newId(),
-      connectionId,
-      session,
-      current: now,
-      scopes: choice.scopes,
-      expiresAt,
-    });
-
-    if ((yield* sql.unsafe(evidence.sql + " RETURNING id", evidence.params)).length !== 1) {
-      return yield* new BootstrapUnavailable({ cause: Option.none() });
-    }
-
-    yield* sql`UPDATE oauth_connections SET code_digest=${digest},code_challenge=${pending.code_challenge},code_expires_at_ms=${codeExpires} WHERE id=${connectionId}`;
-    yield* sql`UPDATE oauth_review_requests SET state='connected' WHERE id=${choice.requestId}`;
-    yield* stageNotice(
-      user,
-      Notice.cases.OAuthConnectionExpiring.make({
-        connectionId,
-        expiresAt,
-        reconnectPath: oauthResource,
-      })
-    );
-    const callback = new URL(pending.redirect_uri);
-    callback.searchParams.set("code", Redacted.value(code));
-    callback.searchParams.set("iss", oauthIssuer);
-
-    if (pending.state !== undefined) callback.searchParams.set("state", pending.state);
-
-    return oauthResponse({
-      body: yield* Schema.encodeEffect(OAuthConnected)({ connectionId, callback: callback.href }),
-      status: 200,
-    });
+  const connected = yield* approveOAuthReview({
+    choice,
+    approver: OAuthApprover.SignedIn({ session }),
+    directory,
   }).pipe(
-    withStoreCapacity("growth"),
-    Effect.tap((response) => (response.ok ? finish : Effect.void))
+    Effect.catchTags({
+      ReviewNotApprovable: () => Effect.succeed(invalidRequest()),
+      ProcessingConsentInactive: () =>
+        Effect.succeed(oauthResponse({ body: { error: "consent_withdrawn" }, status: 400 })),
+      ApproverRefused: () => Effect.succeed(denied()),
+      ApprovalUnavailable: () =>
+        Effect.succeed(oauthResponse({ body: { error: "temporarily_unavailable" }, status: 503 })),
+    })
   );
+
+  if (isResponse(connected)) return connected;
+
+  return oauthResponse({
+    body: yield* Schema.encodeEffect(OAuthConnected)(connected),
+    status: 200,
+  });
 });
 
 export const nativeOAuthBrowser = Effect.fn(
@@ -416,21 +364,21 @@ export const nativeOAuthBrowser = Effect.fn(
     if (isResponse(context)) return context;
 
     if (context.url.pathname === oauthPaths.review || context.url.pathname === oauthPaths.cancel) {
+      if (!("client" in context)) return invalidRequest();
+
       return yield* inspectReview(context);
     }
 
-    const { choice, scopes } = context;
+    const { choice } = context;
 
-    if (!("scopes" in choice) || !choice.scopes.every((scope) => scopes.includes(scope))) {
-      return invalidRequest();
-    }
+    if (!("scopes" in choice)) return invalidRequest();
 
     const session = context.session,
       user = context.user;
 
     if (session === undefined || user === undefined) return invalidRequest();
 
-    return yield* connectReview({ ...context, session, user }, choice, input.directory);
+    return yield* connectReview(session, choice, input.directory);
   },
   Effect.tapError(Effect.logDebug),
   Effect.catchTags({

@@ -149,31 +149,30 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "write",
         ]);
 
-        const elevated = yield* session(
-          oauthPaths.connect,
-          alice,
-          choiceFor(view, ["read", "write", "dashboard"], 7)
-        );
+        const elevated = yield* session(oauthPaths.connect, alice, {
+          choice: choiceFor(view, ["read", "write", "dashboard"], 7),
+        });
 
         expect(elevated.status).toBe(400);
         yield* native(() => elevated.text());
 
-        const empty = yield* session(oauthPaths.connect, alice, choiceFor(view, [], 7));
+        const empty = yield* session(oauthPaths.connect, alice, { choice: choiceFor(view, [], 7) });
         expect(empty.status).toBe(400);
         yield* native(() => empty.text());
 
-        const narrowed = yield* session(oauthPaths.connect, alice, choiceFor(view, ["write"], 7));
+        const narrowed = yield* session(oauthPaths.connect, alice, {
+          choice: choiceFor(view, ["write"], 7),
+        });
+
         expect(narrowed.status).toBe(200);
         yield* native(() => narrowed.text());
 
         const second = yield* publicClient(runtime, []);
         const full = yield* reviewFor(second.start);
 
-        const connect = yield* session(
-          oauthPaths.connect,
-          alice,
-          choiceFor(full, ["read", "write"], 365)
-        );
+        const connect = yield* session(oauthPaths.connect, alice, {
+          choice: choiceFor(full, ["read", "write"], 365),
+        });
 
         expect(connect.status).toBe(200);
 

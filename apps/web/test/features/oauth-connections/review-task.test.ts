@@ -318,11 +318,13 @@ it.effect(
       expect(current.sent).toEqual(["/web/oauth/connect"]);
       expect(current.payloads).toEqual([
         {
-          requestId,
-          scopes: ["read"],
-          lifetimeDays: 365,
-          reviewedAt: "2026-11-10T13:00:00.000Z",
-          expiresAt: "2027-11-10T13:00:00.000Z",
+          choice: {
+            requestId,
+            scopes: ["read"],
+            lifetimeDays: 365,
+            reviewedAt: "2026-11-10T13:00:00.000Z",
+            expiresAt: "2027-11-10T13:00:00.000Z",
+          },
         },
       ]);
     })

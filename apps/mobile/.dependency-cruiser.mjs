@@ -31,8 +31,12 @@ export default {
       name: "behavior-runs-headlessly",
       severity: "error",
       comment:
-        "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI and feature screens may import them.",
-      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+        "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI components and feature screens may import them. The UI value modules that behavior imports stay headless too.",
+      from: {
+        path: "^src/",
+        pathNot:
+          "^src/(?:app|native)/|^src/ui/(?!(?:tokens|category-tone|money)\\.ts$)|(?:screen|feature)\\.tsx$",
+      },
       to: {
         path: "(?:^|/)node_modules/(?:react|react-native|react-native-[^/]+|@effect/atom-react|victory-native|expo|expo-[^/]+|@expo/[^/]+|@expo-google-fonts/[^/]+)/",
       },

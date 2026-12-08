@@ -363,12 +363,6 @@
       }
     },
     {
-      "files": ["apps/web/src/features/provider-sign-in/use-provider-sign-in.ts"],
-      "rules": {
-        "effect-guards/no-react-use-effect": "off"
-      }
-    },
-    {
       "files": ["apps/web/src/features/transactions/scroll-restoration.ts"],
       "rules": {
         "effect-guards/no-react-use-effect": "off"

@@ -162,22 +162,24 @@ const fixture = (
 
   const owner = openProviderSignIn({
     client,
-    onChange: (next) => {
-      state = next;
-    },
     onSettled: (result) => {
       settled.push(result);
     },
     onAuthenticated: options?.onAuthenticated ?? ((): void => undefined),
   });
 
+  const unsubscribe = owner.subscribe(() => {
+    state = owner.state();
+  });
+
   const registry = AtomRegistry.make();
 
-  const unmount = owner.mount();
+  const unmount = owner.mount(() => registry.set(owner.atom, Atom.Interrupt));
   resources.push(
     () => registry.dispose(),
     registry.mount(owner.atom),
-    () => unmount()
+    () => unmount(),
+    unsubscribe
   );
 
   return {
@@ -469,6 +471,22 @@ it.effect.each(["pagehide", "fidy:authentication-ended"])(
       expect(current.state()._tag).toBe("Pending");
       expect(current.settled).toEqual([]);
     })
+);
+
+it.effect("retirement on unmount interrupts verification polling", () =>
+  Effect.gen(function* () {
+    openPopup();
+
+    const current = fixture([pairingReply, startedReply("google"), statusReply("pending")]);
+
+    current.choose("google", approvalPurpose);
+    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(2000));
+    const beforeRetirement = current.sent.filter((path) => path.endsWith("/status")).length;
+    current.unmount();
+    yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(current.sent.filter((path) => path.endsWith("/status"))).toHaveLength(beforeRetirement);
+  })
 );
 
 it.effect("a late result from a superseded attempt is ignored after reset", () =>

@@ -2,18 +2,17 @@ import { useAtomSet } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
 import { Option } from "effect";
 import { Atom } from "effect/reactivity";
-import { useContext, useEffect, useEffectEvent, useState } from "react";
+import { type RefCallback, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import { openProviderPopup } from "@/browser/provider-popup";
-import { SessionContext } from "@/session/session-context";
+import { SessionContext, type SessionContextValue } from "@/session/session-context";
 import type { AuthenticationProvider } from "@/transport/client";
 import {
   ProviderGate,
   type ProviderPurpose,
-  ProviderResult,
+  type ProviderResult,
   type ProviderSignInCommand,
   type ProviderSignInOwner,
   ProviderSignInState,
-  initialProviderSignInState,
   openProviderSignIn,
   retryableIssue,
 } from "./sign-in";
@@ -35,6 +34,9 @@ export type ProviderSignIn = Readonly<{
   acknowledge: () => void;
   reset: () => void;
 }>;
+
+export type MountedProviderSignIn = ProviderSignIn &
+  Readonly<{ mounted: RefCallback<HTMLElement> }>;
 
 type SignInDispatch = (command: ProviderSignInCommand | Atom.Reset | Atom.Interrupt) => void;
 
@@ -104,23 +106,62 @@ const chooseProvider = (
   if (Option.isSome(command)) input.dispatch(command.value);
 };
 
-const useSettledObservation = (
-  state: ProviderSignInState,
-  onSettled: (result: ProviderResult) => void
-): void => {
+type OwnerBinding = Readonly<{
+  owner: ProviderSignInOwner;
+  subscribe: (listener: () => void) => () => void;
+}>;
+
+const authenticatedWith =
+  (session: Option.Option<SessionContextValue>): (() => void) =>
+  (): void => {
+    Option.map(session, (established) => established.completeLogin());
+  };
+
+const useSignInOwner = (onSettled: (result: ProviderResult) => void): OwnerBinding => {
+  const router = useRouter();
   const session = useContext(SessionContext);
 
-  const settled = useEffectEvent((result: ProviderResult): void => {
-    if (ProviderResult.$is("Authenticated")(result)) {
-      Option.map(session, (established) => established.completeLogin());
-    }
+  const [owner] = useState(() =>
+    openProviderSignIn({
+      client: router.options.context.webAuthClient,
+      onSettled,
+      onAuthenticated: authenticatedWith(session),
+    })
+  );
 
-    onSettled(result);
-  });
+  const subscribe = useCallback(
+    (listener: () => void): (() => void) => {
+      owner.observeSettlement({ settled: onSettled, authenticated: authenticatedWith(session) });
 
-  useEffect(() => {
-    if (ProviderSignInState.$is("Settled")(state)) settled(state.result);
-  }, [state]);
+      return owner.subscribe(listener);
+    },
+    [owner, onSettled, session]
+  );
+
+  return { owner, subscribe };
+};
+
+type OwnerLifetime = Readonly<{ attached: boolean; mounted: RefCallback<HTMLElement> }>;
+
+const useOwnerLifetime = (owner: ProviderSignInOwner, dispatch: SignInDispatch): OwnerLifetime => {
+  const [attached, setAttached] = useState(false);
+
+  const mounted = useCallback<RefCallback<HTMLElement>>(
+    (node) => {
+      if (node === null) return;
+
+      const unmount = owner.mount(() => dispatch(Atom.Interrupt));
+      setAttached(true);
+
+      return (): void => {
+        unmount();
+        setAttached(false);
+      };
+    },
+    [dispatch, owner]
+  );
+
+  return { attached, mounted };
 };
 
 export const useProviderSignIn = ({
@@ -131,27 +172,12 @@ export const useProviderSignIn = ({
   purpose: Option.Option<ProviderPurpose>;
   gate: ProviderGate;
   onSettled: (result: ProviderResult) => void;
-}>): ProviderSignIn => {
-  const router = useRouter();
-  const client = router.options.context.webAuthClient;
-
-  const [state, setState] = useState<ProviderSignInState>(initialProviderSignInState);
-  const [consentAccepted, setConsentAccepted] = useState(false);
-
-  const [owner] = useState(() =>
-    openProviderSignIn({
-      client,
-      onChange: setState,
-      onSettled: () => undefined,
-      onAuthenticated: () => undefined,
-    })
-  );
-
-  useSettledObservation(state, onSettled);
-
+}>): MountedProviderSignIn => {
+  const { owner, subscribe } = useSignInOwner(onSettled);
   const dispatch = useAtomSet(owner.atom);
-
-  useEffect(() => owner.mount(), [owner]);
+  const { attached, mounted } = useOwnerLifetime(owner, dispatch);
+  const state = useSyncExternalStore(subscribe, owner.state);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const choose = (provider: AuthenticationProvider): void => {
     chooseProvider({ owner, purpose, gate, consentAccepted, dispatch, provider });
@@ -160,10 +186,12 @@ export const useProviderSignIn = ({
   return {
     state,
     available:
+      attached &&
       owner.active() &&
       ProviderSignInState.$is("Ready")(state) &&
       Option.isSome(purpose) &&
       gateOpen(gate, consentAccepted),
+    mounted,
     consent: consentFor({
       gate,
       accepted: consentAccepted,

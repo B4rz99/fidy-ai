@@ -3,7 +3,7 @@
 An agent-first personal finance product launching only in Colombia. `CO` is the sole enabled
 ServiceMarket, `es-CO` is the sole launch locale, `America/Bogota` is the default IANA time zone,
 and Spanish is the product language. WhatsApp through Kapso is the primary channel; Wompi is the
-billing provider; Colombian compliance behaviour and Category data remain direct launch choices.
+web billing provider and the App Store and Google Play bill inside the iOS and Android apps; Colombian compliance behaviour and Category data remain direct launch choices.
 The user's own agents are first-class clients of the same API the hosted agent uses.
 
 **Launch enablement is not domain capability.** Enablement says where Fidy operates and what it
@@ -299,11 +299,17 @@ scope set; only the initiating client can claim the PAT bearer, once.
 _Avoid_: Device login, magic-link delivery, WhatsApp approval, token exchange.
 
 **BrowserLoginPairing**:
-A short-lived web authentication bootstrap in which the browser retains a private verifier while an
+A short-lived authentication bootstrap in which the browser or Fidy app retains a private verifier while an
 established ProviderCredential, WhatsAppIdentity, VerifiedEmailCredential, or SupportRecoveryCase
 approves the pairing for the same stable User. Public references cannot establish a session, and one approved pairing can
-bootstrap one stable-User web session.
+bootstrap one stable-User WebSession.
 _Avoid_: Magic-link login, device login, WhatsApp login link, recovery session.
+
+**WebSession**:
+Fidy's own authenticated session for one stable User, created only from an approved
+BrowserLoginPairing. The browser carries it as a host-only cookie and the Fidy app as a bearer in
+secure device storage; both carriers have the same lifetime, freshness, revocation and Consent rules.
+_Avoid_: Login, cookie, app token, mobile session, provider session.
 
 **Transcript**:
 The exact append-only record of retained User text, visible assistant text, canonical tool calls and
@@ -384,7 +390,7 @@ independent context; Fidy performs no KYC, and institution data never defines id
 _Avoid_: Account, customer, client, titular (that word is reserved for its legal sense).
 
 **ProviderCredential**:
-An established Google or Microsoft authentication credential bound by provider issuer and subject
+An established Google, Microsoft, or Apple (iOS and web only) authentication credential bound by provider issuer and subject
 to one stable User, independently of its returned contact email. It proves provider-account control,
 not universal mailbox control, and is neither the User's identity nor WebSession authority.
 _Avoid_: EmailIdentity, contact email, User identity, OAuthConnection.
@@ -475,10 +481,17 @@ _Avoid_: Tier override, fake Subscription, extended trial.
 Something Fidy tells a User on its own initiative rather than as the answer to their message, such
 as the welcome, a Manual forward result or the trial-end linking reminder. It is one record staged
 with the fact it announces, independent of any channel: WhatsApp delivers it at most once, and the
-User's own agents read the same record. Once the User has seen it through any channel, it is no
-longer new anywhere. The next-day onboarding offer, the weekly summary and the
-reminders are proactive messages outside the Notice set; they keep their own Consent decision.
+Fidy app and the User's own agents read the same record. It is never pushed. Once the User has seen
+it through any channel, it is no longer new anywhere. The next-day onboarding offer, the weekly
+summary and the reminders are proactive messages outside the Notice set; they keep their own Consent
+decision and can be pushed to the Fidy app.
 _Avoid_: Notification, push, alert, agent message.
+
+**PushRegistration**:
+One signed-in Fidy app install with OS push permission, registered under its WebSession, through
+which proactive messages can be pushed. A User with WhatsApp chooses push or WhatsApp per proactive
+message type; logout, WebSession revocation, an invalid device token and erasure retire it.
+_Avoid_: Device, push token, subscription (reserved for paid access).
 
 **WhatsApp connection**:
 How a web-created User attaches a WhatsAppIdentity: a one-time code sent from WhatsApp, the
@@ -501,7 +514,9 @@ and WhatsApp reassociation never replace or extend it.
 _Avoid_: Trial status, renewable trial, onboarding window.
 
 **Subscription**:
-The User's paid access to Fidy — weekly, monthly, or yearly Pro. Its activation ServiceMarket,
+The User's paid access to Fidy — weekly, monthly, or yearly Pro. It is sold through exactly one
+billing source: Wompi on the web, the App Store, or Google Play. A User has at most one active
+Subscription, managed where it was sold and granting Pro on every client. Its activation ServiceMarket,
 billing periods, Prices, tax treatment, provider references, refunds, and UTC instants stay
 historically interpretable. Cancellation stops future renewal and preserves already-paid access; renewal
 grace is temporary Pro access without a new paid period.
@@ -534,8 +549,9 @@ _Avoid_: Saved card (Fidy does not store a card), payment method token, CardPaym
 
 **BillingAttempt**:
 One asynchronous attempt to collect a Subscription charge, retaining its Money, Price,
-provider references, and UTC instants. It groups every Wompi transaction created under its one
-checkout reference. Starting one yields `pending`; any verified approval advances it to
+provider references, and UTC instants. A Wompi attempt groups every Wompi transaction created under its one
+checkout reference; a store attempt is one server-verified store purchase or renewal, and a store-reported
+refund or revocation ends the paid access it granted. Starting one yields `pending`; any verified approval advances it to
 `succeeded`, and verified provider negatives advance it to `failed` only after Wompi's retry
 opportunity elapses. A bounded renewal retry is a distinct BillingAttempt with the original renewal
 Money, Price and calendar; success never regresses.

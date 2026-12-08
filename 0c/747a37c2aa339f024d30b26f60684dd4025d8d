@@ -1,0 +1,22 @@
+apps/server/src/shell/hosted-inference/internal/prompt.ts
+  s_ef745b7c44c118::t_2fec3ce0feda88 102
+apps/server/cloudflare/onboarding/onboarding-sequence.test.ts
+  s_ef745b7c44c118::t_a5e137a5ea27fd 692,699-701,703-706
+  s_ef745b7c44c118::t_8b5338af882988 702
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c747a37c2aa339f024d30b26f60684dd4025d8d",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

@@ -42,8 +42,6 @@ export type ProviderPopup = {
   close: () => void;
 };
 
-export type ProviderPopupOpener = () => Option.Option<ProviderPopup>;
-
 export const closeProviderPopup = (popup: ProviderPopup): void => {
   if (!popup.closed) popup.close();
 };

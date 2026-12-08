@@ -1,0 +1,65 @@
+apps/web/src/features/oauth-connections/review-task.ts
+  s_ef745b7c44c118::t_11849fd26c174c 114
+apps/server/cloudflare/oauth-agents/native-approval.test.ts
+  s_ef745b7c44c118::t_5b5e28694f7c3a 1-117
+  s_ef745b7c44c118::t_e8dc48efcf6cc5 118-318
+apps/server/src/shell/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_fcc183395476ce 157-169
+  s_ef745b7c44c118::t_468974f2877d75 185-191
+  s_ef745b7c44c118::t_80d2eebd58ae65 3-4
+  s_ef745b7c44c118::t_415f97a70af547 308,312
+apps/server/cloudflare/oauth-agents/internal/native-browser.ts
+  s_ef745b7c44c118::t_adc5a3d8e73a69 163,204,236-239,287,341
+  s_ef745b7c44c118::t_d184b086f99f06 2,4-5,13,15,72-76,164-203,205-213,220,226,233,235,240-242,263,285,334,338-340,343-350,352-358,368-369,373,375,382
+apps/server/src/core/identity/contract.ts
+  s_ef745b7c44c118::t_b59aeb8bac54fe 15-18
+apps/server/cloudflare/directory/schema/operations.ts
+  s_ef745b7c44c118::t_7418cb550f0f39 296-303
+apps/server/cloudflare/oauth-agents/internal/review.ts
+  s_ef745b7c44c118::t_855cbdd2a5cb3e 43
+  s_ef745b7c44c118::t_6297ae1508a41e 5
+  s_ef745b7c44c118::t_d1d53924cc4e4c 54
+apps/server/src/shell/provider-authentication/contract.ts
+  s_ef745b7c44c118::t_e1cd15cc2dfbce 38
+apps/server/cloudflare/user-store/operations.ts
+  s_ef745b7c44c118::t_32d00e7fd549b8 1388-1394
+apps/server/cloudflare/oauth-agents/internal/native-registration.ts
+  s_ef745b7c44c118::t_fb1ffb58e4cc9b 258-260
+  s_ef745b7c44c118::t_ff6beeb99b4553 269
+  s_ef745b7c44c118::t_46d1c102e46362 18
+  s_ef745b7c44c118::t_2668fc7b0fa64e 6-7
+  s_ef745b7c44c118::t_d7e3bae4769efe 227-233
+  s_ef745b7c44c118::t_fed669cce7bbe0 47-61
+  s_ef745b7c44c118::t_593eb0078e747b 76-85,124
+  s_ef745b7c44c118::t_f8bbae6e72e8b9 94-123,125-224,262,264-265,267,271,273,275,277-278
+apps/server/cloudflare/oauth-agents/contract.ts
+  s_ef745b7c44c118::t_42ec8dd07c5dde 16-44
+  s_ef745b7c44c118::t_b4a19d240f1b8f 4,7
+apps/server/cloudflare/oauth-agents/internal/approval.ts
+  s_ef745b7c44c118::t_696a05535a5218 1-11,13,15,19-29,31-48,50-90,92,95-127,130,133,135-149,154-402
+  s_ef745b7c44c118::t_c9c2acc6457339 403-410
+apps/server/cloudflare/native-grant.test-fixture.ts
+  s_ef745b7c44c118::t_df707c5e511b5f 142,145
+apps/server/cloudflare/oauth-agents/native-grant.test.ts
+  s_ef745b7c44c118::t_5dd74b0a4d21f6 152-154,159,163-166,173-175
+apps/web/test/features/oauth-connections/review-task.test.ts
+  s_ef745b7c44c118::t_8e3752baefde91 321-327
+docs/adr/0065-mcp-first-onboarding.md
+  s_ef745b7c44c118::t_cf44e36db64f58 34-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "535d9809666b000037b6d80635cbd182c0b69b21",
+  "prompts": {},
+  "sessions": {
+    "s_ef745b7c44c118": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "receptive-bandana",
+        "model": "unknown"
+      },
+      "human_author": "obarbozaa <obarbozaa@gmail.com>"
+    }
+  }
+}

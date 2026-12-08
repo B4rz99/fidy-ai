@@ -428,7 +428,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             store.fetch("https://fixture.invalid/clocked-alarm?now=" + owner.now)
           ).pipe(
             Effect.map((fired) => fired.status),
-            Effect.catch(() => Effect.succeed(0))
+            Effect.orElseSucceed(() => 0)
           );
 
         const crashed = yield* fireAlarm();

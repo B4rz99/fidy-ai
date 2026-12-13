@@ -8,9 +8,10 @@ the model.
   period, which the server resolves in the User's time zone and returns with the totals: one exact total per Category, direction and Currency
   from the server's Transaction aggregates. One card per
   Currency shows the period's spend, Category bars sorted by spend (a share of the largest bar,
-  starting at zero) and the period's income. Tapping the card opens Movimientos; tapping a bar
-  opens Movimientos filtered to that Category and the selected period. Long-pressing a bar shows
-  its Category name and exact amount under the bars.
+  starting at zero) and the period's income. Each bar holds its Category emoji. Tapping the card opens
+  Movimientos; tapping a bar focuses it, dims the others and shows its Category name and exact
+  amount under the bars, and tapping that amount opens Movimientos filtered to that Category and
+  the selected period.
 - The period starts at this month. Choosing another period reloads only the summary.
 - The history reads `GET /transactions` newest first, `feedPageSize` records per page, and follows
   the server's continuation from its `next` suggestion. Each transaction is its own card under its

@@ -77,7 +77,10 @@ const PeriodPicker = ({
 const Header = ({
   caption,
   trailing,
-}: Readonly<{ caption: Option.Option<string>; trailing: ReactNode }>): JSX.Element => {
+}: Readonly<{
+  caption: Option.Option<string>;
+  trailing: ReactNode;
+}>): JSX.Element => {
   const stacked = useStacked();
 
   return (
@@ -161,15 +164,13 @@ const Retry = ({
 
 const barsHeight = 112;
 
-const barGap = spacing.xs;
+const barMinimumHeight = 32;
 
-const barTileHeight = 32;
-
-const barAreaHeight = barsHeight - barTileHeight - barGap;
-
-const barSliverHeight = 4;
+const barGrowth = barsHeight - barMinimumHeight;
 
 const shownBars = 6;
+
+const dimmedBarOpacity = 0.35;
 
 const pressedBarOpacity = 0.7;
 
@@ -194,27 +195,26 @@ const decorative = {
 const BarColumn = ({
   label,
   hint,
+  selected,
   onPress,
-  onLongPress,
   children,
 }: Readonly<{
   label: string;
   hint: string;
+  selected: boolean;
   onPress: () => void;
-  onLongPress: () => void;
   children: ReactNode;
 }>): JSX.Element => (
   <Control
     accessibilityRole="button"
     accessibilityLabel={label}
     accessibilityHint={hint}
+    accessibilityState={{ selected }}
     onPress={onPress}
-    onLongPress={onLongPress}
     style={({ pressed }) => ({
       flex: 1,
       height: barsHeight,
       justifyContent: "flex-end",
-      gap: barGap,
       opacity: pressed ? pressedBarOpacity : 1,
     })}
   >
@@ -222,44 +222,98 @@ const BarColumn = ({
   </Control>
 );
 
-const BarTile = ({
-  selected,
+const Bar = ({
+  height,
+  color,
+  dimmed,
   children,
-}: Readonly<{ selected: boolean; children: string }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <View
-      {...decorative}
-      style={{
-        height: barTileHeight,
-        borderRadius: rounded.control,
-        backgroundColor: selected ? palette.secondaryPressed : palette.canvas,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Text variant="caption" tone="secondary" maxFontSizeMultiplier={1}>
-        {children}
-      </Text>
-    </View>
-  );
-};
+}: Readonly<{
+  height: number;
+  color: string;
+  dimmed: boolean;
+  children: string;
+}>): JSX.Element => (
+  <View
+    {...decorative}
+    style={{
+      height,
+      borderRadius: rounded.control,
+      backgroundColor: color,
+      opacity: dimmed ? dimmedBarOpacity : 1,
+      alignItems: "center",
+      justifyContent: "flex-end",
+      paddingBottom: spacing.xs,
+    }}
+  >
+    <Text variant="caption" tone="secondary" maxFontSizeMultiplier={1}>
+      {children}
+    </Text>
+  </View>
+);
 
 const CategoryDetail = ({
   detail,
-}: Readonly<{ detail: Option.Option<CurrencySummary["bars"][number]> }>): JSX.Element =>
+  onOpenCategory,
+}: Readonly<{
+  detail: Option.Option<CurrencySummary["bars"][number]>;
+  onOpenCategory: (category: CategoryId) => void;
+}>): JSX.Element =>
   Option.match(detail, {
     onNone: () => <></>,
     onSome: (bar) => (
-      <Text variant="body" tone="secondary" accessibilityLiveRegion="polite">
-        {`${bar.category.label} `}
-        <Amount variant="label" tone="primary">
-          {bar.amount}
-        </Amount>
-      </Text>
+      <Control
+        accessibilityRole="button"
+        accessibilityLabel={`${bar.category.label} ${bar.amount}`}
+        accessibilityHint="Abre sus movimientos"
+        accessibilityLiveRegion="polite"
+        onPress={() => onOpenCategory(bar.category.id)}
+        style={({ pressed }) => ({
+          minHeight: control.minimumHeight,
+          justifyContent: "center",
+          opacity: pressed ? pressedBarOpacity : 1,
+        })}
+      >
+        <Text variant="body" tone="secondary">
+          {`${bar.category.label} `}
+          <Amount variant="label" tone="primary">
+            {bar.amount}
+          </Amount>
+          {" ›"}
+        </Text>
+      </Control>
     ),
   });
+
+const CategoryBar = ({
+  bar,
+  selected,
+  dimmed,
+  onPress,
+}: Readonly<{
+  bar: CurrencySummary["bars"][number];
+  selected: boolean;
+  dimmed: boolean;
+  onPress: () => void;
+}>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <BarColumn
+      label={`${bar.category.label} ${bar.amount}`}
+      hint="Muestra su monto"
+      selected={selected}
+      onPress={onPress}
+    >
+      <Bar
+        height={barMinimumHeight + bar.share * barGrowth}
+        color={palette.chart[bar.tone]}
+        dimmed={dimmed}
+      >
+        {categoryEmoji(bar.category.id)}
+      </Bar>
+    </BarColumn>
+  );
+};
 
 const CategoryBars = ({
   summary,
@@ -278,41 +332,40 @@ const CategoryBars = ({
     Arr.findFirst(summary.bars, (bar) => bar.category.id === id)
   );
 
+  const focused = Option.isSome(detail);
+
   return (
     <View style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {summary.bars.slice(0, shownBars).map((bar) => (
-          <BarColumn
+          <CategoryBar
             key={bar.category.id}
-            label={`${bar.category.label} ${bar.amount}`}
-            hint="Abre sus movimientos"
-            onPress={() => onOpenCategory(bar.category.id)}
-            onLongPress={() => setSelected(Option.some(bar.category.id))}
-          >
-            <View
-              style={{
-                height: Math.max(barSliverHeight, bar.share * barAreaHeight),
-                borderRadius: rounded.control,
-                backgroundColor: palette.chart[bar.tone],
-              }}
-            />
-            <BarTile selected={Option.contains(selected, bar.category.id)}>
-              {categoryEmoji(bar.category.id)}
-            </BarTile>
-          </BarColumn>
+            bar={bar}
+            selected={Option.contains(selected, bar.category.id)}
+            dimmed={focused && !Option.contains(selected, bar.category.id)}
+            onPress={() =>
+              setSelected(
+                Option.contains(selected, bar.category.id)
+                  ? Option.none()
+                  : Option.some(bar.category.id)
+              )
+            }
+          />
         ))}
         {hidden > 0 ? (
           <BarColumn
             label={`${hidden} categorías más`}
             hint="Abre todos tus movimientos"
+            selected={false}
             onPress={onOpenHistory}
-            onLongPress={() => setSelected(Option.none())}
           >
-            <BarTile selected={false}>{`+${hidden}`}</BarTile>
+            <Bar height={barMinimumHeight} color={palette.canvas} dimmed={focused}>
+              {`+${hidden}`}
+            </Bar>
           </BarColumn>
         ) : null}
       </View>
-      <CategoryDetail detail={detail} />
+      <CategoryDetail detail={detail} onOpenCategory={onOpenCategory} />
     </View>
   );
 };

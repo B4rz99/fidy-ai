@@ -72,7 +72,7 @@ const loadedSummary = (state: DashboardState): Option.Option<InicioSummary> =>
     Match.orElse(() => Option.none())
   );
 
-const isSettled = (state: DashboardState | FeedState): boolean =>
+const hasStarted = (state: DashboardState | FeedState): boolean =>
   !Predicate.isTagged(state, "SignedOut");
 
 const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUser> =>
@@ -201,7 +201,7 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
 
     const before = registry.get(feedAtom);
 
-    if (!isSettled(before)) yield* project(FeedLoading.make({}));
+    if (!Predicate.isTagged(before, "Ready")) yield* project(FeedLoading.make({}));
 
     const failed = Predicate.isTagged(before, "Ready") ? Effect.void : project(FeedFailed.make({}));
 
@@ -338,8 +338,8 @@ export class DashboardModel extends Context.Service<
 
         yield* Effect.all(
           [
-            isSettled(current) ? Effect.void : summary(selectedPeriod(current)),
-            isSettled(transactions) ? Effect.void : feed,
+            hasStarted(current) ? Effect.void : summary(selectedPeriod(current)),
+            hasStarted(transactions) ? Effect.void : feed,
           ],
           { concurrency: "unbounded", discard: true }
         );

@@ -130,7 +130,9 @@ const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
     : [];
 
 const counterparties = ({ feed }: AppState): ReadonlyArray<string> =>
-  Predicate.isTagged(feed, "Ready") ? feed.rows.map((row) => row.counterparty) : [];
+  Predicate.isTagged(feed, "Ready")
+    ? feed.rows.flatMap((row) => Option.toArray(row.counterparty))
+    : [];
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "fidy-app --remote against a running app",

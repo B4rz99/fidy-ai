@@ -163,7 +163,7 @@ export const presentFeedRows = ({
 
     return {
       id: transaction.id,
-      counterparty: Option.getOrElse(transaction.counterparty, () => categoryLabel),
+      counterparty: transaction.counterparty,
       categoryId: transaction.categoryId,
       categoryLabel,
       tone: categoryTone(transaction.categoryId),

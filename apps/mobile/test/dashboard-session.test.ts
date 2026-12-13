@@ -133,7 +133,7 @@ type LoadedHistory = Readonly<{ counterparties: ReadonlyArray<string>; more: boo
 const loaded = (feed: FeedState): LoadedHistory =>
   Match.value(feed).pipe(
     Match.tag("Ready", (ready) => ({
-      counterparties: ready.rows.map((row) => row.counterparty),
+      counterparties: ready.rows.flatMap((row) => Option.toArray(row.counterparty)),
       more: Option.isSome(ready.cursor),
     })),
     Match.orElse(({ _tag }) => {

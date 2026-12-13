@@ -60,7 +60,7 @@ export type DashboardState = typeof DashboardState.Type;
 
 export const FeedRow = Schema.Struct({
   id: TransactionId,
-  counterparty: Schema.String,
+  counterparty: Schema.OptionFromNullOr(Schema.String),
   categoryId: CategoryId,
   categoryLabel: Schema.String,
   tone: ChartTone,

@@ -467,11 +467,13 @@ const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
       <CategoryTile row={row} />
       <View style={{ flex: 1, gap: stacked ? spacing.xs : 0 }}>
         <Text variant="label" tone="primary" numberOfLines={counterpartyLines}>
-          {row.counterparty}
+          {Option.getOrElse(row.counterparty, () => row.categoryLabel)}
         </Text>
-        <Text variant="caption" tone="secondary">
-          {row.categoryLabel}
-        </Text>
+        {Option.isSome(row.counterparty) ? (
+          <Text variant="caption" tone="secondary">
+            {row.categoryLabel}
+          </Text>
+        ) : null}
         {stacked ? amount : null}
       </View>
       {stacked ? null : amount}

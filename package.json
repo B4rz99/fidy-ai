@@ -114,6 +114,8 @@
     "body-parser": "2.4.0",
     "brace-expansion": "5.0.13",
     "cross-spawn": "7.1.1",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
     "deepmerge": "npm:@stackline/deepmerge@1.1.2",
     "effect": "4.2.1",
     "fast-uri": "3.1.9",

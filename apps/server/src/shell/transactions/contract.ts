@@ -11,10 +11,10 @@ import {
   TransactionQueryValues,
   TransactionSearchQuery,
   TransactionTotal,
-  TransactionTotalsQuery,
   UpdateTransactionInput,
 } from "~/core/transactions/contract";
 import { SourceAttestation, SourceAttestationKind } from "~/core/source-attestation/contract";
+import { AppliedDashboardPeriod, DashboardPeriod } from "~/core/dashboard/contract";
 import {
   NotFound,
   OperationResponse,
@@ -91,6 +91,19 @@ export const CreateTransactionResponse = OperationResponse(Transaction);
 
 export const TransactionListResponse = OperationResponse(Schema.Array(Transaction));
 
+export const TransactionTotalsQuery = Schema.Struct({ period: DashboardPeriod }).annotate({
+  identifier: "TransactionTotalsQuery",
+});
+
+export type TransactionTotalsQuery = typeof TransactionTotalsQuery.Type;
+
+export const TransactionTotals = Schema.Struct({
+  period: AppliedDashboardPeriod,
+  totals: Schema.Array(TransactionTotal),
+}).annotate({ identifier: "TransactionTotals" });
+
+export type TransactionTotals = typeof TransactionTotals.Type;
+
 export const TransactionsGroup = HttpApiGroup.make("transactions")
   .add(
     HttpApiEndpoint.post("updateTransactions", "/transactions/corrections", {
@@ -143,12 +156,12 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
   .add(
     HttpApiEndpoint.get("summarizeTransactions", "/transactions/totals", {
       query: TransactionTotalsQuery,
-      success: OperationResponse(Schema.Array(TransactionTotal)),
+      success: OperationResponse(TransactionTotals),
       error: [ValidationFailed, ResourceLimited],
     })
       .annotate(
         OpenApi.Description,
-        "Sum the caller's effective Transactions that occurred from `from` (inclusive) to `to` (exclusive), at most 32 days apart, into one exact Money total per Category, direction and Currency. Currencies are never converted or combined; a Category with no Transactions in the range is absent."
+        "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it into one exact Money total per Category, direction and Currency, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent."
       )
       .annotateMerge(read)
   )

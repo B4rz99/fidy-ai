@@ -113,17 +113,15 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView, DashboardViewQuery } from "~/shell/dashboard/contract";
-
-export { resolveDashboardPeriod } from "~/core/dashboard/operations";
+export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
 
 export {
   DashboardCatalogEntry,
   DashboardDocument,
   type LayoutNodeFor,
   DashboardEdit,
+  AppliedDashboardPeriod,
   DashboardPeriod,
-  SpendingGroupBy,
   maximumSplitWeight,
   minimumSplitWeight,
   SplitWeight,

@@ -2414,23 +2414,6 @@
           }
         ]
       },
-      "DashboardViewQueryPartial": {
-        "additionalProperties": false,
-        "properties": {
-          "period": {
-            "enum": [
-              "this-week",
-              "this-month",
-              "last-week",
-              "last-month",
-              "last-7-days",
-              "last-30-days"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "DashboardWidgetView": {
         "anyOf": [
           {
@@ -9498,16 +9481,6 @@
           {
             "additionalProperties": false,
             "properties": {
-              "args": {
-                "additionalProperties": false,
-                "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
-                "properties": {
-                  "query": {
-                    "$ref": "#/components/schemas/DashboardViewQueryPartial"
-                  }
-                },
-                "type": "object"
-              },
               "hint": {
                 "maxLength": 140,
                 "minLength": 1,
@@ -9801,7 +9774,7 @@
                 "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
                 "properties": {
                   "query": {
-                    "$ref": "#/components/schemas/TransactionTotalsQuery"
+                    "$ref": "#/components/schemas/TransactionTotalsQueryPartial"
                   }
                 },
                 "type": "object"
@@ -13788,14 +13761,30 @@
         ],
         "type": "object"
       },
-      "TransactionTotalsQuery": {
+      "TransactionTotals": {
         "additionalProperties": false,
         "properties": {
-          "from": {
-            "$ref": "#/components/schemas/UtcTimestamp"
+          "period": {
+            "$ref": "#/components/schemas/AppliedDashboardPeriod"
           },
-          "to": {
-            "$ref": "#/components/schemas/UtcTimestamp"
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "TransactionTotalsQueryPartial": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Union_"
           }
         },
         "type": "object"
@@ -17753,18 +17742,9 @@
     },
     "/dashboard/view": {
       "get": {
-        "description": "Observe one complete enriched projection using current User context and exact facts without changing domain state. An optional period projects every period-bound Widget over that DashboardPeriod for this read only; the stored DashboardDocument is unchanged. If uninitialized, explicitly initialize your Dashboard, then read again.",
+        "description": "Observe one complete enriched projection using current User context and exact facts without changing domain state. If uninitialized, explicitly initialize your Dashboard, then read again.",
         "operationId": "dashboard.getDashboardView",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "period",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/Union_7"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "content": {
@@ -25713,23 +25693,15 @@
     },
     "/transactions/totals": {
       "get": {
-        "description": "Sum the caller's effective Transactions that occurred from `from` (inclusive) to `to` (exclusive), at most 32 days apart, into one exact Money total per Category, direction and Currency. Currencies are never converted or combined; a Category with no Transactions in the range is absent.",
+        "description": "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it into one exact Money total per Category, direction and Currency, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent.",
         "operationId": "transactions.summarizeTransactions",
         "parameters": [
           {
             "in": "query",
-            "name": "from",
+            "name": "period",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/UtcTimestamp"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/UtcTimestamp"
+              "$ref": "#/components/schemas/Union_7"
             }
           }
         ],
@@ -25741,10 +25713,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/TransactionTotal"
-                      },
-                      "type": "array"
+                      "$ref": "#/components/schemas/TransactionTotals"
                     },
                     "next": {
                       "$ref": "#/components/schemas/Arrays_"

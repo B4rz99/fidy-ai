@@ -120,12 +120,6 @@ export const largestFontScale: Readonly<Record<keyof typeof typography, number>>
   caption: 2,
 };
 
-export const cappedFontScale = ({
-  variant,
-  fontScale,
-}: Readonly<{ variant: keyof typeof typography; fontScale: number }>): number =>
-  Math.min(fontScale, largestFontScale[variant]);
-
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 export const rounded = { label: 8, control: 12, card: 20, full: 9999 } as const;

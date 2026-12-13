@@ -57,7 +57,7 @@ const loadDashboard = Effect.fnUntraced(function* (
   setPhase("reading");
   const client = yield* apiClient;
 
-  return yield* client.dashboard.getDashboardView({ query: {} }).pipe(
+  return yield* client.dashboard.getDashboardView().pipe(
     Effect.catchTag("DashboardUninitialized", (failure) =>
       !isVisiting()
         ? Effect.fail(failure)
@@ -66,7 +66,7 @@ const loadDashboard = Effect.fnUntraced(function* (
             yield* client.dashboard.initializeDashboard();
             setPhase("reading-initialized");
 
-            return yield* client.dashboard.getDashboardView({ query: {} });
+            return yield* client.dashboard.getDashboardView();
           })
     ),
     Effect.catchIf(

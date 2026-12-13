@@ -13,9 +13,13 @@ import {
   Direction,
   type EffectiveTransactionAggregate,
   TransactionId,
-  TransactionTotal,
-  TransactionTotalsQuery,
 } from "../../../src/core/transactions/contract";
+import { IanaTimeZone } from "../../../src/core/_shared/context";
+import { resolveDashboardPeriod } from "../../../src/core/dashboard/operations";
+import {
+  TransactionTotals,
+  TransactionTotalsQuery,
+} from "../../../src/shell/transactions/contract";
 import { committedResult } from "../../canonical-admission/contract";
 import { TransactionAggregatesUnavailable } from "../contract";
 import { localTransactionRefusal } from "./sqlite-capture";
@@ -107,22 +111,35 @@ export const readLocalTransactionAggregate = Effect.fn(function* (
     .map(([, value]) => value);
 });
 
-const encodeTotals = Schema.encodeEffect(Schema.toCodecJson(Schema.Array(TransactionTotal)));
+const encodeTotals = Schema.encodeEffect(Schema.toCodecJson(TransactionTotals));
+
+const UserTimeZone = Schema.Struct({ timeZone: IanaTimeZone });
 
 export const readLocalTransactionTotals = Effect.fn(function* (
   query: TransactionTotalsQuery,
   user: UserId
 ) {
+  const sql = yield* SqliteClient;
+  const [row] = yield* sql`SELECT time_zone AS timeZone FROM users WHERE id=${user}`;
+  const { timeZone } = yield* Schema.decodeUnknownEffect(UserTimeZone)(row);
+
+  const period = resolveDashboardPeriod({
+    now: yield* DateTime.now,
+    period: query.period,
+    timeZone,
+  });
+
   const aggregates = yield* readLocalTransactionAggregate(
     user,
-    DateTime.toEpochMillis(query.from),
-    DateTime.toEpochMillis(query.to)
+    DateTime.toEpochMillis(period.from),
+    DateTime.toEpochMillis(period.toExclusive)
   );
 
   return committedResult(
-    yield* encodeTotals(
-      aggregates.map(({ categoryId, direction, sum }) => ({ categoryId, direction, sum }))
-    )
+    yield* encodeTotals({
+      period,
+      totals: aggregates.map(({ categoryId, direction, sum }) => ({ categoryId, direction, sum })),
+    })
   );
 });
 

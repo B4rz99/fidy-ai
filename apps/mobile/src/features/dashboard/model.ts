@@ -6,11 +6,9 @@ import {
   FidyApi,
   TokenAuthorizationClientAnonymousLive,
   TransactionQueryValues,
-  resolveDashboardPeriod,
 } from "@fidy/server/client";
 import {
   Context,
-  DateTime,
   Effect,
   Layer,
   Match,
@@ -31,7 +29,7 @@ import {
   isUnauthenticatedError,
   sessionAtom,
 } from "../../session/owner";
-import { causeDiagnostic } from "../../transport/diagnostics";
+import { failureDiagnostic } from "../../transport/diagnostics";
 import { BearerTransport } from "../../transport/http";
 import {
   DashboardFailed,
@@ -148,27 +146,17 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
       DashboardLoading.make({ period, previous: loadedSummary(registry.get(dashboardAtom)) })
     );
 
-    const applied = resolveDashboardPeriod({
-      now: yield* DateTime.now,
-      period,
-      timeZone: user.value.timeZone,
-    });
-
     yield* retryLimited(deps.client.categories.listCategories()).pipe(
       Effect.flatMap(({ data: categories }) =>
-        retryLimited(
-          deps.client.transactions.summarizeTransactions({
-            query: { from: applied.from, to: applied.toExclusive },
-          })
-        ).pipe(
-          Effect.flatMap(({ data: totals }) =>
+        retryLimited(deps.client.transactions.summarizeTransactions({ query: { period } })).pipe(
+          Effect.flatMap(({ data }) =>
             project(
               DashboardReady.make({
                 period,
                 summary: presentSummary({
-                  totals,
+                  totals: data.totals,
                   categories,
-                  period: applied,
+                  period: data.period,
                   locale: user.value.locale,
                 }),
               })
@@ -177,8 +165,8 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
         )
       ),
       Effect.catchIf(isUnauthenticatedError, retire(deps, registry)),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Dashboard summary read failed", causeDiagnostic(cause)).pipe(
+      Effect.catch((failure) =>
+        Effect.logWarning("Dashboard summary read failed", failureDiagnostic(failure)).pipe(
           Effect.andThen(project(DashboardFailed.make({ period })))
         )
       )
@@ -224,8 +212,8 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
         )
       ),
       Effect.catchIf(isUnauthenticatedError, retire(deps, registry)),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Transaction feed read failed", causeDiagnostic(cause)).pipe(
+      Effect.catch((failure) =>
+        Effect.logWarning("Transaction feed read failed", failureDiagnostic(failure)).pipe(
           Effect.andThen(project(FeedFailed.make({})))
         )
       )
@@ -274,8 +262,8 @@ const appendPage = (deps: Deps, next: Continuation): Effect.Effect<void> =>
       )
     ),
     Effect.catchIf(isUnauthenticatedError, retire(deps, next.registry)),
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Older transactions read failed", causeDiagnostic(cause))
+    Effect.catch((failure) =>
+      Effect.logWarning("Older transactions read failed", failureDiagnostic(failure))
     )
   );
 

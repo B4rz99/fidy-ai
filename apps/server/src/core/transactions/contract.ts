@@ -1,5 +1,13 @@
 import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
-import { BigDecimal, Data, DateTime, Function, Schema, SchemaTransformation, Struct } from "effect";
+import {
+  BigDecimal,
+  Data,
+  type DateTime,
+  Function,
+  Schema,
+  SchemaTransformation,
+  Struct,
+} from "effect";
 import { CategoryId } from "~/core/categories/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
 
@@ -297,27 +305,6 @@ export const TransactionQueryValues = Schema.Struct({
     )
   ),
 });
-
-export const maximumTotalsPeriodDays = 32;
-
-const dayMilliseconds = 86_400_000;
-
-export const TransactionTotalsQuery = Schema.Struct({ from: UtcTimestamp, to: UtcTimestamp })
-  .check(
-    Schema.makeFilter(({ from, to }) => {
-      const span = DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from);
-
-      return span > 0 && span <= maximumTotalsPeriodDays * dayMilliseconds
-        ? undefined
-        : {
-            path: ["to"],
-            issue: `Expected an instant after from, at most ${maximumTotalsPeriodDays} days later`,
-          };
-    })
-  )
-  .annotate({ identifier: "TransactionTotalsQuery" });
-
-export type TransactionTotalsQuery = typeof TransactionTotalsQuery.Type;
 
 export const TransactionTotal = Schema.Struct({
   categoryId: CategoryId,

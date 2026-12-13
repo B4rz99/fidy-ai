@@ -1,9 +1,9 @@
 import type {
+  AppliedDashboardPeriod,
   Category,
   CategoryId,
   Transaction,
   TransactionTotal,
-  resolveDashboardPeriod,
 } from "@fidy/server/client";
 import { formatMoneyWithCode } from "@fidy/server/money";
 import { Array as Arr, BigDecimal, DateTime, Option, Order } from "effect";
@@ -12,13 +12,11 @@ import { moneyShare } from "../../ui/money";
 import type { SignedInUser } from "../../session/contract";
 import type { FeedRow, InicioSummary, SpendingBar } from "./contract";
 
-type AppliedPeriod = ReturnType<typeof resolveDashboardPeriod>;
-
 type Locale = SignedInUser["locale"];
 
 const zero = BigDecimal.make(0n, 0);
 
-const periodLabel = (period: AppliedPeriod, locale: Locale): string => {
+const periodLabel = (period: AppliedDashboardPeriod, locale: Locale): string => {
   const month = period.requested === "this-month" || period.requested === "last-month";
 
   const format = new Intl.DateTimeFormat(
@@ -61,7 +59,7 @@ export const presentSummary = ({
 }: Readonly<{
   totals: ReadonlyArray<TransactionTotal>;
   categories: ReadonlyArray<Category>;
-  period: AppliedPeriod;
+  period: AppliedDashboardPeriod;
   locale: Locale;
 }>): InicioSummary => {
   const known = new Map<CategoryId, Category>(

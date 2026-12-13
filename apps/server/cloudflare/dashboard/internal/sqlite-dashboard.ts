@@ -17,7 +17,6 @@ import {
   applyDashboardEdit,
   collectDashboardCategoryReferences,
   dashboardCatalog,
-  dashboardSummaryWidgets,
   withDashboardPeriod,
 } from "../../../src/core/dashboard/operations";
 import { categoryIds } from "../../../src/core/categories/contract";
@@ -25,15 +24,11 @@ import { listLaunchCategories } from "../../../src/core/categories/operations";
 import type { UserId } from "../../../src/core/identity/contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import {
-  DashboardSummary,
   DashboardUnavailable,
   DashboardView,
   DashboardViewQuery,
 } from "../../../src/shell/dashboard/contract";
-import {
-  renderDashboardSummary,
-  renderDashboardView,
-} from "../../../src/shell/dashboard/operations";
+import { renderDashboardView } from "../../../src/shell/dashboard/operations";
 import {
   type CanonicalRejection,
   type LocalMutationResult,
@@ -51,7 +46,6 @@ import { editBodyPolicy } from "./dashboard";
 const dashboardOperations = Schema.Literals([
   "dashboard.getDashboard",
   "dashboard.getDashboardView",
-  "dashboard.getDashboardSummary",
   "dashboard.listDashboardCatalog",
   "dashboard.initializeDashboard",
   "dashboard.applyDashboardEdit",
@@ -178,18 +172,6 @@ const runDashboard = Effect.fn(function* (
     return success(yield* Schema.encodeEffect(Schema.toCodecJson(DashboardCatalog))(catalog));
   }
 
-  if (operation === "dashboard.getDashboardSummary") {
-    const now = DateTime.makeUnsafe(current);
-    const summary = dashboardSummaryWidgets(Option.getOrElse(period, () => "this-month" as const));
-    const facts = yield* localDashboardFacts(user, summary.document, now);
-
-    return success(
-      yield* Schema.encodeEffect(Schema.toCodecJson(DashboardSummary))(
-        yield* renderDashboardSummary({ ...summary, facts, now })
-      )
-    );
-  }
-
   const stored = yield* findDocument(user);
 
   if (
@@ -276,7 +258,6 @@ export const readDashboard = Effect.fnUntraced(function* (
     operation:
       | "dashboard.getDashboard"
       | "dashboard.getDashboardView"
-      | "dashboard.getDashboardSummary"
       | "dashboard.listDashboardCatalog";
     query: DashboardViewQuery;
   }>,
@@ -298,7 +279,7 @@ const readInput = (
   operation: typeof dashboardOperations.Type,
   url: URL
 ): Option.Option<DashboardRun> => {
-  if (operation !== "dashboard.getDashboardView" && operation !== "dashboard.getDashboardSummary") {
+  if (operation !== "dashboard.getDashboardView") {
     return url.search.length > 0
       ? Option.none()
       : Option.some({ operation, edit: Option.none(), period: Option.none() });

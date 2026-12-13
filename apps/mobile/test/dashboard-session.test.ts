@@ -66,7 +66,7 @@ const faultyClient = ({
           const path = pathOf(request.url);
 
           if (yield* Ref.get(rejected)) {
-            if (path === "/dashboard/summary") {
+            if (path === "/transactions/totals") {
               return yield* base.execute(HttpClientRequest.bearerToken(request, revokedBearer));
             }
 
@@ -78,7 +78,7 @@ const faultyClient = ({
             }
           }
 
-          if (path === "/dashboard/summary" && (yield* Ref.get(unavailable))) {
+          if (path === "/transactions/totals" && (yield* Ref.get(unavailable))) {
             return HttpClientResponse.fromWeb(
               request,
               new Response(null, { status: unavailableStatus })
@@ -163,7 +163,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
             yield* runCommand(Login.make({ as: "alice" }));
 
             const hold: Hold = {
-              path: "/dashboard/summary",
+              path: "/transactions/totals",
               entered: yield* Deferred.make<void>(),
               release: yield* Deferred.make<void>(),
             };

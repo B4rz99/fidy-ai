@@ -28,6 +28,7 @@ import {
   prepareLocalCorrection,
   prepareLocalDeletion,
   prepareLocalPair,
+  readLocalTransactionTotals,
 } from "../../transactions/operations";
 import {
   prepareLocalBudget,
@@ -250,8 +251,8 @@ export const hostedOwners = new Map<string, Prepare>([
   readOwner("dashboard.getDashboardView", ({ query }, { user, current }) =>
     readLocalDashboard({ operation: "dashboard.getDashboardView", query }, user, current)
   ),
-  readOwner("dashboard.getDashboardSummary", ({ query }, { user, current }) =>
-    readLocalDashboard({ operation: "dashboard.getDashboardSummary", query }, user, current)
+  readOwner("transactions.summarizeTransactions", ({ query }, { user }) =>
+    readLocalTransactionTotals(query, user)
   ),
   readOwner("recurring.listRecurringSeries", ({ query }, { user }) =>
     readLocalRecurringSeries(Option.fromUndefinedOr(query.cursor), user)

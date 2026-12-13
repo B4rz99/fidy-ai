@@ -24,7 +24,7 @@ import {
   TransactionListLimit,
   type TransactionListWidget,
   Widget,
-  WidgetId,
+  type WidgetId,
 } from "./contract";
 import { BigDecimal, DateTime, Effect, Function, Option } from "effect";
 import { type IanaTimeZone } from "~/core/_shared/context";
@@ -163,50 +163,6 @@ export const defaultDashboard = (
           },
         },
       ],
-    },
-  };
-};
-
-const summarySpendingId = WidgetId.make("6f1c8a52-0d4e-4c1b-9a51-3b0f7f2a9c01");
-
-const summaryTotalsId = WidgetId.make("6f1c8a52-0d4e-4c1b-9a51-3b0f7f2a9c02");
-
-export type DashboardSummaryWidgets = Readonly<{
-  document: DashboardDocument;
-  spending: SpendingChartWidget;
-  totals: CustomMetricWidget;
-}>;
-
-export const dashboardSummaryWidgets = (period: DashboardPeriod): DashboardSummaryWidgets => {
-  const spending: SpendingChartWidget = {
-    id: summarySpendingId,
-    type: "spending-chart",
-    title: "Gastos por categoría",
-    groupBy: SpendingGroupBy.make("category"),
-    period,
-  };
-
-  const totals: CustomMetricWidget = {
-    id: summaryTotalsId,
-    type: "custom-metric",
-    label: "Ingresos y gastos",
-    aggregation: "sum",
-    period,
-  };
-
-  return {
-    spending,
-    totals,
-    document: {
-      title: DashboardTitle.make("Resumen"),
-      layout: {
-        kind: "split",
-        axis: "column",
-        children: [
-          { weight: defaultWeight, node: { kind: "leaf", widget: spending } },
-          { weight: defaultWeight, node: { kind: "leaf", widget: totals } },
-        ],
-      },
     },
   };
 };

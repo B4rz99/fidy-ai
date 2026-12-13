@@ -4,8 +4,9 @@ Inicio is a fixed summary followed by the User's transaction history. `Dashboard
 `dashboardAtom` (the summary) and `feedAtom` (the history); the screen only renders them and calls
 the model.
 
-- The summary reads `GET /dashboard/summary?period=`, which does not depend on the stored
-  DashboardDocument: outflow per Category and inflow and outflow per Currency. One card per
+- The summary reads the Categories and `GET /transactions/totals?from=&to=` for the selected
+  period, resolved in the User's time zone: one exact total per Category, direction and Currency
+  from the server's Transaction aggregates. One card per
   Currency shows the period's spend, Category bars sorted by spend (a share of the largest bar,
   starting at zero) and the period's income. Tapping the card opens Movimientos; tapping a bar
   opens Movimientos filtered to that Category and the selected period.

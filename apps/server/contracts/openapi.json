@@ -2234,26 +2234,6 @@
           }
         ]
       },
-      "DashboardSummary": {
-        "additionalProperties": false,
-        "properties": {
-          "context": {
-            "$ref": "#/components/schemas/DashboardViewContext"
-          },
-          "spending": {
-            "$ref": "#/components/schemas/SpendingChartResult"
-          },
-          "totals": {
-            "$ref": "#/components/schemas/CustomMetricResult"
-          }
-        },
-        "required": [
-          "context",
-          "spending",
-          "totals"
-        ],
-        "type": "object"
-      },
       "DashboardTransaction": {
         "additionalProperties": false,
         "properties": {
@@ -9551,39 +9531,6 @@
           {
             "additionalProperties": false,
             "properties": {
-              "args": {
-                "additionalProperties": false,
-                "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
-                "properties": {
-                  "query": {
-                    "$ref": "#/components/schemas/DashboardViewQueryPartial"
-                  }
-                },
-                "type": "object"
-              },
-              "hint": {
-                "maxLength": 140,
-                "minLength": 1,
-                "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
-                "type": "string"
-              },
-              "tool": {
-                "description": "The canonical operation to call, spelled exactly as its `operationId` in this spec. Look that id up here to see the complete input and result.",
-                "enum": [
-                  "dashboard.getDashboardSummary"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "tool",
-              "hint"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
               "hint": {
                 "maxLength": 140,
                 "minLength": 1,
@@ -9836,6 +9783,39 @@
                 "description": "The canonical operation to call, spelled exactly as its `operationId` in this spec. Look that id up here to see the complete input and result.",
                 "enum": [
                   "transactions.searchTransactions"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "hint"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "description": "Arguments already worked out for that call. Partial by design: merge them into the operation's own input rather than sending them as the whole of it.",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/TransactionTotalsQuery"
+                  }
+                },
+                "type": "object"
+              },
+              "hint": {
+                "maxLength": 140,
+                "minLength": 1,
+                "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+                "type": "string"
+              },
+              "tool": {
+                "description": "The canonical operation to call, spelled exactly as its `operationId` in this spec. Look that id up here to see the complete input and result.",
+                "enum": [
+                  "transactions.summarizeTransactions"
                 ],
                 "type": "string"
               }
@@ -13788,6 +13768,38 @@
         ],
         "type": "object"
       },
+      "TransactionTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "$ref": "#/components/schemas/CategoryId"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Union_3"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/Money_2"
+          }
+        },
+        "required": [
+          "categoryId",
+          "direction",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "TransactionTotalsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/UtcTimestamp"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UtcTimestamp"
+          }
+        },
+        "type": "object"
+      },
       "TrialPeriod": {
         "additionalProperties": false,
         "properties": {
@@ -17735,146 +17747,6 @@
         },
         "x-fidy-agent-confirmation": "not-required",
         "x-fidy-operation-kind": "mutation",
-        "x-fidy-required-tier": "free",
-        "x-fidy-web-session-carriers": "browser-and-app"
-      }
-    },
-    "/dashboard/summary": {
-      "get": {
-        "description": "Observe the fixed spending summary for one DashboardPeriod, independent of the stored DashboardDocument: outflow by Category, and inflow and outflow per Currency. The period defaults to this-month; no Dashboard initialization is needed.",
-        "operationId": "dashboard.getDashboardSummary",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "period",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/Union_7"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/DashboardSummary"
-                    },
-                    "next": {
-                      "$ref": "#/components/schemas/Arrays_"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "next"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationFailedEncoded"
-                }
-              }
-            },
-            "description": "ValidationFailed"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthenticatedEncoded"
-                }
-              }
-            },
-            "description": "Unauthenticated"
-          },
-          "402": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaywallRequiredEncoded"
-                }
-              }
-            },
-            "description": "PaywallRequired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ConsentRequiredEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UserActionRequiredEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ScopeMissingEncoded"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "ConsentRequired | UserActionRequired | ScopeMissing"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/QuotaExhaustedEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ResourceLimitedEncoded"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "QuotaExhausted | ResourceLimited"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnavailableEncoded"
-                }
-              }
-            },
-            "description": "Unavailable"
-          }
-        },
-        "security": [
-          {
-            "agentBearer": []
-          },
-          {
-            "webSession": []
-          }
-        ],
-        "tags": [
-          "dashboard"
-        ],
-        "x-fidy-access": {
-          "scope": {
-            "capability": "read",
-            "evaluation": "operation"
-          },
-          "type": "user-owned-agent-scoped"
-        },
-        "x-fidy-agent-confirmation": "not-required",
-        "x-fidy-operation-kind": "query",
         "x-fidy-required-tier": "free",
         "x-fidy-web-session-carriers": "browser-and-app"
       }
@@ -25732,6 +25604,157 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Objects_25"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailedEncoded"
+                }
+              }
+            },
+            "description": "ValidationFailed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedEncoded"
+                }
+              }
+            },
+            "description": "Unauthenticated"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaywallRequiredEncoded"
+                }
+              }
+            },
+            "description": "PaywallRequired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConsentRequiredEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UserActionRequiredEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScopeMissingEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ConsentRequired | UserActionRequired | ScopeMissing"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ResourceLimitedEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaExhaustedEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ResourceLimited | QuotaExhausted"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableEncoded"
+                }
+              }
+            },
+            "description": "Unavailable"
+          }
+        },
+        "security": [
+          {
+            "agentBearer": []
+          },
+          {
+            "webSession": []
+          }
+        ],
+        "tags": [
+          "transactions"
+        ],
+        "x-fidy-access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "x-fidy-agent-confirmation": "not-required",
+        "x-fidy-operation-kind": "query",
+        "x-fidy-required-tier": "free",
+        "x-fidy-web-session-carriers": "browser-and-app"
+      }
+    },
+    "/transactions/totals": {
+      "get": {
+        "description": "Sum the caller's effective Transactions that occurred from `from` (inclusive) to `to` (exclusive), at most 32 days apart, into one exact Money total per Category, direction and Currency. Currencies are never converted or combined; a Category with no Transactions in the range is absent.",
+        "operationId": "transactions.summarizeTransactions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UtcTimestamp"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UtcTimestamp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransactionTotal"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "$ref": "#/components/schemas/Arrays_"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next"
+                  ],
+                  "type": "object"
                 }
               }
             },

@@ -11,7 +11,6 @@ import {
 
 import {
   type DashboardFacts,
-  type DashboardSummary,
   DashboardUnavailable,
   type DashboardView,
   type DashboardWidgetView,
@@ -19,18 +18,11 @@ import {
 
 type ChartWidget = Extract<Widget, { type: "spending-chart" }>;
 
-type MetricWidget = Extract<Widget, { type: "custom-metric" }>;
-
-type ResultOf<Type extends Widget["type"]> = Extract<
-  DashboardWidgetView,
-  { readonly widget: { readonly type: Type } }
->["result"];
-
-const chartResult = (
+const renderChart = (
   widget: ChartWidget,
   facts: DashboardFacts,
   now: DateTime.Utc
-): Effect.Effect<ResultOf<"spending-chart">, DashboardUnavailable> =>
+): Effect.Effect<DashboardWidgetView, DashboardUnavailable> =>
   Effect.gen(function* () {
     const period = resolveDashboardPeriod({
       now,
@@ -50,15 +42,8 @@ const chartResult = (
 
     if (Option.isNone(buckets)) return yield* new DashboardUnavailable({ cause: undefined });
 
-    return { appliedPeriod: period, buckets: buckets.value };
+    return { widget, result: { appliedPeriod: period, buckets: buckets.value } };
   });
-
-const renderChart = (
-  widget: ChartWidget,
-  facts: DashboardFacts,
-  now: DateTime.Utc
-): Effect.Effect<DashboardWidgetView, DashboardUnavailable> =>
-  Effect.map(chartResult(widget, facts, now), (result) => ({ widget, result }));
 
 const renderList = (
   widget: Extract<Widget, { type: "transaction-list" }>,
@@ -84,11 +69,11 @@ const renderList = (
     };
   });
 
-const metricResult = (
-  widget: MetricWidget,
+const renderMetric = (
+  widget: Extract<Widget, { type: "custom-metric" }>,
   facts: DashboardFacts,
   now: DateTime.Utc
-): Effect.Effect<ResultOf<"custom-metric">, DashboardUnavailable> =>
+): Effect.Effect<DashboardWidgetView, DashboardUnavailable> =>
   Effect.gen(function* () {
     const period = resolveDashboardPeriod({
       now,
@@ -100,15 +85,11 @@ const metricResult = (
 
     if (ranges === undefined) return yield* new DashboardUnavailable({ cause: undefined });
 
-    return { appliedPeriod: period, moneyGroups: projectAggregateMetric(widget, ranges) };
+    return {
+      widget,
+      result: { appliedPeriod: period, moneyGroups: projectAggregateMetric(widget, ranges) },
+    };
   });
-
-const renderMetric = (
-  widget: MetricWidget,
-  facts: DashboardFacts,
-  now: DateTime.Utc
-): Effect.Effect<DashboardWidgetView, DashboardUnavailable> =>
-  Effect.map(metricResult(widget, facts, now), (result) => ({ widget, result }));
 
 const renderBudget = (
   widget: Extract<Widget, { type: "budget-bar" }>,
@@ -233,29 +214,3 @@ export const renderDashboardView = ({
     }))
   );
 };
-
-export const renderDashboardSummary = ({
-  spending,
-  totals,
-  facts,
-  now,
-}: Readonly<{
-  spending: ChartWidget;
-  totals: MetricWidget;
-  facts: DashboardFacts;
-  now: DateTime.Utc;
-}>): Effect.Effect<DashboardSummary, DashboardUnavailable> =>
-  Effect.all({
-    spending: chartResult(spending, facts, now),
-    totals: metricResult(totals, facts, now),
-  }).pipe(
-    Effect.map((results) => ({
-      ...results,
-      context: {
-        serviceMarket: facts.context.serviceMarket,
-        locale: facts.context.locale,
-        timeZone: facts.context.timeZone,
-        calculatedAt: now,
-      },
-    }))
-  );

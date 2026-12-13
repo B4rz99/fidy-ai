@@ -113,12 +113,9 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export {
-  DashboardSummary,
-  DashboardView,
-  DashboardWidgetView,
-  DashboardViewQuery,
-} from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView, DashboardViewQuery } from "~/shell/dashboard/contract";
+
+export { resolveDashboardPeriod } from "~/core/dashboard/operations";
 
 export {
   DashboardCatalogEntry,
@@ -226,6 +223,7 @@ export {
   Transaction,
   TransactionId,
   TransactionQueryValues,
+  TransactionTotal,
 } from "~/core/transactions/contract";
 
 export { Category, CategoryId, categoryIds } from "~/core/categories/contract";

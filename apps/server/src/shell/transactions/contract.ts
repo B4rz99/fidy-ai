@@ -10,6 +10,8 @@ import {
   TransactionPresentation,
   TransactionQueryValues,
   TransactionSearchQuery,
+  TransactionTotal,
+  TransactionTotalsQuery,
   UpdateTransactionInput,
 } from "~/core/transactions/contract";
 import { SourceAttestation, SourceAttestationKind } from "~/core/source-attestation/contract";
@@ -135,6 +137,18 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
       .annotate(
         OpenApi.Description,
         "Search the caller's FinancialRecord by literal Counterparty or notes text. Supply 2–80 characters and optionally combine the history date, direction, Currency, exact nominal amount and Category filters. limit bounds each response to 1–100 records (default 100). Results use effective Transactions and are ordered newest first; amounts compare exactly without currency conversion. Follow the returned continuation to browse further matches."
+      )
+      .annotateMerge(read)
+  )
+  .add(
+    HttpApiEndpoint.get("summarizeTransactions", "/transactions/totals", {
+      query: TransactionTotalsQuery,
+      success: OperationResponse(Schema.Array(TransactionTotal)),
+      error: [ValidationFailed, ResourceLimited],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Sum the caller's effective Transactions that occurred from `from` (inclusive) to `to` (exclusive), at most 32 days apart, into one exact Money total per Category, direction and Currency. Currencies are never converted or combined; a Category with no Transactions in the range is absent."
       )
       .annotateMerge(read)
   )

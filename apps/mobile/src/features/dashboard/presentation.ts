@@ -1,34 +1,24 @@
 import type {
   Category,
   CategoryId,
-  DashboardView,
-  DashboardWidgetView,
   Transaction,
+  TransactionTotal,
+  resolveDashboardPeriod,
 } from "@fidy/server/client";
 import { formatMoneyWithCode } from "@fidy/server/money";
-import { Array as Arr, BigDecimal, DateTime, Option } from "effect";
+import { Array as Arr, BigDecimal, DateTime, Option, Order } from "effect";
 import { categoryTone } from "../../ui/category-tone";
 import { moneyShare } from "../../ui/money";
 import type { SignedInUser } from "../../session/contract";
 import type { FeedRow, InicioSummary, SpendingBar } from "./contract";
 
-type Context = DashboardView["context"];
+type AppliedPeriod = ReturnType<typeof resolveDashboardPeriod>;
 
-type ResultOf<Type extends DashboardWidgetView["widget"]["type"]> = Extract<
-  DashboardWidgetView,
-  { readonly widget: { readonly type: Type } }
->["result"];
-
-export type SpendingResult = ResultOf<"spending-chart">;
-
-export type TotalsResult = ResultOf<"custom-metric">;
+type Locale = SignedInUser["locale"];
 
 const zero = BigDecimal.make(0n, 0);
 
-const periodLabel = (
-  period: SpendingResult["appliedPeriod"],
-  locale: Context["locale"]
-): string => {
+const periodLabel = (period: AppliedPeriod, locale: Locale): string => {
   const month = period.requested === "this-month" || period.requested === "last-month";
 
   const format = new Intl.DateTimeFormat(
@@ -50,51 +40,76 @@ type CategoryOutflow = Readonly<{
   outflow: BigDecimal.BigDecimal;
 }>;
 
-const categorySpending = (
-  spending: SpendingResult,
-  currency: string
-): ReadonlyArray<CategoryOutflow> =>
-  spending.buckets
-    .flatMap((bucket) => {
-      const outflow =
-        bucket.moneyGroups.find((group) => group.currency === currency)?.outflow.amount ?? zero;
+const byOutflow = Order.mapInput(
+  Order.flip(BigDecimal.Order),
+  ({ outflow }: CategoryOutflow) => outflow
+);
 
-      return bucket.key.kind === "category" && BigDecimal.isPositive(outflow)
-        ? [{ category: bucket.key.category, outflow }]
-        : [];
-    })
-    .sort((left, right) => BigDecimal.Order(right.outflow, left.outflow));
+const directionTotal = (
+  totals: ReadonlyArray<TransactionTotal>,
+  direction: TransactionTotal["direction"]
+): BigDecimal.BigDecimal =>
+  totals
+    .filter((total) => total.direction === direction)
+    .reduce((sum, total) => BigDecimal.sum(sum, total.sum.amount), zero);
 
 export const presentSummary = ({
-  spending,
   totals,
+  categories,
+  period,
   locale,
 }: Readonly<{
-  spending: SpendingResult;
-  totals: TotalsResult;
-  locale: Context["locale"];
-}>): InicioSummary => ({
-  period: periodLabel(spending.appliedPeriod, locale),
-  currencies: totals.moneyGroups.map((group) => {
-    const bars = categorySpending(spending, group.currency);
-    const largest = bars[0]?.outflow ?? zero;
+  totals: ReadonlyArray<TransactionTotal>;
+  categories: ReadonlyArray<Category>;
+  period: AppliedPeriod;
+  locale: Locale;
+}>): InicioSummary => {
+  const known = new Map<CategoryId, Category>(
+    categories.map((category) => [category.id, category])
+  );
 
-    return {
-      currency: group.currency,
-      spent: formatMoneyWithCode({ money: group.outflow, locale }),
-      inflow: formatMoneyWithCode({ money: group.inflow, locale }),
-      bars: bars.map(({ category, outflow }) => ({
-        category,
-        tone: categoryTone(category.id),
-        amount: formatMoneyWithCode({
-          money: { amount: outflow, currency: group.currency },
+  const currencies = Arr.sort(Arr.dedupe(totals.map((total) => total.sum.currency)), Order.String);
+
+  return {
+    period: periodLabel(period, locale),
+    currencies: currencies.map((currency) => {
+      const inCurrency = totals.filter((total) => total.sum.currency === currency);
+
+      const bars = Arr.sort(
+        inCurrency.flatMap((total) =>
+          Option.match(Option.fromUndefinedOr(known.get(total.categoryId)), {
+            onNone: () => [],
+            onSome: (category) =>
+              total.direction === "outflow" && BigDecimal.isPositive(total.sum.amount)
+                ? [{ category, outflow: total.sum.amount }]
+                : [],
+          })
+        ),
+        byOutflow
+      );
+
+      const largest = bars[0]?.outflow ?? zero;
+
+      return {
+        currency,
+        spent: formatMoneyWithCode({
+          money: { currency, amount: directionTotal(inCurrency, "outflow") },
           locale,
         }),
-        share: moneyShare({ part: outflow, whole: largest }),
-      })),
-    };
-  }),
-});
+        inflow: formatMoneyWithCode({
+          money: { currency, amount: directionTotal(inCurrency, "inflow") },
+          locale,
+        }),
+        bars: bars.map(({ category, outflow }) => ({
+          category,
+          tone: categoryTone(category.id),
+          amount: formatMoneyWithCode({ money: { amount: outflow, currency }, locale }),
+          share: moneyShare({ part: outflow, whole: largest }),
+        })),
+      };
+    }),
+  };
+};
 
 const uncategorized = "Sin categoría";
 

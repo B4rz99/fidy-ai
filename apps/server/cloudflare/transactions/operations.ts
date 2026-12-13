@@ -5,7 +5,11 @@ import type { Category } from "../../src/core/categories/contract";
 import type { LocalMutationResult } from "../canonical-admission/contract";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";
 import * as planningFacts from "./internal/planning-read";
-import { readLocalTransactionAggregate as localAggregate } from "./internal/sqlite-aggregate";
+import {
+  readLocalTransactionAggregate as localAggregate,
+  readLocalTransactionTotals as localTotals,
+  readLocalRequestTotals,
+} from "./internal/sqlite-aggregate";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { dashboardListStatement, decodeDashboardTransactions } from "./internal/dashboard-query";
 import { type DashboardTransactionList, TransactionAggregatesUnavailable } from "./contract";
@@ -69,6 +73,7 @@ export const isLocalTransactionOperation = (id: string): boolean =>
   [
     "transactions.createTransaction",
     "transactions.searchTransactions",
+    "transactions.summarizeTransactions",
     "transactions.listTransactions",
     "transactions.updateTransaction",
     "transactions.deleteTransaction",
@@ -150,6 +155,12 @@ const dispatchTransaction = Effect.fn(function* (unit: LocalTransactionRequest) 
         input: target.pipe(Effect.asSome),
         work: wakeForFacts(unit.storage, deleteLocalTransaction),
       });
+    case "transactions.summarizeTransactions":
+      return yield* runLocalMutation({
+        ...unit,
+        input: Effect.succeedSome(request),
+        work: readLocalRequestTotals,
+      });
     case "transactions.getTransaction":
       return yield* runLocalMutation({
         ...unit,
@@ -192,6 +203,9 @@ export const dispatchLocalTransaction = Effect.fn(
 
 export const readLocalTransactionAggregate: typeof localAggregate = (user, from, toExclusive) =>
   localAggregate(user, from, toExclusive);
+
+export const readLocalTransactionTotals: typeof localTotals = (query, user) =>
+  localTotals(query, user);
 
 export const readLocalDashboardTransactions = Effect.fn(function* (
   user: UserId,

@@ -6,9 +6,11 @@ import {
   FidyApi,
   TokenAuthorizationClientAnonymousLive,
   TransactionQueryValues,
+  resolveDashboardPeriod,
 } from "@fidy/server/client";
 import {
   Context,
+  DateTime,
   Effect,
   Layer,
   Match,
@@ -91,7 +93,6 @@ const makeClient = Effect.gen(function* () {
   const options = { httpClient: transport.client, baseUrl } as const;
 
   return yield* Effect.all({
-    dashboard: HttpApiClient.group(FidyApi, { ...options, group: "dashboard" }),
     transactions: HttpApiClient.group(FidyApi, { ...options, group: "transactions" }),
     categories: HttpApiClient.group(FidyApi, { ...options, group: "categories" }),
   }).pipe(Effect.provideContext(authorization));
@@ -139,19 +140,40 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
     const project = (next: DashboardState): Effect.Effect<void> =>
       deps.owner.writeIfCurrent(registry, dashboardAtom, next);
 
-    if (Option.isNone(signedIn(registry))) return yield* project(DashboardSignedOut.make({}));
+    const user = signedIn(registry);
+
+    if (Option.isNone(user)) return yield* project(DashboardSignedOut.make({}));
 
     yield* project(
       DashboardLoading.make({ period, previous: loadedSummary(registry.get(dashboardAtom)) })
     );
 
-    yield* retryLimited(deps.client.dashboard.getDashboardSummary({ query: { period } })).pipe(
-      Effect.flatMap(({ data }) =>
-        project(
-          DashboardReady.make({
-            period,
-            summary: presentSummary({ ...data, locale: data.context.locale }),
+    const applied = resolveDashboardPeriod({
+      now: yield* DateTime.now,
+      period,
+      timeZone: user.value.timeZone,
+    });
+
+    yield* retryLimited(deps.client.categories.listCategories()).pipe(
+      Effect.flatMap(({ data: categories }) =>
+        retryLimited(
+          deps.client.transactions.summarizeTransactions({
+            query: { from: applied.from, to: applied.toExclusive },
           })
+        ).pipe(
+          Effect.flatMap(({ data: totals }) =>
+            project(
+              DashboardReady.make({
+                period,
+                summary: presentSummary({
+                  totals,
+                  categories,
+                  period: applied,
+                  locale: user.value.locale,
+                }),
+              })
+            )
+          )
         )
       ),
       Effect.catchIf(isUnauthenticatedError, retire(deps, registry)),

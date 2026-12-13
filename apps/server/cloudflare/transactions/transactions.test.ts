@@ -6159,3 +6159,111 @@ it("reads an addressed linked Transaction without work proportional to retained 
       );
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
+
+it("sums one range per Category, direction and Currency for the caller only", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const db = yield* nativeTransactionJourney;
+      const owner = users[0] ?? "";
+      const neighbor = users[1] ?? "";
+      const inRange = "2026-11-10T15:00:00.000Z";
+
+      yield* fromTestPromise(() =>
+        Promise.all([
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000601",
+            categoryId: category,
+            amount: "48500",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000602",
+            categoryId: category,
+            amount: "1500.25",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000603",
+            categoryId: category,
+            amount: "12",
+            currency: "USD",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000604",
+            categoryId: category,
+            amount: "2000000",
+            direction: "inflow",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000605",
+            categoryId: category,
+            occurredAt: "2026-10-31T23:59:59.000Z",
+          }),
+          seedNativeTransaction({
+            db,
+            userId: neighbor,
+            id: "30000000-0000-4000-8000-000000000606",
+            categoryId: category,
+            occurredAt: inRange,
+          }),
+        ])
+      );
+
+      const totals = (query: string): Promise<Response> =>
+        db.send(
+          new Request(`https://api.fidyapp.com/transactions/totals?${query}`, {
+            headers: {
+              origin: "https://app.fidyapp.com",
+              "Fidy-Session-Binding": sessions[0] ?? "invalid",
+              cookie: `__Host-fidy_session=${bearer(0)}`,
+            },
+          })
+        );
+
+      const response = yield* fromTestPromise(() =>
+        totals("from=2026-11-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z")
+      );
+
+      expect(response.status).toBe(200);
+      expect(yield* fromTestPromise(() => response.json())).toEqual({
+        data: [
+          {
+            categoryId: category,
+            direction: "inflow",
+            sum: { amount: "2000000", currency: "COP" },
+          },
+          {
+            categoryId: category,
+            direction: "outflow",
+            sum: { amount: "50000.25", currency: "COP" },
+          },
+          { categoryId: category, direction: "outflow", sum: { amount: "12", currency: "USD" } },
+        ],
+        next: [],
+      });
+
+      yield* Effect.forEach(
+        [
+          "from=2026-11-01T00:00:00.000Z&to=2026-12-04T00:00:00.000Z",
+          "from=2026-12-01T00:00:00.000Z&to=2026-11-01T00:00:00.000Z",
+          "from=2026-11-01T00:00:00.000Z",
+        ],
+        Effect.fnUntraced(function* (query) {
+          expect((yield* fromTestPromise(() => totals(query))).status).toBe(400);
+        }),
+        { discard: true }
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
+  ));

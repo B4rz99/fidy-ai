@@ -15,28 +15,16 @@ import { Effect, Match, Option, Predicate, Schema } from "effect";
 import {
   type DashboardApiFailure,
   type DashboardCategoryNotFound,
-  DashboardSummary,
   DashboardUnavailable,
   DashboardView,
 } from "./contract";
-import {
-  renderDashboardView as render,
-  renderDashboardSummary as renderSummary,
-} from "~/shell/dashboard/internal/presentation";
+import { renderDashboardView as render } from "~/shell/dashboard/internal/presentation";
 
 const decodeDashboardView = Schema.decodeEffect(Schema.toType(DashboardView));
-
-const decodeDashboardSummary = Schema.decodeEffect(Schema.toType(DashboardSummary));
 
 export const renderDashboardView: typeof render = (input) =>
   render(input).pipe(
     Effect.flatMap(decodeDashboardView),
-    Effect.mapError((cause) => new DashboardUnavailable({ cause }))
-  );
-
-export const renderDashboardSummary: typeof renderSummary = (input) =>
-  renderSummary(input).pipe(
-    Effect.flatMap(decodeDashboardSummary),
     Effect.mapError((cause) => new DashboardUnavailable({ cause }))
   );
 

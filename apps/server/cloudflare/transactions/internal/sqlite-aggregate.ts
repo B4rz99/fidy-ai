@@ -4,7 +4,7 @@ import {
   projectionRange,
 } from "./dashboard-projection";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { BigDecimal, Effect, Option, Order, Schema } from "effect";
+import { BigDecimal, DateTime, Effect, Option, Order, Schema } from "effect";
 import { Money } from "../../../src/core/_shared/money";
 import { CategoryReference } from "../../../src/core/categories/contract";
 import { currentCategoryRelease, interpretCategory } from "../../../src/core/categories/operations";
@@ -13,8 +13,12 @@ import {
   Direction,
   type EffectiveTransactionAggregate,
   TransactionId,
+  TransactionTotal,
+  TransactionTotalsQuery,
 } from "../../../src/core/transactions/contract";
+import { committedResult } from "../../canonical-admission/contract";
 import { TransactionAggregatesUnavailable } from "../contract";
+import { localTransactionRefusal } from "./sqlite-capture";
 
 const pageSize = 256;
 
@@ -101,4 +105,35 @@ export const readLocalTransactionAggregate = Effect.fn(function* (
   return [...groups.entries()]
     .sort(([left], [right]) => Order.String(left, right))
     .map(([, value]) => value);
+});
+
+const encodeTotals = Schema.encodeEffect(Schema.toCodecJson(Schema.Array(TransactionTotal)));
+
+export const readLocalTransactionTotals = Effect.fn(function* (
+  query: TransactionTotalsQuery,
+  user: UserId
+) {
+  const aggregates = yield* readLocalTransactionAggregate(
+    user,
+    DateTime.toEpochMillis(query.from),
+    DateTime.toEpochMillis(query.to)
+  );
+
+  return committedResult(
+    yield* encodeTotals(
+      aggregates.map(({ categoryId, direction, sum }) => ({ categoryId, direction, sum }))
+    )
+  );
+});
+
+export const readLocalRequestTotals = Effect.fn(function* (request: Request, user: UserId) {
+  const query = yield* Schema.decodeUnknownEffect(TransactionTotalsQuery)(
+    Object.fromEntries(new URL(request.url).searchParams)
+  ).pipe(
+    Effect.mapError(() =>
+      localTransactionRefusal({ status: 400, message: "Invalid Transaction totals query." })
+    )
+  );
+
+  return yield* readLocalTransactionTotals(query, user);
 });

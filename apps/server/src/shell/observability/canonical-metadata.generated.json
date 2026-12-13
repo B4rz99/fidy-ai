@@ -110,11 +110,6 @@
     "route": "/dashboard/view"
   },
   {
-    "id": "dashboard.getDashboardSummary",
-    "method": "GET",
-    "route": "/dashboard/summary"
-  },
-  {
     "id": "dashboard.listDashboardCatalog",
     "method": "GET",
     "route": "/dashboard/catalog"
@@ -153,6 +148,11 @@
     "id": "transactions.searchTransactions",
     "method": "GET",
     "route": "/transactions/search"
+  },
+  {
+    "id": "transactions.summarizeTransactions",
+    "method": "GET",
+    "route": "/transactions/totals"
   },
   {
     "id": "transactions.getTransaction",

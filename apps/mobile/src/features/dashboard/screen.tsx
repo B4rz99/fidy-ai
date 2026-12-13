@@ -4,6 +4,7 @@ import { Match, Option, Predicate, Schema } from "effect";
 import type { JSX, ReactNode } from "react";
 import {
   ActivityIndicator,
+  type NativeScrollEvent,
   Platform,
   RefreshControl,
   SectionList,
@@ -148,9 +149,15 @@ const Retry = ({
   );
 };
 
-const barsHeight = 96;
+const barsHeight = 112;
 
-const barMinimumHeight = 32;
+const barGap = spacing.xs;
+
+const barTileHeight = 32;
+
+const barAreaHeight = barsHeight - barTileHeight - barGap;
+
+const barSliverHeight = 4;
 
 const shownBars = 6;
 
@@ -158,64 +165,70 @@ const pressedBarOpacity = 0.7;
 
 const counterpartyLines = 2;
 
-const CategoryBars = ({
-  summary,
-  onOpenCategory,
+const spendLabels: Readonly<Record<DashboardPeriod, string>> = {
+  "this-week": "Gasto de la semana",
+  "this-month": "Gasto del mes",
+  "last-week": "Gasto de la semana pasada",
+  "last-month": "Gasto del mes pasado",
+  "last-7-days": "Gasto de los últimos 7 días",
+  "last-30-days": "Gasto de los últimos 30 días",
+};
+
+const decorative = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
+const BarColumn = ({
+  label,
+  hint,
+  onPress,
+  children,
 }: Readonly<{
-  summary: CurrencySummary;
-  onOpenCategory: (category: CategoryId) => void;
-}>): JSX.Element => {
+  label: string;
+  hint: string;
+  onPress: () => void;
+  children: ReactNode;
+}>): JSX.Element => (
+  <Control
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    accessibilityHint={hint}
+    onPress={onPress}
+    style={({ pressed }) => ({
+      flex: 1,
+      height: barsHeight,
+      justifyContent: "flex-end",
+      gap: barGap,
+      opacity: pressed ? pressedBarOpacity : 1,
+    })}
+  >
+    {children}
+  </Control>
+);
+
+const BarTile = ({ children }: Readonly<{ children: string }>): JSX.Element => {
   const palette = usePalette();
-  const hidden = summary.bars.length - shownBars;
 
   return (
     <View
-      style={{ height: barsHeight, flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}
+      {...decorative}
+      style={{
+        height: barTileHeight,
+        borderRadius: rounded.control,
+        backgroundColor: palette.canvas,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      {summary.bars.slice(0, shownBars).map((bar) => (
-        <Control
-          key={bar.category.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${bar.category.label} ${bar.amount}`}
-          accessibilityHint="Abre sus movimientos"
-          onPress={() => onOpenCategory(bar.category.id)}
-          style={({ pressed }) => ({
-            flex: 1,
-            height: Math.max(barMinimumHeight, bar.share * barsHeight),
-            borderRadius: rounded.control,
-            backgroundColor: palette.chart[bar.tone],
-            opacity: pressed ? pressedBarOpacity : 1,
-            alignItems: "center",
-            paddingTop: spacing.xs,
-          })}
-        >
-          <Text variant="body" tone="primary" maxFontSizeMultiplier={1}>
-            {categoryEmoji(bar.category.id)}
-          </Text>
-        </Control>
-      ))}
-      {hidden > 0 ? (
-        <View
-          accessibilityLabel={`${hidden} categorías más`}
-          style={{
-            flex: 1,
-            height: barMinimumHeight,
-            borderRadius: rounded.control,
-            backgroundColor: palette.canvas,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text variant="caption" tone="secondary" maxFontSizeMultiplier={1}>
-            {`+${hidden}`}
-          </Text>
-        </View>
-      ) : null}
+      <Text variant="caption" tone="secondary" maxFontSizeMultiplier={1}>
+        {children}
+      </Text>
     </View>
   );
 };
 
-const SpendCard = ({
+const CategoryBars = ({
   summary,
   onOpenCategory,
   onOpenHistory,
@@ -225,13 +238,57 @@ const SpendCard = ({
   onOpenHistory: () => void;
 }>): JSX.Element => {
   const palette = usePalette();
+  const hidden = summary.bars.length - shownBars;
+
+  return (
+    <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      {summary.bars.slice(0, shownBars).map((bar) => (
+        <BarColumn
+          key={bar.category.id}
+          label={`${bar.category.label} ${bar.amount}`}
+          hint="Abre sus movimientos"
+          onPress={() => onOpenCategory(bar.category.id)}
+        >
+          <View
+            style={{
+              height: Math.max(barSliverHeight, bar.share * barAreaHeight),
+              borderRadius: rounded.control,
+              backgroundColor: palette.chart[bar.tone],
+            }}
+          />
+          <BarTile>{categoryEmoji(bar.category.id)}</BarTile>
+        </BarColumn>
+      ))}
+      {hidden > 0 ? (
+        <BarColumn
+          label={`${hidden} categorías más`}
+          hint="Abre todos tus movimientos"
+          onPress={onOpenHistory}
+        >
+          <BarTile>{`+${hidden}`}</BarTile>
+        </BarColumn>
+      ) : null}
+    </View>
+  );
+};
+
+const SpendCard = ({
+  summary,
+  label,
+  onOpenCategory,
+  onOpenHistory,
+}: Readonly<{
+  summary: CurrencySummary;
+  label: string;
+  onOpenCategory: (category: CategoryId) => void;
+  onOpenHistory: () => void;
+}>): JSX.Element => {
+  const palette = usePalette();
 
   return (
     <Control
       testID="month-spend"
-      accessibilityRole="button"
-      accessibilityLabel={`Gasto del mes ${summary.spent}`}
-      accessibilityHint="Abre todos tus movimientos"
+      accessible={false}
       onPress={onOpenHistory}
       style={({ pressed }) => ({
         backgroundColor: pressed ? palette.secondaryPressed : palette.surface,
@@ -240,12 +297,24 @@ const SpendCard = ({
         gap: spacing.md,
       })}
     >
-      <Overline>Gasto del mes</Overline>
-      <Amount variant="amount" tone="primary">
-        {summary.spent}
-      </Amount>
+      <Control
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${summary.spent}`}
+        accessibilityHint="Abre todos tus movimientos"
+        onPress={onOpenHistory}
+        style={() => ({ gap: spacing.xs })}
+      >
+        <Overline>{label}</Overline>
+        <Amount variant="amount" tone="primary">
+          {summary.spent}
+        </Amount>
+      </Control>
       {summary.bars.length > 0 ? (
-        <CategoryBars summary={summary} onOpenCategory={onOpenCategory} />
+        <CategoryBars
+          summary={summary}
+          onOpenCategory={onOpenCategory}
+          onOpenHistory={onOpenHistory}
+        />
       ) : (
         <Text variant="body" tone="secondary">
           No hay gastos en este periodo.
@@ -280,6 +349,7 @@ const Summary = ({
         <SpendCard
           key={currency.currency}
           summary={currency}
+          label={spendLabels[summary.requested]}
           onOpenCategory={onOpenCategory}
           onOpenHistory={onOpenHistory}
         />
@@ -353,6 +423,7 @@ const CategoryTile = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
 
   return (
     <View
+      {...decorative}
       style={{
         width: 40,
         height: 40,
@@ -398,7 +469,7 @@ const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
         <Text variant="label" tone="primary" numberOfLines={counterpartyLines}>
           {row.counterparty}
         </Text>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="caption" tone="secondary">
           {row.categoryLabel}
         </Text>
         {stacked ? amount : null}
@@ -431,6 +502,10 @@ const FeedStatus = ({
 };
 
 const prefetchScreens = 3;
+
+const nearEnd = ({ layoutMeasurement, contentOffset, contentSize }: NativeScrollEvent): boolean =>
+  contentSize.height - contentOffset.y - layoutMeasurement.height <
+  layoutMeasurement.height * prefetchScreens;
 
 const DaySeparator = (): JSX.Element => <View style={{ height: spacing.sm }} />;
 
@@ -488,6 +563,9 @@ export const DashboardScreen = ({
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         onEndReached={onLoadMore}
         onEndReachedThreshold={prefetchScreens}
+        onMomentumScrollEnd={({ nativeEvent }) => {
+          if (nearEnd(nativeEvent)) onLoadMore();
+        }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
             <Top {...top} onRefresh={onRefresh} />

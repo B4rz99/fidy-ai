@@ -28,6 +28,7 @@ export const CurrencySummary = Schema.Struct({
 export type CurrencySummary = typeof CurrencySummary.Type;
 
 export const InicioSummary = Schema.Struct({
+  requested: DashboardPeriod,
   period: Schema.String,
   currencies: Schema.Array(CurrencySummary),
 });
@@ -65,6 +66,7 @@ export const FeedRow = Schema.Struct({
   tone: ChartTone,
   amount: Schema.String,
   direction: Direction,
+  dayKey: Schema.String,
   day: Schema.String,
 });
 

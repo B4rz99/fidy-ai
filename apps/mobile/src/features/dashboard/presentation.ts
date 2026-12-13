@@ -69,6 +69,7 @@ export const presentSummary = ({
   const currencies = Arr.sort(Arr.dedupe(totals.map((total) => total.sum.currency)), Order.String);
 
   return {
+    requested: period.requested,
     period: periodLabel(period, locale),
     currencies: currencies.map((currency) => {
       const inCurrency = totals.filter((total) => total.sum.currency === currency);
@@ -111,27 +112,54 @@ export const presentSummary = ({
 
 const uncategorized = "Sin categoría";
 
+const calendarDay = (format: Intl.DateTimeFormat, epochMillis: number): string =>
+  format
+    .formatToParts(epochMillis)
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.value)
+    .join("-");
+
 export const presentFeedRows = ({
   transactions,
   categories,
   user,
+  now,
 }: Readonly<{
   transactions: ReadonlyArray<Transaction>;
   categories: ReadonlyArray<Category>;
   user: SignedInUser;
+  now: DateTime.Utc;
 }>): ReadonlyArray<FeedRow> => {
   const labels = new Map<CategoryId, string>(
     categories.map((category) => [category.id, category.label])
   );
 
-  const day = new Intl.DateTimeFormat(user.locale, {
+  const key = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: user.timeZone,
+  });
+
+  const year = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: user.timeZone });
+  const currentYear = year.format(DateTime.toEpochMillis(now));
+
+  const thisYear = new Intl.DateTimeFormat(user.locale, {
     day: "numeric",
     month: "short",
     timeZone: user.timeZone,
   });
 
+  const otherYear = new Intl.DateTimeFormat(user.locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: user.timeZone,
+  });
+
   return transactions.map((transaction) => {
     const categoryLabel = labels.get(transaction.categoryId) ?? uncategorized;
+    const occurred = DateTime.toEpochMillis(transaction.occurredAt);
 
     return {
       id: transaction.id,
@@ -141,7 +169,8 @@ export const presentFeedRows = ({
       tone: categoryTone(transaction.categoryId),
       amount: formatMoneyWithCode({ money: transaction.money, locale: user.locale }),
       direction: transaction.direction,
-      day: day.format(DateTime.toEpochMillis(transaction.occurredAt)),
+      dayKey: calendarDay(key, occurred),
+      day: (year.format(occurred) === currentYear ? thisYear : otherYear).format(occurred),
     };
   });
 };
@@ -150,7 +179,7 @@ export type FeedDay = Readonly<{ day: string; rows: ReadonlyArray<FeedRow> }>;
 
 export const feedDays = (rows: ReadonlyArray<FeedRow>): ReadonlyArray<FeedDay> =>
   Arr.isReadonlyArrayNonEmpty(rows)
-    ? Arr.groupWith(rows, (left, right) => left.day === right.day).map((group) => ({
+    ? Arr.groupWith(rows, (left, right) => left.dayKey === right.dayKey).map((group) => ({
         day: group[0].day,
         rows: group,
       }))

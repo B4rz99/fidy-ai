@@ -6,7 +6,6 @@ import { Login, Logout, State, runCommand } from "../src/commands/catalog";
 import { LoginApproval, postToFixture } from "../src/commands/login-approval";
 import { appCore } from "../src/composition";
 import {
-  DashboardFailed,
   DashboardSignedOut,
   type FeedState,
   MoreTransactions,
@@ -30,6 +29,7 @@ type Faults = Readonly<{
   hold: Ref.Ref<Option.Option<Hold>>;
   rejected: Ref.Ref<boolean>;
   unavailable: Ref.Ref<boolean>;
+  historyUnavailable: Ref.Ref<boolean>;
 }>;
 
 const unavailableStatus = 503;
@@ -57,11 +57,17 @@ const faultyClient = ({
   hold,
   rejected,
   unavailable,
+  historyUnavailable,
 }: Faults): Layer.Layer<HttpClient.HttpClient> =>
   Layer.effect(
     HttpClient.HttpClient,
-    Effect.map(HttpClient.HttpClient, (base) =>
-      HttpClient.transform(base, (response, request) =>
+    Effect.map(HttpClient.HttpClient, (base) => {
+      const outages = new Map([
+        ["/transactions/totals", unavailable],
+        ["/transactions", historyUnavailable],
+      ]);
+
+      return HttpClient.transform(base, (response, request) =>
         Effect.gen(function* () {
           const path = pathOf(request.url);
 
@@ -78,7 +84,9 @@ const faultyClient = ({
             }
           }
 
-          if (path === "/transactions/totals" && (yield* Ref.get(unavailable))) {
+          const outage = outages.get(path);
+
+          if (outage !== undefined && (yield* Ref.get(outage))) {
             return HttpClientResponse.fromWeb(
               request,
               new Response(null, { status: unavailableStatus })
@@ -94,8 +102,8 @@ const faultyClient = ({
 
           return yield* response;
         })
-      )
-    )
+      );
+    })
   ).pipe(Layer.provide(nativeHttpClient));
 
 const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> =>
@@ -140,6 +148,7 @@ const faultyApp = Effect.gen(function* () {
     hold: yield* Ref.make(Option.none<Hold>()),
     rejected: yield* Ref.make(false),
     unavailable: yield* Ref.make(false),
+    historyUnavailable: yield* Ref.make(false),
   };
 
   return {
@@ -239,18 +248,44 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
       })
     );
 
-    it.effect("keeps the WebSession when a Dashboard read fails for another reason", () =>
+    it.effect("keeps the WebSession and the loaded summary when a Dashboard read fails", () =>
       Effect.gen(function* () {
         const { faults, services, users } = yield* faultyApp;
 
         yield* Effect.gen(function* () {
-          yield* runCommand(Login.make({ as: "alice" }));
+          const loadedState = yield* runCommand(Login.make({ as: "alice" }));
           yield* Ref.set(faults.unavailable, true);
 
           const state = yield* runCommand(SelectPeriod.make({ period: "last-month" }));
 
           expect(state.session).toMatchObject({ user: { id: users.alice } });
-          expect(state.dashboard).toEqual(DashboardFailed.make({ period: "last-month" }));
+          expect(state.dashboard).toEqual(loadedState.dashboard);
+          expect(state.dashboard).toMatchObject({
+            period: "this-month",
+            summary: { requested: "this-month" },
+          });
+        }).pipe(Effect.provideContext(services));
+      })
+    );
+
+    it.effect("keeps the loaded history and retries an older page that failed", () =>
+      Effect.gen(function* () {
+        const { faults, server, services } = yield* faultyApp;
+
+        expect(yield* seedHistory(server)).toBe(true);
+
+        yield* Effect.gen(function* () {
+          const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
+
+          yield* Ref.set(faults.historyUnavailable, true);
+
+          expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(first);
+
+          yield* Ref.set(faults.historyUnavailable, false);
+
+          expect(
+            loaded((yield* runCommand(MoreTransactions.make({}))).feed).counterparties
+          ).toEqual(history);
         }).pipe(Effect.provideContext(services));
       })
     );

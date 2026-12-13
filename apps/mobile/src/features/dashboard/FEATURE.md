@@ -15,9 +15,11 @@ the model.
   the server's continuation from its `next` suggestion. Each transaction is its own card under its
   day. The list asks for the next page several screens before its end, so older transactions
   arrive before the User reaches them; no loading row is shown. A failed page keeps the loaded
-  history and is retried on the next scroll.
+  history and is retried when the User next stops scrolling near the end. Day headings show the
+  year for days outside the current year.
 - Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
-  content visible until the new content arrives. A failed first read shows a retry.
+  content visible until the new content arrives; a failed refresh keeps it. A failed first read
+  shows a retry. A Category bar opens the period of the summary it belongs to.
 - Money is formatted exactly from the server's decimals with its Currency code. Category colors
   and emoji are stable per Category.
 - A `401` retires the WebSession it was read under, never a newer one; a response that arrives

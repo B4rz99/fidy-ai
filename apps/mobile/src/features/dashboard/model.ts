@@ -15,7 +15,6 @@ import {
   Match,
   Option,
   Predicate,
-  Schedule,
   Schema,
   Semaphore,
 } from "effect";
@@ -32,6 +31,7 @@ import {
 } from "../../session/owner";
 import { failureDiagnostic } from "../../transport/diagnostics";
 import { BearerTransport } from "../../transport/http";
+import { retryLimited } from "../../transport/limits";
 import {
   DashboardFailed,
   DashboardLoading,
@@ -55,8 +55,6 @@ export const dashboardAtom = Atom.make<DashboardState>(DashboardSignedOut.make({
 export const feedAtom = Atom.make<FeedState>(FeedSignedOut.make({})).pipe(Atom.keepAlive);
 
 export const feedPageSize = 50;
-
-const limitedRetries = 3;
 
 const selectedPeriod = (state: DashboardState): DashboardPeriod =>
   Match.value(state).pipe(
@@ -112,13 +110,6 @@ const nextCursor = (page: TransactionPage): Option.Option<string> =>
     Option.flatMap(continuation),
     Option.map(({ query }) => query.cursor)
   );
-
-const retryLimited = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.retry(effect, {
-    while: Predicate.isTagged("ResourceLimited"),
-    schedule: Schedule.spaced("1 second"),
-    times: limitedRetries,
-  });
 
 const retire =
   ({ owner }: Deps, registry: AtomRegistry.AtomRegistry) =>

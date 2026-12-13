@@ -22,6 +22,7 @@ import { redeemApprovedPairing } from "./pairing";
 import { SecureStorage } from "./secure-storage";
 import { failureDiagnostic } from "../transport/diagnostics";
 import { BearerTransport } from "../transport/http";
+import { retryLimited } from "../transport/limits";
 
 const unauthorizedStatus = 401;
 
@@ -139,7 +140,7 @@ const makeLoadUser = (
   identity: Identity
 ): Effect.Effect<SessionState, SessionFailure> =>
   Effect.flatMap(registry.current, (session) =>
-    identity.getCurrentUser().pipe(
+    retryLimited(identity.getCurrentUser()).pipe(
       Effect.flatMap(({ data: { id, serviceMarket, locale, timeZone } }) =>
         registry.writeIfCurrent(
           session,

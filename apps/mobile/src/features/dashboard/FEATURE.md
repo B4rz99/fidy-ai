@@ -9,7 +9,8 @@ the model.
   from the server's Transaction aggregates. One card per
   Currency shows the period's spend, Category bars sorted by spend (a share of the largest bar,
   starting at zero) and the period's income. Tapping the card opens Movimientos; tapping a bar
-  opens Movimientos filtered to that Category and the selected period.
+  opens Movimientos filtered to that Category and the selected period. Long-pressing a bar shows
+  its Category name and exact amount under the bars.
 - The period starts at this month. Choosing another period reloads only the summary.
 - The history reads `GET /transactions` newest first, `feedPageSize` records per page, and follows
   the server's continuation from its `next` suggestion. Each transaction is its own card under its
@@ -18,8 +19,8 @@ the model.
   history and is retried when the User next stops scrolling near the end. Day headings show the
   year for days outside the current year.
 - Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
-  content visible until the new content arrives; a failed refresh keeps it. A failed first read
-  shows a retry. A Category bar opens the period of the summary it belongs to.
+  content visible until the new content arrives; a failed refresh keeps it and shows a retry above
+  it (`refreshFailed`). A failed first read shows a retry. A Category bar opens the period of the summary it belongs to.
 - Money is formatted exactly from the server's decimals with its Currency code. Category colors
   and emoji are stable per Category.
 - A `401` retires the WebSession it was read under, never a newer one; a response that arrives

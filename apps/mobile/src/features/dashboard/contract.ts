@@ -45,6 +45,7 @@ export const DashboardLoading = Schema.TaggedStruct("Loading", {
 export const DashboardReady = Schema.TaggedStruct("Ready", {
   period: DashboardPeriod,
   summary: InicioSummary,
+  refreshFailed: Schema.Boolean,
 });
 
 export const DashboardFailed = Schema.TaggedStruct("Failed", { period: DashboardPeriod });
@@ -80,6 +81,7 @@ export const FeedReady = Schema.TaggedStruct("Ready", {
   rows: Schema.Array(FeedRow),
   cursor: Schema.OptionFromNullOr(Schema.String),
   categories: Schema.Array(Category),
+  refreshFailed: Schema.Boolean,
 });
 
 export const FeedFailed = Schema.TaggedStruct("Failed", {});

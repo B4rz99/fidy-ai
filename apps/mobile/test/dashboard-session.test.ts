@@ -121,7 +121,7 @@ const seedHistory = (server: LocalServer): Effect.Effect<boolean, never, HttpCli
       client: yield* HttpClient.HttpClient,
       url: new URL("/seed", server.fixtures),
       body: { as: "alice", ledger: "history" },
-    });
+    }).pipe(Effect.as(true));
   }).pipe(Effect.orDie);
 
 const historyLength = 70;
@@ -259,7 +259,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           const state = yield* runCommand(SelectPeriod.make({ period: "last-month" }));
 
           expect(state.session).toMatchObject({ user: { id: users.alice } });
-          expect(state.dashboard).toEqual(loadedState.dashboard);
+          expect(state.dashboard).toEqual({ ...loadedState.dashboard, refreshFailed: true });
           expect(state.dashboard).toMatchObject({
             period: "this-month",
             summary: { requested: "this-month" },

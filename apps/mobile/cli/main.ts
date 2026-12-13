@@ -126,9 +126,13 @@ const seed = Effect.gen(function* () {
     url: new URL("/seed", yield* fixtureOrigin),
     body: request.value,
   }).pipe(
-    Effect.tapError((failure) =>
+    Effect.tapErrorTag("FixtureRefused", ({ status }) =>
+      Effect.logWarning("The fixture refused to seed the ledger", { status })
+    ),
+    Effect.tapErrorTag("HttpClientError", (failure) =>
       Effect.logWarning("The fixture ledger was not seeded", failureDiagnostic(failure))
     ),
+    Effect.as(true),
     Effect.orElseSucceed(() => false)
   );
 

@@ -119,7 +119,7 @@ const seedFullLedger = Effect.fn(function* (fixtures: string) {
     client: yield* HttpClient.HttpClient,
     url: new URL("/seed", fixtures),
     body: { as: "alice", ledger: "full" },
-  });
+  }).pipe(Effect.as(true));
 });
 
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>

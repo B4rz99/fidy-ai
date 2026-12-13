@@ -9,6 +9,11 @@ export const FixtureName = Schema.NonEmptyString;
 
 export type FixtureName = typeof FixtureName.Type;
 
+export class FixtureRefused extends Schema.TaggedError<
+  FixtureRefused,
+  { readonly brand: unique symbol }
+>()("FixtureRefused", { status: Schema.Int }) {}
+
 export const postToFixture = ({
   client,
   url,
@@ -17,11 +22,15 @@ export const postToFixture = ({
   client: HttpClient.HttpClient;
   url: URL;
   body: unknown;
-}>): Effect.Effect<boolean, HttpClientError.HttpClientError> =>
+}>): Effect.Effect<void, HttpClientError.HttpClientError | FixtureRefused> =>
   HttpClientRequest.post(url).pipe(
     HttpClientRequest.bodyJsonUnsafe(body),
     client.execute,
-    Effect.map((response) => response.status === noContentStatus)
+    Effect.flatMap((response) =>
+      response.status === noContentStatus
+        ? Effect.void
+        : Effect.fail(FixtureRefused.make({ status: response.status }))
+    )
   );
 
 export class LoginApproval extends Context.Service<
@@ -46,14 +55,10 @@ export class LoginApproval extends Context.Service<
             url: new URL("/approve", fixtureOrigin),
             body: { publicCode, as: fixture },
           }).pipe(
-            Effect.catchTag("HttpClientError", () =>
-              Effect.fail(SessionFailure.make({ reason: "Unavailable" }))
-            ),
-            Effect.filterOrFail(
-              (approved) => approved,
-              () => SessionFailure.make({ reason: "ApprovalRefused" })
-            ),
-            Effect.asVoid,
+            Effect.catchTags({
+              HttpClientError: () => Effect.fail(SessionFailure.make({ reason: "Unavailable" })),
+              FixtureRefused: () => Effect.fail(SessionFailure.make({ reason: "ApprovalRefused" })),
+            }),
             Effect.withSpan("LoginApproval.approve")
           ),
       });

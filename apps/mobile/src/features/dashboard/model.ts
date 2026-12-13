@@ -41,7 +41,6 @@ import {
   FeedFailed,
   FeedLoading,
   FeedReady,
-  type FeedRow,
   FeedSignedOut,
   type FeedState,
   type InicioSummary,
@@ -154,6 +153,7 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
                   period: data.period,
                   locale: user.value.locale,
                 }),
+                refreshFailed: false,
               })
             )
           )
@@ -166,7 +166,8 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
             project(
               Option.match(previous, {
                 onNone: () => DashboardFailed.make({ period }),
-                onSome: (summary) => DashboardReady.make({ period: summary.requested, summary }),
+                onSome: (summary) =>
+                  DashboardReady.make({ period: summary.requested, summary, refreshFailed: true }),
               })
             )
           )
@@ -203,7 +204,16 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
 
     if (!Predicate.isTagged(before, "Ready")) yield* project(FeedLoading.make({}));
 
-    const failed = Predicate.isTagged(before, "Ready") ? Effect.void : project(FeedFailed.make({}));
+    const failed = Predicate.isTagged(before, "Ready")
+      ? project(
+          FeedReady.make({
+            rows: before.rows,
+            cursor: before.cursor,
+            categories: before.categories,
+            refreshFailed: true,
+          })
+        )
+      : project(FeedFailed.make({}));
 
     const now = yield* DateTime.now;
 
@@ -220,6 +230,7 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
               }),
               cursor: nextCursor(page),
               categories,
+              refreshFailed: false,
             })
           )
         )
@@ -240,10 +251,10 @@ type Continuation = Readonly<{
   user: SignedInUser;
 }>;
 
-const continues = (state: FeedState, cursor: string): Option.Option<ReadonlyArray<FeedRow>> =>
+const continues = (state: FeedState, cursor: string): Option.Option<typeof FeedReady.Type> =>
   Match.value(state).pipe(
     Match.tag("Ready", (ready) =>
-      Option.getOrUndefined(ready.cursor) === cursor ? Option.some(ready.rows) : Option.none()
+      Option.getOrUndefined(ready.cursor) === cursor ? Option.some(ready) : Option.none()
     ),
     Match.orElse(() => Option.none())
   );
@@ -254,13 +265,13 @@ const appendPage = (deps: Deps, next: Continuation): Effect.Effect<void> =>
       Effect.flatMap(DateTime.now, (now) =>
         Option.match(continues(next.registry.get(feedAtom), next.cursor), {
           onNone: () => Effect.void,
-          onSome: (rows) =>
+          onSome: (ready) =>
             deps.owner.writeIfCurrent(
               next.registry,
               feedAtom,
               FeedReady.make({
                 rows: [
-                  ...rows,
+                  ...ready.rows,
                   ...presentFeedRows({
                     transactions: page.data,
                     categories: next.categories,
@@ -270,6 +281,7 @@ const appendPage = (deps: Deps, next: Continuation): Effect.Effect<void> =>
                 ],
                 cursor: nextCursor(page),
                 categories: next.categories,
+                refreshFailed: ready.refreshFailed,
               })
             ),
         })

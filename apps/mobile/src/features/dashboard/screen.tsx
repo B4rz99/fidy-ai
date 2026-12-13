@@ -1,8 +1,9 @@
 import { type CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Host, Picker } from "@expo/ui";
-import { Match, Option, Predicate, Schema } from "effect";
-import type { JSX, ReactNode } from "react";
+import { Array as Arr, Match, Option, Predicate, Schema } from "effect";
+import { type JSX, type ReactNode, useState } from "react";
 import {
+  type AccessibilityActionInfo,
   ActivityIndicator,
   type NativeScrollEvent,
   Platform,
@@ -100,7 +101,16 @@ const Header = ({
           ),
         })}
       </View>
-      {trailing}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          alignSelf: stacked ? "flex-end" : "auto",
+          gap: spacing.sm,
+        }}
+      >
+        {trailing}
+      </View>
     </View>
   );
 };
@@ -163,7 +173,9 @@ const shownBars = 6;
 
 const pressedBarOpacity = 0.7;
 
-const counterpartyLines = 2;
+const wideAmountLength = 18;
+
+const activate: ReadonlyArray<AccessibilityActionInfo> = [{ name: "activate" }];
 
 const spendLabels: Readonly<Record<DashboardPeriod, string>> = {
   "this-week": "Gasto de la semana",
@@ -183,11 +195,13 @@ const BarColumn = ({
   label,
   hint,
   onPress,
+  onLongPress,
   children,
 }: Readonly<{
   label: string;
   hint: string;
   onPress: () => void;
+  onLongPress: () => void;
   children: ReactNode;
 }>): JSX.Element => (
   <Control
@@ -195,6 +209,7 @@ const BarColumn = ({
     accessibilityLabel={label}
     accessibilityHint={hint}
     onPress={onPress}
+    onLongPress={onLongPress}
     style={({ pressed }) => ({
       flex: 1,
       height: barsHeight,
@@ -207,7 +222,10 @@ const BarColumn = ({
   </Control>
 );
 
-const BarTile = ({ children }: Readonly<{ children: string }>): JSX.Element => {
+const BarTile = ({
+  selected,
+  children,
+}: Readonly<{ selected: boolean; children: string }>): JSX.Element => {
   const palette = usePalette();
 
   return (
@@ -216,7 +234,7 @@ const BarTile = ({ children }: Readonly<{ children: string }>): JSX.Element => {
       style={{
         height: barTileHeight,
         borderRadius: rounded.control,
-        backgroundColor: palette.canvas,
+        backgroundColor: selected ? palette.secondaryPressed : palette.canvas,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -228,6 +246,21 @@ const BarTile = ({ children }: Readonly<{ children: string }>): JSX.Element => {
   );
 };
 
+const CategoryDetail = ({
+  detail,
+}: Readonly<{ detail: Option.Option<CurrencySummary["bars"][number]> }>): JSX.Element =>
+  Option.match(detail, {
+    onNone: () => <></>,
+    onSome: (bar) => (
+      <Text variant="body" tone="secondary" accessibilityLiveRegion="polite">
+        {`${bar.category.label} `}
+        <Amount variant="label" tone="primary">
+          {bar.amount}
+        </Amount>
+      </Text>
+    ),
+  });
+
 const CategoryBars = ({
   summary,
   onOpenCategory,
@@ -238,36 +271,48 @@ const CategoryBars = ({
   onOpenHistory: () => void;
 }>): JSX.Element => {
   const palette = usePalette();
+  const [selected, setSelected] = useState<Option.Option<CategoryId>>(Option.none());
   const hidden = summary.bars.length - shownBars;
 
+  const detail = Option.flatMap(selected, (id) =>
+    Arr.findFirst(summary.bars, (bar) => bar.category.id === id)
+  );
+
   return (
-    <View style={{ flexDirection: "row", gap: spacing.sm }}>
-      {summary.bars.slice(0, shownBars).map((bar) => (
-        <BarColumn
-          key={bar.category.id}
-          label={`${bar.category.label} ${bar.amount}`}
-          hint="Abre sus movimientos"
-          onPress={() => onOpenCategory(bar.category.id)}
-        >
-          <View
-            style={{
-              height: Math.max(barSliverHeight, bar.share * barAreaHeight),
-              borderRadius: rounded.control,
-              backgroundColor: palette.chart[bar.tone],
-            }}
-          />
-          <BarTile>{categoryEmoji(bar.category.id)}</BarTile>
-        </BarColumn>
-      ))}
-      {hidden > 0 ? (
-        <BarColumn
-          label={`${hidden} categorías más`}
-          hint="Abre todos tus movimientos"
-          onPress={onOpenHistory}
-        >
-          <BarTile>{`+${hidden}`}</BarTile>
-        </BarColumn>
-      ) : null}
+    <View style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {summary.bars.slice(0, shownBars).map((bar) => (
+          <BarColumn
+            key={bar.category.id}
+            label={`${bar.category.label} ${bar.amount}`}
+            hint="Abre sus movimientos"
+            onPress={() => onOpenCategory(bar.category.id)}
+            onLongPress={() => setSelected(Option.some(bar.category.id))}
+          >
+            <View
+              style={{
+                height: Math.max(barSliverHeight, bar.share * barAreaHeight),
+                borderRadius: rounded.control,
+                backgroundColor: palette.chart[bar.tone],
+              }}
+            />
+            <BarTile selected={Option.contains(selected, bar.category.id)}>
+              {categoryEmoji(bar.category.id)}
+            </BarTile>
+          </BarColumn>
+        ))}
+        {hidden > 0 ? (
+          <BarColumn
+            label={`${hidden} categorías más`}
+            hint="Abre todos tus movimientos"
+            onPress={onOpenHistory}
+            onLongPress={() => setSelected(Option.none())}
+          >
+            <BarTile selected={false}>{`+${hidden}`}</BarTile>
+          </BarColumn>
+        ) : null}
+      </View>
+      <CategoryDetail detail={detail} />
     </View>
   );
 };
@@ -297,18 +342,20 @@ const SpendCard = ({
         gap: spacing.md,
       })}
     >
-      <Control
+      <View
+        accessible
         accessibilityRole="button"
         accessibilityLabel={`${label} ${summary.spent}`}
         accessibilityHint="Abre todos tus movimientos"
-        onPress={onOpenHistory}
-        style={() => ({ gap: spacing.xs })}
+        accessibilityActions={activate}
+        onAccessibilityAction={onOpenHistory}
+        style={{ gap: spacing.xs }}
       >
         <Overline>{label}</Overline>
         <Amount variant="amount" tone="primary">
           {summary.spent}
         </Amount>
-      </Control>
+      </View>
       {summary.bars.length > 0 ? (
         <CategoryBars
           summary={summary}
@@ -357,6 +404,15 @@ const Summary = ({
     </>
   );
 
+const SignedOutTop = (): JSX.Element => (
+  <>
+    <Header caption={Option.none()} trailing={<></>} />
+    <Text variant="body" tone="secondary">
+      Inicia sesión para ver tu resumen.
+    </Text>
+  </>
+);
+
 const Top = ({
   state,
   onRefresh,
@@ -373,23 +429,23 @@ const Top = ({
     <PeriodPicker period={period} onSelectPeriod={onSelectPeriod} />
   );
 
-  const loaded = (summary: InicioSummary, trailing: ReactNode): JSX.Element => (
+  const loaded = (
+    summary: InicioSummary,
+    trailing: ReactNode,
+    refreshFailed: boolean
+  ): JSX.Element => (
     <>
       <Header caption={Option.some(summary.period)} trailing={trailing} />
+      {refreshFailed ? (
+        <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
+      ) : null}
       <Summary summary={summary} onOpenCategory={onOpenCategory} onOpenHistory={onOpenHistory} />
     </>
   );
 
   return Match.value(state).pipe(
     Match.tagsExhaustive({
-      SignedOut: () => (
-        <>
-          <Header caption={Option.none()} trailing={<></>} />
-          <Text variant="body" tone="secondary">
-            Inicia sesión para ver tu resumen.
-          </Text>
-        </>
-      ),
+      SignedOut: () => <SignedOutTop />,
       Loading: ({ period, previous }) =>
         Option.match(previous, {
           onNone: () => (
@@ -404,7 +460,8 @@ const Top = ({
               <>
                 <ActivityIndicator accessibilityLabel="Actualizando resumen" color={palette.text} />
                 {picker(period)}
-              </>
+              </>,
+              false
             ),
         }),
       Failed: ({ period }) => (
@@ -413,7 +470,7 @@ const Top = ({
           <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),
-      Ready: ({ period, summary }) => loaded(summary, picker(period)),
+      Ready: ({ period, summary, refreshFailed }) => loaded(summary, picker(period), refreshFailed),
     })
   );
 };
@@ -442,7 +499,7 @@ const CategoryTile = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
 
 const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
   const palette = usePalette();
-  const stacked = useStacked();
+  const stacked = useStacked() || row.amount.length >= wideAmountLength;
 
   const amount = (
     <Amount variant="label" tone="primary">
@@ -466,7 +523,7 @@ const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
     >
       <CategoryTile row={row} />
       <View style={{ flex: 1, gap: stacked ? spacing.xs : 0 }}>
-        <Text variant="label" tone="primary" numberOfLines={counterpartyLines}>
+        <Text variant="label" tone="primary">
           {Option.getOrElse(row.counterparty, () => row.categoryLabel)}
         </Text>
         {Option.isSome(row.counterparty) ? (
@@ -535,6 +592,23 @@ const CanvasInset = ({ height }: Readonly<{ height: number }>): JSX.Element => {
   );
 };
 
+const FeedRefreshNotice = ({
+  feed,
+  onRetry,
+}: Readonly<{ feed: FeedState; onRetry: () => void }>): JSX.Element =>
+  Predicate.isTagged(feed, "Ready") && feed.refreshFailed ? (
+    <Retry title="No pudimos actualizar tus movimientos." onRetry={onRetry} />
+  ) : (
+    <></>
+  );
+
+const feedSections = (
+  feed: FeedState
+): ReadonlyArray<{ day: string; data: ReadonlyArray<FeedRow> }> =>
+  Predicate.isTagged(feed, "Ready")
+    ? feedDays(feed.rows).map(({ day, rows }) => ({ day, data: rows }))
+    : [];
+
 export const DashboardScreen = ({
   feed,
   refreshing,
@@ -546,15 +620,11 @@ export const DashboardScreen = ({
   const palette = usePalette();
   const insets = useSafeAreaInsets();
 
-  const sections = Predicate.isTagged(feed, "Ready")
-    ? feedDays(feed.rows).map(({ day, rows }) => ({ day, data: rows }))
-    : [];
-
   return (
     <View style={{ flex: 1, backgroundColor: palette.canvas }}>
       <SectionList
         testID="inicio"
-        sections={sections}
+        sections={feedSections(feed)}
         keyExtractor={(row) => row.id}
         stickySectionHeadersEnabled={false}
         contentInsetAdjustmentBehavior="automatic"
@@ -571,6 +641,7 @@ export const DashboardScreen = ({
         ListHeaderComponent={
           <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
             <Top {...top} onRefresh={onRefresh} />
+            <FeedRefreshNotice feed={feed} onRetry={onRetryFeed} />
           </View>
         }
         ListEmptyComponent={<FeedStatus feed={feed} onRetry={onRetryFeed} />}

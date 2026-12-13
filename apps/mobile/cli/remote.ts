@@ -10,7 +10,6 @@ import {
   Run,
   ToAppFrame,
 } from "../src/bridge/protocol";
-import { failureDiagnostic } from "../src/transport/diagnostics";
 import { HostFailure } from "./host";
 
 const connectionDeadline = "30 seconds";
@@ -32,7 +31,10 @@ const approved = (
 ): Effect.Effect<boolean> =>
   approval.approve(publicCode, as).pipe(
     Effect.tapError((failure) =>
-      Effect.logWarning("The fixture did not approve the login", failureDiagnostic(failure))
+      Effect.logWarning("The fixture did not approve the login", {
+        failure: failure._tag,
+        reason: failure.reason,
+      })
     ),
     Effect.isSuccess
   );

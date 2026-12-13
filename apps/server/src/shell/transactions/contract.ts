@@ -14,7 +14,7 @@ import {
   UpdateTransactionInput,
 } from "~/core/transactions/contract";
 import { SourceAttestation, SourceAttestationKind } from "~/core/source-attestation/contract";
-import { AppliedDashboardPeriod, DashboardPeriod } from "~/core/dashboard/contract";
+import { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
 import {
   NotFound,
   OperationResponse,

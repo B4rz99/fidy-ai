@@ -1,3 +1,4 @@
+import { resolveDashboardPeriod } from "~/core/_shared/time";
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Schema } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
@@ -5,7 +6,6 @@ import { Currency, Money, MoneyGroups } from "~/core/_shared/money";
 import {
   dashboardMoneyGroupsFromMetrics,
   dashboardMoneyGroupsFromSums,
-  resolveDashboardPeriod,
 } from "~/core/dashboard/operations";
 
 const bogota = Schema.decodeSync(IanaTimeZone)("America/Bogota");

@@ -1,6 +1,6 @@
 import type { MoneyGroups } from "../../src/core/_shared/money";
 import { canonicalRequestProtection } from "../canonical-admission/contract";
-import { resolveDashboardPeriod } from "../../src/core/dashboard/operations";
+import { resolveDashboardPeriod } from "../../src/core/_shared/time";
 import { IanaTimeZone } from "../../src/core/_shared/context";
 import { DashboardDocument } from "../../src/core/dashboard/contract";
 import { Transaction } from "../../src/core/transactions/contract";

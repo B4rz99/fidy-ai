@@ -1,6 +1,5 @@
 import { Category, type CategoryId } from "~/core/categories/contract";
 import {
-  AppliedDashboardPeriod,
   BudgetBarWidget,
   CustomMetricWidget,
   DashboardCatalog,
@@ -20,7 +19,7 @@ import type { UserContext } from "~/core/identity/contract";
 import { type Brand, Data, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { Currency, MoneyGroups } from "~/core/_shared/money";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { AppliedDashboardPeriod, UtcTimestamp } from "~/core/_shared/time";
 
 import { Transaction } from "~/core/transactions/contract";
 import {

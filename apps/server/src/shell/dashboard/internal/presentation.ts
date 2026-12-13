@@ -1,3 +1,4 @@
+import { resolveDashboardPeriod } from "~/core/_shared/time";
 import { type DashboardDocument, type LayoutNode, type Widget } from "~/core/dashboard/contract";
 import { type DateTime, Effect, Option } from "effect";
 
@@ -6,7 +7,6 @@ import {
   projectAggregateBudgetSpent,
   projectAggregateChart,
   projectAggregateMetric,
-  resolveDashboardPeriod,
 } from "~/core/dashboard/operations";
 
 import {

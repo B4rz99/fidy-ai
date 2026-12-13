@@ -1,6 +1,5 @@
 import { type Category, type CategoryId } from "~/core/categories/contract";
 import {
-  type AppliedDashboardPeriod,
   type CustomMetricWidget,
   type DashboardCatalog,
   DashboardCatalogEntry,
@@ -11,7 +10,6 @@ import {
   type DashboardEdit,
   type DashboardFailure,
   type DashboardMetricFact,
-  DashboardPeriod,
   type DashboardProjectionRange,
   DashboardTitle,
   type LayoutNode,
@@ -36,6 +34,7 @@ import {
   currencyMetadata,
 } from "~/core/_shared/money";
 import { layoutLeaves } from "~/core/dashboard/internal/layout";
+import { DashboardPeriod, resolveDashboardPeriod } from "~/core/_shared/time";
 import {
   applyAdd,
   applyMove,
@@ -167,106 +166,7 @@ export const defaultDashboard = (
   };
 };
 
-const rollingWeekPreviousDays = 6;
-
-const rollingMonthPreviousDays = 29;
-
 const zero = BigDecimal.make(0n, 0);
-
-type PeriodInput = Readonly<{
-  now: DateTime.Utc;
-  period: DashboardPeriod;
-  timeZone: IanaTimeZone;
-}>;
-
-const periodUnits = {
-  "this-week": "week",
-  "last-week": "week",
-  "this-month": "month",
-  "last-month": "month",
-  "last-7-days": "day",
-  "last-30-days": "day",
-} as const satisfies Readonly<Record<DashboardPeriod, "day" | "week" | "month">>;
-
-const calculatePeriod = ({ now, period, timeZone }: PeriodInput): AppliedDashboardPeriod => {
-  const zonedNow = DateTime.setZone(now, DateTime.zoneMakeNamedUnsafe(timeZone));
-  const periodStart = DateTime.startOf(zonedNow, periodUnits[period], { weekStartsOn: 1 });
-
-  switch (period) {
-    case "this-week":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(periodStart),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { weeks: 1 })),
-      };
-    case "this-month":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(periodStart),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { months: 1 })),
-      };
-    case "last-week":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { weeks: 1 })),
-        toExclusive: DateTime.toUtc(periodStart),
-      };
-    case "last-month":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { months: 1 })),
-        toExclusive: DateTime.toUtc(periodStart),
-      };
-    case "last-7-days":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { days: rollingWeekPreviousDays })),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { days: 1 })),
-      };
-    case "last-30-days":
-      return {
-        requested: period,
-        timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { days: rollingMonthPreviousDays })),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { days: 1 })),
-      };
-  }
-};
-
-const periodCache = new WeakMap<
-  DateTime.Utc,
-  Map<IanaTimeZone, Map<DashboardPeriod, AppliedDashboardPeriod>>
->();
-
-export const resolveDashboardPeriod = (input: PeriodInput): AppliedDashboardPeriod => {
-  let zones = periodCache.get(input.now);
-
-  if (zones === undefined) {
-    zones = new Map();
-    periodCache.set(input.now, zones);
-  }
-
-  let periods = zones.get(input.timeZone);
-
-  if (periods === undefined) {
-    periods = new Map();
-    zones.set(input.timeZone, periods);
-  }
-
-  let period = periods.get(input.period);
-
-  if (period === undefined) {
-    period = calculatePeriod(input);
-    periods.set(input.period, period);
-  }
-
-  return { ...period };
-};
 
 const money = (currency: Currency, amount: ReadonlyMoney["amount"]): Money =>
   Money.make({ currency, amount });

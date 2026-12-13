@@ -23,7 +23,7 @@ import {
 import { encodeMoneyAmount } from "../../src/core/_shared/money";
 import { ErrorCode, ScopeMissing } from "../../src/shell/public-http/contract";
 import { transactionNow } from "../canonical-work/operations";
-import { resolveDashboardPeriod } from "../../src/core/dashboard/operations";
+import { resolveDashboardPeriod } from "../../src/core/_shared/time";
 import { IanaTimeZone } from "../../src/core/_shared/context";
 
 class TestPromiseFailure extends Data.TaggedError("TestPromiseFailure") {}

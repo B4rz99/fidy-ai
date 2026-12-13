@@ -120,8 +120,6 @@ export {
   DashboardDocument,
   type LayoutNodeFor,
   DashboardEdit,
-  AppliedDashboardPeriod,
-  DashboardPeriod,
   maximumSplitWeight,
   minimumSplitWeight,
   SplitWeight,
@@ -225,6 +223,8 @@ export {
 } from "~/core/transactions/contract";
 
 export { Category, CategoryId, categoryIds } from "~/core/categories/contract";
+
+export { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
 
 export { User } from "~/core/identity/contract";
 

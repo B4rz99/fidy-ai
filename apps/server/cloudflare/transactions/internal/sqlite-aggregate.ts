@@ -15,7 +15,7 @@ import {
   TransactionId,
 } from "../../../src/core/transactions/contract";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
-import { resolveDashboardPeriod } from "../../../src/core/dashboard/operations";
+import { resolveDashboardPeriod } from "../../../src/core/_shared/time";
 import {
   TransactionTotals,
   TransactionTotalsQuery,

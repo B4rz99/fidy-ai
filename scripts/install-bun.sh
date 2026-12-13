@@ -32,7 +32,15 @@ if [[ "$actual" != "$digest" ]]; then
   printf 'Pinned Bun archive checksum mismatch; refusing installation.\n' >&2
   exit 1
 fi
-unzip -q "$temporary_directory/bun.zip" -d "$temporary_directory"
+if command -v unzip >/dev/null; then
+  unzip -q "$temporary_directory/bun.zip" -d "$temporary_directory"
+elif command -v cygpath >/dev/null; then
+  powershell.exe -NoProfile -NonInteractive -Command \
+    "Expand-Archive -LiteralPath '$(cygpath -w "$temporary_directory/bun.zip")' -DestinationPath '$(cygpath -w "$temporary_directory")'"
+else
+  printf 'unzip is required to install Bun.\n' >&2
+  exit 1
+fi
 mkdir -p "$install_directory"
 if [[ "$platform" == MINGW* || "$platform" == MSYS* ]]; then
   executable=bun.exe

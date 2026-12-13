@@ -4,23 +4,30 @@ import { Effect } from "effect";
 import { useFocusEffect } from "expo-router";
 import { type JSX, useCallback, useState } from "react";
 import { run } from "../../native/app-runtime";
-import { DashboardModel, dashboardAtom } from "./model";
+import { DashboardModel, dashboardAtom, feedAtom } from "./model";
 import { DashboardScreen } from "./screen";
 
-const ensureLoaded = Effect.flatMap(Effect.service(DashboardModel), (model) => model.ensureLoaded);
+const withModel = <A,>(
+  use: (model: DashboardModel["Service"]) => Effect.Effect<A>
+): Effect.Effect<A, never, DashboardModel> => Effect.flatMap(Effect.service(DashboardModel), use);
 
-const reload = Effect.flatMap(Effect.service(DashboardModel), (model) => model.reload);
+const reload = withModel((model) => model.reload);
+
+const loadOnFocus = (): void => run(withModel((model) => model.ensureLoaded));
+
+const loadMore = (): void => run(withModel((model) => model.loadMore));
+
+const openHistory = (): void => run(withModel((model) => model.openHistory));
 
 const selectPeriod = (period: DashboardPeriod): void =>
-  run(Effect.flatMap(Effect.service(DashboardModel), (model) => model.selectPeriod(period)));
+  run(withModel((model) => model.selectPeriod(period)));
 
 const openCategory = (category: CategoryId): void =>
-  run(Effect.flatMap(Effect.service(DashboardModel), (model) => model.openCategory(category)));
-
-const loadOnFocus = (): void => run(ensureLoaded);
+  run(withModel((model) => model.openCategory(category)));
 
 export const DashboardFeature = (): JSX.Element => {
   const state = useAtomValue(dashboardAtom);
+  const feed = useAtomValue(feedAtom);
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(loadOnFocus);
@@ -33,10 +40,14 @@ export const DashboardFeature = (): JSX.Element => {
   return (
     <DashboardScreen
       state={state}
+      feed={feed}
       refreshing={refreshing}
       onRefresh={refresh}
+      onRetryFeed={refresh}
+      onLoadMore={loadMore}
       onSelectPeriod={selectPeriod}
       onOpenCategory={openCategory}
+      onOpenHistory={openHistory}
     />
   );
 };

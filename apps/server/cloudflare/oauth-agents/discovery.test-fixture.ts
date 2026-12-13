@@ -9,6 +9,7 @@ export const readDiscovery: ReadonlyArray<string> = [
   "connections.listConnections",
   "connections.listInstitutions",
   "dashboard.getDashboard",
+  "dashboard.getDashboardSummary",
   "dashboard.getDashboardView",
   "dashboard.listDashboardCatalog",
   "ingestion.getEmailForwarding",

@@ -2,14 +2,18 @@ appId: ${APP_ID}
 name: Inicio smoke
 ---
 - extendedWaitUntil:
-    visible: "Gastos por categoría"
+    visible:
+      id: "month-spend"
     timeout: 30000
-- assertVisible: "Tablero"
-- tapOn: "Movimientos"
+- assertVisible: "Inicio"
+- assertVisible: "Acme S.A."
+- tapOn:
+    id: "month-spend"
 - assertVisible: "Tus transacciones llegarán aquí pronto."
 - tapOn: "Presupuestos"
 - assertVisible: "Presupuestos"
 - tapOn: "Asistente"
 - assertVisible: "Asistente"
 - tapOn: "Inicio"
-- assertVisible: "Gastos por categoría"
+- assertVisible:
+    id: "month-spend"

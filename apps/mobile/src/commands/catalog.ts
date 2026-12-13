@@ -1,5 +1,5 @@
 import { Effect, Match, Predicate, Schema } from "effect";
-import { DashboardCommand, DashboardState } from "../features/dashboard/contract";
+import { DashboardCommand, DashboardState, FeedState } from "../features/dashboard/contract";
 import { DashboardModel } from "../features/dashboard/model";
 import { Navigator } from "../navigation/navigator";
 import { AppRoute } from "../navigation/routes";
@@ -24,6 +24,7 @@ export const AppState = Schema.Struct({
   session: SessionState,
   route: AppRoute,
   dashboard: DashboardState,
+  feed: FeedState,
 });
 
 export type AppState = typeof AppState.Type;
@@ -34,9 +35,9 @@ const settle = Effect.gen(function* () {
   const route = yield* (yield* Navigator).current;
   const dashboard = yield* DashboardModel;
 
-  return Predicate.isTagged(route, "inicio")
-    ? yield* dashboard.ensureLoaded
-    : yield* dashboard.state;
+  if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
+
+  return { dashboard: yield* dashboard.state, feed: yield* dashboard.feed };
 });
 
 export const runCommand = Effect.fn("AppCommand.run")(function* (
@@ -59,12 +60,13 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       open: ({ route }) => navigator.open(route),
       period: ({ period }) => dashboard.selectPeriod(period),
       category: ({ category }) => dashboard.openCategory(category),
+      more: () => dashboard.loadMore,
     })
   );
 
   return {
     session: yield* owner.state,
-    dashboard: yield* settle,
+    ...(yield* settle),
     route: yield* navigator.current,
   };
 });

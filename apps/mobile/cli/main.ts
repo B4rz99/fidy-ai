@@ -6,7 +6,7 @@ import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { type AppCommand, Login, Logout, Open, State } from "../src/commands/catalog";
 import { bridgePort } from "../src/bridge/protocol";
 import { FixtureName, postToFixture } from "../src/commands/login-approval";
-import { OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
+import { MoreTransactions, OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
 import { TabName, tabRoute } from "../src/navigation/routes";
 import { nativeHttpClient } from "../src/runtime";
 import { failureDiagnostic } from "../src/transport/diagnostics";
@@ -21,7 +21,8 @@ const usage = `Usage:
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
   fidy-app [--remote] category <CategoryId>
-  fidy-app seed --as <alice|bob> --ledger <full|worst-case>
+  fidy-app [--remote] more
+  fidy-app seed --as <alice|bob> --ledger <full|worst-case|history>
 
 --remote drives the development build running in a simulator instead of the headless host.`;
 
@@ -75,6 +76,8 @@ const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =
   if (name === "state") return Option.some(State.make({}));
 
   if (name === "logout") return Option.some(Logout.make({}));
+
+  if (name === "more") return Option.some(MoreTransactions.make({}));
 
   if (name === "open") {
     return argument(TabName, value).pipe(Option.map((tab) => Open.make({ route: tabRoute(tab) })));

@@ -42,9 +42,7 @@
     "react-native-reanimated": "4.8.0",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.30.1",
-    "react-native-skia": "2.15.7",
-    "react-native-worklets": "0.14.1",
-    "victory-native": "43.1.1"
+    "react-native-worklets": "0.14.1"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",

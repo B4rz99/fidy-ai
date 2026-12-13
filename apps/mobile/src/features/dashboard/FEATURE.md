@@ -1,20 +1,26 @@
 # Dashboard
 
-Inicio shows the signed-in User's Dashboard for one DashboardPeriod. `DashboardModel` owns
-`dashboardAtom`; the screen only renders it and calls the model.
+Inicio is a fixed summary followed by the User's transaction history. `DashboardModel` owns
+`dashboardAtom` (the summary) and `feedAtom` (the history); the screen only renders them and calls
+the model.
 
-- Opening Inicio loads the Dashboard once per WebSession; pull to refresh reloads it. A reload
-  keeps the loaded Dashboard visible until the new one arrives; a failed read stays failed until
-  the User retries.
-- The period starts at this month. Choosing another period reads the server's
-  `GET /dashboard/view?period=` projection, which applies that period to every period-bound
-  Widget for that read only; the stored DashboardDocument is unchanged.
-- An uninitialized Dashboard is initialized once, as on the web.
-- Money is formatted exactly from the server's decimals; bar heights are a share of the largest
-  bar and start at zero. Category colors are stable per Category.
-- Tapping a Category opens Movimientos filtered to it and to the selected period. Recent
-  transactions are not links until Movimientos owns transaction detail.
+- The summary reads `GET /dashboard/summary?period=`, which does not depend on the stored
+  DashboardDocument: outflow per Category and inflow and outflow per Currency. One card per
+  Currency shows the period's spend, Category bars sorted by spend (a share of the largest bar,
+  starting at zero) and the period's income. Tapping the card opens Movimientos; tapping a bar
+  opens Movimientos filtered to that Category and the selected period.
+- The period starts at this month. Choosing another period reloads only the summary.
+- The history reads `GET /transactions` newest first, `feedPageSize` records per page, and follows
+  the server's continuation from its `next` suggestion. Each transaction is its own card under its
+  day. The list asks for the next page several screens before its end, so older transactions
+  arrive before the User reaches them; no loading row is shown. A failed page keeps the loaded
+  history and is retried on the next scroll.
+- Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
+  content visible until the new content arrives. A failed first read shows a retry.
+- Money is formatted exactly from the server's decimals with its Currency code. Category colors
+  and emoji are stable per Category.
 - A `401` retires the WebSession it was read under, never a newer one; a response that arrives
-  after its WebSession retired is written only to that retired registry. Any other failure shows a retry without changing the session.
+  after its WebSession retired is written only to that retired registry. A page that arrives after
+  a reload replaced the history is dropped.
 
-Commands: `period <DashboardPeriod>` and `category <CategoryId>`.
+Commands: `period <DashboardPeriod>`, `category <CategoryId>` and `more` (load the next page).

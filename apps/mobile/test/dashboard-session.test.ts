@@ -1,15 +1,18 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer, Option, Ref } from "effect";
+import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "../src/commands/catalog";
-import { LoginApproval } from "../src/commands/login-approval";
+import { LoginApproval, postToFixture } from "../src/commands/login-approval";
 import { appCore } from "../src/composition";
 import {
   DashboardFailed,
   DashboardSignedOut,
+  type FeedState,
+  MoreTransactions,
   SelectPeriod,
 } from "../src/features/dashboard/contract";
+import { feedPageSize } from "../src/features/dashboard/model";
 import { Navigator } from "../src/navigation/navigator";
 import { signedOut } from "../src/session/contract";
 import { ApiOrigin } from "../src/session/owner";
@@ -63,7 +66,7 @@ const faultyClient = ({
           const path = pathOf(request.url);
 
           if (yield* Ref.get(rejected)) {
-            if (path === "/dashboard/view") {
+            if (path === "/dashboard/summary") {
               return yield* base.execute(HttpClientRequest.bearerToken(request, revokedBearer));
             }
 
@@ -75,7 +78,7 @@ const faultyClient = ({
             }
           }
 
-          if (path === "/dashboard/view" && (yield* Ref.get(unavailable))) {
+          if (path === "/dashboard/summary" && (yield* Ref.get(unavailable))) {
             return HttpClientResponse.fromWeb(
               request,
               new Response(null, { status: unavailableStatus })
@@ -104,6 +107,32 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provide(Layer.succeed(ApiOrigin, server.api))
   );
 
+const seedHistory = (server: LocalServer): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    return yield* postToFixture({
+      client: yield* HttpClient.HttpClient,
+      url: new URL("/seed", server.fixtures),
+      body: { as: "alice", ledger: "history" },
+    });
+  }).pipe(Effect.orDie);
+
+const historyLength = 70;
+
+const history = Array.from({ length: historyLength }, (_, index) => `Comercio ${index + 1}`);
+
+type LoadedHistory = Readonly<{ counterparties: ReadonlyArray<string>; more: boolean }>;
+
+const loaded = (feed: FeedState): LoadedHistory =>
+  Match.value(feed).pipe(
+    Match.tag("Ready", (ready) => ({
+      counterparties: ready.rows.map((row) => row.counterparty),
+      more: Option.isSome(ready.cursor),
+    })),
+    Match.orElse(({ _tag }) => {
+      throw new Error(`Expected loaded history, got ${_tag}`);
+    })
+  );
+
 const faultyApp = Effect.gen(function* () {
   const server = yield* localServer;
 
@@ -113,10 +142,15 @@ const faultyApp = Effect.gen(function* () {
     unavailable: yield* Ref.make(false),
   };
 
-  return { faults, users: server.users, services: yield* Layer.build(appWith(server, faults)) };
+  return {
+    faults,
+    server,
+    users: server.users,
+    services: yield* Layer.build(appWith(server, faults)),
+  };
 });
 
-it.layer(BunServices.layer, { excludeTestServices: true })(
+it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "the Dashboard across WebSession changes",
   (it) => {
     it.effect(
@@ -129,7 +163,7 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
             yield* runCommand(Login.make({ as: "alice" }));
 
             const hold: Hold = {
-              path: "/dashboard/view",
+              path: "/dashboard/summary",
               entered: yield* Deferred.make<void>(),
               release: yield* Deferred.make<void>(),
             };
@@ -151,7 +185,7 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
             expect(state.session).toMatchObject({ user: { id: users.bob } });
             expect(state.dashboard).toMatchObject({
               period: "this-month",
-              dashboard: { title: "Tablero" },
+              summary: {},
             });
           }).pipe(Effect.provideContext(services));
         })
@@ -217,6 +251,61 @@ it.layer(BunServices.layer, { excludeTestServices: true })(
 
           expect(state.session).toMatchObject({ user: { id: users.alice } });
           expect(state.dashboard).toEqual(DashboardFailed.make({ period: "last-month" }));
+        }).pipe(Effect.provideContext(services));
+      })
+    );
+
+    it.effect("pages older transactions until the history ends", () =>
+      Effect.gen(function* () {
+        const { server, services } = yield* faultyApp;
+
+        expect(yield* seedHistory(server)).toBe(true);
+
+        yield* Effect.gen(function* () {
+          const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
+
+          expect(first.counterparties).toHaveLength(feedPageSize);
+          expect(first.counterparties[0]).toBe("Comercio 1");
+          expect(first.more).toBe(true);
+
+          const all = loaded((yield* runCommand(MoreTransactions.make({}))).feed);
+
+          expect(all.counterparties).toEqual(history);
+          expect(all.more).toBe(false);
+          expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(all);
+        }).pipe(Effect.provideContext(services));
+      })
+    );
+
+    it.effect("drops an older page that outlives its WebSession", () =>
+      Effect.gen(function* () {
+        const { faults, server, services, users } = yield* faultyApp;
+
+        expect(yield* seedHistory(server)).toBe(true);
+
+        yield* Effect.gen(function* () {
+          yield* runCommand(Login.make({ as: "alice" }));
+
+          const hold: Hold = {
+            path: "/transactions",
+            entered: yield* Deferred.make<void>(),
+            release: yield* Deferred.make<void>(),
+          };
+
+          yield* Ref.set(faults.hold, Option.some(hold));
+
+          const late = yield* Effect.forkChild(runCommand(MoreTransactions.make({})));
+
+          yield* Deferred.await(hold.entered);
+          yield* runCommand(Logout.make({}));
+          yield* runCommand(Login.make({ as: "bob" }));
+          yield* Deferred.succeed(hold.release, undefined);
+          yield* Fiber.join(late);
+
+          const state = yield* runCommand(State.make({}));
+
+          expect(state.session).toMatchObject({ user: { id: users.bob } });
+          expect(loaded(state.feed)).toEqual({ counterparties: [], more: false });
         }).pipe(Effect.provideContext(services));
       })
     );

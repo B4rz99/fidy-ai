@@ -110,6 +110,11 @@
     "route": "/dashboard/view"
   },
   {
+    "id": "dashboard.getDashboardSummary",
+    "method": "GET",
+    "route": "/dashboard/summary"
+  },
+  {
     "id": "dashboard.listDashboardCatalog",
     "method": "GET",
     "route": "/dashboard/catalog"

@@ -1050,6 +1050,35 @@
     }
   },
   {
+    "wireName": "dashboard__getDashboardSummary",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "period": {
+              "type": "string",
+              "enum": [
+                "this-week",
+                "this-month",
+                "last-week",
+                "last-month",
+                "last-7-days",
+                "last-30-days"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "wireName": "dashboard__listDashboardCatalog",
     "parameters": {
       "type": "object",

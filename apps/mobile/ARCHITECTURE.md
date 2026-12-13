@@ -48,12 +48,14 @@ bun run fidy-app state
 bun run fidy-app logout
 bun run fidy-app open movimientos
 bun run fidy-app period last-month
+bun run fidy-app more
 bun run fidy-app seed --as alice --ledger full
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
 script. The same seam seeds a fixture User's ledger for screens that need data:
-`bun run fidy-app seed --as alice --ledger full` (`full` or `worst-case`, once per server run).
+`bun run fidy-app seed --as alice --ledger full` (`full`, `worst-case` or `history`, once per
+server run; `history` has more transactions than one page).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.

@@ -124,10 +124,13 @@ const seedFullLedger = Effect.fn(function* (fixtures: string) {
 
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
   Predicate.isTagged(dashboard, "Ready")
-    ? dashboard.dashboard.sections
-        .filter((section) => Predicate.isTagged(section, "Spending"))
-        .flatMap((section) => section.groups.flatMap((group) => group.bars.map((bar) => bar.label)))
+    ? dashboard.summary.currencies.flatMap((currency) =>
+        currency.bars.map((bar) => bar.category.label)
+      )
     : [];
+
+const counterparties = ({ feed }: AppState): ReadonlyArray<string> =>
+  Predicate.isTagged(feed, "Ready") ? feed.rows.map((row) => row.counterparty) : [];
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "fidy-app --remote against a running app",
@@ -161,19 +164,29 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         expect(signedIn).toMatchObject({
           session: { user: { id: server.users.alice } },
-          dashboard: { period: "this-month", dashboard: { title: "Tablero" } },
+          dashboard: { period: "this-month", summary: {} },
         });
         expect(spendingLabels(signedIn)).toEqual([
-          "Restaurantes",
-          "Mercado",
-          "Transporte",
           "Vivienda",
+          "Mercado",
+          "Restaurantes",
           "Servicios",
           "Entretenimiento",
+          "Transporte",
+        ]);
+        expect(counterparties(signedIn)).toEqual([
+          "Acme S.A.",
+          "El Corral",
+          "Crepes & Waffles",
+          "Éxito",
+          "Cabify",
+          "Arriendo",
+          "Claro",
+          "Cine Colombia",
         ]);
 
         expect(yield* remote(SelectPeriod.make({ period: "last-month" }))).toMatchObject({
-          dashboard: { period: "last-month", dashboard: { title: "Tablero" } },
+          dashboard: { period: "last-month", summary: {} },
         });
 
         expect(yield* remote(OpenCategory.make({ category: restaurantes }))).toMatchObject({
@@ -186,7 +199,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         expect(yield* remote(Open.make({ route: Inicio.make({}) }))).toMatchObject({
           route: Inicio.make({}),
-          dashboard: { period: "last-month", dashboard: { title: "Tablero" } },
+          dashboard: { period: "last-month", summary: {} },
         });
 
         expect(yield* remote(Logout.make({}))).toMatchObject({

@@ -130,6 +130,14 @@ export const DashboardView = Schema.Struct({
 
 export type DashboardView = typeof DashboardView.Type;
 
+export const DashboardSummary = Schema.Struct({
+  context: DashboardViewContext,
+  spending: SpendingChartResult,
+  totals: CustomMetricResult,
+}).annotate({ identifier: "DashboardSummary" });
+
+export type DashboardSummary = typeof DashboardSummary.Type;
+
 const DashboardEditFailures = [NotFound, ValidationFailed] as const;
 
 export class DashboardUninitialized extends Schema.Error<
@@ -206,6 +214,26 @@ export const DashboardGroup = HttpApiGroup.make("dashboard")
         "Observe one complete enriched projection using current User context and exact facts " +
           "without changing domain state. An optional period projects every period-bound Widget " +
           "over that DashboardPeriod for this read only; the stored DashboardDocument is unchanged. If uninitialized, explicitly initialize your Dashboard, then read again."
+      )
+      .annotateMerge(
+        operationPolicy({
+          access: userOwnedAgentScoped("read"),
+          requiredTier: "free",
+          agentConfirmation: "not-required",
+          kind: "query",
+        })
+      )
+  )
+  .add(
+    HttpApiEndpoint.get("getDashboardSummary", "/dashboard/summary", {
+      query: DashboardViewQuery,
+      success: OperationResponse(DashboardSummary),
+    })
+      .annotate(
+        OpenApi.Description,
+        "Observe the fixed spending summary for one DashboardPeriod, independent of the stored " +
+          "DashboardDocument: outflow by Category, and inflow and outflow per Currency. The " +
+          "period defaults to this-month; no Dashboard initialization is needed."
       )
       .annotateMerge(
         operationPolicy({

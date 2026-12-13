@@ -25,6 +25,7 @@ const published = [
   "connections.listInstitutions",
   "dashboard.applyDashboardEdit",
   "dashboard.getDashboard",
+  "dashboard.getDashboardSummary",
   "dashboard.getDashboardView",
   "dashboard.initializeDashboard",
   "dashboard.listDashboardCatalog",

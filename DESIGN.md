@@ -267,8 +267,10 @@ Build hierarchy with continuous canvases, adjacent tonal planes, aligned edges,
 whitespace, and thin dividers. Ordinary data and form sections are unboxed;
 avoid rounded perimeter cards or shadows around every section.
 
-Dashboard widgets and public pricing retain their card treatments. These are
-specific composition families, not a default container for application content.
+Dashboard widgets and public pricing retain their card treatments. Mobile Inicio
+uses borderless rounded surfaces: one summary card per Currency and one card per
+transaction under its day heading. These are specific composition families, not
+a default container for application content.
 Reserve functional elevation for floating surfaces such as menus, dialogs, and
 the Agent conversation. Product illustrations may use soft shadows and overlap
 to establish a foreground object.

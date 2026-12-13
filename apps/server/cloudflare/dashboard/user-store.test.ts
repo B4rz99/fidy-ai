@@ -4,7 +4,7 @@ import { resolveDashboardPeriod } from "../../src/core/dashboard/operations";
 import { IanaTimeZone } from "../../src/core/_shared/context";
 import { DashboardDocument } from "../../src/core/dashboard/contract";
 import { Transaction } from "../../src/core/transactions/contract";
-import { DashboardView } from "../../src/shell/dashboard/contract";
+import { DashboardSummary, DashboardView } from "../../src/shell/dashboard/contract";
 import { assertListSelection, listIds, metricTotals } from "./view.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
@@ -1393,6 +1393,61 @@ scenario("removes a deleted Transaction from exact Dashboard and Budget totals",
         )).status
       ).toBe(200);
       yield* observe([], "0");
+    })
+  )
+);
+
+scenario("summarizes the period without a stored Dashboard", () =>
+  runNative(
+    Effect.gen(function* () {
+      const db = yield* setup();
+
+      const created = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/transactions",
+          method: "POST",
+          body: {
+            money: { amount: "48500", currency: "COP" },
+            categoryId: "10000000-0000-4000-8000-000000000001",
+            direction: "outflow",
+            occurredAt: DateTime.formatIso(DateTime.nowUnsafe()),
+          },
+        })
+      );
+
+      expect(created.status).toBe(201);
+
+      const response = yield* Effect.tryPromise(() =>
+        send(db, 0, "/dashboard/summary?period=this-month")
+      );
+
+      expect(response.status).toBe(200);
+
+      const summary = (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ data: Schema.toCodecJson(DashboardSummary) })
+      )(yield* Effect.tryPromise(() => response.json()))).data;
+
+      expect(summary.spending.appliedPeriod.requested).toBe("this-month");
+      expect(
+        summary.spending.buckets.map((bucket) =>
+          bucket.key.kind === "category" ? bucket.key.category.id : bucket.key.kind
+        )
+      ).toEqual(["10000000-0000-4000-8000-000000000001"]);
+      expect(
+        summary.totals.moneyGroups.map((group) => [
+          group.currency,
+          BigDecimal.format(group.outflow.amount),
+        ])
+      ).toEqual([["COP", "48500"]]);
+      expect(yield* native(() => db.exec("SELECT count(*) AS docs FROM user_documents"))).toEqual([
+        { docs: 0 },
+      ]);
+
+      const unknownPeriod = yield* Effect.tryPromise(() =>
+        send(db, 0, "/dashboard/summary?period=forever")
+      );
+
+      expect(unknownPeriod.status).toBe(400);
     })
   )
 );

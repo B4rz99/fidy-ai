@@ -14,7 +14,7 @@ import {
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "../src/commands/catalog";
-import { DashboardSignedOut } from "../src/features/dashboard/contract";
+import { DashboardSignedOut, FeedSignedOut } from "../src/features/dashboard/contract";
 import { Inicio } from "../src/navigation/routes";
 import { SignedIn, SignedInUser, signedOut } from "../src/session/contract";
 import { WebSessionOwner, sessionAtom } from "../src/session/owner";
@@ -198,6 +198,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           session: signedOut,
           route: Inicio.make({}),
           dashboard: DashboardSignedOut.make({}),
+          feed: FeedSignedOut.make({}),
         });
 
         const loggedIn = {
@@ -205,7 +206,8 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           output: Option.some({
             session: fixtureUser(server.users.bob),
             route: Inicio.make({}),
-            dashboard: { period: "this-month", dashboard: { title: "Tablero" } },
+            dashboard: { period: "this-month", summary: { currencies: [] } },
+            feed: { rows: [] },
           }),
         };
 

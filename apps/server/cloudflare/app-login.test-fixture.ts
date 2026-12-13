@@ -149,7 +149,7 @@ const rateLimitedStatus = 429;
 
 const rateLimitRetries = 10;
 
-export const fixtureLedgers = ["full", "worst-case"] as const;
+export const fixtureLedgers = ["full", "worst-case", "history"] as const;
 
 export type FixtureLedger = (typeof fixtureLedgers)[number];
 
@@ -177,6 +177,12 @@ const longCounterparty = "Almacenes y Supermercados La Gran Esquina del Barrio C
   .slice(0, maximumCounterpartyLength)
   .trim();
 
+const historyLength = 70;
+
+const historyBaseAmount = 1000;
+
+const historyCategories = ["mercado", "transporte", "restaurantes", "servicios"] as const;
+
 const ledgers: Readonly<
   Record<FixtureLedger, Readonly<{ entries: ReadonlyArray<LedgerEntry>; restaurantCap: string }>>
 > = {
@@ -192,6 +198,16 @@ const ledgers: Readonly<
       outflow("servicios", "128900", "Claro"),
       outflow("entretenimiento", "45900", "Cine Colombia"),
     ],
+  },
+  history: {
+    restaurantCap: "400000",
+    entries: Array.from({ length: historyLength }, (_, index) =>
+      outflow(
+        historyCategories[index % historyCategories.length] ?? "mercado",
+        String(historyBaseAmount + index),
+        `Comercio ${index + 1}`
+      )
+    ),
   },
   "worst-case": {
     restaurantCap: "50000",

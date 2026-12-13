@@ -30,6 +30,7 @@ export type AuditCredentialOperation =
   | "dashboard.initializeDashboard"
   | "dashboard.getDashboard"
   | "dashboard.getDashboardView"
+  | "dashboard.getDashboardSummary"
   | "dashboard.listDashboardCatalog"
   | "dashboard.applyDashboardEdit"
   | "ingestion.enableEmailForwarding"

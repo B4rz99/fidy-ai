@@ -113,7 +113,12 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView, DashboardViewQuery } from "~/shell/dashboard/contract";
+export {
+  DashboardSummary,
+  DashboardView,
+  DashboardWidgetView,
+  DashboardViewQuery,
+} from "~/shell/dashboard/contract";
 
 export {
   DashboardCatalogEntry,

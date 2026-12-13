@@ -6,367 +6,47 @@ import {
   ActivityIndicator,
   Platform,
   RefreshControl,
-  ScrollView,
+  SectionList,
   View,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BarChart } from "../../ui/bar-chart";
 import { categoryEmoji } from "../../ui/category-tone";
 import { Control } from "../../ui/control";
 import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
-import { cappedFontScale, control, rounded, spacing, typography } from "../../ui/tokens";
+import { control, rounded, spacing } from "../../ui/tokens";
 import {
-  type BudgetSection,
-  type DashboardPresentation,
-  type DashboardSection,
+  type CurrencySummary,
   type DashboardState,
-  type MetricSection,
-  type RecentRow,
-  type RecentSection,
-  type SpendingSection,
+  type FeedRow,
+  type FeedState,
+  type InicioSummary,
   periodChoices,
 } from "./contract";
-
-type OpenCategory = (category: CategoryId) => void;
+import { feedDays } from "./presentation";
 
 export type DashboardScreenProps = Readonly<{
   state: DashboardState;
+  feed: FeedState;
   refreshing: boolean;
   onRefresh: () => void;
+  onRetryFeed: () => void;
+  onLoadMore: () => void;
   onSelectPeriod: (period: DashboardPeriod) => void;
-  onOpenCategory: OpenCategory;
+  onOpenCategory: (category: CategoryId) => void;
+  onOpenHistory: () => void;
 }>;
-
-const Card = ({
-  title,
-  caption,
-  children,
-}: Readonly<{
-  title: string;
-  caption: Option.Option<string>;
-  children: ReactNode;
-}>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <View
-      style={{
-        backgroundColor: palette.surface,
-        borderColor: palette.border,
-        borderWidth: 1,
-        borderRadius: rounded.card,
-        padding: spacing.md,
-        gap: spacing.sm,
-      }}
-    >
-      <View style={{ gap: spacing.xs }}>
-        <Text variant="sectionTitle" tone="primary" accessibilityRole="header">
-          {title}
-        </Text>
-        {Option.match(caption, {
-          onNone: () => <></>,
-          onSome: (text) => (
-            <Text variant="caption" tone="secondary">
-              {text}
-            </Text>
-          ),
-        })}
-      </View>
-      {children}
-    </View>
-  );
-};
-
-const Swatch = ({ color }: Readonly<{ color: string }>): JSX.Element => (
-  <View style={{ width: 12, height: 12, borderRadius: rounded.full, backgroundColor: color }} />
-);
-
-const rowStyle = {
-  minHeight: control.minimumHeight,
-  flexDirection: "row",
-  alignItems: "center",
-  gap: spacing.sm,
-} as const;
-
-const stackedRowStyle = { ...rowStyle, flexDirection: "column", alignItems: "flex-start" } as const;
 
 const stackedFontScale = 1.5;
 
-const useRowStyle = (): typeof rowStyle | typeof stackedRowStyle =>
-  useWindowDimensions().fontScale >= stackedFontScale ? stackedRowStyle : rowStyle;
+const useStacked = (): boolean => useWindowDimensions().fontScale >= stackedFontScale;
 
-const leadingStyle = {
-  flexDirection: "row",
-  alignItems: "center",
-  flexGrow: 1,
-  flexShrink: 1,
-  gap: spacing.sm,
-} as const;
-
-const ValueRow = ({
-  label,
-  value,
-  color,
-}: Readonly<{ label: string; value: string; color: Option.Option<string> }>): JSX.Element => (
-  <View style={useRowStyle()}>
-    <View style={leadingStyle}>
-      {Option.match(color, { onNone: () => <></>, onSome: (tone) => <Swatch color={tone} /> })}
-      <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
-        {label}
-      </Text>
-    </View>
-    <Amount variant="label" tone="primary">
-      {value}
-    </Amount>
-  </View>
-);
-
-const CategoryRow = ({
-  label,
-  value,
-  color,
-  onPress,
-}: Readonly<{ label: string; value: string; color: string; onPress: () => void }>): JSX.Element => {
-  const palette = usePalette();
-  const row = useRowStyle();
-
-  return (
-    <Control
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityHint="Abre sus movimientos"
-      style={({ pressed }) => ({
-        ...row,
-        borderRadius: rounded.label,
-        backgroundColor: pressed ? palette.secondaryPressed : "transparent",
-      })}
-    >
-      <View style={leadingStyle}>
-        <Swatch color={color} />
-        <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
-          {label}
-        </Text>
-      </View>
-      <Amount variant="label" tone="primary">
-        {value}
-      </Amount>
-    </Control>
-  );
-};
-
-const Empty = ({ children }: Readonly<{ children: string }>): JSX.Element => (
-  <Text variant="body" tone="secondary">
+const Overline = ({ children }: Readonly<{ children: string }>): JSX.Element => (
+  <Text variant="label" tone="secondary" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
     {children}
   </Text>
 );
-
-const SpendingCard = ({
-  section,
-  onOpenCategory,
-}: Readonly<{ section: SpendingSection; onOpenCategory: OpenCategory }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <Card title={section.title} caption={Option.some(section.period)}>
-      {section.groups.length === 0 ? (
-        <Empty>No hay gastos en este periodo.</Empty>
-      ) : (
-        <View style={{ gap: spacing.md }}>
-          {section.groups.map((group) => (
-            <View key={group.currency} style={{ gap: spacing.sm }}>
-              <Amount variant="sectionTitle" tone="primary">
-                {group.total}
-              </Amount>
-              <BarChart
-                bars={group.bars.map((bar) => ({
-                  ...bar,
-                  marker: Option.map(bar.category, (category) => categoryEmoji(category.id)),
-                }))}
-                labelled={section.groupBy !== "category"}
-                accessibilityLabel={`${section.title}: ${group.bars
-                  .map((bar) => `${bar.label} ${bar.amount}`)
-                  .join(", ")}`}
-              />
-              {group.bars.map((bar) =>
-                Option.match(bar.category, {
-                  onNone: () => (
-                    <ValueRow
-                      key={bar.key}
-                      label={bar.label}
-                      value={bar.amount}
-                      color={Option.some(palette.chart[bar.tone])}
-                    />
-                  ),
-                  onSome: (category) => (
-                    <CategoryRow
-                      key={bar.key}
-                      label={bar.label}
-                      value={bar.amount}
-                      color={palette.chart[bar.tone]}
-                      onPress={() => onOpenCategory(category.id)}
-                    />
-                  ),
-                })
-              )}
-            </View>
-          ))}
-        </View>
-      )}
-    </Card>
-  );
-};
-
-const BudgetCard = ({ section }: Readonly<{ section: BudgetSection }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <Card
-      title={`${section.title} · ${section.category.label}`}
-      caption={Option.some(section.period)}
-    >
-      {Match.value(section.progress).pipe(
-        Match.tagsExhaustive({
-          Missing: () => <Empty>No hay presupuesto para este mes.</Empty>,
-          Tracked: (progress) => (
-            <View style={{ gap: spacing.sm }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  alignItems: "baseline",
-                  columnGap: spacing.xs,
-                }}
-              >
-                <Amount variant="sectionTitle" tone="primary">
-                  {progress.spent}
-                </Amount>
-                <Amount variant="body" tone="secondary">
-                  {`de ${progress.cap}`}
-                </Amount>
-              </View>
-              <View
-                accessibilityRole="progressbar"
-                accessibilityValue={{ min: 0, max: 100, now: Math.round(progress.share * 100) }}
-                style={{
-                  height: 8,
-                  borderRadius: rounded.full,
-                  backgroundColor: palette.border,
-                  overflow: "hidden",
-                }}
-              >
-                <View
-                  style={{
-                    width: `${progress.share * 100}%`,
-                    height: "100%",
-                    backgroundColor: Predicate.isTagged(progress.status, "Over")
-                      ? palette.error
-                      : palette.primary,
-                  }}
-                />
-              </View>
-              <Text variant="body" tone="secondary">
-                {progress.status.label}
-              </Text>
-            </View>
-          ),
-        })
-      )}
-    </Card>
-  );
-};
-
-const RecentItem = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element => {
-  const palette = usePalette();
-  const { fontScale } = useWindowDimensions();
-  const rowLayout = useRowStyle();
-
-  return (
-    <View
-      style={{
-        ...rowLayout,
-        minHeight: control.recordRowHeight,
-        alignItems: "flex-start",
-        paddingVertical: spacing.sm,
-      }}
-    >
-      <View style={{ ...leadingStyle, alignItems: "flex-start" }}>
-        <View
-          style={{
-            height: typography.body.lineHeight * cappedFontScale({ variant: "body", fontScale }),
-            justifyContent: "center",
-          }}
-        >
-          <Swatch color={palette.chart[row.tone]} />
-        </View>
-        <View style={{ flexShrink: 1 }}>
-          <Text variant="body" tone="primary">
-            {row.counterparty}
-          </Text>
-          <Text variant="caption" tone="secondary">
-            {`${row.category.label} · ${row.day}`}
-          </Text>
-        </View>
-      </View>
-      <Amount variant="label" tone="primary" style={{ lineHeight: typography.body.lineHeight }}>
-        {`${row.direction === "inflow" ? "+" : "−"}${row.amount}`}
-      </Amount>
-    </View>
-  );
-};
-
-const RecentCard = ({ section }: Readonly<{ section: RecentSection }>): JSX.Element => (
-  <Card title={section.title} caption={Option.none()}>
-    {section.rows.length === 0 ? (
-      <Empty>Aún no hay transacciones.</Empty>
-    ) : (
-      <View>
-        {section.rows.map((row) => (
-          <RecentItem key={row.id} row={row} />
-        ))}
-      </View>
-    )}
-  </Card>
-);
-
-const MetricCard = ({ section }: Readonly<{ section: MetricSection }>): JSX.Element => (
-  <Card title={section.title} caption={Option.some(section.period)}>
-    {section.groups.length === 0 ? (
-      <Empty>No hay transacciones para calcular.</Empty>
-    ) : (
-      <View>
-        {section.groups.map((group) => (
-          <View key={group.currency}>
-            <ValueRow
-              label={`Ingresos ${group.currency}`}
-              value={group.inflow}
-              color={Option.none()}
-            />
-            <ValueRow
-              label={`Gastos ${group.currency}`}
-              value={group.outflow}
-              color={Option.none()}
-            />
-          </View>
-        ))}
-      </View>
-    )}
-  </Card>
-);
-
-const Section = ({
-  section,
-  onOpenCategory,
-}: Readonly<{ section: DashboardSection; onOpenCategory: OpenCategory }>): JSX.Element =>
-  Match.value(section).pipe(
-    Match.tagsExhaustive({
-      Spending: (spending) => <SpendingCard section={spending} onOpenCategory={onOpenCategory} />,
-      Budget: (budget) => <BudgetCard section={budget} />,
-      Recent: (recent) => <RecentCard section={recent} />,
-      Metric: (metric) => <MetricCard section={metric} />,
-    })
-  );
 
 const decodePeriod = Schema.decodeUnknownOption(DashboardPeriod);
 
@@ -392,7 +72,42 @@ const PeriodPicker = ({
   </Host>
 );
 
-const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
+const Header = ({
+  caption,
+  trailing,
+}: Readonly<{ caption: Option.Option<string>; trailing: ReactNode }>): JSX.Element => {
+  const stacked = useStacked();
+
+  return (
+    <View
+      style={{
+        flexDirection: stacked ? "column" : "row",
+        alignItems: stacked ? "flex-start" : "center",
+        gap: spacing.sm,
+      }}
+    >
+      <View style={{ flexGrow: 1, flexShrink: stacked ? 0 : 1 }}>
+        <Text variant="screenTitle" tone="primary" accessibilityRole="header">
+          Inicio
+        </Text>
+        {Option.match(caption, {
+          onNone: () => <></>,
+          onSome: (text) => (
+            <Text variant="caption" tone="secondary">
+              {text}
+            </Text>
+          ),
+        })}
+      </View>
+      {trailing}
+    </View>
+  );
+};
+
+const Retry = ({
+  title,
+  onRetry,
+}: Readonly<{ title: string; onRetry: () => void }>): JSX.Element => {
   const palette = usePalette();
 
   return (
@@ -407,7 +122,7 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
       }}
     >
       <Text variant="label" tone="primary" style={{ color: palette.errorForeground }}>
-        No pudimos cargar tu tablero.
+        {title}
       </Text>
       <Text variant="body" tone="primary">
         Revisa tu conexión e inténtalo de nuevo.
@@ -433,128 +148,357 @@ const Retry = ({ onRetry }: Readonly<{ onRetry: () => void }>): JSX.Element => {
   );
 };
 
-const untitledDashboard = "Tablero";
+const barsHeight = 96;
 
-const Header = ({ title, picker }: Readonly<{ title: string; picker: ReactNode }>): JSX.Element => (
-  <View style={{ ...useRowStyle(), minHeight: undefined }}>
-    <Text
-      variant="screenTitle"
-      tone="primary"
-      accessibilityRole="header"
-      style={{ flexGrow: 1, flexShrink: 1 }}
-    >
-      {title}
-    </Text>
-    {picker}
-  </View>
-);
+const barMinimumHeight = 32;
 
-const Loaded = ({
-  dashboard,
-  picker,
+const shownBars = 6;
+
+const pressedBarOpacity = 0.7;
+
+const counterpartyLines = 2;
+
+const CategoryBars = ({
+  summary,
   onOpenCategory,
 }: Readonly<{
-  dashboard: DashboardPresentation;
-  picker: ReactNode;
-  onOpenCategory: OpenCategory;
-}>): JSX.Element => (
-  <>
-    <Header title={dashboard.title} picker={picker} />
-    {dashboard.sections.map((section) => (
-      <Section key={section.id} section={section} onOpenCategory={onOpenCategory} />
-    ))}
-    <Text variant="caption" tone="secondary">
-      {`Calculado a las ${dashboard.calculatedAt}`}
-    </Text>
-  </>
-);
+  summary: CurrencySummary;
+  onOpenCategory: (category: CategoryId) => void;
+}>): JSX.Element => {
+  const palette = usePalette();
+  const hidden = summary.bars.length - shownBars;
 
-const Body = ({
+  return (
+    <View
+      style={{ height: barsHeight, flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}
+    >
+      {summary.bars.slice(0, shownBars).map((bar) => (
+        <Control
+          key={bar.category.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${bar.category.label} ${bar.amount}`}
+          accessibilityHint="Abre sus movimientos"
+          onPress={() => onOpenCategory(bar.category.id)}
+          style={({ pressed }) => ({
+            flex: 1,
+            height: Math.max(barMinimumHeight, bar.share * barsHeight),
+            borderRadius: rounded.control,
+            backgroundColor: palette.chart[bar.tone],
+            opacity: pressed ? pressedBarOpacity : 1,
+            alignItems: "center",
+            paddingTop: spacing.xs,
+          })}
+        >
+          <Text variant="body" tone="primary" maxFontSizeMultiplier={1}>
+            {categoryEmoji(bar.category.id)}
+          </Text>
+        </Control>
+      ))}
+      {hidden > 0 ? (
+        <View
+          accessibilityLabel={`${hidden} categorías más`}
+          style={{
+            flex: 1,
+            height: barMinimumHeight,
+            borderRadius: rounded.control,
+            backgroundColor: palette.canvas,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text variant="caption" tone="secondary" maxFontSizeMultiplier={1}>
+            {`+${hidden}`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const SpendCard = ({
+  summary,
+  onOpenCategory,
+  onOpenHistory,
+}: Readonly<{
+  summary: CurrencySummary;
+  onOpenCategory: (category: CategoryId) => void;
+  onOpenHistory: () => void;
+}>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <Control
+      testID="month-spend"
+      accessibilityRole="button"
+      accessibilityLabel={`Gasto del mes ${summary.spent}`}
+      accessibilityHint="Abre todos tus movimientos"
+      onPress={onOpenHistory}
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? palette.secondaryPressed : palette.surface,
+        borderRadius: rounded.card,
+        padding: spacing.md,
+        gap: spacing.md,
+      })}
+    >
+      <Overline>Gasto del mes</Overline>
+      <Amount variant="amount" tone="primary">
+        {summary.spent}
+      </Amount>
+      {summary.bars.length > 0 ? (
+        <CategoryBars summary={summary} onOpenCategory={onOpenCategory} />
+      ) : (
+        <Text variant="body" tone="secondary">
+          No hay gastos en este periodo.
+        </Text>
+      )}
+      <Text variant="body" tone="secondary">
+        {"Ingresos "}
+        <Amount variant="label" tone="primary">
+          {summary.inflow}
+        </Amount>
+      </Text>
+    </Control>
+  );
+};
+
+const Summary = ({
+  summary,
+  onOpenCategory,
+  onOpenHistory,
+}: Readonly<{
+  summary: InicioSummary;
+  onOpenCategory: (category: CategoryId) => void;
+  onOpenHistory: () => void;
+}>): JSX.Element =>
+  summary.currencies.length === 0 ? (
+    <Text variant="body" tone="secondary">
+      No hay movimientos en este periodo.
+    </Text>
+  ) : (
+    <>
+      {summary.currencies.map((currency) => (
+        <SpendCard
+          key={currency.currency}
+          summary={currency}
+          onOpenCategory={onOpenCategory}
+          onOpenHistory={onOpenHistory}
+        />
+      ))}
+    </>
+  );
+
+const Top = ({
   state,
   onRefresh,
   onSelectPeriod,
   onOpenCategory,
-}: Omit<DashboardScreenProps, "refreshing">): JSX.Element => {
+  onOpenHistory,
+}: Pick<
+  DashboardScreenProps,
+  "state" | "onRefresh" | "onSelectPeriod" | "onOpenCategory" | "onOpenHistory"
+>): JSX.Element => {
   const palette = usePalette();
 
   const picker = (period: DashboardPeriod): JSX.Element => (
     <PeriodPicker period={period} onSelectPeriod={onSelectPeriod} />
   );
 
+  const loaded = (summary: InicioSummary, trailing: ReactNode): JSX.Element => (
+    <>
+      <Header caption={Option.some(summary.period)} trailing={trailing} />
+      <Summary summary={summary} onOpenCategory={onOpenCategory} onOpenHistory={onOpenHistory} />
+    </>
+  );
+
   return Match.value(state).pipe(
     Match.tagsExhaustive({
       SignedOut: () => (
         <>
-          <Header title={untitledDashboard} picker={<></>} />
-          <Empty>Inicia sesión para ver tu tablero.</Empty>
+          <Header caption={Option.none()} trailing={<></>} />
+          <Text variant="body" tone="secondary">
+            Inicia sesión para ver tu resumen.
+          </Text>
         </>
       ),
       Loading: ({ period, previous }) =>
         Option.match(previous, {
           onNone: () => (
             <>
-              <Header title={untitledDashboard} picker={picker(period)} />
-              <ActivityIndicator accessibilityLabel="Cargando tablero" color={palette.text} />
+              <Header caption={Option.none()} trailing={picker(period)} />
+              <ActivityIndicator accessibilityLabel="Cargando resumen" color={palette.text} />
             </>
           ),
-          onSome: (dashboard) => (
-            <Loaded
-              dashboard={dashboard}
-              picker={
-                <>
-                  <ActivityIndicator
-                    accessibilityLabel="Actualizando tablero"
-                    color={palette.text}
-                  />
-                  {picker(period)}
-                </>
-              }
-              onOpenCategory={onOpenCategory}
-            />
-          ),
+          onSome: (summary) =>
+            loaded(
+              summary,
+              <>
+                <ActivityIndicator accessibilityLabel="Actualizando resumen" color={palette.text} />
+                {picker(period)}
+              </>
+            ),
         }),
       Failed: ({ period }) => (
         <>
-          <Header title={untitledDashboard} picker={picker(period)} />
-          <Retry onRetry={onRefresh} />
+          <Header caption={Option.none()} trailing={picker(period)} />
+          <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),
-      Ready: ({ period, dashboard }) => (
-        <Loaded dashboard={dashboard} picker={picker(period)} onOpenCategory={onOpenCategory} />
+      Ready: ({ period, summary }) => loaded(summary, picker(period)),
+    })
+  );
+};
+
+const CategoryTile = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <View
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: rounded.control,
+        backgroundColor: palette.chart[row.tone],
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text variant="body" tone="primary" maxFontSizeMultiplier={1}>
+        {categoryEmoji(row.categoryId)}
+      </Text>
+    </View>
+  );
+};
+
+const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
+  const palette = usePalette();
+  const stacked = useStacked();
+
+  const amount = (
+    <Amount variant="label" tone="primary">
+      {`${row.direction === "inflow" ? "+" : "−"}${row.amount}`}
+    </Amount>
+  );
+
+  return (
+    <View
+      testID="feed-transaction"
+      style={{
+        minHeight: control.recordRowHeight,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.sm,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: rounded.card,
+        backgroundColor: palette.surface,
+      }}
+    >
+      <CategoryTile row={row} />
+      <View style={{ flex: 1, gap: stacked ? spacing.xs : 0 }}>
+        <Text variant="label" tone="primary" numberOfLines={counterpartyLines}>
+          {row.counterparty}
+        </Text>
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {row.categoryLabel}
+        </Text>
+        {stacked ? amount : null}
+      </View>
+      {stacked ? null : amount}
+    </View>
+  );
+};
+
+const FeedStatus = ({
+  feed,
+  onRetry,
+}: Readonly<{ feed: FeedState; onRetry: () => void }>): JSX.Element => {
+  const palette = usePalette();
+
+  return Match.value(feed).pipe(
+    Match.tagsExhaustive({
+      SignedOut: () => <></>,
+      Loading: () => (
+        <ActivityIndicator accessibilityLabel="Cargando movimientos" color={palette.text} />
+      ),
+      Failed: () => <Retry title="No pudimos cargar tus movimientos." onRetry={onRetry} />,
+      Ready: () => (
+        <Text variant="body" tone="secondary">
+          Aún no hay movimientos.
+        </Text>
       ),
     })
   );
 };
 
-export const DashboardScreen = ({ refreshing, ...props }: DashboardScreenProps): JSX.Element => {
+const prefetchScreens = 3;
+
+const DaySeparator = (): JSX.Element => <View style={{ height: spacing.sm }} />;
+
+const DayHeader = ({ day }: Readonly<{ day: string }>): JSX.Element => (
+  <View style={{ paddingTop: spacing.md, paddingBottom: spacing.sm }}>
+    <Overline>{day}</Overline>
+  </View>
+);
+
+const CanvasInset = ({ height }: Readonly<{ height: number }>): JSX.Element => {
   const palette = usePalette();
-  const { top } = useSafeAreaInsets();
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height,
+        backgroundColor: palette.canvas,
+      }}
+    />
+  );
+};
+
+export const DashboardScreen = ({
+  feed,
+  refreshing,
+  onRefresh,
+  onRetryFeed,
+  onLoadMore,
+  ...top
+}: DashboardScreenProps): JSX.Element => {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+
+  const sections = Predicate.isTagged(feed, "Ready")
+    ? feedDays(feed.rows).map(({ day, rows }) => ({ day, data: rows }))
+    : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.canvas }}>
-      <ScrollView
+      <SectionList
         testID="inicio"
+        sections={sections}
+        keyExtractor={(row) => row.id}
+        stickySectionHeadersEnabled={false}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           padding: spacing.md,
-          paddingTop: Platform.OS === "android" ? top + spacing.md : spacing.md,
-          gap: spacing.md,
+          paddingTop: Platform.OS === "android" ? insets.top + spacing.md : spacing.md,
         }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={props.onRefresh} />}
-      >
-        <Body {...props} />
-      </ScrollView>
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: top,
-          backgroundColor: palette.canvas,
-        }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        onEndReached={onLoadMore}
+        onEndReachedThreshold={prefetchScreens}
+        ListHeaderComponent={
+          <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+            <Top {...top} onRefresh={onRefresh} />
+          </View>
+        }
+        ListEmptyComponent={<FeedStatus feed={feed} onRetry={onRetryFeed} />}
+        renderSectionHeader={({ section }) => <DayHeader day={section.day} />}
+        renderItem={({ item }) => <TransactionCard row={item} />}
+        ItemSeparatorComponent={DaySeparator}
       />
+      <CanvasInset height={insets.top} />
     </View>
   );
 };

@@ -250,6 +250,9 @@ export const hostedOwners = new Map<string, Prepare>([
   readOwner("dashboard.getDashboardView", ({ query }, { user, current }) =>
     readLocalDashboard({ operation: "dashboard.getDashboardView", query }, user, current)
   ),
+  readOwner("dashboard.getDashboardSummary", ({ query }, { user, current }) =>
+    readLocalDashboard({ operation: "dashboard.getDashboardSummary", query }, user, current)
+  ),
   readOwner("recurring.listRecurringSeries", ({ query }, { user }) =>
     readLocalRecurringSeries(Option.fromUndefinedOr(query.cursor), user)
   ),

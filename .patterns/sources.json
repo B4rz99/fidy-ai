@@ -1,7 +1,7 @@
 {
   "effect": {
     "repository": "https://github.com/Effect-TS/effect",
-    "verifiedOn": "2026-11-18",
+    "verifiedOn": "2026-12-13",
     "snapshot": {
       "manifest": ".repos/effect/packages/effect/package.json",
       "version": "4.0.4",
@@ -14,12 +14,12 @@
       {
         "name": "effect",
         "manifest": "package.json",
-        "version": "4.1.7"
+        "version": "4.2.1"
       },
       {
         "name": "@effect/atom-react",
         "manifest": "apps/web/package.json",
-        "version": "4.1.7"
+        "version": "4.2.1"
       }
     ],
     "sourcePaths": [

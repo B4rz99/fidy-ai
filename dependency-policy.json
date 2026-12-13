@@ -22,6 +22,12 @@
   ],
   "deferredUpdates": [
     {
+      "name": "eslint-plugin-ai-guard",
+      "manifest": "package.json",
+      "reason": "1.4.10 no longer counts assertions inside test helpers declared with Effect.fn or Effect.fnUntraced, so no-assertionless-test reports 83 false positives across 28 unchanged server and infra test files (for example `() => expiredConfirmationJourney()` in apps/server/cloudflare/agent/user-store.test.ts). Reproduced on 2026-12-13 with oxlint 1.94.0. Revisit when ai-guard recognises Effect generator helpers again, then rerun lint before updating.",
+      "until": "2027-01-13T00:00:00Z"
+    },
+    {
       "name": "oxlint",
       "manifest": "package.json",
       "reason": "1.95.0 reports explicit-function-return-type on contextually typed callbacks and object-literal members that 1.94.0 accepts, adding 131 errors across unchanged server and web code (for example `update: (draft) => {` in apps/web/src/features/pats/issuance.ts). Reproduced on 2026-11-30 with oxlint-tsgolint 7.0.2008. Revisit when oxlint restores the typed-function-expression exemption or the repo decides to annotate those callbacks, then rerun lint:type-aware before updating.",

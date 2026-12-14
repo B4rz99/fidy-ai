@@ -49,10 +49,11 @@ and published transport resources. Dedicated authentication, payment, privacy an
 retain their own authority boundaries. Browser sessions, PATs and OAuth agent grants
 remain distinct credentials.
 
-Owners publish declarations, behavior and runtime construction through narrow interfaces. Domain
-code stays independent of native adapters, and consumers cannot depend on another owner's private
-implementation. See [owner publication](docs/adr/0031-published-owner-interfaces-and-visible-internals.md)
-and [contract generation](docs/server-contract-artifacts.md).
+A slice's `internal/` directories are importable only from that slice; its other production files
+form its interface and may re-export private values. Domain code stays independent of native
+adapters, and consumers cannot depend on another slice's private implementation. See
+[one privacy rule](docs/adr/0070-one-privacy-rule-and-a-slice-major-server-tree.md) and
+[contract generation](docs/server-contract-artifacts.md).
 
 ## State and delivery
 

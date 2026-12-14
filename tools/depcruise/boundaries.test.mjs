@@ -16,18 +16,61 @@ const inspect = (from, to) =>
     "/synthetic/apps/server"
   );
 
-await test("a Trio filename under another owner's internals is still private", () => {
-  for (const role of ["contract", "operations", "runtime"]) {
+await test("another slice's internal file fails with slice-internal-is-private", () => {
+  for (const from of [
+    "cloudflare/source/runtime.ts",
+    "src/shell/source/operations.ts",
+    "src/core/source/operations.ts",
+  ]) {
+    for (const to of [
+      "cloudflare/target/internal/read.ts",
+      "src/shell/target/internal/read.ts",
+      "src/core/target/internal/read.ts",
+    ]) {
+      assert.ok(
+        inspect(from, to).some(
+          (violation) =>
+            violation.name === "slice-internal-is-private" &&
+            violation.from === from &&
+            violation.to === to
+        ),
+        `${from} must reject ${to}`
+      );
+    }
+  }
+
+  for (const role of ["contract", "operations", "runtime", "read"]) {
     const from = "cloudflare/source/runtime.ts";
     const to = `cloudflare/target/internal/${role}.ts`;
-    assert.equal(
-      inspect(from, to).some(
-        (violation) =>
-          violation.name === "published-only" && violation.from === from && violation.to === to
-      ),
-      true
+    assert.ok(
+      inspect(from, to).some((violation) => violation.name === "slice-internal-is-private"),
+      role
     );
   }
+});
+
+await test("a slice's Cloudflare code reaches its own shell and core internals", () => {
+  for (const to of [
+    "src/shell/ingestion/internal/capture.ts",
+    "src/core/ingestion/internal/rules.ts",
+    "cloudflare/ingestion/internal/state.ts",
+  ]) {
+    assert.deepEqual(inspect("cloudflare/ingestion/runtime.ts", to), [], to);
+  }
+
+  assert.deepEqual(
+    inspect("cloudflare/whatsapp/runtime.ts", "src/shell/channels/whatsapp/internal/adapter.ts"),
+    []
+  );
+  assert.deepEqual(
+    inspect("cloudflare/whatsapp/runtime.ts", "src/core/whatsapp/internal/rules.ts"),
+    []
+  );
+  assert.ok(
+    inspect("cloudflare/ingestion/runtime.ts", "src/shell/other/internal/capture.ts").some(
+      (violation) => violation.name === "slice-internal-is-private"
+    )
+  );
 });
 
 await test("a mirrored owner test reaches its owner's internals but no other owner's", () => {
@@ -35,7 +78,62 @@ await test("a mirrored owner test reaches its owner's internals but no other own
   assert.deepEqual(inspect(from, "src/shell/source/internal/feature.ts"), []);
   assert.ok(
     inspect(from, "src/shell/target/internal/feature.ts").some(
-      (violation) => violation.name === "published-only"
+      (violation) => violation.name === "slice-internal-is-private"
+    )
+  );
+  assert.deepEqual(
+    inspect(
+      "test/shell/channels/whatsapp/feature.test.ts",
+      "src/shell/channels/whatsapp/internal/feature.ts"
+    ),
+    []
+  );
+  assert.deepEqual(
+    inspect("test/core/source/feature.test.ts", "src/core/source/internal/feature.ts"),
+    []
+  );
+});
+
+await test("code outside a slice cannot import its internals", () => {
+  for (const from of [
+    "src/client.ts",
+    "src/shell/api.ts",
+    "cloudflare/core-worker.ts",
+    "scripts/helper.ts",
+    "tools/helper.mjs",
+  ]) {
+    assert.ok(
+      inspect(from, "src/shell/example/internal/secret.ts").some(
+        (violation) => violation.name === "slice-internal-is-private"
+      ),
+      from
+    );
+  }
+});
+
+await test("interface files are importable and runtime filenames carry no privacy rule", () => {
+  for (const tree of ["src/core", "src/shell", "cloudflare"]) {
+    const owner = `${tree}/owner`;
+    const peer = `${tree}/peer`;
+
+    for (const to of [
+      `${owner}/contract.ts`,
+      `${owner}/operations.ts`,
+      `${owner}/runtime.ts`,
+      `${owner}/rows.ts`,
+    ]) {
+      assert.deepEqual(inspect(`${peer}/operations.ts`, to), [], `${peer} -> ${to}`);
+    }
+  }
+
+  assert.deepEqual(
+    inspect("src/shell/owner/operations.ts", "src/shell/owner/internal/read.ts"),
+    []
+  );
+  assert.deepEqual(inspect("cloudflare/source/operations.ts", "cloudflare/target/runtime.ts"), []);
+  assert.ok(
+    inspect("cloudflare/source/internal/runtime.ts", "cloudflare/target/internal/runtime.ts").some(
+      (violation) => violation.name === "slice-internal-is-private"
     )
   );
 });
@@ -52,72 +150,50 @@ await test("portable declarations cannot acquire native virtual platform types",
   }
 });
 
-await test("the registered catalog generation composition can use owner runtime authority", () => {
+await test("core imports only core", () => {
+  for (const to of [
+    "src/shell/example/contract.ts",
+    "cloudflare/example/contract.ts",
+    "src/rogue/helper.ts",
+  ]) {
+    assert.ok(
+      inspect("src/core/example/operations.ts", to).some(
+        (violation) => violation.name === "core-imports-platform"
+      ),
+      to
+    );
+  }
+});
+
+await test("repository tooling can import a slice interface", () => {
   assert.deepEqual(
     inspect("tools/email-formats/generate-runtime.ts", "src/shell/ingestion/runtime.ts"),
     []
   );
 });
 
-await test("support transport tests earn only named test-composition authority", () => {
+await test("production code cannot import test code or test support", () => {
   const recovery = "cloudflare/recovery/support-recovery.test.ts";
   const runtime = "cloudflare/outbound-http/runtime.ts";
   assert.deepEqual(inspect(recovery, runtime), []);
-  assert.equal(
-    inspect("cloudflare/subscription/ordinary.test.ts", runtime).some(
-      (violation) => violation.name === "runtime-outside-composition"
-    ),
-    true
-  );
   assert.equal(
     inspect("cloudflare/core-worker.ts", recovery).some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
   );
-});
-
-await test("a private runtime filename does not make its importer a composition root", () => {
-  assert.equal(
-    inspect("cloudflare/source/internal/runtime.ts", "cloudflare/target/runtime.ts").some(
-      (violation) => violation.name === "runtime-outside-composition"
-    ),
-    true
-  );
-});
-
-await test("an approved production root cannot import an approved integration test", () => {
   assert.equal(
     inspect("cloudflare/core-worker.ts", "cloudflare/onboarding/consent-ingress.test.ts").some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
   );
-});
-
-await test("production roots cannot import the synthetic resource-admission Worker fixture", () => {
   assert.equal(
     inspect("cloudflare/core-worker.ts", "cloudflare/connection-worker.test-fixture.ts").some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
   );
-});
-
-await test("owned code cannot escape publication through unowned source or repository helpers", () => {
-  for (const from of [
-    "src/core/example/operations.ts",
-    "src/shell/example/operations.ts",
-    "cloudflare/source/runtime.ts",
-  ]) {
-    for (const to of ["src/rogue/helper.ts", "../../scripts/helper.ts", "tools/helper.mjs"]) {
-      assert.equal(
-        inspect(from, to).some((violation) => violation.name === "published-only"),
-        true,
-        `${from} must reject ${to}`
-      );
-    }
-  }
 });
 
 await test("future portable and native owners share one privacy and direction policy", () => {
@@ -142,24 +218,15 @@ await test("future portable and native owners share one privacy and direction po
 
     assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/contract.ts`), []);
     assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/operations.ts`), []);
+    assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/runtime.ts`), []);
+    assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/rows.ts`), []);
     assert.deepEqual(violations(`${owner}/operations.ts`, `${owner}/internal/read.ts`), []);
-    assert.ok(violations(`${peer}/operations.ts`, `${owner}/rows.ts`).includes("published-only"));
+    assert.deepEqual(violations(`${owner}/contract.ts`, `${owner}/operations.ts`), []);
+    assert.deepEqual(violations(`${owner}/internal/read.ts`, `${owner}/operations.ts`), []);
+    assert.deepEqual(violations(`${owner}/operations.ts`, `${owner}/runtime.ts`), []);
     assert.ok(
-      violations(`${peer}/operations.ts`, `${owner}/internal/read.ts`).includes("published-only")
-    );
-    assert.ok(
-      violations(`${owner}/contract.ts`, `${owner}/operations.ts`).includes(
-        "contract-imports-implementation"
-      )
-    );
-    assert.ok(
-      violations(`${owner}/internal/read.ts`, `${owner}/operations.ts`).includes(
-        "internal-imports-outward-interface"
-      )
-    );
-    assert.ok(
-      violations(`${owner}/operations.ts`, `${owner}/runtime.ts`).includes(
-        "operations-imports-runtime"
+      violations(`${peer}/operations.ts`, `${owner}/internal/read.ts`).includes(
+        "slice-internal-is-private"
       )
     );
   }
@@ -180,25 +247,4 @@ await test("shared acceptance fixtures remain unavailable to production", () => 
     );
     assert.equal(inspect(source, fixture).length, 0);
   }
-});
-
-await test("only the telemetry declaration admits its exact generated diagnostic metadata", () => {
-  const contract = "src/shell/observability/contract.ts";
-  const metadata = "src/shell/observability/canonical-metadata.generated.json";
-  assert.deepEqual(inspect(contract, metadata), []);
-
-  for (const target of [
-    "src/shell/observability/operations.ts",
-    "src/shell/observability/other.generated.json",
-  ]) {
-    assert.ok(
-      inspect(contract, target).some(({ name }) => name === "contract-imports-implementation")
-    );
-  }
-
-  assert.ok(
-    inspect("src/shell/example/contract.ts", metadata).some(
-      ({ name }) => name === "contract-imports-implementation"
-    )
-  );
 });

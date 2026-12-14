@@ -3,6 +3,8 @@ import { Array as Arr, Option } from "effect";
 import { semantics, testID as testTag } from "@expo/ui/jetpack-compose/modifiers";
 import { type JSX, useState } from "react";
 import type { MenuPickerProps } from "./menu-picker";
+import { usePalette } from "./theme";
+import { fontFamily, typography } from "./tokens";
 
 export const MenuPicker = <A extends string>({
   value,
@@ -12,6 +14,13 @@ export const MenuPicker = <A extends string>({
   onSelect,
 }: MenuPickerProps<A>): JSX.Element => {
   const [expanded, setExpanded] = useState(false);
+  const palette = usePalette();
+
+  const textStyle = {
+    color: palette.text,
+    fontFamily: fontFamily.regular,
+    fontSize: typography.body.fontSize,
+  };
 
   const label = Option.match(
     Arr.findFirst(choices, (choice) => choice.value === value),
@@ -24,12 +33,13 @@ export const MenuPicker = <A extends string>({
         <DropdownMenu.Trigger>
           <TextButton
             onClick={() => setExpanded(true)}
+            colors={{ contentColor: palette.text }}
             modifiers={[
               testTag(testID),
               semantics({ contentDescription: `${accessibilityLabel}: ${label}` }),
             ]}
           >
-            <Text>{`${label} ▾`}</Text>
+            <Text style={textStyle}>{`${label} ▾`}</Text>
           </TextButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
@@ -42,7 +52,7 @@ export const MenuPicker = <A extends string>({
               }}
             >
               <DropdownMenuItem.Text>
-                <Text>{choice.label}</Text>
+                <Text style={textStyle}>{choice.label}</Text>
               </DropdownMenuItem.Text>
             </DropdownMenuItem>
           ))}

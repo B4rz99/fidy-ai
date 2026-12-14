@@ -27,6 +27,8 @@ export default function TabsLayout(): JSX.Element {
       tintColor={palette.text}
       labelStyle={{ fontFamily: fontFamily.regular }}
       backgroundColor={palette.canvas}
+      indicatorColor={palette.secondaryPressed}
+      labelVisibilityMode="labeled"
       screenListeners={observeFocus}
     >
       {tabs.map((tab) => (

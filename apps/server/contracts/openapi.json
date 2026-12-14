@@ -1100,6 +1100,27 @@
         "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
         "type": "string"
       },
+      "CategoryTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "$ref": "#/components/schemas/CategoryId"
+          },
+          "share": {
+            "description": "This Category's part of its direction's total in the Currency, from 0 to 1; 0 when that total is not positive.",
+            "type": "number"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/Money_2"
+          }
+        },
+        "required": [
+          "categoryId",
+          "sum",
+          "share"
+        ],
+        "type": "object"
+      },
       "CompletedEmailReplacement": {
         "additionalProperties": false,
         "properties": {
@@ -1968,6 +1989,26 @@
         ],
         "type": "string"
       },
+      "CurrencyTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "inflow": {
+            "$ref": "#/components/schemas/DirectionTotal"
+          },
+          "outflow": {
+            "$ref": "#/components/schemas/DirectionTotal"
+          }
+        },
+        "required": [
+          "currency",
+          "outflow",
+          "inflow"
+        ],
+        "type": "object"
+      },
       "CurrentUserMetadata": {
         "additionalProperties": false,
         "properties": {
@@ -2545,6 +2586,26 @@
             "$ref": "#/components/schemas/UtcTimestamp"
           }
         },
+        "type": "object"
+      },
+      "DirectionTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "description": "One total per Category with Transactions, largest first.",
+            "items": {
+              "$ref": "#/components/schemas/CategoryTotal"
+            },
+            "type": "array"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/Money_2"
+          }
+        },
+        "required": [
+          "sum",
+          "categories"
+        ],
         "type": "object"
       },
       "EmailAddressEncoded": {
@@ -13741,42 +13802,22 @@
         ],
         "type": "object"
       },
-      "TransactionTotal": {
-        "additionalProperties": false,
-        "properties": {
-          "categoryId": {
-            "$ref": "#/components/schemas/CategoryId"
-          },
-          "direction": {
-            "$ref": "#/components/schemas/Union_3"
-          },
-          "sum": {
-            "$ref": "#/components/schemas/Money_2"
-          }
-        },
-        "required": [
-          "categoryId",
-          "direction",
-          "sum"
-        ],
-        "type": "object"
-      },
       "TransactionTotals": {
         "additionalProperties": false,
         "properties": {
-          "period": {
-            "$ref": "#/components/schemas/AppliedDashboardPeriod"
-          },
-          "totals": {
+          "currencies": {
             "items": {
-              "$ref": "#/components/schemas/TransactionTotal"
+              "$ref": "#/components/schemas/CurrencyTotals"
             },
             "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AppliedDashboardPeriod"
           }
         },
         "required": [
           "period",
-          "totals"
+          "currencies"
         ],
         "type": "object"
       },
@@ -25693,7 +25734,7 @@
     },
     "/transactions/totals": {
       "get": {
-        "description": "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it into one exact Money total per Category, direction and Currency, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent.",
+        "description": "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it per Currency: an exact Money total for outflow and inflow, each with one exact total and share per Category, largest first, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent.",
         "operationId": "transactions.summarizeTransactions",
         "parameters": [
           {

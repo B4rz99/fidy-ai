@@ -306,13 +306,33 @@ export const TransactionQueryValues = Schema.Struct({
   ),
 });
 
-export const TransactionTotal = Schema.Struct({
+export const CategoryTotal = Schema.Struct({
   categoryId: CategoryId,
-  direction: Direction,
   sum: Money,
-}).annotate({ identifier: "TransactionTotal" });
+  share: Schema.Finite.annotate({
+    description:
+      "This Category's part of its direction's total in the Currency, from 0 to 1; 0 when that total is not positive.",
+  }),
+}).annotate({ identifier: "CategoryTotal" });
 
-export type TransactionTotal = typeof TransactionTotal.Type;
+export type CategoryTotal = typeof CategoryTotal.Type;
+
+export const DirectionTotal = Schema.Struct({
+  sum: Money,
+  categories: Schema.Array(CategoryTotal).annotate({
+    description: "One total per Category with Transactions, largest first.",
+  }),
+}).annotate({ identifier: "DirectionTotal" });
+
+export type DirectionTotal = typeof DirectionTotal.Type;
+
+export const CurrencyTotals = Schema.Struct({
+  currency: Currency,
+  outflow: DirectionTotal,
+  inflow: DirectionTotal,
+}).annotate({ identifier: "CurrencyTotals" });
+
+export type CurrencyTotals = typeof CurrencyTotals.Type;
 
 const maximumSearchLength = 80;
 

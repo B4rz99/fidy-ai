@@ -2,6 +2,7 @@ import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import {
   CreateTransactionInput,
+  CurrencyTotals,
   TransactionInspection as FinancialInspection,
   RestoredTransactionPair,
   Transaction,
@@ -10,7 +11,6 @@ import {
   TransactionPresentation,
   TransactionQueryValues,
   TransactionSearchQuery,
-  TransactionTotal,
   UpdateTransactionInput,
 } from "~/core/transactions/contract";
 import { SourceAttestation, SourceAttestationKind } from "~/core/source-attestation/contract";
@@ -99,7 +99,7 @@ export type TransactionTotalsQuery = typeof TransactionTotalsQuery.Type;
 
 export const TransactionTotals = Schema.Struct({
   period: AppliedDashboardPeriod,
-  totals: Schema.Array(TransactionTotal),
+  currencies: Schema.Array(CurrencyTotals),
 }).annotate({ identifier: "TransactionTotals" });
 
 export type TransactionTotals = typeof TransactionTotals.Type;
@@ -161,7 +161,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
     })
       .annotate(
         OpenApi.Description,
-        "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it into one exact Money total per Category, direction and Currency, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent."
+        "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it per Currency: an exact Money total for outflow and inflow, each with one exact total and share per Category, largest first, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent."
       )
       .annotateMerge(read)
   )

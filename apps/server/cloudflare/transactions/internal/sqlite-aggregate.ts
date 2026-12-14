@@ -14,6 +14,7 @@ import {
   type EffectiveTransactionAggregate,
   TransactionId,
 } from "../../../src/core/transactions/contract";
+import { summarizeTransactionTotals } from "../../../src/core/transactions/operations";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { resolveDashboardPeriod } from "../../../src/core/_shared/time";
 import {
@@ -138,7 +139,7 @@ export const readLocalTransactionTotals = Effect.fn(function* (
   return committedResult(
     yield* encodeTotals({
       period,
-      totals: aggregates.map(({ categoryId, direction, sum }) => ({ categoryId, direction, sum })),
+      currencies: summarizeTransactionTotals(aggregates),
     })
   );
 });

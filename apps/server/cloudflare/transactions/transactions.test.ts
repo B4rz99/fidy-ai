@@ -6162,7 +6162,7 @@ it("reads an addressed linked Transaction without work proportional to retained 
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
-it("sums the applied period per Category, direction and Currency for the caller only", () =>
+it("sums the applied period per Currency, direction and Category with shares for the caller only", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const db = yield* nativeTransactionJourney;
@@ -6255,18 +6255,32 @@ it("sums the applied period per Category, direction and Currency for the caller 
             toExclusive: DateTime.formatIso(period.toExclusive),
             timeZone: "America/Bogota",
           },
-          totals: [
+          currencies: [
             {
-              categoryId: category,
-              direction: "inflow",
-              sum: { amount: "2000000", currency: "COP" },
+              currency: "COP",
+              outflow: {
+                sum: { amount: "50000.25", currency: "COP" },
+                categories: [
+                  { categoryId: category, sum: { amount: "50000.25", currency: "COP" }, share: 1 },
+                ],
+              },
+              inflow: {
+                sum: { amount: "2000000", currency: "COP" },
+                categories: [
+                  { categoryId: category, sum: { amount: "2000000", currency: "COP" }, share: 1 },
+                ],
+              },
             },
             {
-              categoryId: category,
-              direction: "outflow",
-              sum: { amount: "50000.25", currency: "COP" },
+              currency: "USD",
+              outflow: {
+                sum: { amount: "12", currency: "USD" },
+                categories: [
+                  { categoryId: category, sum: { amount: "12", currency: "USD" }, share: 1 },
+                ],
+              },
+              inflow: { sum: { amount: "0", currency: "USD" }, categories: [] },
             },
-            { categoryId: category, direction: "outflow", sum: { amount: "12", currency: "USD" } },
           ],
         },
         next: [],

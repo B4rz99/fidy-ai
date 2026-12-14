@@ -139,7 +139,7 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
               DashboardReady.make({
                 period,
                 summary: presentSummary({
-                  totals: data.totals,
+                  currencies: data.currencies,
                   categories,
                   period: data.period,
                   locale: user.value.locale,

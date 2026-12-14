@@ -35,7 +35,7 @@ export default {
       from: {
         path: "^src/",
         pathNot:
-          "^src/(?:app|native)/|^src/ui/(?!(?:tokens|category-tone|money)\\.ts$)|(?:screen|feature)\\.tsx$",
+          "^src/(?:app|native)/|^src/ui/(?!(?:tokens|category-tone)\\.ts$)|(?:screen|feature)\\.tsx$",
       },
       to: {
         path: "(?:^|/)node_modules/(?:react|react-native|react-native-[^/]+|@effect/atom-react|victory-native|expo|expo-[^/]+|@expo/[^/]+|@expo-google-fonts/[^/]+)/",
@@ -45,9 +45,9 @@ export default {
       name: "behavior-avoids-ui-components",
       severity: "error",
       comment:
-        "UI components and hooks render through React Native, so headless behavior uses only the UI value modules: tokens, tones and money shares.",
+        "UI components and hooks render through React Native, so headless behavior uses only the UI value modules: tokens and tones.",
       from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
-      to: { path: "^src/ui/", pathNot: "^src/ui/(?:tokens|category-tone|money)\\.ts$" },
+      to: { path: "^src/ui/", pathNot: "^src/ui/(?:tokens|category-tone)\\.ts$" },
     },
     {
       name: "behavior-avoids-native-adapters",

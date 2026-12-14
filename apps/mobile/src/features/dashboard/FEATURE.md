@@ -5,10 +5,11 @@ Inicio is a fixed summary followed by the User's transaction history. `Dashboard
 the model.
 
 - The summary reads the Categories and `GET /transactions/totals?period=` for the selected
-  period, which the server resolves in the User's time zone and returns with the totals: one exact total per Category, direction and Currency
-  from the server's Transaction aggregates. One card per
-  Currency shows the period's spend and income, then Category bars of spend only, sorted by spend
-  (a share of the largest bar, starting at zero). Each bar holds its Category emoji. Tapping the
+  period, which the server resolves in the User's time zone. Per Currency, the server returns the
+  exact spend and income totals and each Category's spend with its share of the spend, largest
+  first; the app does no money arithmetic. One card per Currency shows the period's spend and
+  income, then Category bars of spend only, in the server's order, each drawn relative to the
+  largest share and starting at zero. Each bar holds its Category emoji. Tapping the
   card opens Movimientos; tapping a bar focuses it, dims the others and pops a floating bubble over
   it with its Category name and exact amount, and tapping the bubble opens Movimientos filtered to
   that Category and the selected period.

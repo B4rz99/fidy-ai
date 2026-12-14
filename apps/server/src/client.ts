@@ -215,11 +215,13 @@ export { BudgetMonth } from "~/core/budgets/contract";
 export { Currency, currencyMetadata } from "~/core/_shared/money";
 
 export {
+  CategoryTotal,
+  CurrencyTotals,
   Direction,
+  DirectionTotal,
   Transaction,
   TransactionId,
   TransactionQueryValues,
-  TransactionTotal,
 } from "~/core/transactions/contract";
 
 export { Category, CategoryId, categoryIds } from "~/core/categories/contract";

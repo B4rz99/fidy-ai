@@ -1,4 +1,8 @@
 import {
+  type CategoryTotal,
+  type CurrencyTotals,
+  type DirectionTotal,
+  type EffectiveTransactionAggregate,
   IneligibleTransactionPair,
   InvalidTransactionPeriod,
   type LinkedTransactionDecision,
@@ -8,7 +12,8 @@ import {
   type TransactionPair,
   type TransactionPairInput,
 } from "./contract";
-import { DateTime, Effect, Equal, Option } from "effect";
+import type { Currency } from "~/core/_shared/money";
+import { Array as Arr, BigDecimal, DateTime, Effect, Equal, Option, Order } from "effect";
 
 export const checkAlreadyOccurred = (
   occurrence: Readonly<{
@@ -102,3 +107,51 @@ export const decideTransactionLink = Effect.fn(function* (
     visibleTransactionId: visibleMember.id,
   } satisfies LinkedTransactionDecision;
 });
+
+const largestFirst = Order.combine(
+  Order.mapInput(
+    Order.flip(BigDecimal.Order),
+    ({ sum }: EffectiveTransactionAggregate) => sum.amount
+  ),
+  Order.mapInput(Order.String, ({ categoryId }: EffectiveTransactionAggregate) => categoryId)
+);
+
+const shareOf = (part: BigDecimal.BigDecimal, whole: BigDecimal.BigDecimal): number =>
+  BigDecimal.isPositive(whole) && BigDecimal.isPositive(part)
+    ? Math.min(1, BigDecimal.toNumberUnsafe(BigDecimal.divideUnsafe(part, whole)))
+    : 0;
+
+const totalDirection = (
+  currency: Currency,
+  aggregates: ReadonlyArray<EffectiveTransactionAggregate>
+): DirectionTotal => {
+  const amount = BigDecimal.sumAll(aggregates.map(({ sum }) => sum.amount));
+
+  return {
+    sum: { currency, amount },
+    categories: Arr.sort(aggregates, largestFirst).map(({ categoryId, sum }): CategoryTotal => ({
+      categoryId,
+      sum,
+      share: shareOf(sum.amount, amount),
+    })),
+  };
+};
+
+export const summarizeTransactionTotals = (
+  aggregates: ReadonlyArray<EffectiveTransactionAggregate>
+): ReadonlyArray<CurrencyTotals> =>
+  Arr.sort(Arr.dedupe(aggregates.map(({ sum }) => sum.currency)), Order.String).map((currency) => {
+    const inCurrency = aggregates.filter(({ sum }) => sum.currency === currency);
+
+    return {
+      currency,
+      outflow: totalDirection(
+        currency,
+        inCurrency.filter(({ direction }) => direction === "outflow")
+      ),
+      inflow: totalDirection(
+        currency,
+        inCurrency.filter(({ direction }) => direction === "inflow")
+      ),
+    };
+  });

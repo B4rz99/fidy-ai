@@ -9,7 +9,7 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppCallerReference,
 } from "~/core/identity/contract";
-import { InsightKind } from "~/core/insights/contract";
+import { InsightKind } from "~/insights/model.pure";
 import { PATId } from "~/core/tokens/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
 import { WebSessionId } from "~/core/web-session/contract";

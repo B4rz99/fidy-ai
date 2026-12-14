@@ -14,7 +14,7 @@ import {
 import { TestClock } from "effect/testing";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { operationCatalog } from "~/shell/api";
-import { RecurringDate, RecurringMonth } from "~/core/recurring-plans/contract";
+import { RecurringDate, RecurringMonth } from "~/recurring-plans/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/core/agent/contract";
 import {
   HostedContextSection,

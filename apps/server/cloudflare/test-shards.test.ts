@@ -5,9 +5,11 @@ const root = "/repo/cloudflare";
 
 const file = (name: string): string => `${root}/${name}.test.ts`;
 
+const serverFile = (name: string): string => `/repo/${name}.test.ts`;
+
 it("separates the two slowest suites and fills spare capacity with smaller suites", () => {
   const transactions = file("transactions/transactions");
-  const statements = file("dashboard/user-store");
+  const statements = serverFile("src/dashboard/user-store.adapter");
   const dashboard = file("email-authentication/native-replacement");
   const pats = file("categories/keyword-rules");
   expect(

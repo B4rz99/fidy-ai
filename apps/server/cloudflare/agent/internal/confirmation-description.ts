@@ -1,21 +1,14 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UpdateTransactionsInput } from "../../../src/shell/transactions/contract";
-import { RecurringSeriesPage } from "../../../src/core/recurring/contract";
+import { RecurringSeriesPage } from "../../../src/recurring/model.pure";
 import { ApproveBrowserLoginPairingPayload } from "../../../src/shell/browser-login/contract";
 
-import { collectLayoutWidgets } from "../../../src/core/dashboard/operations";
+import { collectLayoutWidgets } from "../../../src/dashboard/decisions.pure";
 import { UserPreferences } from "../../../src/core/identity/contract";
-import {
-  DashboardDocument,
-  DashboardEdit,
-  type Widget,
-} from "../../../src/core/dashboard/contract";
-import {
-  RecurringCommand,
-  type RecurringPlanInput,
-} from "../../../src/core/recurring-plans/contract";
-import { RecurringWorkspace } from "../../../src/shell/recurring-plans/contract";
-import { ReminderScheduleEdit } from "../../../src/core/insights/contract";
+import { DashboardDocument, DashboardEdit, type Widget } from "../../../src/dashboard/model.pure";
+import { RecurringCommand, type RecurringPlanInput } from "../../../src/recurring-plans/model.pure";
+import { RecurringWorkspace } from "../../../src/recurring-plans/declarations";
+import { ReminderScheduleEdit } from "../../../src/insights/model.pure";
 import {
   NeedsReviewItem,
   ReviewCommand,

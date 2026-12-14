@@ -7,9 +7,9 @@ import {
 } from "~/core/transactions/contract";
 import { ToolCallId, ToolSucceeded } from "~/core/agent/contract";
 import { IanaTimeZone } from "~/core/_shared/context";
-import { RecurringCommand, RecurringDocument } from "~/core/recurring-plans/contract";
-import { projectRecurringMonth, summarizeRecurring } from "~/core/recurring-plans/operations";
-import { RecurringWorkspace } from "~/shell/recurring-plans/contract";
+import { RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";
+import { projectRecurringMonth, summarizeRecurring } from "~/recurring-plans/decisions.pure";
+import { RecurringWorkspace } from "~/recurring-plans/declarations";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import {
   HostedActiveRequest,

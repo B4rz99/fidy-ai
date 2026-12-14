@@ -13,9 +13,13 @@ name: Inicio smoke
     index: 0
 - takeScreenshot: 02-category-focused
 - tapOn:
-    id: "month-spend"
+    id: "category-bubble"
+- assertVisible: "Tus transacciones de esta categoría llegarán aquí pronto."
+- takeScreenshot: 03-movimientos-category
+- tapOn: "Inicio"
+- tapOn: "Gastos .*"
 - assertVisible: "Tus transacciones llegarán aquí pronto."
-- takeScreenshot: 03-movimientos
+- takeScreenshot: 04-movimientos
 - tapOn: "Presupuestos"
 - assertVisible: "Presupuestos"
 - tapOn: "Asistente"

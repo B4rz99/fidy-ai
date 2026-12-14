@@ -12,6 +12,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryEmoji } from "../../ui/category-tone";
 import { Control } from "../../ui/control";
@@ -178,14 +179,24 @@ const wideAmountLength = 18;
 
 const activate: ReadonlyArray<AccessibilityActionInfo> = [{ name: "activate" }];
 
-const spendLabels: Readonly<Record<DashboardPeriod, string>> = {
-  "this-week": "Gasto de la semana",
-  "this-month": "Gasto del mes",
-  "last-week": "Gasto de la semana pasada",
-  "last-month": "Gasto del mes pasado",
-  "last-7-days": "Gasto de los últimos 7 días",
-  "last-30-days": "Gasto de los últimos 30 días",
-};
+const popDuration = 150;
+
+const popStartScale = 0.97;
+
+const popCurveStart = 0.23;
+
+const popCurveEnd = 0.32;
+
+const popIn = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: popStartScale }] },
+  100: {
+    opacity: 1,
+    transform: [{ scale: 1 }],
+    easing: Easing.bezier(popCurveStart, 1, popCurveEnd, 1),
+  },
+}).duration(popDuration);
+
+const bubbleGap = spacing.xs;
 
 const decorative = {
   accessibilityElementsHidden: true,
@@ -251,17 +262,41 @@ const Bar = ({
   </View>
 );
 
-const CategoryDetail = ({
-  detail,
+type BarAnchor = Readonly<{ left: number; right: number; width: number; height: number }>;
+
+const CategoryBubble = ({
+  bar,
+  anchor,
   onOpenCategory,
 }: Readonly<{
-  detail: Option.Option<CurrencySummary["bars"][number]>;
+  bar: CurrencySummary["bars"][number];
+  anchor: BarAnchor;
   onOpenCategory: (category: CategoryId) => void;
-}>): JSX.Element =>
-  Option.match(detail, {
-    onNone: () => <></>,
-    onSome: (bar) => (
+}>): JSX.Element => {
+  const palette = usePalette();
+  const leftSide = anchor.left + (anchor.right - anchor.left) / 2 <= anchor.width / 2;
+
+  const side = leftSide
+    ? { left: anchor.left, maxWidth: anchor.width - anchor.left, transformOrigin: "bottom left" }
+    : {
+        right: anchor.width - anchor.right,
+        maxWidth: anchor.right,
+        transformOrigin: "bottom right",
+      };
+
+  return (
+    <Animated.View
+      entering={popIn}
+      style={[
+        {
+          position: "absolute",
+          bottom: Math.min(anchor.height + bubbleGap, barsHeight - control.minimumHeight),
+        },
+        side,
+      ]}
+    >
       <Control
+        testID="category-bubble"
         accessibilityRole="button"
         accessibilityLabel={`${bar.category.label} ${bar.amount}`}
         accessibilityHint="Abre sus movimientos"
@@ -270,10 +305,17 @@ const CategoryDetail = ({
         style={({ pressed }) => ({
           minHeight: control.minimumHeight,
           justifyContent: "center",
-          opacity: pressed ? pressedBarOpacity : 1,
+          paddingHorizontal: spacing.sm,
+          borderRadius: rounded.control,
+          backgroundColor: pressed ? palette.secondaryPressed : palette.raised,
+          shadowColor: "#000000",
+          shadowOpacity: 0.12,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 4,
         })}
       >
-        <Text variant="body" tone="secondary">
+        <Text variant="caption" tone="secondary">
           {`${bar.category.label} `}
           <Amount variant="label" tone="primary">
             {bar.amount}
@@ -281,8 +323,45 @@ const CategoryDetail = ({
           {" ›"}
         </Text>
       </Control>
-    ),
-  });
+    </Animated.View>
+  );
+};
+
+const FocusedBubble = ({
+  shown,
+  index,
+  column,
+  width,
+  onOpenCategory,
+}: Readonly<{
+  shown: CurrencySummary["bars"];
+  index: number;
+  column: number;
+  width: number;
+  onOpenCategory: (category: CategoryId) => void;
+}>): JSX.Element => {
+  const left = index * (column + spacing.sm);
+
+  return Option.match(
+    Option.filter(Arr.get(shown, index), () => width > 0),
+    {
+      onNone: () => <></>,
+      onSome: (bar) => (
+        <CategoryBubble
+          key={bar.category.id}
+          bar={bar}
+          anchor={{
+            left,
+            right: left + column,
+            width,
+            height: barMinimumHeight + bar.share * barGrowth,
+          }}
+          onOpenCategory={onOpenCategory}
+        />
+      ),
+    }
+  );
+};
 
 const CategoryBar = ({
   bar,
@@ -315,6 +394,27 @@ const CategoryBar = ({
   );
 };
 
+const MoreBars = ({
+  hidden,
+  dimmed,
+  onOpenHistory,
+}: Readonly<{ hidden: number; dimmed: boolean; onOpenHistory: () => void }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <BarColumn
+      label={`${hidden} categorías más`}
+      hint="Abre todos tus movimientos"
+      selected={false}
+      onPress={onOpenHistory}
+    >
+      <Bar height={barMinimumHeight} color={palette.canvas} dimmed={dimmed}>
+        {`+${hidden}`}
+      </Bar>
+    </BarColumn>
+  );
+};
+
 const CategoryBars = ({
   summary,
   onOpenCategory,
@@ -324,20 +424,23 @@ const CategoryBars = ({
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
 }>): JSX.Element => {
-  const palette = usePalette();
   const [selected, setSelected] = useState<Option.Option<CategoryId>>(Option.none());
+  const [width, setWidth] = useState(0);
+  const shown = summary.bars.slice(0, shownBars);
   const hidden = summary.bars.length - shownBars;
+  const columns = shown.length + (hidden > 0 ? 1 : 0);
+  const column = (width - spacing.sm * (columns - 1)) / columns;
 
   const detail = Option.flatMap(selected, (id) =>
-    Arr.findFirst(summary.bars, (bar) => bar.category.id === id)
+    Arr.findFirstIndex(shown, (bar) => bar.category.id === id)
   );
 
   const focused = Option.isSome(detail);
 
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        {summary.bars.slice(0, shownBars).map((bar) => (
+        {shown.map((bar) => (
           <CategoryBar
             key={bar.category.id}
             bar={bar}
@@ -353,31 +456,51 @@ const CategoryBars = ({
           />
         ))}
         {hidden > 0 ? (
-          <BarColumn
-            label={`${hidden} categorías más`}
-            hint="Abre todos tus movimientos"
-            selected={false}
-            onPress={onOpenHistory}
-          >
-            <Bar height={barMinimumHeight} color={palette.canvas} dimmed={focused}>
-              {`+${hidden}`}
-            </Bar>
-          </BarColumn>
+          <MoreBars hidden={hidden} dimmed={focused} onOpenHistory={onOpenHistory} />
         ) : null}
       </View>
-      <CategoryDetail detail={detail} onOpenCategory={onOpenCategory} />
+      {Option.match(detail, {
+        onNone: () => null,
+        onSome: (index) => (
+          <FocusedBubble
+            shown={shown}
+            index={index}
+            column={column}
+            width={width}
+            onOpenCategory={onOpenCategory}
+          />
+        ),
+      })}
+    </View>
+  );
+};
+
+const Total = ({ label, amount }: Readonly<{ label: string; amount: string }>): JSX.Element => {
+  const stacked = useStacked();
+
+  return (
+    <View
+      style={{
+        flexDirection: stacked ? "column" : "row",
+        alignItems: stacked ? "flex-start" : "baseline",
+        justifyContent: "space-between",
+        columnGap: spacing.sm,
+      }}
+    >
+      <Overline>{label}</Overline>
+      <Amount variant="sectionTitle" tone="primary">
+        {amount}
+      </Amount>
     </View>
   );
 };
 
 const SpendCard = ({
   summary,
-  label,
   onOpenCategory,
   onOpenHistory,
 }: Readonly<{
   summary: CurrencySummary;
-  label: string;
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
 }>): JSX.Element => {
@@ -398,16 +521,14 @@ const SpendCard = ({
       <View
         accessible
         accessibilityRole="button"
-        accessibilityLabel={`${label} ${summary.spent}`}
+        accessibilityLabel={`Gastos ${summary.spent}, Ingresos ${summary.inflow}`}
         accessibilityHint="Abre todos tus movimientos"
         accessibilityActions={activate}
         onAccessibilityAction={onOpenHistory}
         style={{ gap: spacing.xs }}
       >
-        <Overline>{label}</Overline>
-        <Amount variant="amount" tone="primary">
-          {summary.spent}
-        </Amount>
+        <Total label="Gastos" amount={summary.spent} />
+        <Total label="Ingresos" amount={summary.inflow} />
       </View>
       {summary.bars.length > 0 ? (
         <CategoryBars
@@ -420,12 +541,6 @@ const SpendCard = ({
           No hay gastos en este periodo.
         </Text>
       )}
-      <Text variant="body" tone="secondary">
-        {"Ingresos "}
-        <Amount variant="label" tone="primary">
-          {summary.inflow}
-        </Amount>
-      </Text>
     </Control>
   );
 };
@@ -449,7 +564,6 @@ const Summary = ({
         <SpendCard
           key={currency.currency}
           summary={currency}
-          label={spendLabels[summary.requested]}
           onOpenCategory={onOpenCategory}
           onOpenHistory={onOpenHistory}
         />

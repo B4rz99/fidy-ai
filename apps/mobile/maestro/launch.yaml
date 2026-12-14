@@ -1,7 +1,7 @@
 appId: ${APP_ID}
 name: Launch the development build
 ---
-- openLink: "fidy://expo-development-client/?url=${DEV_SERVER}"
+- openLink: "fidy://expo-development-client/?url=${DEV_SERVER}&disableOnboarding=1"
 - tapOn:
     text: "Open"
     optional: true

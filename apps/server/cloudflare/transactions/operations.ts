@@ -1,69 +1,77 @@
-import { readPrivacyPage } from "./internal/sqlite-privacy";
 import { CurrentOAuthInvocation } from "../oauth-agents/contract";
 import { recurringDiscoveryIntervalMs } from "../recurring/contract";
 import type { Category } from "../../src/core/categories/contract";
 import type { LocalMutationResult } from "../canonical-admission/contract";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";
-import * as planningFacts from "./internal/planning-read";
-import { readLocalTransactionAggregate as localAggregate } from "./internal/sqlite-aggregate";
+
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { dashboardListStatement, decodeDashboardTransactions } from "./internal/dashboard-query";
 import { type DashboardTransactionList, TransactionAggregatesUnavailable } from "./contract";
 import { TransactionId } from "../../src/core/transactions/contract";
 import {
   correctLocalTransaction,
-  deleteLocalTransaction as deleteNative,
+  deleteLocalTransaction,
   inspectLocalTransaction,
   missingLocalTransaction,
-  prepareLocalDeletion as prepareDeletionInStore,
-  prepareLocalCorrection as prepareNativeCorrection,
-  prepareLocalPair as preparePair,
   reconcileLocalTransactions,
 } from "./internal/sqlite-corrections";
 import { type CatalogOperation } from "../../src/shell/canonical-catalog/contract";
 import { canonicalAdmissionUnavailable, runLocalMutation } from "../canonical-admission/operations";
 import { rawPathId } from "../http/operations";
-import {
-  captureLocalTransaction as captureNative,
-  prepareConnectionMovement as prepareBankCapture,
-  prepareLocalCapture as prepareNativeCapture,
-  prepareSourcedCapture as prepareNativeSourcedCapture,
-} from "./internal/sqlite-capture";
-import {
-  readLocalTransactionPage as nativeReadLocalTransactionPage,
-  readUserHistory as readLocalHistory,
-} from "./internal/sqlite-history";
-import { localFactPage, localFactSnapshot } from "./internal/recurring-query";
+import { captureLocalTransaction } from "./internal/sqlite-capture";
+import { readLocalTransactionPage, readUserHistory } from "./internal/sqlite-history";
+
 import type { UserId } from "../../src/core/identity/contract";
 import { type Cause, DateTime, Effect, Option, Schema } from "effect";
 import { localProjectionRange, localProjectionReady } from "./internal/dashboard-projection";
-import { correctionInput as ownerCorrectionInput } from "./internal/transaction-corrections";
-import { transactionPairInput as ownerTransactionPairInput } from "./internal/transaction-reconciliation";
-import { transactionInput as ownerTransactionInput } from "./internal/transactions";
+import { correctionInput } from "./internal/transaction-corrections";
+import { transactionPairInput } from "./internal/transaction-reconciliation";
+import { transactionInput } from "./internal/transactions";
+
+export { readPrivacyPage as readScopedPrivacyPage } from "./internal/sqlite-privacy";
+
+export { readLocalTransactionAggregate } from "./internal/sqlite-aggregate";
+
+export {
+  localPlanningRange as readLocalPlanningRange,
+  localPlanningReferences as readLocalPlanningReferences,
+} from "./internal/planning-read";
+
+export {
+  localFactSnapshot as readLocalFactSnapshot,
+  localFactPage as readLocalFactPage,
+} from "./internal/recurring-query";
+
+export {
+  prepareLocalCapture,
+  prepareSourcedCapture,
+  prepareConnectionMovement,
+} from "./internal/sqlite-capture";
+
+export {
+  prepareLocalCorrection,
+  prepareLocalPair,
+  prepareLocalDeletion,
+  inspectLocalTransaction as readAddressedLocalTransaction,
+} from "./internal/sqlite-corrections";
+
+export {
+  readUserHistory,
+  correctionInput,
+  transactionPairInput,
+  transactionInput,
+  captureLocalTransaction,
+  deleteLocalTransaction,
+  readLocalTransactionPage,
+};
 
 export * from "./contract";
-
-export const readScopedPrivacyPage: typeof readPrivacyPage = (...args) => readPrivacyPage(...args);
-
-export const readUserHistory: typeof readLocalHistory = (...args) => readLocalHistory(...args);
-
-export const correctionInput: typeof ownerCorrectionInput = (...args) =>
-  ownerCorrectionInput(...args);
-
-export const transactionPairInput: typeof ownerTransactionPairInput = (...args) =>
-  ownerTransactionPairInput(...args);
-
-export const transactionInput: typeof ownerTransactionInput = (...args) =>
-  ownerTransactionInput(...args);
 
 const PlanningMonthRow = Schema.Struct({
   month: Schema.String.check(Schema.isPattern(/^20[0-9]{2}-(?:0[1-9]|1[0-2])$/u)),
 });
 
 const maximumMonths = 1200;
-
-export const captureLocalTransaction: typeof captureNative = (input, userId, current) =>
-  captureNative(input, userId, current);
 
 export const isLocalTransactionOperation = (id: string): boolean =>
   [
@@ -190,9 +198,6 @@ export const dispatchLocalTransaction = Effect.fn(
   Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
 );
 
-export const readLocalTransactionAggregate: typeof localAggregate = (user, from, toExclusive) =>
-  localAggregate(user, from, toExclusive);
-
 export const readLocalDashboardTransactions = Effect.fn(function* (
   user: UserId,
   input: Readonly<{
@@ -225,14 +230,6 @@ export const readLocalDashboardTransactions = Effect.fn(function* (
   return { lists, ranges };
 });
 
-export const readLocalPlanningRange: typeof planningFacts.localPlanningRange = (user, range) =>
-  planningFacts.localPlanningRange(user, range);
-
-export const readLocalPlanningReferences: typeof planningFacts.localPlanningReferences = (
-  user,
-  ids
-) => planningFacts.localPlanningReferences(user, ids);
-
 export const readLocalPlanningMonths = Effect.fn(function* (
   user: string,
   from: string,
@@ -249,35 +246,3 @@ export const readLocalPlanningMonths = Effect.fn(function* (
     ? Option.some(decoded.map((row) => row.month))
     : Option.none<ReadonlyArray<string>>();
 });
-
-export const readLocalFactSnapshot: typeof localFactSnapshot = (user) => localFactSnapshot(user);
-
-export const readLocalFactPage: typeof localFactPage = (user, cursor) =>
-  localFactPage(user, cursor);
-
-export const deleteLocalTransaction: typeof deleteNative = (id, user, current) =>
-  deleteNative(id, user, current);
-
-export const readLocalTransactionPage: typeof nativeReadLocalTransactionPage = (...args) =>
-  nativeReadLocalTransactionPage(...args);
-
-export const prepareLocalCapture: typeof prepareNativeCapture = (...args) =>
-  prepareNativeCapture(...args);
-
-export const prepareLocalCorrection: typeof prepareNativeCorrection = (input, user, current) =>
-  prepareNativeCorrection(input, user, current);
-
-export const prepareLocalPair: typeof preparePair = (input, user, current) =>
-  preparePair(input, user, current);
-
-export const prepareLocalDeletion: typeof prepareDeletionInStore = (id, user, current) =>
-  prepareDeletionInStore(id, user, current);
-
-export const prepareSourcedCapture: typeof prepareNativeSourcedCapture = (...args) =>
-  prepareNativeSourcedCapture(...args);
-
-export const readAddressedLocalTransaction: typeof inspectLocalTransaction = (...args) =>
-  inspectLocalTransaction(...args);
-
-export const prepareConnectionMovement: typeof prepareBankCapture = (...args) =>
-  prepareBankCapture(...args);

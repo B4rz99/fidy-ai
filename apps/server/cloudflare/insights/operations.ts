@@ -1,51 +1,36 @@
-import { nativePendingWork } from "./internal/native-work-observation";
 import {
   acknowledgePauseNotice,
   bindPauseNotice,
   includePauseNotice,
 } from "./internal/native-pause-notice";
-import { readLocalReport } from "./internal/recurring-report";
-import { claimDisclosure, retainedDisclosure } from "./internal/local-disclosure";
-import { claimPurpose, reconcileReceipt } from "./internal/reminder-claim";
-import { findUnansweredDisclosure as unansweredDisclosure } from "./internal/proactivity-offer";
-import {
-  pendingInsights,
-  prepareSchedule,
-  prepareTransition,
-  readSchedule,
-} from "./internal/local-insights";
 
 import { Effect, Option } from "effect";
 import { InsightUnavailable, type PauseNoticeService } from "./contract";
-import { weeklyReportDeliveryQuery as weeklyReportDeliveryQueryOwned } from "./internal/weekly-generation";
 
-export const weeklyReportDeliveryQuery: typeof weeklyReportDeliveryQueryOwned = (input) =>
-  weeklyReportDeliveryQueryOwned(input);
+export { weeklyReportDeliveryQuery } from "./internal/weekly-generation";
 
-export const prepareLocalInsight: typeof prepareTransition = (...input) =>
-  prepareTransition(...input);
+export {
+  prepareTransition as prepareLocalInsight,
+  prepareSchedule as prepareLocalReminder,
+  readSchedule as readLocalReminder,
+  pendingInsights as readLocalPendingInsights,
+} from "./internal/local-insights";
 
-export const prepareLocalReminder: typeof prepareSchedule = (...input) => prepareSchedule(...input);
+export {
+  claimPurpose as claimLocalReminderPurpose,
+  reconcileReceipt as reconcileLocalReminder,
+} from "./internal/reminder-claim";
 
-export const readLocalReminder: typeof readSchedule = (user) => readSchedule(user);
+export {
+  claimDisclosure as claimLocalDisclosure,
+  retainedDisclosure as isRetainedDisclosure,
+} from "./internal/local-disclosure";
 
-export const claimLocalReminderPurpose: typeof claimPurpose = (...args) => claimPurpose(...args);
+export { findUnansweredDisclosure } from "./internal/proactivity-offer";
 
-export const reconcileLocalReminder: typeof reconcileReceipt = (...args) =>
-  reconcileReceipt(...args);
+export { readLocalReport as readLocalDigestReport } from "./internal/recurring-report";
 
-export const claimLocalDisclosure: typeof claimDisclosure = (...args) => claimDisclosure(...args);
-
-export const findUnansweredDisclosure: typeof unansweredDisclosure = (...args) =>
-  unansweredDisclosure(...args);
-
-export const isRetainedDisclosure: typeof retainedDisclosure = (...args) =>
-  retainedDisclosure(...args);
-
-export const readLocalPendingInsights: typeof pendingInsights = (...args) =>
-  pendingInsights(...args);
-
-export const readLocalDigestReport: typeof readLocalReport = (input) => readLocalReport(input);
+export { nativePendingWork as localProactivityObservations } from "./internal/native-work-observation";
 
 export const nativePauseNotice: PauseNoticeService = {
   bind: (...args: Parameters<typeof bindPauseNotice>) =>
@@ -61,6 +46,3 @@ export const nativePauseNotice: PauseNoticeService = {
       Effect.mapError((cause) => new InsightUnavailable({ cause: Option.some(cause) }))
     ),
 };
-
-export const localProactivityObservations: typeof nativePendingWork = (flags) =>
-  nativePendingWork(flags);

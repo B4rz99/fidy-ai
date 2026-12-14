@@ -4,17 +4,15 @@ import type {
   CanonicalInput,
   CanonicalSuccess,
 } from "~/shell/canonical-operations/contract";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
 import {
   EmailAuthenticationGroup,
-  type EmailPairingSubject,
   type EmailReplacementFreshPairingRequiredApi,
   EmailReplacementInvalidApi,
   type EmailReplacementMutationService,
   type EmailReplacementUnavailableApi,
   emailReplacementInvalidBody,
 } from "./contract";
-import { emailPairingAllowsUser as compatibleSubject } from "~/shell/email-authentication/internal/pairing-subject";
+
 import { Context, Effect, Option, Predicate } from "effect";
 import { UserId } from "~/core/identity/contract";
 import { WebSessionId } from "~/core/web-session/contract";
@@ -24,6 +22,8 @@ import {
   OperationAccessDecision,
   getOperationPolicy,
 } from "~/shell/canonical-policy/contract";
+
+export { emailPairingAllowsUser } from "~/shell/email-authentication/internal/pairing-subject";
 
 export type { EmailReplacementMutationService } from "./contract";
 
@@ -110,6 +110,3 @@ export const permitsFreshBrowserReplacement = (operation: ReplacementOperation):
     )
   );
 };
-
-export const emailPairingAllowsUser = (input: EmailPairingSubject): OwnedStatement =>
-  compatibleSubject(input);

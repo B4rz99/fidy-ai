@@ -1,27 +1,10 @@
-import {
-  deliverNotices as deliverNoticesOwned,
-  repairNoticeAlarm as repairNoticeAlarmOwned,
+export { receiveIngress as receiveWhatsAppWebhook } from "./internal/ingress";
+
+export { nativeDeliveryRequest, routeWhatsAppStatus } from "./internal/native-delivery";
+
+export { refuseVoice as nativeVoiceRefusal } from "./internal/voice-refusal";
+
+export {
+  deliverNotices as deliverLocalNotices,
+  repairNoticeAlarm as repairLocalNoticeAlarm,
 } from "./internal/notice-delivery";
-import { refuseVoice } from "./internal/voice-refusal";
-import {
-  nativeDeliveryRequest as nativeDeliveryRequestOwned,
-  routeWhatsAppStatus as routeWhatsAppStatusOwned,
-} from "./internal/native-delivery";
-import { receiveIngress } from "./internal/ingress";
-
-export const receiveWhatsAppWebhook: typeof receiveIngress = (environment) =>
-  receiveIngress(environment);
-
-export const nativeDeliveryRequest: typeof nativeDeliveryRequestOwned = (...args) =>
-  nativeDeliveryRequestOwned(...args);
-
-export const routeWhatsAppStatus: typeof routeWhatsAppStatusOwned = (...args) =>
-  routeWhatsAppStatusOwned(...args);
-
-export const nativeVoiceRefusal: typeof refuseVoice = (input) => refuseVoice(input);
-
-export const deliverLocalNotices: typeof deliverNoticesOwned = (...args) =>
-  deliverNoticesOwned(...args);
-
-export const repairLocalNoticeAlarm: typeof repairNoticeAlarmOwned = (...args) =>
-  repairNoticeAlarmOwned(...args);

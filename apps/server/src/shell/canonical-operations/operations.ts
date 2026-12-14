@@ -24,10 +24,8 @@ import {
   SuggestedOperation,
   type SuggestedOperation as SuggestedOperationValue,
 } from "~/shell/public-http/contract";
-import { responseSuggestions } from "~/shell/canonical-operations/internal/response-suggestions";
 
-export const checkpointResponseSuggestions: typeof responseSuggestions = (input) =>
-  responseSuggestions(input);
+export { responseSuggestions as checkpointResponseSuggestions } from "~/shell/canonical-operations/internal/response-suggestions";
 
 type CandidateArgs<Id extends OperationId> = keyof CanonicalInput<Id> extends never
   ? Record<never, never>

@@ -2,11 +2,7 @@ import { cleanupGrant, expireAttempts, repairRetention } from "./internal/sqlite
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { SecureRandom } from "effect/crypto";
 import { activate } from "./internal/sqlite-activation";
-import {
-  executeSynchronization,
-  offerSynchronizations,
-  repairSynchronizationAlarm,
-} from "./internal/synchronization";
+import { executeSynchronization, offerSynchronizations } from "./internal/synchronization";
 import { browser } from "./internal/sqlite-browser";
 import {
   bancolombiaSandboxActivation,
@@ -25,6 +21,8 @@ import {
   connectionCallbackPath,
 } from "./contract";
 import { continuationFailure } from "./internal/browser";
+
+export { repairSynchronizationAlarm as checkConnectionAlarm } from "./internal/synchronization";
 
 type NativeBrowserUnit = {
   request: Request;
@@ -146,9 +144,6 @@ export const nativeConnectionBrowser = ({
     ),
     Effect.catchCause(() => Effect.succeed(continuationFailure(unavailableStatus)))
   );
-
-export const checkConnectionAlarm: typeof repairSynchronizationAlarm = (storage) =>
-  repairSynchronizationAlarm(storage);
 
 export const offerConnectionWork = (input: {
   now: number;

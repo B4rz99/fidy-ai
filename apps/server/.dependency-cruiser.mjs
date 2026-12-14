@@ -11,6 +11,7 @@ export default {
         pathNot: [
           "\\.test\\.ts$",
           "^cloudflare/(agent/hosted-alarm|core-http/lost-read|maintenance/native-(monitor|fleet)|transactions/addressed-read|user-clock|ingestion/private-email)\\.test-fixture\\.ts$",
+          "^src/transactions/addressed-read\\.test-fixture\\.ts$",
           "^cloudflare/capacity-worker\\.test-fixture\\.ts$",
           "^cloudflare/connection-worker\\.test-fixture\\.ts$",
           "^cloudflare/erasure-worker\\.test-fixture\\.ts$",
@@ -148,13 +149,13 @@ export default {
       name: "cross-directory-import-is-relative",
       severity: "error",
       comment:
-        "An import that leaves its directory was written relatively. Across directories imports are aliased (`~/core/transactions/contract`), so a crossing is visible as one and `../../` never has to be counted. Use the `~/` alias.",
+        "An import that leaves its directory was written relatively. Across directories imports are aliased (`~/core/transactions/contract`), so a crossing is visible as one and `../../` never has to be counted. Use the `~/` alias. A directory root file may import its own `internal/` implementation relatively, matching the legacy wrapper files.",
       from: {
         path: "^(src/|src/.*/)[^/]+$",
       },
       to: {
         path: "^src/",
-        pathNot: "^$1[^/]+$",
+        pathNot: ["^$1[^/]+$", "^$1internal/"],
         dependencyTypesNot: ["aliased"],
       },
     },

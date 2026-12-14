@@ -2,14 +2,14 @@ import { Data, type DateTime, Option } from "effect";
 import type {
   CapturedInterpretationContext,
   InterpretationRevision,
-} from "~/core/interpretation-evidence/contract";
+} from "~/interpretation-evidence/model.pure";
 import type { Currency } from "~/core/_shared/money";
 import type {
   AccountHints,
   Counterparty,
   NotificationCurrencyBasis,
   NotificationFormatId,
-} from "~/core/transactions/contract";
+} from "~/transactions/model.pure";
 import type { EmailDocument } from "./document";
 
 export type FormatInterpretation = Readonly<{

@@ -7,7 +7,7 @@ import {
   type LocalMutationResult,
   notFoundRejection,
 } from "../../canonical-admission/contract";
-import { resolveLocalCategory } from "../../categories/operations";
+import { resolveLocalCategory } from "../../../src/categories/categories";
 import { ReviewRow, projectReviewDetailFromSnapshot, reviewProjection } from "./review-store";
 
 export const result = (data: Schema.Json): LocalMutationResult => ({

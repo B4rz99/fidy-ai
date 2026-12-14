@@ -1,9 +1,6 @@
 import { Data, Schema } from "effect";
 import { Locale, ServiceMarket } from "~/core/_shared/context";
-import {
-  ProviderMessageEvidence,
-  WhatsAppProviderMessageId,
-} from "~/core/provider-evidence/contract";
+import { ProviderMessageEvidence, WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import {
   UserId,
   WhatsAppBusinessPhoneNumberId,

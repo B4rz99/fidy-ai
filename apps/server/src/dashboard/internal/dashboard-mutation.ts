@@ -1,5 +1,5 @@
 import { defaultDashboard } from "~/dashboard/decisions.pure";
-import { categoryIds } from "~/core/categories/contract";
+import { categoryIds } from "~/categories/model.pure";
 import { type DashboardDocument, WidgetId } from "~/dashboard/model.pure";
 import { transactionId } from "../../../cloudflare/canonical-work/operations";
 

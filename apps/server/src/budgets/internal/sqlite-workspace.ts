@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { Budget, type BudgetStatusQueryParameters } from "~/budgets/model.pure";
 import type { UserId } from "~/core/identity/contract";
-import { readLocalTransactionAggregate } from "../../../cloudflare/transactions/operations";
+import { readLocalTransactionAggregate } from "~/transactions/transactions";
 import { type budgetParameters, budgetPeriod } from "./budget-queries";
 import { assembleBudgetReport } from "./budget-report";
 import {

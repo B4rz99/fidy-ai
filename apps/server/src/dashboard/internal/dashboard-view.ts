@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import { UserContext, type UserId } from "~/core/identity/contract";
 import { DateTime, Effect, Option, Schema } from "effect";
-import type { Category } from "~/core/categories/contract";
+import type { Category } from "~/categories/model.pure";
 import {
   type DashboardDocument,
   type DashboardProjectionRange,
@@ -14,9 +14,9 @@ import type { Budget } from "~/budgets/model.pure";
 import type {
   DashboardTransactionList,
   DashboardTransactionSnapshot,
-} from "../../../cloudflare/transactions/contract";
+} from "~/transactions/transactions-contract";
 import { readLocalBudgetCaps } from "~/budgets/budgets";
-import { readLocalDashboardTransactions } from "../../../cloudflare/transactions/operations";
+import { readLocalDashboardTransactions } from "~/transactions/transactions";
 
 type LayoutWidgets = ReturnType<typeof collectLayoutWidgets>;
 

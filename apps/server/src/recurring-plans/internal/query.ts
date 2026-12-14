@@ -16,7 +16,7 @@ import type {
   PlanningTransactionFacts,
   PlanningTransactionRange,
   PlanningTransactionSnapshot,
-} from "../../../cloudflare/transactions/contract";
+} from "~/transactions/transactions-contract";
 
 import { planningFact } from "./facts";
 import {
@@ -24,7 +24,7 @@ import {
   type RecurringReadProjection,
 } from "~/recurring-plans/recurring-plans-contract";
 import { workspaceMonths } from "./read-projection";
-import { type Transaction } from "~/core/transactions/contract";
+import { type Transaction } from "~/transactions/model.pure";
 
 type Query = typeof RecurringWorkspaceQuery.Type;
 

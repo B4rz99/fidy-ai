@@ -1,8 +1,8 @@
 import { UserContext } from "~/core/identity/contract";
-import { Category, CategoryId } from "~/core/categories/contract";
+import { Category, CategoryId } from "~/categories/model.pure";
 import { Data, DateTime, Option, Schema, Struct } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
-import type { Direction, EffectiveTransactionAggregate } from "~/core/transactions/contract";
+import type { Direction, EffectiveTransactionAggregate } from "~/transactions/model.pure";
 import { Currency, MoneyGroups, type ReadonlyMoney } from "~/core/_shared/money";
 import { UtcTimestamp } from "~/core/_shared/time";
 

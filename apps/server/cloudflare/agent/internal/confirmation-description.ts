@@ -1,5 +1,5 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { UpdateTransactionsInput } from "../../../src/shell/transactions/contract";
+import { UpdateTransactionsInput } from "../../../src/transactions/declarations";
 import { RecurringSeriesPage } from "../../../src/recurring/model.pure";
 import { ApproveBrowserLoginPairingPayload } from "../../../src/shell/browser-login/contract";
 
@@ -21,14 +21,14 @@ import { CanonicalToolEvidence } from "../../../src/core/agent/contract";
 import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";
 import { Budget, CreateBudgetInput, UpdateBudgetInput } from "../../../src/budgets/model.pure";
-import { CreateKeywordRuleInput, KeywordRule } from "../../../src/core/categories/contract";
+import { CreateKeywordRuleInput, KeywordRule } from "../../../src/categories/model.pure";
 import { Memory, RememberInput, ReviseInput } from "../../../src/core/memory/contract";
 import {
   CreateTransactionInput,
   Transaction,
   TransactionPairInput,
   UpdateTransactionInput,
-} from "../../../src/core/transactions/contract";
+} from "../../../src/transactions/model.pure";
 import { AtomicBatchAdmission } from "../../../src/shell/operations/contract";
 import {
   formatWhatsAppCategory as categoryText,

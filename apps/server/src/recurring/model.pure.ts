@@ -5,7 +5,7 @@ import {
   Counterparty,
   type RecurringTransactionFact,
   TransactionId,
-} from "~/core/transactions/contract";
+} from "~/transactions/model.pure";
 
 export const RecurringSeriesId = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("RecurringSeriesId")

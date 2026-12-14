@@ -4,7 +4,7 @@ import { ConsentSubject } from "./consent-subject";
 import { Hex } from "effect/encoding";
 import { UserId } from "~/core/identity/contract";
 import { InsightEvent, InsightEventId, WeeklySchedule } from "~/insights/model.pure";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import { groupMoney } from "~/core/_shared/money";
 import {
   insightDeliveryDeadline,
@@ -21,10 +21,7 @@ import {
 import { protectConsentStatement } from "~/shell/consent/operations";
 import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
-import {
-  readLocalFactSnapshot,
-  readLocalTransactionAggregate,
-} from "../../../cloudflare/transactions/operations";
+import { readLocalFactSnapshot, readLocalTransactionAggregate } from "~/transactions/transactions";
 import { InsightUnavailable } from "~/insights/insights-contract";
 
 const scheduleCodec = Schema.fromJsonString(Schema.toCodecJson(WeeklySchedule));

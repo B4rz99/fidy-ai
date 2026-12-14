@@ -28,7 +28,7 @@ import {
   prepareLocalCorrection,
   prepareLocalDeletion,
   prepareLocalPair,
-} from "../../transactions/operations";
+} from "../../../src/transactions/transactions";
 import {
   prepareLocalBudget,
   prepareLocalBudgetDeletion,
@@ -40,7 +40,7 @@ import {
 } from "../../../src/recurring-plans/recurring-plans";
 import { readLocalRecurringSeries } from "../../../src/recurring/recurring";
 import { prepareLocalDashboard, readLocalDashboard } from "../../../src/dashboard/dashboard";
-import { newKeywordRuleId, prepareLocalKeywordRule } from "../../categories/operations";
+import { newKeywordRuleId, prepareLocalKeywordRule } from "../../../src/categories/categories";
 import {
   localHostedStatementOrigin,
   prepareLocalForwardingEnable,

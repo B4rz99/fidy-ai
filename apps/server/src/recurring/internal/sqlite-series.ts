@@ -17,10 +17,7 @@ import {
   preserveStoreAlarm,
   withStoreAdmission,
 } from "../../../cloudflare/runtime/sqlite/operations";
-import {
-  readLocalFactPage,
-  readLocalFactSnapshot,
-} from "../../../cloudflare/transactions/operations";
+import { readLocalFactPage, readLocalFactSnapshot } from "~/transactions/transactions";
 import { RecurringUnavailable, recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import { type EvaluationStore, advanceEvaluation } from "./evaluation";
 import { pageSize } from "./models";

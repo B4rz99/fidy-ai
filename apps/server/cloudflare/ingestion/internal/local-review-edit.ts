@@ -10,7 +10,7 @@ import {
   type LocalMutationPlan,
   validationRejection,
 } from "../../canonical-admission/contract";
-import { prepareSourcedCapture } from "../../transactions/operations";
+import { prepareSourcedCapture } from "../../../src/transactions/transactions";
 import { reviewDraftJson } from "./review-store";
 import { readOwnedDetail, result } from "./local-review-snapshot";
 

@@ -26,7 +26,7 @@ import {
   type ProactivityTemplateSender,
   type WeeklyQuestionSender,
 } from "~/shell/channels/whatsapp/contract";
-import { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";

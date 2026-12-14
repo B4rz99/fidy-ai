@@ -13,8 +13,8 @@ import {
 import { allowancePeriod } from "~/core/quotas/operations";
 import type { AccessTier } from "~/core/access-tier/contract";
 import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
-import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { Counterparty, TransactionExtraction } from "~/core/transactions/contract";
+import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
+import { Counterparty, TransactionExtraction } from "~/transactions/model.pure";
 import {
   type AuthenticatableSender,
   type ByteView,

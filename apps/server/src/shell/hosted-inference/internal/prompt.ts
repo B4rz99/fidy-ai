@@ -1,7 +1,7 @@
 import { type Data, DateTime, Match, Option, Predicate, Schema } from "effect";
 import type { Prompt } from "effect/ai";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import { readModelSafeText, redactionMarker } from "~/core/ingestion/contract";
 import type { User } from "~/core/identity/contract";
 import {

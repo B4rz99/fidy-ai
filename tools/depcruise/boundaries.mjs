@@ -88,8 +88,10 @@ const portablePlatformReason =
 const corePlatformReason =
   "The functional core knows no shell, platform or runtime composition, including through type-only edges.";
 
+const isStaticJsonData = (to = "") => to.startsWith("src/") && to.endsWith(".json");
+
 const pureReason =
-  "A *.pure.ts file imports only *.pure.ts files, the pure core tree and the pure parts of effect.";
+  "A *.pure.ts file imports only *.pure.ts files, the pure core tree, static JSON data and the pure parts of effect.";
 
 const declarationsReason =
   "declarations.ts imports only declarations, shell contracts, *.pure.ts, the pure core tree, the API assembly and effect.";
@@ -123,7 +125,11 @@ const ruleViolations = (from = "", to = "") => {
       name: "pure-imports-only-pure",
       reason: pureReason,
       violated: () =>
-        isPureFile(from) && !isPureFile(to) && !to.startsWith("src/core/") && !isEffectModule(to),
+        isPureFile(from) &&
+        !isPureFile(to) &&
+        !to.startsWith("src/core/") &&
+        !isEffectModule(to) &&
+        !isStaticJsonData(to),
     },
     {
       name: "declarations-import-outside-browser-safe",

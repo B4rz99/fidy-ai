@@ -4,7 +4,7 @@ import { IanaTimeZone } from "~/core/_shared/context";
 import { Money } from "~/core/_shared/money";
 import { BudgetId, type BudgetStatus, BudgetWorkspace } from "./model.pure";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 import { encodeBudgetWorkspace } from "~/budgets/internal/workspace-encoding";
 
 const encodeOriginal = Schema.encodeEffect(Schema.toCodecJson(BudgetWorkspace));

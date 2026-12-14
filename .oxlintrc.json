@@ -487,7 +487,7 @@
         "apps/server/cloudflare/capacity-worker.test-fixture.ts",
         "apps/server/cloudflare/connection-worker.test-fixture.ts",
         "apps/server/cloudflare/user-clock.test-fixture.ts",
-        "apps/server/cloudflare/transactions/addressed-read.test-fixture.ts",
+        "apps/server/src/transactions/addressed-read.test-fixture.ts",
         "apps/server/cloudflare/agent/hosted-alarm.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-monitor.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-fleet.test-fixture.ts",

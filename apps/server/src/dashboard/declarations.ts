@@ -1,4 +1,4 @@
-import { Category, type CategoryId } from "~/core/categories/contract";
+import { Category, type CategoryId } from "~/categories/model.pure";
 import {
   AppliedDashboardPeriod,
   BudgetBarWidget,
@@ -22,7 +22,7 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { Currency, MoneyGroups } from "~/core/_shared/money";
 import { UtcTimestamp } from "~/core/_shared/time";
 
-import { Transaction } from "~/core/transactions/contract";
+import { Transaction } from "~/transactions/model.pure";
 import {
   NextOperations,
   NotFound,

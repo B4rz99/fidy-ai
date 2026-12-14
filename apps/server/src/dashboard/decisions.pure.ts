@@ -1,4 +1,4 @@
-import { type Category, type CategoryId } from "~/core/categories/contract";
+import { type Category, type CategoryId } from "~/categories/model.pure";
 import {
   type AppliedDashboardPeriod,
   type CustomMetricWidget,

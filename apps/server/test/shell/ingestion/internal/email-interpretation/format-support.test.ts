@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Option, Schema } from "effect";
-import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
+import { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { Currency } from "~/core/_shared/money";
-import { AccountHints } from "~/core/transactions/contract";
+import { AccountHints } from "~/transactions/model.pure";
 import {
   type EmailDocument,
   type EmailRow,

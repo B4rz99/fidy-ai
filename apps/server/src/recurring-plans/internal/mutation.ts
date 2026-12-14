@@ -1,4 +1,4 @@
-import type { Transaction } from "~/core/transactions/contract";
+import type { Transaction } from "~/transactions/model.pure";
 import { BigDecimal, Option } from "effect";
 import { type RecurringDocument, type RecurringPlanInput } from "~/recurring-plans/model.pure";
 import { readRecurringOccurrence, validAssociation } from "~/recurring-plans/decisions.pure";

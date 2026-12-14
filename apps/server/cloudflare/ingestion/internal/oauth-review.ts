@@ -1,11 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { resolveLocalCategory } from "../../categories/operations";
-import type { CategoryId } from "../../../src/core/categories/contract";
+import { resolveLocalCategory } from "../../../src/categories/categories";
+import type { CategoryId } from "../../../src/categories/model.pure";
 import type { UserId } from "../../../src/core/identity/contract";
 import { ReviewCommand } from "../../../src/core/ingestion/contract";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { TransactionExtraction } from "../../../src/core/transactions/contract";
+import { TransactionExtraction } from "../../../src/transactions/model.pure";
 import { digestBytes } from "../../secret-material/operations";
 import type { StatementClarificationOperation } from "./clarification-operation";
 

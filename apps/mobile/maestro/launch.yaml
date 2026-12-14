@@ -8,7 +8,19 @@ name: Launch the development build
 - tapOn:
     text: "Continue"
     optional: true
-- extendedWaitUntil:
-    visible:
-      id: "inicio"
-    timeout: 180000
+- repeat:
+    while:
+      notVisible:
+        id: "inicio"
+    times: 18
+    commands:
+      - tapOn:
+          id: "android:id/aerr_wait"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "inicio"
+          timeout: 10000
+          optional: true
+- assertVisible:
+    id: "inicio"

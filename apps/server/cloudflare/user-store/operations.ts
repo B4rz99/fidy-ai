@@ -20,12 +20,14 @@ import {
   whatsappGrantConsentSchema,
 } from "./internal/credential-schema";
 import { externalEventSchema, issueForwardingAddress } from "./internal/external-event-schema";
-import { registerUserLifetime as registerReservedLifetime } from "./internal/registration";
+import { registerUserLifetime } from "./internal/registration";
 import { Effect, Exit, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "../../src/core/identity/contract";
 
 import type { StoreHistory } from "../runtime/sqlite/contract";
+
+export { registerUserLifetime };
 
 const sourceTable = `CREATE TABLE source_attestations (
  id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, transaction_id TEXT NOT NULL,
@@ -1426,6 +1428,3 @@ export const observeUserRegistration = Effect.fn(function* (
 
   return confirmed.length === 1 ? ("registered" as const) : ("unavailable" as const);
 });
-
-export const registerUserLifetime: typeof registerReservedLifetime = (maintenance, userId) =>
-  registerReservedLifetime(maintenance, userId);

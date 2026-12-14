@@ -15,26 +15,22 @@ import {
 } from "./contract";
 import {
   canCreateKeywordRule,
-  fallbackCaptureCategory as chooseFallback,
+  fallbackCaptureCategory,
   findKeywordCategory,
   findKnownCaptureCategory,
   hasKeywordRule,
 } from "~/core/categories/internal/rules";
-import {
-  canOverlap,
-  interpretReference,
-  writingTaxonomy,
+import { writingTaxonomy } from "~/core/categories/internal/taxonomy";
+
+export { fallbackCaptureCategory };
+
+export { findKeywordCategory as matchKeywordCategory };
+
+export {
+  writingTaxonomy as activeCategoryTaxonomy,
+  canOverlap as compatibleCategoryReleases,
+  interpretReference as interpretCategory,
 } from "~/core/categories/internal/taxonomy";
-
-export const fallbackCaptureCategory = (direction: "inflow" | "outflow"): CategoryId =>
-  chooseFallback(direction);
-
-export const matchKeywordCategory = (
-  input: Readonly<{
-    counterparty: string;
-    rules: ReadonlyArray<Pick<KeywordRule, "id" | "keyword" | "categoryId">>;
-  }>
-): Effect.Effect<Option.Option<CategoryId>> => findKeywordCategory(input);
 
 export const listLaunchCategories = (): ReadonlyArray<Category> =>
   writingTaxonomy(currentCategoryRelease).categories;
@@ -117,9 +113,3 @@ for (const revision of decodedRelease.revisions) {
 Object.freeze(decodedRelease.revisions);
 
 export const currentCategoryRelease = Object.freeze(decodedRelease);
-
-export const activeCategoryTaxonomy: typeof writingTaxonomy = (release) => writingTaxonomy(release);
-
-export const compatibleCategoryReleases: typeof canOverlap = (input) => canOverlap(input);
-
-export const interpretCategory: typeof interpretReference = (input) => interpretReference(input);

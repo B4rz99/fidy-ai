@@ -13,12 +13,8 @@ import { buildInsightTemplateSender } from "~/shell/channels/whatsapp/internal/i
 import { buildNoticeTemplateSender } from "~/shell/channels/whatsapp/internal/notice-template";
 import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
 import { TranscriptText } from "~/core/agent/contract";
-import { makeWhatsAppDelivery as buildDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
-import {
-  OutboundHttp,
-  type OutboundHttpService,
-  makeKapsoOutboundHttp,
-} from "~/shell/outbound-http/operations";
+import { makeWhatsAppDelivery } from "~/shell/channels/whatsapp/internal/kapso-client";
+import { OutboundHttp, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 import {
   type HostedDeliveryCorrelationToken,
   type InsightTemplateSender,
@@ -39,6 +35,14 @@ import {
   type WhatsAppStatusLookupAdmission,
   type WhatsAppStatusUnavailable,
 } from "./contract";
+
+export { buildInsightTemplateSender as makeInsightTemplateSender } from "~/shell/channels/whatsapp/internal/insight-template";
+
+export { buildProactivityTemplateSender as makeProactivityTemplateSender } from "~/shell/channels/whatsapp/internal/proactivity-template";
+
+export { buildWeeklyQuestionSender as makeWeeklyQuestionSender } from "~/shell/channels/whatsapp/internal/weekly-question";
+
+export { makeWhatsAppDelivery };
 
 export const lifecycleVerifier = (
   input: Readonly<{
@@ -89,21 +93,6 @@ export const makeDeliveryVerifier = (
   });
 };
 
-export const makeInsightTemplateSender = (
-  input: Readonly<{
-    configuration: unknown;
-    outboundHttp: OutboundHttpService;
-  }>
-): InsightTemplateSender => buildInsightTemplateSender(input);
-
-export const makeProactivityTemplateSender = (
-  input: Readonly<{ configuration: unknown; outboundHttp: OutboundHttpService }>
-): ProactivityTemplateSender => buildProactivityTemplateSender(input);
-
-export const makeWeeklyQuestionSender = (
-  input: Readonly<{ configuration: unknown; outboundHttp: OutboundHttpService }>
-): WeeklyQuestionSender => buildWeeklyQuestionSender(input);
-
 export const makeHostedSender = ({
   apiKey,
   httpClient,
@@ -143,10 +132,6 @@ export const makeHostedSender = ({
     });
 };
 
-export const makeWhatsAppDelivery: (
-  input: Parameters<typeof buildDelivery>[0]
-) => WhatsAppDelivery = (input) => buildDelivery(input);
-
 export const whatsAppDirectSender = (
   input: Readonly<{
     apiKey: Redacted.Redacted<string>;
@@ -154,7 +139,7 @@ export const whatsAppDirectSender = (
     sandboxPhoneNumberId: Option.Option<string>;
   }>
 ): WhatsAppDirectSender => {
-  const client = buildDelivery({
+  const client = makeWhatsAppDelivery({
     deliveryMode: "bsuid",
     sandboxPhoneNumberId: Option.filter(input.sandboxPhoneNumberId, (id) => id.length > 0),
     outboundHttp: makeKapsoOutboundHttp(input),

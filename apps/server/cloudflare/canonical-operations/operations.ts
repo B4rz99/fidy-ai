@@ -21,12 +21,7 @@ import {
 import { queryLocalConnections } from "../connections/operations";
 import { readLocalProfile } from "../identity/operations";
 import { recurringDiscoveryIntervalMs } from "../recurring/contract";
-import {
-  batchOwnersFor,
-  hostedOwners,
-  localBatchOwners,
-  localReviewBinding,
-} from "./internal/local-owners";
+import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";
 import { keywordRuleIdFromPath, localKeywordRules } from "../categories/operations";
 import {
   canonicalAdmissionUnavailable,
@@ -49,6 +44,8 @@ import { atomicBatchOperation } from "../../src/shell/operations/contract";
 import { operationCatalog } from "../../src/shell/api";
 import { isHostedVisible } from "../../src/shell/canonical-policy/operations";
 import { getCanonicalOperationInput } from "../../src/shell/canonical-operations/operations";
+
+export { localReviewBinding as localOAuthReviewBinding } from "./internal/local-owners";
 
 const successfulMutationStatus = 200;
 
@@ -250,9 +247,6 @@ export const dispatchLocalBatchRoute = Effect.fn(
   ),
   Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
 );
-
-export const localOAuthReviewBinding: typeof localReviewBinding = (...args) =>
-  localReviewBinding(...args);
 
 const defaultReviewPageSize = 50;
 

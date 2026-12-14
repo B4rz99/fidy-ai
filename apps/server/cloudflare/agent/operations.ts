@@ -1,11 +1,5 @@
-import { foldHostedReceipt } from "./internal/local-channel-receipt";
-import { replaceProposedAnswer } from "./internal/local-answer";
-import { findWhatsAppContact as findContact } from "./internal/whatsapp-contact";
+export { foldHostedReceipt as reconcileLocalHostedReceipt } from "./internal/local-channel-receipt";
 
-export const reconcileLocalHostedReceipt: typeof foldHostedReceipt = (...args) =>
-  foldHostedReceipt(...args);
+export { replaceProposedAnswer as replaceLocalProposedAnswer } from "./internal/local-answer";
 
-export const replaceLocalProposedAnswer: typeof replaceProposedAnswer = (...args) =>
-  replaceProposedAnswer(...args);
-
-export const findWhatsAppContact: typeof findContact = (user) => findContact(user);
+export { findWhatsAppContact } from "./internal/whatsapp-contact";

@@ -1,19 +1,13 @@
 import { ConsentSubject, PATRevocationProtection } from "~/shell/consent/contract";
 import type { PATActivityAuthority } from "~/shell/audit/contract";
-import { type UserId } from "~/core/identity/contract";
 import { Effect, Option, Schema } from "effect";
-import { type SqlClient } from "effect/sql";
 import {
   type ActivePATList,
   type CreateManualPATPayload,
   PATActivityMetadata,
 } from "~/core/tokens/contract";
 import { type Unavailable } from "~/shell/public-http/contract";
-import {
-  patMetadataQuery,
-  patMetadataResponseFromRows,
-  listPATsResponse as readPATs,
-} from "~/shell/tokens/internal/list-pats";
+import { patMetadataQuery, patMetadataResponseFromRows } from "~/shell/tokens/internal/list-pats";
 import { type OwnedStatement, type PreparedRead } from "~/shell/owner-write/contract";
 import {
   expiredPATConsentIdentities,
@@ -34,6 +28,8 @@ import {
   type PATSubject,
   PairingGrantSelection,
 } from "./contract";
+
+export { listPATsResponse } from "~/shell/tokens/internal/list-pats";
 
 export const pairingMilliseconds = 600_000;
 
@@ -393,17 +389,6 @@ export const livePATAuthority = ({
     bindings: [...credential.bindings, ...Option.toArray(subject.requiredScope)],
   };
 };
-
-export const listPATsResponse = (
-  userId: UserId
-): Effect.Effect<
-  {
-    readonly data: ActivePATList;
-    readonly next: ReadonlyArray<never>;
-  },
-  Unavailable,
-  SqlClient.SqlClient
-> => readPATs(userId);
 
 export const preparePATMetadata = (
   input: Readonly<{

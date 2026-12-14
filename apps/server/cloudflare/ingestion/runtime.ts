@@ -1,16 +1,7 @@
-import { admitLocalMedia as publishMedia } from "./internal/local-media";
-import { drainIngestion } from "./internal/drain-originals";
-import { reviewRequest } from "./internal/sample-operator";
-import { reviewLocal } from "./internal/sample-review";
 import { receiveEmail } from "./internal/email-capture/reception";
-import { serveEmailCapture as serveEmail } from "./internal/email-capture/serve";
+
 import { type ForwardedEmailMessage, type NativeEmailEnvironment } from "./contract";
-import { admitLocalDocument as admitDocument } from "./internal/local-document";
-import {
-  localPendingStatement as pendingStatement,
-  localStatementActivity as statementActivity,
-} from "./internal/local-statement-work";
-import { recoverIngestion, repairIngestionAlarm } from "./internal/local-retention";
+
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { Effect } from "effect";
 
@@ -20,28 +11,37 @@ import {
   workTraceParent,
   workerRelease,
 } from "../runtime/telemetry/operations";
-import {
-  receiveNativeStatementExtraction as receiveOwnedStatements,
-  isStatementExtractionWork as recognizesStatement,
-  runStatementExtractionWorkflow,
+import { runStatementExtractionWorkflow } from "./internal/statement-delivery";
+
+export { isStatementExtractionWork } from "./internal/statement-delivery";
+
+export { isForwardedEmailWork } from "./internal/forwarded-email-delivery";
+
+export {
+  receiveNativeStatementExtraction,
+  runStatementExtractionWorkflow as executeStatementExtraction,
 } from "./internal/statement-delivery";
-import {
-  receiveForwardedEmailWork as receiveEmailWork,
-  isForwardedEmailWork as recognizesEmail,
-} from "./internal/forwarded-email-delivery";
 
-export const receiveNativeStatementExtraction: typeof receiveOwnedStatements = (input) =>
-  receiveOwnedStatements(input);
+export { receiveForwardedEmailWork } from "./internal/forwarded-email-delivery";
 
-export const executeStatementExtraction: typeof runStatementExtractionWorkflow = (input) =>
-  runStatementExtractionWorkflow(input);
+export { admitLocalDocument } from "./internal/local-document";
 
-export const isStatementExtractionWork = (body: unknown): boolean => recognizesStatement(body);
+export { localPendingStatement, localStatementActivity } from "./internal/local-statement-work";
 
-export const receiveForwardedEmailWork: typeof receiveEmailWork = (input) =>
-  receiveEmailWork(input);
+export {
+  recoverIngestion as recoverLocalIngestion,
+  repairIngestionAlarm as repairLocalIngestionAlarm,
+} from "./internal/local-retention";
 
-export const isForwardedEmailWork = (body: unknown): boolean => recognizesEmail(body);
+export { serveEmailCapture } from "./internal/email-capture/serve";
+
+export { drainIngestion as drainLocalIngestion } from "./internal/drain-originals";
+
+export { reviewRequest as handleSampleReview } from "./internal/sample-operator";
+
+export { reviewLocal as localSampleReview } from "./internal/sample-review";
+
+export { admitLocalMedia } from "./internal/local-media";
 
 type StatementCoordinator = Readonly<{ getByName: (name: string) => Pick<Fetcher, "fetch"> }>;
 
@@ -75,27 +75,3 @@ export const receiveForwardedEmail = ({
   environment: NativeEmailEnvironment;
 }>): ReturnType<typeof receiveEmail> =>
   receiveEmail(message, environment).pipe(Effect.withSpan("forwarded-email.receive"));
-
-export const admitLocalDocument: typeof admitDocument = (...args) => admitDocument(...args);
-
-export const localPendingStatement: typeof pendingStatement = (...args) =>
-  pendingStatement(...args);
-
-export const localStatementActivity: typeof statementActivity = (...args) =>
-  statementActivity(...args);
-
-export const recoverLocalIngestion: typeof recoverIngestion = (...args) =>
-  recoverIngestion(...args);
-
-export const repairLocalIngestionAlarm: typeof repairIngestionAlarm = (...args) =>
-  repairIngestionAlarm(...args);
-
-export const serveEmailCapture: typeof serveEmail = (scope) => serveEmail(scope);
-
-export const drainLocalIngestion: typeof drainIngestion = (...args) => drainIngestion(...args);
-
-export const handleSampleReview: typeof reviewRequest = (...args) => reviewRequest(...args);
-
-export const localSampleReview: typeof reviewLocal = (...args) => reviewLocal(...args);
-
-export const admitLocalMedia: typeof publishMedia = (input) => publishMedia(input);

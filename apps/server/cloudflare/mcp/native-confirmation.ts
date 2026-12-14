@@ -100,7 +100,7 @@ export const requestNativeConfirmation = (
 
     if (input.context.protocolVersion === McpProtocol.v2026_07_28.protocolVersion) {
       return NativeConfirmation.InputRequired({
-        result: new McpSchema.InputRequired({
+        result: McpSchema.InputRequired.make({
           requestState: review.reference,
           inputRequests: {
             review: {

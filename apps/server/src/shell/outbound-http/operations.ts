@@ -1,5 +1,5 @@
 import { Digest } from "effect/crypto";
-import { openAiHttp } from "~/shell/outbound-http/internal/openai-http";
+
 import { bancolombiaSandboxHttp } from "~/shell/outbound-http/internal/bancolombia-http";
 import { cliReleaseHttp } from "~/shell/outbound-http/internal/cli-release-http";
 import { oidcHttp } from "~/shell/outbound-http/internal/oidc-http";
@@ -17,6 +17,7 @@ import {
   loadWompiPrivateKey,
 } from "~/shell/secret-material/operations";
 import {
+  makeCloudflareAccessSigningKeysHttp as makeAccessSigningKeysOutboundHttp,
   makeCloudflareAccessSigningKeysHttp,
   makeOutboundHttp,
 } from "~/shell/outbound-http/internal/outbound-http";
@@ -25,12 +26,15 @@ import type {
   CliReleaseHttpService,
   DkimKeyLookupService,
   GmailForwardingHttpService,
-  OpenAiHttpService,
   OutboundHttpFailure,
   OutboundHttpRequest,
   OutboundHttpResponse,
   ProviderOidcHttpService,
 } from "./contract";
+
+export { openAiHttp as openAiOutboundHttp } from "~/shell/outbound-http/internal/openai-http";
+
+export { makeAccessSigningKeysOutboundHttp };
 
 const WompiPublicKey = Schema.String.check(
   Schema.isPattern(/^pub_(?:test|prod)_[A-Za-z0-9_-]{8,}$/u)
@@ -41,13 +45,6 @@ export type OutboundHttpService = Readonly<{
     request: OutboundHttpRequest
   ) => Effect.Effect<OutboundHttpResponse, OutboundHttpFailure>;
 }>;
-
-export const makeAccessSigningKeysOutboundHttp = (
-  input: Readonly<{
-    issuer: string;
-    httpClient: HttpClient.HttpClient;
-  }>
-): OutboundHttpService => makeCloudflareAccessSigningKeysHttp(input);
 
 export const accessSigningKeysOutboundHttp = Effect.fn(function* (issuer: string) {
   const httpClient = yield* HttpClient.HttpClient;
@@ -222,13 +219,6 @@ export class BancolombiaSandboxHttp extends Context.Service<
 
   static readonly layer = Layer.effect(this, this.make);
 }
-
-export const openAiOutboundHttp = (
-  input: Readonly<{
-    apiKey: Redacted.Redacted<string>;
-    client: HttpClient.HttpClient;
-  }>
-): OpenAiHttpService => openAiHttp(input);
 
 export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, ProviderOidcHttpService>()(
   "@fidy/server/shell/outbound-http/operations/ProviderOidcHttp"

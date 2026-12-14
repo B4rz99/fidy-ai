@@ -1,14 +1,3 @@
-import {
-  recoverRotations as nativeRecoverRotations,
-  repairRecoveryAlarm as nativeRepairRecoveryAlarm,
-  rotateLocalRecovery as nativeRotateLocalRecovery,
-} from "./internal/local-rotation";
-import {
-  expireSupportCases as nativeExpireSupportCases,
-  localSupportApproval as nativeLocalSupportApproval,
-  repairSupportRetention as nativeRepairSupportRetention,
-} from "./internal/local-support";
-
 import { Hex } from "effect/encoding";
 import {
   type UserStoreBindings,
@@ -21,10 +10,20 @@ import { type OwnedStatement } from "../../src/shell/owner-write/contract";
 import { type SupportAccessConfiguration } from "./contract";
 import { accessSigningKeysOutboundHttp } from "../../src/shell/outbound-http/operations";
 import { handleSupportProof } from "./internal/support-recovery";
-import {
-  recoveryCodeDigest as nativeRecoveryCodeDigest,
-  sampleRecoveryCode as nativeSampleRecoveryCode,
-} from "./internal/material";
+
+export { recoveryCodeDigest, sampleRecoveryCode } from "./internal/material";
+
+export {
+  repairRecoveryAlarm,
+  rotateLocalRecovery,
+  recoverRotations,
+} from "./internal/local-rotation";
+
+export {
+  localSupportApproval,
+  repairSupportRetention,
+  expireSupportCases,
+} from "./internal/local-support";
 
 export const retainedRecoveryPairingsQuery = (): OwnedStatement => ({
   sql: "SELECT pairing_id AS pairingId FROM support_recovery_cases",
@@ -42,12 +41,6 @@ export const backupRecoveryCodeQuery = (user: string): OwnedStatement => ({
   sql: "SELECT lower(hex(code_digest)) AS digest FROM backup_recovery_credentials WHERE user_id=?",
   params: [user],
 });
-
-export const recoveryCodeDigest: typeof nativeRecoveryCodeDigest = (...args) =>
-  nativeRecoveryCodeDigest(...args);
-
-export const sampleRecoveryCode: typeof nativeSampleRecoveryCode = (...args) =>
-  nativeSampleRecoveryCode(...args);
 
 const limitedStatus = 429;
 
@@ -84,21 +77,3 @@ export const nativeSupportRecovery = Effect.fn(function* (input: {
       }),
   });
 });
-
-export const repairRecoveryAlarm: typeof nativeRepairRecoveryAlarm = (...args) =>
-  nativeRepairRecoveryAlarm(...args);
-
-export const rotateLocalRecovery: typeof nativeRotateLocalRecovery = (...args) =>
-  nativeRotateLocalRecovery(...args);
-
-export const recoverRotations: typeof nativeRecoverRotations = (...args) =>
-  nativeRecoverRotations(...args);
-
-export const localSupportApproval: typeof nativeLocalSupportApproval = (...args) =>
-  nativeLocalSupportApproval(...args);
-
-export const repairSupportRetention: typeof nativeRepairSupportRetention = (...args) =>
-  nativeRepairSupportRetention(...args);
-
-export const expireSupportCases: typeof nativeExpireSupportCases = (...args) =>
-  nativeExpireSupportCases(...args);

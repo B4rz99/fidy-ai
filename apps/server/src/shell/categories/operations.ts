@@ -1,5 +1,4 @@
-import { categoryResponseFromRows } from "~/shell/categories/internal/query";
-import { Effect, Match, type Option } from "effect";
+import { Effect, Match } from "effect";
 import { listLaunchCategories } from "~/core/categories/operations";
 import type { ListCategoriesResponse } from "./contract";
 import {
@@ -20,6 +19,8 @@ import {
   checkpointSuggestedOperations,
   suggestOperation,
 } from "~/shell/canonical-operations/operations";
+
+export { categoryResponseFromRows as decodeCategoryRead } from "~/shell/categories/internal/query";
 
 const categoryRecovery = (caller: SuggestedOperationCaller): ReadonlyArray<SuggestedOperation> =>
   checkpointSuggestedOperations({
@@ -51,12 +52,15 @@ type CategoryFailureInput<Failure extends CategoryFailure> = Readonly<{
 export function toApiFailure(
   input: CategoryFailureInput<CategoryNotFound | KeywordRuleNotFound>
 ): NotFound;
+
 export function toApiFailure(
   input: CategoryFailureInput<KeywordRuleAlreadyExists | KeywordRuleLimitReached>
 ): ValidationFailed;
+
 export function toApiFailure(
   input: CategoryFailureInput<CategoryFailure>
 ): NotFound | ValidationFailed;
+
 export function toApiFailure({
   failure,
   caller,
@@ -116,7 +120,3 @@ export const categoryUnavailable = (): Unavailable =>
 
 export const listCategoriesResponse: Effect.Effect<typeof ListCategoriesResponse.Type> =
   Effect.sync(() => ({ data: listLaunchCategories(), next: [] }));
-
-export const decodeCategoryRead = (
-  result: unknown
-): Option.Option<typeof ListCategoriesResponse.Type> => categoryResponseFromRows(result);

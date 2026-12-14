@@ -1,6 +1,6 @@
 import { checkLoginMailbox, startLoginEmail } from "./internal/login-admission";
 import { verifyLoginEmail } from "./internal/login-completion";
-import { deliverPendingReplacement as deliverLocal } from "./internal/native-mail-delivery";
+
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 import {
@@ -10,27 +10,21 @@ import {
   loginStartUrl,
   loginVerifyUrl,
 } from "./contract";
-import {
-  deliverLoginEmail as deliverLogin,
-  offerLoginEmail as offerLogin,
-  repairLoginAlarm as repairLogin,
-  runLoginDelivery,
-  startLoginWorkflow as startWorkflow,
-} from "./internal/login-delivery";
+import { deliverLoginEmail as deliverLogin, runLoginDelivery } from "./internal/login-delivery";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerPromise,
   workTraceParent,
   workerRelease,
 } from "../runtime/telemetry/operations";
-import { isBrowserPairingEmailWork as recognizesPairing } from "./internal/browser-pairing-workflow";
-import { isEmailReplacementWork as recognizesReplacement } from "./internal/replacement-workflow";
 
-export const isBrowserPairingEmailWork = (value: unknown): boolean => recognizesPairing(value);
+export { isBrowserPairingEmailWork } from "./internal/browser-pairing-workflow";
 
-export const offerLoginEmail: typeof offerLogin = (...args) => offerLogin(...args);
+export { isEmailReplacementWork } from "./internal/replacement-workflow";
 
-export const repairLoginAlarm: typeof repairLogin = (...args) => repairLogin(...args);
+export { offerLoginEmail, repairLoginAlarm, startLoginWorkflow } from "./internal/login-delivery";
+
+export { deliverPendingReplacement } from "./internal/native-mail-delivery";
 
 export const localLoginEmailRequest = Effect.fn(function* ({
   request,
@@ -57,8 +51,6 @@ export const localLoginEmailRequest = Effect.fn(function* ({
   }
 });
 
-export const startLoginWorkflow: typeof startWorkflow = (...args) => startWorkflow(...args);
-
 const deliveryRuntime = ManagedRuntime.make(Layer.empty);
 
 export class BrowserPairingEmailWorkflowV1 extends WorkflowEntrypoint<
@@ -84,7 +76,3 @@ export class BrowserPairingEmailWorkflowV1 extends WorkflowEntrypoint<
     );
   }
 }
-
-export const isEmailReplacementWork = (value: unknown): boolean => recognizesReplacement(value);
-
-export const deliverPendingReplacement: typeof deliverLocal = (...args) => deliverLocal(...args);

@@ -1,5 +1,5 @@
 import { Effect, Schema, Struct } from "effect";
-import { BudgetStatus, BudgetWorkspace } from "../../../src/core/budgets/contract";
+import { BudgetStatus, BudgetWorkspace } from "~/budgets/model.pure";
 
 const statusFacts = BudgetStatus.mapMembers(
   ([under, reached, over]) => [

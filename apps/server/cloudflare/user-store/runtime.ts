@@ -7,7 +7,7 @@ import {
 import { HostedPauseNotice } from "../insights/contract";
 import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
 import { localProactivityObservations, nativePauseNotice } from "../insights/operations";
-import { BudgetThresholdEvaluation } from "../budgets/contract";
+import { BudgetThresholdEvaluation } from "../../src/budgets/budgets-contract";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,
@@ -238,7 +238,7 @@ import {
   dispatchLocalBudget,
   isLocalBudgetOperation,
   retainLocalBudgetThresholds,
-} from "../budgets/operations";
+} from "../../src/budgets/budgets";
 import { browserSessionRequest } from "./internal/browser-session";
 import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
 import { completeLocalBootstrap } from "./internal/bootstrap";

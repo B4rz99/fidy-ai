@@ -46,7 +46,7 @@ removed through canonical operations. Empty Budget/Transaction lists and the ori
 Dashboard projection were verified afterward; browser reload restored all four empty
 Widgets. No browser warnings or errors were observed. Local QA credentials were removed.
 
-The Widget belongs to [Dashboard](../../../../web/src/features/dashboard/FEATURE.md).
+The Widget belongs to [Dashboard](../../../web/src/features/dashboard/FEATURE.md).
 Proactive delivery requires a connected number; [Kapso excludes template sends from its
 sandbox](https://kapso.com/whatsapp-api-sandbox). The sender uses approved templates and BSUID
 addressing. Configure `PROACTIVITY_ENABLED` and `PROACTIVITY_TEMPLATE_JSON` through the protected

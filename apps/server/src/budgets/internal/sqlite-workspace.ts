@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { Budget, type BudgetStatusQueryParameters } from "../../../src/core/budgets/contract";
-import type { UserId } from "../../../src/core/identity/contract";
-import { readLocalTransactionAggregate } from "../../transactions/operations";
+import { Budget, type BudgetStatusQueryParameters } from "~/budgets/model.pure";
+import type { UserId } from "~/core/identity/contract";
+import { readLocalTransactionAggregate } from "../../../cloudflare/transactions/operations";
 import { type budgetParameters, budgetPeriod } from "./budget-queries";
 import { assembleBudgetReport } from "./budget-report";
 import {

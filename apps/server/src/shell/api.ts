@@ -4,7 +4,7 @@ import { TokenAuthorization } from "~/shell/authorization/contract";
 
 import { bindOperationCatalog, makeOperationCatalog } from "~/shell/canonical-catalog/contract";
 import { BrowserLoginGroup } from "~/shell/browser-login/contract";
-import { BudgetsGroup } from "~/shell/budgets/contract";
+import { BudgetsGroup } from "~/budgets/declarations";
 import { ConnectionsGroup } from "~/shell/connections/contract";
 import { CategoriesGroup } from "~/shell/categories/contract";
 import { DashboardGroup } from "~/shell/dashboard/contract";

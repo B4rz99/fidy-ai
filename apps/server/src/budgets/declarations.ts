@@ -7,7 +7,7 @@ import {
   BudgetWorkspace,
   CreateBudgetInput,
   UpdateBudgetInput,
-} from "~/core/budgets/contract";
+} from "./model.pure";
 
 import {
   NotFound,

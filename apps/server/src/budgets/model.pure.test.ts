@@ -1,4 +1,4 @@
-import { hasExactBudgetProgress } from "~/core/budgets/operations";
+import { hasExactBudgetProgress } from "./decisions.pure";
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, Result, Schema } from "effect";
 import {
@@ -13,7 +13,7 @@ import {
   BudgetStatus,
   CreateBudgetInput,
   UpdateBudgetInput,
-} from "~/core/budgets/contract";
+} from "./model.pure";
 
 const money = (amount: string): BudgetProgressFact["cap"] => ({
   amount: BigDecimal.fromStringUnsafe(amount),

@@ -1,7 +1,7 @@
 import { type DashboardDocument, type LayoutNode, type Widget } from "~/core/dashboard/contract";
 import { type DateTime, Effect, Option } from "effect";
 
-import { calculateBudgetStatus } from "~/core/budgets/operations";
+import { calculateBudgetStatus } from "~/budgets/decisions.pure";
 import {
   projectAggregateBudgetSpent,
   projectAggregateChart,

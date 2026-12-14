@@ -1,13 +1,16 @@
 import { NodeFileSystem } from "@effect/platform-node";
-import { nativeTransactionJourney, seedNativePAT } from "../financial-user-store.test-fixture";
+import {
+  nativeTransactionJourney,
+  seedNativePAT,
+} from "../../cloudflare/financial-user-store.test-fixture";
 import { type Cause, DateTime, Effect, Array as EffectArray, Option, Schema } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Budget, BudgetStatusReport } from "../../src/core/budgets/contract";
-import { IanaTimeZone } from "../../src/core/_shared/context";
-import { deriveCurrentBudgetMonth } from "../../src/core/budgets/operations";
-import { encodeMoneyAmount } from "../../src/core/_shared/money";
-import { AtomicBatchRejected } from "../../src/shell/operations/contract";
-import { canonicalRequestProtection } from "../canonical-admission/contract";
+import { Budget, BudgetStatusReport } from "./model.pure";
+import { IanaTimeZone } from "~/core/_shared/context";
+import { deriveCurrentBudgetMonth } from "./decisions.pure";
+import { encodeMoneyAmount } from "~/core/_shared/money";
+import { AtomicBatchRejected } from "~/shell/operations/contract";
+import { canonicalRequestProtection } from "../../cloudflare/canonical-admission/contract";
 
 const users = [
   "10000000-0000-4000-8000-000000000051",

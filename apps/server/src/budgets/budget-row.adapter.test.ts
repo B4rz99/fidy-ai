@@ -1,7 +1,7 @@
 import { DateTime, Effect, Exit } from "effect";
 import { expect, it } from "vitest";
-import { encodeMoneyAmount } from "../../src/core/_shared/money";
-import { budgetFromRow, budgetsFromRows } from "./internal/budget-row";
+import { encodeMoneyAmount } from "~/core/_shared/money";
+import { budgetFromRow, budgetsFromRows } from "~/budgets/internal/budget-row";
 
 const row = {
   id: "10000000-0000-4000-8000-000000000001",

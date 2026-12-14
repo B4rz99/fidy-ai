@@ -1,12 +1,12 @@
 import { Effect, Option, Schema } from "effect";
-import { BudgetId, CreateBudgetInput, UpdateBudgetInput } from "../../../src/core/budgets/contract";
-import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
+import { BudgetId, CreateBudgetInput, UpdateBudgetInput } from "~/budgets/model.pure";
+import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
-} from "../../canonical-admission/operations";
-import { RequestBodyPolicy } from "../../http/contract";
-import { boundedJsonBody } from "../../http/operations";
+} from "../../../cloudflare/canonical-admission/operations";
+import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
+import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { budgetParameters } from "./budget-queries";
 import { deleteLocalBudget, missingBudget, saveLocalBudget } from "./sqlite-planning";
 import { queryLocalBudget } from "./sqlite-workspace";

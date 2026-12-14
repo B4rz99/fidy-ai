@@ -33,7 +33,7 @@ import {
   prepareLocalBudget,
   prepareLocalBudgetDeletion,
   readLocalBudget,
-} from "../../budgets/operations";
+} from "../../../src/budgets/budgets";
 import {
   prepareLocalRecurringEdit,
   readLocalRecurringWorkspace,

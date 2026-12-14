@@ -30,8 +30,8 @@ provider rejection/ambiguity, and exact authenticated delivery callbacks. Provid
 alone does not count as delivery; provider responses in these checks are fixtures.
 
 ```sh
-bun run --cwd apps/server test:core src/core/budgets --coverage.enabled=false
-bun run --cwd apps/server test:cloudflare cloudflare/budgets --maxWorkers=1
+bun run --cwd apps/server test:core src/budgets --coverage.enabled=false
+bun run --cwd apps/server test:cloudflare src/budgets --maxWorkers=1
 bun run --cwd apps/web test src/features/dashboard/feature.test.tsx src/features/dashboard/money-presentation.test.ts src/features/dashboard/presentation.test.ts
 bun run --cwd apps/server test:cloudflare cloudflare/dashboard --maxWorkers=1
 bun run --cwd apps/server test:cloudflare cloudflare/consent/proactivity-consent.test.ts cloudflare/agent/proactivity-choice.test.ts cloudflare/insights/proactivity-runtime.test.ts --maxWorkers=1

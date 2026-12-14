@@ -1,4 +1,4 @@
-import { BudgetThresholdEvaluation } from "../../budgets/contract";
+import { BudgetThresholdEvaluation } from "../../../src/budgets/budgets-contract";
 import { commitLocalPlan, prepareLocalWrite } from "../../canonical-admission/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";

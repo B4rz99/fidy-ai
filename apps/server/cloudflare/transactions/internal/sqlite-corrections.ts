@@ -1,4 +1,4 @@
-import { BudgetThresholdEvaluation } from "../../budgets/contract";
+import { BudgetThresholdEvaluation } from "../../../src/budgets/budgets-contract";
 import { localCorrectionReview } from "./oauth-review";
 import { CategoryReference } from "../../../src/core/categories/contract";
 import { commitLocalPlan, prepareLocalWrite } from "../../canonical-admission/operations";

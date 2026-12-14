@@ -27,7 +27,7 @@ import { ResolveNeedsReviewItemInput } from "../../../src/shell/ingestion/contra
 import { CanonicalToolEvidence } from "../../../src/core/agent/contract";
 import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";
-import { Budget, CreateBudgetInput, UpdateBudgetInput } from "../../../src/core/budgets/contract";
+import { Budget, CreateBudgetInput, UpdateBudgetInput } from "../../../src/budgets/model.pure";
 import { CreateKeywordRuleInput, KeywordRule } from "../../../src/core/categories/contract";
 import { Memory, RememberInput, ReviseInput } from "../../../src/core/memory/contract";
 import {

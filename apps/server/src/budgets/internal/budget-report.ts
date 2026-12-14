@@ -1,14 +1,14 @@
 import { BigDecimal, Effect } from "effect";
-import type { CurrencyMismatch } from "../../../src/core/_shared/money";
-import { Money } from "../../../src/core/_shared/money";
+import type { CurrencyMismatch } from "~/core/_shared/money";
+import { Money } from "~/core/_shared/money";
 import type {
   AppliedBudgetMonth,
   Budget,
   BudgetStatusQueryParameters,
   BudgetStatusReport,
-} from "../../../src/core/budgets/contract";
-import { calculateBudgetStatus } from "../../../src/core/budgets/operations";
-import type { EffectiveTransactionAggregate } from "../../../src/core/transactions/contract";
+} from "~/budgets/model.pure";
+import { calculateBudgetStatus } from "~/budgets/decisions.pure";
+import type { EffectiveTransactionAggregate } from "~/core/transactions/contract";
 import { monthlySpending } from "./monthly-cash-flow";
 
 export const assembleBudgetReport = ({

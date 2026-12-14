@@ -8,7 +8,7 @@ import {
   BudgetProgress,
   type BudgetProgressFact,
   type BudgetStatus,
-} from "./contract";
+} from "./model.pure";
 
 export const deriveCurrentBudgetMonth = ({
   now,

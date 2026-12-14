@@ -1,4 +1,4 @@
-import { Budget, BudgetId } from "../../../src/core/budgets/contract";
+import { Budget, BudgetId } from "~/budgets/model.pure";
 import { Effect, Schema } from "effect";
 
 const Row = Schema.Struct({

@@ -30,8 +30,8 @@ provider rejection/ambiguity, and exact authenticated delivery callbacks. Provid
 alone does not count as delivery; provider responses in these checks are fixtures.
 
 ```sh
-bun run --cwd apps/server test:core src/core/budgets --coverage.enabled=false
-bun run --cwd apps/server test:cloudflare cloudflare/budgets --maxWorkers=1
+bun run --cwd apps/server test:core src/budgets --coverage.enabled=false
+bun run --cwd apps/server test:cloudflare src/budgets --maxWorkers=1
 bun run --cwd apps/web test src/features/dashboard/feature.test.tsx src/features/dashboard/money-presentation.test.ts src/features/dashboard/presentation.test.ts
 bun run --cwd apps/server test:cloudflare cloudflare/dashboard --maxWorkers=1
 bun run --cwd apps/server test:cloudflare cloudflare/consent/proactivity-consent.test.ts cloudflare/agent/proactivity-choice.test.ts cloudflare/insights/proactivity-runtime.test.ts --maxWorkers=1
@@ -46,7 +46,7 @@ removed through canonical operations. Empty Budget/Transaction lists and the ori
 Dashboard projection were verified afterward; browser reload restored all four empty
 Widgets. No browser warnings or errors were observed. Local QA credentials were removed.
 
-The Widget belongs to [Dashboard](../../../../web/src/features/dashboard/FEATURE.md).
+The Widget belongs to [Dashboard](../../../web/src/features/dashboard/FEATURE.md).
 Proactive delivery requires a connected number; [Kapso excludes template sends from its
 sandbox](https://kapso.com/whatsapp-api-sandbox). The sender uses approved templates and BSUID
 addressing. Configure `PROACTIVITY_ENABLED` and `PROACTIVITY_TEMPLATE_JSON` through the protected

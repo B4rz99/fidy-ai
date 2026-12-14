@@ -1,10 +1,7 @@
 import { BigDecimal } from "effect";
-import type { Currency } from "../../../src/core/_shared/money";
-import type {
-  BudgetStatusQueryParameters,
-  BudgetStatusReport,
-} from "../../../src/core/budgets/contract";
-import type { EffectiveTransactionAggregate } from "../../../src/core/transactions/contract";
+import type { Currency } from "~/core/_shared/money";
+import type { BudgetStatusQueryParameters, BudgetStatusReport } from "~/budgets/model.pure";
+import type { EffectiveTransactionAggregate } from "~/core/transactions/contract";
 
 export const monthlySpending = ({
   aggregates,

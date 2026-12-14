@@ -25,6 +25,8 @@ const safeSource = [
   /^src\/shell\/agent\/contract\.ts$/u,
   /^src\/shell\/observability\/trace\/contract\.ts$/u,
   /^src\/core\//u,
+  /^src\/[^/]+\/.*\.pure\.ts$/u,
+  /^src\/[^/]+\/declarations\.ts$/u,
   /^src\/shell\/api\.ts$/u,
   /^src\/shell\/(?:canonical-catalog|canonical-policy|authorization|operations)\/contract\.ts$/u,
   /^src\/shell\/email-authentication\/contract\.ts$/u,

@@ -1,11 +1,11 @@
 import { BigDecimal, DateTime, Effect, Exit, Schema } from "effect";
 import { expect, it } from "vitest";
-import { IanaTimeZone } from "../../src/core/_shared/context";
-import { Money } from "../../src/core/_shared/money";
-import { BudgetId, type BudgetStatus, BudgetWorkspace } from "../../src/core/budgets/contract";
-import { deriveCurrentBudgetMonth } from "../../src/core/budgets/operations";
-import { CategoryId } from "../../src/core/categories/contract";
-import { encodeBudgetWorkspace } from "./internal/workspace-encoding";
+import { IanaTimeZone } from "~/core/_shared/context";
+import { Money } from "~/core/_shared/money";
+import { BudgetId, type BudgetStatus, BudgetWorkspace } from "./model.pure";
+import { deriveCurrentBudgetMonth } from "./decisions.pure";
+import { CategoryId } from "~/core/categories/contract";
+import { encodeBudgetWorkspace } from "~/budgets/internal/workspace-encoding";
 
 const encodeOriginal = Schema.encodeEffect(Schema.toCodecJson(BudgetWorkspace));
 

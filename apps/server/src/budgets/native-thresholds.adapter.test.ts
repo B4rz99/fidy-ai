@@ -8,10 +8,10 @@ import {
   category,
   nativeBrowserWrite,
   nativeTransactionJourney,
-} from "../financial-user-store.test-fixture";
-import { native } from "../user-store.test-fixture";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { webSignupDisclosure } from "../../src/shell/consent/operations";
+} from "../../cloudflare/financial-user-store.test-fixture";
+import { native } from "../../cloudflare/user-store.test-fixture";
+import { DisclosureSnapshot } from "~/shell/consent/contract";
+import { webSignupDisclosure } from "~/shell/consent/operations";
 
 const crossed = Effect.gen(function* () {
   const db = yield* nativeTransactionJourney,

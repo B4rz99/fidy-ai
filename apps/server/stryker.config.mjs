@@ -1,4 +1,4 @@
-import { CORE_SRC } from "./source-scope.mjs";
+import { CORE_SRC, PURE_SRC } from "./source-scope.mjs";
 
 export default {
   plugins: [
@@ -9,7 +9,10 @@ export default {
   testRunner: "vitest",
   vitest: { configFile: "vitest.mutation.config.ts" },
   concurrency: 4,
-  mutate: CORE_SRC.flatMap((sourceDir) => [`${sourceDir}/**/*.ts`, `!${sourceDir}/**/*.test.ts`]),
+  mutate: [
+    ...CORE_SRC.flatMap((sourceDir) => [`${sourceDir}/**/*.ts`, `!${sourceDir}/**/*.test.ts`]),
+    ...PURE_SRC,
+  ],
   coverageAnalysis: "perTest",
   mutator: {
     excludedMutations: ["StringLiteral", "ObjectLiteral"],
@@ -21,6 +24,8 @@ export default {
   ignorePatterns: [
     "**",
     "!/src/core/**",
+    "!/src/**/*.pure.ts",
+    "!/src/**/*.pure.test.ts",
     "!/test/core/**",
     "!/package.json",
     "!/tsconfig.json",

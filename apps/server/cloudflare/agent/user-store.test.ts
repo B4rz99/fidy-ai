@@ -1,6 +1,6 @@
 import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
 import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { Budget } from "../../src/core/budgets/contract";
+import { Budget } from "../../src/budgets/model.pure";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
 import { native, nativeConnectionProfile, nativeHostedPlatform } from "../user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";

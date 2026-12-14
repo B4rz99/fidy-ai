@@ -3,7 +3,7 @@ name: Inicio smoke
 ---
 - extendedWaitUntil:
     visible:
-      id: "month-spend"
+      text: "Gastos .*"
     timeout: 30000
 - takeScreenshot: 01-inicio
 - assertVisible: "Inicio"
@@ -26,4 +26,4 @@ name: Inicio smoke
 - assertVisible: "Asistente"
 - tapOn: "Inicio"
 - assertVisible:
-    id: "month-spend"
+    text: "Gastos .*"

@@ -51,6 +51,8 @@ const smoke = Effect.fn("smokeInicio")(function* (platform: Platform) {
     `APP_ID=${appId}`,
     "-e",
     `DEV_SERVER=${devServer}`,
+    "--test-output-dir",
+    "test-results/maestro",
     flow,
   ];
 

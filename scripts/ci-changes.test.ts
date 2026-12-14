@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { selectChecks, selectNativeChecks, selectStackPlans } from "./ci-changes";
+import {
+  selectChecks,
+  selectMobileChecks,
+  selectNativeChecks,
+  selectStackPlans,
+} from "./ci-changes";
 
 const root = process.cwd();
 
@@ -64,6 +69,31 @@ describe("PR check selection", () => {
       ])
     ).toBe(true);
   });
+  it("runs the Android emulator only for mobile and shared native build inputs", () => {
+    for (const path of [
+      "apps/mobile/src/features/dashboard/screen.tsx",
+      "apps/mobile/maestro/inicio.yaml",
+      "scripts/dev-app-api.ts",
+      "scripts/install-workspace.sh",
+      ".github/actions/bun-install/action.yml",
+      ".github/workflows/ci.yml",
+      "bun.lock",
+      "apps/web/package.json",
+      "patches/runtime.patch",
+    ]) {
+      expect(selectMobileChecks([path]), path).toBe(true);
+    }
+
+    for (const path of [
+      "apps/mobile/src/features/dashboard/FEATURE.md",
+      "apps/web/src/main.tsx",
+      "apps/server/src/shell/api.ts",
+      "docs/guide.md",
+    ]) {
+      expect(selectMobileChecks([path]), path).toBe(false);
+    }
+  });
+
   it("leaves prose and agent guidance to the workspace and secret gates", () => {
     expect(
       selectedJobs([
@@ -210,6 +240,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("cloudflare-adapters=true\n");
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
+        expect(plan).toContain("mobile-android=false\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });
   });

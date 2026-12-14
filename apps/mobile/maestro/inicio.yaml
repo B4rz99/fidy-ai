@@ -5,11 +5,17 @@ name: Inicio smoke
     visible:
       id: "month-spend"
     timeout: 30000
+- takeScreenshot: 01-inicio
 - assertVisible: "Inicio"
 - assertVisible: "Acme S.A."
 - tapOn:
+    text: "Vivienda .*"
+    index: 0
+- takeScreenshot: 02-category-focused
+- tapOn:
     id: "month-spend"
 - assertVisible: "Tus transacciones llegarán aquí pronto."
+- takeScreenshot: 03-movimientos
 - tapOn: "Presupuestos"
 - assertVisible: "Presupuestos"
 - tapOn: "Asistente"

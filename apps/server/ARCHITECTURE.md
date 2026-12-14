@@ -15,12 +15,13 @@
 
 Public ingress owns edge HTTP policy. Private Core composes each transport and routes User data to its named SQLite Durable Object. Directory, Pricing, Maintenance and Erasure hold their own shared state. Infrastructure supplies bindings and resources. Domain policy stays with its server owner.
 
-## 2. Ownership and publication
+## 2. Ownership and privacy
 
-A slice owns its data and invariants; a process coordinates slices through their published
-interfaces. Pure core code is independent of shell effects and native adapters. Owners expose only
-the declarations, operations and runtime construction their callers need. Private storage and
-provider representations stay inside the owner.
+A slice owns its data and invariants; a process coordinates slices through their interfaces. Pure
+core code is independent of shell effects and native adapters. A slice's `internal/` directories
+are importable only from that slice; every other production file in the slice is part of its
+interface, and an interface file may re-export a private value. Private storage and provider
+representations stay behind that interface.
 
 | Domain area                  | Ownership                                                                     |
 | ---------------------------- | ----------------------------------------------------------------------------- |
@@ -34,8 +35,8 @@ provider representations stay inside the owner.
 
 Transactions owns effective financial facts. Financial views and planning consume those published
 facts rather than duplicating their selection rules. Shared persistence has an explicit owner;
-consumers retain their own domain policy. See [layer ownership](../../docs/adr/0003-layer-major-core-shell-and-slice-ownership.md)
-and [published interfaces](../../docs/adr/0031-published-owner-interfaces-and-visible-internals.md).
+consumers retain their own domain policy. See [slice ownership](../../docs/adr/0003-layer-major-core-shell-and-slice-ownership.md)
+and [one privacy rule](../../docs/adr/0070-one-privacy-rule-and-a-slice-major-server-tree.md).
 
 ## 3. Canonical contracts and execution
 

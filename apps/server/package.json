@@ -321,7 +321,7 @@
     "@effect/sql-sqlite-do": "4.2.1",
     "csv-parse": "7.0.3",
     "effect": "4.2.1",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "jose": "6.3.0",
     "mupdf": "1.28.6",
     "parse5": "8.1.1",
@@ -330,7 +330,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261203.1",
+    "@cloudflare/workers-types": "5.20261205.1",
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
     "@effect/vitest": "4.2.1",
@@ -341,6 +341,6 @@
     "rolldown": "1.4.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.171.0"
+    "wrangler": "4.171.1"
   }
 }

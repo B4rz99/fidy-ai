@@ -587,7 +587,18 @@
       }
     },
     {
-      "files": ["apps/server/src/core/**"],
+      "files": ["apps/server/src/**/*.ts"],
+      "rules": {
+        "anti-slop-effect/no-test-code-in-src": [
+          "error",
+          {
+            "allowColocatedSliceTests": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/core/**", "apps/server/src/**/*.pure.ts"],
       "rules": {
         "effect-guards/no-ambient-nondeterminism": "error",
         "effect-guards/no-datetime-internals": "error",

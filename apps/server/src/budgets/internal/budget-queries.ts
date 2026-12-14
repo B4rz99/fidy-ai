@@ -1,10 +1,10 @@
-import { deriveCurrentBudgetMonth } from "../../../src/core/budgets/operations";
-import type { BudgetQueryOperation } from "../contract";
+import { deriveCurrentBudgetMonth } from "~/budgets/decisions.pure";
+import type { BudgetQueryOperation } from "~/budgets/budgets-contract";
 import {
   type AppliedBudgetMonth,
   BudgetId,
   BudgetStatusQueryParameters,
-} from "../../../src/core/budgets/contract";
+} from "~/budgets/model.pure";
 import { DateTime, Option, Schema } from "effect";
 
 const statusParameters = (url: URL): Option.Option<typeof BudgetStatusQueryParameters.Type> => {

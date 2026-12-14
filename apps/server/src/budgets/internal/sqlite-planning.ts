@@ -1,14 +1,17 @@
-import { BudgetThresholdEvaluation } from "../contract";
-import { commitLocalPlan, prepareLocalWrite } from "../../canonical-admission/operations";
+import { BudgetThresholdEvaluation } from "~/budgets/budgets-contract";
+import {
+  commitLocalPlan,
+  prepareLocalWrite,
+} from "../../../cloudflare/canonical-admission/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Array as Arr, Data, DateTime, Effect, Option, Schema } from "effect";
 import type { SqlError } from "effect/sql";
-import { IanaTimeZone } from "../../../src/core/_shared/context";
-import { Currency, Money, encodeMoneyAmount } from "../../../src/core/_shared/money";
-import { Budget, type BudgetId, type UpdateBudgetInput } from "../../../src/core/budgets/contract";
-import { CategoryReference } from "../../../src/core/categories/contract";
-import { currentCategoryRelease, interpretCategory } from "../../../src/core/categories/operations";
-import type { UserId } from "../../../src/core/identity/contract";
+import { IanaTimeZone } from "~/core/_shared/context";
+import { Currency, Money, encodeMoneyAmount } from "~/core/_shared/money";
+import { Budget, type BudgetId, type UpdateBudgetInput } from "~/budgets/model.pure";
+import { CategoryReference } from "~/core/categories/contract";
+import { currentCategoryRelease, interpretCategory } from "~/core/categories/operations";
+import type { UserId } from "~/core/identity/contract";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,
@@ -16,14 +19,17 @@ import {
   notFoundRejection,
   validationRejection,
   validationRejectionWithFields,
-} from "../../canonical-admission/contract";
-import { resolveLocalCategory, retainLocalCategory } from "../../categories/operations";
-import { newId } from "../../secret-material/operations";
+} from "../../../cloudflare/canonical-admission/contract";
+import {
+  resolveLocalCategory,
+  retainLocalCategory,
+} from "../../../cloudflare/categories/operations";
+import { newId } from "../../../cloudflare/secret-material/operations";
 import {
   formatWhatsAppCategory,
   formatWhatsAppDate,
   formatWhatsAppMoney,
-} from "../../../src/shell/channels/whatsapp/operations";
+} from "~/shell/channels/whatsapp/operations";
 import { budgetsFromRows } from "./budget-row";
 
 const maximumBudgets = 128;

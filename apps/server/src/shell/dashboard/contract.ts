@@ -14,7 +14,7 @@ import {
   TransactionListWidget,
   makeLayoutNodeSchema,
 } from "~/core/dashboard/contract";
-import { type Budget, BudgetProgress } from "~/core/budgets/contract";
+import { type Budget, BudgetProgress } from "~/budgets/model.pure";
 import type { UserContext } from "~/core/identity/contract";
 
 import { type Brand, Data, Schema } from "effect";

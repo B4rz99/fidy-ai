@@ -91,7 +91,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --build tsconfig.json",
     "contracts:generate": "bun tools/contracts/generate.ts",
     "telemetry:generate": "bun tools/telemetry/generate.ts",
     "hosted-tools:generate": "bun tools/hosted-inference/generate.ts",

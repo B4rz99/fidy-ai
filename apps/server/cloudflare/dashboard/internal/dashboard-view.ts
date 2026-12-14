@@ -13,12 +13,12 @@ import {
   dashboardProjectionRanges,
 } from "../../../src/core/dashboard/operations";
 import { type DashboardFacts, DashboardUnavailable } from "../../../src/shell/dashboard/contract";
-import type { Budget } from "../../../src/core/budgets/contract";
+import type { Budget } from "../../../src/budgets/model.pure";
 import type {
   DashboardTransactionList,
   DashboardTransactionSnapshot,
 } from "../../transactions/contract";
-import { readLocalBudgetCaps } from "../../budgets/operations";
+import { readLocalBudgetCaps } from "../../../src/budgets/budgets";
 import { readLocalDashboardTransactions } from "../../transactions/operations";
 
 type LayoutWidgets = ReturnType<typeof collectLayoutWidgets>;

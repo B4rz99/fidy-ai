@@ -6,7 +6,7 @@ const estimatedSeconds = new Map(
     "categories/keyword-rules.test.ts": 63.02,
     "consent/browser.test.ts": 58.33,
     "email-authentication/native-login.test.ts": 56.22,
-    "budgets/budgets.test.ts": 53.24,
+    "src/budgets/budgets.adapter.test.ts": 53.24,
     "queue/failure-isolation.test.ts": 46.26,
     "oauth-agents/native-grant.test.ts": 42.96,
     "transactions/user-store.test.ts": 39.23,
@@ -29,7 +29,7 @@ const estimatedSeconds = new Map(
     "subscription/native-enrollment.test.ts": 22.07,
     "ingestion/native-sample.test.ts": 21.36,
     "recurring/recurring.test.ts": 20.14,
-    "budgets/user-store.test.ts": 19.54,
+    "src/budgets/user-store.adapter.test.ts": 19.54,
     "ingestion/native-statement-retention.test.ts": 19.41,
     "directory/bootstrap.test.ts": 18.96,
     "tokens/native-retention.test.ts": 18.81,
@@ -74,7 +74,7 @@ const estimatedSeconds = new Map(
     "recovery/native-retention.test.ts": 5.03,
     "ingestion/native-review-authority.test.ts": 4.63,
     "maintenance/lifetime-registry.test.ts": 4.51,
-    "budgets/native-thresholds.test.ts": 4.36,
+    "src/budgets/native-thresholds.adapter.test.ts": 4.36,
     "identity/whatsapp-replacement.test.ts": 4.34,
     "ingestion/native-ingestion-batch.test.ts": 4.11,
     "transactions/native-privacy.test.ts": 3.84,
@@ -108,7 +108,7 @@ const estimatedSeconds = new Map(
     "documents/document-parsing-worker.test.ts": 0.14,
     "documents/document-extraction-worker.test.ts": 0.12,
     "public-worker-mcp.test.ts": 0.12,
-    "budgets/workspace-encoding.test.ts": 0.08,
+    "src/budgets/workspace-encoding.adapter.test.ts": 0.08,
     "public-worker-hosted-recovery.test.ts": 0.07,
     "bancolombia-sandbox.test.ts": 0.06,
     "outbound-http/runtime.test.ts": 0.06,
@@ -120,7 +120,7 @@ const estimatedSeconds = new Map(
     "public-worker-telemetry.test.ts": 0.05,
     "subscription/daviplata-sandbox.test.ts": 0.05,
     "subscription/wompi-event.test.ts": 0.05,
-    "budgets/budget-row.test.ts": 0.04,
+    "src/budgets/budget-row.adapter.test.ts": 0.04,
     "public-worker-erasure.test.ts": 0.04,
     "agent/internal/exit-on-abort.test.ts": 0.03,
     "bancolombia-authentication/runtime.test.ts": 0.03,
@@ -154,9 +154,26 @@ export const cloudflareTestShards = ({
 }>): ReadonlyArray<ReadonlyArray<string>> => {
   if (!Number.isInteger(count) || count < 1) throw new Error("Shard count must be positive");
   const prefix = `${cloudflareRoot.replaceAll("\\", "/").replace(/\/$/u, "")}/`;
+  const serverPrefix = prefix.replace(/\/cloudflare\/$/u, "/");
 
-  const duration = (file: string): number =>
-    estimatedSeconds.get(file.replaceAll("\\", "/").slice(prefix.length)) ?? 1;
+  const duration = (file: string): number => {
+    const normalized = file.replaceAll("\\", "/");
+
+    const cloudflareKey = normalized.startsWith(prefix)
+      ? normalized.slice(prefix.length)
+      : undefined;
+
+    const serverKey =
+      serverPrefix !== prefix && normalized.startsWith(serverPrefix)
+        ? normalized.slice(serverPrefix.length)
+        : undefined;
+
+    return (
+      (cloudflareKey === undefined ? undefined : estimatedSeconds.get(cloudflareKey)) ??
+      (serverKey === undefined ? undefined : estimatedSeconds.get(serverKey)) ??
+      1
+    );
+  };
 
   const shards = Array.from({ length: count }, () => {
     const shardFiles: string[] = [];

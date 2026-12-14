@@ -2,12 +2,12 @@ import { expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Effect, Equal, Result } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { Currency, CurrencyMismatch, Money } from "~/core/_shared/money";
-import { type Budget, BudgetId } from "~/core/budgets/contract";
+import { type Budget, BudgetId } from "./model.pure";
 import {
   advanceBudgetLatch,
   calculateBudgetStatus,
   deriveCurrentBudgetMonth,
-} from "~/core/budgets/operations";
+} from "./decisions.pure";
 import { CategoryId } from "~/core/categories/contract";
 
 const money = (amount: string, currency: Currency = Currency.make("COP")): Money =>

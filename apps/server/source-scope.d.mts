@@ -8,6 +8,8 @@ export const PURE_SRC: ReadonlyArray<string>;
 
 export const DECLARATIONS_SRC: ReadonlyArray<string>;
 
+export const SHELL_ORIGIN_SRC: ReadonlyArray<string>;
+
 export const CORE_COVERAGE_INCLUDE: ReadonlyArray<string>;
 
 export const SOURCE_COVERAGE_INCLUDE: ReadonlyArray<string>;

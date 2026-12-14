@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
+import { Platform } from "react-native";
 import { Navigator } from "../../navigation/navigator";
 import { type AppRoute, routeAt, tabs } from "../../navigation/routes";
 import { run } from "../../native/app-runtime";
@@ -25,7 +26,10 @@ export default function TabsLayout(): JSX.Element {
   return (
     <NativeTabs
       tintColor={palette.text}
-      labelStyle={{ fontFamily: fontFamily.regular }}
+      labelStyle={{
+        fontFamily: fontFamily.regular,
+        ...Platform.select({ android: { fontSize: 10 } }),
+      }}
       backgroundColor={palette.canvas}
       indicatorColor={palette.secondaryPressed}
       labelVisibilityMode="labeled"

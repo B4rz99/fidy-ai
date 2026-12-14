@@ -1,6 +1,5 @@
-import { type CategoryId, DashboardPeriod } from "@fidy/server/client";
-import { Host, Picker } from "@expo/ui";
-import { Array as Arr, Match, Option, Predicate, Schema } from "effect";
+import type { CategoryId, DashboardPeriod } from "@fidy/server/client";
+import { Array as Arr, Match, Option, Predicate } from "effect";
 import { type JSX, type ReactNode, useState } from "react";
 import {
   type AccessibilityActionInfo,
@@ -16,6 +15,7 @@ import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryEmoji } from "../../ui/category-tone";
 import { Control } from "../../ui/control";
+import { MenuPicker } from "../../ui/menu-picker";
 import { Amount, Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
 import { control, rounded, spacing } from "../../ui/tokens";
@@ -43,36 +43,14 @@ export type DashboardScreenProps = Readonly<{
 
 const stackedFontScale = 1.5;
 
+const periodMenu = periodChoices.map(({ period, label }) => ({ value: period, label }));
+
 const useStacked = (): boolean => useWindowDimensions().fontScale >= stackedFontScale;
 
 const Overline = ({ children }: Readonly<{ children: string }>): JSX.Element => (
   <Text variant="label" tone="secondary" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
     {children}
   </Text>
-);
-
-const decodePeriod = Schema.decodeUnknownOption(DashboardPeriod);
-
-const PeriodPicker = ({
-  period,
-  onSelectPeriod,
-}: Readonly<{
-  period: DashboardPeriod;
-  onSelectPeriod: (period: DashboardPeriod) => void;
-}>): JSX.Element => (
-  <Host matchContents>
-    <Picker
-      appearance="menu"
-      accessibilityLabel="Periodo"
-      testID="dashboard-period"
-      selectedValue={period}
-      onValueChange={(value) => Option.map(decodePeriod(value), onSelectPeriod)}
-    >
-      {periodChoices.map((choice) => (
-        <Picker.Item key={choice.period} label={choice.label} value={choice.period} />
-      ))}
-    </Picker>
-  </Host>
 );
 
 const Header = ({
@@ -327,14 +305,19 @@ const CategoryBubble = ({
   );
 };
 
+const barHeight = (share: number, largest: number): number =>
+  barMinimumHeight + (largest > 0 ? share / largest : 0) * barGrowth;
+
 const FocusedBubble = ({
   shown,
+  largest,
   index,
   column,
   width,
   onOpenCategory,
 }: Readonly<{
   shown: CurrencySummary["bars"];
+  largest: number;
   index: number;
   column: number;
   width: number;
@@ -354,7 +337,7 @@ const FocusedBubble = ({
             left,
             right: left + column,
             width,
-            height: barMinimumHeight + bar.share * barGrowth,
+            height: barHeight(bar.share, largest),
           }}
           onOpenCategory={onOpenCategory}
         />
@@ -365,11 +348,13 @@ const FocusedBubble = ({
 
 const CategoryBar = ({
   bar,
+  largest,
   selected,
   dimmed,
   onPress,
 }: Readonly<{
   bar: CurrencySummary["bars"][number];
+  largest: number;
   selected: boolean;
   dimmed: boolean;
   onPress: () => void;
@@ -383,11 +368,7 @@ const CategoryBar = ({
       selected={selected}
       onPress={onPress}
     >
-      <Bar
-        height={barMinimumHeight + bar.share * barGrowth}
-        color={palette.chart[bar.tone]}
-        dimmed={dimmed}
-      >
+      <Bar height={barHeight(bar.share, largest)} color={palette.chart[bar.tone]} dimmed={dimmed}>
         {categoryEmoji(bar.category.id)}
       </Bar>
     </BarColumn>
@@ -429,6 +410,7 @@ const CategoryBars = ({
   const shown = summary.bars.slice(0, shownBars);
   const hidden = summary.bars.length - shownBars;
   const columns = shown.length + (hidden > 0 ? 1 : 0);
+  const largest = Math.max(0, ...summary.bars.map((bar) => bar.share));
   const column = (width - spacing.sm * (columns - 1)) / columns;
 
   const detail = Option.flatMap(selected, (id) =>
@@ -444,6 +426,7 @@ const CategoryBars = ({
           <CategoryBar
             key={bar.category.id}
             bar={bar}
+            largest={largest}
             selected={Option.contains(selected, bar.category.id)}
             dimmed={focused && !Option.contains(selected, bar.category.id)}
             onPress={() =>
@@ -464,6 +447,7 @@ const CategoryBars = ({
         onSome: (index) => (
           <FocusedBubble
             shown={shown}
+            largest={largest}
             index={index}
             column={column}
             width={width}
@@ -580,6 +564,22 @@ const SignedOutTop = (): JSX.Element => (
   </>
 );
 
+const PeriodMenu = ({
+  period,
+  onSelectPeriod,
+}: Readonly<{
+  period: DashboardPeriod;
+  onSelectPeriod: (period: DashboardPeriod) => void;
+}>): JSX.Element => (
+  <MenuPicker
+    value={period}
+    choices={periodMenu}
+    accessibilityLabel="Periodo"
+    testID="dashboard-period"
+    onSelect={onSelectPeriod}
+  />
+);
+
 const Top = ({
   state,
   onRefresh,
@@ -592,8 +592,8 @@ const Top = ({
 >): JSX.Element => {
   const palette = usePalette();
 
-  const picker = (period: DashboardPeriod): JSX.Element => (
-    <PeriodPicker period={period} onSelectPeriod={onSelectPeriod} />
+  const menu = (period: DashboardPeriod): JSX.Element => (
+    <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
   );
 
   const loaded = (
@@ -617,7 +617,7 @@ const Top = ({
         Option.match(previous, {
           onNone: () => (
             <>
-              <Header caption={Option.none()} trailing={picker(period)} />
+              <Header caption={Option.none()} trailing={menu(period)} />
               <ActivityIndicator accessibilityLabel="Cargando resumen" color={palette.text} />
             </>
           ),
@@ -626,18 +626,18 @@ const Top = ({
               summary,
               <>
                 <ActivityIndicator accessibilityLabel="Actualizando resumen" color={palette.text} />
-                {picker(period)}
+                {menu(period)}
               </>,
               false
             ),
         }),
       Failed: ({ period }) => (
         <>
-          <Header caption={Option.none()} trailing={picker(period)} />
+          <Header caption={Option.none()} trailing={menu(period)} />
           <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),
-      Ready: ({ period, summary, refreshFailed }) => loaded(summary, picker(period), refreshFailed),
+      Ready: ({ period, summary, refreshFailed }) => loaded(summary, menu(period), refreshFailed),
     })
   );
 };

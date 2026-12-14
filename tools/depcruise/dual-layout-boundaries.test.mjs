@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { boundaryViolations } from "./boundaries.mjs";
 
-/** @param {string} from - Caller. @param {string} to - Resolved target. */
-const inspect = (from, to) =>
+const inspect = (from = "", to = "") =>
   boundaryViolations(
     {
       modules: [

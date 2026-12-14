@@ -50,16 +50,17 @@ const slice = (path) => {
   return sliceDirectory.exec(path)?.[1];
 };
 
-const isPureFile = (path) => path.endsWith(".pure.ts");
+const isPureFile = (path = "") => path.endsWith(".pure.ts");
 
-const isDeclarationsFile = (path) => /^src\/(?!core\/|shell\/)[^/]+\/declarations\.ts$/u.test(path);
+const isDeclarationsFile = (path = "") =>
+  /^src\/(?!core\/|shell\/)[^/]+\/declarations\.ts$/u.test(path);
 
-const isShellContract = (path) => /^src\/shell\/.+\/contract\.ts$/u.test(path);
+const isShellContract = (path = "") => /^src\/shell\/.+\/contract\.ts$/u.test(path);
 
-const isEffectModule = (to) =>
+const isEffectModule = (to = "") =>
   to === "effect" || to.startsWith("effect/") || /(?:^|\/)node_modules\/effect\//u.test(to);
 
-const isBrowserSafeDeclarationTarget = (to) =>
+const isBrowserSafeDeclarationTarget = (to = "") =>
   isPureFile(to) ||
   to.startsWith("src/core/") ||
   /^src\/[^/]+\/declarations\.ts$/u.test(to) ||
@@ -90,7 +91,7 @@ const declarationsReason =
 const privacyReason =
   "A slice's internal directories are importable only from that slice; every other production file in the slice is part of its interface.";
 
-const ruleViolations = (from, to) => {
+const ruleViolations = (from = "", to = "") => {
   const sourceSlice = slice(from);
   const targetSlice = slice(to);
   const sameSlice = sourceSlice === targetSlice;
@@ -133,15 +134,19 @@ const ruleViolations = (from, to) => {
   );
 };
 
-const isPortableNamedFile = (path) => isPureFile(path) || isDeclarationsFile(path);
+const isPortableNamedFile = (path = "") => isPureFile(path) || isDeclarationsFile(path);
 
-const isBoundaryTarget = (from, to) =>
+const isBoundaryTarget = (from = "", to = "") =>
   serverModule.test(to) ||
   to === "cloudflare:workers" ||
   isPortableNamedFile(from) ||
   (slice(from) !== undefined && /\.[cm]?[jt]sx?$/u.test(to) && !to.includes("node_modules/"));
 
-const boundaryTargets = (from, module, packageRoot) =>
+const boundaryTargets = (
+  from = "",
+  module = { dependencies: Object.freeze([{ resolved: "" }]) },
+  packageRoot = ""
+) =>
   module.dependencies
     .map((dependency) => serverPath(dependency.resolved, packageRoot))
     .filter((to) => isBoundaryTarget(from, to));

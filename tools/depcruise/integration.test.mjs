@@ -183,3 +183,43 @@ await test("ordinary provider files cannot bypass transport or inference through
     /hosted-inference-orchestration-imports-provider: src\/shell\/memory\/internal\/summary.ts/
   );
 });
+
+await test("slice-major gates reject foreign internal imports, impure pure files, and unsafe declarations", () => {
+  const privacy = inspect("server", {
+    "src/example/internal/secret.ts": "export const secret = 1;",
+    "src/other/helper.ts":
+      'import { secret } from "~/example/internal/secret"; export const value = secret;',
+  });
+
+  assert.equal(privacy.status, 1);
+  assert.match(privacy.output, /slice-internal-is-private: src\/other\/helper\.ts/);
+
+  const purity = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/model.pure.ts":
+      'import { value } from "~/example/example"; export const pure = value;',
+  });
+
+  assert.equal(purity.status, 1);
+  assert.match(purity.output, /pure-imports-only-pure: src\/example\/model\.pure\.ts/);
+
+  const declarations = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/declarations.ts":
+      'import { value } from "~/example/example"; export type Declaration = typeof value;',
+  });
+
+  assert.equal(declarations.status, 1);
+  assert.match(
+    declarations.output,
+    /declarations-import-outside-browser-safe: src\/example\/declarations\.ts/
+  );
+
+  const allowed = inspect("server", {
+    "src/example/model.pure.ts": "export type Value = string;",
+    "src/example/declarations.ts":
+      'import { type Value } from "./model.pure"; export type Declaration = Value;',
+  });
+
+  assert.equal(allowed.status, 0, allowed.output);
+});

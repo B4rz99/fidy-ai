@@ -47,6 +47,8 @@ export default {
           "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",
+          "^src/[^/]+/declarations\\.ts$",
+          "^src/[^/]+/.*\\.pure\\.ts$",
         ],
       },
     },
@@ -56,7 +58,7 @@ export default {
       comment:
         "Server implementation consumes final owner interfaces, never the outward browser publication root (#615).",
       from: {
-        path: "^(src/(core|shell)/|cloudflare/)",
+        path: "^(?:src/(core|shell)/|cloudflare/|src/(?!core/|shell/|workers/|kernel/|test-support/)[^/]+/)",
       },
       to: {
         path: "^src/(client|browser-bootstrap|browser-transport|browser-http)\\.ts$",
@@ -100,6 +102,7 @@ export default {
         pathNot: [
           "^src/shell/public-http/contract\\.ts$",
           "^src/shell/(identity|categories|transactions|subscription|budgets|dashboard|insights|recurring|recurring-plans|connections|email-authentication|tokens|browser-login|recovery|ingestion|memory|quotas|canonical-catalog|authorization|operations)/contract\\.ts$",
+          "^src/[^/]+/declarations\\.ts$",
         ],
       },
     },
@@ -178,6 +181,7 @@ export default {
         pathNot: [
           "^src/(core|shell)/",
           "^src/(client|browser-bootstrap|browser-transport|browser-http)\\.ts$",
+          "^src/(?!core/|shell/|workers/|kernel/|test-support/)[^/]+/",
         ],
       },
       to: {

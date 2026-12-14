@@ -13,15 +13,25 @@
       "~/*": ["./src/*"]
     }
   },
+  "references": [{ "path": "./tsconfig.portable.json" }],
   "include": [
     "cloudflare/**/*.ts",
     "scripts/**/*.ts",
     "src/**/*.ts",
     "src/**/*.json",
-    "test/**/*.ts",
     "tools/contracts/**/*.ts",
     "tools/hosted-inference/**/*.ts",
     "tools/telemetry/**/*.ts"
   ],
-  "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**"]
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "src/core/**",
+    "src/shell/**",
+    "src/**/*.pure.ts",
+    "src/**/*.pure.test.ts",
+    "src/*/declarations.ts",
+    "test/**"
+  ]
 }

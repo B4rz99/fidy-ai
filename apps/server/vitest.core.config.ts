@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { CORE_EXCLUDE, CORE_SRC } from "./source-scope.mjs";
+import { CORE_COVERAGE_INCLUDE, CORE_EXCLUDE, PURE_TEST_INCLUDE } from "./source-scope.mjs";
 
 export default defineConfig({
   resolve: {
@@ -9,7 +9,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["test/core/**/*.test.ts"],
+    include: [...PURE_TEST_INCLUDE],
     clearMocks: true,
     environment: "node",
     pool: "forks",
@@ -20,7 +20,7 @@ export default defineConfig({
       all: true,
       reportsDirectory: "coverage",
       reporter: ["text", "json"],
-      include: CORE_SRC.map((sourceDir) => `${sourceDir}/**/*.ts`),
+      include: [...CORE_COVERAGE_INCLUDE],
       exclude: [...CORE_EXCLUDE],
       thresholds: {
         lines: 90,

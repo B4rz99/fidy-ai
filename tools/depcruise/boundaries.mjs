@@ -1,6 +1,6 @@
 import { relative, resolve } from "node:path";
 
-const serverModule = /^(?:src\/(?:core|shell)|cloudflare)\//u;
+const serverModule = /^(?:src\/|cloudflare\/)/u;
 
 const testSource = /(?:\.(?:test|spec|fixture)|\.test-fixture)\.[cm]?[jt]sx?$/u;
 
@@ -27,26 +27,117 @@ const sharedTestSupport = new Set([
 
 /** @param {string} path - Every registered harness and fixture is test-only, independently of its composition role. */
 const isTestSupport = (path) =>
-  testSource.test(path) || sharedTestSupport.has(path) || testRunner.has(path);
+  testSource.test(path) ||
+  sharedTestSupport.has(path) ||
+  testRunner.has(path) ||
+  path.startsWith("src/test-support/");
 
 /** @param {string} source - Resolved graph module. @param {string} packageRoot - Graph cwd. */
 export const serverPath = (source, packageRoot) =>
   relative(packageRoot, resolve(packageRoot, source)).replaceAll("\\", "/");
 
+const oldSlice =
+  /^(?:src\/(?:core|shell)\/(?:channels\/)?|cloudflare\/|test\/(?:core|shell)\/(?:channels\/)?)([^/]+)\//u;
+
+const sliceDirectory = /^src\/(?!core\/|shell\/|workers\/|kernel\/|test-support\/)([^/]+)\//u;
+
 /** @param {string} path - Server-relative module path. */
 const slice = (path) => {
-  const match =
-    /^(?:src\/(?:core|shell)\/(?:channels\/)?|cloudflare\/|test\/(?:core|shell)\/(?:channels\/)?)([^/]+)\//u.exec(
-      path
-    );
+  const legacy = oldSlice.exec(path)?.[1];
 
-  return match?.[1];
+  if (legacy !== undefined) return legacy;
+
+  return sliceDirectory.exec(path)?.[1];
 };
+
+const isPureFile = (path) => path.endsWith(".pure.ts");
+
+const isDeclarationsFile = (path) => /^src\/(?!core\/|shell\/)[^/]+\/declarations\.ts$/u.test(path);
+
+const isShellContract = (path) => /^src\/shell\/.+\/contract\.ts$/u.test(path);
+
+const isBrowserSafeDeclarationTarget = (to) =>
+  isPureFile(to) ||
+  to.startsWith("src/core/") ||
+  /^src\/[^/]+\/declarations\.ts$/u.test(to) ||
+  isShellContract(to) ||
+  to === "src/shell/api.ts";
 
 /** @typedef {{name: string, from: string, to: string, reason: string}} PublicationViolation */
 
 /** @typedef {{ source: string, dependencies: readonly { resolved: string }[] }} GraphModule */
 /** @typedef {{ modules: readonly GraphModule[] }} Graph */
+
+const testCodeReason =
+  "Test code and fixtures never become production authority, even through an approved application composition.";
+
+const portablePlatformReason =
+  "Portable core and shell never import a Cloudflare implementation; native adapters depend on portable declarations and behavior.";
+
+const corePlatformReason =
+  "The functional core knows no shell, platform or runtime composition, including through type-only edges.";
+
+const pureReason =
+  "A *.pure.ts file imports only *.pure.ts files, the pure core tree and the pure parts of effect.";
+
+const declarationsReason =
+  "declarations.ts imports only declarations, shell contracts, *.pure.ts, the pure core tree, the API assembly and effect.";
+
+const privacyReason =
+  "A slice's internal directories are importable only from that slice; every other production file in the slice is part of its interface.";
+
+const ruleViolations = (from, to) => {
+  const sourceSlice = slice(from);
+  const targetSlice = slice(to);
+  const sameSlice = sourceSlice === targetSlice;
+
+  return [
+    {
+      name: "production-imports-test-code",
+      reason: testCodeReason,
+      violated: () => isTestSupport(to) && !isTestSupport(from),
+    },
+    {
+      name: "portable-imports-platform",
+      reason: portablePlatformReason,
+      violated: () => /^src\/(?:core|shell)\//u.test(from) && /^cloudflare[/:]/u.test(to),
+    },
+    {
+      name: "core-imports-platform",
+      reason: corePlatformReason,
+      violated: () =>
+        from.startsWith("src/core/") && !to.startsWith("src/core/") && !isPureFile(to),
+    },
+    {
+      name: "pure-imports-only-pure",
+      reason: pureReason,
+      violated: () => isPureFile(from) && !isPureFile(to) && !to.startsWith("src/core/"),
+    },
+    {
+      name: "declarations-import-outside-browser-safe",
+      reason: declarationsReason,
+      violated: () =>
+        isDeclarationsFile(from) && !isBrowserSafeDeclarationTarget(to) && to !== "effect",
+    },
+    {
+      name: "slice-internal-is-private",
+      reason: privacyReason,
+      violated: () => targetSlice !== undefined && /\/internal\//u.test(to) && !sameSlice,
+    },
+  ].flatMap((rule) =>
+    rule.violated() ? [{ name: rule.name, reason: rule.reason, from, to }] : []
+  );
+};
+
+const boundaryTargets = (from, module, packageRoot) =>
+  module.dependencies
+    .map((dependency) => serverPath(dependency.resolved, packageRoot))
+    .filter(
+      (to) =>
+        serverModule.test(to) ||
+        to === "cloudflare:workers" ||
+        (slice(from) !== undefined && /\.[cm]?[jt]sx?$/u.test(to) && !to.includes("node_modules/"))
+    );
 
 /**
  * @param {Graph} report - Complete resolved graph.
@@ -60,52 +151,7 @@ export const boundaryViolations = (report, packageRoot) => {
 
   return [...modules]
     .filter(([path]) => !path.includes("node_modules/"))
-    .flatMap(([from, module]) => {
-      const targets = module.dependencies
-        .map((dependency) => serverPath(dependency.resolved, packageRoot))
-        .filter(
-          (to) =>
-            serverModule.test(to) ||
-            to === "cloudflare:workers" ||
-            (slice(from) !== undefined &&
-              /\.[cm]?[jt]sx?$/u.test(to) &&
-              !to.includes("node_modules/"))
-        );
-
-      const sourceSlice = slice(from);
-
-      return targets.flatMap((to) => {
-        const targetSlice = slice(to);
-        const sameSlice = sourceSlice === targetSlice;
-
-        return [
-          {
-            name: "production-imports-test-code",
-            reason:
-              "Test code and fixtures never become production authority, even through an approved application composition.",
-            violated: () => isTestSupport(to) && !isTestSupport(from),
-          },
-          {
-            name: "portable-imports-platform",
-            reason:
-              "Portable core and shell never import a Cloudflare implementation; native adapters depend on portable declarations and behavior.",
-            violated: () => /^src\/(?:core|shell)\//u.test(from) && /^cloudflare[/:]/u.test(to),
-          },
-          {
-            name: "core-imports-platform",
-            reason:
-              "The functional core knows no shell, platform or runtime composition, including through type-only edges.",
-            violated: () => from.startsWith("src/core/") && !to.startsWith("src/core/"),
-          },
-          {
-            name: "slice-internal-is-private",
-            reason:
-              "A slice's internal directories are importable only from that slice; every other production file in the slice is part of its interface.",
-            violated: () => targetSlice !== undefined && /\/internal\//u.test(to) && !sameSlice,
-          },
-        ].flatMap((rule) =>
-          rule.violated() ? [{ name: rule.name, reason: rule.reason, from, to }] : []
-        );
-      });
-    });
+    .flatMap(([from, module]) =>
+      boundaryTargets(from, module, packageRoot).flatMap((to) => ruleViolations(from, to))
+    );
 };

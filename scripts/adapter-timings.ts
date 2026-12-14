@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 const successfulReport = Schema.Struct({
   success: Schema.Literal(true),
@@ -29,15 +29,33 @@ export const timingRuns = Schema.Array(timingRun);
 
 const millisecondsPerSecond = 1000;
 
+const timingFile = (name: string): Option.Option<string> => {
+  const normalized = name.replaceAll("\\", "/");
+  const cloudflareMarker = "/apps/server/cloudflare/";
+  const cloudflarePosition = normalized.lastIndexOf(cloudflareMarker);
+
+  if (cloudflarePosition >= 0) {
+    return Option.some(normalized.slice(cloudflarePosition + cloudflareMarker.length));
+  }
+
+  const serverMarker = "/apps/server/";
+  const serverPosition = normalized.lastIndexOf(serverMarker);
+
+  if (serverPosition < 0) return Option.none();
+
+  const file = normalized.slice(serverPosition + serverMarker.length);
+
+  return /^src\/.+\.adapter\.test\.ts$/u.test(file) ? Option.some(file) : Option.none();
+};
+
 const runSamples = (run: typeof timingRun.Type): ReadonlyMap<string, number> => {
   const files = new Map<string, number>();
 
   for (const result of run.reports.flatMap((report) => report.testResults)) {
-    const marker = "/apps/server/cloudflare/";
-    const position = result.name.replaceAll("\\", "/").lastIndexOf(marker);
+    const file = Option.getOrElse(timingFile(result.name), () => {
+      throw new Error(`Not a Cloudflare file: ${result.name}`);
+    });
 
-    if (position < 0) throw new Error(`Not a Cloudflare file: ${result.name}`);
-    const file = result.name.replaceAll("\\", "/").slice(position + marker.length);
     const seconds = (result.endTime - result.startTime) / millisecondsPerSecond;
 
     if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Invalid timing: ${file}`);

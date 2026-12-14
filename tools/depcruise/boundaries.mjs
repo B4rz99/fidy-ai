@@ -56,12 +56,16 @@ const isDeclarationsFile = (path) => /^src\/(?!core\/|shell\/)[^/]+\/declaration
 
 const isShellContract = (path) => /^src\/shell\/.+\/contract\.ts$/u.test(path);
 
+const isEffectModule = (to) =>
+  to === "effect" || to.startsWith("effect/") || /(?:^|\/)node_modules\/effect\//u.test(to);
+
 const isBrowserSafeDeclarationTarget = (to) =>
   isPureFile(to) ||
   to.startsWith("src/core/") ||
   /^src\/[^/]+\/declarations\.ts$/u.test(to) ||
   isShellContract(to) ||
-  to === "src/shell/api.ts";
+  to === "src/shell/api.ts" ||
+  isEffectModule(to);
 
 /** @typedef {{name: string, from: string, to: string, reason: string}} PublicationViolation */
 
@@ -111,13 +115,13 @@ const ruleViolations = (from, to) => {
     {
       name: "pure-imports-only-pure",
       reason: pureReason,
-      violated: () => isPureFile(from) && !isPureFile(to) && !to.startsWith("src/core/"),
+      violated: () =>
+        isPureFile(from) && !isPureFile(to) && !to.startsWith("src/core/") && !isEffectModule(to),
     },
     {
       name: "declarations-import-outside-browser-safe",
       reason: declarationsReason,
-      violated: () =>
-        isDeclarationsFile(from) && !isBrowserSafeDeclarationTarget(to) && to !== "effect",
+      violated: () => isDeclarationsFile(from) && !isBrowserSafeDeclarationTarget(to),
     },
     {
       name: "slice-internal-is-private",
@@ -129,15 +133,18 @@ const ruleViolations = (from, to) => {
   );
 };
 
+const isPortableNamedFile = (path) => isPureFile(path) || isDeclarationsFile(path);
+
+const isBoundaryTarget = (from, to) =>
+  serverModule.test(to) ||
+  to === "cloudflare:workers" ||
+  isPortableNamedFile(from) ||
+  (slice(from) !== undefined && /\.[cm]?[jt]sx?$/u.test(to) && !to.includes("node_modules/"));
+
 const boundaryTargets = (from, module, packageRoot) =>
   module.dependencies
     .map((dependency) => serverPath(dependency.resolved, packageRoot))
-    .filter(
-      (to) =>
-        serverModule.test(to) ||
-        to === "cloudflare:workers" ||
-        (slice(from) !== undefined && /\.[cm]?[jt]sx?$/u.test(to) && !to.includes("node_modules/"))
-    );
+    .filter((to) => isBoundaryTarget(from, to));
 
 /**
  * @param {Graph} report - Complete resolved graph.

@@ -32,6 +32,15 @@ await test("a pure file imports only pure files and the pure core tree", () => {
   assert.deepEqual(inspect("src/example/model.pure.ts", "src/example/rules.pure.ts"), []);
   assert.deepEqual(inspect("src/example/model.pure.ts", "src/core/example/contract.ts"), []);
   assert.deepEqual(inspect("src/core/example/operations.ts", "src/example/model.pure.ts"), []);
+  assert.deepEqual(
+    inspect("src/example/model.pure.ts", "../../node_modules/effect/dist/index.js"),
+    []
+  );
+  assert.ok(
+    inspect("src/example/model.pure.ts", "../../node_modules/other/index.js").includes(
+      "pure-imports-only-pure"
+    )
+  );
 });
 
 await test("declarations import only browser-safe declarations and pure files", () => {
@@ -47,6 +56,7 @@ await test("declarations import only browser-safe declarations and pure files", 
     "src/other/declarations.ts",
     "src/shell/public-http/contract.ts",
     "src/shell/api.ts",
+    "../../node_modules/effect/dist/index.js",
   ]) {
     assert.deepEqual(inspect("src/example/declarations.ts", allowed), [], allowed);
   }

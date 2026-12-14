@@ -70,7 +70,7 @@ export default {
       comment:
         'A module under src/core imported the platform or an I/O builtin. This is the rule that actually holds "core is testable without a container": every path-scoped fence would permit `import { FileSystem } from "@effect/platform"` inside a core module, because the import never touches src/shell/ at all (ARCHITECTURE.md §3). Whatever the value is, take it as a parameter and let the shell read it.',
       from: {
-        path: "^src/core/",
+        path: "^(?:src/core/|src/.*\\.pure\\.ts$)",
       },
       to: {
         path: "(^|.*/)node_modules/@effect/platform|(^|.*/)node_modules/effect/(dist|src)/(http|http-api)(/|$)|^(node:|bun:)|^(fs|http|https|net|os|child_process|stream|dns|tls|timers|cluster|worker_threads)(/|$)",

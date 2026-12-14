@@ -223,3 +223,13 @@ await test("slice-major gates reject foreign internal imports, impure pure files
 
   assert.equal(allowed.status, 0, allowed.output);
 });
+
+await test("a slice-major pure file cannot import node builtins", () => {
+  const result = inspect("server", {
+    "src/example/x.pure.ts":
+      'import { readFileSync } from "node:fs"; export const read = readFileSync;',
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.output, /core-imports-the-world: src\/example\/x\.pure\.ts/);
+});

@@ -7,6 +7,7 @@ import {
   PaymentSubmission,
   PreparedPaymentEnrollment,
   Price,
+  RefundStartFailure,
   SubscriptionOffers,
   WompiContractEvidence,
 } from "./model.pure";
@@ -35,6 +36,24 @@ const weekly = price("22700000-0000-4000-8000-000000000001", "weekly", "9900");
 const monthly = price("22700000-0000-4000-8000-000000000002", "monthly", "28900");
 
 const yearly = price("22700000-0000-4000-8000-000000000003", "yearly", "289900");
+
+it("accepts every refund start failure and rejects an unknown failure", () => {
+  for (const failure of [
+    "unsupported",
+    "charge-unavailable",
+    "amount-exceeds-remaining",
+    "currency-mismatch",
+    "idempotency-conflict",
+    "limited",
+    "unavailable",
+  ]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(RefundStartFailure)(failure))).toBe(true);
+  }
+
+  expect(
+    Result.isFailure(Schema.decodeUnknownResult(RefundStartFailure)("provider-declined"))
+  ).toBe(true);
+});
 
 it("accepts the exact ordered launch Subscription offers", () => {
   const decoded = Schema.decodeResult(SubscriptionOffers)([weekly, monthly, yearly]);

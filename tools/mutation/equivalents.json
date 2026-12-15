@@ -957,17 +957,17 @@
       ]
     },
     "src/subscription/model.pure.ts": {
-      "sourceSha256": "574aef9060eaf53a5dbd040e730a38c9cbd59e54bc3e057a637b6af937f32a8d",
+      "sourceSha256": "fb331c94cf1121e37e593060b93ac333ae6869fa5f95bf3617fe832585520e48",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 37,
-              "line": 90
+              "line": 98
             },
             "start": {
               "column": 9,
-              "line": 90
+              "line": 98
             }
           },
           "mutatorName": "OptionalChaining",

@@ -9,14 +9,12 @@ concurrency:
   group: cli-release-candidates-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  packages:
-    name: Package (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+  plan:
+    name: Plan candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      package: ${{ github.event_name == 'workflow_dispatch' || (steps.plan.outputs.cli-native == 'true' && (steps.plan.outputs.cli-native-harness == 'true' || steps.cli-release.outputs.changed == 'true')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,35 +28,60 @@ jobs:
       - uses: ./.github/actions/bun-runtime
       - name: Plan native evidence from the complete PR diff
         id: plan
-        shell: bash
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            echo 'cli-native=true' >> "$GITHUB_OUTPUT"
-          else
-            bun scripts/ci-changes.ts
-          fi
+        run: bun scripts/ci-changes.ts
       - name: Require an explicit native selection
-        shell: bash
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         env:
           NATIVE_SELECTED: ${{ steps.plan.outputs.cli-native }}
-        run: '[[ "$NATIVE_SELECTED" == true || "$NATIVE_SELECTED" == false ]]'
+          HARNESS_SELECTED: ${{ steps.plan.outputs.cli-native-harness }}
+        run: '[[ "$NATIVE_SELECTED" =~ ^(true|false)$ && "$HARNESS_SELECTED" =~ ^(true|false)$ ]]'
       - name: Record unchanged CLI build inputs
         if: ${{ steps.plan.outputs.cli-native == 'false' }}
-        shell: bash
         run: echo 'CLI build inputs are unchanged; native packaging is not selected.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record changed native verification harness
+        if: ${{ steps.plan.outputs.cli-native-harness == 'true' }}
+        run: echo 'The native verification harness changed; candidates are packaged on every platform.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/bun-install
+        if: ${{ steps.plan.outputs.cli-native == 'true' && steps.plan.outputs.cli-native-harness == 'false' }}
+        with:
+          cache: "true"
+          save-cache: "false"
+      - name: Compare the CLI with its published trunk release
+        id: cli-release
+        if: ${{ steps.plan.outputs.cli-native == 'true' && steps.plan.outputs.cli-native-harness == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/cli-release/release.py compare
+  packages:
+    name: Package (${{ matrix.os }})
+    needs: plan
+    if: ${{ needs.plan.outputs.package == 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-runtime
       - name: Install frozen CLI dependencies
-        if: ${{ steps.plan.outputs.cli-native == 'true' }}
         shell: bash
         run: bash scripts/install-workspace.sh --cli-release
       - name: Build native standalone release candidate
-        if: ${{ steps.plan.outputs.cli-native == 'true' }}
         shell: bash
         run: bash scripts/cli-release/build.sh
       - name: Verify repeat-build archive identity
-        if: ${{ steps.plan.outputs.cli-native == 'true' }}
         shell: bash
         run: |
           bash scripts/cli-release/build.sh dist/cli-repeat
@@ -66,19 +89,17 @@ jobs:
             cmp "$archive" "dist/cli-repeat/$(basename "$archive")"
           done
       - name: Verify release selection and failure safety
-        if: ${{ steps.plan.outputs.cli-native == 'true' && runner.os != 'Windows' }}
+        if: ${{ runner.os != 'Windows' }}
         run: python3 scripts/cli-release/test-release.py
       - name: Test POSIX installer failure safety
-        if: ${{ steps.plan.outputs.cli-native == 'true' && runner.os != 'Windows' }}
+        if: ${{ runner.os != 'Windows' }}
         run: python3 scripts/cli-release/test-install.py
       - name: Test Windows installer and corruption safety
-        if: ${{ steps.plan.outputs.cli-native == 'true' && runner.os == 'Windows' }}
+        if: ${{ runner.os == 'Windows' }}
         shell: pwsh
         run: ./scripts/cli-release/test-install.ps1
       - uses: ./.github/actions/packaged-cli-check
-        if: ${{ steps.plan.outputs.cli-native == 'true' }}
       - name: Preserve candidate archives and checksums
-        if: ${{ steps.plan.outputs.cli-native == 'true' }}
         timeout-minutes: 2
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

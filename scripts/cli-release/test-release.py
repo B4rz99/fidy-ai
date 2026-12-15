@@ -196,6 +196,47 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
         self.assertFalse(next_plan['changed'])
         self.assertEqual(next_plan['version'], '0.1.0')
 
+    def compare(self, *args):
+        outputs = self.root / 'outputs'
+        outputs.unlink(missing_ok=True)
+        summary = self.root / 'summary'
+        summary.unlink(missing_ok=True)
+        result = subprocess.run(['python3', 'scripts/cli-release/release.py', 'compare', *args],
+                                cwd=self.root, env=dict(self.env, GITHUB_STEP_SUMMARY=str(summary)),
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return outputs.read_text(), summary.read_text()
+
+    def test_comparison_without_a_published_release_selects_candidates(self):
+        outputs, summary = self.compare()
+        self.assertEqual(outputs, 'changed=true\n')
+        self.assertIn('No published CLI release', summary)
+
+    def test_comparison_skips_candidates_only_while_the_cli_matches_its_published_release(self):
+        self.retain(self.plan())
+        (self.root / 'unrelated-web.ts').write_text('changed web behavior')
+        outputs, summary = self.compare()
+        self.assertEqual(outputs, 'changed=false\n')
+        self.assertIn('matches published cli-v0.1.0', summary)
+        self.contract.write_text('export const version = "contract-two";')
+        outputs, summary = self.compare()
+        self.assertEqual(outputs, 'changed=true\n')
+        self.assertIn('differs from published cli-v0.1.0', summary)
+
+    def test_comparison_selects_candidates_when_a_covered_bundle_reads_beyond_the_release(self):
+        self.retain(self.plan())
+        harness = self.root / 'apps/cli/test'
+        harness.mkdir()
+        (harness / 'fixture.ts').write_text('export const fixture = 1;')
+        (harness / 'store.ts').write_text('import { version } from "../src/contract"; import { fixture } from "./fixture"; console.log(version, fixture);')
+        outputs, _ = self.compare('--covering', 'apps/cli/test/store.ts', '--harness', 'apps/cli/test/')
+        self.assertEqual(outputs, 'changed=false\n')
+        (self.root / 'apps/cli/src/test-only.ts').write_text('export const extra = 2;')
+        (harness / 'store.ts').write_text('import { extra } from "../src/test-only"; import { fixture } from "./fixture"; console.log(extra, fixture);')
+        outputs, summary = self.compare('--covering', 'apps/cli/test/store.ts', '--harness', 'apps/cli/test/')
+        self.assertEqual(outputs, 'changed=true\n')
+        self.assertIn('apps/cli/src/test-only.ts', summary)
+
     def publication(self, corrupt=False, missing=False, superseded=False, immutable=True):
         plan = self.plan()
         directory = self.root / 'assets'

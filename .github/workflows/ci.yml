@@ -23,7 +23,7 @@ jobs:
       builds: ${{ steps.plan.outputs.builds }}
       unit: ${{ steps.plan.outputs.unit }}
       cli-native-package: ${{ steps.plan.outputs.cli-native }}
-      cli-native: ${{ steps.plan.outputs.cli-native }}
+      cli-native-harness: ${{ steps.plan.outputs.cli-native-harness }}
       mobile-android: ${{ steps.plan.outputs.mobile-android }}
       cloudflare-adapters: ${{ steps.plan.outputs.cloudflare-adapters }}
       cloudflare-infra: ${{ steps.plan.outputs.cloudflare-infra }}
@@ -513,6 +513,10 @@ jobs:
     name: Package CLI native conformance
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      native-stores: ${{ steps.published-cli.outputs.native-stores || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -530,6 +534,17 @@ jobs:
           bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
           docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - uses: ./.github/actions/bun-install
+      - name: Compare the CLI with its published trunk release
+        id: cli-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/cli-release/release.py compare --covering apps/cli/test/native-store.ts --harness apps/cli/test/
+      - name: Skip native stores for the published CLI
+        id: published-cli
+        if: ${{ steps.cli-release.outputs.changed == 'false' && needs.changes.outputs.cli-native-harness == 'false' }}
+        run: |
+          echo 'native-stores=false' >> "$GITHUB_OUTPUT"
+          echo 'The CLI and its native store harness are unchanged; macOS and Windows native stores are not selected.' >> "$GITHUB_STEP_SUMMARY"
       - name: Bundle the real credential adapter and native probe
         run: bun run --cwd apps/cli build:native
       - name: Select native package cache identity
@@ -574,8 +589,8 @@ jobs:
           [[ "$result" == 0 ]]
 
   cli-native:
-    needs: [changes, cli-native-package]
-    if: ${{ needs.changes.outputs.cli-native == 'true' }}
+    needs: cli-native-package
+    if: ${{ needs.cli-native-package.outputs.native-stores == 'true' }}
     name: CLI native store (${{ matrix.os }})
     timeout-minutes: 5
     runs-on: ${{ matrix.os }}

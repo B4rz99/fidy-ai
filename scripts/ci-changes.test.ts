@@ -3,6 +3,7 @@ import {
   selectChecks,
   selectMobileChecks,
   selectNativeChecks,
+  selectNativeHarness,
   selectStackPlans,
 } from "./ci-changes";
 
@@ -91,6 +92,28 @@ describe("PR check selection", () => {
       "docs/guide.md",
     ]) {
       expect(selectMobileChecks([path]), path).toBe(false);
+    }
+  });
+
+  it("forces native verification when its harness changes, which the CLI release identity excludes", () => {
+    for (const path of [
+      "apps/cli/test/native-store.ts",
+      "apps/cli/test/windows-persistence.ps1",
+      "scripts/cli-release/test-install.py",
+      "scripts/cli-release/test-install.ps1",
+      ".github/actions/packaged-cli-check/action.yml",
+    ]) {
+      expect(selectNativeHarness([path]), path).toBe(true);
+    }
+
+    for (const path of [
+      "apps/cli/src/main.ts",
+      "apps/server/src/api.ts",
+      "scripts/cli-release/release.py",
+      ".github/workflows/cli-release-build.yml",
+      "apps/cli/test/FEATURE.md",
+    ]) {
+      expect(selectNativeHarness([path]), path).toBe(false);
     }
   });
 
@@ -240,6 +263,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("cloudflare-adapters=true\n");
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
+        expect(plan).toContain("cli-native-harness=false\n");
         expect(plan).toContain("mobile-android=false\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });

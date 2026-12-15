@@ -65,6 +65,7 @@ const smoke = Effect.fn("smokeInicio")(function* (platform: Platform) {
   yield* step("open inicio", process.execPath, app(["--remote", "open", "inicio"]));
   yield* step("state", process.execPath, app(["--remote", "state"]));
   yield* step("inicio", "maestro", maestro("maestro/inicio.yaml"));
+  yield* step("login prototype", "maestro", maestro("maestro/prototype-login.yaml"));
 });
 
 Schema.decodeUnknownEffect(Platform)(Bun.argv[2] ?? "ios").pipe(

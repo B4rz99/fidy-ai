@@ -1,0 +1,57 @@
+appId: ${APP_ID}
+name: Login prototype screenshots
+---
+- openLink: "fidy://prototype?state=login"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-login"
+    timeout: 15000
+- takeScreenshot: "login-login"
+- openLink: "fidy://prototype?state=signup"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-signup"
+    timeout: 15000
+- takeScreenshot: "login-signup"
+- openLink: "fidy://prototype?state=signup-accepted"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-signup-accepted"
+    timeout: 15000
+- takeScreenshot: "login-signup-accepted"
+- openLink: "fidy://prototype?state=waiting"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-waiting"
+    timeout: 15000
+- takeScreenshot: "login-waiting"
+- openLink: "fidy://prototype?state=cancelled"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-cancelled"
+    timeout: 15000
+- takeScreenshot: "login-cancelled"
+- openLink: "fidy://prototype?state=uncertain"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-uncertain"
+    timeout: 15000
+- takeScreenshot: "login-uncertain"
+- openLink: "fidy://prototype?state=expired"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-expired"
+    timeout: 15000
+- takeScreenshot: "login-expired"
+- openLink: "fidy://prototype?state=recovery-code"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-recovery-code"
+    timeout: 15000
+- takeScreenshot: "login-recovery-code"
+- openLink: "fidy://prototype?state=consent-failed"
+- extendedWaitUntil:
+    visible:
+      id: "prototype-consent-failed"
+    timeout: 15000
+- takeScreenshot: "login-consent-failed"

@@ -1,10 +1,10 @@
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
-import { recurringDiscoveryIntervalMs } from "../../recurring/contract";
+import { recurringDiscoveryIntervalMs } from "../../../src/recurring/recurring-contract";
 import {
   prepareLocalInsight,
   prepareLocalReminder,
   readLocalDigestReport,
-} from "../../insights/operations";
+} from "../../../src/insights/insights";
 import { prepareLocalMemory } from "../../memory/operations";
 import { prepareLocalConnection } from "../../connections/operations";
 import { userOwnedAgentCapability } from "../../../src/shell/canonical-policy/contract";
@@ -28,19 +28,19 @@ import {
   prepareLocalCorrection,
   prepareLocalDeletion,
   prepareLocalPair,
-} from "../../transactions/operations";
+} from "../../../src/transactions/transactions";
 import {
   prepareLocalBudget,
   prepareLocalBudgetDeletion,
   readLocalBudget,
-} from "../../budgets/operations";
+} from "../../../src/budgets/budgets";
 import {
   prepareLocalRecurringEdit,
   readLocalRecurringWorkspace,
-} from "../../recurring-plans/operations";
-import { readLocalRecurringSeries } from "../../recurring/operations";
-import { prepareLocalDashboard, readLocalDashboard } from "../../dashboard/operations";
-import { newKeywordRuleId, prepareLocalKeywordRule } from "../../categories/operations";
+} from "../../../src/recurring-plans/recurring-plans";
+import { readLocalRecurringSeries } from "../../../src/recurring/recurring";
+import { prepareLocalDashboard, readLocalDashboard } from "../../../src/dashboard/dashboard";
+import { newKeywordRuleId, prepareLocalKeywordRule } from "../../../src/categories/categories";
 import {
   localHostedStatementOrigin,
   prepareLocalForwardingEnable,

@@ -1,5 +1,5 @@
 import { type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import {
   WhatsAppBatchTooLarge,
   WhatsAppDeliveryKey,

@@ -6,7 +6,7 @@ import {
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
 } from "../../../src/core/identity/contract";
-import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
 import {
   type DuePinnedSignup,
   callersRoutedTo,

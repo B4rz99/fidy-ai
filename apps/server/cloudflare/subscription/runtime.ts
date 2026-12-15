@@ -4,7 +4,7 @@ import {
   runOwnerRefund,
   runRefundStep,
 } from "./internal/native-refund-work";
-import { handleLocalRefund } from "./internal/native-refund";
+
 import { ownerCheckRequest } from "../maintenance/contract";
 import {
   fenceErasureParticipant,
@@ -32,7 +32,6 @@ import {
   RefundWorkFailure,
   WompiBillingEvent,
   type WompiBindings,
-  type WompiEventEnvironment,
   pricingName,
 } from "./contract";
 import { nativeBillingRequest } from "./internal/native-billing";
@@ -58,10 +57,7 @@ import { boundedJsonBody } from "../http/operations";
 import { publishPrice } from "./internal/publish-price";
 import { wompiTransport } from "./internal/wompi-runtime";
 import { OutboundHttpLive, installedProviderFetch } from "../outbound-http/runtime";
-import {
-  receiveRefunds as receiveCorrections,
-  isRefundWork as recognizesRefund,
-} from "./internal/refund-workflow";
+import { receiveRefunds as receiveCorrections } from "./internal/refund-workflow";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import {
   Cause,
@@ -84,11 +80,7 @@ import {
   workTraceParent,
   workerRelease,
 } from "../runtime/telemetry/operations";
-import {
-  receiveWompiBillingEvent as acceptEvent,
-  isBillingCollectionWork as recognizesWork,
-  runBillingCollectionWorkflow as runWorkflow,
-} from "./internal/billing-workflow";
+import { runBillingCollectionWorkflow as runWorkflow } from "./internal/billing-workflow";
 import { receiveLocalSourceCancellation } from "./internal/billing-observation";
 
 import {
@@ -99,6 +91,12 @@ import {
 } from "./internal/local-billing-work";
 import { nativeEnrollment } from "./internal/native-enrollment";
 import type { EnrollmentContext } from "./internal/enrollment-session";
+
+export { isRefundWork } from "./internal/refund-workflow";
+
+export { receiveWompiBillingEvent, isBillingCollectionWork } from "./internal/billing-workflow";
+
+export { handleLocalRefund as handleNativeRefund } from "./internal/native-refund";
 
 const boundaryRuntime = ManagedRuntime.make(Layer.empty);
 
@@ -156,8 +154,6 @@ const refundWorkFailure = (error: unknown): RefundWorkFailure =>
 export const receiveRefunds = (input: RefundReceiveInput): Effect.Effect<void, RefundWorkFailure> =>
   receiveCorrections(input).pipe(Effect.mapError(refundWorkFailure));
 
-export const isRefundWork = (body: unknown): boolean => recognizesRefund(body);
-
 export const handleRefundSupport = (
   input: Readonly<{ request: Request; environment: RefundSupportEnvironment }>
 ): Promise<Response> =>
@@ -213,15 +209,6 @@ export class BillingRefundWorkflowV1 extends WorkflowEntrypoint<
     );
   }
 }
-
-export const receiveWompiBillingEvent = (
-  input: Readonly<{
-    request: Request;
-    environment: WompiEventEnvironment;
-  }>
-): Effect.Effect<Response> => acceptEvent(input);
-
-export const isBillingCollectionWork = (body: unknown): boolean => recognizesWork(body);
 
 export class BillingCollectionWorkflowV1 extends WorkflowEntrypoint<
   BillingWorkflowEnvironment,
@@ -503,8 +490,6 @@ export const offerNativeBillingWork = Effect.fn(function* (
 
   return yield* Effect.fail("billing-workflow-unavailable" as const);
 });
-
-export const handleNativeRefund: typeof handleLocalRefund = (...args) => handleLocalRefund(...args);
 
 export const recoverNativeRefunds = Effect.fnUntraced(function* (
   input: Parameters<typeof offerRefunds>[0]

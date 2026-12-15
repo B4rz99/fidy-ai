@@ -433,11 +433,7 @@
       }
     },
     {
-      "files": [
-        "tools/depcruise/run.mjs",
-        "tools/depcruise/check-publication.mjs",
-        "tools/mutation/run.mjs"
-      ],
+      "files": ["tools/depcruise/run.mjs", "tools/mutation/run.mjs"],
       "rules": {
         "no-console": "off"
       }
@@ -491,7 +487,7 @@
         "apps/server/cloudflare/capacity-worker.test-fixture.ts",
         "apps/server/cloudflare/connection-worker.test-fixture.ts",
         "apps/server/cloudflare/user-clock.test-fixture.ts",
-        "apps/server/cloudflare/transactions/addressed-read.test-fixture.ts",
+        "apps/server/src/transactions/addressed-read.test-fixture.ts",
         "apps/server/cloudflare/agent/hosted-alarm.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-monitor.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-fleet.test-fixture.ts",
@@ -591,7 +587,18 @@
       }
     },
     {
-      "files": ["apps/server/src/core/**"],
+      "files": ["apps/server/src/**/*.ts"],
+      "rules": {
+        "anti-slop-effect/no-test-code-in-src": [
+          "error",
+          {
+            "allowColocatedSliceTests": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/core/**", "apps/server/src/**/*.pure.ts"],
       "rules": {
         "effect-guards/no-ambient-nondeterminism": "error",
         "effect-guards/no-datetime-internals": "error",

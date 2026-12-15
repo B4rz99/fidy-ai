@@ -8,8 +8,6 @@ import { canonicalAdmissionUnavailable, runLocalMutation } from "../canonical-ad
 import { withStoreCapacity } from "../runtime/sqlite/operations";
 import type { LocalMutationResult } from "../canonical-admission/contract";
 import {
-  cancellationReview,
-  dispatchCancellations as dispatchLocalCancellations,
   repairCancellationAlarm as inspectCancellation,
   retainCancellation,
 } from "./internal/local-cancellation";
@@ -21,14 +19,14 @@ import {
 import { pricingName, refundSupportBasePath, refundSupportReadPath } from "./contract";
 import { Effect, Option, Schema } from "effect";
 
+export {
+  retainCancellation as retainSubscriptionCancellation,
+  dispatchCancellations as offerDueSourceCancellations,
+  cancellationReview as localCancellationReview,
+} from "./internal/local-cancellation";
+
 export const refundSupportRoute = (path: string): boolean =>
   path === refundSupportBasePath || refundSupportReadPath.test(path);
-
-export const retainSubscriptionCancellation: typeof retainCancellation = (input) =>
-  retainCancellation(input);
-
-export const offerDueSourceCancellations: typeof dispatchLocalCancellations = (input) =>
-  dispatchLocalCancellations(input);
 
 export const cancelLocalSubscription = Effect.fnUntraced(function* (
   input: Parameters<typeof retainCancellation>[0]
@@ -132,6 +130,3 @@ export const observeLocalSubscription = Effect.fn(
   Effect.tapCause(Effect.logDebug),
   Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
 );
-
-export const localCancellationReview: typeof cancellationReview = (user) =>
-  cancellationReview(user);

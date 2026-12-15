@@ -1,13 +1,12 @@
 import { webDisclosureFacts } from "~/shell/consent/internal/web-disclosure";
-import { whatsappGrantStatement } from "~/shell/consent/internal/whatsapp-grant";
+
 import {
   whatsappConnectDisclosureFacts,
   whatsappDisclosureFacts,
 } from "~/shell/consent/internal/whatsapp-disclosure";
 import { Schema } from "effect";
 import { PATScopes } from "~/core/tokens/contract";
-import { weeklyDisclosure } from "~/shell/consent/internal/weekly-disclosure";
-import { proactivityDisclosure } from "~/shell/consent/internal/proactivity-disclosure";
+
 import { DisclosureSnapshot } from "~/core/consent/contract";
 import type { UserId } from "~/core/identity/contract";
 import { decidePATRevocation } from "~/core/consent/operations";
@@ -21,12 +20,7 @@ import {
   revokeAllPairingConsentsStatement,
   revokeOnePATConsentStatement,
 } from "~/shell/consent/internal/pat-evidence";
-import {
-  consentConditions,
-  fixedExpiryEvidenceStatement,
-  pairingExpiryEvidenceStatement,
-  revocationEvidence,
-} from "~/shell/consent/internal/protected-actions";
+import { consentConditions, revocationEvidence } from "~/shell/consent/internal/protected-actions";
 import {
   type ConsentAuthority,
   type ConsentProtectedStatement,
@@ -41,17 +35,21 @@ import {
   type OAuthUserRevocationInput,
   type PATRevocationProtection,
   type PairedPATConsentInput,
-  type ProactivityOptInKind,
   type RevokeAllPATConsentsInput,
   type RevokeAllPairingConsentsInput,
   type RevokeOnePATConsentInput,
-  type WhatsAppGrant,
 } from "./contract";
 
-export const proactivityDisclosureFor = (kind: ProactivityOptInKind): DisclosureSnapshot =>
-  proactivityDisclosure(kind);
+export { proactivityDisclosure as proactivityDisclosureFor } from "~/shell/consent/internal/proactivity-disclosure";
 
-export const weeklyDisclosureFor = (): DisclosureSnapshot => weeklyDisclosure();
+export { weeklyDisclosure as weeklyDisclosureFor } from "~/shell/consent/internal/weekly-disclosure";
+
+export {
+  fixedExpiryEvidenceStatement as expiredPATConsentIdentities,
+  pairingExpiryEvidenceStatement as expiredPairingConsentIdentities,
+} from "~/shell/consent/internal/protected-actions";
+
+export { whatsappGrantStatement as recordWhatsAppGrant } from "~/shell/consent/internal/whatsapp-grant";
 
 export {
   canRecordConsentIngressDecision,
@@ -211,12 +209,6 @@ export const protectPATRevocationStatement = ({
   };
 };
 
-export const expiredPATConsentIdentities = (current: number): OwnedStatement =>
-  fixedExpiryEvidenceStatement(current);
-
-export const expiredPairingConsentIdentities = (current: number): OwnedStatement =>
-  pairingExpiryEvidenceStatement(current);
-
 export const webSignupDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)(webDisclosureFacts);
 
@@ -225,9 +217,6 @@ export const whatsappSignupDisclosure = (): DisclosureSnapshot =>
 
 export const whatsappConnectDisclosure = (): DisclosureSnapshot =>
   Schema.decodeSync(DisclosureSnapshot)(whatsappConnectDisclosureFacts);
-
-export const recordWhatsAppGrant = (grant: WhatsAppGrant): OwnedStatement =>
-  whatsappGrantStatement(grant);
 
 export const recordedWhatsAppGrantQuery = (
   grant: Readonly<{ exchange: string; user: UserId }>

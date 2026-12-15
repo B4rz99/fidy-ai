@@ -1,43 +1,14 @@
-import { dirname, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
+import { SHELL_ORIGIN_SRC } from "../../apps/server/source-scope.mjs";
 
-const trio = /\/(contract|operations|runtime)\.ts$/u;
+const serverModule = /^(?:src\/|cloudflare\/)/u;
 
-const serverModule = /^(?:src\/(?:core|shell)|cloudflare)\//u;
+const shellOriginFiles = new Set(SHELL_ORIGIN_SRC);
 
-const sharedKernel = /^src\/core\/_shared\/(?:money|context|time)\.ts$/u;
+const isPortableSource = (path = "") =>
+  /^src\/(?:core|shell)\//u.test(path) || shellOriginFiles.has(path);
 
 const testSource = /(?:\.(?:test|spec|fixture)|\.test-fixture)\.[cm]?[jt]sx?$/u;
-
-const compositionRoots = new Set([
-  "cloudflare/recovery/support-recovery.test.ts",
-  "../cli/src/direct-client/runtime.ts",
-  "../mobile/src/runtime.ts",
-  "../cli/test/direct-client/resources.test.ts",
-  "../web/src/transport/browser-http-policy.ts",
-  "../web/test/transport/client.node.test.ts",
-  "../../scripts/pro/runtime.ts",
-  "src/client.ts",
-  "src/browser-bootstrap.ts",
-  "src/browser-http.ts",
-  "src/browser-transport.ts",
-  "test/shell/memory/memory-policy.test.ts",
-  "cloudflare/core-worker.ts",
-  "cloudflare/public-worker.ts",
-  "cloudflare/operational-canary-workflow.ts",
-  "cloudflare/ingestion/email-worker.ts",
-  "cloudflare/ai/openai-conformance-worker.ts",
-  "cloudflare/ai/openai-evaluation-worker.ts",
-  "cloudflare/categories/taxonomy.test-fixture.ts",
-  "cloudflare/queue/failure-isolation.test.ts",
-  "tools/email-formats/generate-runtime.ts",
-  "cloudflare/maintenance/monitoring-isolation.test.ts",
-  "cloudflare/budgets/budgets.test.ts",
-  "cloudflare/consent/browser.test.ts",
-  "cloudflare/categories/keyword-rules.test.ts",
-  "cloudflare/memory/memory.test.ts",
-  "cloudflare/onboarding/consent-ingress.test.ts",
-  "cloudflare/transactions/transactions.test.ts",
-]);
 
 const testRunner = new Set([
   "cloudflare/vitest.config.ts",
@@ -64,180 +35,135 @@ const sharedTestSupport = new Set([
 
 /** @param {string} path - Every registered harness and fixture is test-only, independently of its composition role. */
 const isTestSupport = (path) =>
-  testSource.test(path) || sharedTestSupport.has(path) || testRunner.has(path);
+  testSource.test(path) ||
+  sharedTestSupport.has(path) ||
+  testRunner.has(path) ||
+  path.startsWith("src/test-support/");
 
 /** @param {string} source - Resolved graph module. @param {string} packageRoot - Graph cwd. */
 export const serverPath = (source, packageRoot) =>
   relative(packageRoot, resolve(packageRoot, source)).replaceAll("\\", "/");
 
+const oldSlice =
+  /^(?:src\/(?:core|shell)\/(?:channels\/)?|cloudflare\/|test\/(?:core|shell)\/(?:channels\/)?)([^/]+)\//u;
+
+const sliceDirectory = /^src\/(?!core\/|shell\/|workers\/|kernel\/|test-support\/)([^/]+)\//u;
+
 /** @param {string} path - Server-relative module path. */
-const defaultOwner = (path) => {
-  const match = /^(src\/(?:core|shell)\/(?:channels\/)?[^/]+|cloudflare\/[^/]+)\//u.exec(path);
+const slice = (path) => {
+  const legacy = oldSlice.exec(path)?.[1];
 
-  return match?.[1];
+  if (legacy !== undefined) return legacy;
+
+  return sliceDirectory.exec(path)?.[1];
 };
 
-/** @param {readonly string[]} modules - All resolved modules. */
-export const ownership = (modules) => {
-  const named = new Set(
-    modules
-      .filter((path) => serverModule.test(path) && !path.includes("/internal/") && trio.test(path))
-      .map(dirname)
-  );
+const isPureFile = (path = "") => path.endsWith(".pure.ts");
 
-  /** @param {string} path - Server-relative module path. */
-  const owner = (path) => {
-    const mirroredSource = /^test\/((?:core|shell)\/.+)$/u.exec(path)?.[1];
+const isDeclarationsFile = (path = "") =>
+  /^src\/(?!core\/|shell\/)[^/]+\/declarations\.ts$/u.test(path);
 
-    if (mirroredSource !== undefined) return owner(`src/${mirroredSource}`);
+const isShellContract = (path = "") => /^src\/shell\/.+\/contract\.ts$/u.test(path);
 
-    if (!serverModule.test(path)) return undefined;
-    let candidate = dirname(path);
+const isEffectModule = (to = "") =>
+  to === "effect" || to.startsWith("effect/") || /(?:^|\/)node_modules\/effect\//u.test(to);
 
-    while (candidate !== ".") {
-      if (named.has(candidate)) return candidate;
-      candidate = dirname(candidate);
-    }
-
-    return defaultOwner(path);
-  };
-
-  return owner;
-};
+const isBrowserSafeDeclarationTarget = (to = "") =>
+  isPureFile(to) ||
+  to.startsWith("src/core/") ||
+  /^src\/[^/]+\/declarations\.ts$/u.test(to) ||
+  isShellContract(to) ||
+  to === "src/shell/api.ts" ||
+  isEffectModule(to);
 
 /** @typedef {{name: string, from: string, to: string, reason: string}} PublicationViolation */
 
 /** @typedef {{ source: string, dependencies: readonly { resolved: string }[] }} GraphModule */
 /** @typedef {{ modules: readonly GraphModule[] }} Graph */
-/** @typedef {ReturnType<typeof ownership>} OwnerOf */
-/** @typedef {{from: string, to: string, sameOwner: boolean, composition: boolean, published: boolean}} Edge */
-/** @typedef {{name: string, reason: string, rejects: (edge: Edge) => boolean}} Rule */
 
-/** @type {readonly Rule[]} */
-const directionRules = [
-  {
-    name: "production-imports-test-code",
-    reason:
-      "Test code and fixtures never become production authority, even through an approved application composition.",
-    rejects: ({ from, to }) => isTestSupport(to) && !isTestSupport(from),
-  },
-  {
-    name: "portable-imports-platform",
-    reason:
-      "Portable core and shell never import a Cloudflare implementation; native adapters depend on portable declarations and behavior.",
-    rejects: ({ from, to }) => /^src\/(?:core|shell)\//u.test(from) && /^cloudflare[/:]/u.test(to),
-  },
-  {
-    name: "core-imports-platform",
-    reason:
-      "The functional core knows no shell, platform or runtime composition, including through type-only edges.",
-    rejects: ({ from, to }) => from.startsWith("src/core/") && !to.startsWith("src/core/"),
-  },
-  {
-    name: "internal-imports-outward-interface",
-    reason:
-      "Private implementation depends on declarations and sibling internals, never its own outward operations or runtime.",
-    rejects: ({ from, to, sameOwner }) =>
-      sameOwner && /\/internal\//u.test(from) && /\/(operations|runtime)\.ts$/u.test(to),
-  },
-  {
-    name: "operations-imports-runtime",
-    reason: "Substantive behavior cannot reacquire its own construction authority.",
-    rejects: ({ from, to, sameOwner }) =>
-      sameOwner && from.endsWith("/operations.ts") && to.endsWith("/runtime.ts"),
-  },
-  {
-    name: "contract-imports-implementation",
-    reason:
-      "Published declarations depend only on declarations, API assembly and the exact pure Shared Kernel, never behavior, storage or construction authority.",
-    rejects: ({ from, to }) =>
-      from.endsWith("/contract.ts") &&
-      to !== "cloudflare:workers" &&
-      to !== "src/shell/api.ts" &&
-      !sharedKernel.test(to) &&
-      !to.endsWith("/contract.ts") &&
-      !(
-        from === "src/shell/observability/contract.ts" &&
-        to === "src/shell/observability/canonical-metadata.generated.json"
-      ),
-  },
-];
+const testCodeReason =
+  "Test code and fixtures never become production authority, even through an approved application composition.";
 
-/** @param {Edge} edge - Resolved architectural dependency. */
-const isSharedComposition = ({ from, to }) =>
-  (sharedTestSupport.has(to) && (testSource.test(from) || sharedTestSupport.has(from))) ||
-  (compositionRoots.has(to) &&
-    (compositionRoots.has(from) || testSource.test(from) || sharedTestSupport.has(from)));
+const portablePlatformReason =
+  "Portable core and shell never import a Cloudflare implementation; native adapters depend on portable declarations and behavior.";
 
-/** @param {Edge} edge - Resolved architectural dependency. */
-const publishedEdge = (edge) =>
-  edge.to === "cloudflare:workers" ||
-  edge.sameOwner ||
-  sharedKernel.test(edge.to) ||
-  (testRunner.has(edge.from) && testRunner.has(edge.to)) ||
-  isSharedComposition(edge) ||
-  (edge.to === "src/shell/api.ts" && !edge.from.startsWith("src/core/"));
+const corePlatformReason =
+  "The functional core knows no shell, platform or runtime composition, including through type-only edges.";
 
-/** @type {readonly Rule[]} */
-const boundaryRules = [
-  {
-    name: "published-only",
-    reason:
-      "Cross-module dependencies target an earned contract.ts or operations.ts, or runtime.ts at a composition role. Private files and compatibility paths are never a foreign interface.",
-    rejects: (edge) => !publishedEdge(edge) && !edge.published,
-  },
-  {
-    name: "runtime-outside-composition",
-    reason:
-      "Foreign construction authority belongs to an earned runtime.ts or an explicitly named application/test composition, never ordinary calls or an arbitrary harness filename.",
-    rejects: (edge) =>
-      !publishedEdge(edge) &&
-      edge.published &&
-      edge.to.endsWith("/runtime.ts") &&
-      !edge.composition,
-  },
-];
+const isStaticJsonData = (to = "") => to.startsWith("src/") && to.endsWith(".json");
 
-/**
- * @param {Map<string, GraphModule>} modules - Complete modules.
- * @param {OwnerOf} owner - Resolved module ownership.
- * @param {string} packageRoot - Graph cwd.
- */
-const privateReachability = (modules, owner, packageRoot) => {
-  /** @param {string} start - Published interface. */
-  const reachable = (start) => {
-    const visited = new Set([start]);
-    const pending = [start];
+const pureReason =
+  "A *.pure.ts file imports only *.pure.ts files, the pure core tree, static JSON data and the pure parts of effect.";
 
-    while (pending.length > 0) {
-      const path = pending.pop();
+const declarationsReason =
+  "declarations.ts imports only declarations, shell contracts, *.pure.ts, the pure core tree, the API assembly and effect.";
 
-      if (path === undefined) continue;
+const privacyReason =
+  "A slice's internal directories are importable only from that slice; every other production file in the slice is part of its interface.";
 
-      const targets = (modules.get(path)?.dependencies ?? []).map((dependency) =>
-        serverPath(dependency.resolved, packageRoot)
-      );
+const ruleViolations = (from = "", to = "") => {
+  const sourceSlice = slice(from);
+  const targetSlice = slice(to);
+  const sameSlice = sourceSlice === targetSlice;
 
-      const next = targets.filter(
-        (target) => owner(target) === owner(start) && !visited.has(target)
-      );
-
-      for (const target of next) visited.add(target);
-      pending.push(...next);
-    }
-
-    return [...visited];
-  };
-
-  const paths = [...modules.keys()].filter((path) => owner(path) === dirname(path));
-  const runtime = new Set(paths.filter((path) => path.endsWith("/runtime.ts")).flatMap(reachable));
-
-  const ordinary = new Set(
-    paths.filter((path) => /\/(contract|operations)\.ts$/u.test(path)).flatMap(reachable)
+  return [
+    {
+      name: "production-imports-test-code",
+      reason: testCodeReason,
+      violated: () => isTestSupport(to) && !isTestSupport(from),
+    },
+    {
+      name: "portable-imports-platform",
+      reason: portablePlatformReason,
+      violated: () => isPortableSource(from) && /^cloudflare[/:]/u.test(to),
+    },
+    {
+      name: "core-imports-platform",
+      reason: corePlatformReason,
+      violated: () =>
+        from.startsWith("src/core/") && !to.startsWith("src/core/") && !isPureFile(to),
+    },
+    {
+      name: "pure-imports-only-pure",
+      reason: pureReason,
+      violated: () =>
+        isPureFile(from) &&
+        !isPureFile(to) &&
+        !to.startsWith("src/core/") &&
+        !isEffectModule(to) &&
+        !isStaticJsonData(to),
+    },
+    {
+      name: "declarations-import-outside-browser-safe",
+      reason: declarationsReason,
+      violated: () => isDeclarationsFile(from) && !isBrowserSafeDeclarationTarget(to),
+    },
+    {
+      name: "slice-internal-is-private",
+      reason: privacyReason,
+      violated: () => targetSlice !== undefined && /\/internal\//u.test(to) && !sameSlice,
+    },
+  ].flatMap((rule) =>
+    rule.violated() ? [{ name: rule.name, reason: rule.reason, from, to }] : []
   );
-
-  return { runtime, ordinary };
 };
+
+const isPortableNamedFile = (path = "") => isPureFile(path) || isDeclarationsFile(path);
+
+const isBoundaryTarget = (from = "", to = "") =>
+  serverModule.test(to) ||
+  to === "cloudflare:workers" ||
+  isPortableNamedFile(from) ||
+  (slice(from) !== undefined && /\.[cm]?[jt]sx?$/u.test(to) && !to.includes("node_modules/"));
+
+const boundaryTargets = (
+  from = "",
+  module = { dependencies: Object.freeze([{ resolved: "" }]) },
+  packageRoot = ""
+) =>
+  module.dependencies
+    .map((dependency) => serverPath(dependency.resolved, packageRoot))
+    .filter((to) => isBoundaryTarget(from, to));
 
 /**
  * @param {Graph} report - Complete resolved graph.
@@ -249,40 +175,9 @@ export const boundaryViolations = (report, packageRoot) => {
     report.modules.map((module) => [serverPath(module.source, packageRoot), module])
   );
 
-  const owner = ownership([...modules.keys()]);
-  const reachable = privateReachability(modules, owner, packageRoot);
-
   return [...modules]
     .filter(([path]) => !path.includes("node_modules/"))
-    .flatMap(([from, module]) => {
-      const composition =
-        (from.endsWith("/runtime.ts") && owner(from) === dirname(from)) ||
-        compositionRoots.has(from) ||
-        (reachable.runtime.has(from) && !reachable.ordinary.has(from));
-
-      const targets = module.dependencies
-        .map((dependency) => serverPath(dependency.resolved, packageRoot))
-        .filter(
-          (to) =>
-            serverModule.test(to) ||
-            to === "cloudflare:workers" ||
-            (owner(from) !== undefined &&
-              /\.[cm]?[jt]sx?$/u.test(to) &&
-              !to.includes("node_modules/"))
-        );
-
-      return targets.flatMap((to) => {
-        const edge = {
-          from,
-          to,
-          composition,
-          sameOwner: owner(from) !== undefined && owner(from) === owner(to),
-          published: trio.test(to) && owner(to) === dirname(to),
-        };
-
-        return [...directionRules, ...boundaryRules].flatMap(({ name, reason, rejects }) =>
-          rejects(edge) ? [{ name, reason, from, to }] : []
-        );
-      });
-    });
+    .flatMap(([from, module]) =>
+      boundaryTargets(from, module, packageRoot).flatMap((to) => ruleViolations(from, to))
+    );
 };

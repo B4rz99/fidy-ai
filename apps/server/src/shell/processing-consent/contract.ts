@@ -6,9 +6,9 @@ import {
   OnboardingConsentGrantId,
   Sha256Digest,
 } from "~/core/consent/contract";
-import { Transaction } from "~/core/transactions/contract";
+import { Transaction } from "~/transactions/model.pure";
 import { UserPreferences } from "~/core/identity/contract";
-import { Category } from "~/core/categories/contract";
+import { Category } from "~/categories/model.pure";
 import { ResourceLimited } from "~/shell/public-http/contract";
 
 export const PrivacyTransactionCursor = Schema.Struct({

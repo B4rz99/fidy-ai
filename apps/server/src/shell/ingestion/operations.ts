@@ -1,4 +1,3 @@
-import { readWhatsAppStatementMedia as readStatementMedia } from "~/shell/ingestion/internal/whatsapp-media";
 import {
   type ModelSafeText,
   type StatementSourceFormat,
@@ -7,8 +6,8 @@ import {
 } from "~/core/ingestion/contract";
 import { Array as Arr, Effect, Option, Predicate, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import type { Category, CategoryId } from "~/core/categories/contract";
-import { TransactionExtraction } from "~/core/transactions/contract";
+import type { Category, CategoryId } from "~/categories/model.pure";
+import { TransactionExtraction } from "~/transactions/model.pure";
 import {
   type HostedInferenceError,
   type HostedInferenceService,
@@ -24,20 +23,17 @@ import {
   StatementParseFailureReason,
   notificationEmailModelRevision,
 } from "./contract";
-import { readNotificationEmail as readEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
-import { verifyEmailAuthentication as verifyAuthentication } from "~/shell/ingestion/internal/dkim-verification";
+
 import { parseEmailDocument } from "~/shell/ingestion/internal/email-interpretation/document";
 
-export const readNotificationEmail: typeof readEmail = (input) => readEmail(input);
+export { readNotificationEmail } from "~/shell/ingestion/internal/email-interpretation/interpret";
+
+export { verifyEmailAuthentication } from "~/shell/ingestion/internal/dkim-verification";
+
+export { readWhatsAppStatementMedia } from "~/shell/ingestion/internal/whatsapp-media";
 
 export const readableEmailHtml = (html: string): Option.Option<string> =>
   Option.map(parseEmailDocument(html), ({ text }) => text.readable);
-
-export const verifyEmailAuthentication: typeof verifyAuthentication = (input) =>
-  verifyAuthentication(input);
-
-export const readWhatsAppStatementMedia: typeof readStatementMedia = (input) =>
-  readStatementMedia(input);
 
 const zipFirstByte = 0x50;
 

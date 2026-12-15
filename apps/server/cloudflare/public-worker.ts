@@ -26,7 +26,7 @@ import {
   refundSupportReadPath,
 } from "./subscription/contract";
 import { deriveAnonymousSource } from "./anonymous-admission/operations";
-import { keywordRulePath, listCategoriesPath } from "../src/shell/categories/contract";
+import { keywordRulePath, listCategoriesPath } from "../src/categories/declarations";
 import { atomicBatchOperation } from "../src/shell/operations/contract";
 import { emailReplacementOperations } from "../src/shell/email-authentication/operations";
 import { statementStagingPath } from "../src/shell/ingestion/contract";
@@ -34,7 +34,7 @@ import { paymentEnrollmentTransport } from "../src/shell/subscription/runtime";
 import {
   transactionMethods,
   ownsTransactionPath as transactionPath,
-} from "../src/shell/transactions/runtime";
+} from "../src/transactions/runtime";
 import { ownsMemoryPath as memoryPath } from "../src/shell/memory/runtime";
 import type { TelemetryService } from "../src/shell/observability/contract";
 

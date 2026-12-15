@@ -30,7 +30,7 @@ import {
   freePatCaller,
   grantsRequiredTier,
 } from "../../../src/shell/canonical-operations/operations";
-import { listLaunchCategories } from "../../../src/core/categories/operations";
+import { listLaunchCategories } from "../../../src/categories/decisions.pure";
 import {
   admitsAppCarrier,
   decideOperationAccess,

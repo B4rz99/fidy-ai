@@ -1,7 +1,7 @@
 import {
   type ProactivityWorkObservations,
   proactivityObservationLimit,
-} from "../../insights/contract";
+} from "../../../src/insights/insights-contract";
 import {
   type AlertSignal,
   CanaryPayload,

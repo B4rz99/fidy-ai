@@ -1,4 +1,4 @@
-import { HostedPauseNotice } from "../../insights/contract";
+import { HostedPauseNotice } from "../../../src/insights/insights-contract";
 import { amendOnboardingAnswer } from "../../onboarding/operations";
 import { type LocalTurn, turnChannel } from "./local-turn";
 import { visibleChallenge } from "./local-challenge";

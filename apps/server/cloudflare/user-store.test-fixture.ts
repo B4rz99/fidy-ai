@@ -398,7 +398,7 @@ const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "browser-alarm": "./agent/hosted-alarm.test-fixture.ts",
   health: "./maintenance/native-monitor.test-fixture.ts",
   fleet: "./maintenance/native-fleet.test-fixture.ts",
-  "addressed-read": "./transactions/addressed-read.test-fixture.ts",
+  "addressed-read": "../src/transactions/addressed-read.test-fixture.ts",
   clock: "./user-clock.test-fixture.ts",
   capacity: "./capacity-worker.test-fixture.ts",
   erasure: "./erasure-worker.test-fixture.ts",

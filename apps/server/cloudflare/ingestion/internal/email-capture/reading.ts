@@ -11,11 +11,8 @@ import type {
   ModelSafeText,
   ReviewDraft,
 } from "../../../../src/core/ingestion/contract";
-import type { CategoryId } from "../../../../src/core/categories/contract";
-import type {
-  TransactionExtraction,
-  TransactionId,
-} from "../../../../src/core/transactions/contract";
+import type { CategoryId } from "../../../../src/categories/model.pure";
+import type { TransactionExtraction, TransactionId } from "../../../../src/transactions/model.pure";
 import { encodeMoneyAmount } from "../../../../src/core/_shared/money";
 
 export const Receipt = Schema.Struct({

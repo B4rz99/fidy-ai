@@ -12,15 +12,27 @@ import type { OwnedStatement, PreparedRead } from "~/shell/owner-write/contract"
 import {
   type AuditCredentialOperation,
   AuditUnavailable,
-  type AuthorizedAuditCall,
-  type OwnerAuditCall,
   type PATActivityAuthority,
   auditRetentionDays,
   utcDayMilliseconds,
 } from "./contract";
-import { authorizedCallStatement, ownerCallStatement } from "~/shell/audit/internal/recording";
 
-import * as patEvidence from "~/shell/audit/internal/pat-evidence";
+export {
+  authorizedCallStatement as recordAuthorizedCall,
+  ownerCallStatement as recordOwnerCall,
+} from "~/shell/audit/internal/recording";
+
+export {
+  recordedPATCallProof,
+  recordedPATReplayCallProof,
+  recordSessionPATTransition,
+  recordClaimedPAT,
+  recordPATList,
+  recordOnePATRevocation,
+  recordAllPATRevocations,
+  recordCanonicalPATWork,
+  recordRejectedPATWork,
+} from "~/shell/audit/internal/pat-evidence";
 
 export { utcDayMilliseconds } from "./contract";
 
@@ -98,38 +110,6 @@ export const recordOAuthCall = (
     ...input.authority.bindings,
   ],
 });
-
-export const recordAuthorizedCall = (input: AuthorizedAuditCall): OwnedStatement =>
-  authorizedCallStatement(input);
-
-export const recordOwnerCall = (input: OwnerAuditCall): OwnedStatement => ownerCallStatement(input);
-
-export const recordedPATCallProof: typeof patEvidence.recordedPATCallProof = (input) =>
-  patEvidence.recordedPATCallProof(input);
-
-export const recordedPATReplayCallProof: typeof patEvidence.recordedPATReplayCallProof = (input) =>
-  patEvidence.recordedPATReplayCallProof(input);
-
-export const recordSessionPATTransition: typeof patEvidence.recordSessionPATTransition = (input) =>
-  patEvidence.recordSessionPATTransition(input);
-
-export const recordClaimedPAT: typeof patEvidence.recordClaimedPAT = (input) =>
-  patEvidence.recordClaimedPAT(input);
-
-export const recordPATList: typeof patEvidence.recordPATList = (input) =>
-  patEvidence.recordPATList(input);
-
-export const recordOnePATRevocation: typeof patEvidence.recordOnePATRevocation = (input) =>
-  patEvidence.recordOnePATRevocation(input);
-
-export const recordAllPATRevocations: typeof patEvidence.recordAllPATRevocations = (input) =>
-  patEvidence.recordAllPATRevocations(input);
-
-export const recordCanonicalPATWork: typeof patEvidence.recordCanonicalPATWork = (input) =>
-  patEvidence.recordCanonicalPATWork(input);
-
-export const recordRejectedPATWork: typeof patEvidence.recordRejectedPATWork = (input) =>
-  patEvidence.recordRejectedPATWork(input);
 
 const ActivityRow = Schema.Struct({
   operation: PATActivityEntry.fields.operation,

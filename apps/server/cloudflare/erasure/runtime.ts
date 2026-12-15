@@ -2,15 +2,12 @@ import { accessSigningKeysOutboundHttp } from "../../src/shell/outbound-http/ope
 import type { ErasureRegistry } from "./contract";
 import { nativeOperatorRequest } from "./internal/operator-request";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import { registryStorage } from "./internal/registry-storage";
-import { registryClient, registryRequest } from "./internal/registry-transport";
 
-export const makeSqliteErasureRegistry = (
-  storage: Pick<DurableObjectStorage, "sql" | "transactionSync" | "sync">
-): ErasureRegistry => registryStorage(storage);
+import { registryRequest } from "./internal/registry-transport";
 
-export const makeRemoteErasureRegistry = (target: Pick<Fetcher, "fetch">): ErasureRegistry =>
-  registryClient(target);
+export { registryStorage as makeSqliteErasureRegistry } from "./internal/registry-storage";
+
+export { registryClient as makeRemoteErasureRegistry } from "./internal/registry-transport";
 
 const registryRuntime = ManagedRuntime.make(Layer.empty);
 

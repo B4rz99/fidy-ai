@@ -5,12 +5,15 @@ import { type DeliveryWindow, dayMs } from "../../../src/core/_shared/time";
 import { UserId } from "../../../src/core/identity/contract";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
 import { decideNextDay, nextDayEarliest } from "../../../src/core/onboarding/operations";
-import { decideInsightDelivery, deliveryWindowOf } from "../../../src/core/insights/operations";
+import { decideInsightDelivery, deliveryWindowOf } from "../../../src/insights/decisions.pure";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { findWhatsAppContact } from "../../agent/operations";
-import type { ProactivityOffer, ProactivityOfferOutcome } from "../../insights/contract";
-import { findUnansweredDisclosure } from "../../insights/operations";
+import type {
+  ProactivityOffer,
+  ProactivityOfferOutcome,
+} from "../../../src/insights/insights-contract";
+import { findUnansweredDisclosure } from "../../../src/insights/insights";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { getForwardingStanding } from "./progress";
 

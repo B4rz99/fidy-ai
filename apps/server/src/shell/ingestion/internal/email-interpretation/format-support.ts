@@ -1,11 +1,11 @@
 import { Array as Arr, DateTime, Function, Option, Schema } from "effect";
 import { Currency } from "~/core/_shared/money";
-import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
+import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import {
   AccountHints,
   Counterparty,
   type NotificationCurrencyBasis,
-} from "~/core/transactions/contract";
+} from "~/transactions/model.pure";
 import type { EmailDocument, EmailText } from "./document";
 import type { FormatInterpretation } from "./format-definition";
 

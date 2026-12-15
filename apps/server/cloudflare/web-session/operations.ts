@@ -2,21 +2,23 @@ import { browserSessionBindingHeader } from "~/shell/browser-transport/contract"
 import { appLoginPaths } from "~/shell/browser-login/contract";
 import { Option, Schema } from "effect";
 import { WebSessionId } from "../../src/core/web-session/contract";
-import { type AuthenticatedWebSession, type BoundWebSessionLookup } from "./contract";
-import {
-  decodeSessionLookup,
-  findBoundSession,
-  sessionDigestLookup,
-} from "./internal/authentication";
-import {
-  hasBrowserCarrier as nativeHasBrowserCarrier,
-  sessionBearer as nativeSessionBearer,
-  sessionCarrier as nativeSessionCarrier,
-  sessionCookie as nativeSessionCookie,
-  sessionCookieHeader as nativeSessionCookieHeader,
-  sessionDigest as nativeSessionDigest,
-  sessionSetCookie as nativeSessionSetCookie,
+import { type BoundWebSessionLookup } from "./contract";
+import { sessionDigestLookup } from "./internal/authentication";
+import { sessionCookie, sessionDigest } from "./internal/credentials";
+
+export { decodeSessionLookup as resolveBoundCanonicalWebSession } from "./internal/authentication";
+
+export { findBoundSession as findBoundWebSession } from "./internal/authentication";
+
+export {
+  hasBrowserCarrier,
+  sessionBearer,
+  sessionCarrier,
+  sessionCookieHeader,
+  sessionSetCookie,
 } from "./internal/credentials";
+
+export { sessionCookie, sessionDigest };
 
 export const readBoundWebSessionProof = (
   request: Request
@@ -36,8 +38,6 @@ export const readBoundWebSessionProof = (
   );
 };
 
-export const findBoundWebSession: typeof findBoundSession = (proof) => findBoundSession(proof);
-
 type BoundProof = Readonly<{ digest: Uint8Array; binding: WebSessionId; current: number }>;
 
 const lookupBoundProof = (input: BoundProof, requireConsent: boolean): BoundWebSessionLookup =>
@@ -53,28 +53,6 @@ export const boundSessionLookup = (input: BoundProof): BoundWebSessionLookup =>
 
 export const boundSecuritySessionLookup = (input: BoundProof): BoundWebSessionLookup =>
   lookupBoundProof(input, false);
-
-export const resolveBoundCanonicalWebSession = (
-  input: Readonly<{ lookup: BoundWebSessionLookup; row: unknown }>
-): Option.Option<AuthenticatedWebSession> => decodeSessionLookup(input);
-
-export const sessionSetCookie: typeof nativeSessionSetCookie = (...args) =>
-  nativeSessionSetCookie(...args);
-
-export const sessionCookie: typeof nativeSessionCookie = (...args) => nativeSessionCookie(...args);
-
-export const sessionCookieHeader: typeof nativeSessionCookieHeader = (...args) =>
-  nativeSessionCookieHeader(...args);
-
-export const sessionBearer: typeof nativeSessionBearer = (...args) => nativeSessionBearer(...args);
-
-export const hasBrowserCarrier: typeof nativeHasBrowserCarrier = (...args) =>
-  nativeHasBrowserCarrier(...args);
-
-export const sessionCarrier: typeof nativeSessionCarrier = (...args) =>
-  nativeSessionCarrier(...args);
-
-export const sessionDigest: typeof nativeSessionDigest = (...args) => nativeSessionDigest(...args);
 
 export const absentSessionResponse = (path: string): Response => {
   if (path === "/web/session/binding") {

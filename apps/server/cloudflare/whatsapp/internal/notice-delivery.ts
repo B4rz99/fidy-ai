@@ -15,7 +15,7 @@ import {
 import { Hex } from "effect/encoding";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import type { DeliveryWindow } from "../../../src/core/_shared/time";
-import { decideInsightDelivery, deliveryWindowOf } from "../../../src/core/insights/operations";
+import { decideInsightDelivery, deliveryWindowOf } from "../../../src/insights/decisions.pure";
 import type { TranscriptText } from "../../../src/core/agent/contract";
 import {
   E164PhoneNumber,

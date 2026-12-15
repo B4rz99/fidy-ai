@@ -124,8 +124,8 @@ Production revision `52f83b8d096eb86d79769ea47370f68c1148d1c8` (the same runtime
 
 ```sh
 bun run --cwd apps/web test src/features/dashboard
-bun run --cwd apps/server test:core src/core/dashboard --coverage.enabled=false
-bun run --cwd apps/server test:cloudflare cloudflare/dashboard --maxWorkers=1
+bun run --cwd apps/server test:core src/dashboard --coverage.enabled=false
+bun run --cwd apps/server test:cloudflare src/dashboard --maxWorkers=1
 ```
 
 Production aggregation observation, 2026-10-12, React release `274f64ecdb1ff2d2997ecc52202d9e446e361653`: the monthly metric displayed COP 2,500 income and COP 6,387 spending. Transactions showed COP 2,931 spending for the first 100 loaded records, then loaded the remaining COP 3,456 test record. The complete-history sum matches the Dashboard spending metric. This is live aggregation evidence with existing fixtures; it does not establish canonical-title editing, source/Audit retention after deletion, or every Widget variant.

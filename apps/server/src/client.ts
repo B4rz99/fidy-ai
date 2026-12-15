@@ -113,7 +113,7 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView } from "~/dashboard/declarations";
 
 export {
   DashboardCatalogEntry,
@@ -124,7 +124,7 @@ export {
   minimumSplitWeight,
   SplitWeight,
   WidgetId,
-} from "~/core/dashboard/contract";
+} from "~/dashboard/model.pure";
 
 export {
   ApprovedBrowserPairingEmailAuthentication,
@@ -195,7 +195,7 @@ export {
   emailReplacementInvalidBody,
 } from "~/shell/web-authentication/contract";
 
-export { RecurringDigestReport, RecurringDigestReportParams } from "~/core/insights/contract";
+export { RecurringDigestReport, RecurringDigestReportParams } from "~/insights/model.pure";
 
 export { PATActivity } from "~/shell/tokens/contract";
 
@@ -210,13 +210,13 @@ export type {
   WhatsAppConnectionStanding,
 } from "~/shell/onboarding/contract";
 
-export { BudgetMonth } from "~/core/budgets/contract";
+export { BudgetMonth } from "~/budgets/model.pure";
 
 export { Currency, currencyMetadata } from "~/core/_shared/money";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
+export { Transaction, TransactionId, TransactionQueryValues } from "~/transactions/model.pure";
 
-export { Category } from "~/core/categories/contract";
+export { Category } from "~/categories/model.pure";
 
 export { User } from "~/core/identity/contract";
 
@@ -229,7 +229,7 @@ export {
   browserSessionBindingPath,
 } from "~/shell/browser-transport/contract";
 
-export { Budget, BudgetStatusReport } from "~/core/budgets/contract";
+export { Budget, BudgetStatusReport } from "~/budgets/model.pure";
 
 export type {
   ProcessingConsentStatus,
@@ -245,7 +245,7 @@ export {
   RecurringPlanId,
   RecurringDate,
   RecurringMonth,
-} from "~/core/recurring-plans/contract";
+} from "~/recurring-plans/model.pure";
 
 export { ReviewCommand, ReviewDraft } from "~/core/ingestion/contract";
 

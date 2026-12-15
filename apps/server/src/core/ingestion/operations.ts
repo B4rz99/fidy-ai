@@ -13,8 +13,8 @@ import {
 import { allowancePeriod } from "~/core/quotas/operations";
 import type { AccessTier } from "~/core/access-tier/contract";
 import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
-import type { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { Counterparty, TransactionExtraction } from "~/core/transactions/contract";
+import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
+import { Counterparty, TransactionExtraction } from "~/transactions/model.pure";
 import {
   type AuthenticatableSender,
   type ByteView,
@@ -23,7 +23,6 @@ import {
   type CaptureInterpretationInput,
   type CaptureOccurrence,
   type CaptureProposal,
-  type ConfirmationUrl,
   type EmailAuthenticationClaim,
   type InterpretedStatementRow,
   type NeedsReviewReason,
@@ -44,13 +43,15 @@ import {
   findGmailConfirmation,
   findQuotedSender,
   findSupportedSender,
-  isGmailConfirmation as gmailConfirmation,
   parseMailbox,
 } from "~/core/ingestion/internal/email-admission";
-import {
-  parseDkimPublicKey as parsePublicKey,
-  readSignedMessage,
-} from "~/core/ingestion/internal/dkim";
+import { readSignedMessage } from "~/core/ingestion/internal/dkim";
+
+export { isGmailConfirmation } from "~/core/ingestion/internal/email-admission";
+
+export { parseDkimPublicKey } from "~/core/ingestion/internal/dkim";
+
+export { bogotaAllowancePeriod as emailAllowancePeriod };
 
 const captureDateParts = (
   source: Types.ExtractTag<CaptureOccurrence, "LocalDate">
@@ -186,9 +187,6 @@ const bogotaAllowancePeriod = (now: DateTime.Utc): AllowanceWindow => {
   return { from: period.startsAt, toExclusive: period.resetsAt };
 };
 
-export const emailAllowancePeriod = (now: DateTime.Utc): AllowanceWindow =>
-  bogotaAllowancePeriod(now);
-
 export type MediaAdmissionDecision = Data.TaggedEnum<{
   Admit: { readonly consumesFreeAllowance: boolean; readonly remaining: Option.Option<number> };
   QuotaExhausted: { readonly resetsAt: DateTime.Utc };
@@ -248,11 +246,6 @@ export const claimEmailAuthentication = ({
 
     return { sender, verifications };
   });
-
-export const isGmailConfirmation = (url: ConfirmationUrl): boolean => gmailConfirmation(url);
-
-export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
-  parsePublicKey(record);
 
 const gmailVerification = (confirmation: Option.Option<URL>): EmailAdmission =>
   Option.isSome(confirmation)

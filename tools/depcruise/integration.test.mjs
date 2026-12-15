@@ -11,11 +11,7 @@ import webConfig from "../../apps/web/.dependency-cruiser.mjs";
 const toolsRoot = dirname(fileURLToPath(import.meta.url));
 
 /** @param {string} application - Fixture application. @param {Record<string, string>} files - Fixture sources. @param {{entrypoint?: string, exclude?: string, publication?: boolean}} [options] - CLI and coverage fault. */
-const inspect = (
-  application,
-  files,
-  { entrypoint = "run.mjs", exclude, publication = false } = {}
-) => {
+const inspect = (application, files, { entrypoint = "run.mjs", exclude } = {}) => {
   const temporary = mkdtempSync(join(tmpdir(), "fidy-architecture-"));
   const root = join(temporary, "apps", application);
   const config = application === "server" ? serverConfig : webConfig;
@@ -40,8 +36,6 @@ const inspect = (
     }
 
     const commandArguments = [join(toolsRoot, entrypoint), root, "src"];
-
-    if (publication) commandArguments.push("--publication");
     const result = spawnSync("bun", commandArguments, { encoding: "utf8" });
 
     assert.equal(result.error, undefined);
@@ -63,79 +57,75 @@ await test("resolved aliases and type-only imports obey Core to Shell direction"
   assert.match(result.output, /core-imports-platform: src\/core\/example\/contract.ts/);
 });
 
-await test("published imports pass while foreign private imports fail", () => {
+await test("interface imports pass while foreign internal imports fail", () => {
   const files = {
     "src/core/source/operations.ts":
-      'import { read } from "~/core/target/operations"; export const value = read();',
-    "src/core/target/operations.ts":
-      'import { value } from "~/core/target/internal/value"; export const read = () => value;',
+      'import { value } from "~/core/target/operations"; export const result = value;',
+    "src/core/target/operations.ts": 'export { value } from "~/core/target/internal/value";',
     "src/core/target/internal/value.ts": "export const value = 1;",
   };
 
-  assert.equal(inspect("server", files).status, 0);
+  const allowed = inspect("server", files);
+  assert.equal(allowed.status, 0, allowed.output);
 
   const rejected = inspect("server", {
     ...files,
     "src/core/source/operations.ts":
-      'import { value } from "~/core/target/internal/value"; export const read = () => value;',
+      'import { value } from "~/core/target/internal/value"; export const result = value;',
   });
 
   assert.equal(rejected.status, 1);
-  assert.match(rejected.output, /published-only: src\/core\/source\/operations.ts/);
+  assert.match(rejected.output, /slice-internal-is-private: src\/core\/source\/operations.ts/);
 });
 
-await test("publication is checked separately from legal owner-private imports", () => {
+await test("a slice's shell code reaches its own shell and core internals across trees", () => {
   const files = {
-    "src/core/example/operations.ts":
-      'import { read } from "~/core/example/internal/read"; export const exposed = read;',
-    "src/core/example/internal/read.ts": "export const read = () => 1;",
+    "src/shell/ingestion/runtime.ts":
+      'import { capture } from "~/shell/ingestion/internal/capture"; import { rule } from "~/core/ingestion/internal/rule"; export const value = { capture, rule };',
+    "src/shell/ingestion/internal/capture.ts": "export const capture = 1;",
+    "src/core/ingestion/internal/rule.ts": "export const rule = 1;",
   };
 
-  assert.equal(inspect("server", files).status, 0);
-  const rejected = inspect("server", files, { entrypoint: "check-publication.mjs" });
+  const allowed = inspect("server", files);
+  assert.equal(allowed.status, 0, allowed.output);
+
+  const rejected = inspect("server", {
+    ...files,
+    "src/shell/ingestion/runtime.ts":
+      'import { rule } from "~/core/other/internal/rule"; export const value = rule;',
+    "src/core/other/internal/rule.ts": "export const rule = 1;",
+  });
+
   assert.equal(rejected.status, 1);
-  assert.match(rejected.output, /published-interface-reexports-internal/);
-  const combined = inspect("server", files, { publication: true });
-  assert.equal(combined.status, 1);
-  assert.match(combined.output, /published-interface-reexports-internal/);
-  assert.equal(
-    inspect(
-      "server",
-      { "src/core/example/operations.ts": "export const read = () => 1;" },
-      { publication: true }
-    ).status,
-    0
-  );
+  assert.match(rejected.output, /slice-internal-is-private: src\/shell\/ingestion\/runtime.ts/);
 });
 
-await test("empty, incomplete and unresolved graphs cannot pass either command", () => {
-  for (const entrypoint of ["run.mjs", "check-publication.mjs"]) {
-    /** @type {Array<[Record<string, string>, string | undefined, RegExp]>} */
-    const cases = [
-      [{ "src/.keep": "" }, undefined, /cruised 0 modules/],
-      [
-        {
-          "src/core/example/operations.ts": "export const value = 1;",
-          "src/core/target/contract.ts": "export type Value = string;",
-        },
-        "operations",
-        /omitted source inputs/,
-      ],
-      [
-        {
-          "src/core/example/operations.ts":
-            'import { missing } from "./missing"; export const value = missing;',
-        },
-        undefined,
-        /unresolved-dependency/,
-      ],
-    ];
+await test("empty, incomplete and unresolved graphs cannot pass", () => {
+  /** @type {Array<[Record<string, string>, string | undefined, RegExp]>} */
+  const cases = [
+    [{ "src/.keep": "" }, undefined, /cruised 0 modules/],
+    [
+      {
+        "src/core/example/operations.ts": "export const value = 1;",
+        "src/core/target/contract.ts": "export type Value = string;",
+      },
+      "operations",
+      /omitted source inputs/,
+    ],
+    [
+      {
+        "src/core/example/operations.ts":
+          'import { missing } from "./missing"; export const value = missing;',
+      },
+      undefined,
+      /unresolved-dependency/,
+    ],
+  ];
 
-    for (const [files, exclude, diagnostic] of cases) {
-      const result = inspect("server", files, { entrypoint, exclude });
-      assert.equal(result.status, 1);
-      assert.match(result.output, diagnostic);
-    }
+  for (const [files, exclude, diagnostic] of cases) {
+    const result = inspect("server", files, { exclude });
+    assert.equal(result.status, 1);
+    assert.match(result.output, diagnostic);
   }
 });
 
@@ -192,4 +182,54 @@ await test("ordinary provider files cannot bypass transport or inference through
     result.output,
     /hosted-inference-orchestration-imports-provider: src\/shell\/memory\/internal\/summary.ts/
   );
+});
+
+await test("slice-major gates reject foreign internal imports, impure pure files, and unsafe declarations", () => {
+  const privacy = inspect("server", {
+    "src/example/internal/secret.ts": "export const secret = 1;",
+    "src/other/helper.ts":
+      'import { secret } from "~/example/internal/secret"; export const value = secret;',
+  });
+
+  assert.equal(privacy.status, 1);
+  assert.match(privacy.output, /slice-internal-is-private: src\/other\/helper\.ts/);
+
+  const purity = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/model.pure.ts":
+      'import { value } from "~/example/example"; export const pure = value;',
+  });
+
+  assert.equal(purity.status, 1);
+  assert.match(purity.output, /pure-imports-only-pure: src\/example\/model\.pure\.ts/);
+
+  const declarations = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/declarations.ts":
+      'import { value } from "~/example/example"; export type Declaration = typeof value;',
+  });
+
+  assert.equal(declarations.status, 1);
+  assert.match(
+    declarations.output,
+    /declarations-import-outside-browser-safe: src\/example\/declarations\.ts/
+  );
+
+  const allowed = inspect("server", {
+    "src/example/model.pure.ts": "export type Value = string;",
+    "src/example/declarations.ts":
+      'import { type Value } from "./model.pure"; export type Declaration = Value;',
+  });
+
+  assert.equal(allowed.status, 0, allowed.output);
+});
+
+await test("a slice-major pure file cannot import node builtins", () => {
+  const result = inspect("server", {
+    "src/example/x.pure.ts":
+      'import { readFileSync } from "node:fs"; export const read = readFileSync;',
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.output, /core-imports-the-world: src\/example\/x\.pure\.ts/);
 });

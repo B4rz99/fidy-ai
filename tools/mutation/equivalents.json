@@ -431,27 +431,6 @@
         }
       ]
     },
-    "src/categories/internal/rules.pure.ts": {
-      "sourceSha256": "7d0667fea58520d7484d29503d526ecc8988d74d4377ae20d29afe55546f2594",
-      "mutants": [
-        {
-          "location": {
-            "end": {
-              "column": 36,
-              "line": 57
-            },
-            "start": {
-              "column": 11,
-              "line": 57
-            }
-          },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "true",
-          "original": "excluding._tag === \"Some\"",
-          "reason": "None has no value, and every KeywordRule identity is a defined UUID. Reading its absent value cannot exclude a real rule; Some still compares the same identity."
-        }
-      ]
-    },
     "src/categories/decisions.pure.ts": {
       "sourceSha256": "9a2fcc0e4614e3ef7fccf0b81b2572762daa73b38280bcfe1eacb831d66b4e16",
       "mutants": [

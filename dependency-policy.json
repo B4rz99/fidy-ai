@@ -68,6 +68,11 @@
       "manifest": "tools/mutation/package.json",
       "reason": "With TypeScript 7.0.2, Stryker's tsconfig rewrite crashes because parseConfigFileTextToJson is missing. Revisit after TypeScript 7.1 ships the replacement compiler API and Stryker adopts it.",
       "until": "2026-12-20T00:00:00Z"
+    },
+    {
+      "name": "miniflare",
+      "reason": "5.20261207.0 (first stable after the pinned 5.20260911.1-alpha) breaks Miniflare.dispatchFetch under Bun 1.4.5: requests go to the real network instead of the local workerd, so the Cloudflare adapter, infrastructure and headless app suites fail (84 files, 613 tests on 2026-12-15); the same script on Node reaches the local Worker. It also drops `workers[].config.type`, which the fixtures pass. Update when a Miniflare release dispatches locally under Bun, or when the Cloudflare suites run on Node; remove `config.type` in the same change.",
+      "until": "2026-12-29T00:00:00Z"
     }
   ],
   "acceptedVulnerabilities": [

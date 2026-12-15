@@ -28,6 +28,18 @@
       "until": "2027-01-13T00:00:00Z"
     },
     {
+      "name": "miniflare",
+      "manifest": "package.json",
+      "reason": "5.20261207.0 removes the `type` field from Miniflare worker options, so the project-reference build fails with 18 TS2353 errors across unchanged server adapter tests, apps/server/src/test-support/user-store.test-fixture.ts and infra/cloudflare/cli-downloads.test.ts. Reproduced on 2026-12-15. Migrate the worker options in a dependency PR, then rerun typecheck and the Cloudflare adapter tests before updating.",
+      "until": "2026-12-29T00:00:00Z"
+    },
+    {
+      "name": "miniflare",
+      "manifest": "apps/server/package.json",
+      "reason": "Pinned in lockstep with the root miniflare; stays on 5.20260911.1-alpha until the root deferral is resolved.",
+      "until": "2026-12-29T00:00:00Z"
+    },
+    {
       "name": "oxlint",
       "manifest": "package.json",
       "reason": "1.95.0 reports explicit-function-return-type on contextually typed callbacks and object-literal members that 1.94.0 accepts, adding 131 errors across unchanged server and web code (for example `update: (draft) => {` in apps/web/src/features/pats/issuance.ts). Reproduced on 2026-11-30 with oxlint-tsgolint 7.0.2008. Revisit when oxlint restores the typed-function-expression exemption or the repo decides to annotate those callbacks, then rerun lint:type-aware before updating.",

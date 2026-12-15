@@ -431,17 +431,17 @@
       ]
     },
     "src/ingestion/decisions.pure.ts": {
-      "sourceSha256": "240d3b5b4fba57354620d0ed6a3f991c1f4a9559209e8c0ba4674c3ac6d6bf01",
+      "sourceSha256": "7af06aad3a375958745ed2886a86adf5b1165cf38c0ba127868573b94f7ad73f",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -453,11 +453,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -469,11 +469,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -485,11 +485,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 41
+              "line": 72
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -501,11 +501,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 42
+              "line": 73
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -517,11 +517,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 43
+              "line": 74
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -533,11 +533,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 44
+              "line": 75
             },
             "start": {
               "column": 3,
-              "line": 44
+              "line": 75
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -549,11 +549,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 45
+              "line": 76
             },
             "start": {
               "column": 3,
-              "line": 45
+              "line": 76
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -565,11 +565,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 46
+              "line": 77
             },
             "start": {
               "column": 3,
-              "line": 46
+              "line": 77
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -580,28 +580,12 @@
         {
           "location": {
             "end": {
-              "column": 25,
-              "line": 58
-            },
-            "start": {
-              "column": 11,
-              "line": 58
-            }
-          },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "false",
-          "original": "parts.year < 1",
-          "reason": "Year 0000 either fails zoned construction or fails the calendar-parts round trip: the pinned named-zone formatter exposes a positive BCE year-of-era. GMT-style aliases that cannot be parsed also return None. Both paths retain the invalid-occurrence refusal without the early guard."
-        },
-        {
-          "location": {
-            "end": {
               "column": 92,
-              "line": 632
+              "line": 796
             },
             "start": {
               "column": 84,
-              "line": 632
+              "line": 796
             }
           },
           "mutatorName": "ArrowFunction",

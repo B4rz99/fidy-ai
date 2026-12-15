@@ -9,7 +9,7 @@ import {
 } from "./model.pure";
 import type { CanonicalCapability } from "~/canonical-operations/model.pure";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { PATLifetimeDays, PATScope, PATScopes } from "~/tokens/model.pure";
+import { PATScope, PATScopes } from "~/tokens/model.pure";
 import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/browser-login/model.pure";
 
 export { OAuthConnectionId } from "./model.pure";

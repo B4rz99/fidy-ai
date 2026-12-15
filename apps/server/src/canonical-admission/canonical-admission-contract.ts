@@ -7,8 +7,6 @@ import {
   FieldIssue,
   NextStep,
   type SuggestedDestination,
-  type SuggestedOperation,
-  SuggestedOperation as SuggestedOperationSchema,
 } from "~/public-http/declarations";
 import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
 import { installedOrigins } from "~/browser-transport/declarations";
@@ -23,7 +21,7 @@ export const CurrentSuggestionCaller = Context.Reference<
 });
 
 export const CurrentUpgradeDestination = Context.Reference<URL>(
-  "@fidy/cloudflare/CurrentUpgradeDestination",
+  "@fidy/server/canonical-admission/canonical-admission-contract/CurrentUpgradeDestination",
   { defaultValue: () => new URL("/upgrade", installedOrigins.production.browser) }
 );
 

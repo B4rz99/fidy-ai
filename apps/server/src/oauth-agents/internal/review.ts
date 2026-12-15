@@ -5,7 +5,6 @@ import {
   OAuthRegistration,
   OAuthRequestId,
   OAuthReview,
-  OAuthReviewChoice,
   oauthPaths,
 } from "~/oauth-agents/declarations";
 import type { PATScopes } from "~/tokens/model.pure";

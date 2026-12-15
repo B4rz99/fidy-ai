@@ -12,7 +12,7 @@ import {
   publicClient,
   reviewRequestId,
   seedOAuthOwners,
-} from "~/native-grant.test-fixture";
+} from "~/test-support/native-grant.test-fixture";
 import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
 
 const weekMs = 604800000;

@@ -18,7 +18,7 @@ import { CanonicalRetryKey } from "~/quotas/model.pure";
 import type { UserId } from "~/identity/model.pure";
 import { type CatalogOperation, getBoundOperationCatalog } from "~/canonical-catalog/declarations";
 import { grantsRequiredTier } from "~/canonical-operations/operations";
-import { decideOperationAccess, decideOperationPolicy } from "~/canonical-policy/operations";
+import { decideOperationPolicy } from "~/canonical-policy/operations";
 import {
   AtomicBatchCallId,
   atomicBatchChildOperations,

@@ -11,7 +11,7 @@ import { defaultOAuthConnectionLifetimeDays } from "./model.pure";
 import { webSignupDisclosure } from "~/consent/operations";
 import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
-import { publicClient, tokenPair } from "~/native-grant.test-fixture";
+import { publicClient, tokenPair } from "~/test-support/native-grant.test-fixture";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
 
 const weekMs = 604800000;

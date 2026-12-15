@@ -13,7 +13,7 @@ import {
   reviewRequestId,
   seedOAuthOwners,
   tokenPair,
-} from "~/native-grant.test-fixture";
+} from "~/test-support/native-grant.test-fixture";
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());

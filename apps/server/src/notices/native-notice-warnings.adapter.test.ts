@@ -5,9 +5,13 @@ import { expect } from "vitest";
 import { Notice } from "./model.pure";
 import { oauthResource } from "~/oauth-agents/declarations";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
-import { additionalGrant, nativeGrantWithScopes, protocolFor } from "~/native-grant.test-fixture";
+import {
+  additionalGrant,
+  nativeGrantWithScopes,
+  protocolFor,
+} from "~/test-support/native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
-import { stageTrialPeriodEnding } from "~/notices.test-fixture";
+import { stageTrialPeriodEnding } from "~/test-support/notices.test-fixture";
 
 const dayMs = 86_400_000;
 

@@ -23,7 +23,7 @@ import type {
   NoticeSendOnceInput,
   NoticeSendOnceResult,
   NoticeSendOutcome,
-} from "~/notices/contract";
+} from "~/notices/notices-contract";
 import {
   noticeSendSpend,
   reserveSharedProviderSpend,

@@ -13,7 +13,7 @@ import {
   publicClient,
   reviewRequestId,
   tokenPair,
-} from "~/native-grant.test-fixture";
+} from "~/test-support/native-grant.test-fixture";
 import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 
 const secret = "callback-fixture-secret";
@@ -206,7 +206,7 @@ const seedSession = Effect.fn(function* (
 
   yield* native(() =>
     directory.exec(
-      "INSERT INTO session_routes VALUES (?,?,?,?,?)",
+      "INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms) VALUES (?,?,?,?,?)",
       digest,
       userId,
       session,

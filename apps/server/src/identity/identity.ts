@@ -18,7 +18,7 @@ import {
 } from "./model.pure";
 import { trialPeriodStartingAt } from "./decisions.pure";
 import { Notice } from "~/notices/model.pure";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 
 export const readLocalProfile = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;

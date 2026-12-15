@@ -62,7 +62,7 @@ import {
 } from "./responses";
 import { catchRejection, rejectionResponse } from "./rejection";
 import { cryptoHash, validatedCanonicalInput } from "./request-input";
-import { unreadNoticesNext } from "~/notices/operations";
+import { unreadNoticesNext } from "~/notices/notices";
 
 export const admitLocalRequest = Effect.fn(function* ({
   user,

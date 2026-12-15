@@ -5,14 +5,18 @@ import { Clock, Effect, FileSystem, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
-import { generateDkimKey, signDkim, signDkimWithTags } from "~/dkim-signing.test-fixture";
+import {
+  generateDkimKey,
+  signDkim,
+  signDkimWithTags,
+} from "~/test-support/dkim-signing.test-fixture";
 import {
   forwardingJourney,
   providerRequests,
   publishKey,
   whatsAppContact,
   whatsAppMessages,
-} from "~/forwarding-journey.test-fixture";
+} from "~/test-support/forwarding-journey.test-fixture";
 
 const davibankHtml = `<p>DAVIbank te notifica que realizaste con tu tarjeta Visa Oro la siguiente transacción o compra recurrente:</p>
 <table><tr><td>Comercio</td><td>COMERCIO FICTICIO</td></tr><tr><td>Monto</td><td>12,500</td></tr><tr><td>Fecha</td><td>2026/01/15</td></tr><tr><td>Hora</td><td>10:15:30</td></tr></table>`;

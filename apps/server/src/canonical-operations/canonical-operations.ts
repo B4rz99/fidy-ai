@@ -25,7 +25,6 @@ import {
   batchOwnersFor,
   hostedOwners,
   localBatchOwners,
-  localReviewBinding,
 } from "~/canonical-operations/internal/local-owners";
 import { keywordRuleIdFromPath, localKeywordRules } from "~/categories/categories";
 import {
@@ -51,7 +50,7 @@ import { atomicBatchOperation } from "~/operations/declarations";
 import { operationCatalog } from "~/api";
 import { isHostedVisible } from "~/canonical-policy/operations";
 import { getCanonicalOperationInput } from "./operations";
-import { readLocalNotices } from "~/notices/operations";
+import { readLocalNotices } from "~/notices/notices";
 import { readLocalOnboarding } from "~/onboarding/onboarding";
 
 export { localReviewBinding as localOAuthReviewBinding } from "~/canonical-operations/internal/local-owners";

@@ -6,13 +6,17 @@ import { expect } from "vitest";
 import { Notice } from "~/notices/model.pure";
 import { oauthResource } from "./declarations";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
-import { manualForward } from "~/forwarding-journey.test-fixture";
+import { manualForward } from "~/test-support/forwarding-journey.test-fixture";
 import { native, nativeOAuthEmailPlatform } from "~/test-support/user-store.test-fixture";
-import { nativeGrant, nativeGrantWithScopes, protocolFor } from "~/native-grant.test-fixture";
+import {
+  nativeGrant,
+  nativeGrantWithScopes,
+  protocolFor,
+} from "~/test-support/native-grant.test-fixture";
 import {
   clearSenderNoticeStagingFailure,
   failNextSenderNoticeStaging,
-} from "~/notices.test-fixture";
+} from "~/test-support/notices.test-fixture";
 
 const ForwardingToolResult = Schema.Struct({
   result: Schema.Struct({

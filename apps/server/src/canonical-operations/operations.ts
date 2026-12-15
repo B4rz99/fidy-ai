@@ -13,18 +13,13 @@ import {
   OperationAccessDecision,
   type OperationPolicyValue,
 } from "~/canonical-policy/declarations";
-import {
-  decideOperationAccess,
-  decideOperationPolicy,
-  isHostedVisible,
-} from "~/canonical-policy/operations";
+import { decideOperationPolicy, isHostedVisible } from "~/canonical-policy/operations";
 import type { PartialInput } from "~/partial-input/declarations";
 import {
   NextOperations,
   SuggestedOperation,
   type SuggestedOperation as SuggestedOperationValue,
 } from "~/public-http/declarations";
-import { responseSuggestions } from "~/canonical-operations/internal/response-suggestions";
 
 export { responseSuggestions as checkpointResponseSuggestions } from "~/canonical-operations/internal/response-suggestions";
 

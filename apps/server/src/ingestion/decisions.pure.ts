@@ -23,7 +23,6 @@ import {
   type CaptureInterpretationInput,
   type CaptureOccurrence,
   type CaptureProposal,
-  type ConfirmationUrl,
   type EmailAuthenticationClaim,
   type EmailForwardingSetupStep,
   type InterpretedStatementRow,
@@ -46,13 +45,9 @@ import {
   findGmailConfirmation,
   findQuotedSender,
   findSupportedSender,
-  isGmailConfirmation as gmailConfirmation,
   parseMailbox,
 } from "~/ingestion/internal/email-admission.pure";
-import {
-  parseDkimPublicKey as parsePublicKey,
-  readSignedMessage,
-} from "~/ingestion/internal/dkim.pure";
+import { readSignedMessage } from "~/ingestion/internal/dkim.pure";
 
 export { isGmailConfirmation } from "~/ingestion/internal/email-admission.pure";
 

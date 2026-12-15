@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { UtcTimestamp } from "~/kernel/time.pure";
-import { Notice, NoticeId } from "~/notices/model.pure";
+import { Notice, NoticeId } from "./model.pure";
 import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 import { OperationResponse, Unavailable } from "~/public-http/declarations";
 

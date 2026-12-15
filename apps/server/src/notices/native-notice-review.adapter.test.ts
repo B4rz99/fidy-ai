@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Effect, Predicate, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { Notice } from "./model.pure";
-import { generateDkimKey, signDkim } from "~/dkim-signing.test-fixture";
-import { publishKey } from "~/forwarding-journey.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "~/native-grant.test-fixture";
+import { generateDkimKey, signDkim } from "~/test-support/dkim-signing.test-fixture";
+import { publishKey } from "~/test-support/forwarding-journey.test-fixture";
+import { nativeGrantWithScopes, protocolFor } from "~/test-support/native-grant.test-fixture";
 import { native, nativeOAuthEmailPlatform } from "~/test-support/user-store.test-fixture";
 
 const bankEmail = (to: string): string =>

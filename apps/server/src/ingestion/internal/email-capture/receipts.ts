@@ -28,7 +28,7 @@ import {
 } from "./reading";
 import { reviewDraftJson } from "~/ingestion/internal/review-store";
 import { Notice } from "~/notices/model.pure";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 
 export const findAddressTimeZone = Effect.fn(function* (user: UserId, id: string, part: string) {
   const sql = yield* SqliteClient;

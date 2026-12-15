@@ -788,7 +788,8 @@
         },
         "agentConfirmation": "not-required",
         "kind": "query",
-        "requiredTier": "free"
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
       }
     },
     {
@@ -803,7 +804,8 @@
         },
         "agentConfirmation": "not-required",
         "kind": "mutation",
-        "requiredTier": "free"
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
       }
     },
     {
@@ -818,7 +820,8 @@
         },
         "agentConfirmation": "not-required",
         "kind": "query",
-        "requiredTier": "free"
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
       }
     },
     {

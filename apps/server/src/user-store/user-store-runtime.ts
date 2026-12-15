@@ -297,7 +297,7 @@ import {
   ownerCheckResponse,
 } from "~/maintenance/maintenance-contract";
 import { HostedSender, TemplateSenders } from "~/whatsapp/operations";
-import { deliverNotices, forwardingAddressStanding, repairNoticeAlarm } from "~/notices/operations";
+import { deliverNotices, forwardingAddressStanding, repairNoticeAlarm } from "~/notices/notices";
 import { CurrentUpgradeDestination } from "~/canonical-admission/canonical-admission-contract";
 
 const uncertainCheckStatus = 503;

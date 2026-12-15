@@ -18,7 +18,7 @@ import {
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { EmailOutcome } from "./reading";
-import { previewNoticeAdmission, stageNotice } from "~/notices/operations";
+import { previewNoticeAdmission, stageNotice } from "~/notices/notices";
 
 const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
 

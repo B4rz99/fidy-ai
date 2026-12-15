@@ -9,7 +9,7 @@ import {
   microsoftProviderPaths,
   providerPaths,
 } from "../../../src/shell/provider-authentication/contract";
-import { webSignupDisclosure } from "../../../src/shell/consent/operations";
+import { webSignupDisclosure } from "../../../src/consent/operations";
 import { boundedJsonBody } from "../../http/operations";
 import { digestBytes, newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";

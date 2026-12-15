@@ -44,7 +44,7 @@ export {
   OAuthReviewChoice,
 } from "~/shell/oauth-agents/contract";
 
-export { CanonicalAllowance, canonicalAllowanceHeaders } from "~/shell/quotas/contract";
+export { CanonicalAllowance, canonicalAllowanceHeaders } from "~/quotas/declarations";
 
 export {
   ConnectionBrowserApi,
@@ -151,11 +151,11 @@ export {
   emailReplacementCompletionPath,
 } from "~/shell/email-authentication/contract";
 
-export { BillingAttemptId, PaymentRequestId } from "~/core/subscription/contract";
+export { BillingAttemptId, PaymentRequestId } from "~/subscription/model.pure";
 
-export { SubscriptionStatus, SubscriptionOffers } from "~/core/subscription/contract";
+export { SubscriptionStatus, SubscriptionOffers } from "~/subscription/model.pure";
 
-export { PriceId } from "~/core/subscription/contract";
+export { PriceId } from "~/subscription/model.pure";
 
 export { IanaTimeZone } from "~/core/_shared/context";
 
@@ -169,13 +169,13 @@ export {
   EnrollmentDecisions,
   PaymentSubmission,
   PaymentEnrollmentId,
-} from "~/core/subscription/contract";
+} from "~/subscription/model.pure";
 
 export type {
   PaymentEnrollment as PaymentEnrollmentType,
   PaymentSubmission as PaymentSubmissionType,
   EnrollmentMethod,
-} from "~/core/subscription/contract";
+} from "~/subscription/model.pure";
 
 export {
   PaymentEnrollmentInvalidApi,
@@ -183,7 +183,7 @@ export {
   SubscriptionEnrollmentApi,
   type SubscriptionEnrollmentApiGroups,
   type SubmitPaymentEnrollmentPayload,
-} from "~/shell/subscription/contract";
+} from "~/subscription/declarations";
 
 export {
   BrowserLoginPairingInvalidApi,
@@ -245,7 +245,7 @@ export type {
   ProcessingConsentStatus,
   ProcessingAuthorization,
   PrivacyTransactionPage,
-} from "~/shell/processing-consent/contract";
+} from "~/processing-consent/declarations";
 
 export {
   RecurringCommand,

@@ -1,4 +1,4 @@
-import { webSignupDisclosure } from "../../src/shell/consent/operations";
+import { webSignupDisclosure } from "../../src/consent/operations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { it } from "@effect/vitest";

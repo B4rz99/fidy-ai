@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
-import { ErasureHandoff, registerCaseUrl } from "../../erasure-store/contract";
+import { ErasureHandoff, registerCaseUrl } from "../../../src/erasure-store/erasure-store-contract";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { erasureRegistryName } from "../../erasure/contract";
+import { erasureRegistryName } from "../../../src/erasure/erasure-contract";
 
 const acknowledged = 204;
 

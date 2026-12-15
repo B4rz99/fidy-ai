@@ -1,6 +1,6 @@
 import { Brand, Clock, Effect, Option, Result } from "effect";
 import { TranscriptText } from "~/core/agent/contract";
-import type { Sha256Digest } from "~/core/consent/contract";
+import type { Sha256Digest } from "~/consent/model.pure";
 import type { UserId } from "~/core/identity/contract";
 import { readModelSafeText, toModelSafeText, withoutRedactions } from "~/ingestion/model.pure";
 import { Notice } from "~/core/notices/contract";
@@ -14,7 +14,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../../../cloudflare/resource-admission/operations";
+} from "~/resource-admission/resource-admission";
 import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
 import { admitNotice, stageNotice } from "../../../../cloudflare/whatsapp/operations";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";

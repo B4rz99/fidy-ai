@@ -39,7 +39,7 @@ import {
 import { leaseNativeReader } from "./internal/native-reader";
 import { OAuthMcpAdmission, maximumMcpRequestBytes } from "./contract";
 import { type OAuthCaller } from "../../src/shell/oauth-agents/contract";
-import { CanonicalAllowance, canonicalAllowanceHeaders } from "../../src/shell/quotas/contract";
+import { CanonicalAllowance, canonicalAllowanceHeaders } from "../../src/quotas/declarations";
 import { Unavailable } from "../../src/shell/public-http/contract";
 import { type PATScopes } from "../../src/core/tokens/contract";
 import { decideOperationAccess } from "../../src/shell/canonical-policy/operations";

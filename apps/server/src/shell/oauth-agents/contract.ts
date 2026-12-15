@@ -1,5 +1,5 @@
 import { type Option, Schema } from "effect";
-import { OAuthRecentActivity } from "~/core/audit/contract";
+import { OAuthRecentActivity } from "~/audit/model.pure";
 import { type UserId } from "~/core/identity/contract";
 import {
   OAuthClientId,

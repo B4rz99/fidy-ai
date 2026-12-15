@@ -5,7 +5,7 @@ import { committedPendingAttempt } from "../directory/contract";
 import type { WhatsAppInboundContent } from "../../src/shell/channels/whatsapp/contract";
 import type { StoreCapacity } from "../runtime/sqlite/contract";
 import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboarding/contract";
-import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
+import { PendingConsentExchangeId, Sha256Digest } from "../../src/consent/model.pure";
 import { UserId, WhatsAppAddress } from "../../src/core/identity/contract";
 import { CallerRefusal } from "../../src/core/onboarding/contract";
 import { WhatsAppProviderMessageId } from "../../src/provider-evidence/model.pure";

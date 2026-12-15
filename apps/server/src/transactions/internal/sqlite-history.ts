@@ -6,17 +6,17 @@ import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Result, Schema } from "effect";
-import { recordAuthorizedCall } from "~/shell/audit/operations";
-import type { LocalMutationResult } from "../../../cloudflare/canonical-admission/contract";
+import { recordAuthorizedCall } from "~/audit/operations";
+import type { LocalMutationResult } from "~/canonical-admission/canonical-admission-contract";
 import {
   admitLocalRequest,
   attachCanonicalStanding,
   canonicalAdmissionUnavailable,
   noAuthority,
   rateLimited,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 
-import { decodeQuotaStatus, quotaStatusSelection } from "../../../cloudflare/quotas/operations";
+import { decodeQuotaStatus, quotaStatusSelection } from "~/quotas/quotas";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {
   boundSessionLookup,

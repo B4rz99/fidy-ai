@@ -59,7 +59,7 @@ import {
   readLocalSubscriptionStatus,
   subscriptionReadResult,
   upgradeLocation,
-} from "../../subscription/operations";
+} from "../../../src/subscription/subscription";
 import {
   type CanonicalAdmissionFailure,
   CanonicalAdmissionUnavailable,
@@ -67,12 +67,12 @@ import {
   type LocalMutationPlan,
   type LocalMutationResult,
   isCanonicalRejection,
-} from "../../canonical-admission/contract";
+} from "../../../src/canonical-admission/canonical-admission-contract";
 import {
   admissionFailure,
   prepareLocalRead,
   prepareLocalWrite,
-} from "../../canonical-admission/operations";
+} from "../../../src/canonical-admission/canonical-admission";
 
 type Context = { user: UserId; current: number; storage: DurableObjectStorage } & Partial<{
   hostedTurn: string;

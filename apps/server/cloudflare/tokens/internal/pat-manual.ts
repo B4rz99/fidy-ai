@@ -1,7 +1,7 @@
 import { type CreateManualPATPayload, TokenBearer } from "../../../src/core/tokens/contract";
 import { IssuedManualPATResponse } from "../../../src/shell/tokens/contract";
 import { DateTime, Effect, Option, Redacted, Schema } from "effect";
-import type { LocalMutationResult } from "../../canonical-admission/contract";
+import type { LocalMutationResult } from "../../../src/canonical-admission/canonical-admission-contract";
 import { PATUnavailable } from "../contract";
 import { type SessionRow, dayMilliseconds, pairingMilliseconds, patFrom } from "./pat-shared";
 

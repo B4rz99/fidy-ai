@@ -1,6 +1,6 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { OAuthReviewBinding } from "../oauth-confirmation/contract";
-import type { CanonicalAdmissionFailure } from "../canonical-admission/contract";
+import type { CanonicalAdmissionFailure } from "../../src/canonical-admission/canonical-admission-contract";
 import type { OAuthCaller } from "../../src/shell/oauth-agents/contract";
 import type { OAuthCanonicalAdmission } from "../../src/shell/mcp/contract";
 import { Context, Data, type Effect, Option } from "effect";

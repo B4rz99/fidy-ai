@@ -8,10 +8,7 @@ import { Base64Url, Hex } from "effect/encoding";
 import { OAuthClientId } from "../../../src/core/oauth-agents/contract";
 import { PATScopes } from "../../../src/core/tokens/contract";
 import { OAuthRedirect, oauthResource } from "../../../src/shell/oauth-agents/contract";
-import {
-  protectConsentStatement,
-  revokeOAuthReplayConsent,
-} from "../../../src/shell/consent/operations";
+import { protectConsentStatement, revokeOAuthReplayConsent } from "../../../src/consent/operations";
 import { digestBytes, newId, secretDigest } from "../../secret-material/operations";
 import { withStoreAdmission, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { decodeExchange } from "./exchange";

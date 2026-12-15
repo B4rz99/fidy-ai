@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect } from "effect";
 import { UserId } from "~/core/identity/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
 
 export const sampleAuthority = Effect.fn(function* (userId: string) {
   const sql = yield* SqliteClient;

@@ -7,12 +7,12 @@ import {
   DisclosureSnapshot,
   PendingConsentExchangeId,
   Sha256Digest,
-} from "../../../src/core/consent/contract";
+} from "../../../src/consent/model.pure";
 import {
   decideConsentReply,
   followsDisclosure,
   pendingConsentLifetime,
-} from "../../../src/core/consent/operations";
+} from "../../../src/consent/decisions.pure";
 import { UserId, WhatsAppBusinessPhoneNumberId } from "../../../src/core/identity/contract";
 import {
   CallerContent,
@@ -71,7 +71,7 @@ import {
 import {
   whatsappConnectDisclosure,
   whatsappSignupDisclosure,
-} from "../../../src/shell/consent/operations";
+} from "../../../src/consent/operations";
 
 type Users = Pick<DurableObjectNamespace, "getByName">;
 

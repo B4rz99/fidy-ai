@@ -84,7 +84,7 @@ export default {
       comment:
         "Portable provider adapters and native billing adapter tests consume Outbound HTTP instead of raw transport. Native runtime construction may bind its client; type declarations carry no execution authority.",
       from: {
-        path: "^src/shell/(channels/whatsapp|subscription)/|^cloudflare/subscription/.*\\.test\\.ts$",
+        path: "^src/shell/(channels/whatsapp|subscription)/|^cloudflare/subscription/.*\\.test\\.ts$|^src/subscription/(?:.*\\.adapter\\.test\\.ts|declarations\\.ts|operations\\.ts|runtime\\.ts|internal/queries\\.ts|internal/query-sql\\.ts)$",
       },
       to: {
         path: "(^|.*/)node_modules/effect/(dist|src)/http(/|$)",

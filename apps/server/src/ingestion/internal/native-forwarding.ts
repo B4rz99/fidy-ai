@@ -3,7 +3,7 @@ import {
   localPreparationSubject,
   prepareLocalWrite,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -15,10 +15,10 @@ import {
 } from "~/ingestion/model.pure";
 import { emailAllowancePeriod } from "~/ingestion/decisions.pure";
 import type { UserId } from "~/core/identity/contract";
-import { activeProUserCondition } from "~/shell/access-tier/operations";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
-import { allowanceConsumptionCount } from "../../../cloudflare/quotas/operations";
+import { activeProUserCondition } from "~/access-tier/operations";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
+import { allowanceConsumptionCount } from "~/quotas/quotas";
 
 import {
   DirectoryWriteUnavailable,

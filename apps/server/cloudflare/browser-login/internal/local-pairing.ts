@@ -1,8 +1,8 @@
-import { ConsentSubject } from "../../../src/shell/consent/contract";
+import { ConsentSubject } from "../../../src/consent/declarations";
 import { Clock, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schema } from "effect";
 import { pairingRedemptionPaths, proofPolicy } from "../contract";
 import type { WebSessionCarrier } from "../../../src/shell/canonical-policy/contract";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
+import { protectConsentStatement } from "../../../src/consent/operations";
 import {
   ChannelCallerCheck,
   FrozenChannelApproval,

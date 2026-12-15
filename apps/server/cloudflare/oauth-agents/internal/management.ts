@@ -1,4 +1,4 @@
-import type { OAuthRecentActivity } from "../../../src/core/audit/contract";
+import type { OAuthRecentActivity } from "../../../src/audit/model.pure";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
 import { PATScopes } from "../../../src/core/tokens/contract";
@@ -7,7 +7,7 @@ import {
   OAuthConnectionMetadata,
   OAuthRegistration,
 } from "../../../src/shell/oauth-agents/contract";
-import { type AuditUnavailable } from "../../../src/shell/audit/contract";
+import { type AuditUnavailable } from "../../../src/audit/declarations";
 
 export const ConnectionRow = Schema.Struct({
   id: OAuthConnectionId,

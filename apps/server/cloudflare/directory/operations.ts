@@ -37,7 +37,7 @@ import {
   canonicalAdmissionUnavailable,
   noAuthority,
   rateLimited,
-} from "../canonical-admission/operations";
+} from "../../src/canonical-admission/canonical-admission";
 
 export { chargeBootstrapWindows } from "./internal/admission";
 

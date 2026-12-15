@@ -5,7 +5,7 @@ import { UserId } from "../../../src/core/identity/contract";
 import { PAT, PATPairingId } from "../../../src/core/tokens/contract";
 import { decidePATPairingClaim } from "../../../src/core/tokens/operations";
 import { claimPairingGrant, insertClaimedPAT } from "../../../src/shell/tokens/operations";
-import { recordClaimedPAT } from "../../../src/shell/audit/operations";
+import { recordClaimedPAT } from "../../../src/audit/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
 import { type Directory, Reservation, directoryEvidence } from "./native-routes";

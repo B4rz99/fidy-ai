@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
-import { ErasureReference, ErasureRequest } from "../../../src/core/erasure/contract";
+import { ErasureReference, ErasureRequest } from "../../../src/erasure/model.pure";
 import { UserId } from "../../../src/core/identity/contract";
 import { boundedJsonBody } from "../../http/operations";
 import { RequestBodyPolicy } from "../../http/contract";

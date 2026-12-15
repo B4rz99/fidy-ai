@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { allowancePeriod } from "../../src/core/quotas/operations";
+import { allowancePeriod } from "../../src/quotas/decisions.pure";
 import { oauthIssuer, oauthResource } from "../../src/shell/oauth-agents/contract";
 import { alice, category } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";

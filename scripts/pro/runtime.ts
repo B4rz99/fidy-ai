@@ -11,7 +11,7 @@ import {
   ProTarget,
   betaProPath,
   maximumProGrants,
-} from "../../apps/server/src/shell/pro-grants/contract";
+} from "../../apps/server/src/pro-grants/declarations";
 
 const unauthorizedStatus = 401,
   forbiddenStatus = 403,

@@ -13,7 +13,7 @@ import {
   withStoreCapacity,
 } from "../../../cloudflare/runtime/sqlite/operations";
 import { prepareConnectionMovement } from "~/transactions/transactions";
-import { commitLocalPlan } from "../../../cloudflare/canonical-admission/operations";
+import { commitLocalPlan } from "~/canonical-admission/canonical-admission";
 import { institutionsForUser } from "./institution-registration";
 import { failed, one } from "./sqlite-browser";
 import { grantPurpose, openGrant } from "./grant";

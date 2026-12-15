@@ -17,7 +17,7 @@ import {
   emailRouteUrl,
   replaceIdentityUrl,
 } from "../../directory/contract";
-import { canonicalAdmissionUnavailable } from "../../canonical-admission/operations";
+import { canonicalAdmissionUnavailable } from "../../../src/canonical-admission/canonical-admission";
 import { readBoundWebSessionProof } from "../../web-session/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { RequestBodyPolicy } from "../../http/contract";

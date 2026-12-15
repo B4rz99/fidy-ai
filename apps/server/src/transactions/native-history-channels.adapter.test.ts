@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "~/shell/agent/contract";
-import { DisclosureSnapshot } from "~/shell/consent/contract";
-import { whatsappSignupDisclosure } from "~/shell/consent/operations";
+import { DisclosureSnapshot } from "~/consent/declarations";
+import { whatsappSignupDisclosure } from "~/consent/operations";
 import {
   alice,
   bob,

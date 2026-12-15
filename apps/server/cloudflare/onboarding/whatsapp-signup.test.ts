@@ -2,11 +2,11 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
 import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "../user-store.test-fixture";
-import { erasureRegistryName } from "../erasure/contract";
-import { participantCleanupUrl } from "../erasure-store/contract";
+import { erasureRegistryName } from "../../src/erasure/erasure-contract";
+import { participantCleanupUrl } from "../../src/erasure-store/erasure-store-contract";
 
 const secret = "callback-fixture-secret";
 

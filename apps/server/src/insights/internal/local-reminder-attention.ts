@@ -1,9 +1,9 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { DisclosureSnapshot } from "~/core/consent/contract";
-import { ProactivityOptInKind } from "~/shell/consent/contract";
-import { proactivityDisclosureFor } from "~/shell/consent/operations";
+import { DisclosureSnapshot } from "~/consent/model.pure";
+import { ProactivityOptInKind } from "~/consent/declarations";
+import { proactivityDisclosureFor } from "~/consent/operations";
 import {
   PreparedProactivityTemplate,
   proactivityTemplateBody,

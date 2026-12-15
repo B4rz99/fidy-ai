@@ -6,7 +6,7 @@ import type { LocalOAuthInvocation } from "../../oauth-agents/contract";
 import {
   CanonicalAdmissionUnavailable,
   isCanonicalRejection,
-} from "../../canonical-admission/contract";
+} from "../../../src/canonical-admission/canonical-admission-contract";
 import { OAuthNativeReview, OAuthReviewBinding } from "../contract";
 import {
   acceptedNativeResponse,

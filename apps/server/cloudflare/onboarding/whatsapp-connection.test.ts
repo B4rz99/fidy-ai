@@ -4,12 +4,9 @@ import { Clock, Effect, Schedule, Schema } from "effect";
 import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserSessionBindingHeader } from "../../src/shell/browser-transport/contract";
-import {
-  whatsappConnectDisclosure,
-  whatsappSignupDisclosure,
-} from "../../src/shell/consent/operations";
-import { erasureRegistryName } from "../erasure/contract";
-import { participantCleanupUrl } from "../erasure-store/contract";
+import { whatsappConnectDisclosure, whatsappSignupDisclosure } from "../../src/consent/operations";
+import { erasureRegistryName } from "../../src/erasure/erasure-contract";
+import { participantCleanupUrl } from "../../src/erasure-store/erasure-store-contract";
 import { whatsappConnectionPaths } from "../../src/shell/onboarding/contract";
 import { browser } from "../browser-bootstrap.test-fixture";
 import { type InboundContent, inboundWith } from "../signed-whatsapp.test-fixture";

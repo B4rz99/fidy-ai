@@ -25,7 +25,7 @@ import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../../../cloudflare/resource-admission/operations";
+} from "~/resource-admission/resource-admission";
 import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
 import { ForwardedEmailWork, type LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { settleSharedEmailCapacity } from "~/ingestion/internal/email-capacity";

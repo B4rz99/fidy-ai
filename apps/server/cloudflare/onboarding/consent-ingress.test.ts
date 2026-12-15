@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { maxWhatsAppWebhookBytes } from "../../src/shell/consent/contract";
+import { maxWhatsAppWebhookBytes } from "../../src/consent/declarations";
 import { browser, chatWith, signedWebhook } from "../browser-bootstrap.test-fixture";
 import { inboundWith } from "../signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";

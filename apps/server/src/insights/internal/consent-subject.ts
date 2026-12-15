@@ -1,4 +1,4 @@
 import { Data } from "effect";
-import type { ConsentSubject as Subject } from "~/shell/consent/contract";
+import type { ConsentSubject as Subject } from "~/consent/declarations";
 
 export const ConsentSubject = Data.taggedEnum<Subject>();

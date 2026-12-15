@@ -25,7 +25,7 @@ import {
 import {
   whatsappConnectDisclosure,
   whatsappSignupDisclosure,
-} from "../../../src/shell/consent/operations";
+} from "../../../src/consent/operations";
 
 type Directory = Pick<Fetcher, "fetch">;
 

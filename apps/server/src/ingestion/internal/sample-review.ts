@@ -1,5 +1,5 @@
 import { retentionMs } from "./email-envelope";
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";

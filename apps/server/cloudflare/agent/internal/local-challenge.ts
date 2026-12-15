@@ -3,7 +3,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { CanonicalToolEvidence, TranscriptText } from "../../../src/core/agent/contract";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";
-import type { LocalReviewFacts } from "../../canonical-admission/contract";
+import type { LocalReviewFacts } from "../../../src/canonical-admission/canonical-admission-contract";
 import type { HostedTextToolCall } from "../../../src/shell/hosted-inference/contract";
 import { type LocalTurn } from "./local-turn";
 

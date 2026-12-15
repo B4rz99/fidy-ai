@@ -2,7 +2,7 @@ import type { Miniflare } from "miniflare";
 import { Effect, Schedule } from "effect";
 import { alice } from "./financial-user-store.test-fixture";
 import { native } from "./user-store.test-fixture";
-import { erasureRegistryName } from "./erasure/contract";
+import { erasureRegistryName } from "../src/erasure/erasure-contract";
 import { ownerCheckUrl } from "./maintenance/contract";
 import { browserOrigins, productionTopology } from "./runtime/contract";
 

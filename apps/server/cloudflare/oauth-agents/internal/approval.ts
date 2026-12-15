@@ -8,7 +8,7 @@ import {
 import type { FreshSessionSubject } from "../../../src/shell/web-session/contract";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { freshSessionConditions } from "../../../src/shell/web-session/operations";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
+import { protectConsentStatement } from "../../../src/consent/operations";
 
 type ApprovalInput = Readonly<{
   current: number;

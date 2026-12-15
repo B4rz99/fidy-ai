@@ -8,7 +8,7 @@ import {
   type LocalReviewFacts,
   canonicalRejectionStatus,
   isCanonicalRejection,
-} from "../../canonical-admission/contract";
+} from "../../../src/canonical-admission/canonical-admission-contract";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { atomicBatchOperation } from "../../../src/shell/operations/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -24,16 +24,16 @@ import type {
   HostedContinuationEvent,
   HostedTextToolCall,
 } from "../../../src/shell/hosted-inference/contract";
-import type { ConsentSubject } from "../../../src/shell/consent/contract";
-import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
+import type { ConsentSubject } from "../../../src/consent/declarations";
+import { activeProUserCondition } from "../../../src/access-tier/operations";
+import { protectConsentStatement } from "../../../src/consent/operations";
 import { prepareHostedBatchOwner, prepareHostedOwner } from "../../canonical-operations/operations";
 import {
   admitLocalRequest,
   commitLocalPlan,
   encodeLocalRejection,
   settleLocalPlan,
-} from "../../canonical-admission/operations";
+} from "../../../src/canonical-admission/canonical-admission";
 import { type LocalTurn, type ToolRound } from "./local-turn";
 import { appendEntry, entryIdentity, liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "../contract";

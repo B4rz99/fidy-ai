@@ -17,7 +17,7 @@ import {
 import { freshSessionConditions } from "../../../src/shell/web-session/operations";
 import { proofPolicy } from "../../browser-login/contract";
 import { invalidProvider, unavailable } from "../../browser-login/operations";
-import { noAuthority } from "../../canonical-admission/operations";
+import { noAuthority } from "../../../src/canonical-admission/canonical-admission";
 import {
   ProviderLinkReservation,
   ProviderLinkSettlement,

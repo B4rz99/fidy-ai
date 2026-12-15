@@ -9,8 +9,8 @@ import {
   nativeBrowserWrite,
 } from "../financial-user-store.test-fixture";
 import { native, nativePurgePlatform } from "../user-store.test-fixture";
-import { canonicalRequestProtection } from "../canonical-admission/contract";
-import { canonicalRetryLifetimeMs } from "../../src/core/quotas/contract";
+import { canonicalRequestProtection } from "../../src/canonical-admission/canonical-admission-contract";
+import { canonicalRetryLifetimeMs } from "../../src/quotas/model.pure";
 
 const setup = Effect.fn(function* () {
   const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);

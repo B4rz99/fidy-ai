@@ -17,7 +17,7 @@ import {
 import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import { ReviewRow, projectReviewSummary } from "./review-store";
 import { reviewPageSelection, reviewRelation } from "./review-page";

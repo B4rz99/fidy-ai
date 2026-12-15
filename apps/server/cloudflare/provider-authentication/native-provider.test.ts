@@ -5,7 +5,7 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browser, loginOnlyBrowser } from "../browser-bootstrap.test-fixture";
 import { native, nativeBrowserPlatform, nativeLoginPlatform } from "../user-store.test-fixture";
-import { webSignupDisclosure } from "../../src/shell/consent/operations";
+import { webSignupDisclosure } from "../../src/consent/operations";
 import { UserId } from "../../src/core/identity/contract";
 
 type Storage = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;

@@ -15,7 +15,7 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { OutboundHttpLive, installedProviderFetch } from "../../outbound-http/runtime";
 import { nativeStatusAdmission } from "./registered-send";
 import { TranscriptText } from "../../../src/core/agent/contract";
-import { Sha256Digest } from "../../../src/shell/consent/contract";
+import { Sha256Digest } from "../../../src/consent/declarations";
 import {
   type WhatsAppDocument,
   type WhatsAppText,

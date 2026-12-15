@@ -8,7 +8,7 @@ import {
   type SubmitForExtractionInput,
 } from "~/ingestion/model.pure";
 import type { UserId } from "~/core/identity/contract";
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import {
   decodeOwnedSubmission,
   ownedSubmissionSelection,

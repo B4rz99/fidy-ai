@@ -27,7 +27,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 import assert from "node:assert/strict";
-import { DaviplataOtpPolicy } from "~/core/subscription/contract";
+import { DaviplataOtpPolicy } from "~/subscription/model.pure";
 import { WhatsAppBusinessPhoneNumberId } from "~/shell/channels/whatsapp/contract";
 import { makeCloudflareAccessOutboundHttp } from "~/shell/outbound-http/internal/outbound-http";
 import { UnknownJsonString } from "~/shell/schema-codecs/contract";

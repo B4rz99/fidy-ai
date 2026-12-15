@@ -4,7 +4,7 @@ import { TranscriptText, type TranscriptTurnId } from "../../../src/core/agent/c
 import type { UserId } from "../../../src/core/identity/contract";
 import { nextDayDue } from "../../../src/core/onboarding/operations";
 import type { WebSessionId } from "../../../src/core/web-session/contract";
-import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
+import { activePaidSubscriptionCondition } from "../../../src/subscription/operations";
 import { forwardingStandingQuery } from "../../../src/ingestion/ingestion-contract";
 import { providerCredentialQuery } from "../../provider-authentication/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";

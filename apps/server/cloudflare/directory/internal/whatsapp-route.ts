@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
-import { PendingConsentExchangeId } from "../../../src/core/consent/contract";
+import { PendingConsentExchangeId } from "../../../src/consent/model.pure";
 import {
   UserId,
   type WhatsAppBusinessPortfolioId,

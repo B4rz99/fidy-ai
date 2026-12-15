@@ -1,14 +1,14 @@
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { UserId } from "~/core/identity/contract";
-import { AllowanceMeter, freeAllowanceLimits } from "~/core/quotas/contract";
-import { allowancePeriod, projectQuotaStatus } from "~/core/quotas/operations";
-import { activeProUserCondition } from "~/shell/access-tier/operations";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
-import { allowanceConsumptionCount } from "../../../cloudflare/quotas/operations";
+import { AllowanceMeter, freeAllowanceLimits } from "~/quotas/model.pure";
+import { allowancePeriod, projectQuotaStatus } from "~/quotas/decisions.pure";
+import { activeProUserCondition } from "~/access-tier/operations";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
+import { allowanceConsumptionCount } from "~/quotas/quotas";
 import {
   preserveStoreAlarm,
   withStoreAdmission,

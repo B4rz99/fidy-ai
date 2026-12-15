@@ -1,4 +1,4 @@
-import { SubscriptionStatus } from "~/core/subscription/contract";
+import { SubscriptionStatus } from "~/subscription/model.pure";
 import { BigDecimal, Brand, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import {
   CreateTransactionInput,

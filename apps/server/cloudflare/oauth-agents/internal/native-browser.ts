@@ -7,7 +7,7 @@ import {
   isReviewedOAuthExpiration,
   oauthAuthorizationCodeExpiresAt,
 } from "../../../src/core/oauth-agents/operations";
-import { grantOAuthConsent } from "../../../src/shell/consent/operations";
+import { grantOAuthConsent } from "../../../src/consent/operations";
 import { OAuthConnected, oauthIssuer, oauthPaths } from "../../../src/shell/oauth-agents/contract";
 import { PATScopes } from "../../../src/core/tokens/contract";
 import {

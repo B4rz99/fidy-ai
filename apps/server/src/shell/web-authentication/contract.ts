@@ -1,5 +1,5 @@
 import { BrowserSessionGroup } from "~/shell/web-session/contract";
-import { ProcessingConsentGroup } from "~/shell/processing-consent/contract";
+import { ProcessingConsentGroup } from "~/processing-consent/declarations";
 import { ProviderAuthenticationGroup } from "~/shell/provider-authentication/contract";
 import { OAuthConnectionsGroup, OAuthReviewGroup } from "~/shell/oauth-agents/contract";
 import { HttpApi, OpenApi } from "effect/http-api";

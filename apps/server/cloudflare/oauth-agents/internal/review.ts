@@ -16,7 +16,7 @@ import { type BootstrapInvalid, decodePayload } from "./bootstrap";
 import type {
   ResourceAdmissionRefused,
   ResourceAdmissionUnavailable,
-} from "../../resource-admission/contract";
+} from "../../../src/resource-admission/resource-admission-contract";
 
 type ReviewFailure =
   | BootstrapInvalid

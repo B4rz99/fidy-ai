@@ -2,8 +2,8 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Redacted, Result, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
-import { ConsentSubject } from "../../../src/shell/consent/contract";
+import { protectConsentStatement } from "../../../src/consent/operations";
+import { ConsentSubject } from "../../../src/consent/declarations";
 import { voiceUnavailableSender } from "../../../src/shell/channels/whatsapp/runtime";
 import { VoiceRefusal } from "../contract";
 

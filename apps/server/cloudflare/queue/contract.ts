@@ -2,7 +2,7 @@ import type { Effect } from "effect";
 import type { ExternalEventBindings } from "../directory/contract";
 import type { ProactivityDeliveryWork } from "../../src/insights/insights-contract";
 
-import type { BillingWorkRouting } from "../subscription/contract";
+import type { BillingWorkRouting } from "../../src/subscription/subscription-contract";
 
 export type CoreQueueEnvironment = BillingWorkRouting &
   Partial<ExternalEventBindings> &

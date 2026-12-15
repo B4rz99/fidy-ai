@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import {
   PrivacyTransactionCursor,
   PrivacyTransactionPage,
-} from "~/shell/processing-consent/contract";
+} from "~/processing-consent/declarations";
 import {
   alice,
   bob,

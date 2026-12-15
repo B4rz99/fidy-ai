@@ -2,7 +2,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { getBoundOperationCatalog } from "../../../src/shell/canonical-catalog/contract";
 import type { OAuthCanonicalAdmission } from "../../../src/shell/mcp/contract";
 import type { OAuthCaller } from "../../../src/shell/oauth-agents/contract";
-import { CanonicalRetryKey } from "../../../src/core/quotas/contract";
+import { CanonicalRetryKey } from "../../../src/quotas/model.pure";
 import { invalidRequest } from "./bootstrap";
 
 const scalar = Schema.Union([Schema.Finite, Schema.Boolean, Schema.String]);

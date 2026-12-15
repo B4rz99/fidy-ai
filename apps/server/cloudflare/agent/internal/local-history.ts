@@ -4,9 +4,9 @@ import type {
   CanonicalToolOutcome,
   CanonicalToolResultEntry,
 } from "../../../src/core/agent/contract";
-import { freeAllowanceLimits } from "../../../src/core/quotas/contract";
-import { allowancePeriod } from "../../../src/core/quotas/operations";
-import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
+import { freeAllowanceLimits } from "../../../src/quotas/model.pure";
+import { allowancePeriod } from "../../../src/quotas/decisions.pure";
+import { activeProUserCondition } from "../../../src/access-tier/operations";
 import { loadsSavedHistory } from "./history-allowance";
 import { type LocalTurn } from "./local-turn";
 

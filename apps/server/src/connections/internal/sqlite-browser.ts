@@ -14,7 +14,7 @@ import {
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "../../../cloudflare/web-session/operations";
-import { admitLocalRequest } from "../../../cloudflare/canonical-admission/operations";
+import { admitLocalRequest } from "~/canonical-admission/canonical-admission";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {
   preserveStoreAlarm,

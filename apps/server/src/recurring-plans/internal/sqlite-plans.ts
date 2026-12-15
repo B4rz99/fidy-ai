@@ -3,7 +3,7 @@ import {
   commitLocalPlan,
   prepareLocalWrite,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { localWorkspaceProjection } from "./read-projection";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
@@ -21,7 +21,7 @@ import {
   type CanonicalRejection,
   type LocalMutationResult,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";

@@ -1,6 +1,6 @@
 import { UserId } from "~/core/identity/contract";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
-import { PATActivityHistory } from "~/core/audit/contract";
+import { PATActivityHistory } from "~/audit/model.pure";
 import {
   type CanonicalCapability,
   CanonicalOperationId,
@@ -41,7 +41,7 @@ import {
   webOrHosted,
   webSessionOnly,
 } from "~/shell/canonical-policy/contract";
-import { type AuditCredentialOperation } from "~/shell/audit/contract";
+import { type AuditCredentialOperation } from "~/audit/declarations";
 
 export class ManualPATReauthenticationRequired
   extends Schema.Error<

@@ -1,8 +1,8 @@
 import { Clock, Data, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
+import { DisclosureSnapshot } from "../../src/consent/declarations";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
 import {
   alice,
   bob,

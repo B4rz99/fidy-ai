@@ -4,7 +4,7 @@ import {
   microsoftProviderPaths,
   providerPaths,
 } from "../../apps/server/src/shell/provider-authentication/contract";
-import { ProcessingConsentGroup } from "../../apps/server/src/shell/processing-consent/contract";
+import { ProcessingConsentGroup } from "../../apps/server/src/processing-consent/declarations";
 import { connectionBrowserPaths } from "../../apps/server/src/connections/declarations";
 import { oauthPaths } from "../../apps/server/src/shell/oauth-agents/contract";
 import { operationCatalog } from "@fidy/server/canonical-catalog";
@@ -15,7 +15,7 @@ import {
 import { statementStagingPath } from "@fidy/server/ingestion-contract";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
-import { refundSupportBasePath } from "../../apps/server/cloudflare/subscription/contract";
+import { refundSupportBasePath } from "../../apps/server/src/subscription/subscription-contract";
 
 const kapsoCallbackPath = "/providers/kapso/callback";
 

@@ -6,8 +6,8 @@ import {
   LocalRefundWork,
   LocalSourceCancellationWork,
   WompiBillingEvent,
-} from "../../subscription/contract";
-import { receiveBillingHandoff } from "../../subscription/runtime";
+} from "../../../src/subscription/subscription-contract";
+import { receiveBillingHandoff } from "../../../src/subscription/subscription-runtime";
 import { workTraceParent } from "../../runtime/telemetry/operations";
 import { Telemetry } from "../../../src/shell/observability/operations";
 import {

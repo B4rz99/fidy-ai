@@ -4,7 +4,7 @@ import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { budgetParameters } from "./budget-queries";

@@ -1,5 +1,5 @@
 import { Digest } from "effect/crypto";
-import { DaviplataOtpPolicy } from "~/core/subscription/contract";
+import { DaviplataOtpPolicy } from "~/subscription/model.pure";
 import { type WompiEnvironment } from "~/shell/secret-material/contract";
 import { type Data, Effect, Match, Option, Redacted, Schema } from "effect";
 import { Hex } from "effect/encoding";

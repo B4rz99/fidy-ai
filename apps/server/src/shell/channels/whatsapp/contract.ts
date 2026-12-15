@@ -23,7 +23,7 @@ import {
   WhatsAppProviderMessageId,
 } from "~/provider-evidence/model.pure";
 import { TranscriptText } from "~/core/agent/contract";
-import { ConsentRecordId, DisclosureSnapshot } from "~/core/consent/contract";
+import { ConsentRecordId, DisclosureSnapshot } from "~/consent/model.pure";
 import type { TemplateNoticeKind } from "~/core/notices/contract";
 import { Currency } from "~/core/_shared/money";
 import { type TelemetryHttpStatus } from "~/shell/observability/contract";

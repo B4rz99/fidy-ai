@@ -1,14 +1,14 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { UserId, UserPreferences } from "~/core/identity/contract";
-import { PrivacyTransactionRequest } from "~/shell/processing-consent/contract";
+import { PrivacyTransactionRequest } from "~/processing-consent/declarations";
 import { listCategoriesResponse } from "~/categories/operations";
 import {
   admitLocalRequest,
   canonicalAdmissionUnavailable,
   noAuthority,
   rateLimited,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";

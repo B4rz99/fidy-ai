@@ -5,7 +5,7 @@ import { Hex } from "effect/encoding";
 import { type OAuthCaller, oauthResource } from "../../../src/shell/oauth-agents/contract";
 import { OAuthClientId } from "../../../src/core/oauth-agents/contract";
 import { PATScopes } from "../../../src/core/tokens/contract";
-import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
+import { activeProUserCondition } from "../../../src/access-tier/operations";
 import { liveOAuthCommitAuthority } from "../../../src/shell/oauth-agents/operations";
 import { secretDigest } from "../../secret-material/operations";
 import { OAuthMcpCallerUnavailable } from "../contract";

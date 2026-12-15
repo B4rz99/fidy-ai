@@ -15,11 +15,8 @@ import {
 } from "../../../src/shell/tokens/contract";
 import { buildPATDisclosure, buildPairedPATDisclosure } from "../../../src/core/tokens/operations";
 import { approvePairingGrant, issueManualPAT } from "../../../src/shell/tokens/operations";
-import {
-  grantManualPATConsent,
-  grantPairedPATConsent,
-} from "../../../src/shell/consent/operations";
-import { recordSessionPATTransition } from "../../../src/shell/audit/operations";
+import { grantManualPATConsent, grantPairedPATConsent } from "../../../src/consent/operations";
+import { recordSessionPATTransition } from "../../../src/audit/operations";
 import { type OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { type CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import {
@@ -30,7 +27,7 @@ import {
   isCanonicalRejection,
   rejection,
   unauthenticatedRejection,
-} from "../../canonical-admission/contract";
+} from "../../../src/canonical-admission/canonical-admission-contract";
 import {
   boundSessionLookup,
   readBoundWebSessionProof,

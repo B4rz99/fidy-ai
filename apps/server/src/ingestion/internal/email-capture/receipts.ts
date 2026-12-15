@@ -9,11 +9,11 @@ import {
   type ReviewDraft,
   freeForwardedEmailCap,
 } from "~/ingestion/model.pure";
-import { allowancePeriod } from "~/core/quotas/operations";
-import { activeProUserCondition } from "~/shell/access-tier/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { allowanceConsumptionCount } from "../../../../cloudflare/quotas/operations";
+import { allowancePeriod } from "~/quotas/decisions.pure";
+import { activeProUserCondition } from "~/access-tier/operations";
+import { ConsentSubject } from "~/consent/declarations";
+import { protectConsentStatement } from "~/consent/operations";
+import { allowanceConsumptionCount } from "~/quotas/quotas";
 import { newId } from "../../../../cloudflare/secret-material/operations";
 import { prepareSourcedCapture } from "~/transactions/transactions";
 import { stageManualForwardOutcome } from "./notices";

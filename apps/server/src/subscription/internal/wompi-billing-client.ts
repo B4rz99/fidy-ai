@@ -192,7 +192,7 @@ const loadBillingAdapter = Effect.gen(function* () {
 export class WompiBillingClient extends Context.Service<
   WompiBillingClient,
   WompiBillingClientService
->()("@fidy/server/cloudflare/subscription/internal/wompi-billing-client/WompiBillingClient") {
+>()("@fidy/server/subscription/internal/wompi-billing-client/WompiBillingClient") {
   static readonly make = loadBillingAdapter;
 
   static readonly layer = Layer.effect(this, this.make);

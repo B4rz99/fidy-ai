@@ -443,7 +443,7 @@ export const makeWompiEnrollmentClient = (
 export class WompiEnrollmentClient extends Context.Service<
   WompiEnrollmentClient,
   WompiEnrollmentClientService
->()("@fidy/server/cloudflare/subscription/internal/wompi-client/WompiEnrollmentClient") {
+>()("@fidy/server/subscription/internal/wompi-client/WompiEnrollmentClient") {
   static readonly make = Effect.gen(function* () {
     const outboundHttp = yield* OutboundHttp;
     const digest = yield* Digest.Digest;

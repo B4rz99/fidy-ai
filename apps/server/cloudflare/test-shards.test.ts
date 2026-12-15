@@ -10,7 +10,7 @@ const serverFile = (name: string): string => `/repo/${name}.test.ts`;
 it("separates the two slowest suites and fills spare capacity with smaller suites", () => {
   const transactions = serverFile("src/transactions/transactions.adapter");
   const statements = serverFile("src/dashboard/user-store.adapter");
-  const dashboard = file("email-authentication/native-replacement");
+  const dashboard = serverFile("src/email-authentication/native-replacement.adapter");
   const pats = serverFile("src/categories/keyword-rules.adapter");
   expect(
     cloudflareTestShards({

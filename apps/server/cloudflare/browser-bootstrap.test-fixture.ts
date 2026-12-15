@@ -3,7 +3,7 @@ import type { Miniflare } from "miniflare";
 import {
   type AuthenticationProvider,
   ProviderBrowserProof,
-} from "../src/shell/provider-authentication/contract";
+} from "../src/provider-authentication/declarations";
 import { webSignupDisclosure } from "../src/consent/operations";
 import { native } from "./user-store.test-fixture";
 import { browserOrigins, productionTopology } from "./runtime/contract";

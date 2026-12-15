@@ -1,4 +1,4 @@
-import { CurrentOAuthInvocation } from "../../cloudflare/oauth-agents/contract";
+import { CurrentOAuthInvocation } from "~/oauth-agents/oauth-agents-contract";
 import { recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import type { Category } from "~/categories/model.pure";
 import type { LocalMutationResult } from "~/canonical-admission/canonical-admission-contract";
@@ -31,7 +31,7 @@ import { captureLocalTransaction } from "~/transactions/internal/sqlite-capture"
 import { readLocalTransactionPage, readUserHistory } from "~/transactions/internal/sqlite-history";
 import { readLocalRequestTotals } from "~/transactions/internal/sqlite-aggregate";
 
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { type Cause, DateTime, Effect, Option, Schema } from "effect";
 import {
   localProjectionRange,

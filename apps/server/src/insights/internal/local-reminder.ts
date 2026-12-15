@@ -16,7 +16,7 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import {
   HostedDeliveryCorrelationToken,
   type InsightTemplateSender,
@@ -41,7 +41,7 @@ import {
   type NativeReminderEnvironment,
   type ProactivityActivityResult,
 } from "~/insights/insights-contract";
-import { type ExternalEventBindings } from "../../../cloudflare/directory/contract";
+import { type ExternalEventBindings } from "~/directory/directory-contract";
 import { sendEvidence } from "./weekly-execution";
 
 type Owners = ExternalEventBindings;

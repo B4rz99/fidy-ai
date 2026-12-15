@@ -1,7 +1,7 @@
-import { patOwnershipQuery } from "~/shell/tokens/operations";
+import { patOwnershipQuery } from "~/tokens/operations";
 import { Match } from "effect";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
-import { sessionOwnershipQuery } from "~/shell/web-session/operations";
+import { sessionOwnershipQuery } from "~/web-session/operations";
 import {
   AuditActor,
   type AuditAuthority,

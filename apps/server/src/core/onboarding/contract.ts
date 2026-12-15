@@ -6,7 +6,7 @@ import type {
   PendingConsentExchangeId,
   Sha256Digest,
 } from "~/consent/model.pure";
-import type { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
+import type { UserId, WhatsAppBusinessPhoneNumberId } from "~/identity/model.pure";
 import type { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 
 export type ConnectionRef = Readonly<{ user: UserId; code: Sha256Digest }>;

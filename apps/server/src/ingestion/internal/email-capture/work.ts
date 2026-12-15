@@ -1,7 +1,7 @@
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { listLaunchCategories } from "~/categories/decisions.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { EmailInterpretationReviewReason } from "~/ingestion/model.pure";
 import { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import {

@@ -1,11 +1,11 @@
 import { HttpApi } from "effect/http-api";
-import { BrowserSessionGroup } from "~/shell/web-session/contract";
+import { BrowserSessionGroup } from "~/web-session/declarations";
 
 export {
   BrowserSessionBinding,
   type BrowserSessionInitialContext,
   type InitialTransactionPage,
-} from "~/shell/web-session/contract";
+} from "~/web-session/declarations";
 
 export {
   browserSessionBindingHeader,

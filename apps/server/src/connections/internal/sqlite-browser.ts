@@ -4,7 +4,7 @@ import {
   ConnectionAuthorizationHandoff,
   ConnectionContinuationInput,
 } from "~/connections/declarations";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { InstitutionId } from "~/connections/model.pure";
 import { connectionBrowserTransport } from "~/connections/runtime";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
@@ -13,7 +13,7 @@ import {
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
-} from "../../../cloudflare/web-session/operations";
+} from "~/web-session/web-session";
 import { admitLocalRequest } from "~/canonical-admission/canonical-admission";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {

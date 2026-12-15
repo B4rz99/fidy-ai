@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { reconcileOriginals } from "./original-writers";
 import { inspectPublishedSamples, recoverSamples } from "./sample-publication";

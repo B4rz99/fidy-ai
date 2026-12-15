@@ -2,7 +2,7 @@ import { hostedStatements } from "./local-statement-scope";
 import { localClarificationReview } from "./oauth-review";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import type { TransactionExtraction } from "~/transactions/model.pure";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";

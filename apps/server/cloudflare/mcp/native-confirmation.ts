@@ -1,7 +1,7 @@
 import { type Cause, Clock, Data, Effect, Option, Schema, type Scope } from "effect";
 import { McpProtocol, McpSchema } from "effect/ai";
 import { OAuthConfirmationAttempt } from "../../src/shell/mcp/contract";
-import { OAuthNativeReview } from "../oauth-confirmation/contract";
+import { OAuthNativeReview } from "../../src/oauth-confirmation/oauth-confirmation-contract";
 import { readBoundedRequestBody } from "../http/operations";
 import type { RequestBodyPolicy } from "../http/contract";
 

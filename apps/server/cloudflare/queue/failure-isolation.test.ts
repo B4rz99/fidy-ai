@@ -25,7 +25,7 @@ import {
   LocalBillingCollection,
   LocalRefundWork,
 } from "../../src/subscription/subscription-contract";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId } from "../../src/identity/model.pure";
 import { BillingAttemptId, RefundAttemptId } from "../../src/subscription/model.pure";
 
 const makeCoreQueue =

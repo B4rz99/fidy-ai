@@ -3,7 +3,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { oauthPaths } from "../../src/shell/oauth-agents/contract";
+import { oauthPaths } from "../../src/oauth-agents/declarations";
 import { operationCatalog } from "../../src/shell/api";
 import { canonicalAllowanceHeaders } from "../../src/quotas/declarations";
 import { DisclosureSnapshot } from "../../src/consent/declarations";

@@ -1,10 +1,10 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UpdateTransactionsInput } from "../../../src/transactions/declarations";
 import { RecurringSeriesPage } from "../../../src/recurring/model.pure";
-import { ApproveBrowserLoginPairingPayload } from "../../../src/shell/browser-login/contract";
+import { ApproveBrowserLoginPairingPayload } from "../../../src/browser-login/declarations";
 
 import { collectLayoutWidgets } from "../../../src/dashboard/decisions.pure";
-import { UserPreferences } from "../../../src/core/identity/contract";
+import { UserPreferences } from "../../../src/identity/model.pure";
 import { DashboardDocument, DashboardEdit, type Widget } from "../../../src/dashboard/model.pure";
 import { RecurringCommand, type RecurringPlanInput } from "../../../src/recurring-plans/model.pure";
 import { RecurringWorkspace } from "../../../src/recurring-plans/declarations";

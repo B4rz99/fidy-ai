@@ -1,6 +1,6 @@
 import { HostedTurnConfirmation } from "~/shell/agent/contract";
 import { Config, Context, Data, DateTime, Effect, Layer, Option, Predicate, Schema } from "effect";
-import { type WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
+import { type WhatsAppBusinessScopedUserId } from "~/identity/model.pure";
 import { type TranscriptText } from "~/core/agent/contract";
 import {
   type DisclosureDeliveryCorrelationToken,

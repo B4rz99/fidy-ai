@@ -2,7 +2,7 @@ import { TransactionId } from "~/transactions/model.pure";
 import { CreateTransactionResponse } from "~/transactions/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, type Data, DateTime, Effect, Option, Schema } from "effect";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import type { CategoryId } from "~/categories/model.pure";
 import {
   type EmailReviewReason,

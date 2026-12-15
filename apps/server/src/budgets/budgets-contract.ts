@@ -1,7 +1,7 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { Context, Effect } from "effect";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 
 export type BudgetQueryOperation =
   | "budgets.listBudgets"

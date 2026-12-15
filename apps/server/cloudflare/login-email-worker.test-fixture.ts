@@ -1,6 +1,9 @@
 import { Directory as ProductionDirectory, UserStore as ProductionUserStore } from "./core-worker";
-import { bootstrapCompleteUrl, registerSessionUrl } from "./directory/contract";
-import { loginAllowanceUrl, loginVerifyUrl } from "./email-authentication/contract";
+import { bootstrapCompleteUrl, registerSessionUrl } from "../src/directory/directory-contract";
+import {
+  loginAllowanceUrl,
+  loginVerifyUrl,
+} from "../src/email-authentication/email-authentication-contract";
 
 export { default } from "./core-worker";
 

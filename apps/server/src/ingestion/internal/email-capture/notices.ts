@@ -1,7 +1,7 @@
 import { Brand, Clock, Effect, Option, Result } from "effect";
 import { TranscriptText } from "~/core/agent/contract";
 import type { Sha256Digest } from "~/consent/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { readModelSafeText, toModelSafeText, withoutRedactions } from "~/ingestion/model.pure";
 import { Notice } from "~/core/notices/contract";
 import {

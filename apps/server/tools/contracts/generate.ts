@@ -11,7 +11,7 @@ import {
 } from "effect";
 import { OpenApi } from "effect/http-api";
 import { FidyApi, operationCatalog } from "../../src/shell/api";
-import { PATPairingApi } from "../../src/shell/tokens/contract";
+import { PATPairingApi } from "../../src/tokens/declarations";
 import { publishOperationAccess } from "../../src/shell/canonical-policy/contract";
 import {
   type ContractArtifacts,

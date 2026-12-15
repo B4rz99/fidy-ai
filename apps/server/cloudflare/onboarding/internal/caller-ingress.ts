@@ -1,13 +1,13 @@
 import { DateTime, Effect, Match, Option, Result, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import {
   WhatsAppConsentAcceptance,
   type WhatsAppDirectSender,
   type WhatsAppInboundContent,
 } from "../../../src/shell/channels/whatsapp/contract";
 import { PhoneSuffix } from "../../../src/shell/onboarding/contract";
-import { directoryName } from "../../directory/contract";
+import { directoryName } from "../../../src/directory/directory-contract";
 import type {
   WhatsAppAuthenticatedInbound,
   WhatsAppIngressEnvironment,

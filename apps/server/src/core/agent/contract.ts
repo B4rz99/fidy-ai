@@ -1,6 +1,6 @@
 import { OnboardingConsentBasis } from "~/consent/model.pure";
 import { InsightEventId } from "~/insights/model.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Data, type Option, Predicate, Schema, Struct } from "effect";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { UtcTimestamp } from "~/core/_shared/time";

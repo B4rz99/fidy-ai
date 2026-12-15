@@ -2,7 +2,7 @@ import { localReviewEditConfirmation } from "./oauth-review";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { type ReviewCommand, ReviewEditResult } from "~/ingestion/model.pure";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import {
   CanonicalAdmissionUnavailable,

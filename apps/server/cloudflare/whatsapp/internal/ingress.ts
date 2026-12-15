@@ -1,5 +1,5 @@
 import { localDocumentUrl, localMediaUrl } from "../../../src/ingestion/ingestion-contract";
-import { directoryName, replaceIdentityUrl } from "../../directory/contract";
+import { directoryName, replaceIdentityUrl } from "../../../src/directory/directory-contract";
 import { CallerAdmission, type MemberContent } from "../../onboarding/contract";
 import { admitWhatsAppCaller } from "../../onboarding/runtime";
 import {
@@ -45,7 +45,7 @@ import {
 } from "effect";
 import { Hex } from "effect/encoding";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { type UserId } from "../../../src/core/identity/contract";
+import { type UserId } from "../../../src/identity/model.pure";
 import { cloudflareWorkerTelemetry } from "../../runtime/telemetry/operations";
 
 const HTTP_OK = 200;

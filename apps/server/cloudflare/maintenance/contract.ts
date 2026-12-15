@@ -1,6 +1,6 @@
 import { Data, type Effect, type Option, Schema } from "effect";
-import { UserId } from "../../src/core/identity/contract";
-import { directoryName } from "../directory/contract";
+import { UserId } from "../../src/identity/model.pure";
+import { directoryName } from "../../src/directory/directory-contract";
 
 export type ScheduledOperation =
   | "provider.authenticationRetention"

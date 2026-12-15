@@ -2,7 +2,7 @@ import { settleRecovery } from "./overdue-work";
 import { watchdogCoverage } from "./coverage";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
-import { directoryName } from "../../directory/contract";
+import { directoryName } from "../../../src/directory/directory-contract";
 import { erasureRegistryName } from "../../../src/erasure/erasure-contract";
 import type { SharedBindings } from "../../storage-bootstrap/contract";
 import { pricingName } from "../../../src/subscription/subscription-contract";

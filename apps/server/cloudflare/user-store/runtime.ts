@@ -1,5 +1,5 @@
-import { appLoginPaths } from "../../src/shell/browser-login/contract";
-import { pairingRedemptionPaths } from "../browser-login/contract";
+import { appLoginPaths } from "../../src/browser-login/declarations";
+import { pairingRedemptionPaths } from "../../src/browser-login/browser-login-contract";
 import { betaUserUrl } from "../../src/beta-pro/beta-pro-contract";
 import { runBetaUserCommand } from "../../src/beta-pro/beta-pro";
 import {
@@ -7,7 +7,10 @@ import {
   observeNativePending,
 } from "../runtime/operational-health/operations";
 import { HostedPauseNotice } from "../../src/insights/insights-contract";
-import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
+import {
+  linkLocalProvider,
+  ownsProviderLinkPath,
+} from "../../src/provider-authentication/provider-authentication";
 import { localProactivityObservations, nativePauseNotice } from "../../src/insights/insights";
 import { BudgetThresholdEvaluation } from "../../src/budgets/budgets-contract";
 import {
@@ -81,7 +84,7 @@ import {
   Schema,
 } from "effect";
 import { TranscriptText } from "../../src/core/agent/contract";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId } from "../../src/identity/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
@@ -121,7 +124,7 @@ import {
 import { connectionBrowserTransport } from "../../src/connections/runtime";
 import type { BancolombiaSandboxEnvironment } from "../../src/bancolombia-authentication/bancolombia-authentication-contract";
 import { bancolombiaSandboxAdmission } from "../../src/bancolombia-authentication/bancolombia-authentication-runtime";
-import { localPATClaimUrl } from "../tokens/contract";
+import { localPATClaimUrl } from "../../src/tokens/tokens-contract";
 import { type McpResidency, localProtocolAdmission, mcpResidency } from "../mcp/runtime";
 import {
   denyMcpAccess,
@@ -131,13 +134,13 @@ import {
   localOAuthAccessSubject,
   localOAuthCanonicalRequest,
   resolveLocalOAuthCaller,
-} from "../oauth-agents/operations";
+} from "../../src/oauth-agents/oauth-agents";
 import {
   CurrentOAuthInvocation,
   OAuthMcpCallerUnavailable,
   oauthTokenDestinationUrl,
-} from "../oauth-agents/contract";
-import { oauthPaths } from "../../src/shell/oauth-agents/contract";
+} from "../../src/oauth-agents/oauth-agents-contract";
+import { oauthPaths } from "../../src/oauth-agents/declarations";
 
 import {
   claimLocalPAT,
@@ -147,13 +150,13 @@ import {
   isLocalPATManagement,
   recoverLocalPATExpiry,
   repairLocalPATExpiry,
-} from "../tokens/operations";
+} from "../../src/tokens/tokens";
 import {
   deliverPendingReplacement,
   localLoginEmailRequest,
   offerLoginEmail,
   repairLoginAlarm,
-} from "../email-authentication/runtime";
+} from "../../src/email-authentication/email-authentication-runtime";
 import {
   expireSupportCases,
   localSupportApproval,
@@ -161,7 +164,7 @@ import {
   repairRecoveryAlarm,
   repairSupportRetention,
   rotateLocalRecovery,
-} from "../recovery/operations";
+} from "../../src/recovery/recovery";
 import {
   bootstrapCancelUrl,
   bootstrapCompleteUrl,
@@ -169,19 +172,22 @@ import {
   localIdentityCommitUrl,
   localRecoveryCheckUrl,
   localSupportUrl,
-} from "../directory/contract";
+} from "../../src/directory/directory-contract";
 import {
   type NativeLoginEmailWork,
   loginCheckUrl,
   loginDeliverUrl,
   loginStartUrl,
   loginVerifyUrl,
-} from "../email-authentication/contract";
-import { repairReplacementAlarm, replacementRequest } from "../email-authentication/operations";
+} from "../../src/email-authentication/email-authentication-contract";
+import {
+  repairReplacementAlarm,
+  replacementRequest,
+} from "../../src/email-authentication/email-authentication";
 import {
   emailReplacementCompletionPath,
   emailReplacementPath,
-} from "../../src/shell/email-authentication/contract";
+} from "../../src/email-authentication/declarations";
 
 import { applyIdentityChange } from "./internal/identity-change";
 
@@ -249,7 +255,7 @@ import {
   retainLocalBudgetThresholds,
 } from "../../src/budgets/budgets";
 import { browserSessionRequest } from "./internal/browser-session";
-import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
+import { localChannelRequest, redeemLocalPairing } from "../../src/browser-login/browser-login";
 import { completeLocalBootstrap } from "./internal/bootstrap";
 import { createWhatsAppUser } from "./internal/whatsapp-signup";
 

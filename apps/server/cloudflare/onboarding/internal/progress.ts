@@ -1,12 +1,12 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import { TranscriptText, type TranscriptTurnId } from "../../../src/core/agent/contract";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import { nextDayDue } from "../../../src/core/onboarding/operations";
-import type { WebSessionId } from "../../../src/core/web-session/contract";
+import type { WebSessionId } from "../../../src/web-session/model.pure";
 import { activePaidSubscriptionCondition } from "../../../src/subscription/operations";
 import { forwardingStandingQuery } from "../../../src/ingestion/ingestion-contract";
-import { providerCredentialQuery } from "../../provider-authentication/contract";
+import { providerCredentialQuery } from "../../../src/provider-authentication/provider-authentication-contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { getWhatsAppStanding } from "./connection";
 

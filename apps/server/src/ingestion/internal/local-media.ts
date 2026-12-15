@@ -2,7 +2,7 @@ import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-a
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { AllowanceMeter, freeAllowanceLimits } from "~/quotas/model.pure";
 import { allowancePeriod, projectQuotaStatus } from "~/quotas/decisions.pure";
 import { activeProUserCondition } from "~/access-tier/operations";

@@ -153,10 +153,7 @@ export const compareComments = ({
   return { added, retained, removed: [...remaining.values()].flat().length };
 };
 
-const baselineAtBase = (): Option.Option<Baseline> => {
-  const base = Bun.env.BASE_REF;
-
-  if (base === undefined || base === "") return Option.none();
+const baselineAtBase = (base: string): Option.Option<Baseline> => {
   const tree = git(["ls-tree", "--name-only", base, "--", baselinePath]);
 
   if (tree.exitCode !== 0) throw new Error(tree.stderr.toString());
@@ -169,13 +166,57 @@ const baselineAtBase = (): Option.Option<Baseline> => {
   return Option.some(readBaseline(result.stdout.toString()));
 };
 
-const checkAgainstBase = (baseline: Baseline): void => {
-  const previous = baselineAtBase();
+type Rename = Readonly<{ from: string; to: string }>;
 
-  if (Option.isNone(previous)) return;
+const diffField = (fields: ReadonlyArray<string>, index: number): string => {
+  const field = fields[index];
+
+  if (field === undefined) throw new Error("Cannot parse rename entry in git diff output.");
+
+  return field;
+};
+
+const renamesSince = (base: string): ReadonlyArray<Rename> => {
+  const result = git(["diff", "--name-status", "-M", "--diff-filter=R", "-z", base, "HEAD"]);
+
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+
+  const fields = result.stdout.toString().split("\0");
+  const renames: Array<Rename> = [];
+
+  for (let index = 0; index + 2 < fields.length; index += 3) {
+    if (!diffField(fields, index).startsWith("R")) {
+      throw new Error("Cannot parse rename entry in git diff output.");
+    }
+
+    renames.push({ from: diffField(fields, index + 1), to: diffField(fields, index + 2) });
+  }
+
+  return renames;
+};
+
+export const checkBaselineShrinks = ({
+  baseline,
+  previous,
+  renames,
+}: Readonly<{
+  baseline: Baseline;
+  previous: Baseline;
+  renames: ReadonlyArray<Rename>;
+}>): void => {
+  const allowedByFile = new Map(previous);
+
+  for (const { from, to } of renames) {
+    const hashes = previous.get(from);
+
+    if (hashes === undefined) continue;
+
+    allowedByFile.delete(from);
+    allowedByFile.set(to, hashes);
+  }
 
   for (const [file, hashes] of baseline) {
-    const allowed = Array.from(previous.value.get(file) ?? []);
+    const allowed = Array.from(allowedByFile.get(file) ?? []);
 
     for (const hash of hashes) {
       const index = allowed.indexOf(hash);
@@ -184,6 +225,22 @@ const checkAgainstBase = (baseline: Baseline): void => {
       allowed.splice(index, 1);
     }
   }
+};
+
+const checkAgainstBase = (baseline: Baseline): void => {
+  const base = Bun.env.BASE_REF;
+
+  if (base === undefined || base === "") return;
+
+  const previous = baselineAtBase(base);
+
+  if (Option.isNone(previous)) return;
+
+  checkBaselineShrinks({
+    baseline,
+    previous: previous.value,
+    renames: renamesSince(base),
+  });
 };
 
 const lintComments = Effect.fnUntraced(function* (

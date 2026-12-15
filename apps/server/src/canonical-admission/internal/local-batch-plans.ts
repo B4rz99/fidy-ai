@@ -13,7 +13,7 @@ import {
 import { recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import type { ErrorCode } from "~/shell/public-http/contract";
 
 export type Context = { user: UserId; current: number; storage: DurableObjectStorage } & Partial<{

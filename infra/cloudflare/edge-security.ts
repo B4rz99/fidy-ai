@@ -3,10 +3,10 @@ import { browserSessionBindingPath } from "@fidy/server/browser-transport";
 import {
   microsoftProviderPaths,
   providerPaths,
-} from "../../apps/server/src/shell/provider-authentication/contract";
+} from "../../apps/server/src/provider-authentication/declarations";
 import { ProcessingConsentGroup } from "../../apps/server/src/processing-consent/declarations";
 import { connectionBrowserPaths } from "../../apps/server/src/connections/declarations";
-import { oauthPaths } from "../../apps/server/src/shell/oauth-agents/contract";
+import { oauthPaths } from "../../apps/server/src/oauth-agents/declarations";
 import { operationCatalog } from "@fidy/server/canonical-catalog";
 import {
   emailReplacementCompletionPath,

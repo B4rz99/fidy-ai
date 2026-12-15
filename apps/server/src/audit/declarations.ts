@@ -1,5 +1,5 @@
 import { Data, Struct } from "effect";
-import type { OAuthAuthority } from "~/shell/oauth-agents/contract";
+import type { OAuthAuthority } from "~/oauth-agents/declarations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { AuditLogEntry } from "./model.pure";
 

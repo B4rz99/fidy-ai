@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { freeForwardedEmailDeferredCap } from "~/ingestion/model.pure";
 import {
   EmailAdmission,

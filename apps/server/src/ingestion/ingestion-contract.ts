@@ -1,4 +1,4 @@
-import type { UserStoreBindings } from "../../cloudflare/directory/contract";
+import type { UserStoreBindings } from "~/directory/directory-contract";
 import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
 
 import { Data, Schema } from "effect";

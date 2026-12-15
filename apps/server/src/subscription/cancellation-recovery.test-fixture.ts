@@ -3,7 +3,7 @@ import { type BillingObservationWorkflow, type BillingWorkRouting } from "./subs
 import { handleSourceCancellationWork } from "./subscription-runtime";
 import { receiveLocalSourceCancellation } from "~/subscription/internal/billing-observation";
 import { observeCancellation } from "~/subscription/internal/local-cancellation";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { BillingAttemptId } from "./model.pure";
 import { DurableObject } from "cloudflare:workers";
 import { Effect, Option, Predicate, Result } from "effect";

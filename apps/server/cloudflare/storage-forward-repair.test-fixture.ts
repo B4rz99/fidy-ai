@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { directoryHistory } from "./directory/schema/operations";
+import { directoryHistory } from "../src/directory/schema/directory-history";
 import { createStoreRuntime, openSqliteStore, storeReadiness } from "./runtime/sqlite/operations";
 import {
   type StoreHistory,

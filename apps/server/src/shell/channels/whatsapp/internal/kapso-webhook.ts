@@ -40,7 +40,7 @@ import {
   WhatsAppBusinessScopedUserId,
   WhatsAppParentBusinessScopedUserId,
   WhatsAppUsername,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import { TranscriptText } from "~/core/agent/contract";
 import { UnknownJsonString } from "~/shell/schema-codecs/contract";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";

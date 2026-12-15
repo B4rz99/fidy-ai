@@ -5,7 +5,7 @@ import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations
 import { newId } from "../../../cloudflare/secret-material/operations";
 import { PrivateObjectUnavailable } from "~/private-objects/private-objects-contract";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 
 const Bucket = Schema.Literals(["email", "statement"]);
 

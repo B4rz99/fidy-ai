@@ -35,12 +35,12 @@ Worker admission is outside the public API and hands off only the bounded provid
 1. Declare `HttpApiMiddleware.Service` at the contract seam, including its serializable error schemas.
    `provides` describes services installed for downstream handlers; `requires` describes middleware
    dependencies supplied by assembly. Follow `TokenAuthorization` and `ResolvedCaller` in the
-   [authorization contract](../apps/server/src/shell/authorization/contract.ts).
+   [authorization contract](../apps/server/src/authorization/declarations.ts).
 2. Supply the server implementation as a Layer at request assembly. Keep caller services request-scoped;
    declaration of a security scheme alone does not authenticate a caller.
 3. With `requiredForClient: true`, typed clients require the corresponding
    `HttpApiMiddleware.ForClient` service. Use `HttpApiMiddleware.layerClient` as in the
-   [authorization runtime](../apps/server/src/shell/authorization/runtime.ts). Its anonymous pass-through
+   [authorization runtime](../apps/server/src/authorization/runtime.ts). Its anonymous pass-through
    implementation deliberately receives declared authentication failures; it does not grant access.
 4. When adding schema-error middleware, use `HttpApiMiddleware.layerSchemaErrorTransform` with a
    declared safe error schema and return `Effect.fail(safeError)` (or an intentional safe response).

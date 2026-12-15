@@ -10,7 +10,7 @@ import {
 } from "~/subscription/internal/queries";
 import { Effect, Option, Schema } from "effect";
 import { type SqlClient } from "effect/sql";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import { type SubscriptionOffers, SubscriptionStatus } from "./model.pure";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 import { type Unavailable } from "~/shell/public-http/contract";

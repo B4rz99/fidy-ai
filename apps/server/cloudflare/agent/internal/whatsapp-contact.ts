@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { type UserId, WhatsAppAddress } from "../../../src/core/identity/contract";
+import { type UserId, WhatsAppAddress } from "../../../src/identity/model.pure";
 
 export const findWhatsAppContact = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;

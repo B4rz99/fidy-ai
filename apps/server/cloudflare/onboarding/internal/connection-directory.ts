@@ -1,18 +1,18 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type Cause, Clock, Effect, Option, Result, Schema } from "effect";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "../../../src/core/identity/contract";
+} from "../../../src/identity/model.pure";
 import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
 import {
   type DuePinnedSignup,
   callersRoutedTo,
   committedPendingAttempt,
   routedAttempt,
-} from "../../directory/contract";
+} from "../../../src/directory/directory-contract";
 import {
   confirmWhatsAppRoute,
   deferPinnedSignup,
@@ -26,7 +26,7 @@ import {
   releaseUnestablishedWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
-} from "../../directory/operations";
+} from "../../../src/directory/directory";
 import {
   CallerUnavailable,
   ConnectCodeRegistration,

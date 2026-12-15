@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { ErasureReference } from "~/erasure/model.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 
 export const RecoveryCase = Schema.Struct({
   reference: ErasureReference,

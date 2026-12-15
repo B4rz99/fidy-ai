@@ -6,7 +6,7 @@ import { localReviewPage, localSubmission } from "./local-review-list";
 import { reviewPage } from "./statement-review";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import {
   ReviewDetail,
   ReviewWorkspace,

@@ -10,16 +10,16 @@ import {
   readLocalReminder,
 } from "../../src/insights/insights";
 import { readLocalMemories } from "../memory/operations";
-import type { UserId } from "../../src/core/identity/contract";
+import type { UserId } from "../../src/identity/model.pure";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { UserStoreBindings } from "../directory/contract";
+import type { UserStoreBindings } from "../../src/directory/directory-contract";
 import {
   readLocalReviewPage,
   readLocalSubmission,
   reserveBatchForwarding,
 } from "../../src/ingestion/ingestion";
 import { queryLocalConnections } from "../../src/connections/connections";
-import { readLocalProfile } from "../identity/operations";
+import { readLocalProfile } from "../../src/identity/identity";
 import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
 import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";
 import { keywordRuleIdFromPath, localKeywordRules } from "../../src/categories/categories";

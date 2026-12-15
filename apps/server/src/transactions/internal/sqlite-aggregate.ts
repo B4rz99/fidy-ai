@@ -8,7 +8,7 @@ import { BigDecimal, DateTime, Effect, Option, Order, Schema } from "effect";
 import { Money } from "~/core/_shared/money";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   Direction,
   type EffectiveTransactionAggregate,

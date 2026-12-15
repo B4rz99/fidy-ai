@@ -184,7 +184,7 @@ const makeResume = (
     if (Option.isNone(yield* storage.read)) return Option.none<SessionState>();
 
     return yield* loadUser.pipe(
-      Effect.map(Option.some),
+      Effect.asSome,
       Effect.catchIf(
         (failure) => failure.reason === "SignedOut",
         () => Effect.succeed(Option.none<SessionState>())

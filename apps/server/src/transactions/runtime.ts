@@ -8,6 +8,7 @@ const implemented = [
   "transactions.updateTransactions",
   "transactions.listTransactions",
   "transactions.searchTransactions",
+  "transactions.summarizeTransactions",
   "transactions.getTransaction",
   "transactions.linkTransactions",
   "transactions.unlinkTransactions",

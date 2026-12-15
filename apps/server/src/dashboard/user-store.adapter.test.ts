@@ -1,6 +1,6 @@
 import type { MoneyGroups } from "~/core/_shared/money";
 import { canonicalRequestProtection } from "../../cloudflare/canonical-admission/contract";
-import { resolveDashboardPeriod } from "./decisions.pure";
+import { resolveDashboardPeriod } from "~/core/_shared/time";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { DashboardDocument } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";

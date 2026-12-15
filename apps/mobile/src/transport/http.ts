@@ -1,5 +1,12 @@
 import { Context, Effect, Layer, Option, type Redacted, Schema, Stream } from "effect";
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  Headers,
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 
 const requestDeadline = "15 seconds";
 
@@ -14,6 +21,16 @@ const resetContent = 205;
 const notModified = 304;
 
 const bodilessStatuses = new Set([switchingProtocols, noContent, resetContent, notModified]);
+
+export const fetchHttpClient = (
+  fetch: typeof globalThis.fetch
+): Layer.Layer<HttpClient.HttpClient> =>
+  FetchHttpClient.layer.pipe(
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)),
+    Layer.provide(
+      Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual", credentials: "omit" })
+    )
+  );
 
 export class BearerSource extends Context.Service<
   BearerSource,
@@ -33,6 +50,59 @@ const refused = (
     reason: new HttpClientError.TransportError({ request, description }),
   });
 
+type Received = Readonly<{ chunks: Array<Uint8Array>; length: number }>;
+
+const joined = ({ chunks, length }: Received): Uint8Array<ArrayBuffer> => {
+  const bytes = new Uint8Array(length);
+
+  chunks.reduce((offset, chunk) => {
+    bytes.set(chunk, offset);
+
+    return offset + chunk.byteLength;
+  }, 0);
+
+  return bytes;
+};
+
+const streamedBytes = (
+  request: HttpClientRequest.HttpClientRequest,
+  response: HttpClientResponse.HttpClientResponse
+): Effect.Effect<Uint8Array<ArrayBuffer>, HttpClientError.HttpClientError> =>
+  Stream.runFoldEffect(
+    response.stream,
+    (): Received => ({ chunks: [], length: 0 }),
+    (received, chunk) => {
+      if (received.length + chunk.byteLength > maximumResponseBytes) {
+        return Effect.fail(refused(request, "response body too large"));
+      }
+
+      received.chunks.push(chunk);
+
+      return Effect.succeed({
+        chunks: received.chunks,
+        length: received.length + chunk.byteLength,
+      });
+    }
+  ).pipe(Effect.map(joined));
+
+const utf8Encoder = new TextEncoder();
+
+const bufferedText = (
+  request: HttpClientRequest.HttpClientRequest,
+  response: HttpClientResponse.HttpClientResponse
+): Effect.Effect<string, HttpClientError.HttpClientError> =>
+  response.text.pipe(
+    Effect.filterOrFail(
+      (text) => utf8Encoder.encode(text).byteLength <= maximumResponseBytes,
+      () => refused(request, "response body too large")
+    )
+  );
+
+const declaredLength = (response: HttpClientResponse.HttpClientResponse): Option.Option<number> =>
+  Option.flatMap(Headers.get(response.headers, "content-length"), decodeLength);
+
+const decodeLength = Schema.decodeUnknownOption(Schema.FiniteFromString);
+
 const boundedBody = Effect.fnUntraced(function* (
   request: HttpClientRequest.HttpClientRequest,
   response: HttpClientResponse.HttpClientResponse
@@ -44,24 +114,19 @@ const boundedBody = Effect.fnUntraced(function* (
     );
   }
 
-  const chunks: Array<Uint8Array<ArrayBuffer>> = [];
-  let received = 0;
+  if (Option.exists(declaredLength(response), (length) => length > maximumResponseBytes)) {
+    return yield* refused(request, "response body too large");
+  }
 
-  yield* Stream.runForEach(response.stream, (chunk) => {
-    received += chunk.byteLength;
+  const streams = Option.isSome(
+    Option.flatMapNullishOr(HttpClientResponse.toWeb(response), (source) => source.body)
+  );
 
-    if (received > maximumResponseBytes) {
-      return Effect.fail(refused(request, "response body too large"));
-    }
-
-    chunks.push(new Uint8Array(chunk));
-
-    return Effect.void;
-  });
+  const body = yield* streams ? streamedBytes(request, response) : bufferedText(request, response);
 
   return HttpClientResponse.fromWeb(
     request,
-    new Response(new Blob(chunks), { status: response.status, headers: response.headers })
+    new Response(body, { status: response.status, headers: response.headers })
   );
 });
 

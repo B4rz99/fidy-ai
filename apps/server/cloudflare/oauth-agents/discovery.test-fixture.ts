@@ -29,6 +29,7 @@ export const readDiscovery: ReadonlyArray<string> = [
   "transactions.getTransaction",
   "transactions.listTransactions",
   "transactions.searchTransactions",
+  "transactions.summarizeTransactions",
 ];
 
 const ordinaryWriteDiscovery = [

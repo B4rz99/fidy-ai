@@ -64,6 +64,7 @@ const published = [
   "transactions.linkTransactions",
   "transactions.listTransactions",
   "transactions.searchTransactions",
+  "transactions.summarizeTransactions",
   "transactions.unlinkTransactions",
   "transactions.updateTransaction",
   "transactions.updateTransactions",

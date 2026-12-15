@@ -5,6 +5,8 @@ export const SignedInUser = User.mapFields(
   Struct.pick(["id", "serviceMarket", "locale", "timeZone"])
 );
 
+export type SignedInUser = typeof SignedInUser.Type;
+
 export const SignedOut = Schema.TaggedStruct("SignedOut", {});
 
 export const SignedIn = Schema.TaggedStruct("SignedIn", { user: SignedInUser });

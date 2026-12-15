@@ -8,19 +8,30 @@ to the server through the same public client declarations as the web and CLI. Re
 
 ## Ownership
 
-| Area             | Responsibility                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `src/app`        | Expo Router routes; composes features only                                                   |
-| `src/features/*` | One vertical slice each: screens, Atom state, commands, its native adapters and `FEATURE.md` |
-| `src/session`    | The app's WebSession owner and its secure-storage service                                    |
-| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer      |
-| `src/driver`     | The command catalog and fixture approval shared by tests, the CLI and remote mode            |
-| `src/ui`         | The Fidy kit, tokens and charts                                                              |
-| `cli`            | The `fidy-app` host process and its command-line client                                      |
+| Area             | Responsibility                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                      |
+| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                             |
+| `src/session`    | The app's WebSession owner and its secure-storage service                                       |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer         |
+| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode         |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service     |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`       |
+| `src/native`     | Native composition: Keychain/Keystore storage, router navigation, the runtime the screens share |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                              |
+| `cli`            | The `fidy-app` host process and its command-line client                                         |
 
-Features import each other only through `feature.tsx`. Session, transport and UI never import
-features. A native adapter lives in the slice that uses it as an Effect service and moves to a
-shared owner only when a second slice needs it.
+Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
+for headless behavior. Session, transport and UI never import features, commands, the bridge or
+native composition. Only `src/app`, `src/native`, `src/ui` components and feature screens import
+React, React Native, Expo or chart libraries; headless behavior uses only the UI value modules
+(tokens, tones, money shares) and never imports `src/native`. `lint:deps` enforces these rules.
+The slice that uses a native integration owns its Effect service; the React Native or Expo
+implementation of that service lives in `src/native`, which provides it to the native runtime.
+Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
+web uses, so an amount reads identically on every client.
+The app uses the workspace's single React version, inside React Native's peer range: React-peering
+packages such as `@effect/atom-react` are hoisted and shared, so a second React copy breaks hooks.
 
 ## Headless runtime
 
@@ -35,11 +46,44 @@ bun run fidy-app host           # one persistent runtime on a private Unix socke
 bun run fidy-app login --as alice
 bun run fidy-app state
 bun run fidy-app logout
+bun run fidy-app open movimientos
+bun run fidy-app period last-month
+bun run fidy-app more
+bun run fidy-app seed --as alice --ledger full
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
-script. The driver supplies that approval step to the WebSession owner, which then redeems the
-pairing exactly as in production.
+script. The same seam seeds a fixture User's ledger for screens that need data:
+`bun run fidy-app seed --as alice --ledger full` (`full`, `worst-case` or `history`, once per
+server run; `history` has more transactions than one page).
+`LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
+exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
+the Dashboard failure state.
+
+## Remote mode
+
+`fidy-app --remote <command>` runs the same catalog commands inside a development build on a
+simulator or emulator, so an agent can drive the real screens and take screenshots:
+
+```text
+bun run dev:app
+bunx expo start --dev-client      # in apps/mobile, with the development build installed
+bun run fidy-app --remote login --as alice
+bun run fidy-app --remote open inicio
+bun run fidy-app --remote state
+```
+
+The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
+with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which
+approves through the fixture seam. The bridge reconnects every second for as long as the
+development build runs, so a CLI started later still finds the app. The bridge exposes financial state, so it is loaded only behind
+`__DEV__`; `bun run check:store-bundle` exports production iOS and Android bundles and fails if
+either contains it, after proving a development bundle does. Development builds read the API from
+the local server; store builds read `extra.apiOrigin` from `app.config.ts`.
+
+React Native's fetch exposes no response body stream, so `src/transport` bounds a native response
+after buffering it; a `Content-Length` over the bound is refused before reading. Headless reads
+stream and are refused as soon as the bound is crossed.
 
 ## WebSession custody
 

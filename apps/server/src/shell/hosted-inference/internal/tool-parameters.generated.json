@@ -2687,6 +2687,38 @@
     }
   },
   {
+    "wireName": "transactions__summarizeTransactions",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "period": {
+              "type": "string",
+              "enum": [
+                "this-week",
+                "this-month",
+                "last-week",
+                "last-month",
+                "last-7-days",
+                "last-30-days"
+              ]
+            }
+          },
+          "required": [
+            "period"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "wireName": "transactions__getTransaction",
     "parameters": {
       "type": "object",

@@ -2,6 +2,7 @@ import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import {
   CreateTransactionInput,
+  CurrencyTotals,
   TransactionInspection as FinancialInspection,
   RestoredTransactionPair,
   Transaction,
@@ -13,6 +14,7 @@ import {
   UpdateTransactionInput,
 } from "./model.pure";
 import { SourceAttestation, SourceAttestationKind } from "~/source-attestation/model.pure";
+import { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
 import {
   NotFound,
   OperationResponse,
@@ -89,6 +91,19 @@ export const CreateTransactionResponse = OperationResponse(Transaction);
 
 export const TransactionListResponse = OperationResponse(Schema.Array(Transaction));
 
+export const TransactionTotalsQuery = Schema.Struct({ period: DashboardPeriod }).annotate({
+  identifier: "TransactionTotalsQuery",
+});
+
+export type TransactionTotalsQuery = typeof TransactionTotalsQuery.Type;
+
+export const TransactionTotals = Schema.Struct({
+  period: AppliedDashboardPeriod,
+  currencies: Schema.Array(CurrencyTotals),
+}).annotate({ identifier: "TransactionTotals" });
+
+export type TransactionTotals = typeof TransactionTotals.Type;
+
 export const TransactionsGroup = HttpApiGroup.make("transactions")
   .add(
     HttpApiEndpoint.post("updateTransactions", "/transactions/corrections", {
@@ -135,6 +150,18 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
       .annotate(
         OpenApi.Description,
         "Search the caller's FinancialRecord by literal Counterparty or notes text. Supply 2–80 characters and optionally combine the history date, direction, Currency, exact nominal amount and Category filters. limit bounds each response to 1–100 records (default 100). Results use effective Transactions and are ordered newest first; amounts compare exactly without currency conversion. Follow the returned continuation to browse further matches."
+      )
+      .annotateMerge(read)
+  )
+  .add(
+    HttpApiEndpoint.get("summarizeTransactions", "/transactions/totals", {
+      query: TransactionTotalsQuery,
+      success: OperationResponse(TransactionTotals),
+      error: [ValidationFailed, ResourceLimited],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Resolve `period` in the caller's time zone and sum the caller's effective Transactions in it per Currency: an exact Money total for outflow and inflow, each with one exact total and share per Category, largest first, returned with the applied period. Currencies are never converted or combined; a Category with no Transactions in the period is absent."
       )
       .annotateMerge(read)
   )

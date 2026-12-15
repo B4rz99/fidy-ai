@@ -29,6 +29,7 @@ import {
 import { rawPathId } from "../../cloudflare/http/operations";
 import { captureLocalTransaction } from "~/transactions/internal/sqlite-capture";
 import { readLocalTransactionPage, readUserHistory } from "~/transactions/internal/sqlite-history";
+import { readLocalRequestTotals } from "~/transactions/internal/sqlite-aggregate";
 
 import type { UserId } from "~/core/identity/contract";
 import { type Cause, DateTime, Effect, Option, Schema } from "effect";
@@ -42,7 +43,10 @@ import { transactionInput } from "~/transactions/internal/transaction-input";
 
 export { readPrivacyPage as readScopedPrivacyPage } from "~/transactions/internal/sqlite-privacy";
 
-export { readLocalTransactionAggregate } from "~/transactions/internal/sqlite-aggregate";
+export {
+  readLocalTransactionAggregate,
+  readLocalTransactionTotals,
+} from "~/transactions/internal/sqlite-aggregate";
 
 export {
   localPlanningRange as readLocalPlanningRange,
@@ -89,6 +93,7 @@ export const isLocalTransactionOperation = (id: string): boolean =>
   [
     "transactions.createTransaction",
     "transactions.searchTransactions",
+    "transactions.summarizeTransactions",
     "transactions.listTransactions",
     "transactions.updateTransaction",
     "transactions.deleteTransaction",
@@ -169,6 +174,12 @@ const dispatchTransaction = Effect.fn(function* (unit: LocalTransactionRequest) 
         ...unit,
         input: target.pipe(Effect.asSome),
         work: wakeForFacts(unit.storage, deleteLocalTransaction),
+      });
+    case "transactions.summarizeTransactions":
+      return yield* runLocalMutation({
+        ...unit,
+        input: Effect.succeedSome(request),
+        work: readLocalRequestTotals,
       });
     case "transactions.getTransaction":
       return yield* runLocalMutation({

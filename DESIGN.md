@@ -267,8 +267,10 @@ Build hierarchy with continuous canvases, adjacent tonal planes, aligned edges,
 whitespace, and thin dividers. Ordinary data and form sections are unboxed;
 avoid rounded perimeter cards or shadows around every section.
 
-Dashboard widgets and public pricing retain their card treatments. These are
-specific composition families, not a default container for application content.
+Dashboard widgets and public pricing retain their card treatments. Mobile Inicio
+uses borderless rounded surfaces: one summary card per Currency and one card per
+transaction under its day heading. These are specific composition families, not
+a default container for application content.
 Reserve functional elevation for floating surfaces such as menus, dialogs, and
 the Agent conversation. Product illustrations may use soft shadows and overlap
 to establish a foreground object.
@@ -343,6 +345,10 @@ Use Hugeicons outline with a consistent 1.5px stroke, normally 20px in controls 
 24px standalone. Icons inherit readable foregrounds; pastel backing can supply
 emphasis. Hide decorative icons from assistive technology. Category emojis in
 charts and the supplied brand artwork are intentional exceptions to the icon family.
+The iOS and Android apps use the platform's native tab bar glyphs, including the
+filled selected state, and native menu and picker triggers in the platform font;
+these native controls are intentional exceptions to the icon family, pill
+triggers, and Poppins.
 
 Motion explains an action and its result. Prefer finite opacity and transform
 transitions with stable layout. Shared control timings are 150ms for fast feedback

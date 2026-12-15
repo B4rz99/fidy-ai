@@ -214,9 +214,19 @@ export { BudgetMonth } from "~/budgets/model.pure";
 
 export { Currency, currencyMetadata } from "~/core/_shared/money";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/transactions/model.pure";
+export {
+  CategoryTotal,
+  CurrencyTotals,
+  Direction,
+  DirectionTotal,
+  Transaction,
+  TransactionId,
+  TransactionQueryValues,
+} from "~/transactions/model.pure";
 
-export { Category } from "~/categories/model.pure";
+export { Category, CategoryId, categoryIds } from "~/categories/model.pure";
+
+export { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
 
 export { User } from "~/core/identity/contract";
 

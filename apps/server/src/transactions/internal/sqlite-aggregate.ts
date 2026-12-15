@@ -4,7 +4,7 @@ import {
   projectionRange,
 } from "./dashboard-projection";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { BigDecimal, Effect, Option, Order, Schema } from "effect";
+import { BigDecimal, DateTime, Effect, Option, Order, Schema } from "effect";
 import { Money } from "~/core/_shared/money";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
@@ -14,7 +14,13 @@ import {
   type EffectiveTransactionAggregate,
   TransactionId,
 } from "~/transactions/model.pure";
+import { summarizeTransactionTotals } from "~/transactions/decisions.pure";
+import { IanaTimeZone } from "~/core/_shared/context";
+import { resolveDashboardPeriod } from "~/core/_shared/time";
+import { TransactionTotals, TransactionTotalsQuery } from "~/transactions/declarations";
+import { committedResult } from "../../../cloudflare/canonical-admission/contract";
 import { TransactionAggregatesUnavailable } from "~/transactions/transactions-contract";
+import { localTransactionRefusal } from "./sqlite-capture";
 
 const pageSize = 256;
 
@@ -101,4 +107,48 @@ export const readLocalTransactionAggregate = Effect.fn(function* (
   return [...groups.entries()]
     .sort(([left], [right]) => Order.String(left, right))
     .map(([, value]) => value);
+});
+
+const encodeTotals = Schema.encodeEffect(Schema.toCodecJson(TransactionTotals));
+
+const UserTimeZone = Schema.Struct({ timeZone: IanaTimeZone });
+
+export const readLocalTransactionTotals = Effect.fn(function* (
+  query: TransactionTotalsQuery,
+  user: UserId
+) {
+  const sql = yield* SqliteClient;
+  const [row] = yield* sql`SELECT time_zone AS timeZone FROM users WHERE id=${user}`;
+  const { timeZone } = yield* Schema.decodeUnknownEffect(UserTimeZone)(row);
+
+  const period = resolveDashboardPeriod({
+    now: yield* DateTime.now,
+    period: query.period,
+    timeZone,
+  });
+
+  const aggregates = yield* readLocalTransactionAggregate(
+    user,
+    DateTime.toEpochMillis(period.from),
+    DateTime.toEpochMillis(period.toExclusive)
+  );
+
+  return committedResult(
+    yield* encodeTotals({
+      period,
+      currencies: summarizeTransactionTotals(aggregates),
+    })
+  );
+});
+
+export const readLocalRequestTotals = Effect.fn(function* (request: Request, user: UserId) {
+  const query = yield* Schema.decodeUnknownEffect(TransactionTotalsQuery)(
+    Object.fromEntries(new URL(request.url).searchParams)
+  ).pipe(
+    Effect.mapError(() =>
+      localTransactionRefusal({ status: 400, message: "Invalid Transaction totals query." })
+    )
+  );
+
+  return yield* readLocalTransactionTotals(query, user);
 });

@@ -1,0 +1,377 @@
+import {
+  type CanonicalSuccess,
+  type Category,
+  type CategoryId,
+  type DashboardPeriod,
+  FidyApi,
+  TokenAuthorizationClientAnonymousLive,
+  TransactionQueryValues,
+} from "@fidy/server/client";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Match,
+  Option,
+  Predicate,
+  Schema,
+  Semaphore,
+} from "effect";
+import { HttpApiClient } from "effect/http-api";
+import { Atom, type AtomRegistry } from "effect/reactivity";
+import { Movimientos } from "../../navigation/routes";
+import { Navigator } from "../../navigation/navigator";
+import type { SignedInUser } from "../../session/contract";
+import {
+  ApiOrigin,
+  WebSessionOwner,
+  isUnauthenticatedError,
+  sessionAtom,
+} from "../../session/owner";
+import { failureDiagnostic } from "../../transport/diagnostics";
+import { BearerTransport } from "../../transport/http";
+import { retryLimited } from "../../transport/limits";
+import {
+  DashboardFailed,
+  DashboardLoading,
+  DashboardReady,
+  DashboardSignedOut,
+  type DashboardState,
+  FeedFailed,
+  FeedLoading,
+  FeedReady,
+  FeedSignedOut,
+  type FeedState,
+  type InicioSummary,
+  currentPeriod,
+} from "./contract";
+import { presentFeedRows, presentSummary } from "./presentation";
+
+export const dashboardAtom = Atom.make<DashboardState>(DashboardSignedOut.make({})).pipe(
+  Atom.keepAlive
+);
+
+export const feedAtom = Atom.make<FeedState>(FeedSignedOut.make({})).pipe(Atom.keepAlive);
+
+export const feedPageSize = 50;
+
+const selectedPeriod = (state: DashboardState): DashboardPeriod =>
+  Match.value(state).pipe(
+    Match.tag("SignedOut", () => currentPeriod),
+    Match.orElse(({ period }) => period)
+  );
+
+const loadedSummary = (state: DashboardState): Option.Option<InicioSummary> =>
+  Match.value(state).pipe(
+    Match.tag("Ready", ({ summary }) => Option.some(summary)),
+    Match.tag("Loading", ({ previous }) => previous),
+    Match.orElse(() => Option.none())
+  );
+
+const hasStarted = (state: DashboardState | FeedState): boolean =>
+  !Predicate.isTagged(state, "SignedOut");
+
+const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUser> =>
+  Match.value(registry.get(sessionAtom)).pipe(
+    Match.tag("SignedIn", ({ user }) => Option.some(user)),
+    Match.orElse(() => Option.none())
+  );
+
+const continuation = Schema.decodeUnknownOption(
+  Schema.Struct({ query: Schema.Struct({ cursor: TransactionQueryValues.fields.cursor }) })
+);
+
+const makeClient = Effect.gen(function* () {
+  const transport = yield* BearerTransport;
+  const authorization = yield* Layer.build(TokenAuthorizationClientAnonymousLive);
+  const baseUrl = yield* ApiOrigin;
+  const options = { httpClient: transport.client, baseUrl } as const;
+
+  return yield* Effect.all({
+    transactions: HttpApiClient.group(FidyApi, { ...options, group: "transactions" }),
+    categories: HttpApiClient.group(FidyApi, { ...options, group: "categories" }),
+  }).pipe(Effect.provideContext(authorization));
+});
+
+type Client = Effect.Success<typeof makeClient>;
+
+type TransactionPage = CanonicalSuccess<"transactions.listTransactions">;
+
+type PageError = Effect.Error<ReturnType<Client["transactions"]["listTransactions"]>>;
+
+type Deps = Readonly<{ owner: WebSessionOwner["Service"]; client: Client }>;
+
+const nextCursor = (page: TransactionPage): Option.Option<string> =>
+  Option.fromUndefinedOr(
+    page.next.find((suggestion) => suggestion.tool === "transactions.listTransactions")
+  ).pipe(
+    Option.flatMap((suggestion) => ("args" in suggestion ? suggestion.args : Option.none())),
+    Option.flatMap(continuation),
+    Option.map(({ query }) => query.cursor)
+  );
+
+const retire =
+  ({ owner }: Deps, registry: AtomRegistry.AtomRegistry) =>
+  (): Effect.Effect<void> =>
+    Effect.asVoid(owner.retireIfCurrent(registry));
+
+const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* deps.owner.registry;
+
+    const project = (next: DashboardState): Effect.Effect<void> =>
+      deps.owner.writeIfCurrent(registry, dashboardAtom, next);
+
+    const user = signedIn(registry);
+
+    if (Option.isNone(user)) return yield* project(DashboardSignedOut.make({}));
+
+    const previous = loadedSummary(registry.get(dashboardAtom));
+
+    yield* project(DashboardLoading.make({ period, previous }));
+
+    yield* retryLimited(deps.client.categories.listCategories()).pipe(
+      Effect.flatMap(({ data: categories }) =>
+        retryLimited(deps.client.transactions.summarizeTransactions({ query: { period } })).pipe(
+          Effect.flatMap(({ data }) =>
+            project(
+              DashboardReady.make({
+                period,
+                summary: presentSummary({
+                  currencies: data.currencies,
+                  categories,
+                  period: data.period,
+                  locale: user.value.locale,
+                }),
+                refreshFailed: false,
+              })
+            )
+          )
+        )
+      ),
+      Effect.catchIf(isUnauthenticatedError, retire(deps, registry)),
+      Effect.catch((failure) =>
+        Effect.logWarning("Dashboard summary read failed", failureDiagnostic(failure)).pipe(
+          Effect.andThen(
+            project(
+              Option.match(previous, {
+                onNone: () => DashboardFailed.make({ period }),
+                onSome: (summary) =>
+                  DashboardReady.make({ period: summary.requested, summary, refreshFailed: true }),
+              })
+            )
+          )
+        )
+      )
+    );
+  }).pipe(Effect.withSpan("DashboardModel.summary"));
+
+const readPage = (
+  { client }: Deps,
+  cursor: Option.Option<string>
+): Effect.Effect<TransactionPage, PageError> =>
+  retryLimited(
+    client.transactions.listTransactions({
+      query: Option.match(cursor, {
+        onNone: () => ({ limit: feedPageSize }),
+        onSome: (value) => ({ limit: feedPageSize, cursor: value }),
+      }),
+    })
+  );
+
+const loadFeed = (deps: Deps): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* deps.owner.registry;
+
+    const project = (next: FeedState): Effect.Effect<void> =>
+      deps.owner.writeIfCurrent(registry, feedAtom, next);
+
+    const user = signedIn(registry);
+
+    if (Option.isNone(user)) return yield* project(FeedSignedOut.make({}));
+
+    const before = registry.get(feedAtom);
+
+    if (!Predicate.isTagged(before, "Ready")) yield* project(FeedLoading.make({}));
+
+    const failed = Predicate.isTagged(before, "Ready")
+      ? project(
+          FeedReady.make({
+            rows: before.rows,
+            cursor: before.cursor,
+            categories: before.categories,
+            refreshFailed: true,
+          })
+        )
+      : project(FeedFailed.make({}));
+
+    const now = yield* DateTime.now;
+
+    yield* retryLimited(deps.client.categories.listCategories()).pipe(
+      Effect.flatMap(({ data: categories }) =>
+        Effect.flatMap(readPage(deps, Option.none()), (page) =>
+          project(
+            FeedReady.make({
+              rows: presentFeedRows({
+                transactions: page.data,
+                categories,
+                user: user.value,
+                now,
+              }),
+              cursor: nextCursor(page),
+              categories,
+              refreshFailed: false,
+            })
+          )
+        )
+      ),
+      Effect.catchIf(isUnauthenticatedError, retire(deps, registry)),
+      Effect.catch((failure) =>
+        Effect.logWarning("Transaction feed read failed", failureDiagnostic(failure)).pipe(
+          Effect.andThen(failed)
+        )
+      )
+    );
+  }).pipe(Effect.withSpan("DashboardModel.loadFeed"));
+
+type Continuation = Readonly<{
+  registry: AtomRegistry.AtomRegistry;
+  cursor: string;
+  categories: ReadonlyArray<Category>;
+  user: SignedInUser;
+}>;
+
+const continues = (state: FeedState, cursor: string): Option.Option<typeof FeedReady.Type> =>
+  Match.value(state).pipe(
+    Match.tag("Ready", (ready) =>
+      Option.getOrUndefined(ready.cursor) === cursor ? Option.some(ready) : Option.none()
+    ),
+    Match.orElse(() => Option.none())
+  );
+
+const appendPage = (deps: Deps, next: Continuation): Effect.Effect<void> =>
+  readPage(deps, Option.some(next.cursor)).pipe(
+    Effect.flatMap((page) =>
+      Effect.flatMap(DateTime.now, (now) =>
+        Option.match(continues(next.registry.get(feedAtom), next.cursor), {
+          onNone: () => Effect.void,
+          onSome: (ready) =>
+            deps.owner.writeIfCurrent(
+              next.registry,
+              feedAtom,
+              FeedReady.make({
+                rows: [
+                  ...ready.rows,
+                  ...presentFeedRows({
+                    transactions: page.data,
+                    categories: next.categories,
+                    user: next.user,
+                    now,
+                  }),
+                ],
+                cursor: nextCursor(page),
+                categories: next.categories,
+                refreshFailed: ready.refreshFailed,
+              })
+            ),
+        })
+      )
+    ),
+    Effect.catchIf(isUnauthenticatedError, retire(deps, next.registry)),
+    Effect.catch((failure) =>
+      Effect.logWarning("Older transactions read failed", failureDiagnostic(failure))
+    )
+  );
+
+const loadMore = (deps: Deps): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* deps.owner.registry;
+    const current = registry.get(feedAtom);
+    const user = signedIn(registry);
+
+    if (Option.isNone(user) || !Predicate.isTagged(current, "Ready")) return;
+
+    if (Option.isNone(current.cursor)) return;
+
+    yield* appendPage(deps, {
+      registry,
+      cursor: current.cursor.value,
+      categories: current.categories,
+      user: user.value,
+    });
+  }).pipe(Effect.withSpan("DashboardModel.loadMore"));
+
+export class DashboardModel extends Context.Service<
+  DashboardModel,
+  {
+    readonly state: Effect.Effect<DashboardState>;
+    readonly feed: Effect.Effect<FeedState>;
+    readonly ensureLoaded: Effect.Effect<void>;
+    readonly reload: Effect.Effect<void>;
+    readonly selectPeriod: (period: DashboardPeriod) => Effect.Effect<void>;
+    readonly loadMore: Effect.Effect<void>;
+    readonly openCategory: (category: CategoryId) => Effect.Effect<void>;
+    readonly openHistory: Effect.Effect<void>;
+  }
+>()("@fidy/mobile/features/dashboard/model/DashboardModel") {
+  static readonly make = Effect.gen(function* () {
+    const owner = yield* WebSessionOwner;
+    const navigator = yield* Navigator;
+    const deps: Deps = { owner, client: yield* makeClient };
+    const summarySerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
+    const feedSerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
+
+    const summary = (period: DashboardPeriod): Effect.Effect<void> =>
+      summarySerial(loadSummary(deps, period));
+
+    const feed = feedSerial(loadFeed(deps));
+
+    const read = <A>(atom: Atom.Atom<A>): Effect.Effect<A> =>
+      Effect.map(owner.registry, (registry) => registry.get(atom));
+
+    const state = read(dashboardAtom);
+
+    return DashboardModel.of({
+      state,
+      feed: read(feedAtom),
+      ensureLoaded: Effect.gen(function* () {
+        const current = yield* state;
+        const transactions = yield* read(feedAtom);
+
+        yield* Effect.all(
+          [
+            hasStarted(current) ? Effect.void : summary(selectedPeriod(current)),
+            hasStarted(transactions) ? Effect.void : feed,
+          ],
+          { concurrency: "unbounded", discard: true }
+        );
+      }).pipe(Effect.withSpan("DashboardModel.ensureLoaded")),
+      reload: Effect.flatMap(state, (current) =>
+        Effect.all([summary(selectedPeriod(current)), feed], {
+          concurrency: "unbounded",
+          discard: true,
+        })
+      ).pipe(Effect.withSpan("DashboardModel.reload")),
+      selectPeriod: summary,
+      loadMore: feedSerial(loadMore(deps)),
+      openCategory: (category) =>
+        Effect.flatMap(state, (current) =>
+          navigator.open(
+            Movimientos.make({
+              category,
+              period: Option.match(loadedSummary(current), {
+                onNone: () => selectedPeriod(current),
+                onSome: ({ requested }) => requested,
+              }),
+            })
+          )
+        ).pipe(Effect.withSpan("DashboardModel.openCategory")),
+      openHistory: navigator
+        .open(Movimientos.make({}))
+        .pipe(Effect.withSpan("DashboardModel.openHistory")),
+    });
+  });
+
+  static readonly layer = Layer.effect(this, this.make);
+}

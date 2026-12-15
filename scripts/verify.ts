@@ -139,6 +139,13 @@ const checks: Array<Check> = [
   },
   rootCheck("unit", "CLI behavior tests", ["bun", "run", "--cwd", "apps/cli", "test"]),
   rootCheck("unit", "Headless app tests", ["bun", "run", "--cwd", "apps/mobile", "test"]),
+  rootCheck("builds", "Store app bundles exclude the remote bridge", [
+    "bun",
+    "run",
+    "--cwd",
+    "apps/mobile",
+    "check:store-bundle",
+  ]),
   rootCheck("builds", "Portable web build", ["bun", "run", "build:artifacts"]),
   rootCheck("builds", "Worker document parsing proof", ["bun", "run", "check:document-parsing"]),
   {

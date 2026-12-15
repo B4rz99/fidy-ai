@@ -1,4 +1,8 @@
 import {
+  type CategoryTotal,
+  type CurrencyTotals,
+  type Direction,
+  type DirectionTotal,
   IneligibleTransactionPair,
   InvalidTransactionPeriod,
   type LinkedTransactionDecision,
@@ -8,7 +12,9 @@ import {
   type TransactionPair,
   type TransactionPairInput,
 } from "./model.pure";
-import { DateTime, Effect, Equal, Option } from "effect";
+import type { Currency, ReadonlyMoney } from "~/core/_shared/money";
+import type { CategoryId } from "~/categories/model.pure";
+import { Array as Arr, BigDecimal, DateTime, Effect, Equal, Option, Order } from "effect";
 
 export const checkAlreadyOccurred = (
   occurrence: Readonly<{
@@ -102,3 +108,60 @@ export const decideTransactionLink = Effect.fn(function* (
     visibleTransactionId: visibleMember.id,
   } satisfies LinkedTransactionDecision;
 });
+
+type AggregateView = Readonly<{
+  categoryId: CategoryId;
+  direction: Direction;
+  sum: ReadonlyMoney;
+}>;
+
+const largestFirst = Order.combine(
+  Order.mapInput(Order.flip(BigDecimal.Order), (aggregate: AggregateView) => aggregate.sum.amount),
+  Order.mapInput(Order.String, (aggregate: AggregateView) => aggregate.categoryId)
+);
+
+const shareOf = (
+  part: Readonly<BigDecimal.BigDecimal>,
+  whole: Readonly<BigDecimal.BigDecimal>
+): number =>
+  BigDecimal.isPositive(whole) && BigDecimal.isPositive(part)
+    ? Math.min(1, BigDecimal.toNumberUnsafe(BigDecimal.divideUnsafe(part, whole)))
+    : 0;
+
+const totalDirection = (
+  currency: Currency,
+  direction: Direction,
+  aggregates: ReadonlyArray<AggregateView>
+): DirectionTotal => {
+  const inDirection = aggregates.filter(
+    (aggregate: AggregateView) =>
+      aggregate.sum.currency === currency && aggregate.direction === direction
+  );
+
+  const amount = BigDecimal.sumAll(
+    inDirection.map((aggregate: AggregateView) => aggregate.sum.amount)
+  );
+
+  return {
+    sum: { currency, amount },
+    categories: Arr.sort(inDirection, largestFirst).map(
+      (aggregate: AggregateView): CategoryTotal => ({
+        categoryId: aggregate.categoryId,
+        sum: { currency, amount: aggregate.sum.amount },
+        share: shareOf(aggregate.sum.amount, amount),
+      })
+    ),
+  };
+};
+
+export const summarizeTransactionTotals = (
+  aggregates: ReadonlyArray<AggregateView>
+): ReadonlyArray<CurrencyTotals> =>
+  Arr.sort(
+    Arr.dedupe(aggregates.map((aggregate: AggregateView) => aggregate.sum.currency)),
+    Order.String
+  ).map((currency: Currency) => ({
+    currency,
+    outflow: totalDirection(currency, "outflow", aggregates),
+    inflow: totalDirection(currency, "inflow", aggregates),
+  }));

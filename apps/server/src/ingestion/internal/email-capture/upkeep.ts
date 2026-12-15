@@ -143,8 +143,8 @@ const expireEmails = Effect.fn(function* (current: number, env: LocalIngestionEn
           }
 
           yield* recordInterruptedEmail(target.user_id, target.id, current);
-          yield* sql`UPDATE forwarded_email_receipts SET state='expired',object_key=NULL,deferred_checked_at_ms=NULL WHERE id=${target.id} AND user_id=${target.user_id} AND expires_at_ms<=${current}`;
           yield* sql`DELETE FROM ingest_sample_candidates WHERE receipt_id=${target.id} AND user_id=${target.user_id} AND expires_at_ms<=${current}`;
+          yield* sql`UPDATE forwarded_email_receipts SET state='expired',object_key=NULL,deferred_checked_at_ms=NULL WHERE id=${target.id} AND user_id=${target.user_id} AND expires_at_ms<=${current}`;
         })
       );
     }),

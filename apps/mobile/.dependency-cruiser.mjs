@@ -19,20 +19,43 @@ export default {
       name: "app-consumes-server-publication",
       severity: "error",
       comment:
-        "The app derives from the server's public client declarations and native HTTP lifetime owner, never private server implementation.",
+        "The app derives from the server's public client declarations, money presentation and native HTTP lifetime owner, never private server implementation.",
       from: { path: "^(src|cli|test)/" },
       to: {
         path: "^\\.\\./server/",
-        pathNot: "^\\.\\./server/src/(?:client\\.ts|shell/native-http/runtime\\.ts)$",
+        pathNot:
+          "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|shell/native-http/runtime\\.ts)$",
       },
     },
     {
       name: "behavior-runs-headlessly",
       severity: "error",
       comment:
-        "App behavior runs under Bun without React Native or Expo; only screens and native adapters may import them.",
-      from: { path: "^src/", pathNot: "(?:screen|feature)\\.tsx$" },
-      to: { path: "(?:^|/)node_modules/(?:react-native|expo|expo-[^/]+|@expo/[^/]+)/" },
+        "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI components and feature screens may import them. The UI value modules that behavior imports stay headless too.",
+      from: {
+        path: "^src/",
+        pathNot:
+          "^src/(?:app|native)/|^src/ui/(?!(?:tokens|category-tone)\\.ts$)|(?:screen|feature)\\.tsx$",
+      },
+      to: {
+        path: "(?:^|/)node_modules/(?:react|react-native|react-native-[^/]+|@effect/atom-react|victory-native|expo|expo-[^/]+|@expo/[^/]+|@expo-google-fonts/[^/]+)/",
+      },
+    },
+    {
+      name: "behavior-avoids-ui-components",
+      severity: "error",
+      comment:
+        "UI components and hooks render through React Native, so headless behavior uses only the UI value modules: tokens and tones.",
+      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+      to: { path: "^src/ui/", pathNot: "^src/ui/(?:tokens|category-tone)\\.ts$" },
+    },
+    {
+      name: "behavior-avoids-native-adapters",
+      severity: "error",
+      comment:
+        "Native adapters wrap React Native and Expo, so headless behavior reaches them only through the Effect services it owns.",
+      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+      to: { path: "^src/native/" },
     },
     {
       name: "features-are-sealed",
@@ -41,7 +64,10 @@ export default {
       from: { path: "^src/features/([^/]+)/" },
       to: {
         path: "^src/features/",
-        pathNot: ["^src/features/$1/", "^src/features/[^/]+/feature\\.tsx$"],
+        pathNot: [
+          "^src/features/$1/",
+          "^src/features/[^/]+/(?:feature\\.tsx|contract\\.ts|model\\.ts)$",
+        ],
       },
     },
     {
@@ -49,7 +75,7 @@ export default {
       severity: "error",
       comment: "Session, transport and UI are shared beneath features and never depend on them.",
       from: { path: "^src/(?:session|transport|ui)/" },
-      to: { path: "^src/(?:features|driver|app)/" },
+      to: { path: "^src/(?:features|commands|bridge|native|app)/" },
     },
     {
       name: "transport-sits-beneath-session",
@@ -60,12 +86,20 @@ export default {
       to: { path: "^src/session/" },
     },
     {
-      name: "driver-stays-out-of-the-app",
+      name: "fixture-approval-stays-out-of-the-app",
       severity: "error",
       comment:
-        "The driver and its fixture approval reach the app only through the headless runtime.",
-      from: { path: "^src/", pathNot: "^src/(?:driver/|runtime\\.ts$)" },
-      to: { path: "^src/driver/" },
+        "Fixture login approval reaches the app only through the command catalog, the development bridge and the headless runtime.",
+      from: { path: "^src/", pathNot: "^src/(?:commands/|bridge/|runtime\\.ts$)" },
+      to: { path: "^src/commands/login-approval\\.ts$" },
+    },
+    {
+      name: "bridge-only-in-development",
+      severity: "error",
+      comment:
+        "The remote bridge exposes financial state, so only the development-gated loader may import it.",
+      from: { path: "^src/", pathNot: "^src/(?:bridge/|native/development-bridge\\.ts$)" },
+      to: { path: "^src/bridge/" },
     },
     {
       name: "app-never-imports-the-cli",
@@ -86,7 +120,7 @@ export default {
     tsConfig: { fileName: "tsconfig.dependencies.json" },
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "node_modules|dist/" },
+    exclude: { path: "^dist/" },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "types", "default"],

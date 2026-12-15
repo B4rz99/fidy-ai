@@ -3,7 +3,7 @@
 import { BunRuntime } from "@effect/platform-bun";
 import { Data, Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { selectChecks, selectNativeChecks } from "./ci-changes";
+import { selectChecks, selectMobileChecks, selectNativeChecks } from "./ci-changes";
 
 export type CiJob = Readonly<{ name: string; conclusion: string }>;
 
@@ -34,7 +34,9 @@ const failedConclusions = new Set([
 const jobMatches = (job: CiJob, name: string): boolean =>
   job.name === name || job.name.startsWith(name + " (");
 
-const selectedGroups = (plan: Plan, native: boolean): ReadonlyArray<Group> => [
+type Selection = Readonly<{ plan: Plan; native: boolean; mobile: boolean }>;
+
+const selectedGroups = ({ plan, native, mobile }: Selection): ReadonlyArray<Group> => [
   { names: ["Builds"], selected: plan.builds },
   { names: ["Unit and artifact tests"], selected: plan.unit },
   { names: ["Cloudflare adapters"], selected: plan["cloudflare-adapters"] },
@@ -45,6 +47,7 @@ const selectedGroups = (plan: Plan, native: boolean): ReadonlyArray<Group> => [
     names: ["CLI native store", "Package CLI native conformance"],
     selected: native,
   },
+  { names: ["Android emulator"], selected: mobile },
 ];
 
 const groupReasons = (group: Group, jobs: ReadonlyArray<CiJob>): ReadonlyArray<string> => {
@@ -82,15 +85,11 @@ export type MergeGateVerdict = Readonly<{
 }>;
 
 export const evaluateMergeGate = (
-  input: Readonly<{
-    plan: Plan;
-    native: boolean;
-    jobs: ReadonlyArray<CiJob>;
-  }>
+  input: Selection & Readonly<{ jobs: ReadonlyArray<CiJob> }>
 ): MergeGateVerdict => {
   const reasons = [
     ...alwaysReasons(input.jobs),
-    ...selectedGroups(input.plan, input.native).flatMap((group) => groupReasons(group, input.jobs)),
+    ...selectedGroups(input).flatMap((group) => groupReasons(group, input.jobs)),
     ...input.jobs.flatMap((job) =>
       failedConclusions.has(job.conclusion) ? [`${job.name} concluded ${job.conclusion}`] : []
     ),
@@ -216,11 +215,7 @@ const changedPaths = (
 const readPlan = (
   repository: string,
   pullNumber: string
-): Effect.Effect<
-  Readonly<{ native: boolean; plan: Plan }>,
-  MergeGateFailure,
-  HttpClient.HttpClient
-> =>
+): Effect.Effect<Selection, MergeGateFailure, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const pull = yield* readText(`/repos/${repository}/pulls/${pullNumber}`);
 
@@ -230,7 +225,11 @@ const readPlan = (
 
     const paths = yield* changedPaths(pullNumber, base.base.sha);
 
-    return { native: selectNativeChecks(paths), plan: selectChecks(paths) };
+    return {
+      native: selectNativeChecks(paths),
+      mobile: selectMobileChecks(paths),
+      plan: selectChecks(paths),
+    };
   });
 
 const readJobs = (
@@ -273,9 +272,9 @@ const run = Effect.gen(function* () {
   const runId = required("RUN_ID");
   const { head, pullNumber } = yield* coordinates;
 
-  const { native, plan } = yield* readPlan(repository, pullNumber);
+  const selection = yield* readPlan(repository, pullNumber);
   const jobs = yield* readJobs(repository, runId);
-  const verdict = evaluateMergeGate({ jobs, native, plan });
+  const verdict = evaluateMergeGate({ ...selection, jobs });
 
   yield* report({
     repository,

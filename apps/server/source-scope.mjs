@@ -8,6 +8,11 @@ export const PURE_SRC = ["src/**/*.pure.ts"];
 
 export const DECLARATIONS_SRC = ["src/*/declarations.ts"];
 
+export const SHELL_ORIGIN_SRC = [
+  "src/dashboard/operations.ts",
+  "src/dashboard/internal/presentation.ts",
+];
+
 export const CORE_COVERAGE_INCLUDE = [
   ...CORE_SRC.map((sourceDir) => `${sourceDir}/**/*.ts`),
   ...PURE_SRC,
@@ -17,6 +22,7 @@ export const SOURCE_COVERAGE_INCLUDE = [
   ...SOURCE_SRC.map((sourceDir) => `${sourceDir}/**/*.ts`),
   ...PURE_SRC,
   ...DECLARATIONS_SRC,
+  ...SHELL_ORIGIN_SRC,
 ];
 
 export const PURE_TEST_INCLUDE = ["test/core/**/*.test.ts", "src/**/*.pure.test.ts"];

@@ -1,5 +1,5 @@
 import { CurrentOAuthInvocation } from "../oauth-agents/contract";
-import { recurringDiscoveryIntervalMs } from "../recurring/contract";
+import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
 import type { Category } from "../../src/core/categories/contract";
 import type { LocalMutationResult } from "../canonical-admission/contract";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";

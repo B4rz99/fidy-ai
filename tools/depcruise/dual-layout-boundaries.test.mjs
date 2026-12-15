@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
+import { SHELL_ORIGIN_SRC, SOURCE_COVERAGE_INCLUDE } from "../../apps/server/source-scope.mjs";
 import { boundaryViolations } from "./boundaries.mjs";
 
 const inspect = (from = "", to = "") =>
@@ -58,5 +60,25 @@ await test("declarations import only browser-safe declarations and pure files", 
     "../../node_modules/effect/dist/index.js",
   ]) {
     assert.deepEqual(inspect("src/example/declarations.ts", allowed), [], allowed);
+  }
+});
+
+await test("every shell-origin slice file listed for coverage exists", () => {
+  for (const file of SHELL_ORIGIN_SRC) {
+    assert.equal(
+      existsSync(new URL(`../../apps/server/${file}`, import.meta.url)),
+      true,
+      `${file} is listed in source-scope.mjs but does not exist`
+    );
+    assert.equal(SOURCE_COVERAGE_INCLUDE.includes(file), true, file);
+  }
+});
+
+await test("moved shell-origin slice files remain portable", () => {
+  for (const from of SHELL_ORIGIN_SRC) {
+    assert.ok(
+      inspect(from, "cloudflare/example/operations.ts").includes("portable-imports-platform"),
+      from
+    );
   }
 });

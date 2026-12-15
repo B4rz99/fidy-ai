@@ -3,12 +3,12 @@ import {
   readLocalTransactionPage,
 } from "../transactions/operations";
 import type { CanonicalAuthorityRoot } from "../../src/shell/canonical-policy/contract";
-import { InsightEventId } from "../../src/core/insights/contract";
+import { InsightEventId } from "../../src/insights/model.pure";
 import {
   readLocalDigestReport,
   readLocalPendingInsights,
   readLocalReminder,
-} from "../insights/operations";
+} from "../../src/insights/insights";
 import { readLocalMemories } from "../memory/operations";
 import type { UserId } from "../../src/core/identity/contract";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -20,7 +20,7 @@ import {
 } from "../ingestion/operations";
 import { queryLocalConnections } from "../connections/operations";
 import { readLocalProfile } from "../identity/operations";
-import { recurringDiscoveryIntervalMs } from "../recurring/contract";
+import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
 import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";
 import { keywordRuleIdFromPath, localKeywordRules } from "../categories/operations";
 import {

@@ -5,8 +5,8 @@ import type {
   WhatsAppAuthenticatedInbound,
   WhatsAppIngressEnvironment,
 } from "../whatsapp/contract";
-import type { NativeReminderEnvironment } from "../insights/contract";
-import { offerLocalProactivity } from "../insights/runtime";
+import type { NativeReminderEnvironment } from "../../src/insights/insights-contract";
+import { offerLocalProactivity } from "../../src/insights/insights-runtime";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";
 import { admitWhatsAppCaller as admitCaller } from "./internal/caller-ingress";
 import {

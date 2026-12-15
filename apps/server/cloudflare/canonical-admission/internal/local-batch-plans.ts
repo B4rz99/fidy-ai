@@ -10,7 +10,7 @@ import {
   committedResult,
   childRejection as rejectChild,
 } from "../contract";
-import { recurringDiscoveryIntervalMs } from "../../recurring/contract";
+import { recurringDiscoveryIntervalMs } from "../../../src/recurring/recurring-contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import type { CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import type { UserId } from "../../../src/core/identity/contract";

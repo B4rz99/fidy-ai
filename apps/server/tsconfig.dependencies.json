@@ -3,7 +3,7 @@
   "compilerOptions": {
     "paths": {
       "~/*": ["./src/*"],
-      "@/*": ["../web/src/*"]
+      "@/*": ["../web/src/*", "../mobile/src/*"]
     }
   }
 }

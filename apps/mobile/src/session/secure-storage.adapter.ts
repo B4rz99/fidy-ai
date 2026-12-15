@@ -3,7 +3,7 @@ import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import * as SecureStore from "expo-secure-store";
 import { SessionFailure } from "./contract";
 import { SecureStorage } from "./secure-storage";
-import { failureDiagnostic } from "../transport/diagnostics";
+import { failureDiagnostic } from "@/transport/diagnostics";
 
 const bearerKey = "fidy.websession";
 

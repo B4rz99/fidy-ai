@@ -8,7 +8,8 @@
     "outDir": "../../.tsbuild/mobile",
     "tsBuildInfoFile": "../../.tsbuild/mobile.tsbuildinfo",
     "jsx": "react-jsx",
-    "types": ["bun-types"]
+    "types": ["bun-types"],
+    "paths": { "@/*": ["./src/*"] }
   },
   "references": [{ "path": "../server" }],
   "include": [

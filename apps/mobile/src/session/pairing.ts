@@ -9,7 +9,7 @@ import { Data, DateTime, Duration, Effect, Redacted, Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
 import type { StoredBearer } from "./secure-storage";
-import { failureDiagnostic } from "../transport/diagnostics";
+import { failureDiagnostic } from "@/transport/diagnostics";
 
 export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 

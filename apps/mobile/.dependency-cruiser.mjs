@@ -128,6 +128,29 @@ export default {
       from: { path: "^(src|cli)/" },
       to: { path: "^test/|\\.test(?:-fixture)?\\.ts$" },
     },
+    {
+      name: "same-directory-import-is-relative",
+      severity: "error",
+      comment:
+        "A neighbouring module was imported through the @/ alias. Same-directory imports are relative (`./name`) so local ownership is visible.",
+      from: { path: "^((?:src|cli|test)/|(?:src|cli|test)/.*/)[^/]+$" },
+      to: {
+        path: "^$1[^/]+$",
+        dependencyTypes: ["aliased-tsconfig-paths"],
+      },
+    },
+    {
+      name: "cross-directory-import-is-aliased",
+      severity: "error",
+      comment:
+        "A cross-directory app import was written relatively. Crossings into src use the @/ alias so ownership is visible and ../ counting cannot hide it.",
+      from: { path: "^((?:src|cli|test)/|(?:src|cli|test)/.*/)[^/]+$" },
+      to: {
+        path: "^src/",
+        pathNot: "^$1[^/]+$",
+        dependencyTypesNot: ["aliased"],
+      },
+    },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.dependencies.json" },

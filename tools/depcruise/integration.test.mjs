@@ -1,48 +1,38 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import mobileConfig from "../../apps/mobile/.dependency-cruiser.mjs";
 import serverConfig from "../../apps/server/.dependency-cruiser.mjs";
 import webConfig from "../../apps/web/.dependency-cruiser.mjs";
 
 const toolsRoot = dirname(fileURLToPath(import.meta.url));
 
-const configurations = {
-  mobile: mobileConfig,
-  server: serverConfig,
-  web: webConfig,
-};
-
 /** @param {string} application - Fixture application. @param {Record<string, string>} files - Fixture sources. @param {{entrypoint?: string, exclude?: string, publication?: boolean}} [options] - CLI and coverage fault. */
 const inspect = (application, files, { entrypoint = "run.mjs", exclude } = {}) => {
   const temporary = mkdtempSync(join(tmpdir(), "fidy-architecture-"));
   const root = join(temporary, "apps", application);
-  const config = configurations[application];
+  const config = application === "server" ? serverConfig : webConfig;
   const options = { ...config.options, tsConfig: { fileName: "tsconfig.json" } };
 
   if (exclude !== undefined) options.exclude = { path: exclude };
 
   const mobile = application === "mobile";
-
-  const paths = mobile
-    ? { "@/*": ["./src/*"], "~/*": ["../server/src/*"] }
-    : { "~/*": ["./src/*"], "@/*": ["./src/*"] };
+  const paths = { "@/*": ["./src/*"], "~/*": ["./src/*", "../server/src/*"] };
 
   const fixtureFiles = {
+    "cli/.keep": "",
+    "test/.keep": "",
     "schema.d.ts": "declare const placeholder: string;",
     ...files,
-    ".dependency-cruiser.mjs": `export default ${JSON.stringify({ ...config, options })};`,
+    ".dependency-cruiser.mjs": mobile
+      ? readFileSync(new URL("../../apps/mobile/.dependency-cruiser.mjs", import.meta.url), "utf8")
+      : `export default ${JSON.stringify({ ...config, options })};`,
+    "tsconfig.dependencies.json": JSON.stringify({ compilerOptions: { paths } }),
     "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }),
   };
-
-  if (mobile) {
-    fixtureFiles["cli/.keep"] = "";
-    fixtureFiles["test/.keep"] = "";
-  }
 
   try {
     for (const [path, source] of Object.entries(fixtureFiles)) {
@@ -340,12 +330,12 @@ await test("ordinary provider files cannot bypass transport or inference through
   );
 });
 
-const mobileAllowed = (files) => {
+const mobileAllowed = (files = {}) => {
   const result = inspect("mobile", files);
   assert.equal(result.status, 0, result.output);
 };
 
-const mobileRejected = (files, rule) => {
+const mobileRejected = (files = {}, rule = "") => {
   const result = inspect("mobile", files);
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, new RegExp(`${rule}:`));
@@ -537,6 +527,49 @@ await test("mobile keeps the CLI, tests and private server implementation out of
         'import { server } from "~/user-store/user-store-runtime"; export const owner = server;',
     },
     "app-consumes-server-publication"
+  );
+});
+
+await test("mobile imports across directories with @/ and keeps siblings relative", () => {
+  mobileAllowed({
+    "src/session/contract.ts": "export const contract = 1;",
+    "src/session/owner.ts": 'import { contract } from "./contract"; export const owner = contract;',
+    "src/features/dashboard/model.ts":
+      'import { owner } from "@/session/owner"; export const model = owner;',
+  });
+
+  mobileRejected(
+    {
+      "src/session/contract.ts": "export const contract = 1;",
+      "src/session/owner.ts":
+        'import { contract } from "@/session/contract"; export const owner = contract;',
+    },
+    "same-directory-import-is-relative"
+  );
+
+  mobileRejected(
+    {
+      "src/session/contract.ts": "export const contract = 1;",
+      "src/session/owner.ts":
+        'import { contract } from "./contract"; export const owner = contract;',
+      "src/features/dashboard/model.ts":
+        'import { owner } from "../../session/owner"; export const model = owner;',
+    },
+    "cross-directory-import-is-aliased"
+  );
+});
+
+await test("mobile reports a sibling relative import in a route group as cross-directory", () => {
+  const result = inspect("mobile", {
+    "src/app/(tabs)/_layout.tsx":
+      'import { sibling } from "./asistente"; export const layout = sibling;',
+    "src/app/(tabs)/asistente.tsx": "export const sibling = 1;",
+  });
+
+  assert.equal(result.status, 1, result.output);
+  assert.match(
+    result.output,
+    /cross-directory-import-is-aliased: src\/app\/\(tabs\)\/_layout\.tsx/
   );
 });
 

@@ -1,7 +1,7 @@
 import type { StartedBrowserLoginPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpClient, type HttpClientError, HttpClientRequest } from "effect/http";
-import { SessionFailure } from "../session/contract";
+import { SessionFailure } from "@/session/contract";
 
 const noContentStatus = 204;
 

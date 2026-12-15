@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { detectLocalThresholds } from "~/budgets/internal/native-thresholds";
-import { CanonicalAdmissionUnavailable } from "../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
 
 import { budgetUnavailable, plannedBudgets } from "~/budgets/internal/sqlite-planning";

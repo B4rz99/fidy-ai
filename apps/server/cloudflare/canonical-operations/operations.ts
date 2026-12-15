@@ -33,9 +33,12 @@ import {
   readNativeAccountQuery,
   runLocalBatch,
   runLocalMutation,
-} from "../canonical-admission/operations";
+} from "../../src/canonical-admission/canonical-admission";
 import { preserveStoreAlarm } from "../runtime/sqlite/operations";
-import { CanonicalAdmissionUnavailable, notFoundRejection } from "../canonical-admission/contract";
+import {
+  CanonicalAdmissionUnavailable,
+  notFoundRejection,
+} from "../../src/canonical-admission/canonical-admission-contract";
 import { requestFor } from "./internal/canonical-request";
 
 import { Effect, Option, Schema } from "effect";

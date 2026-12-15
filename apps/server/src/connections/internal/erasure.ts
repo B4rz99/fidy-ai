@@ -1,7 +1,4 @@
-import {
-  type ErasureProjection,
-  ErasureQuiescence,
-} from "../../../cloudflare/erasure-store/contract";
+import { type ErasureProjection, ErasureQuiescence } from "~/erasure-store/erasure-store-contract";
 
 export const projections: ReadonlyArray<ErasureProjection> = [
   {

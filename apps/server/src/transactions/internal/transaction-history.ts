@@ -19,8 +19,8 @@ import {
 } from "./effective-transaction";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { Data, DateTime, Effect, Option, Schema } from "effect";
-import { PrivacyTransactionPage } from "~/shell/processing-consent/contract";
-import type { PrivacyTransactionRequest } from "~/shell/processing-consent/contract";
+import { PrivacyTransactionPage } from "~/processing-consent/declarations";
+import type { PrivacyTransactionRequest } from "~/processing-consent/declarations";
 import {
   type CanonicalCaller,
   type QueryAuthority,

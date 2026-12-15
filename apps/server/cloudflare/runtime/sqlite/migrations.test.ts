@@ -1,4 +1,4 @@
-import { erasureStoreHistory } from "../../erasure-store/operations";
+import { erasureStoreHistory } from "../../../src/erasure-store/erasure-store";
 import { maintenanceStoreHistory } from "../../maintenance/operations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";

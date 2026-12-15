@@ -5,7 +5,7 @@ import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import {
   localPreparationSubject,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import { MaterialRow, unavailable as materialNotRetained, materialText } from "./review-material";
 import { result as materialResponse, missing } from "./local-review-snapshot";

@@ -5,7 +5,7 @@ import type { StoreCapacity } from "../../../../cloudflare/runtime/sqlite/contra
 import { HttpClient } from "effect/http";
 import { DkimKeyLookup, GmailForwardingHttp } from "~/shell/outbound-http/operations";
 import type { OpenAiEnvironment } from "../../../../cloudflare/ai/contract";
-import { canonicalAdmissionUnavailable } from "../../../../cloudflare/canonical-admission/operations";
+import { canonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission";
 import { OutboundHttpLive } from "../../../../cloudflare/outbound-http/runtime";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { admitEmail } from "./arrival";

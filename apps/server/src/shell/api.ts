@@ -16,9 +16,9 @@ import { InsightsGroup } from "~/insights/declarations";
 import { IngestionGroup } from "~/ingestion/declarations";
 import { MemoryGroup } from "~/shell/memory/contract";
 import { makeOperationsGroup } from "~/shell/operations/contract";
-import { SubscriptionGroup } from "~/shell/subscription/contract";
+import { SubscriptionGroup } from "~/subscription/declarations";
 import { PATsGroup } from "~/shell/tokens/contract";
-import { QuotasGroup } from "~/shell/quotas/contract";
+import { QuotasGroup } from "~/quotas/declarations";
 import { RecoveryGroup } from "~/shell/recovery/contract";
 import { TransactionsGroup } from "~/transactions/declarations";
 

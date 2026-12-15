@@ -18,7 +18,7 @@ import {
   type InsightTemplateSender,
   InsightTemplateSummary,
 } from "~/shell/channels/whatsapp/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 import { readLocalFactSnapshot, readLocalTransactionAggregate } from "~/transactions/transactions";

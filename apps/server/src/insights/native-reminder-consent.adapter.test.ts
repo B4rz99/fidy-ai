@@ -6,8 +6,8 @@ import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, category, seed } from "../../cloudflare/financial-user-store.test-fixture";
 import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
-import { DisclosureSnapshot, type ProactivityOptInKind } from "~/shell/consent/contract";
-import { whatsappSignupDisclosure } from "~/shell/consent/operations";
+import { DisclosureSnapshot, type ProactivityOptInKind } from "~/consent/declarations";
+import { whatsappSignupDisclosure } from "~/consent/operations";
 
 type OfferKind = ProactivityOptInKind | "weekly-summary";
 

@@ -10,8 +10,8 @@ import {
   Schema,
   type Types,
 } from "effect";
-import { allowancePeriod } from "~/core/quotas/operations";
-import type { AccessTier } from "~/core/access-tier/contract";
+import { allowancePeriod } from "~/quotas/decisions.pure";
+import type { AccessTier } from "~/access-tier/model.pure";
 import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
 import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { Counterparty, TransactionExtraction } from "~/transactions/model.pure";

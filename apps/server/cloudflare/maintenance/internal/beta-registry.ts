@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Schema } from "effect";
-import { ProCursor } from "../../../src/shell/pro-grants/contract";
+import { ProCursor } from "../../../src/pro-grants/declarations";
 import { UserId } from "../../../src/core/identity/contract";
-import { betaPageSize, betaStatus } from "../../beta-pro/contract";
+import { betaPageSize, betaStatus } from "../../../src/beta-pro/beta-pro-contract";
 
 export const readBetaRegistry = Effect.fn(
   function* (request: Request) {

@@ -1,10 +1,7 @@
 import { BudgetThresholdEvaluation } from "~/budgets/budgets-contract";
 import { localCorrectionReview } from "./oauth-review";
 import { CategoryReference } from "~/categories/model.pure";
-import {
-  commitLocalPlan,
-  prepareLocalWrite,
-} from "../../../cloudflare/canonical-admission/operations";
+import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
@@ -21,7 +18,7 @@ import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,
   type LocalMutationResult,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import {
   alreadyLinkedMessage,
   missingTransactionMessage,

@@ -15,7 +15,7 @@ import { Effect, Option, Result } from "effect";
 import { type WorkerTelemetryEnvironment } from "./runtime/telemetry/contract";
 import { cloudflareWorkerTelemetry, observeWorkerExecution } from "./runtime/telemetry/operations";
 
-export { Erasure } from "./erasure-store/runtime";
+export { Erasure } from "../src/erasure-store/erasure-store-runtime";
 
 export { Maintenance } from "./maintenance/runtime";
 
@@ -33,7 +33,7 @@ export {
   Pricing,
   BillingCollectionWorkflowV1,
   BillingRefundWorkflowV1,
-} from "./subscription/runtime";
+} from "../src/subscription/subscription-runtime";
 
 export { ProactivityDeliveryWorkflow } from "../src/insights/insights-runtime";
 

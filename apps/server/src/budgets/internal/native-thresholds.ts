@@ -1,4 +1,4 @@
-import { ConsentSubject } from "~/shell/consent/contract";
+import { ConsentSubject } from "~/consent/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { type DateTime, Effect, Option, Schema } from "effect";
 import { BudgetCrossing, BudgetMonthLatch, type BudgetStatus } from "~/budgets/model.pure";
@@ -7,7 +7,7 @@ import { UserContext, type UserId } from "~/core/identity/contract";
 import { groupMoney } from "~/core/_shared/money";
 import { InsightEvent, InsightEventId, ScheduleId, ScheduleVersion } from "~/insights/model.pure";
 import { budgetAlertDeadline } from "~/insights/decisions.pure";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import { formatWhatsAppDate, formatWhatsAppMoney } from "~/shell/channels/whatsapp/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import { readLocalTransactionAggregate } from "~/transactions/transactions";

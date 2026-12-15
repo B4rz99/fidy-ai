@@ -15,10 +15,10 @@ import {
 } from "~/ingestion/decisions.pure";
 import { parseStatementFile } from "~/ingestion/operations";
 import { TransactionExtraction } from "~/transactions/model.pure";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
-import { commitLocalPlan } from "../../../cloudflare/canonical-admission/operations";
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
+import { commitLocalPlan } from "~/canonical-admission/canonical-admission";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { prepareSourcedCapture } from "~/transactions/transactions";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";

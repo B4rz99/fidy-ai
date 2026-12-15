@@ -1,7 +1,10 @@
 import type { ReservedIdentity } from "../directory/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { LocalMutationPlan, LocalMutationResult } from "../canonical-admission/contract";
-import { prepareLocalWrite } from "../canonical-admission/operations";
+import type {
+  LocalMutationPlan,
+  LocalMutationResult,
+} from "../../src/canonical-admission/canonical-admission-contract";
+import { prepareLocalWrite } from "../../src/canonical-admission/canonical-admission";
 import { prepareCurrentUser } from "../../src/shell/identity/operations";
 import { IdentityUnavailable } from "./contract";
 import { DateTime, Effect, Option, Schema } from "effect";

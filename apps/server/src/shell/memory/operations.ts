@@ -1,6 +1,6 @@
 import { liveWebSessionAuthority } from "~/shell/identity/operations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
-import { recordAuthorizedCall } from "~/shell/audit/operations";
+import { recordAuthorizedCall } from "~/audit/operations";
 import { jsonStringSchema } from "~/shell/schema-codecs/contract";
 import { DateTime, Effect, Match, Schema, Struct } from "effect";
 import { Memory, type MemoryCapacityExceeded, type MemoryNotFound } from "~/core/memory/contract";

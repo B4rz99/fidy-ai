@@ -5,7 +5,7 @@ import type {
   DisclosureRevision,
   PendingConsentExchangeId,
   Sha256Digest,
-} from "~/core/consent/contract";
+} from "~/consent/model.pure";
 import type { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
 import type { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 

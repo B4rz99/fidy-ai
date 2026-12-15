@@ -2,7 +2,7 @@ import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/core/_shared/context";
 import type { DeliveryWindow } from "~/core/_shared/time";
 import { TranscriptText } from "~/core/agent/contract";
-import { Sha256Digest } from "~/core/consent/contract";
+import { Sha256Digest } from "~/consent/model.pure";
 
 export const Notice = Schema.TaggedUnion({
   Welcome: {},

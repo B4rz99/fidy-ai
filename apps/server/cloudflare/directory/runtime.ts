@@ -1,6 +1,6 @@
-import { scopeDirectoryUrl } from "../erasure/contract";
-import { providerAllowanceUrl } from "../resource-admission/contract";
-import { admitSharedProvider } from "../resource-admission/operations";
+import { scopeDirectoryUrl } from "../../src/erasure/erasure-contract";
+import { providerAllowanceUrl } from "../../src/resource-admission/resource-admission-contract";
+import { admitSharedProvider } from "../../src/resource-admission/resource-admission";
 import {
   cleanDirectoryCase,
   inspectDirectoryScope,
@@ -11,12 +11,12 @@ import {
   fenceErasureParticipant,
   handleSharedCleanup,
   participantDrain,
-} from "../erasure-store/operations";
+} from "../../src/erasure-store/erasure-store";
 import {
   participantCleanupUrl,
   participantDrainedUrl,
   participantFenceUrl,
-} from "../erasure-store/contract";
+} from "../../src/erasure-store/erasure-store-contract";
 import { nativePATDirectoryUrl } from "../tokens/contract";
 import { oauthRouteCommandUrl } from "../oauth-agents/contract";
 import { routeSessionRequest } from "./operations";
@@ -129,7 +129,7 @@ import { handlePATDirectoryCommand, nativePATPairing } from "../tokens/operation
 import { directoryHistory } from "./schema/operations";
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
 import { TokenShortId } from "../../src/core/tokens/contract";
-import { canonicalRequestProtection } from "../canonical-admission/contract";
+import { canonicalRequestProtection } from "../../src/canonical-admission/canonical-admission-contract";
 
 type DirectoryEnvironment = StoreReleaseEnvironment &
   ProviderConfiguration &

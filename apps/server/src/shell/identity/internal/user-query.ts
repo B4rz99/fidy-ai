@@ -1,9 +1,9 @@
-import { ConsentSubject } from "~/shell/consent/contract";
+import { ConsentSubject } from "~/consent/declarations";
 import { Effect, Schema } from "effect";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { User, UserId } from "~/core/identity/contract";
 
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 
 const UserRow = Schema.Struct({
   id: UserId,

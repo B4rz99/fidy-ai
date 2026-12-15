@@ -1,13 +1,13 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
-import { DisclosureSnapshot } from "../../../src/core/consent/contract";
+import { DisclosureSnapshot } from "../../../src/consent/model.pure";
 import type { UserId } from "../../../src/core/identity/contract";
 import { Notice } from "../../../src/core/notices/contract";
 import {
   recordWhatsAppGrant,
   recordedWhatsAppGrantQuery,
   whatsappSignupDisclosure,
-} from "../../../src/shell/consent/operations";
+} from "../../../src/consent/operations";
 import { registerUser } from "../../identity/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { stageNotice } from "../../whatsapp/operations";

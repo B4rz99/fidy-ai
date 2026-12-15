@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { TranscriptText } from "~/core/agent/contract";
-import { Sha256Digest } from "~/core/consent/contract";
+import { Sha256Digest } from "~/consent/model.pure";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "~/core/notices/contract";
 import {
   composeNoticeMessage,

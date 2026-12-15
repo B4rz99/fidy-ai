@@ -1,5 +1,5 @@
 import { Data } from "effect";
-import type { ErasureProjection } from "../../../cloudflare/erasure-store/contract";
+import type { ErasureProjection } from "~/erasure-store/erasure-store-contract";
 
 const Quiescence = Data.taggedEnum<ErasureProjection["quiescence"]>();
 

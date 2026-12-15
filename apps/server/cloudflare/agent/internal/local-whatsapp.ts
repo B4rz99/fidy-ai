@@ -2,7 +2,7 @@ import type { OpenAiEnvironment } from "../../ai/contract";
 import { preflightRefusal, validateAdmission } from "./local-inference";
 import { observedReminderChoice } from "../../../src/insights/insights-runtime";
 import type { NativeReminderEnvironment } from "../../../src/insights/insights-contract";
-import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "../../../src/canonical-admission/canonical-admission-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";

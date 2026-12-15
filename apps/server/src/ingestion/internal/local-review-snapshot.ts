@@ -6,7 +6,7 @@ import {
   type CanonicalRejection,
   type LocalMutationResult,
   notFoundRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { resolveLocalCategory } from "~/categories/categories";
 import { ReviewRow, projectReviewDetailFromSnapshot, reviewProjection } from "./review-store";
 

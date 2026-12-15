@@ -1,7 +1,7 @@
 import { Clock, Effect, Predicate } from "effect";
 import { userStoreHistory } from "./user-store/operations";
 import { maintenanceStoreHistory } from "./maintenance/operations";
-import { erasureStoreHistory } from "./erasure-store/operations";
+import { erasureStoreHistory } from "../src/erasure-store/erasure-store";
 import { DurableObject } from "cloudflare:workers";
 import { createStoreRuntime, openSqliteStore } from "./runtime/sqlite/operations";
 import type { StoreHistory } from "./runtime/sqlite/contract";

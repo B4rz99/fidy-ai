@@ -15,7 +15,7 @@ import {
   Schema,
 } from "effect";
 import { expect } from "vitest";
-import { allowancePeriod } from "~/core/quotas/operations";
+import { allowancePeriod } from "~/quotas/decisions.pure";
 import { freeForwardedEmailCap } from "./model.pure";
 import type { NotificationEmailCategoryOutput, NotificationEmailModelOutput } from "./declarations";
 import { categoryIds } from "~/categories/model.pure";

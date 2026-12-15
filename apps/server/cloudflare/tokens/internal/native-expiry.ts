@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { expirePATConsents, expirePairingConsents } from "../../../src/shell/consent/operations";
+import { expirePATConsents, expirePairingConsents } from "../../../src/consent/operations";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import {
   expireApprovedPairings,

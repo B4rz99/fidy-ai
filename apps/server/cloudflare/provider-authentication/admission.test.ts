@@ -6,7 +6,7 @@ import type { Miniflare, Response } from "miniflare";
 import { expect } from "vitest";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
 import { browser } from "../browser-bootstrap.test-fixture";
-import { webSignupDisclosure } from "../../src/shell/consent/operations";
+import { webSignupDisclosure } from "../../src/consent/operations";
 
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());

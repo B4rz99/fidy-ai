@@ -45,7 +45,7 @@ import { isLinkReminderWanted } from "../../onboarding/operations";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../resource-admission/operations";
+} from "../../../src/resource-admission/resource-admission";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { digestBytes } from "../../secret-material/operations";
 import type { DeliverySend, NoticeEnvironment } from "../contract";

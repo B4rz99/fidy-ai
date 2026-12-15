@@ -18,9 +18,9 @@ import {
   type LocalMutationResult,
   notFoundRejection,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { prepareLocalWrite } from "../../../cloudflare/canonical-admission/operations";
+import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 
 const jsonText = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));

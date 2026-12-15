@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { recordAuthorizedCall } from "~/shell/audit/operations";
+import { recordAuthorizedCall } from "~/audit/operations";
 import { normalizeSearchText as normalizeCategoryKeyword } from "~/search/decisions.pure";
 import { KeywordRule, maximumKeywordRulesPerUser } from "~/categories/model.pure";
 

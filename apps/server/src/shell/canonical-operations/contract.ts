@@ -1,7 +1,7 @@
 import type { Option } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
-import type { AccessTier } from "~/core/access-tier/contract";
-import type { ProviderQualifiedMessages } from "~/core/consent/contract";
+import type { AccessTier } from "~/access-tier/model.pure";
+import type { ProviderQualifiedMessages } from "~/consent/model.pure";
 import type { FidyApi, OperationId } from "~/shell/api";
 import type { CanonicalCaller } from "~/shell/authorization/contract";
 

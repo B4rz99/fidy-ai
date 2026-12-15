@@ -1,8 +1,8 @@
 import { localHostedCatalog } from "../../cloudflare/canonical-operations/operations";
 import { completeHostedClarification } from "./clarification.test-fixture";
 import { type ReviewCommand, statementStagingLifetimeMilliseconds } from "./model.pure";
-import { whatsappSignupDisclosure } from "~/shell/consent/operations";
-import { DisclosureSnapshot } from "~/shell/consent/contract";
+import { whatsappSignupDisclosure } from "~/consent/operations";
+import { DisclosureSnapshot } from "~/consent/declarations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, Effect, Option, Schedule, Schema } from "effect";

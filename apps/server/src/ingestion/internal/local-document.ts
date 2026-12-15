@@ -1,11 +1,11 @@
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import type { LocalIngestionRequest } from "~/ingestion/ingestion-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Redacted, Schema } from "effect";
 import { HttpClient } from "effect/http";
-import { activeProUserCondition } from "~/shell/access-tier/operations";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
+import { activeProUserCondition } from "~/access-tier/operations";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
 import { UserId } from "~/core/identity/contract";
 import { knownUnsupportedStatementBytes, statementSourceFormat } from "~/ingestion/operations";
 import {

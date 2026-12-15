@@ -1,5 +1,5 @@
 import { CategoryId } from "~/categories/model.pure";
-import { freeAllowanceLimits } from "~/core/quotas/contract";
+import { freeAllowanceLimits } from "~/quotas/model.pure";
 import { type Array as Arr, Brand, Option, Schema, Struct } from "effect";
 import {
   CapturedInterpretationContext,

@@ -15,9 +15,9 @@
       "default": "./src/client.ts"
     },
     "./consent-operations": {
-      "types": "./src/shell/consent/operations.ts",
-      "import": "./src/shell/consent/operations.ts",
-      "default": "./src/shell/consent/operations.ts"
+      "types": "./src/consent/operations.ts",
+      "import": "./src/consent/operations.ts",
+      "default": "./src/consent/operations.ts"
     },
     "./email-authentication-contract": {
       "types": "./src/core/email-authentication/contract.ts",

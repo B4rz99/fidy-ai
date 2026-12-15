@@ -9,8 +9,8 @@ import {
   oauthPaths,
 } from "../../../src/shell/oauth-agents/contract";
 import { type OAuthConnectionId } from "../../../src/core/oauth-agents/contract";
-import { prepareOAuthActivityPage } from "../../../src/shell/audit/operations";
-import { revokeOAuthUserConsent } from "../../../src/shell/consent/operations";
+import { prepareOAuthActivityPage } from "../../../src/audit/operations";
+import { revokeOAuthUserConsent } from "../../../src/consent/operations";
 import { liveSessionConditions } from "../../../src/shell/web-session/operations";
 import type { FreshSessionSubject } from "../../../src/shell/web-session/contract";
 import { readBoundWebSessionProof } from "../../web-session/operations";

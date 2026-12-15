@@ -5,7 +5,10 @@ import { UserId } from "../../../src/core/identity/contract";
 import { readBoundWebSessionProof } from "../../web-session/operations";
 import { RecoveryRotation, directoryName, rotateRecoveryRouteUrl } from "../../directory/contract";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { canonicalAdmissionUnavailable, noAuthority } from "../../canonical-admission/operations";
+import {
+  canonicalAdmissionUnavailable,
+  noAuthority,
+} from "../../../src/canonical-admission/canonical-admission";
 import { newId } from "../../secret-material/operations";
 import { recoveryCodeDigest, sampleRecoveryCode } from "./material";
 

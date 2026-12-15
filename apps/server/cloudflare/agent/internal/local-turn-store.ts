@@ -19,9 +19,9 @@ import {
   type ConsentSubject,
   DisclosureSnapshot,
   OnboardingConsentBasis,
-} from "../../../src/shell/consent/contract";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
-import { activeProUserCondition } from "../../../src/shell/access-tier/operations";
+} from "../../../src/consent/declarations";
+import { protectConsentStatement } from "../../../src/consent/operations";
+import { activeProUserCondition } from "../../../src/access-tier/operations";
 import {
   boundSecuritySessionLookup,
   readBoundWebSessionProof,

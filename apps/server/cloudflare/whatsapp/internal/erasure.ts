@@ -1,4 +1,7 @@
-import { type ErasureProjection, ErasureQuiescence } from "../../erasure-store/contract";
+import {
+  type ErasureProjection,
+  ErasureQuiescence,
+} from "../../../src/erasure-store/erasure-store-contract";
 
 const recordProjection = ({
   id,

@@ -6,7 +6,7 @@ import {
   PreparedProactivityTemplate,
   type ProactivityTemplateSender,
 } from "~/shell/channels/whatsapp/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 
 import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";

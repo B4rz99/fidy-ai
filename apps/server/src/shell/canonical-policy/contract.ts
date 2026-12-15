@@ -1,7 +1,7 @@
 import { Context, Data, Match, Option, Predicate, Schema, SchemaTransformation } from "effect";
 import { OpenApi } from "effect/http-api";
 import { CanonicalCapability } from "~/core/canonical-operations/contract";
-import type { AccessTier } from "~/core/access-tier/contract";
+import type { AccessTier } from "~/access-tier/model.pure";
 
 export const AgentConfirmation = Schema.Literals(["not-required", "required"]);
 

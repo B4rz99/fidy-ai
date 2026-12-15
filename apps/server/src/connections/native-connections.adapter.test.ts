@@ -1,5 +1,5 @@
 import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
-import { ErasureCustodian } from "~/core/erasure/contract";
+import { ErasureCustodian } from "~/erasure/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";

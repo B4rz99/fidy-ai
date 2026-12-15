@@ -13,8 +13,8 @@ import {
   resendScopeCursor,
   resendScopeLimit,
   resendScopePageStatus,
-} from "../../erasure-store/contract";
-import { erasureRegistryName } from "../../erasure/contract";
+} from "../../../src/erasure-store/erasure-store-contract";
+import { erasureRegistryName } from "../../../src/erasure/erasure-contract";
 import { userPrivateObjectPrefix } from "../../../src/private-objects/private-objects";
 import type { LocalIngestionEnvironment } from "../../../src/ingestion/ingestion-contract";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";

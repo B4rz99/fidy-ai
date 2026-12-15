@@ -5,7 +5,7 @@ import {
   maximumEmailSubjectCharacters,
   maximumEmailTextCharacters,
 } from "~/ingestion/model.pure";
-import { CanonicalAdmissionUnavailable } from "../../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import {
   maximumHeadersSize,
   maximumMimeDepth,

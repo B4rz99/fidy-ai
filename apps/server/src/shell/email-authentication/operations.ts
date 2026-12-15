@@ -1,4 +1,4 @@
-import { WebSessionAuditCaller } from "~/core/audit/contract";
+import { WebSessionAuditCaller } from "~/audit/model.pure";
 import type {
   CanonicalImplementationCaller,
   CanonicalInput,

@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Exit, Schema } from "effect";
 import { expect } from "vitest";
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
+import { DisclosureSnapshot } from "../../src/consent/declarations";
 import { alice, bob, nativeTransactionJourney } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
 

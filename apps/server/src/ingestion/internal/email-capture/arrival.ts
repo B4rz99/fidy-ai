@@ -10,7 +10,7 @@ import {
 } from "~/ingestion/decisions.pure";
 import { verifyEmailAuthentication } from "~/ingestion/operations";
 import { DkimKeyLookup } from "~/shell/outbound-http/operations";
-import { CanonicalAdmissionUnavailable } from "../../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import {
   preserveStoreAlarm,
@@ -31,7 +31,7 @@ import {
 } from "~/ingestion/internal/email-envelope";
 import { settleObservedOriginal, trackOriginalPut } from "~/ingestion/internal/original-writers";
 import { emailStageRetryMs, isResponse, nothing, parseReadableEmail, refused } from "./hops";
-import { Sha256Digest } from "~/core/consent/contract";
+import { Sha256Digest } from "~/consent/model.pure";
 import { confirmGmailForwarding, explainUnsupportedSender } from "./notices";
 import { Receipt } from "./reading";
 import { activateEmail, findAddressTimeZone } from "./receipts";

@@ -11,9 +11,9 @@ import {
   seedNativePAT,
 } from "../../cloudflare/financial-user-store.test-fixture";
 import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
-import { webSignupDisclosure } from "~/shell/consent/operations";
-import { DisclosureSnapshot } from "~/shell/consent/contract";
-import { canonicalRequestProtection } from "../../cloudflare/canonical-admission/contract";
+import { webSignupDisclosure } from "~/consent/operations";
+import { DisclosureSnapshot } from "~/consent/declarations";
+import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
 const init = "dashboard.initializeDashboard",
   edit = "dashboard.applyDashboardEdit";

@@ -4,7 +4,7 @@ import {
   commitLocalPlan,
   prepareLocalWrite,
   runLocalMutation,
-} from "../../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Predicate, Result, Schema } from "effect";
 import { DashboardCatalog, DashboardDocument, DashboardEdit } from "~/dashboard/model.pure";
@@ -26,7 +26,7 @@ import {
   canonicalRejectionStatus,
   notFoundRejection,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { defaultDocument } from "./dashboard-mutation";

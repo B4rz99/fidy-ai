@@ -5,7 +5,7 @@ import type {
 } from "~/ingestion/declarations";
 import { Data, DateTime, Option, Schema } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
-import { Sha256Digest } from "~/core/consent/contract";
+import { Sha256Digest } from "~/consent/model.pure";
 import type { EmailReviewReason, ModelSafeText, ReviewDraft } from "~/ingestion/model.pure";
 import type { CategoryId } from "~/categories/model.pure";
 import type { TransactionExtraction, TransactionId } from "~/transactions/model.pure";

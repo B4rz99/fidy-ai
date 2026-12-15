@@ -1,6 +1,6 @@
 import { activateWeekly, weeklyQuestion } from "./native-weekly";
 import { activateDigest } from "./native-recurring-digest";
-import { ProactivityOptInKind } from "~/shell/consent/contract";
+import { ProactivityOptInKind } from "~/consent/declarations";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
@@ -13,14 +13,14 @@ import {
   ConsentRecord,
   ConsentRecordId,
   DisclosureSnapshot,
-} from "~/core/consent/contract";
+} from "~/consent/model.pure";
 import { ReminderSchedule } from "~/insights/model.pure";
 import { nextReminderOccurrence } from "~/insights/decisions.pure";
 import {
   proactivityDisclosureFor,
   protectConsentStatement,
   weeklyDisclosureFor,
-} from "~/shell/consent/operations";
+} from "~/consent/operations";
 import {
   PreparedProactivityTemplate,
   type ProactivityTemplateSender,

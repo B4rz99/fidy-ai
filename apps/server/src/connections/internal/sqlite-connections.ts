@@ -7,13 +7,10 @@ import {
   type LocalMutationResult,
   notFoundRejection,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import {
-  admissionFailure,
-  prepareLocalWrite,
-} from "../../../cloudflare/canonical-admission/operations";
+import { admissionFailure, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { institutionsForUser } from "./institution-registration";
 
 const accountPosition = -2;

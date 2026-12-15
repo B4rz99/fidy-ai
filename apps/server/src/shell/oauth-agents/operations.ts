@@ -1,10 +1,7 @@
-import { ConsentSubject } from "~/shell/consent/contract";
+import { ConsentSubject } from "~/consent/declarations";
 import { Option } from "effect";
 import type { OAuthAuthority, OAuthCaller } from "./contract";
-import {
-  protectConsentAuthority,
-  protectOAuthGrantConsentAuthority,
-} from "~/shell/consent/operations";
+import { protectConsentAuthority, protectOAuthGrantConsentAuthority } from "~/consent/operations";
 
 export const liveOAuthAuthority = (
   input: Readonly<{ subject: OAuthCaller; current: number }>

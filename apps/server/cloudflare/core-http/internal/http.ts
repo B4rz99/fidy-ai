@@ -1,5 +1,5 @@
-import { betaProPath } from "../../../src/shell/pro-grants/contract";
-import { handleBetaPro } from "../../beta-pro/runtime";
+import { betaProPath } from "../../../src/pro-grants/declarations";
+import { handleBetaPro } from "../../../src/beta-pro/beta-pro-runtime";
 import { webAuthenticationEndpoints } from "../../../src/shell/web-authentication/contract";
 
 import { supportRecoveryPath } from "../../recovery/contract";
@@ -28,11 +28,11 @@ import { appLoginPaths, loginPairingPaths } from "../../../src/shell/browser-log
 
 import { sampleReviewPath } from "../../../src/ingestion/model.pure";
 
-import { handleNativeErasureOperator } from "../../erasure/runtime";
+import { handleNativeErasureOperator } from "../../../src/erasure/erasure-runtime";
 
 import { captureTraceHeaders } from "../../runtime/telemetry/operations";
 
-import { processingConsentTransport } from "../../../src/shell/processing-consent/runtime";
+import { processingConsentTransport } from "../../../src/processing-consent/runtime";
 
 import { connectionBrowserTransport } from "../../../src/connections/runtime";
 
@@ -62,17 +62,17 @@ import { ownsTransactionPath as transactionPath } from "../../../src/transaction
 
 import { ownsWebAuthenticationPath, supportResponse } from "../../web-authentication/operations";
 
-import { pricePublicationPath } from "../../subscription/contract";
+import { pricePublicationPath } from "../../../src/subscription/subscription-contract";
 
-import { refundSupportRoute } from "../../subscription/operations";
+import { refundSupportRoute } from "../../../src/subscription/subscription";
 
-import { paymentEnrollmentTransport } from "../../../src/shell/subscription/runtime";
+import { paymentEnrollmentTransport } from "../../../src/subscription/runtime";
 
 import {
   handlePricePublication,
   handleRefundSupport,
   receiveWompiBillingEvent,
-} from "../../subscription/runtime";
+} from "../../../src/subscription/subscription-runtime";
 
 import { isLocalPATGrant, isLocalPATManagement, patDirectRoute } from "../../tokens/operations";
 

@@ -3,8 +3,11 @@ import {
   type ErasureRegistryNamespace,
   custodyScopePage,
   erasureRegistryName,
-} from "../../erasure/contract";
-import type { CleanupCommand, CleanupPermission } from "../../erasure-store/contract";
+} from "../../../src/erasure/erasure-contract";
+import type {
+  CleanupCommand,
+  CleanupPermission,
+} from "../../../src/erasure-store/erasure-store-contract";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";

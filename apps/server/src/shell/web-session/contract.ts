@@ -7,7 +7,7 @@ import {
   GrantedProcessingConsent,
   MissingProcessingConsent,
   RevokedProcessingConsent,
-} from "~/shell/processing-consent/contract";
+} from "~/processing-consent/declarations";
 import { ResourceLimited, Unavailable } from "~/shell/public-http/contract";
 import { Schema } from "effect";
 import { WebSessionId } from "~/core/web-session/contract";

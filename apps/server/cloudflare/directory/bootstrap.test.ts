@@ -8,7 +8,7 @@ import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { browserOrigins, productionTopology } from "../runtime/contract";
 
-import { webSignupDisclosure } from "../../src/shell/consent/operations";
+import { webSignupDisclosure } from "../../src/consent/operations";
 import { ProviderBrowserProof } from "../../src/shell/provider-authentication/contract";
 
 const readBody = (response: Pick<Response, "json">): Effect.Effect<unknown> =>

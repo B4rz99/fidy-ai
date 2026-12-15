@@ -12,8 +12,8 @@ import {
   type LocalMutationResult,
   notFoundRejection,
   resourceLimitRejection,
-} from "../../canonical-admission/contract";
-import { prepareLocalWrite } from "../../canonical-admission/operations";
+} from "../../../src/canonical-admission/canonical-admission-contract";
+import { prepareLocalWrite } from "../../../src/canonical-admission/canonical-admission";
 import { newId } from "../../secret-material/operations";
 import { memoriesFromRows } from "./storage";
 

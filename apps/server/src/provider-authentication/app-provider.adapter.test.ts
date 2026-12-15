@@ -105,17 +105,34 @@ const startBody = (
 const authorizeUrl = (provider: AuthenticationProvider, ticket: string): string =>
   `${appProviderPaths[provider].authorize}?ticket=${ticket}`;
 
-const signIn = Effect.fn(function* (
+const pkceCookie = (response: Response): string =>
+  (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+const callbackUrl = (
+  provider: AuthenticationProvider,
+  authorization: URL,
+  subject: string
+): string => {
+  const callback = new URL(`/providers/${provider}/callback`, api);
+  callback.search = new URLSearchParams({
+    state: authorization.searchParams.get("state") ?? "",
+    code: `${authorization.searchParams.get("nonce") ?? ""}.${subject}.valid`,
+  }).toString();
+
+  return callback.href;
+};
+
+const returnFrom = (
   runtime: Miniflare,
-  {
-    provider,
-    subject,
-    intent,
-  }: Readonly<{
-    provider: AuthenticationProvider;
-    subject: string;
-    intent: Intent;
-  }>
+  callback: string,
+  headers: Readonly<Record<string, string>>
+): Effect.Effect<Response> =>
+  native(() => runtime.dispatchFetch(callback, { headers, redirect: "manual" }));
+
+const startTicket = Effect.fn(function* (
+  runtime: Miniflare,
+  provider: AuthenticationProvider,
+  intent: Intent
 ) {
   const { pairing, proof } = yield* appPairing(runtime);
 
@@ -129,11 +146,53 @@ const signIn = Effect.fn(function* (
   expect(started.headers.get("set-cookie")).toBeNull();
   const { ticket } = yield* json(started, Ticket);
 
+  return { pairing, proof, ticket };
+});
+
+const statusOf = Effect.fn(function* (
+  runtime: Miniflare,
+  provider: AuthenticationProvider,
+  proof: typeof ProviderBrowserProof.Type
+) {
+  const response = yield* post(runtime, appProviderPaths[provider].status, Option.some(proof));
+
+  return { code: response.status, body: yield* native(() => response.text()) };
+});
+
+const pendingRedemption = Effect.fn(function* (
+  runtime: Miniflare,
+  pairing: StartedBrowserLoginPairing
+) {
+  const redeemed = yield* post(
+    runtime,
+    "/app/pairings/redeem",
+    Option.some(yield* Schema.encodeEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(pairing))
+  );
+
+  expect(redeemed.status).toBe(202);
+  expect(redeemed.headers.get("set-cookie")).toBeNull();
+  yield* drained(redeemed);
+});
+
+const signIn = Effect.fn(function* (
+  runtime: Miniflare,
+  {
+    provider,
+    subject,
+    intent,
+  }: Readonly<{
+    provider: AuthenticationProvider;
+    subject: string;
+    intent: Intent;
+  }>
+) {
+  const { pairing, proof, ticket } = yield* startTicket(runtime, provider, intent);
+
   const authorized = yield* get(runtime, authorizeUrl(provider, ticket));
   expect(authorized.status).toBe(redirectStatus);
   yield* drained(authorized);
   const authorization = new URL(authorized.headers.get("location") ?? "");
-  const cookie = (authorized.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const cookie = pkceCookie(authorized);
 
   expect(cookie).toMatch(new RegExp(`^__Host-fidy_${provider}=[A-Za-z0-9_-]{43}$`, "u"));
   expect(authorization.searchParams.get("code_challenge_method")).toBe("S256");
@@ -144,17 +203,12 @@ const signIn = Effect.fn(function* (
   expect(replayed.headers.get("set-cookie")).toBeNull();
   yield* drained(replayed);
 
-  const callback = new URL(`/providers/${provider}/callback`, api);
-  callback.search = new URLSearchParams({
-    state: authorization.searchParams.get("state") ?? "",
-    code: `${authorization.searchParams.get("nonce") ?? ""}.${subject}.valid`,
-  }).toString();
-
-  const returned = yield* native(() =>
-    runtime.dispatchFetch(callback.href, { headers: { cookie }, redirect: "manual" })
-  );
+  const returned = yield* returnFrom(runtime, callbackUrl(provider, authorization, subject), {
+    cookie,
+  });
 
   expect(returned.status).toBe(redirectStatus);
+  expect(returned.headers.get("set-cookie") ?? "").not.toContain("__Host-fidy_session");
   yield* drained(returned);
   const returnLocation = new URL(returned.headers.get("location") ?? "");
   const returnProof = returnLocation.searchParams.get(appProviderReturnParameter) ?? "";
@@ -310,6 +364,79 @@ const refusesRelayedTickets = Effect.fn(function* () {
   });
 });
 
+const refusesSubstitutedTickets = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { proof, ticket } = yield* startTicket(runtime, "google", "signup");
+
+  const crossed = yield* get(runtime, authorizeUrl("microsoft", ticket));
+
+  expect(crossed.status).toBe(redirectStatus);
+  expect(crossed.headers.get("set-cookie")).toBeNull();
+  yield* drained(crossed);
+
+  const raced = yield* Effect.all(
+    [get(runtime, authorizeUrl("google", ticket)), get(runtime, authorizeUrl("google", ticket))],
+    { concurrency: "unbounded" }
+  );
+
+  yield* Effect.forEach(raced, drained, { discard: true });
+  expect(raced.map(pkceCookie).filter((cookie) => cookie !== "")).toHaveLength(1);
+  expect(yield* statusOf(runtime, "microsoft", proof)).toMatchObject({ code: invalidStatus });
+});
+
+const browserCarriers: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { origin: browserOrigins.production },
+  { cookie: "__Host-fidy_session=x" },
+];
+
+const refusesForeignBrowsers = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { pairing, proof, ticket } = yield* startTicket(runtime, "google", "signup");
+  const other = yield* appPairing(runtime);
+
+  const authorized = yield* get(runtime, authorizeUrl("google", ticket));
+
+  yield* drained(authorized);
+  const authorization = new URL(authorized.headers.get("location") ?? "");
+  const callback = callbackUrl("google", authorization, "foreign");
+
+  const returns = yield* Effect.forEach(
+    [noHeaders, { cookie: `__Host-fidy_google=${"c".repeat(43)}` }],
+    (headers) => returnFrom(runtime, callback, headers)
+  );
+
+  yield* Effect.forEach(returns, drained, { discard: true });
+  expect(returns.map((returned) => returned.headers.get("location"))).toEqual([
+    appProviderReturn,
+    appProviderReturn,
+  ]);
+  expect((yield* statusOf(runtime, "google", proof)).body).not.toContain("verified");
+  yield* pendingRedemption(runtime, pairing);
+
+  const substituted = { ...proof, privateVerifier: other.proof.privateVerifier };
+
+  yield* Effect.forEach(
+    [appProviderPaths.google.status, appProviderPaths.google.complete],
+    (path) => refused(invalidStatus, post(runtime, path, Option.some(substituted))),
+    { discard: true }
+  );
+
+  yield* Effect.forEach(
+    [appProviderPaths.google.status, appProviderPaths.google.complete],
+    (path) =>
+      Effect.forEach(
+        browserCarriers,
+        (headers) =>
+          refused(
+            forbiddenStatus,
+            send(runtime, path, { method: "POST", body: Option.some(proof), headers })
+          ),
+        { discard: true }
+      ),
+    { discard: true }
+  );
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
   "Fidy app provider authentication",
   (it) => {
@@ -338,6 +465,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
     it.effect(
       "refuses to complete a relayed ticket without the return proof sent to the signing-in device",
       refusesRelayedTickets
+    );
+
+    it.effect(
+      "refuses a ticket at another provider and admits one of two concurrent authorizations",
+      refusesSubstitutedTickets
+    );
+
+    it.effect(
+      "keeps an attempt pending when the callback reaches a browser without its PKCE cookie",
+      refusesForeignBrowsers
     );
   }
 );

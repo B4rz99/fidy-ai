@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ingestion-decisions": {
+      "types": "./src/ingestion/decisions.pure.ts",
+      "import": "./src/ingestion/decisions.pure.ts",
+      "default": "./src/ingestion/decisions.pure.ts"
+    },
     "./whatsapp-contract": {
       "types": "./src/whatsapp/declarations.ts",
       "import": "./src/whatsapp/declarations.ts",

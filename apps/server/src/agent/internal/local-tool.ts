@@ -34,9 +34,13 @@ import {
   encodeLocalRejection,
   settleLocalPlan,
 } from "~/canonical-admission/canonical-admission";
-import { type LocalTurn, type ToolRound } from "./local-turn";
+import type { LocalTurn, ToolRound } from "./local-turn";
 import { appendEntry, entryIdentity, liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "~/agent/agent-contract";
+import { operationRequiresConfirmation } from "~/canonical-operations/operations";
+import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
+import { unreadNoticesNext } from "~/notices/notices";
+import { OperationAccessCaller } from "~/canonical-policy/declarations";
 
 type Action = ToolRound &
   Partial<{
@@ -178,7 +182,7 @@ const describeBatchChild = Effect.fnUntraced(function* (
   return (
     operation: string,
     input: Schema.Json
-  ): Effect.Effect<Option.Option<string>, never, SqliteClient> =>
+  ): Effect.Effect<Option.Option<string>, never, SqliteClient | StoreAlarm> =>
     describeConfirmation({ context: { timeZone: user.timeZone, read }, operation, input });
 });
 
@@ -286,16 +290,42 @@ const executeOwner = Effect.fn(function* (
 
   if (Option.isNone(prepared.plan)) return failure("unavailable");
 
+  const requiresConfirmation = operationRequiresConfirmation({
+    operation,
+    input,
+    catalog: action.catalog,
+  });
+
   if (
     !(yield* approve(prepared.plan.value, tool, {
       action,
-      required: operation.policy.agentConfirmation === "required",
+      required: requiresConfirmation,
     }))
   ) {
     return failure("user_action_required");
   }
 
   const result = yield* settleLocalPlan(prepared.plan.value);
+
+  if (result.outcome === "success") {
+    return yield* decodedOutcome(
+      {
+        ...result,
+        body: yield* unreadNoticesNext({
+          operation: operation.id,
+          user: action.turn.user_id,
+          body: result.body,
+          caller: {
+            accessCaller: OperationAccessCaller.HostedAgentSession({
+              authorityRoot: "verified-whatsapp",
+            }),
+            tier: "free",
+          },
+        }),
+      },
+      operation
+    );
+  }
 
   return yield* decodedOutcome(result, operation);
 });

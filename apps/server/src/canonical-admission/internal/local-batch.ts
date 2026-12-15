@@ -24,7 +24,7 @@ import {
   atomicBatchChildOperations,
   maximumAtomicBatchCalls,
 } from "~/operations/declarations";
-import { type ErrorCode } from "~/public-http/declarations";
+import type { ErrorCode } from "~/public-http/declarations";
 import {
   maximumTransactionGroupInputBytes,
   maximumTransactionInputBytes,
@@ -36,7 +36,9 @@ import {
   CanonicalAdmissionUnavailable,
   type CanonicalOutcome,
   type CanonicalRejectionOutcome,
+  CurrentUpgradeDestination,
   canonicalRejectionStatus,
+  upgradeDestinationNext,
 } from "~/canonical-admission/canonical-admission-contract";
 import { catchRejection, rejectionResponse } from "./rejection";
 import {
@@ -207,6 +209,7 @@ export const selectChildren = <Owner>({
           code,
           message,
           outcome: refusalOutcome(code),
+          next: [],
         },
       }) as const;
 
@@ -295,6 +298,7 @@ const childAccess = Effect.fn(function* (
         code: "scope_missing",
         message: "This caller cannot invoke the child operation.",
         outcome: "validation_failed",
+        next: [],
       });
 
       return Option.some(
@@ -314,6 +318,10 @@ const childAccess = Effect.fn(function* (
     code: "paywall_required",
     message: "Your Subscription tier does not grant this operation.",
     outcome: "validation_failed",
+    next: upgradeDestinationNext({
+      destination: yield* CurrentUpgradeDestination,
+      kind: "paywall_required",
+    }),
   });
 
   yield* audit({ ...call, operation: child.operation }, "validation_failed");

@@ -33,6 +33,7 @@ import { appCarrierHeader } from "~/web-session/web-session-contract";
 import { patRouteProof } from "~/tokens/tokens";
 
 import { Clock, Effect, Option, Schema } from "effect";
+import { connectOAuthProviderApproval as connectProviderApproval } from "~/directory/internal/provider";
 import {
   canonicalAdmissionUnavailable,
   noAuthority,
@@ -434,3 +435,6 @@ export const sendIngestionCapacity = Effect.fn(function* (
       })
   );
 });
+
+export const connectOAuthProviderApproval: typeof connectProviderApproval = (...args) =>
+  connectProviderApproval(...args);

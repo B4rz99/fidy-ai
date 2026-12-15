@@ -29,7 +29,7 @@ import {
   type OutboundHttpRequest,
   type OutboundHttpResponse,
 } from "~/outbound-http/declarations";
-import { type OutboundHttpService } from "~/outbound-http/operations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
 import { UnknownJsonString } from "~/schema-codecs/declarations";
 import {
   DisclosureDeliveryCorrelationToken,
@@ -39,7 +39,8 @@ import {
   type WhatsAppDelivery,
   WhatsAppSendFailed,
 } from "./declarations";
-import { makeHostedSender, makeWhatsAppDelivery, voiceUnavailableSender } from "./runtime";
+import { makeWhatsAppDelivery, voiceUnavailableSender } from "./runtime";
+import { makeHostedSender } from "./operations";
 
 it.effect.each(["123456789", "987654321"])(
   "routes hosted replies only through the configured sandbox endpoint (%s)",

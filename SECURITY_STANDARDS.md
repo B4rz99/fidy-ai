@@ -237,7 +237,7 @@ wrong browser verifier, concurrency, and cross-User substitution.
 crosses Kapso; a recovery proof appears in a URL or Transcript; changing a phone number creates a
 new owner for old data; support approves ownership from a bank statement.
 
-#### Hosted MCP OAuth authority (bounded development slices installed; not launch-enabled)
+#### Hosted MCP OAuth authority (launch-enabled under ADR 0033 as amended by ADR 0065)
 
 When implementing ADR 0033, OAuthConnection is distinct User-owned-agent authority, never a PAT,
 WebSession or Hosted Agent Session. Each call and refresh rechecks live grant, credential, audience,
@@ -245,9 +245,9 @@ client, stable User, approved non-empty capabilities and current Consent at its 
 The reviewed absolute 7/30/90/365-day expiration is immutable; finite access/refresh lifetimes cannot
 extend it. Browser logout, PAT revocation and OAuth connection revocation remain independent.
 
-Initial OAuth connection approval requires the same User's fresh first-party session and origin/CSRF protection, bound to
+Initial OAuth connection approval requires either the same User's fresh first-party session or completion inside the review through a fresh provider-verified sign-in (ADR 0065), in both cases with origin/CSRF protection and bound to
 exact client, registered redirect, resource, S256 challenge, scope subset and expiration. Omitted
-scope means read only; escalation requires new explicit approval. Code exchange is short-lived,
+scope preselects read write in the approval; escalation requires new explicit approval. Code exchange is short-lived,
 single-use and atomic. Issuer/resource/redirect substitution or missing/wrong PKCE rejects without
 partial authority. Client metadata and host names are unverified claims, not identity.
 

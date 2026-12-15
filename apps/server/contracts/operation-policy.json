@@ -102,7 +102,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -182,7 +182,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -278,7 +278,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -430,7 +430,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -566,7 +566,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -582,7 +582,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -610,7 +610,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -674,7 +674,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -690,7 +690,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -770,8 +770,56 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
+      }
+    },
+    {
+      "id": "notices.listNotices",
+      "policy": {
+        "access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "agentConfirmation": "not-required",
+        "kind": "query",
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
+      }
+    },
+    {
+      "id": "notices.markNoticesSeen",
+      "policy": {
+        "access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "agentConfirmation": "not-required",
+        "kind": "mutation",
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
+      }
+    },
+    {
+      "id": "onboarding.getOnboarding",
+      "policy": {
+        "access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "agentConfirmation": "not-required",
+        "kind": "query",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
       }
@@ -785,7 +833,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -929,7 +977,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -961,7 +1009,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -1169,7 +1217,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"
@@ -1185,7 +1233,7 @@
           },
           "type": "user-owned-agent-scoped"
         },
-        "agentConfirmation": "required",
+        "agentConfirmation": "not-required",
         "kind": "mutation",
         "requiredTier": "free",
         "webSessionCarriers": "browser-and-app"

@@ -7,7 +7,6 @@ export {
   amendOnboardingAnswer,
   recordEmailOfferDelivered,
   onboardingWake,
-  isLinkReminderWanted,
   onboardingStanding,
 } from "~/onboarding/internal/progress";
 
@@ -19,6 +18,8 @@ export {
 } from "~/onboarding/internal/registration";
 
 export { recordCallerReply } from "~/onboarding/internal/caller-directory";
+
+export { readLocalOnboarding } from "~/onboarding/internal/step";
 
 export {
   registerConnectCode,

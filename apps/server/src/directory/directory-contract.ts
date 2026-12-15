@@ -11,7 +11,11 @@ import {
 import { WebSessionId } from "~/web-session/model.pure";
 import { WebSessionCarrier } from "~/canonical-policy/declarations";
 import type { OwnedStatement } from "~/owner-write/declarations";
-import { AuthenticationProvider } from "~/provider-authentication/declarations";
+import {
+  AuthenticationProvider,
+  ProviderBrowserProof,
+} from "~/provider-authentication/declarations";
+import { OAuthProviderApproval, OAuthReviewChoice } from "~/oauth-agents/declarations";
 
 export const directoryName = "directory-v1";
 
@@ -60,7 +64,13 @@ export const FrozenBrowserHandoff = Schema.Struct({
   established: Schema.Int,
   disclosure: Schema.NullOr(Schema.String),
   accepted_at_ms: Schema.NullOr(Schema.Int),
-  intent: Schema.Literals(["signup", "login"]),
+  intent: Schema.Literals(["signup", "login", "oauth"]),
+  review_request_id: Schema.NullOr(Schema.String),
+});
+
+export const RoutedBootstrapProof = Schema.Struct({
+  ...ProviderBrowserProof.fields,
+  id: Schema.String,
 });
 
 export const handoffInspectUrl = "https://directory.invalid/bootstrap/inspect";
@@ -68,6 +78,14 @@ export const handoffInspectUrl = "https://directory.invalid/bootstrap/inspect";
 export const handoffCancelUrl = "https://directory.invalid/bootstrap/cancel";
 
 export const bootstrapCompleteUrl = "https://user.invalid/bootstrap/complete";
+
+export const oauthProviderApprovalUrl = "https://user.invalid/oauth/provider-approval";
+
+export const RoutedOAuthApproval = Schema.Struct({
+  choice: OAuthReviewChoice,
+  provider: OAuthProviderApproval,
+  handoff: Schema.String,
+});
 
 export const bootstrapCancelUrl = "https://user.invalid/bootstrap/cancel";
 
@@ -103,8 +121,6 @@ export const FrozenChannelApproval = Schema.Struct({
   occurred_ms: Schema.Int,
   received_ms: Schema.Int,
 });
-
-export const reserveRecoveryUrl = "https://directory.invalid/bootstrap/recovery";
 
 export class DirectoryWriteUnavailable extends Data.TaggedError("DirectoryWriteUnavailable") {}
 

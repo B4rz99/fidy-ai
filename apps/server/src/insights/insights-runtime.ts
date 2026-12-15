@@ -15,7 +15,14 @@ import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { activeChoiceText, handleChoice } from "~/insights/internal/local-reminder-choice";
 import { dispatchDisclosure } from "~/insights/internal/local-disclosure";
 import { type ProactivitySenders, offerProactivity } from "~/insights/internal/proactivity-offer";
-import type { ProactivityOffer } from "./insights-contract";
+import {
+  InsightUnavailable,
+  type NativeReminderEnvironment,
+  ProactivityActivity,
+  ProactivityActivityResult,
+  ProactivityDeliveryWork,
+  type ProactivityOffer,
+} from "./insights-contract";
 import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -46,7 +53,6 @@ import {
   InsightTemplateConfiguration,
   WeeklyQuestionTemplateConfiguration,
 } from "~/whatsapp/declarations";
-import { TemplateSenders } from "~/whatsapp/runtime";
 import { OutboundHttp } from "~/outbound-http/operations";
 import {
   captureTraceHeaders,
@@ -57,13 +63,7 @@ import {
   workTraceParent,
   workerRelease,
 } from "~/runtime/telemetry/telemetry";
-import {
-  InsightUnavailable,
-  type NativeReminderEnvironment,
-  ProactivityActivity,
-  ProactivityActivityResult,
-  ProactivityDeliveryWork,
-} from "./insights-contract";
+import { TemplateSenders } from "~/whatsapp/operations";
 
 const ActivityResult = Data.taggedEnum<ProactivityActivityResult>();
 

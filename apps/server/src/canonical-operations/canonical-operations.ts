@@ -44,13 +44,14 @@ import {
   notFoundRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 import { requestFor } from "~/canonical-operations/internal/canonical-request";
-
 import { Effect, Option, Schema } from "effect";
-import { type CatalogOperation } from "~/canonical-catalog/declarations";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import { atomicBatchOperation } from "~/operations/declarations";
 import { operationCatalog } from "~/api";
 import { isHostedVisible } from "~/canonical-policy/operations";
 import { getCanonicalOperationInput } from "./operations";
+import { readLocalNotices } from "~/notices/notices";
+import { readLocalOnboarding } from "~/onboarding/onboarding";
 
 export { localReviewBinding as localOAuthReviewBinding } from "~/canonical-operations/internal/local-owners";
 
@@ -64,6 +65,8 @@ export const isLocalBatchRoute = (id: string): boolean =>
   id === "identity.getCurrentUser" ||
   id === "transactions.updateTransactions" ||
   [
+    "notices.listNotices",
+    "notices.markNoticesSeen",
     "memory.remember",
     "memory.revise",
     "memory.forget",
@@ -83,6 +86,7 @@ export const isLocalBatchRoute = (id: string): boolean =>
     "ingestion.abandonStatementSubmission",
     "ingestion.skipNeedsReviewItem",
     "ingestion.resolveNeedsReviewItem",
+    "onboarding.getOnboarding",
   ].includes(id);
 
 type ReadOwner =
@@ -102,6 +106,7 @@ type NativeRead = (
 >;
 
 const localReads = new Map<string, NativeRead>([
+  ["notices.listNotices", readLocalNotices],
   ["memory.recall", readLocalMemories],
   ["insights.getReminderSchedule", readLocalReminder],
   ["identity.getCurrentUser", readLocalProfile],
@@ -184,6 +189,20 @@ const localBatchQuery = Effect.fn(function* (unit: LocalBatchRoute) {
 
   if (unit.operation.id === "insights.listPendingInsights") {
     return Option.some(yield* pendingPageResponse(unit));
+  }
+
+  if (unit.operation.id === "onboarding.getOnboarding") {
+    return Option.some(
+      yield* runLocalMutation({
+        ...unit,
+        input: Effect.succeedSome(true),
+        work: (_input, user) =>
+          readLocalOnboarding(user, {
+            emailCaptureDeclined:
+              new URL(unit.request.url).searchParams.get("emailCapture") === "declined",
+          }),
+      })
+    );
   }
 
   const read = localReads.get(unit.operation.id);

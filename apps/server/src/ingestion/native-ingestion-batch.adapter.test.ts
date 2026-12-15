@@ -80,7 +80,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           yield* native(() =>
             journey.exec(
-              "SELECT kind,json_extract(notice_json,'$.address') AS address FROM whatsapp_notices"
+              "SELECT kind,json_extract(notice_json,'$.address') AS address FROM notices"
             )
           )
         ).toEqual([

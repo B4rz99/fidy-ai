@@ -10,6 +10,7 @@ export {
   reserveBatchForwarding,
   prepareLocalForwardingEnable,
   readForwarding as readLocalForwarding,
+  syncAnnouncedFilterRevisions as syncLocalFilterRevisions,
   forwardingAddressOf,
 } from "~/ingestion/internal/native-forwarding";
 

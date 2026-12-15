@@ -1,22 +1,22 @@
-import { type BootstrapUnavailable } from "~/oauth-agents/oauth-agents-contract";
-import { DateTime, Effect, Array as EffectArray, Schema } from "effect";
-import type { PlatformError } from "effect";
+import type { BootstrapUnavailable } from "~/oauth-agents/oauth-agents-contract";
+import { DateTime, Effect, Array as EffectArray, type PlatformError, Schema } from "effect";
 import {
+  OAuthApproval,
   OAuthRegistration,
   OAuthRequestId,
   OAuthReview,
-  OAuthReviewChoice,
   oauthPaths,
 } from "~/oauth-agents/declarations";
-import { type PATScopes } from "~/tokens/model.pure";
+import type { PATScopes } from "~/tokens/model.pure";
 import { oauthScopeCopy } from "~/oauth-agents/decisions.pure";
 import { oauthResponse as response } from "./response";
 import { type BootstrapInvalid, decodePayload } from "./bootstrap";
-
 import type {
   ResourceAdmissionRefused,
   ResourceAdmissionUnavailable,
 } from "~/resource-admission/resource-admission-contract";
+import { defaultOAuthConnectionLifetimeDays } from "~/oauth-agents/model.pure";
+import { webSignupDisclosure } from "~/consent/operations";
 
 type ReviewFailure =
   | BootstrapInvalid
@@ -38,7 +38,7 @@ const Reference = Schema.Struct({ requestId: OAuthRequestId });
 
 export const readReference = (
   request: Request
-): Effect.Effect<typeof Reference.Type | OAuthReviewChoice, ReviewFailure> => {
+): Effect.Effect<typeof Reference.Type | OAuthApproval, ReviewFailure> => {
   const path = new URL(request.url).pathname;
 
   if (path === oauthPaths.review) {
@@ -49,11 +49,17 @@ export const readReference = (
 
   return path === oauthPaths.cancel
     ? decodePayload({ request, schema: Reference, onExcessProperty: "error" })
-    : decodePayload({ request, schema: OAuthReviewChoice, onExcessProperty: "error" });
+    : decodePayload({ request, schema: OAuthApproval, onExcessProperty: "error" });
 };
 
 export const projectReview = (
-  input: Readonly<{ row: typeof Row.Type; requestId: string; scopes: PATScopes; current: number }>
+  input: Readonly<{
+    row: typeof Row.Type;
+    requestId: string;
+    scopes: PATScopes;
+    current: number;
+    visitor: typeof OAuthReview.Type.visitor;
+  }>
 ): Effect.Effect<Response, Schema.SchemaError> =>
   Effect.gen(function* () {
     const client = yield* Schema.decodeEffect(Schema.fromJsonString(OAuthRegistration))(
@@ -72,6 +78,11 @@ export const projectReview = (
       requestExpiresAt: DateTime.formatIso(input.row.expires_at_ms),
       reviewedAt: DateTime.formatIso(DateTime.makeUnsafe(input.current)),
       connectAvailable: true,
+      visitor: input.visitor,
+      consentRevision: webSignupDisclosure().revision,
+      consentText: webSignupDisclosure().text,
+      consentPolicyUrl: webSignupDisclosure().policy.publicUrl,
+      defaultLifetimeDays: defaultOAuthConnectionLifetimeDays,
     });
 
     return response({

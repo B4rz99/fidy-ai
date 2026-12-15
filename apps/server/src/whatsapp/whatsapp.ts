@@ -1,5 +1,3 @@
-export { forwardingAddressStanding } from "~/whatsapp/internal/notice-standing";
+export { whatsappNoticeReach, sendWhatsAppOnce } from "~/whatsapp/internal/notice-channel";
 
 export { claimRegisteredSend, recordRegisteredSend } from "~/whatsapp/internal/registered-send";
-
-export { stageNotice, admitNotice } from "~/whatsapp/internal/notice-staging";

@@ -55,6 +55,7 @@ import {
   unavailable,
 } from "./local-turn-store";
 import { applyTool } from "./local-tool";
+import { operationRequiresConfirmation } from "~/canonical-operations/operations";
 
 const FailureReason = Data.taggedEnum<HostedInferenceFailureReason>();
 
@@ -271,10 +272,14 @@ const invalidToolGroup = (
 ): boolean =>
   new Set(calls.map((tool) => tool.id)).size !== calls.length ||
   (calls.length > 1 &&
-    calls.some(
-      (tool) =>
-        catalog.find((op) => op.id === tool.operation)?.policy.agentConfirmation === "required"
-    ));
+    calls.some((tool) => {
+      const operation = catalog.find((op) => op.id === tool.operation);
+
+      return (
+        operation !== undefined &&
+        operationRequiresConfirmation({ operation, input: tool.params, catalog })
+      );
+    }));
 
 const reserveToolRoutes = Effect.fn(function* (
   tool: HostedTextToolCall,

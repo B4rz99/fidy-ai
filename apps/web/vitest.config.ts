@@ -48,7 +48,7 @@ export default defineConfig({
       reportsDirectory: "coverage",
       reporter: ["text", "json-summary", "html"],
       include: ["src/browser/**/*.ts", "src/features/**/*.ts", "src/transport/**/*.ts"],
-      exclude: ["src/features/browser-login/**", "src/features/provider-authentication/**"],
+      exclude: ["src/features/browser-login/**"],
       thresholds: {
         "src/transport/**/*.ts": {
           branches: 90,

@@ -177,6 +177,38 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
 
+  test.effect("reads the onboarding step through the same canonical query", () =>
+    Effect.gen(function* () {
+      const { owner, provider } = yield* whatsappTurn("¿qué sigue?", [
+        { name: "onboarding__getOnboarding", arguments: { query: {} } },
+      ]);
+
+      const turnRows = (): Promise<ReadonlyArray<unknown>> =>
+        owner.local.exec(
+          "SELECT state,(SELECT count(*) FROM hosted_tool_calls WHERE turn_id=t.id) AS calls FROM hosted_turns t"
+        );
+
+      yield* native(() =>
+        expect.poll(turnRows, { timeout: 10000 }).toEqual([{ state: "proposed", calls: 1 }])
+      );
+
+      const toolNames = (): Promise<ReadonlyArray<string>> =>
+        provider
+          .fetch("https://fixture.invalid/tools")
+          .then((reply) => reply.json())
+          .then(Schema.decodeUnknownSync(Schema.Array(Schema.String)));
+
+      const offered = yield* native(toolNames);
+
+      expect(offered).toContain("onboarding__getOnboarding");
+      expect(
+        yield* owner.exec(
+          "SELECT count(*) AS steps FROM hosted_transcript WHERE entry_json LIKE '%first-expense%'"
+        )
+      ).toEqual([{ steps: 1 }]);
+    })
+  );
+
   test.effect("names the Counterparty in the WhatsApp expense confirmation", () =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;

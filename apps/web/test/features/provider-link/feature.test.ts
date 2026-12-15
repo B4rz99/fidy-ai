@@ -433,6 +433,20 @@ it.each([
     )
 );
 
+it("offers signing in again when the session is stale", () =>
+  scenario(
+    Effect.gen(function* () {
+      const container = yield* renderPrompt("missing", { status: 403, body: { status: "stale" } });
+
+      yield* click(container, "Vincular con Google");
+      yield* reactAssertion(() => {
+        const action = container.querySelector('[role="alert"] a[href="/login"]');
+
+        expect(action?.textContent).toBe("Iniciar sesión de nuevo");
+      });
+    })
+  ));
+
 it("focuses an already linked explanation, then the page heading once the User acknowledges it", () =>
   scenario(
     Effect.gen(function* () {

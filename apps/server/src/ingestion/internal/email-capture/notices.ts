@@ -16,9 +16,9 @@ import {
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
-import { admitNotice, stageNotice } from "~/whatsapp/whatsapp";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { EmailOutcome } from "./reading";
+import { previewNoticeAdmission, stageNotice } from "~/notices/notices";
 
 const gmailForwardingGuide = "https://docs.fidyapp.com/correo/gmail";
 
@@ -68,7 +68,6 @@ export const stageManualForwardOutcome = (
     user: UserId;
     receipt: string;
     outcome: EmailOutcome;
-    storage: DurableObjectStorage;
   }>
 ): ReturnType<typeof stageNotice> =>
   stageNotice(
@@ -76,25 +75,18 @@ export const stageManualForwardOutcome = (
     Notice.cases.ManualForwardOutcome.make({
       receipt: input.receipt,
       text: manualForwardText(input.outcome),
-    }),
-    input.storage
+    })
   );
 
 export const explainUnsupportedSender = Effect.fn(function* ({
   user,
   digest,
-  storage,
 }: Readonly<{
   user: UserId;
   digest: Sha256Digest;
-  storage: DurableObjectStorage;
 }>) {
   yield* withStoreCapacity("growth")(
-    stageNotice(
-      user,
-      Notice.cases.UnsupportedSender.make({ digest, text: unsupportedSender }),
-      storage
-    )
+    stageNotice(user, Notice.cases.UnsupportedSender.make({ digest, text: unsupportedSender }))
   );
 });
 
@@ -103,19 +95,17 @@ export const confirmGmailForwarding = Effect.fn(function* ({
   digest,
   confirmation,
   directory,
-  storage,
 }: Readonly<{
   user: UserId;
   digest: Sha256Digest;
   confirmation: URL;
   directory: LocalIngestionEnvironment["DIRECTORY"];
-  storage: DurableObjectStorage;
 }>) {
   const notice = Notice.cases.GmailForwardingVerified.make({
     digest,
   });
 
-  const admitted = yield* admitNotice(user, notice);
+  const admitted = yield* previewNoticeAdmission(user, notice);
 
   if (admitted !== "staged") return admitted === "repeated" ? "accepted" : "refused";
   const sql = yield* SqliteClient;
@@ -137,7 +127,8 @@ export const confirmGmailForwarding = Effect.fn(function* ({
   if (Result.isFailure(confirmed)) return yield* confirmed.failure;
 
   if (!confirmed.success) return "refused";
-  const staged = yield* withStoreCapacity("growth")(stageNotice(user, notice, storage));
+  yield* sql`UPDATE forwarding_addresses SET verification_confirmed_at_ms=${now} WHERE user_id=${user} AND verification_confirmed_at_ms IS NULL`;
+  const staged = yield* withStoreCapacity("growth")(stageNotice(user, notice));
 
   return staged === "limited" ? "refused" : "accepted";
 });

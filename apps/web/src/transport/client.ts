@@ -17,7 +17,6 @@ import { observeBrowserDecode } from "./browser-defects";
 export type {
   FidyApiGroups,
   LayoutNodeFor,
-  AuthenticationProvider,
   CanonicalInput,
   CanonicalSuccess,
   PaymentEnrollmentType,
@@ -32,6 +31,11 @@ export type {
 } from "@fidy/server/client";
 
 export {
+  AuthenticationProvider,
+  OAuthConsentWithdrawn,
+  OAuthInvalid,
+  ProviderLinkConflict,
+  ProviderLinkStale,
   connectCommand,
   fidyWhatsAppUrl,
   TransactionId,
@@ -41,9 +45,16 @@ export {
 } from "@fidy/server/client";
 
 export {
+  defaultOAuthConnectionLifetimeDays,
+  oauthConnectionLifetimeDayOptions,
+  StartProviderAuthentication,
+} from "@fidy/server/client";
+
+export {
   ConnectionAttemptReference,
   ConnectionContinuationReview,
   OAuthConnectionId,
+  OAuthConnectionLifetimeDays,
   OAuthConnectionList,
   OAuthConnectionListQuery,
   OAuthConnectionMetadata,

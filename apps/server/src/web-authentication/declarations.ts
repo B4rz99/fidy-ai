@@ -15,9 +15,15 @@ import { WhatsAppConnectionGroup } from "~/onboarding/declarations";
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/browser-login/declarations";
 
-export { fidyWhatsAppUrl } from "~/provider-authentication/declarations";
+export {
+  AuthenticationProvider,
+  ProviderLinkConflict,
+  ProviderLinkStale,
+} from "~/provider-authentication/declarations";
 
-export type { AuthenticationProvider } from "~/provider-authentication/declarations";
+export { StartProviderAuthentication } from "~/provider-authentication/declarations";
+
+export { fidyWhatsAppUrl } from "~/provider-authentication/declarations";
 
 export {
   BrowserLoginWebAuthGroup,

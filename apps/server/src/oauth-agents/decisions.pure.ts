@@ -1,4 +1,4 @@
-import type { PATScopes } from "~/tokens/model.pure";
+import { PATScopes } from "~/tokens/model.pure";
 import { patScopeCopy } from "~/tokens/decisions.pure";
 import {
   type OAuthCredentialExpirations,
@@ -8,6 +8,7 @@ import {
   oauthRefreshLifetimeMs,
   oauthReviewLifetimeMs,
 } from "./model.pure";
+import { Option, Schema } from "effect";
 
 const dayMs = 86_400_000;
 
@@ -15,6 +16,17 @@ export const isReviewedOAuthExpiration = (input: OAuthExpirationReview): boolean
   input.reviewedAt <= input.current &&
   input.reviewedAt + oauthReviewLifetimeMs > input.current &&
   input.expiresAt === input.reviewedAt + input.lifetimeDays * dayMs;
+
+export const requestedScopes = (scope: Option.Option<string>): Option.Option<PATScopes> => {
+  const scopes = Option.match(scope, {
+    onNone: () => ["read", "write"],
+    onSome: (value) => value.split(" "),
+  });
+
+  if (new Set(scopes).size !== scopes.length) return Option.none();
+
+  return Schema.decodeUnknownOption(PATScopes)(scopes);
+};
 
 export const oauthAuthorizationCodeExpiresAt = (current: number): number =>
   current + oauthAuthorizationCodeLifetimeMs;

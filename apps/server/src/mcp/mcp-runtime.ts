@@ -17,8 +17,12 @@ import {
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { operationCatalog } from "~/api";
-import { checkpointResponseSuggestions } from "~/canonical-operations/operations";
+import {
+  canonicalToolAnnotations,
+  checkpointResponseSuggestions,
+} from "~/canonical-operations/operations";
 import { nativeMcpCatalog } from "./mcp";
+import { mcpInstructions } from "./operations";
 import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   OAuthCanonicalAdmission,
@@ -93,7 +97,7 @@ const denied = (): Response =>
     headers: {
       ...noStore,
       "www-authenticate":
-        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read"',
+        'Bearer resource_metadata="https://api.fidyapp.com/.well-known/oauth-protected-resource/mcp", scope="read write"',
     },
   });
 
@@ -334,15 +338,15 @@ const registeredTool = Effect.fn(function* (
 ) {
   const projected = projectMcpSchemas({ operation, catalog: operationCatalog, allowedIds });
 
+  const { title, ...hints } = canonicalToolAnnotations(operation);
+
   const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)({
     name: operation.id,
+    title,
     description: operation.description,
     inputSchema: schemaDocument(projected.input),
     outputSchema: schemaDocument(projected.output),
-    annotations: {
-      readOnlyHint: operation.policy.kind === "query",
-      destructiveHint: operation.policy.agentConfirmation === "required",
-    },
+    annotations: hints,
   });
 
   return { operation, tool };
@@ -828,6 +832,7 @@ const createOwner = (
   const server = McpServer.layerHttp({
     name: "fidy",
     version: "0.0.0",
+    instructions: mcpInstructions(operationCatalog),
     path: "/mcp",
     protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25],
     allowedOrigins: [],

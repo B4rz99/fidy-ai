@@ -341,7 +341,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         yield* native(() =>
-          store.exec("SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0")
+          store.exec("SELECT 1 FROM notices WHERE kind='Welcome' AND attempts>0")
         ).pipe(
           Effect.filterOrFail(
             (rows) => rows.length > 0,
@@ -990,7 +990,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       yield* native(() =>
         store.exec(
-          'INSERT INTO whatsapp_notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(\'guard-notice\',?,\'ManualForwardOutcome\',\'guard\',\'{"_tag":"ManualForwardOutcome","receipt":"10000000-0000-4000-8000-000000000902","text":"Mensaje de prueba"}\',\'10000000-0000-4000-8000-000000000901\',?,?,?,?,?)',
+          'INSERT INTO notices(id,user_id,kind,natural_key,notice_json,correlation,staged_ms,not_before_ms,expires_ms,retain_until_ms,due_ms) VALUES(\'guard-notice\',?,\'ManualForwardOutcome\',\'guard\',\'{"_tag":"ManualForwardOutcome","receipt":"10000000-0000-4000-8000-000000000902","text":"Mensaje de prueba"}\',\'10000000-0000-4000-8000-000000000901\',?,?,?,?,?)',
           userId,
           now,
           now,
@@ -1027,9 +1027,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           .some(({ body }) => body.includes("Mensaje de prueba"))
       ).toBe(false);
       expect(
-        yield* native(() =>
-          store.exec("SELECT outcome FROM whatsapp_notices WHERE id='guard-notice'")
-        )
+        yield* native(() => store.exec("SELECT outcome FROM notices WHERE id='guard-notice'"))
       ).toEqual([{ outcome: kind === "erasure" ? "withdrawn" : null }]);
     })
   );

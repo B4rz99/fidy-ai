@@ -110,6 +110,7 @@
               "oauth-expiration",
               "oauth-request-expiration",
               "oauth-renewal",
+              "oauth-consent",
               "oauth-actions",
               "oauth-state",
               "oauth-state-icon",

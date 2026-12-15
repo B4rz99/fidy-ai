@@ -13,7 +13,7 @@ import type { PATScopes } from "~/tokens/model.pure";
 import { recordOAuthCall } from "~/audit/operations";
 import { liveOAuthCommitAuthority } from "~/oauth-agents/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
+import type { StoreAlarm, StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
 import { preserveStoreAlarm, withStoreAdmission, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { CanonicalRetryKey, QuotaStatus, canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { Clock, DateTime, Effect, Match, Option, Predicate, Schema } from "effect";
@@ -44,9 +44,11 @@ import {
   type CanonicalRejection,
   type CanonicalWireOutcome,
   CurrentSuggestionCaller,
+  CurrentUpgradeDestination,
   type LocalMutationResult,
   canonicalRejectionStatus,
   canonicalRequestProtection,
+  upgradeDestinationNext,
   validationRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 import {
@@ -54,11 +56,13 @@ import {
   exhausted,
   invalid,
   noAuthority,
+  paywallTierRefusal,
   rateLimited,
   scopeMissing,
 } from "./responses";
 import { catchRejection, rejectionResponse } from "./rejection";
 import { cryptoHash, validatedCanonicalInput } from "./request-input";
+import { unreadNoticesNext } from "~/notices/notices";
 
 export const admitLocalRequest = Effect.fn(function* ({
   user,
@@ -197,7 +201,7 @@ type Mutation<A, E> = Readonly<{
     input: A,
     userId: UserId,
     current: number
-  ) => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient>;
+  ) => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient | StoreAlarm>;
 }>;
 
 type Subject = Exclude<
@@ -426,7 +430,18 @@ export const charge = Effect.fn(function* (call: Call) {
   if (
     Match.valueTags(meter, { Uncapped: () => false, Limited: ({ remaining }) => remaining === 0 })
   ) {
-    return Option.some(yield* reject(call, exhausted(current)));
+    return Option.some(
+      yield* reject(
+        call,
+        exhausted({
+          current,
+          next: upgradeDestinationNext({
+            destination: yield* CurrentUpgradeDestination,
+            kind: "quota_exhausted",
+          }),
+        })
+      )
+    );
   }
 
   const sql = yield* SqliteClient;
@@ -539,9 +554,23 @@ export const complete = Effect.fn(function* (
 ) {
   const { subject, operation, current } = call;
   const { retain } = outcome;
-  yield* validateOutput(operation, outcome.status, outcome.body);
-  yield* audit(call, outcome.outcome);
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Json))(outcome.body);
+
+  const final =
+    outcome.outcome === "success"
+      ? {
+          ...outcome,
+          body: yield* unreadNoticesNext({
+            operation: operation.id,
+            user: subject.userId,
+            body: outcome.body,
+            caller: yield* CurrentSuggestionCaller,
+          }),
+        }
+      : outcome;
+
+  yield* validateOutput(operation, final.status, final.body);
+  yield* audit(call, final.outcome);
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Json))(final.body);
 
   if (Option.isSome(invocation.digest)) {
     const sql = yield* SqliteClient;
@@ -550,7 +579,7 @@ export const complete = Effect.fn(function* (
     const storage = receiptStorage(operation.id, retain, body);
     yield* oneStored(
       yield* sql`INSERT INTO canonical_request_receipts(user_id,retry_key_digest,operation,input_digest,accepted_at_ms,status,body)
-      VALUES(${subject.userId},${invocation.digest.value},${operation.id},${invocation.inputHash},${current},${outcome.status},${Option.getOrNull(storage.parent)}) RETURNING status`
+      VALUES(${subject.userId},${invocation.digest.value},${operation.id},${invocation.inputHash},${current},${final.status},${Option.getOrNull(storage.parent)}) RETURNING status`
     );
 
     if (storage.agent) {
@@ -563,7 +592,7 @@ export const complete = Effect.fn(function* (
   }
 
   return attachStanding({
-    response: bodyResponse(outcome.status, body),
+    response: bodyResponse(final.status, body),
     status: yield* localStanding(subject.userId, current),
     current,
   });
@@ -635,7 +664,7 @@ const authorizedWork = Effect.fn(function* <E>({
   call: Call;
   invocation: Invocation;
   admission: Effect.Effect<void, StoreCapacityUnavailable>;
-  work: () => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient>;
+  work: () => Effect.Effect<LocalMutationResult, E | CanonicalRejection, SqliteClient | StoreAlarm>;
 }>) {
   const confirmation = yield* confirmCall(call);
 
@@ -685,13 +714,12 @@ const policyRefusal = Effect.fn(function* (call: Call) {
   return Option.some(
     yield* reject(
       call,
-      Response.json(
-        {
-          error: { code: "paywall_required", message: "This operation requires Pro access." },
-          next: [],
-        },
-        { status: 402 }
-      )
+      paywallTierRefusal({
+        next: upgradeDestinationNext({
+          destination: yield* CurrentUpgradeDestination,
+          kind: "paywall_required",
+        }),
+      })
     )
   );
 });

@@ -30,6 +30,7 @@
     "cli": "bun apps/cli/src/main.ts",
     "fidy-app": "bun apps/mobile/cli/main.ts",
     "pro": "bun scripts/pro/main.ts",
+    "plugin:zip": "python3 scripts/plugin/build_zip.py",
     "titular:requests": "bun scripts/titular-requests/main.ts",
     "agent:repl": "bun run --cwd apps/server agent:repl",
     "shadcn": "bun run --cwd apps/web shadcn",

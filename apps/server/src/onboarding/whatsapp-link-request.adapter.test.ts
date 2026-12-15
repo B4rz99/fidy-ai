@@ -4,6 +4,9 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { decideInsightDelivery, deliveryWindowOf } from "~/insights/decisions.pure";
+import { trialPeriodEndingLeadMs } from "~/notices/decisions.pure";
 
 const secret = "callback-fixture-secret";
 
@@ -12,6 +15,8 @@ const caller = "CO.TrialEnding";
 const dayMs = 86_400_000;
 
 const linkTemplate = "fidy_provider_link_reminder";
+
+const trialEndingTemplate = "fidy_trial_period_ending";
 
 const Recorded = Schema.Array(Schema.Struct({ id: Schema.String }));
 
@@ -29,6 +34,23 @@ const dayAt = (start: number, days: number, time: string): number =>
       DateTime.formatIsoDate(DateTime.makeUnsafe(start + days * dayMs)) + "T" + time + "Z"
     )
   );
+
+const firstDeliveryInstant = (due: number, expiresAt: number, timeZone: IanaTimeZone): number => {
+  const window = deliveryWindowOf(
+    decideInsightDelivery({
+      now: DateTime.makeUnsafe(due),
+      scheduledAt: DateTime.makeUnsafe(due),
+      expiresAt: DateTime.makeUnsafe(expiresAt),
+      timeZone,
+    })
+  );
+
+  return window.status === "deferred" ? window.until : due;
+};
+
+const TrialStanding = Schema.Array(
+  Schema.Struct({ trial_ends_at_ms: Schema.Int, time_zone: IanaTimeZone })
+);
 
 const signedUpUser = Effect.fn(function* () {
   const runtime = yield* (yield* nativeHostedPlatform)();
@@ -108,7 +130,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "sends the linking template once, inside the delivery window, in the last three days of the TrialPeriod",
     () =>
       Effect.gen(function* () {
-        const { start, alarmAt, templates } = yield* signedUpUser();
+        const { start, store, alarmAt, templates } = yield* signedUpUser();
 
         yield* alarmAt(dayAt(start, 2, "15:00:00"));
         expect(yield* templates()).toEqual([]);
@@ -120,8 +142,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* templates()).toEqual([linkTemplate]);
 
         yield* alarmAt(dayAt(start, 5, "15:05:00"));
-        yield* alarmAt(dayAt(start, 6, "15:00:00"));
-        expect(yield* templates()).toEqual([linkTemplate]);
+
+        const [trial] = yield* Schema.decodeUnknownEffect(TrialStanding)(
+          yield* native(() => store.exec("SELECT trial_ends_at_ms,time_zone FROM users"))
+        );
+
+        if (trial === undefined) return yield* Effect.die("Missing TrialPeriod");
+
+        const due = trial.trial_ends_at_ms - trialPeriodEndingLeadMs;
+
+        yield* alarmAt(firstDeliveryInstant(due, trial.trial_ends_at_ms, trial.time_zone));
+        expect(yield* templates()).toEqual([linkTemplate, trialEndingTemplate]);
       })
   );
   test.effect("skips a WhatsApp-only User who linked Google or Microsoft meanwhile", () =>

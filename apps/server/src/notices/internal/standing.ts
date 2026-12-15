@@ -15,7 +15,7 @@ export const forwardingAddressStanding = Effect.fn(function* (user: UserId) {
   const sql = yield* SqliteClient;
 
   const [row] = yield* Schema.decodeUnknownEffect(Schema.Array(ForwardingAddressRow))(
-    yield* sql`SELECT outcome FROM whatsapp_notices WHERE user_id=${user} AND kind='ForwardingAddress' ORDER BY staged_ms DESC,rowid DESC LIMIT 1`
+    yield* sql`SELECT outcome FROM notices WHERE user_id=${user} AND kind='ForwardingAddress' ORDER BY staged_ms DESC,rowid DESC LIMIT 1`
   );
 
   if (row?.outcome == null) {

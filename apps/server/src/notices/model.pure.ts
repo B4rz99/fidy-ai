@@ -2,7 +2,15 @@ import { Data, type Option, Schema } from "effect";
 import type { IanaTimeZone } from "~/kernel/context.pure";
 import type { DeliveryWindow } from "~/kernel/time.pure";
 import { TranscriptText } from "~/agent/model.pure";
+import { NeedsReviewItemId } from "~/ingestion/model.pure";
 import { Sha256Digest } from "~/consent/model.pure";
+import { OAuthConnectionId } from "~/oauth-agents/model.pure";
+
+export const NoticeId = Schema.String.check(Schema.isUUID())
+  .pipe(Schema.brand("NoticeId"))
+  .annotate({ identifier: "NoticeId" });
+
+export type NoticeId = typeof NoticeId.Type;
 
 export const Notice = Schema.TaggedUnion({
   Welcome: {},
@@ -12,6 +20,14 @@ export const Notice = Schema.TaggedUnion({
   UnsupportedSender: { digest: Sha256Digest, text: TranscriptText },
   GmailForwardingVerified: { digest: Sha256Digest },
   ProviderLinkReminder: { trialEndsAt: Schema.Int },
+  SupportedSendersChanged: { revision: Schema.NonEmptyString, criteria: Schema.NonEmptyString },
+  OAuthConnectionExpiring: {
+    connectionId: OAuthConnectionId,
+    expiresAt: Schema.Int,
+    reconnectPath: Schema.String,
+  },
+  TrialPeriodEnding: { trialEndsAt: Schema.Int },
+  CaptureNeedsReview: { item: NeedsReviewItemId },
 });
 
 export type Notice = typeof Notice.Type;
@@ -20,7 +36,11 @@ export type NoticeKind = Notice["_tag"];
 
 export type TemplateNoticeKind = Extract<
   NoticeKind,
-  "GmailForwardingVerified" | "ProviderLinkReminder"
+  | "GmailForwardingVerified"
+  | "ProviderLinkReminder"
+  | "OAuthConnectionExpiring"
+  | "TrialPeriodEnding"
+  | "CaptureNeedsReview"
 >;
 
 export type NoticeMessage = Data.TaggedEnum<{

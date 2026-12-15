@@ -1,4 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
 
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { attachStanding as standingResponse } from "~/canonical-admission/internal/responses";
@@ -55,7 +56,7 @@ export const attachCanonicalStanding = ({
 
 type LocalWrite<E> = {
   targets: ReadonlyArray<string>;
-  commit: Effect.Effect<LocalMutationResult, E, SqliteClient>;
+  commit: Effect.Effect<LocalMutationResult, E, SqliteClient | StoreAlarm>;
 };
 
 const localPlan = <E, Failure = never>(
@@ -63,7 +64,11 @@ const localPlan = <E, Failure = never>(
     | LocalWrite<E>
     | (LocalWrite<E> & { premises: ReadonlyArray<string> })
     | (LocalWrite<E> & {
-        review: Effect.Effect<{ effect: string; revision: string }, Failure, SqliteClient>;
+        review: Effect.Effect<
+          { effect: string; revision: string },
+          Failure,
+          SqliteClient | StoreAlarm
+        >;
       }),
   transaction: LocalMutationTransaction
 ): LocalMutationPlan => ({
@@ -83,7 +88,11 @@ export const prepareLocalWrite = <E, Failure = never>(
     | LocalWrite<E>
     | (LocalWrite<E> & { premises: ReadonlyArray<string> })
     | (LocalWrite<E> & {
-        review: Effect.Effect<{ effect: string; revision: string }, Failure, SqliteClient>;
+        review: Effect.Effect<
+          { effect: string; revision: string },
+          Failure,
+          SqliteClient | StoreAlarm
+        >;
       })
 ): LocalMutationPlan => localPlan(write, "caller");
 
@@ -92,13 +101,17 @@ export const prepareLocalRead = <E, Failure = never>(
     | LocalWrite<E>
     | (LocalWrite<E> & { premises: ReadonlyArray<string> })
     | (LocalWrite<E> & {
-        review: Effect.Effect<{ effect: string; revision: string }, Failure, SqliteClient>;
+        review: Effect.Effect<
+          { effect: string; revision: string },
+          Failure,
+          SqliteClient | StoreAlarm
+        >;
       })
 ): LocalMutationPlan => localPlan(write, "none");
 
 export const commitLocalPlan = (
   preparation: LocalMutationPlan
-): Effect.Effect<LocalMutationResult, CanonicalAdmissionFailure, SqliteClient> => {
+): Effect.Effect<LocalMutationResult, CanonicalAdmissionFailure, SqliteClient | StoreAlarm> => {
   if (preparation.transaction !== "caller") return preparation.commit;
 
   return Effect.gen(function* () {
@@ -110,7 +123,7 @@ export const commitLocalPlan = (
 
 export const settleLocalPlan = (
   preparation: LocalMutationPlan
-): Effect.Effect<CanonicalWireOutcome, CanonicalAdmissionUnavailable, SqliteClient> =>
+): Effect.Effect<CanonicalWireOutcome, CanonicalAdmissionUnavailable, SqliteClient | StoreAlarm> =>
   commitLocalPlan(preparation).pipe(
     Effect.catchIf(isCanonicalRejection, (rejection) => Effect.succeed(encodeRejection(rejection)))
   );

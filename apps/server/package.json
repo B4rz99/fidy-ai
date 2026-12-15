@@ -54,11 +54,6 @@
       "import": "./src/kernel/money.pure.ts",
       "default": "./src/kernel/money.pure.ts"
     },
-    "./product-context": {
-      "types": "./src/kernel/context.pure.ts",
-      "import": "./src/kernel/context.pure.ts",
-      "default": "./src/kernel/context.pure.ts"
-    },
     "./browser-bootstrap": {
       "types": "./src/browser-bootstrap.ts",
       "import": "./src/browser-bootstrap.ts",

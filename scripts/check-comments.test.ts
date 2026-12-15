@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compareComments, readBaseline } from "./check-comments";
+import { checkBaselineShrinks, compareComments, readBaseline } from "./check-comments";
 import { commentsIn } from "./comment-syntax";
 
 test.each([
@@ -53,4 +53,48 @@ test("only the original occurrences at their original paths count against the ba
   expect(reported.added).toEqual([duplicate, edited, copied]);
   expect(reported.removed).toBe(1);
   expect([...reported.retained]).toEqual([["old.ts", [hash]]]);
+});
+
+test("a moved file keeps the comments it had at its old path", () => {
+  const hash = new Bun.CryptoHasher("sha256").update("// Existing").digest("base64url");
+  const previous = readBaseline(`"old.ts"\t${hash}\n`);
+  const baseline = readBaseline(`"new.ts"\t${hash}\n`);
+
+  expect(() =>
+    checkBaselineShrinks({
+      baseline,
+      previous,
+      renames: [{ from: "old.ts", to: "new.ts" }],
+    })
+  ).not.toThrow();
+});
+
+test("a comment added to a moved file fails", () => {
+  const existing = new Bun.CryptoHasher("sha256").update("// Existing").digest("base64url");
+  const added = new Bun.CryptoHasher("sha256").update("// Added").digest("base64url");
+  const previous = readBaseline(`"old.ts"\t${existing}\n`);
+  const baseline = readBaseline(`"new.ts"\t${existing}\t${added}\n`);
+
+  expect(() =>
+    checkBaselineShrinks({
+      baseline,
+      previous,
+      renames: [{ from: "old.ts", to: "new.ts" }],
+    })
+  ).toThrow("new.ts: comment baseline can only shrink.");
+});
+
+test("an unrelated new comment still fails", () => {
+  const existing = new Bun.CryptoHasher("sha256").update("// Existing").digest("base64url");
+  const added = new Bun.CryptoHasher("sha256").update("// New").digest("base64url");
+  const previous = readBaseline(`"old.ts"\t${existing}\n`);
+  const baseline = readBaseline(`"new.ts"\t${existing}\n"other.ts"\t${added}\n`);
+
+  expect(() =>
+    checkBaselineShrinks({
+      baseline,
+      previous,
+      renames: [{ from: "old.ts", to: "new.ts" }],
+    })
+  ).toThrow("other.ts: comment baseline can only shrink.");
 });

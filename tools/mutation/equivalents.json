@@ -766,17 +766,17 @@
       ]
     },
     "src/insights/weekly-summary/decisions.pure.ts": {
-      "sourceSha256": "d9155134d13d2fa1e8614d1d339abb280da819ace605b340e9f7ab964e3b9bba",
+      "sourceSha256": "72139ff038e933150b24e927026cceac206beab26e7a6dcb5bd6518eca05ddf1",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 45,
-              "line": 109
+              "line": 122
             },
             "start": {
               "column": 7,
-              "line": 109
+              "line": 122
             }
           },
           "mutatorName": "ConditionalExpression",

@@ -729,17 +729,17 @@
       ]
     },
     "src/insights/weekly-summary/model.pure.ts": {
-      "sourceSha256": "5a00fc9870bef703c9596e53044894d66fb376199d133c056da1740515775e51",
+      "sourceSha256": "a2a0bc358554b6fb5c8d8f68fdc34084e41e5d470a3b72a27de9e50ac82a53ff",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 73,
-              "line": 49
+              "line": 55
             },
             "start": {
               "column": 39,
-              "line": 49
+              "line": 55
             }
           },
           "mutatorName": "EqualityOperator",
@@ -751,11 +751,11 @@
           "location": {
             "end": {
               "column": 68,
-              "line": 69
+              "line": 78
             },
             "start": {
               "column": 7,
-              "line": 69
+              "line": 78
             }
           },
           "mutatorName": "ConditionalExpression",

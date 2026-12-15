@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 
-import { dirname, join } from "node:path";
 import { Schema } from "effect";
 
 export type BuildRecipe = Readonly<{
@@ -26,11 +25,11 @@ const RunnerOs = Schema.String.check(Schema.isPattern(/^[A-Za-z]+$/u));
 export const devClientCacheKey = (
   input: Readonly<{ recipe: BuildRecipe; runnerOs: string; fingerprintJson: string }>
 ): string => {
-  const { hash } = Schema.decodeUnknownSync(Schema.fromJsonString(NativeFingerprint))(
+  const { hash } = Schema.decodeSync(Schema.fromJsonString(NativeFingerprint))(
     input.fingerprintJson
   );
 
-  const runnerOs = Schema.decodeUnknownSync(RunnerOs)(input.runnerOs);
+  const runnerOs = Schema.decodeSync(RunnerOs)(input.runnerOs);
 
   const recipe = new Bun.CryptoHasher("sha256")
     .update(JSON.stringify(input.recipe))
@@ -40,7 +39,7 @@ export const devClientCacheKey = (
   return `${runnerOs}-android-dev-client-${recipe}-${hash}`;
 };
 
-const mobileRoot = join(import.meta.dirname, "..", "apps", "mobile");
+const mobileRoot = new URL("../apps/mobile/", import.meta.url).pathname;
 
 const failed = (command: ReadonlyArray<string>, exitCode: number): Error =>
   new Error(`${command.join(" ")} exited ${exitCode}`);
@@ -63,7 +62,10 @@ const nativeFingerprint = (): string =>
   capture(
     [
       process.execPath,
-      join(dirname(Bun.resolveSync("expo/package.json", mobileRoot)), "bin", "fingerprint"),
+      new URL(
+        "bin/fingerprint",
+        Bun.pathToFileURL(Bun.resolveSync("expo/package.json", mobileRoot))
+      ).pathname,
       "fingerprint:generate",
       "--platform",
       "android",
@@ -73,21 +75,12 @@ const nativeFingerprint = (): string =>
     mobileRoot
   );
 
-const writeKey = async (): Promise<void> => {
-  const output = Bun.env.GITHUB_OUTPUT;
-
-  if (output === undefined || output.length === 0) throw new Error("GITHUB_OUTPUT is required");
-
-  const key = devClientCacheKey({
+const cacheKey = (): string =>
+  devClientCacheKey({
     recipe: developmentBuild,
     runnerOs: Bun.env.RUNNER_OS ?? "",
     fingerprintJson: nativeFingerprint(),
   });
-
-  const file = Bun.file(output);
-  await Bun.write(output, `${(await file.exists()) ? await file.text() : ""}key=${key}\n`);
-  process.stdout.write(`key=${key}\n`);
-};
 
 const build = (): void => {
   const javaHome = Bun.env[developmentBuild.javaHome];
@@ -98,13 +91,21 @@ const build = (): void => {
 
   const env = { ...Bun.env, JAVA_HOME: javaHome };
   run(["bunx", ...developmentBuild.prebuild], mobileRoot, env);
-  run(["./gradlew", ...developmentBuild.gradle], join(mobileRoot, "android"), env);
+  run(["./gradlew", ...developmentBuild.gradle], `${mobileRoot}android`, env);
 };
 
 if (import.meta.main) {
   const command = Bun.argv[2];
+  const output = Bun.env.GITHUB_OUTPUT;
 
-  if (command === "key") await writeKey();
-  else if (command === "build") build();
-  else throw new Error("Use key or build");
+  if (command === "build") build();
+  else if (command !== "key") throw new Error("Use key or build");
+  else if (output === undefined || output.length === 0)
+    {throw new Error("GITHUB_OUTPUT is required");}
+  else {
+    const key = cacheKey();
+    const file = Bun.file(output);
+    await Bun.write(output, `${(await file.exists()) ? await file.text() : ""}key=${key}\n`);
+    process.stdout.write(`key=${key}\n`);
+  }
 }

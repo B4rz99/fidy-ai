@@ -991,6 +991,75 @@
           "reason": "The pinned Effect JSON Schema compiler recognizes approximate check output solely with Array.isArray and reads only element zero. It never reads the tuple marker, so replacing true with false preserves the generated constraints and approximation metadata."
         }
       ]
+    },
+    "src/ingestion/model.pure.ts": {
+      "sourceSha256": "3c5d7df6b3c94a9c2fcff81d965bc808d95b777520b5729de850f319578147eb",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 858
+            },
+            "start": {
+              "column": 21,
+              "line": 858
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[$\\p{Nd}](?:.*[\\p{Nd}])/su",
+          "original": "/[$\\p{Nd}](?:.*[\\p{Nd}])?/su",
+          "reason": "The enclosing span has at least ten decimal digits, so the earliest currency symbol or digit is always followed by another digit. The optional greedy group and the mandatory greedy group therefore consume through the same last digit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Removing the optional grouped alternative still leaves the plain-digit alternative, which already matches every one-to-three digit integer. The union of accepted integer shapes is unchanged."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3}))?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "The maximum exempt amount has nine integer digits, which is three groups. Removing the repetition after the first group still accepts up to three groups; any grouped amount it rejects has at least ten integer digits and was already rejected by the digit-count limit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Every inspected core contains at least ten decimal digits. Any integer-only core is therefore at least ten digits, which the integer bound rejects just as the failed match does; cores with an exempt integer keep their fraction and still match."
+        }
+      ]
     }
   }
 }

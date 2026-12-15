@@ -16,8 +16,8 @@ import {
   TelemetryRelease,
   boundedTelemetryCount,
 } from "../../../src/shell/observability/contract";
-import { ProactivityDeliveryWork } from "../../insights/contract";
-import { receiveProactivityWork } from "../../insights/runtime";
+import { ProactivityDeliveryWork } from "../../../src/insights/insights-contract";
+import { receiveProactivityWork } from "../../../src/insights/insights-runtime";
 import { Cause, Clock, Context, Data, Effect, Exit, Option, Result, Schema } from "effect";
 import type { CoreQueueEnvironment } from "../contract";
 import { startLoginWorkflow } from "../../email-authentication/runtime";

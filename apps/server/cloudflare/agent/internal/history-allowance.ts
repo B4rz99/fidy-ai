@@ -1,7 +1,7 @@
 import { Option, Predicate, Schema } from "effect";
 import { type CanonicalToolResultEntry } from "../../../src/core/agent/contract";
 import { Transaction, TransactionPresentation } from "../../../src/core/transactions/contract";
-import { DashboardView } from "../../../src/shell/dashboard/contract";
+import { DashboardView } from "../../../src/dashboard/declarations";
 
 const list = Schema.toCodecJson(Schema.Struct({ data: Schema.Array(Transaction) }));
 

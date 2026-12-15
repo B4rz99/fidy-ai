@@ -4,6 +4,7 @@ import type { ESTree } from "@oxlint/plugins";
 
 const SERVICE_CONSTRUCTOR_NAME = /^make[A-Z]/u;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+const PURE_MODULE = /\.pure(?:\.[cm]?[jt]sx?)?$/u;
 
 function isProjectLocalImport(source: string): boolean {
 	return source.startsWith("./") || source.startsWith("../");
@@ -32,7 +33,13 @@ export const noServiceConstructorImportsRule = defineRule({
 
 		return {
 			ImportDeclaration(node) {
-				if (isTestFile || !isProjectLocalImport(node.source.value)) return;
+				if (
+					isTestFile ||
+					!isProjectLocalImport(node.source.value) ||
+					PURE_MODULE.test(node.source.value)
+				) {
+					return;
+				}
 
 				for (const specifier of node.specifiers) {
 					if (specifier.type !== "ImportSpecifier") continue;

@@ -4,7 +4,7 @@ import {
   claimLocalReminderPurpose,
   isRetainedDisclosure,
   reconcileLocalReminder,
-} from "../../insights/operations";
+} from "../../../src/insights/insights";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";

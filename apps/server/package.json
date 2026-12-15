@@ -75,9 +75,9 @@
       "default": "./src/browser-http.ts"
     },
     "./dashboard-contract": {
-      "types": "./src/core/dashboard/contract.ts",
-      "import": "./src/core/dashboard/contract.ts",
-      "default": "./src/core/dashboard/contract.ts"
+      "types": "./src/dashboard/model.pure.ts",
+      "import": "./src/dashboard/model.pure.ts",
+      "default": "./src/dashboard/model.pure.ts"
     },
     "./hosted-turn-api": {
       "types": "./src/shell/agent/contract.ts",

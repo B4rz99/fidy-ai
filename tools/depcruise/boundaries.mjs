@@ -1,6 +1,12 @@
 import { relative, resolve } from "node:path";
+import { SHELL_ORIGIN_SRC } from "../../apps/server/source-scope.mjs";
 
 const serverModule = /^(?:src\/|cloudflare\/)/u;
+
+const shellOriginFiles = new Set(SHELL_ORIGIN_SRC);
+
+const isPortableSource = (path = "") =>
+  /^src\/(?:core|shell)\//u.test(path) || shellOriginFiles.has(path);
 
 const testSource = /(?:\.(?:test|spec|fixture)|\.test-fixture)\.[cm]?[jt]sx?$/u;
 
@@ -105,7 +111,7 @@ const ruleViolations = (from = "", to = "") => {
     {
       name: "portable-imports-platform",
       reason: portablePlatformReason,
-      violated: () => /^src\/(?:core|shell)\//u.test(from) && /^cloudflare[/:]/u.test(to),
+      violated: () => isPortableSource(from) && /^cloudflare[/:]/u.test(to),
     },
     {
       name: "core-imports-platform",

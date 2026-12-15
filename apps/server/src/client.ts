@@ -111,7 +111,7 @@ export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
 export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
 
-export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView } from "~/dashboard/declarations";
 
 export {
   DashboardCatalogEntry,
@@ -122,7 +122,7 @@ export {
   minimumSplitWeight,
   SplitWeight,
   WidgetId,
-} from "~/core/dashboard/contract";
+} from "~/dashboard/model.pure";
 
 export {
   ApprovedBrowserPairingEmailAuthentication,
@@ -193,7 +193,7 @@ export {
   emailReplacementInvalidBody,
 } from "~/shell/web-authentication/contract";
 
-export { RecurringDigestReport, RecurringDigestReportParams } from "~/core/insights/contract";
+export { RecurringDigestReport, RecurringDigestReportParams } from "~/insights/model.pure";
 
 export { PATActivity } from "~/shell/tokens/contract";
 
@@ -243,7 +243,7 @@ export {
   RecurringPlanId,
   RecurringDate,
   RecurringMonth,
-} from "~/core/recurring-plans/contract";
+} from "~/recurring-plans/model.pure";
 
 export { ReviewCommand, ReviewDraft } from "~/core/ingestion/contract";
 

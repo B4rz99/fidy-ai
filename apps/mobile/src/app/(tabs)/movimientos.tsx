@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import type { JSX } from "react";
-import { movimientosFilterAt } from "../../navigation/routes";
-import { Placeholder } from "../../ui/placeholder";
+import { movimientosFilterAt } from "@/navigation/routes";
+import { Placeholder } from "@/ui/placeholder";
 
 export default function MovimientosRoute(): JSX.Element {
   return (

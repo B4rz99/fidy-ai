@@ -8,26 +8,32 @@ to the server through the same public client declarations as the web and CLI. Re
 
 ## Ownership
 
-| Area             | Responsibility                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| `src/app`        | Expo Router routes; composes features only                                                      |
-| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                             |
-| `src/session`    | The app's WebSession owner and its secure-storage service                                       |
-| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer         |
-| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode         |
-| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service     |
-| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`       |
-| `src/native`     | Native composition: Keychain/Keystore storage, router navigation, the runtime the screens share |
-| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                              |
-| `cli`            | The `fidy-app` host process and its command-line client                                         |
+| Area             | Responsibility                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                  |
+| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                         |
+| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                  |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer     |
+| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode     |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`   |
+| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills        |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                          |
+| `cli`            | The `fidy-app` host process and its command-line client                                     |
 
 Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
 for headless behavior. Session, transport and UI never import features, commands, the bridge or
-native composition. Only `src/app`, `src/native`, `src/ui` components and feature screens import
-React, React Native, Expo or chart libraries; headless behavior uses only the UI value modules
-(tokens, tones, money shares) and never imports `src/native`. `lint:deps` enforces these rules.
-The slice that uses a native integration owns its Effect service; the React Native or Expo
-implementation of that service lives in `src/native`, which provides it to the native runtime.
+native composition. Only `src/app`, `src/native`, `*.tsx` files and `*.adapter.ts` files import
+React, React Native, Expo or chart libraries. Every other `.ts` file under `src/` is headless: it
+never imports `*.tsx`, `*.adapter.ts` or `src/native/**`, and only `src/native/**` imports
+`*.adapter.ts`. Development fixtures that must never reach a store build are named `*.fixture.ts`;
+only the command catalog, the development bridge and the headless runtime may import them.
+Cross-directory imports use the `@/` alias for `src/`, while same-directory imports stay relative
+(`./name`). Import siblings inside a route group such as `src/app/(tabs)/` through `@/`: relative
+sibling imports there are reported by `lint:deps`. `lint:deps` enforces these rules.
+The slice that uses a native integration owns its Effect service; its React Native or Expo
+implementation is the `<name>.adapter.ts` beside the seam, and `src/native/runtime.ts` supplies it
+to the native runtime.
 Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
 web uses, so an amount reads identically on every client.
 The app uses the workspace's single React version, inside React Native's peer range: React-peering

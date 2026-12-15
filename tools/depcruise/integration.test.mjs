@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,13 +19,19 @@ const inspect = (application, files, { entrypoint = "run.mjs", exclude } = {}) =
 
   if (exclude !== undefined) options.exclude = { path: exclude };
 
+  const mobile = application === "mobile";
+  const paths = { "@/*": ["./src/*"], "~/*": ["./src/*", "../server/src/*"] };
+
   const fixtureFiles = {
+    "cli/.keep": "",
+    "test/.keep": "",
     "schema.d.ts": "declare const placeholder: string;",
     ...files,
-    ".dependency-cruiser.mjs": `export default ${JSON.stringify({ ...config, options })};`,
-    "tsconfig.json": JSON.stringify({
-      compilerOptions: { paths: { "~/*": ["./src/*"], "@/*": ["./src/*"] } },
-    }),
+    ".dependency-cruiser.mjs": mobile
+      ? readFileSync(new URL("../../apps/mobile/.dependency-cruiser.mjs", import.meta.url), "utf8")
+      : `export default ${JSON.stringify({ ...config, options })};`,
+    "tsconfig.dependencies.json": JSON.stringify({ compilerOptions: { paths } }),
+    "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }),
   };
 
   try {
@@ -35,7 +41,9 @@ const inspect = (application, files, { entrypoint = "run.mjs", exclude } = {}) =
       writeFileSync(target, source);
     }
 
-    const commandArguments = [join(toolsRoot, entrypoint), root, "src"];
+    const roots = mobile ? ["src", "cli", "test"] : ["src"];
+    const commandArguments = [join(toolsRoot, entrypoint), root, ...roots];
+
     const result = spawnSync("bun", commandArguments, { encoding: "utf8" });
 
     assert.equal(result.error, undefined);
@@ -184,6 +192,32 @@ await test("roots reject production imports of worker entrypoints and slices imp
   );
 });
 
+await test("worker roots protect every file in the workers directory", () => {
+  const worker = "src/workers/new-worker.ts";
+
+  const allowed = inspect("server", {
+    [worker]: "export const worker = 1;",
+    "src/example/worker-boot.test.ts":
+      'import { worker } from "~/workers/new-worker"; export const check = worker;',
+    "src/example/worker-boot.test-fixture.ts":
+      'import { worker } from "~/workers/new-worker"; export const fixture = worker;',
+  });
+
+  assert.equal(allowed.status, 0, allowed.output);
+
+  const rejected = inspect("server", {
+    [worker]: "export const worker = 1;",
+    "src/example/helper.ts":
+      'import { worker } from "~/workers/new-worker"; export const helper = worker;',
+  });
+
+  assert.equal(rejected.status, 1);
+  assert.match(
+    rejected.output,
+    /native-composition-root-backedge: src\/example\/helper\.ts → src\/workers\/new-worker\.ts/
+  );
+});
+
 await test("hygiene rejects test code imports and dependency cycles and allows acyclic production imports", () => {
   const allowed = inspect("server", {
     "src/example/helper.ts": "export const helper = 1;",
@@ -294,4 +328,270 @@ await test("ordinary provider files cannot bypass transport or inference through
     result.output,
     /hosted-inference-orchestration-imports-provider: src\/memory\/internal\/summary\.ts/
   );
+});
+
+const mobileAllowed = (files = {}) => {
+  const result = inspect("mobile", files);
+  assert.equal(result.status, 0, result.output);
+};
+
+const mobileRejected = (files = {}, rule = "") => {
+  const result = inspect("mobile", files);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, new RegExp(`${rule}:`));
+
+  return result;
+};
+
+await test("mobile renders only in routes, native composition, .tsx files and .adapter.ts files", () => {
+  const expo = {
+    "node_modules/expo-secure-store/index.js": "export const secure = 1;",
+    "node_modules/expo-secure-store/package.json": JSON.stringify({
+      name: "expo-secure-store",
+      main: "index.js",
+    }),
+  };
+
+  mobileAllowed({
+    ...expo,
+    "src/session/secure-storage.adapter.ts":
+      'import "expo-secure-store"; export const adapter = 1;',
+  });
+
+  mobileRejected(
+    {
+      ...expo,
+      "src/session/secure-storage.ts": 'import "expo-secure-store"; export const seam = 1;',
+    },
+    "behavior-runs-headlessly"
+  );
+
+  mobileAllowed({
+    "src/ui/category-tone.ts": "export const tone = 1;",
+    "src/features/dashboard/contract.ts":
+      'import { tone } from "@/ui/category-tone"; export const contract = tone;',
+  });
+
+  mobileRejected(
+    {
+      "src/ui/theme.tsx": "export const usePalette = 1;",
+      "src/features/dashboard/model.ts":
+        'import { usePalette } from "@/ui/theme"; export const model = usePalette;',
+    },
+    "headless-avoids-tsx"
+  );
+});
+
+await test("mobile keeps native composition and adapters out of headless files", () => {
+  mobileAllowed({
+    "src/session/owner.ts": "export const owner = 1;",
+    "src/features/dashboard/model.ts":
+      'import { owner } from "@/session/owner"; export const model = owner;',
+  });
+
+  mobileRejected(
+    {
+      "src/native/app-runtime.ts": "export const runtime = 1;",
+      "src/features/dashboard/model.ts":
+        'import { runtime } from "@/native/app-runtime"; export const model = runtime;',
+    },
+    "headless-avoids-native"
+  );
+
+  mobileAllowed({
+    "src/session/secure-storage.adapter.ts": "export const adapter = 1;",
+    "src/native/runtime.ts":
+      'import { adapter } from "@/session/secure-storage.adapter"; export const runtime = adapter;',
+  });
+
+  mobileRejected(
+    {
+      "src/session/secure-storage.adapter.ts": "export const adapter = 1;",
+      "src/app/(tabs)/_layout.tsx":
+        'import { adapter } from "@/session/secure-storage.adapter"; export const layout = adapter;',
+    },
+    "native-adapters-are-native-only"
+  );
+});
+
+await test("mobile keeps development fixtures and the remote bridge out of production", () => {
+  mobileAllowed({
+    "src/commands/login-approval.fixture.ts": "export const approval = 1;",
+    "src/runtime.ts":
+      'import { approval } from "@/commands/login-approval.fixture"; export const runtime = approval;',
+  });
+
+  mobileRejected(
+    {
+      "src/commands/login-approval.fixture.ts": "export const approval = 1;",
+      "src/native/runtime.ts":
+        'import { approval } from "@/commands/login-approval.fixture"; export const runtime = approval;',
+    },
+    "fixture-approval-stays-out-of-the-app"
+  );
+
+  mobileAllowed({
+    "src/bridge/remote.ts": "export const bridge = 1;",
+    "src/native/development-bridge.ts":
+      'import { bridge } from "@/bridge/remote"; export const loader = bridge;',
+  });
+
+  mobileRejected(
+    {
+      "src/bridge/remote.ts": "export const bridge = 1;",
+      "src/native/runtime.ts":
+        'import { bridge } from "@/bridge/remote"; export const runtime = bridge;',
+    },
+    "bridge-only-in-development"
+  );
+});
+
+await test("mobile enforces feature interfaces and shared-owner direction", () => {
+  mobileAllowed({
+    "src/features/other/model.ts": "export const model = 1;",
+    "src/features/dashboard/model.ts":
+      'import { model } from "@/features/other/model"; export const own = model;',
+  });
+
+  mobileRejected(
+    {
+      "src/features/other/presentation.ts": "export const presentation = 1;",
+      "src/features/dashboard/model.ts":
+        'import { presentation } from "@/features/other/presentation"; export const own = presentation;',
+    },
+    "features-are-sealed"
+  );
+
+  mobileAllowed({
+    "src/transport/http.ts": "export const http = 1;",
+    "src/session/owner.ts": 'import { http } from "@/transport/http"; export const owner = http;',
+  });
+
+  mobileRejected(
+    {
+      "src/features/dashboard/contract.ts": "export const contract = 1;",
+      "src/session/owner.ts":
+        'import { contract } from "@/features/dashboard/contract"; export const owner = contract;',
+    },
+    "shared-owners-never-import-features"
+  );
+
+  mobileRejected(
+    {
+      "src/session/contract.ts": "export const contract = 1;",
+      "src/transport/http.ts":
+        'import { contract } from "@/session/contract"; export const http = contract;',
+    },
+    "transport-sits-beneath-session"
+  );
+});
+
+await test("mobile keeps the CLI, tests and private server implementation out of the app", () => {
+  mobileAllowed({
+    "src/commands/catalog.ts": "export const catalog = 1;",
+    "cli/main.ts": 'import { catalog } from "@/commands/catalog"; export const main = catalog;',
+  });
+
+  mobileRejected(
+    {
+      "cli/host.ts": "export const host = 1;",
+      "src/runtime.ts": 'import { host } from "../cli/host"; export const runtime = host;',
+    },
+    "app-never-imports-the-cli"
+  );
+
+  mobileAllowed({
+    "src/session/contract.ts": "export const contract = 1;",
+    "src/commands/catalog.ts":
+      'import { contract } from "@/session/contract"; export const catalog = contract;',
+  });
+
+  mobileRejected(
+    {
+      "test/remote-mode.test.ts": "export const testFile = 1;",
+      "src/commands/catalog.ts":
+        'import { testFile } from "../../test/remote-mode.test"; export const catalog = testFile;',
+    },
+    "production-never-imports-tests"
+  );
+
+  mobileAllowed({
+    "../server/src/client.ts": "export const client = 1;",
+    "src/session/owner.ts": 'import { client } from "~/client"; export const owner = client;',
+  });
+
+  mobileRejected(
+    {
+      "../server/src/user-store/user-store-runtime.ts": "export const server = 1;",
+      "src/session/owner.ts":
+        'import { server } from "~/user-store/user-store-runtime"; export const owner = server;',
+    },
+    "app-consumes-server-publication"
+  );
+});
+
+await test("mobile imports across directories with @/ and keeps siblings relative", () => {
+  mobileAllowed({
+    "src/session/contract.ts": "export const contract = 1;",
+    "src/session/owner.ts": 'import { contract } from "./contract"; export const owner = contract;',
+    "src/features/dashboard/model.ts":
+      'import { owner } from "@/session/owner"; export const model = owner;',
+  });
+
+  mobileRejected(
+    {
+      "src/session/contract.ts": "export const contract = 1;",
+      "src/session/owner.ts":
+        'import { contract } from "@/session/contract"; export const owner = contract;',
+    },
+    "same-directory-import-is-relative"
+  );
+
+  mobileRejected(
+    {
+      "src/session/contract.ts": "export const contract = 1;",
+      "src/session/owner.ts":
+        'import { contract } from "./contract"; export const owner = contract;',
+      "src/features/dashboard/model.ts":
+        'import { owner } from "../../session/owner"; export const model = owner;',
+    },
+    "cross-directory-import-is-aliased"
+  );
+});
+
+await test("mobile reports a sibling relative import in a route group as cross-directory", () => {
+  const result = inspect("mobile", {
+    "src/app/(tabs)/_layout.tsx":
+      'import { sibling } from "./asistente"; export const layout = sibling;',
+    "src/app/(tabs)/asistente.tsx": "export const sibling = 1;",
+  });
+
+  assert.equal(result.status, 1, result.output);
+  assert.match(
+    result.output,
+    /cross-directory-import-is-aliased: src\/app\/\(tabs\)\/_layout\.tsx/
+  );
+});
+
+await test("mobile rejects cycles and unresolved imports", () => {
+  mobileAllowed({
+    "src/navigation/routes.ts": "export const routes = 1;",
+    "src/navigation/navigator.ts":
+      'import { routes } from "./routes"; export const navigator = routes;',
+  });
+
+  mobileRejected(
+    {
+      "src/navigation/routes.ts": 'export { navigator } from "./navigator";',
+      "src/navigation/navigator.ts": 'export { routes } from "./routes";',
+    },
+    "no-cycles"
+  );
+
+  const unresolved = inspect("mobile", {
+    "src/session/owner.ts": 'import { missing } from "./missing"; export const owner = missing;',
+  });
+
+  assert.equal(unresolved.status, 1, unresolved.output);
+  assert.match(unresolved.output, /unresolved-dependency: src\/session\/owner\.ts → \.\/missing/);
 });

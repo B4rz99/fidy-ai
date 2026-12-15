@@ -1,6 +1,6 @@
 import type { TelemetryService } from "~/observability/declarations";
-import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
-import { receiveForwardedEmail } from "./ingestion-runtime";
+import type { ForwardedEmailMessage, NativeEmailEnvironment } from "~/ingestion/ingestion-contract";
+import { receiveForwardedEmail } from "~/ingestion/ingestion-runtime";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,

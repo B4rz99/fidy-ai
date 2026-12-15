@@ -2,23 +2,23 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Login, Logout, State, runCommand } from "../src/commands/catalog";
-import { LoginApproval, postToFixture } from "../src/commands/login-approval";
-import { ExternalPage, RecoveryClipboard } from "../src/features/authentication/contract";
-import { ProviderSheets } from "../src/commands/provider-sheet";
-import { appCore } from "../src/composition";
+import { Login, Logout, State, runCommand } from "@/commands/catalog";
+import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
+import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
+import { ProviderSheets } from "@/commands/provider-sheet";
+import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
   type FeedState,
   MoreTransactions,
   SelectPeriod,
-} from "../src/features/dashboard/contract";
-import { feedPageSize } from "../src/features/dashboard/model";
-import { Navigator } from "../src/navigation/navigator";
-import { signedOut } from "../src/session/contract";
-import { ApiOrigin } from "../src/session/owner";
-import { SecureStorage } from "../src/session/secure-storage";
-import { type HeadlessApp, nativeHttpClient } from "../src/runtime";
+} from "@/features/dashboard/contract";
+import { feedPageSize } from "@/features/dashboard/model";
+import { Navigator } from "@/navigation/navigator";
+import { signedOut } from "@/session/contract";
+import { ApiOrigin } from "@/session/owner";
+import { SecureStorage } from "@/session/secure-storage";
+import { type HeadlessApp, nativeHttpClient } from "@/runtime";
 import { type LocalServer, localServer } from "./local-server";
 
 type Hold = Readonly<{

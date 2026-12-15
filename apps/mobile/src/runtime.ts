@@ -2,13 +2,13 @@ import { ownNativeFetch } from "@fidy/server/native-http";
 import { Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "./composition";
-import { LoginApproval } from "./commands/login-approval";
-import { ProviderSheets } from "./commands/provider-sheet";
-import { ExternalPage, RecoveryClipboard } from "./features/authentication/contract";
-import { Navigator } from "./navigation/navigator";
-import { ApiOrigin } from "./session/owner";
-import { SecureStorage } from "./session/secure-storage";
-import { fetchHttpClient } from "./transport/http";
+import { LoginApproval } from "@/commands/login-approval.fixture";
+import { ProviderSheets } from "@/commands/provider-sheet";
+import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
+import { Navigator } from "@/navigation/navigator";
+import { ApiOrigin } from "@/session/owner";
+import { SecureStorage } from "@/session/secure-storage";
+import { fetchHttpClient } from "@/transport/http";
 
 export const nativeHttpClient: Layer.Layer<HttpClient.HttpClient> = fetchHttpClient(
   ownNativeFetch(globalThis.fetch)

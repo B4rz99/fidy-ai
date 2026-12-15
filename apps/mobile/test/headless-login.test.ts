@@ -13,18 +13,13 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { type AppState, Login, Logout, State, runCommand } from "../src/commands/catalog";
-import { DashboardSignedOut, FeedSignedOut } from "../src/features/dashboard/contract";
-import { Inicio } from "../src/navigation/routes";
-import { SignedIn, SignedInUser, signedOut } from "../src/session/contract";
-import { WebSessionOwner, sessionAtom } from "../src/session/owner";
-import { SecureStorage } from "../src/session/secure-storage";
-import {
-  type HeadlessApp,
-  type HeadlessConfig,
-  headlessApp,
-  nativeHttpClient,
-} from "../src/runtime";
+import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
+import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
+import { Inicio } from "@/navigation/routes";
+import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
+import { WebSessionOwner, sessionAtom } from "@/session/owner";
+import { SecureStorage } from "@/session/secure-storage";
+import { type HeadlessApp, type HeadlessConfig, headlessApp, nativeHttpClient } from "@/runtime";
 import { type LocalServer, localServer } from "./local-server";
 import { CommandReply } from "../cli/host";
 

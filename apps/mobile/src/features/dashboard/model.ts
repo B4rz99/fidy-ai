@@ -20,18 +20,13 @@ import {
 } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, type AtomRegistry } from "effect/reactivity";
-import { Movimientos } from "../../navigation/routes";
-import { Navigator } from "../../navigation/navigator";
-import type { SignedInUser } from "../../session/contract";
-import {
-  ApiOrigin,
-  WebSessionOwner,
-  isUnauthenticatedError,
-  sessionAtom,
-} from "../../session/owner";
-import { failureDiagnostic } from "../../transport/diagnostics";
-import { BearerTransport } from "../../transport/http";
-import { retryLimited } from "../../transport/limits";
+import { Movimientos } from "@/navigation/routes";
+import { Navigator } from "@/navigation/navigator";
+import type { SignedInUser } from "@/session/contract";
+import { ApiOrigin, WebSessionOwner, isUnauthenticatedError, sessionAtom } from "@/session/owner";
+import { failureDiagnostic } from "@/transport/diagnostics";
+import { BearerTransport } from "@/transport/http";
+import { retryLimited } from "@/transport/limits";
 import {
   DashboardFailed,
   DashboardLoading,

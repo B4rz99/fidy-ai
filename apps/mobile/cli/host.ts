@@ -10,9 +10,9 @@ import {
   Semaphore,
 } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { AppCommand, AppState, runCommand } from "../src/commands/catalog";
-import { SessionFailureReason } from "../src/session/contract";
-import { type HeadlessApp, type HeadlessConfig, headlessApp } from "../src/runtime";
+import { AppCommand, AppState, runCommand } from "@/commands/catalog";
+import { SessionFailureReason } from "@/session/contract";
+import { type HeadlessApp, type HeadlessConfig, headlessApp } from "@/runtime";
 
 const ownerOnly = 0o600;
 

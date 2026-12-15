@@ -1,9 +1,9 @@
 import { Effect } from "effect";
-import type { BridgeServices } from "../bridge/remote";
+import type { BridgeServices } from "@/bridge/remote";
 import { developmentHost } from "./development-host";
 
 export const developmentBridge: Effect.Effect<void, never, BridgeServices> = __DEV__
-  ? Effect.tryPromise(() => import("../bridge/remote")).pipe(
+  ? Effect.tryPromise(() => import("@/bridge/remote")).pipe(
       Effect.flatMap(({ runDevelopmentBridge }) => runDevelopmentBridge(developmentHost)),
       Effect.catch((cause) => Effect.logError("The development bridge did not load", cause))
     )

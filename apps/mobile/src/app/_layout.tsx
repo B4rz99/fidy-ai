@@ -7,8 +7,8 @@ import { StatusBar } from "expo-status-bar";
 import { Effect } from "effect";
 import type { JSX } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { run } from "../native/app-runtime";
-import { AppProvider } from "../native/provider";
+import { run } from "@/native/app-runtime";
+import { AppProvider } from "@/native/provider";
 
 const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
   Effect.tryPromise(step).pipe(

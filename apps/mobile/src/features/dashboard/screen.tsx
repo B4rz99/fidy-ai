@@ -13,12 +13,12 @@ import {
 } from "react-native";
 import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { categoryEmoji } from "../../ui/category-tone";
-import { Control } from "../../ui/control";
-import { MenuPicker } from "../../ui/menu-picker";
-import { Amount, Text } from "../../ui/text";
-import { usePalette } from "../../ui/theme";
-import { control, rounded, spacing } from "../../ui/tokens";
+import { categoryEmoji } from "@/ui/category-tone";
+import { Control } from "@/ui/control";
+import { MenuPicker } from "@/ui/menu-picker";
+import { Amount, Text } from "@/ui/text";
+import { usePalette } from "@/ui/theme";
+import { control, rounded, spacing } from "@/ui/tokens";
 import {
   type CurrencySummary,
   type DashboardState,

@@ -5,20 +5,13 @@ import { Effect, Exit, Fiber, Layer, Option, Predicate, Schedule, Schema, Tracer
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
-import { Approve, FromAppFrame, Run, ToAppFrame } from "../src/bridge/protocol";
-import { runBridge } from "../src/bridge/remote";
-import { postToFixture } from "../src/commands/login-approval";
-import {
-  type AppCommand,
-  type AppState,
-  Login,
-  Logout,
-  Open,
-  State,
-} from "../src/commands/catalog";
-import { DashboardSignedOut, OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
-import { Inicio, Movimientos } from "../src/navigation/routes";
-import { headlessApp, nativeHttpClient } from "../src/runtime";
+import { Approve, FromAppFrame, Run, ToAppFrame } from "@/bridge/protocol";
+import { runBridge } from "@/bridge/remote";
+import { postToFixture } from "@/commands/login-approval.fixture";
+import { type AppCommand, type AppState, Login, Logout, Open, State } from "@/commands/catalog";
+import { DashboardSignedOut, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
+import { Inicio, Movimientos } from "@/navigation/routes";
+import { headlessApp, nativeHttpClient } from "@/runtime";
 import { localServer } from "./local-server";
 
 const testBridgePort = 4198;

@@ -1,4 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "paths": { "~/*": ["../server/src/*"] } }
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"], "~/*": ["../server/src/*"] }
+  }
 }

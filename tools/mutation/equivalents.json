@@ -1,17 +1,17 @@
 {
   "files": {
     "src/insights/decisions.pure.ts": {
-      "sourceSha256": "25872e1875ddd473a3f9af14d3019a50b19b664a9cd5c44a9d747ebed49a8d4f",
+      "sourceSha256": "725d083ebfbe811771b726b88120c4b33f6316be026e53a78b4971dec8f87d45",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 80,
-              "line": 91
+              "line": 101
             },
             "start": {
               "column": 3,
-              "line": 91
+              "line": 101
             }
           },
           "mutatorName": "CallExpression",
@@ -23,11 +23,11 @@
           "location": {
             "end": {
               "column": 60,
-              "line": 81
+              "line": 88
             },
             "start": {
               "column": 25,
-              "line": 81
+              "line": 88
             }
           },
           "mutatorName": "EqualityOperator",
@@ -39,11 +39,11 @@
           "location": {
             "end": {
               "column": 74,
-              "line": 81
+              "line": 88
             },
             "start": {
               "column": 62,
-              "line": 81
+              "line": 88
             }
           },
           "mutatorName": "AssignmentOperator",
@@ -55,15 +55,15 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 204
+              "line": 217
             },
             "start": {
               "column": 7,
-              "line": 204
+              "line": 217
             }
           },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "false",
+          "mutatorName": "EqualityOperator",
+          "replacement": "input.now.epochMilliseconds > input.expiresAt.epochMilliseconds",
           "original": "input.now.epochMilliseconds >= input.expiresAt.epochMilliseconds",
           "reason": "The later eligible-at expiry check also rejects these instants: eligible is at least max(now, scheduledAt), and delivery-window adjustments only advance it. Removing the early check or changing its equality boundary preserves the decision."
         },
@@ -71,15 +71,15 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 204
+              "line": 217
             },
             "start": {
               "column": 7,
-              "line": 204
+              "line": 217
             }
           },
-          "mutatorName": "EqualityOperator",
-          "replacement": "input.now.epochMilliseconds > input.expiresAt.epochMilliseconds",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
           "original": "input.now.epochMilliseconds >= input.expiresAt.epochMilliseconds",
           "reason": "The later eligible-at expiry check also rejects these instants: eligible is at least max(now, scheduledAt), and delivery-window adjustments only advance it. Removing the early check or changing its equality boundary preserves the decision."
         }

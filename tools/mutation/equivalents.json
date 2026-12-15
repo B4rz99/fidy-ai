@@ -86,17 +86,17 @@
       ]
     },
     "src/recurring-plans/decisions.pure.ts": {
-      "sourceSha256": "0f973caaab2198636a09c0c2b4041226412a51ca48cc621d930d2d4fbaba0493",
+      "sourceSha256": "29f63ca6b44e44e580138dc2b58e066c57606e2b178d096dd55e34d59bdf1e86",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 81,
-              "line": 41
+              "line": 53
             },
             "start": {
               "column": 61,
-              "line": 41
+              "line": 53
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -108,11 +108,11 @@
           "location": {
             "end": {
               "column": 45,
-              "line": 361
+              "line": 488
             },
             "start": {
               "column": 43,
-              "line": 361
+              "line": 488
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -124,11 +124,11 @@
           "location": {
             "end": {
               "column": 18,
-              "line": 402
+              "line": 546
             },
             "start": {
               "column": 14,
-              "line": 402
+              "line": 546
             }
           },
           "mutatorName": "BooleanLiteral",
@@ -140,11 +140,11 @@
           "location": {
             "end": {
               "column": 83,
-              "line": 63
+              "line": 77
             },
             "start": {
               "column": 18,
-              "line": 63
+              "line": 77
             }
           },
           "mutatorName": "ArithmeticOperator",
@@ -156,27 +156,27 @@
           "location": {
             "end": {
               "column": 29,
-              "line": 64
+              "line": 78
             },
             "start": {
               "column": 27,
-              "line": 64
+              "line": 78
             }
           },
           "mutatorName": "ArrayDeclaration",
           "replacement": "[\"Stryker was here\"]",
           "original": "[]",
-          "reason": "The extra allocated string sentinel is not a UUID and cannot equal any validated RecurringMatchFact identity. It therefore excludes no additional candidate."
+          "reason": "The injected string sentinel starts with \"S\", which sorts after every four-digit year date prefix, so the final date <= through filter removes it and leaves the same ordered projection."
         },
         {
           "location": {
             "end": {
               "column": 74,
-              "line": 66
+              "line": 80
             },
             "start": {
               "column": 19,
-              "line": 66
+              "line": 80
             }
           },
           "mutatorName": "ArithmeticOperator",
@@ -188,11 +188,11 @@
           "location": {
             "end": {
               "column": 70,
-              "line": 67
+              "line": 81
             },
             "start": {
               "column": 25,
-              "line": 67
+              "line": 81
             }
           },
           "mutatorName": "MethodExpression",
@@ -204,11 +204,11 @@
           "location": {
             "end": {
               "column": 41,
-              "line": 83
+              "line": 99
             },
             "start": {
               "column": 15,
-              "line": 83
+              "line": 99
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -220,11 +220,11 @@
           "location": {
             "end": {
               "column": 67,
-              "line": 83
+              "line": 99
             },
             "start": {
               "column": 45,
-              "line": 83
+              "line": 99
             }
           },
           "mutatorName": "EqualityOperator",
@@ -235,12 +235,28 @@
         {
           "location": {
             "end": {
+              "column": 37,
+              "line": 173
+            },
+            "start": {
+              "column": 9,
+              "line": 173
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "plan.stoppedOn !== undefined",
+          "reason": "A valid local calendar date compared with undefined stoppedOn is false, so removing the undefined guard selects the identical status branch."
+        },
+        {
+          "location": {
+            "end": {
               "column": 29,
-              "line": 181
+              "line": 257
             },
             "start": {
               "column": 5,
-              "line": 181
+              "line": 257
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -252,11 +268,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 229
+              "line": 312
             },
             "start": {
               "column": 13,
-              "line": 229
+              "line": 312
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -268,11 +284,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 229
+              "line": 312
             },
             "start": {
               "column": 13,
-              "line": 229
+              "line": 312
             }
           },
           "mutatorName": "EqualityOperator",
@@ -283,12 +299,60 @@
         {
           "location": {
             "end": {
+              "column": 83,
+              "line": 360
+            },
+            "start": {
+              "column": 81,
+              "line": 360
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The fallback array is only used when no exception matches the occurrence key. The injected string has no matching planId or date, so occurrenceAt ignores it and returns the same occurrence."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 87,
+              "line": 361
+            },
+            "start": {
+              "column": 85,
+              "line": 361
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The fallback array is only used when no fulfillment matches the occurrence key. The injected string has no matching planId or date and is filtered out before totals are summed, so the occurrence is unchanged."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 40,
+              "line": 376
+            },
+            "start": {
+              "column": 38,
+              "line": 376
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The extra sentinel only adds an undefined date to the candidate Set. expectedInMonth compares that undefined date with the month bounds and drops it, leaving the same projected occurrences."
+        },
+        {
+          "location": {
+            "end": {
               "column": 34,
-              "line": 318
+              "line": 441
             },
             "start": {
               "column": 10,
-              "line": 318
+              "line": 441
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -300,11 +364,11 @@
           "location": {
             "end": {
               "column": 40,
-              "line": 361
+              "line": 488
             },
             "start": {
               "column": 7,
-              "line": 361
+              "line": 488
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -316,11 +380,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 401
+              "line": 544
             },
             "start": {
               "column": 11,
-              "line": 401
+              "line": 544
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -332,11 +396,11 @@
           "location": {
             "end": {
               "column": 26,
-              "line": 671
+              "line": 894
             },
             "start": {
               "column": 7,
-              "line": 671
+              "line": 894
             }
           },
           "mutatorName": "ConditionalExpression",

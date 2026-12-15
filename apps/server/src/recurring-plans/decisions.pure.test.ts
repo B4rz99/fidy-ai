@@ -15,6 +15,7 @@ import {
   applyRecurringEdit,
   emptyRecurringDocument,
   filterRecurring,
+  observeRecurringPlan,
   projectDates,
   projectRecurringMonth,
   proposeRecurringMatches,
@@ -1522,6 +1523,129 @@ it("does not automatically associate estimated Money even when the current estim
       mark: { ...associatedMark, automatic: true },
     })
   ).toBe(false);
+});
+
+it("observes missing, scheduled, active and paused plans on exact calendar boundaries", () => {
+  const base = createdPlan();
+
+  const paused = command(
+    command(command(base, { kind: "lifecycle", planId, date: "2026-01-10", action: "pause" }), {
+      kind: "lifecycle",
+      planId,
+      date: "2026-01-20",
+      action: "resume",
+    }),
+    { kind: "lifecycle", planId, date: "2026-02-01", action: "pause" }
+  );
+
+  expect(
+    Option.isNone(
+      Effect.runSync(
+        observeRecurringPlan({ document: base, planId: "missing", date: "2026-01-31" })
+      )
+    )
+  ).toBe(true);
+  expect(
+    Option.getOrThrow(
+      Effect.runSync(observeRecurringPlan({ document: base, planId, date: "2026-01-30" }))
+    ).status
+  ).toBe("scheduled");
+  expect(
+    Option.getOrThrow(
+      Effect.runSync(observeRecurringPlan({ document: base, planId, date: "2026-01-31" }))
+    ).status
+  ).toBe("active");
+  expect(
+    Option.getOrThrow(
+      Effect.runSync(observeRecurringPlan({ document: paused, planId, date: "2026-02-15" }))
+    ).status
+  ).toBe("paused");
+});
+
+it("reads only the occurrence's own fulfillments and exception despite other retained entries", () => {
+  const otherId = RecurringPlanId.make("20000000-0000-4000-8000-000000000080");
+
+  const otherMark = Schema.decodeSync(RecurringFulfillment)({
+    id: "20000000-0000-4000-8000-000000000081",
+    planId: otherId,
+    date: "2026-01-31",
+    actualDate: "2026-01-31",
+    money: { amount: "50", currency: "COP" },
+    settled: true,
+  });
+
+  const laterMark = Schema.decodeSync(RecurringFulfillment)({
+    id: "20000000-0000-4000-8000-000000000082",
+    planId,
+    date: "2026-02-28",
+    actualDate: "2026-02-28",
+    money: { amount: "25", currency: "COP" },
+    settled: true,
+  });
+
+  let document = command(emptyRecurringDocument(), { kind: "create", id: planId, plan: fixedPlan });
+  document = command(document, {
+    kind: "create",
+    id: otherId,
+    plan: { ...fixedPlan, firstDate: "2026-01-31", counterparty: "Otro" },
+  });
+  document = command(document, {
+    kind: "edit",
+    scope: "once",
+    planId: otherId,
+    date: "2026-01-31",
+    plan: { ...fixedPlan, firstDate: "2026-02-02", counterparty: "Otro" },
+  });
+  document = command(document, { kind: "fulfill", fulfillment: associatedMark });
+  document = command(document, { kind: "fulfill", fulfillment: otherMark });
+  document = command(document, { kind: "fulfill", fulfillment: laterMark });
+
+  const item = Option.getOrThrow(readRecurringOccurrence({ document, planId, date: "2026-01-31" }));
+
+  expect(item.expectedDate).toBe("2026-01-31");
+  expect(item.fulfillments.map((entry) => entry.id)).toEqual([associatedMark.id]);
+  expect(BigDecimal.format(item.completed.amount)).toBe("100");
+});
+
+it("resumes on the exact stop date and closes an open pause that started on that date", () => {
+  const stopped = command(createdPlan(), {
+    kind: "lifecycle",
+    planId,
+    date: "2026-03-01",
+    action: "stop",
+  });
+
+  const resumedSameDay = command(stopped, {
+    kind: "lifecycle",
+    planId,
+    date: "2026-03-01",
+    action: "resume",
+  });
+
+  expect(resumedSameDay.plans[0]?.pauses).toEqual([{ from: "2026-03-01", through: "2026-03-01" }]);
+
+  const paused = command(createdPlan(), {
+    kind: "lifecycle",
+    planId,
+    date: "2026-05-01",
+    action: "pause",
+  });
+
+  const stoppedWhilePaused = command(paused, {
+    kind: "lifecycle",
+    planId,
+    date: "2026-05-01",
+    action: "stop",
+  });
+
+  const resumed = command(stoppedWhilePaused, {
+    kind: "lifecycle",
+    planId,
+    date: "2026-05-20",
+    action: "resume",
+  });
+
+  expect(resumed.plans[0]?.pauses).toEqual([{ from: "2026-05-01", through: "2026-05-20" }]);
 });
 
 it.each([false, true])(

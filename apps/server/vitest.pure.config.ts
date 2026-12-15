@@ -13,6 +13,7 @@ export default defineConfig({
     },
   },
   test: {
+    name: "pure",
     include: [...PURE_TEST_INCLUDE],
     clearMocks: true,
     environment: "node",

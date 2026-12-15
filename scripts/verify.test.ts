@@ -25,15 +25,15 @@ set -eu
 [[ "$*" == *"--maxWorkers=2"* ]] || exit 3
 suite=other
 if [[ "$*" == *"apps/cli"* ]]; then suite=cli; fi
-if [[ "$*" == *"test:pure"* ]]; then suite=pure; fi
+if [[ "$*" == *"test:coverage"* ]]; then suite=coverage; fi
 printf 'CHECK %s\\n' "$*"
 if [[ "$suite" == other ]]; then exit 0; fi
 touch "\${UNIT_RENDEZVOUS}/$suite"
 for attempt in {1..100}; do
-  if [[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/pure" ]]; then break; fi
+  if [[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/coverage" ]]; then break; fi
   sleep 0.01
 done
-[[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/pure" ]] || exit 2
+[[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/coverage" ]] || exit 2
 [[ "\${FAIL_SUITE:-}" != "$suite" ]] || exit 1
 `
         ),
@@ -47,7 +47,7 @@ done
       [
         "",
         (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stdout).match(/^CHECK /gmu)).toHaveLength(7),
+          expect(decode(result.stdout).match(/^CHECK /gmu)).toHaveLength(6),
       ],
       [
         "cli",
@@ -55,12 +55,12 @@ done
           expect(decode(result.stderr)).toContain("CLI behavior tests"),
       ],
       [
-        "pure",
+        "coverage",
         (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stderr)).toContain("Server pure tests"),
+          expect(decode(result.stderr)).toContain("Server coverage tests"),
       ],
     ] as const) {
-      Bun.spawnSync(["rm", "-f", `${directory}/cli`, `${directory}/pure`]);
+      Bun.spawnSync(["rm", "-f", `${directory}/cli`, `${directory}/coverage`]);
 
       const result = Bun.spawnSync(
         [

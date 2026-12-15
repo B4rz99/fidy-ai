@@ -148,14 +148,12 @@ const checks: Array<Check> = [
   ]),
   rootCheck("builds", "Portable web build", ["bun", "run", "build:artifacts"]),
   rootCheck("builds", "Worker document parsing proof", ["bun", "run", "check:document-parsing"]),
-  rootCheck("unit", "Server pure tests", ["bun", "run", "test:pure"]),
-  rootCheck("unit", "Server unit tests", [
+  rootCheck("unit", "Server coverage tests", [
     "bun",
     "run",
     "--cwd",
     "apps/server",
-    "test",
-    "--coverage.enabled=false",
+    "test:coverage",
   ]),
   rootCheck("cloudflare-adapters", "Cloudflare adapter tests", [
     "bun",

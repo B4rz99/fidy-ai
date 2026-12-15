@@ -733,6 +733,7 @@
     {
       "files": [
         "apps/server/vitest.config.ts",
+        "apps/server/vitest.coverage.config.ts",
         "apps/server/vitest.pure.config.ts",
         "apps/server/vitest.mutation.config.ts",
         "apps/server/stryker.config.mjs",

@@ -34,8 +34,11 @@ bun run --cwd apps/web test test/transport/client.node.test.ts
 `tools/contracts`, not every `contract.test.ts`. “No test files found” requires checking the selected
 config's `include`/`exclude` and path, not changing the suite or claiming success.
 
-The pure and unit server configs enable whole-scope coverage. Disable it only for focused iteration;
-then run the relevant unfiltered gate with normal coverage. A focused pass is not full verification.
+The pure server config enables whole-scope coverage over `*.pure.ts`. The `test:coverage` run executes
+the pure and unit projects together with merged Istanbul coverage and per-glob thresholds: lines 90 for
+`src/**/*.pure.ts` and 85/80/75/85 over the 210-file scope (pure, declarations and the generated
+manifest). The unit config runs without coverage. Disable coverage only for focused iteration; then run
+the relevant unfiltered gate with normal coverage. A focused pass is not full verification.
 
 ## Test styles
 

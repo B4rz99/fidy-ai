@@ -95,6 +95,7 @@
     "contracts:digest": "bun tools/contracts/digest-artifacts.ts contracts/openapi.json contracts/operation-policy.json",
     "test:contracts": "bun --bun vitest run --config tools/contracts/vitest.config.ts",
     "test": "bun --bun vitest run --config vitest.config.ts",
+    "test:coverage": "bun --bun vitest run --config vitest.coverage.config.ts",
     "test:hosted-inference": "bun --bun vitest run src/hosted-inference/conformance.test.ts src/hosted-inference/operations.test.ts src/hosted-inference/openai.test.ts --coverage.enabled=false",
     "test:pure": "bun --bun vitest run --config vitest.pure.config.ts",
     "test:cloudflare": "bun --bun vitest run --config tools/cloudflare/vitest.config.ts",

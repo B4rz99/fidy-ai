@@ -29,6 +29,8 @@ const invalidStatus = 400;
 
 const redirectStatus = 303;
 
+const forbiddenStatus = 403;
+
 type Response = Awaited<ReturnType<Miniflare["dispatchFetch"]>>;
 
 const appHeaders = { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.9" };
@@ -238,16 +240,26 @@ const signsFixtureIn = Effect.fn(function* () {
   expect(yield* userOf(runtime, login.pairing)).toBe(appFixtureUsers.alice.userId);
 });
 
-const formCallback = (
-  runtime: Miniflare,
-  form: Readonly<Record<string, string>>,
-  cookie: string
-): Effect.Effect<Response> =>
+const appleOrigin = "https://appleid.apple.com";
+
+const formPost = ({
+  runtime,
+  path,
+  origin,
+  form,
+  cookie,
+}: Readonly<{
+  runtime: Miniflare;
+  path: string;
+  origin: string;
+  form: Readonly<Record<string, string>>;
+  cookie: string;
+}>): Effect.Effect<Response> =>
   native(() =>
-    runtime.dispatchFetch(api + appleProviderPaths.callback, {
+    runtime.dispatchFetch(api + path, {
       method: "POST",
       headers: {
-        origin: "https://appleid.apple.com",
+        origin,
         "content-type": "application/x-www-form-urlencoded",
         "CF-Connecting-IP": "192.0.2.9",
         cookie,
@@ -256,6 +268,13 @@ const formCallback = (
       redirect: "manual",
     })
   );
+
+const formCallback = (
+  runtime: Miniflare,
+  form: Readonly<Record<string, string>>,
+  cookie: string
+): Effect.Effect<Response> =>
+  formPost({ runtime, path: appleProviderPaths.callback, origin: appleOrigin, form, cookie });
 
 const signsUpOnTheWeb = Effect.fn(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();
@@ -317,6 +336,38 @@ const startedWebCookie = Effect.fn(function* () {
   yield* drained(started);
 });
 
+const refusesOtherCrossSiteOrigins = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { begin } = browser(runtime);
+  const { proof, authorization, cookie } = yield* begin("apple");
+  const form = { state: authorization.searchParams.get("state") ?? "", code: "c0de" };
+
+  const foreignCallback = yield* formPost({
+    runtime,
+    path: appleProviderPaths.callback,
+    origin: "https://attacker.example",
+    form,
+    cookie,
+  });
+
+  expect(foreignCallback.status).toBe(forbiddenStatus);
+  yield* drained(foreignCallback);
+
+  const appleElsewhere = yield* Effect.forEach(
+    [appleProviderPaths.start, appleProviderPaths.status, appleProviderPaths.complete],
+    (path) =>
+      formPost({ runtime, path, origin: appleOrigin, form: proof, cookie }).pipe(
+        Effect.tap(drained)
+      )
+  );
+
+  expect(appleElsewhere.map((response) => response.status)).toEqual([
+    forbiddenStatus,
+    forbiddenStatus,
+    forbiddenStatus,
+  ]);
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Apple", (it) => {
   it.effect(
     "signs the app up and in with an Apple identity token bound by issuer and subject, accepting a private relay address",
@@ -338,5 +389,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
   it.effect(
     "sends the web browser-binding cookie on Apple's cross-site form post",
     startedWebCookie
+  );
+
+  it.effect(
+    "refuses Apple's origin on every route but its callback, and any other cross-site origin on the callback",
+    refusesOtherCrossSiteOrigins
   );
 });

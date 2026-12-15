@@ -149,13 +149,13 @@ export default {
       name: "cross-directory-import-is-relative",
       severity: "error",
       comment:
-        "An import that leaves its directory was written relatively. Across directories imports are aliased (`~/core/transactions/contract`), so a crossing is visible as one and `../../` never has to be counted. Use the `~/` alias. A directory root file may import its own `internal/` implementation relatively, matching the legacy wrapper files.",
+        "An import that leaves its directory was written relatively. Across directories imports are aliased (`~/core/transactions/contract`), so a crossing is visible as one and `../../` never has to be counted. Use the `~/` alias.",
       from: {
         path: "^(src/|src/.*/)[^/]+$",
       },
       to: {
         path: "^src/",
-        pathNot: ["^$1[^/]+$", "^$1internal/"],
+        pathNot: "^$1[^/]+$",
         dependencyTypesNot: ["aliased"],
       },
     },

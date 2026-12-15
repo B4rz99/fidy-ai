@@ -1177,6 +1177,91 @@
           "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
         }
       ]
+    },
+    "src/ingestion/internal/dkim.pure.ts": {
+      "sourceSha256": "4100eac2aaa62cc8a7799ce615f1b4f77d44b8eefcd0e4fb84d6cfb38fd124a6",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 26,
+              "line": 60
+            },
+            "start": {
+              "column": 17,
+              "line": 60
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero the original empty header block fails parseField for its single empty segment. The mutant header block starts with the same empty CRLF-delimited segment, so parseField fails identically and both paths return None. Negative and positive split values behave the same under either comparison."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 20,
+              "line": 65
+            },
+            "start": {
+              "column": 11,
+              "line": 65
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero parseMessage has already rejected the empty header block before this body expression runs. For negative splits both comparisons select the empty body, and for positive splits both select the sliced body, so no parsed message can observe a difference."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 48,
+              "line": 36
+            },
+            "start": {
+              "column": 24,
+              "line": 36
+            }
+          },
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "bytes.length * byteChunk",
+          "original": "bytes.length / byteChunk",
+          "reason": "Extra chunks created past the byte length receive empty subarrays from Uint8Array.subarray, so String.fromCharCode produces an empty string for each and join returns the identical binary text. Every chunk index before the real end uses the same offsets."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 51,
+              "line": 269
+            },
+            "start": {
+              "column": 30,
+              "line": 269
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "from[0] !== undefined",
+          "reason": "from is a dense filter result, so from[0] is always defined whenever from.length equals one. For every other length the first conjunct short-circuits before this test, leaving the original and mutated conditions equivalent."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 45,
+              "line": 125
+            },
+            "start": {
+              "column": 23,
+              "line": 125
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[]",
+          "original": "[\"relaxed\", \"relaxed\"]",
+          "reason": "Destructuring an empty canonicalization pair yields undefined for both methods. canonicalHeader only tests for the literal simple, so undefined and relaxed both select relaxedHeader; canonicalBody likewise selects the relaxed body for both. The implementation therefore behaves identically."
+        }
+      ]
     }
   }
 }

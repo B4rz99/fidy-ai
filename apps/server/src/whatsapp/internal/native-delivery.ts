@@ -11,7 +11,7 @@ import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
 import type { ExternalEventBindings } from "~/directory/directory-contract";
 import { lookupExternalEventRoute, reserveExternalEventRoute } from "~/directory/directory";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   DeliveredObservation,
   DeliverySend,

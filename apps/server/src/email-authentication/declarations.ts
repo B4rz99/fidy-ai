@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { type Brand, Data, type Effect, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { BrowserLoginPairingInvalidApi } from "~/browser-login/declarations";
@@ -15,8 +15,8 @@ import {
   AtomicBatchEligible,
   browserOperationPolicy,
   freshWebSessionOnly,
-} from "~/shell/canonical-policy/contract";
-import { OperationResponse } from "~/shell/public-http/contract";
+} from "~/canonical-policy/declarations";
+import { OperationResponse } from "~/public-http/declarations";
 
 export const emailReplacementPath = "/email/replacement";
 

@@ -2,9 +2,9 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { signedWebhook } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
+import { signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 
 const prior = "CO.573001234567",
   next = "CO.573009876543";

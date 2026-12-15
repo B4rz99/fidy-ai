@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 
-import { withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { attachStanding as standingResponse } from "~/canonical-admission/internal/responses";
 import { repairReceiptAlarm as inspectReceipts } from "~/canonical-admission/internal/local-mutation";
 import {

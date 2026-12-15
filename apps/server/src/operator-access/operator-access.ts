@@ -1,7 +1,7 @@
 import { Clock, DateTime, Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 import { type JWKSCacheInput, createRemoteJWKSet, customFetch, jwksCache, jwtVerify } from "jose";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import type { OutboundHttpService } from "~/shell/outbound-http/operations";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
 
 export type OperatorAccessConfiguration = Readonly<{
   issuer: string;

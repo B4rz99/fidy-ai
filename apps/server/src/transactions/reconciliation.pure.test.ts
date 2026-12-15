@@ -1,6 +1,6 @@
 import { assert, expect, it } from "@effect/vitest";
 import { BigDecimal, Cause, DateTime, Effect, Exit, Function } from "effect";
-import { Currency, Money } from "~/core/_shared/money";
+import { Currency, Money } from "~/kernel/money.pure";
 import {
   IneligibleTransactionPair,
   type ReconciliationMember,

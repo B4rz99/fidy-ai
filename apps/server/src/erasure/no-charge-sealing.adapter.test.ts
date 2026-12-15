@@ -1,9 +1,9 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
-import { alice, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
+import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
+import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
 import { expect } from "vitest";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {

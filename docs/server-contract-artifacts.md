@@ -1,6 +1,6 @@
 # Server contract artifacts
 
-`apps/server/src/shell/api.ts` owns `FidyApi`, the canonical operation declaration. The web
+`apps/server/src/api.ts` owns `FidyApi`, the canonical operation declaration. The web
 application consumes only `@fidy/server/client`; it does not own or copy an API contract.
 
 ## Derived artifacts
@@ -14,7 +14,7 @@ writes:
 - `apps/server/contracts/pat-pairing-openapi.json` from the separate proof-bearing direct API.
 - `apps/server/src/hosted-inference/internal/tool-parameters.generated.json` from the hosted
   operations' input schemas, using the inference owner's provider projection;
-- `apps/server/src/shell/observability/canonical-metadata.generated.json` from every
+- `apps/server/src/observability/canonical-metadata.generated.json` from every
   canonical operation's id, HTTP method and route template.
 
 These files are deterministic review evidence, not declarations. The canonical OpenAPI and operation

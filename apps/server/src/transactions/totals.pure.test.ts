@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, Schema } from "effect";
-import type { Currency } from "~/core/_shared/money";
+import type { Currency } from "~/kernel/money.pure";
 import { CategoryId } from "~/categories/model.pure";
 import type { Direction, EffectiveTransactionAggregate } from "./model.pure";
 import { summarizeTransactionTotals } from "./decisions.pure";

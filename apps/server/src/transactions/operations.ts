@@ -1,11 +1,11 @@
 import { Option, Schema } from "effect";
-import { NextOperations } from "~/shell/public-http/contract";
+import { NextOperations } from "~/public-http/declarations";
 import {
   checkpointSuggestedOperations,
   freePatCaller,
   getCanonicalOperationInput,
   suggestOperation,
-} from "~/shell/canonical-operations/operations";
+} from "~/canonical-operations/operations";
 
 export const nextTransactionPage = ({
   cursor,

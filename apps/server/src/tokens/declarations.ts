@@ -1,10 +1,7 @@
 import { UserId } from "~/identity/model.pure";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { PATActivityHistory } from "~/audit/model.pure";
-import {
-  type CanonicalCapability,
-  CanonicalOperationId,
-} from "~/core/canonical-operations/contract";
+import { type CanonicalCapability, CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { type Brand, Data, type Option, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
@@ -25,7 +22,7 @@ import {
   StartedPATPairing,
   TokenShortId,
 } from "./model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import {
   type CanonicalRejectedFailure,
   NextOperations,
@@ -33,14 +30,14 @@ import {
   OperationResponse,
   Unavailable,
   omittedTag,
-} from "~/shell/public-http/contract";
+} from "~/public-http/declarations";
 import {
   browserOperationPolicy,
   freshWebOrVerifiedWhatsAppHosted,
   freshWebSessionOnly,
   webOrHosted,
   webSessionOnly,
-} from "~/shell/canonical-policy/contract";
+} from "~/canonical-policy/declarations";
 import { type AuditCredentialOperation } from "~/audit/declarations";
 
 export class ManualPATReauthenticationRequired

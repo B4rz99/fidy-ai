@@ -1,5 +1,5 @@
 import { Data, Schema, SchemaTransformation } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 const maximumMemoryTextLength = 2_000;
 

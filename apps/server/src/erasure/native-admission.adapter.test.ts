@@ -4,7 +4,7 @@ import { directoryName, externalReserveUrl } from "~/directory/directory-contrac
 import { BillingRegistration } from "~/subscription/subscription-contract";
 import type { Miniflare } from "miniflare";
 import { ErasureReceipt } from "./model.pure";
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { erasureRegistryName } from "./erasure-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
@@ -18,9 +18,9 @@ import {
   nativeTransactionJourney,
   receivedStatus,
   seed,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeUserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const erase = (
   runtime: Miniflare,

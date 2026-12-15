@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 import { TranscriptText } from "~/agent/model.pure";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
 import {
   InsightTemplateConfiguration,
   type InsightTemplateSender,

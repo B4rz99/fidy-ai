@@ -1,12 +1,9 @@
 import { Transaction, UpdateTransactionInput } from "~/transactions/model.pure";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import {
-  maximumTransactionInputBytes,
-  transactionId,
-} from "../../../cloudflare/canonical-work/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { maximumTransactionInputBytes, transactionId } from "~/canonical-work/canonical-work";
 import { type StoredTransaction, TransactionOutput } from "./transaction-history";
 
 const Input = Schema.toCodecJson(UpdateTransactionInput);

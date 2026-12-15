@@ -1,8 +1,8 @@
 import { canonicalEmailAddressChecks } from "~/email-authentication/model.pure";
 import { BigDecimal, Schema, SchemaTransformation } from "effect";
-import { IanaTimeZone, ServiceMarket } from "~/core/_shared/context";
-import { Money, type ReadonlyMoney } from "~/core/_shared/money";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { IanaTimeZone, ServiceMarket } from "~/kernel/context.pure";
+import { Money, type ReadonlyMoney } from "~/kernel/money.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { TrialPeriod, UserId } from "~/identity/model.pure";
 import { AccessTier } from "~/access-tier/model.pure";
 

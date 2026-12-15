@@ -11,7 +11,7 @@ import {
 import { caseOperatorRequest } from "~/erasure/erasure";
 import { Effect } from "effect";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
-import { ownerCheckRequest, ownerCheckResponse } from "../../cloudflare/maintenance/contract";
+import { ownerCheckRequest, ownerCheckResponse } from "~/maintenance/maintenance-contract";
 import {
   advanceErasureCases,
   confirmLifetimeCase,
@@ -24,11 +24,8 @@ import {
   observeStoreCheck,
   openSqliteStore,
   storeReadiness,
-} from "../../cloudflare/runtime/sqlite/operations";
-import {
-  type StoreReleaseEnvironment,
-  storeReadinessUrl,
-} from "../../cloudflare/runtime/sqlite/contract";
+} from "~/runtime/sqlite/sqlite";
+import { type StoreReleaseEnvironment, storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
 import { erasureStoreHistory } from "./erasure-store";
 
 type ErasureEnvironment = StoreReleaseEnvironment & {

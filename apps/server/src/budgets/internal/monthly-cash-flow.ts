@@ -1,5 +1,5 @@
 import { BigDecimal } from "effect";
-import type { Currency } from "~/core/_shared/money";
+import type { Currency } from "~/kernel/money.pure";
 import type { BudgetStatusQueryParameters, BudgetStatusReport } from "~/budgets/model.pure";
 import type { EffectiveTransactionAggregate } from "~/transactions/model.pure";
 

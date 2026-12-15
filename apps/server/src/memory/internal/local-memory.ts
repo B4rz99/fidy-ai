@@ -14,7 +14,7 @@ import {
   resourceLimitRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { memoriesFromRows } from "./storage";
 
 const quote = Schema.encodeSync(Schema.fromJsonString(Schema.String));

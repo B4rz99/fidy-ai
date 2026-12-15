@@ -26,14 +26,14 @@ import {
   reserveProviderLinkUrl,
   settleProviderLinkUrl,
 } from "~/directory/directory-contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { boundedJsonBody } from "~/http/http";
 import {
   backupRecoveryCodeQuery,
   installBackupRecoveryCode,
   recoveryCodeDigest,
   sampleRecoveryCode,
 } from "~/recovery/recovery";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { findBoundWebSession, readBoundWebSessionProof } from "~/web-session/web-session";
 
 type Directory = Pick<DurableObjectNamespace, "getByName">;

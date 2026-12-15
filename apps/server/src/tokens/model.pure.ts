@@ -8,8 +8,8 @@ import {
   SchemaTransformation,
 } from "effect";
 import { UserId } from "~/identity/model.pure";
-import { CanonicalCapability } from "~/core/canonical-operations/contract";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { CanonicalCapability } from "~/canonical-operations/model.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const PATId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("PATId"))

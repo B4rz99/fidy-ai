@@ -14,7 +14,7 @@ import { revokeOAuthUserConsent } from "~/consent/operations";
 import { liveSessionConditions } from "~/web-session/operations";
 import type { FreshSessionSubject } from "~/web-session/declarations";
 import { readBoundWebSessionProof } from "~/web-session/web-session";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { BootstrapUnavailable } from "~/oauth-agents/oauth-agents-contract";
 import { oauthSession } from "./native-browser";
 import { ConnectionRow, projectConnection } from "./management";

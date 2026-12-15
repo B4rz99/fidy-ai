@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { DateTime, Option, Schema } from "effect";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import {
   formatWhatsAppCounterparty,
   formatWhatsAppLocalDate,

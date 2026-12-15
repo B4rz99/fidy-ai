@@ -5,7 +5,7 @@ import {
 } from "./dashboard-projection";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { BigDecimal, DateTime, Effect, Option, Order, Schema } from "effect";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
 import type { UserId } from "~/identity/model.pure";
@@ -15,8 +15,8 @@ import {
   TransactionId,
 } from "~/transactions/model.pure";
 import { summarizeTransactionTotals } from "~/transactions/decisions.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { resolveDashboardPeriod } from "~/core/_shared/time";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { resolveDashboardPeriod } from "~/kernel/time.pure";
 import { TransactionTotals, TransactionTotalsQuery } from "~/transactions/declarations";
 import { committedResult } from "~/canonical-admission/canonical-admission-contract";
 import { TransactionAggregatesUnavailable } from "~/transactions/transactions-contract";

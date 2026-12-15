@@ -6,7 +6,7 @@ import {
 } from "~/erasure-store/erasure-store";
 import { publicDirectorySchema } from "./credential-schema";
 import { externalRoutesSchema } from "./external-events";
-import type { StoreHistory } from "../../../cloudflare/runtime/sqlite/contract";
+import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
 
 const initialDirectorySchema = [
   `CREATE TABLE session_routes (

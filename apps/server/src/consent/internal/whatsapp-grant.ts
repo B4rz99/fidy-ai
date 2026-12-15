@@ -1,5 +1,5 @@
 import type { WhatsAppGrant } from "~/consent/declarations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 export const whatsappGrantStatement = (grant: WhatsAppGrant): OwnedStatement => ({
   sql: "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(?,?,?,?,?,?,?,?) RETURNING 1",

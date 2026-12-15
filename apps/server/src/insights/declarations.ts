@@ -10,8 +10,8 @@ import {
   ReminderSchedule,
   ReminderScheduleEdit,
 } from "./model.pure";
-import { NotFound, OperationResponse, ValidationFailed } from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+import { NotFound, OperationResponse, ValidationFailed } from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 const InsightParams = Schema.Struct({ id: InsightEventId });
 

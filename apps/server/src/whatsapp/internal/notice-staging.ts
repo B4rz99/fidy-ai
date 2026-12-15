@@ -3,8 +3,8 @@ import { Clock, Effect, Schema } from "effect";
 import type { UserId } from "~/identity/model.pure";
 import { Notice, type NoticeAdmission } from "~/notices/model.pure";
 import { decideNoticeAdmission, scheduleNotice } from "~/notices/decisions.pure";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 
 const StagedTimes = Schema.Array(Schema.Struct({ staged_ms: Schema.Int }));
 

@@ -1,5 +1,5 @@
-import { operationCatalog } from "~/shell/api";
-import { matchesRouteTemplate } from "~/shell/public-http/operations";
+import { operationCatalog } from "~/api";
+import { matchesRouteTemplate } from "~/public-http/operations";
 import { memoryOperationIds } from "./declarations";
 
 const routes = memoryOperationIds.map((id) => {

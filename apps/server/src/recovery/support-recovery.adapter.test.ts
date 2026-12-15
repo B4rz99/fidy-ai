@@ -16,8 +16,8 @@ import { type JWK, SignJWT, exportJWK, generateKeyPair } from "jose";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, assert, expect, it, vi } from "vitest";
 import type { SupportAccessConfiguration } from "./recovery-contract";
-import { OutboundHttpLive } from "../../cloudflare/outbound-http/runtime";
-import { makeAccessSigningKeysOutboundHttp } from "~/shell/outbound-http/operations";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
+import { makeAccessSigningKeysOutboundHttp } from "~/outbound-http/operations";
 import { handleSupportProof } from "~/recovery/internal/support-recovery";
 
 const isRequest = Schema.is(Schema.instanceOf(Request));

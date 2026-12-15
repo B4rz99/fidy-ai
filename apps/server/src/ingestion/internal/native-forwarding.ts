@@ -22,11 +22,11 @@ import { allowanceConsumptionCount } from "~/quotas/quotas";
 
 import { DirectoryWriteUnavailable, type UserStoreBindings } from "~/directory/directory-contract";
 import { reserveExternalEventRoute } from "~/directory/directory";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { stageNotice } from "~/whatsapp/whatsapp";
 import { TranscriptText } from "~/agent/model.pure";
 import { Notice } from "~/notices/model.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 
 const addressOperations = Schema.Literals([
   "ingestion.getEmailForwarding",

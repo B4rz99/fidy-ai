@@ -2,28 +2,28 @@ import { NodeFileSystem } from "@effect/platform-node";
 import {
   nativeClockPlatform,
   nativeTransactionReadPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 import {
   alice,
   makeNativeTransactionJourney,
   nativeBrowserWrite,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import { TransactionInspection } from "./declarations";
 import {
   type AtomicBatchCall,
   AtomicBatchCallId,
   AtomicBatchRejected,
-} from "~/shell/operations/contract";
+} from "~/operations/declarations";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { RestoredTransactionPair, Transaction, TransactionPresentation } from "./model.pure";
-import { encodeMoneyAmount } from "~/core/_shared/money";
-import { ErrorCode, ScopeMissing } from "~/shell/public-http/contract";
-import { transactionNow } from "../../cloudflare/canonical-work/operations";
-import { resolveDashboardPeriod } from "~/core/_shared/time";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
+import { ErrorCode, ScopeMissing } from "~/public-http/declarations";
+import { transactionNow } from "~/canonical-work/canonical-work";
+import { resolveDashboardPeriod } from "~/kernel/time.pure";
+import { IanaTimeZone } from "~/kernel/context.pure";
 
 class TestPromiseFailure extends Data.TaggedError("TestPromiseFailure") {}
 

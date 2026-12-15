@@ -1,10 +1,10 @@
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import { EmailVerificationCode } from "./model.pure";
 
 const setup = Effect.fn(function* (next: string) {

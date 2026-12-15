@@ -3,10 +3,7 @@ import { Clock, Effect, Option, Result, Schema } from "effect";
 import { UserId } from "~/identity/model.pure";
 import { RefundAttemptId } from "~/subscription/model.pure";
 import { LocalRefundWork, RefundWorkFailure } from "~/subscription/subscription-contract";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { RefundSubmissionSnapshot, submission } from "./refund-workflow";
 import { submitCorrection, verifyCardVoid } from "./wompi-refund-client";
 import type { WompiTransportFactory } from "./wompi-runtime";

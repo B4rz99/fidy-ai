@@ -3,7 +3,7 @@ import { Clock, Effect, Schema } from "effect";
 import { ErasureCustodian } from "~/erasure/model.pure";
 import { directoryName } from "~/directory/directory-contract";
 import { pricingName } from "~/subscription/subscription-contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   ErasureHandoff,
   LocalCustody,

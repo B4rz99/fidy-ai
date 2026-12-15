@@ -1,8 +1,8 @@
 import { TransactionPairInput } from "~/transactions/model.pure";
 import { type Effect, type Option, Schema } from "effect";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { maximumTransactionInputBytes } from "../../../cloudflare/canonical-work/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { maximumTransactionInputBytes } from "~/canonical-work/canonical-work";
 
 const Input = Schema.toCodecJson(TransactionPairInput);
 

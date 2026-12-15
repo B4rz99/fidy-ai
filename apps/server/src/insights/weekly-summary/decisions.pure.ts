@@ -4,8 +4,8 @@ import {
   type Money,
   type ReadonlyMoney,
   encodeMoneyAmount,
-} from "~/core/_shared/money";
-import type { IanaTimeZone } from "~/core/_shared/context";
+} from "~/kernel/money.pure";
+import type { IanaTimeZone } from "~/kernel/context.pure";
 import type { Category, CategoryId } from "~/categories/model.pure";
 import type { TransactionPeriod } from "~/transactions/model.pure";
 import { WeeklyPeriods } from "~/insights/model.pure";

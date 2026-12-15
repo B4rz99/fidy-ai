@@ -4,7 +4,7 @@ import { CategoryReference } from "~/categories/model.pure";
 import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import type { UserId } from "~/identity/model.pure";
 import {
   RestoredTransactionPair,
@@ -24,7 +24,7 @@ import {
   missingTransactionMessage,
   pairPolicyMessage,
   unlinkedPairMessage,
-} from "../../../cloudflare/canonical-work/operations";
+} from "~/canonical-work/canonical-work";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
 import {
   TransactionOutput,

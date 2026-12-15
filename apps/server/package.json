@@ -35,14 +35,14 @@
       "default": "./src/ingestion/declarations.ts"
     },
     "./canonical-catalog": {
-      "types": "./src/shell/api.ts",
-      "import": "./src/shell/api.ts",
-      "default": "./src/shell/api.ts"
+      "types": "./src/api.ts",
+      "import": "./src/api.ts",
+      "default": "./src/api.ts"
     },
     "./telemetry-contract": {
-      "types": "./src/shell/observability/contract.ts",
-      "import": "./src/shell/observability/contract.ts",
-      "default": "./src/shell/observability/contract.ts"
+      "types": "./src/observability/declarations.ts",
+      "import": "./src/observability/declarations.ts",
+      "default": "./src/observability/declarations.ts"
     },
     "./hosted-inference-contract": {
       "types": "./src/hosted-inference/declarations.ts",
@@ -50,14 +50,14 @@
       "default": "./src/hosted-inference/declarations.ts"
     },
     "./money": {
-      "types": "./src/core/_shared/money.ts",
-      "import": "./src/core/_shared/money.ts",
-      "default": "./src/core/_shared/money.ts"
+      "types": "./src/kernel/money.pure.ts",
+      "import": "./src/kernel/money.pure.ts",
+      "default": "./src/kernel/money.pure.ts"
     },
     "./product-context": {
-      "types": "./src/core/_shared/context.ts",
-      "import": "./src/core/_shared/context.ts",
-      "default": "./src/core/_shared/context.ts"
+      "types": "./src/kernel/context.pure.ts",
+      "import": "./src/kernel/context.pure.ts",
+      "default": "./src/kernel/context.pure.ts"
     },
     "./browser-bootstrap": {
       "types": "./src/browser-bootstrap.ts",
@@ -85,9 +85,9 @@
       "default": "./src/agent/declarations.ts"
     },
     "./native-http": {
-      "types": "./src/shell/native-http/runtime.ts",
-      "import": "./src/shell/native-http/runtime.ts",
-      "default": "./src/shell/native-http/runtime.ts"
+      "types": "./src/native-http/runtime.ts",
+      "import": "./src/native-http/runtime.ts",
+      "default": "./src/native-http/runtime.ts"
     }
   },
   "scripts": {
@@ -103,12 +103,12 @@
     "test:hosted-inference": "bun --bun vitest run src/hosted-inference/conformance.test.ts src/hosted-inference/operations.test.ts src/hosted-inference/openai.test.ts --coverage.enabled=false",
     "test:core": "bun --bun vitest run --config vitest.core.config.ts",
     "test:whatsapp": "bun --bun vitest run --config vitest.whatsapp.config.ts",
-    "test:cloudflare": "bun --bun vitest run --config cloudflare/vitest.config.ts",
-    "test:cloudflare:watchdog-measure": "FIDY_MEASURE_WATCHDOG=1 bun --bun vitest run --config cloudflare/vitest.config.ts --testTimeout=65000 --coverage.enabled=false cloudflare/maintenance/watchdog-traversal.test.ts",
+    "test:cloudflare": "bun --bun vitest run --config tools/cloudflare/vitest.config.ts",
+    "test:cloudflare:watchdog-measure": "FIDY_MEASURE_WATCHDOG=1 bun --bun vitest run --config tools/cloudflare/vitest.config.ts --testTimeout=65000 --coverage.enabled=false src/maintenance/watchdog-traversal.adapter.test.ts",
     "test:email-interpretation": "bun --bun vitest run --config vitest.email-interpretation.config.ts",
     "test:mutation": "node ../../tools/mutation/run.mjs",
     "check:browser-client": "bun scripts/check-browser-client.ts",
-    "lint:deps": "bun scripts/check-module-layout.ts && bun ../../tools/depcruise/run.mjs . src test scripts tools cloudflare",
+    "lint:deps": "bun scripts/check-module-layout.ts && bun ../../tools/depcruise/run.mjs . src scripts tools",
     "check:lint-guards": "bun scripts/check-lint-guards.ts",
     "test:memory": "bun --bun vitest run --config vitest.config.ts src/memory --coverage.enabled=false"
   },

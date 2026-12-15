@@ -2,7 +2,7 @@ import {
   captureWorkTrace,
   sanitizeWorkTrace,
   workTraceParent,
-} from "../../../cloudflare/runtime/telemetry/operations";
+} from "~/runtime/telemetry/telemetry";
 import { Clock, Effect, Option, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { EmailAddress } from "~/email-authentication/model.pure";
@@ -11,10 +11,7 @@ import {
   NativeLoginEmailWork,
   loginDeliverUrl,
 } from "~/email-authentication/email-authentication-contract";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { MailboxWriteUnavailable } from "./local-mailbox";
 import { issueProofCode } from "./native-mail-delivery";
 import { sendClaimedProof } from "./proof-delivery";

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Option, Ref, Schema } from "effect";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { type HostedInferenceService, type HostedTextResult } from "./declarations";
 import { verifyHostedInferenceConformanceChecks } from "./operations";
 import { makeHostedInferenceFixture } from "./inference-stub.test-fixture";

@@ -59,7 +59,7 @@ AbortSignal, and wrap the body with `highWaterMark: 0` to avoid prefetch. On abo
 consumer cancellation they start native cancellation, handle its rejection, and release the raw
 reader lock without awaiting untrusted cancellation. Normal end also releases the lock. Decode
 unknown chunks before accounting bytes; catch decoder failures as well as rejected reads. See the
-[Cloudflare native transport](../apps/server/cloudflare/outbound-http/runtime.ts) and the linked CLI
+[Cloudflare native transport](../apps/server/src/outbound-http/outbound-http-runtime.ts) and the linked CLI
 transport. Test against the native Fetch adapter with pending and rejected cancellation, not only
 a stub HttpClient.
 

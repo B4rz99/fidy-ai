@@ -1,5 +1,5 @@
 import { Data, type DateTime, type Option, Schema, SchemaTransformation } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const BrowserLoginPairingId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("BrowserLoginPairingId"))

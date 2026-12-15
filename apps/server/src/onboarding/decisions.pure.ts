@@ -1,5 +1,5 @@
 import { Option, type Types } from "effect";
-import { dayMs } from "~/core/_shared/time";
+import { dayMs } from "~/kernel/time.pure";
 import type { PendingConsentExchangeId } from "~/consent/model.pure";
 import type { UserId } from "~/identity/model.pure";
 import {

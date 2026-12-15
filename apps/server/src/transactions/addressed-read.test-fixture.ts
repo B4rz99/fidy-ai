@@ -1,10 +1,10 @@
 import { Option } from "effect";
-import { UserStore as ProductionUserStore } from "../../cloudflare/core-worker";
+import { UserStore as ProductionUserStore } from "~/workers/core-worker";
 import { presentationQuery } from "~/transactions/internal/transaction-history";
 
-export { default } from "../../cloudflare/core-worker";
+export { default } from "~/workers/core-worker";
 
-export * from "../../cloudflare/core-worker";
+export * from "~/workers/core-worker";
 
 export class UserStore extends ProductionUserStore {
   override fetch(request: Request): Promise<Response> {

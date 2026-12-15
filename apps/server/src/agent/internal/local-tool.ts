@@ -9,8 +9,8 @@ import {
   canonicalRejectionStatus,
   isCanonicalRejection,
 } from "~/canonical-admission/canonical-admission-contract";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
-import { atomicBatchOperation } from "~/shell/operations/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
+import { atomicBatchOperation } from "~/operations/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import {
@@ -27,7 +27,7 @@ import { protectConsentStatement } from "~/consent/operations";
 import {
   prepareHostedBatchOwner,
   prepareHostedOwner,
-} from "../../../cloudflare/canonical-operations/operations";
+} from "~/canonical-operations/canonical-operations";
 import {
   admitLocalRequest,
   commitLocalPlan,

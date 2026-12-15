@@ -1,7 +1,7 @@
 import { liveWebSessionAuthority } from "~/identity/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { recordAuthorizedCall } from "~/audit/operations";
-import { jsonStringSchema } from "~/shell/schema-codecs/contract";
+import { jsonStringSchema } from "~/schema-codecs/declarations";
 import { DateTime, Effect, Match, Schema, Struct } from "effect";
 import { Memory, type MemoryCapacityExceeded, type MemoryNotFound } from "./model.pure";
 import {
@@ -10,7 +10,7 @@ import {
   type MemoryAuditOutcome,
   MemoryCapacityExceededApi,
 } from "./declarations";
-import { NotFound } from "~/shell/public-http/contract";
+import { NotFound } from "~/public-http/declarations";
 import { admitMemory } from "./decisions.pure";
 import { HostedInference } from "~/hosted-inference/operations";
 

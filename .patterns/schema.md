@@ -79,7 +79,7 @@ errors containing credentials or provider data.
 
 ## Money: reuse the existing codec
 
-`apps/server/src/core/_shared/money.ts` owns Money and Currency. Its codec validates non-negative
+`apps/server/src/kernel/money.pure.ts` owns Money and Currency. Its codec validates non-negative
 plain decimal text, encodes normalized **non-exponent** text, and checks fractional precision against
 the Currency. Zero is valid until the owning operation requires a positive amount.
 

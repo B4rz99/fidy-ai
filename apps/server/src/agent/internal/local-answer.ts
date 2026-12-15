@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { TranscriptText, TranscriptTurnId } from "~/agent/model.pure";
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { digestBytes } from "~/secret-material/secret-material";
 
 const ProposedAnswer = Schema.Struct({
   id: TranscriptTurnId,

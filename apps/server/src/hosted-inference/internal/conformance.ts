@@ -6,11 +6,11 @@ import {
   UpdateTransactionInput,
 } from "~/transactions/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/agent/model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";
 import { projectRecurringMonth, summarizeRecurring } from "~/recurring-plans/decisions.pure";
 import { RecurringWorkspace } from "~/recurring-plans/declarations";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import {
   HostedActiveRequest,
   HostedContextSection,

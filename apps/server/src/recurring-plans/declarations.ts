@@ -10,8 +10,8 @@ import {
   RecurringSummary,
 } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { OperationResponse, ValidationFailed } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { OperationResponse, ValidationFailed } from "~/public-http/declarations";
 
 export const RecurringWorkspaceQuery = Schema.Struct({
   month: RecurringMonth,

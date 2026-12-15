@@ -13,9 +13,9 @@ import {
   category,
   seed,
   transaction,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { browserOrigins } from "../../cloudflare/runtime/contract";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { browserOrigins } from "~/runtime/runtime-contract";
 
 const privacyRequest = Effect.fnUntraced(function* (
   runtime: Miniflare,

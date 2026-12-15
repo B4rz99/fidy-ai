@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "../../cloudflare/user-store.test-fixture";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 
 import { NativeLoginEmailWork } from "./email-authentication-contract";
 import { loginMailbox as setup } from "./native-login.test-fixture";

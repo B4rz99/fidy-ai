@@ -8,11 +8,11 @@ import {
   type RecurringDisclosure,
 } from "~/subscription/model.pure";
 import type { SubmitPaymentEnrollmentPayload } from "~/subscription/declarations";
-import { WompiEnvironment } from "~/shell/secret-material/contract";
-import { wompiCredentialPrefixes } from "~/shell/secret-material/operations";
-import { browserOrigins } from "../../../cloudflare/runtime/contract";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { readBoundedRequestBody } from "../../../cloudflare/http/operations";
+import { WompiEnvironment } from "~/secret-material/declarations";
+import { wompiCredentialPrefixes } from "~/secret-material/operations";
+import { browserOrigins } from "~/runtime/runtime-contract";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { readBoundedRequestBody } from "~/http/http";
 
 const hexBase = 16;
 

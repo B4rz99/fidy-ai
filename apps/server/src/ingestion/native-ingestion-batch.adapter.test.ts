@@ -2,11 +2,8 @@ import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import {
-  alice,
-  nativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { alice, nativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { batchCallId } from "./statement-batch.test-fixture";
 
 type CreationCall = Readonly<{

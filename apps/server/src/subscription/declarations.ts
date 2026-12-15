@@ -1,5 +1,5 @@
 import { type Brand, Schema } from "effect";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
   BillingAttempt,
@@ -19,8 +19,8 @@ import {
   UpgradeDestination,
   maximumTransientPaymentTokenCharacters,
 } from "./model.pure";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { NotFound, OperationResponse, Unavailable } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { NotFound, OperationResponse, Unavailable } from "~/public-http/declarations";
 
 const getUpgradeUrl = HttpApiEndpoint.get("getUpgradeUrl", "/subscription/upgrade-url", {
   success: OperationResponse(UpgradeDestination),

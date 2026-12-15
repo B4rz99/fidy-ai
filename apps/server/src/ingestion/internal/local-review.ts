@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { hostedStatementSelection } from "./local-statement-scope";
 import { localDetail, missing, readDetail, result } from "./local-review-snapshot";
 import { localReviewMaterial } from "./local-review-material";
@@ -18,7 +18,7 @@ import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
 } from "~/canonical-admission/canonical-admission";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import { ReviewRow, projectReviewSummary } from "./review-store";
 import { reviewPageSelection, reviewRelation } from "./review-page";
 import { ContextRow, contextSql, maximumExcerptCells, projectContext } from "./review-page-context";

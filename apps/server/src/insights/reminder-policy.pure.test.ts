@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Schema } from "effect";
 import { ReminderCadence, ReminderStanding } from "./model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import {
   budgetAlertDeadline,
   latestReminderOccurrence,

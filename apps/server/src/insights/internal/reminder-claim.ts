@@ -8,7 +8,7 @@ import { DeliveryAttemptId, InsightDeliveryAttempt, InsightEvent } from "~/insig
 import { ProactiveInsightTranscriptEntry, TranscriptEntryId } from "~/agent/model.pure";
 import { PreparedProactivityTemplate } from "~/whatsapp/declarations";
 import { chargeLocalProvider } from "~/resource-admission/resource-admission";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 
 type Work = typeof DeliverySend.Type;
 

@@ -18,12 +18,15 @@ export default {
           "^cloudflare/login-email-worker\\.test-fixture\\.ts$",
           "^cloudflare/storage-forward-repair\\.test-fixture\\.ts$",
           "^cloudflare/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
+          "^src/workers/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
+          "^src/(core-http/lost-read|maintenance/native-(monitor|fleet)|transactions/addressed-read|agent/hosted-alarm)\\.test-fixture\\.ts$",
+          "^src/test-support/(capacity-worker|connection-worker|erasure-worker|login-email-worker|storage-forward-repair|user-clock)\\.test-fixture\\.ts$",
           "^(cloudflare|src)/ingestion/email-worker\\.ts$",
           "\\.d\\.mts$",
         ],
       },
       to: {
-        path: "^(cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)|src/ingestion/email-worker\\.ts)$",
+        path: "^(cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)|src/workers/(core-worker|public-worker|operational-canary-workflow)\\.ts|src/ingestion/email-worker\\.ts)$",
       },
     },
     {
@@ -43,11 +46,15 @@ export default {
           "^src/core/transactions/contract\\.ts$",
           "^src/core/_shared/money\\.ts$",
           "^src/core/_shared/context\\.ts$",
+          "^src/api\\.ts$",
+          "^src/observability/trace/declarations\\.ts$",
           "^src/shell/api\\.ts$",
           "^src/shell/observability/trace/contract\\.ts$",
           "^src/shell/authorization/runtime\\.ts$",
           "^src/authorization/runtime\\.ts$",
           "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
+          "^src/canonical-policy/operations\\.ts$",
+          "^src/browser-transport/operations\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",
           "^src/[^/]+/declarations\\.ts$",
@@ -98,7 +105,7 @@ export default {
       comment:
         "The canonical API landmark composes only published declaration contracts and its catalog. It cannot acquire execution, registry, provider, storage or runtime authority. Implementations depend on the assembled API, never the reverse (#612).",
       from: {
-        path: "^src/shell/api\\.ts$",
+        path: "^(?:src/api|src/shell/api)\\.ts$",
       },
       to: {
         path: "^src/",

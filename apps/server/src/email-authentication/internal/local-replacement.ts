@@ -19,13 +19,10 @@ import {
 } from "~/directory/directory-contract";
 import { canonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission";
 import { readBoundWebSessionProof } from "~/web-session/web-session";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { newId } from "~/secret-material/secret-material";
 
 import {
   MailboxWriteUnavailable,

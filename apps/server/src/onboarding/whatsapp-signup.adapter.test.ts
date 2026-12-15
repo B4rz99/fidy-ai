@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { whatsappSignupDisclosure } from "~/consent/operations";
-import { type InboundContent, inboundWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 

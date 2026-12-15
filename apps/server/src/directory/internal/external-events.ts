@@ -1,4 +1,4 @@
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { digestBytes } from "~/secret-material/secret-material";
 import { Hex } from "effect/encoding";
 import { Clock, Effect, Option, Schema } from "effect";
 import { chargeBootstrapWindows } from "./admission";
@@ -11,7 +11,7 @@ import {
   statusLookupAdmissionUrl,
 } from "~/directory/directory-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
 
 const noContentStatus = 204;
 

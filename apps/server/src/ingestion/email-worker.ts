@@ -1,11 +1,11 @@
-import type { TelemetryService } from "~/shell/observability/contract";
+import type { TelemetryService } from "~/observability/declarations";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
 import { receiveForwardedEmail } from "./ingestion-runtime";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,
   workerRelease,
-} from "../../cloudflare/runtime/telemetry/operations";
+} from "~/runtime/telemetry/telemetry";
 import { Effect } from "effect";
 
 type EmailWorker = Readonly<{

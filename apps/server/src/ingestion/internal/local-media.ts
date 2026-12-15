@@ -9,12 +9,8 @@ import { activeProUserCondition } from "~/access-tier/operations";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
 import { allowanceConsumptionCount } from "~/quotas/quotas";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreAdmission, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { type LocalIngestionRequest, NativeMedia } from "~/ingestion/ingestion-contract";
 import { claimIngestionCapacity, updateSharedCapacity } from "./email-capacity";
 import { mediaEvidenceLifetimeMs } from "./media-retention-policy";

@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { expect } from "vitest";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const isolation = Effect.gen(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();

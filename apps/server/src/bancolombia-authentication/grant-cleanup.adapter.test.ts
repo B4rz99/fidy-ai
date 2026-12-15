@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Context, Effect, Exit, Layer, Option, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { exportJWK, exportPKCS8, generateKeyPair } from "jose";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { BancolombiaAuthorizationFailed } from "./bancolombia-authentication-contract";
 import { revokeBancolombiaSandboxGrant } from "./bancolombia-authentication";
 

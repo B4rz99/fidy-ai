@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { NextOperations } from "~/shell/public-http/contract";
+import { NextOperations } from "~/public-http/declarations";
 import {
   type CanonicalAdmissionFailure,
   CanonicalAdmissionUnavailable,

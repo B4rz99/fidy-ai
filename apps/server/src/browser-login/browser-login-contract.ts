@@ -1,6 +1,6 @@
-import { RequestBodyPolicy } from "../../cloudflare/http/contract";
+import { RequestBodyPolicy } from "~/http/http-contract";
 import { Schema } from "effect";
-import type { WebSessionCarrier } from "~/shell/canonical-policy/contract";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 
 export const pairingRedemptionPaths = {
   browser: "/browser/redeem",

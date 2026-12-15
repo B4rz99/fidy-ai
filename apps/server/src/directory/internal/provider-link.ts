@@ -8,7 +8,7 @@ import {
   ReservedProviderLink,
 } from "~/directory/directory-contract";
 import { proveUnbound } from "./provider";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { invalidProvider } from "~/browser-login/browser-login";
 import {
   ProviderLinkConflict,

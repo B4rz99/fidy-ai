@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { Data, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
-import { alice } from "../../cloudflare/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
+import { alice } from "~/test-support/financial-user-store.test-fixture";
 import type { ReviewCommand } from "~/ingestion/model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();

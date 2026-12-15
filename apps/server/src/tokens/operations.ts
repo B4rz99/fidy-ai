@@ -2,9 +2,9 @@ import { ConsentSubject, PATRevocationProtection } from "~/consent/declarations"
 import type { PATActivityAuthority } from "~/audit/declarations";
 import { Effect, Option, Schema } from "effect";
 import { type ActivePATList, type CreateManualPATPayload, PATActivityMetadata } from "./model.pure";
-import { type Unavailable } from "~/shell/public-http/contract";
+import { type Unavailable } from "~/public-http/declarations";
 import { patMetadataQuery, patMetadataResponseFromRows } from "~/tokens/internal/list-pats";
-import { type OwnedStatement, type PreparedRead } from "~/shell/owner-write/contract";
+import { type OwnedStatement, type PreparedRead } from "~/owner-write/declarations";
 import {
   expiredPATConsentIdentities,
   expiredPairingConsentIdentities,

@@ -14,14 +14,14 @@ import {
   detectMonthlySeries,
   normalizeCounterparty,
 } from "~/recurring/decisions.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
-import { Money } from "~/core/_shared/money";
+import { UtcTimestamp } from "~/kernel/time.pure";
+import { Money } from "~/kernel/money.pure";
 import type {
   BudgetContributionCursor,
   RecurringFactPage,
   RecurringFactSnapshot,
 } from "~/transactions/transactions-contract";
-import { transactionId } from "../../../cloudflare/canonical-work/operations";
+import { transactionId } from "~/canonical-work/canonical-work";
 import { RecurringUnavailable } from "~/recurring/recurring-contract";
 import {
   Evidence,

@@ -7,9 +7,9 @@ import {
   HostedTurnRequest,
 } from "~/agent/declarations";
 import { type TranscriptText, type TranscriptTurnId } from "~/agent/model.pure";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   beginTurn,
   channelReply,

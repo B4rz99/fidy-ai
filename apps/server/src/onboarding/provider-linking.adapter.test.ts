@@ -4,17 +4,17 @@ import { Clock, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { BackupRecoveryCode } from "~/recovery/model.pure";
-import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { browserSessionBindingHeader } from "~/browser-transport/declarations";
 import type { AuthenticationProvider } from "~/provider-authentication/declarations";
 import {
   browser,
   chatWith,
   linkingBrowser,
   loginOnlyBrowser,
-} from "../../cloudflare/browser-bootstrap.test-fixture";
-import { inboundWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { browserOrigins } from "../../cloudflare/runtime/contract";
+} from "~/test-support/browser-bootstrap.test-fixture";
+import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { browserOrigins } from "~/runtime/runtime-contract";
 
 const Pairing = Schema.Struct({
   publicCode: Schema.String,

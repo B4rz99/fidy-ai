@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect";
-import { OutboundHttp, type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { OutboundHttp, type OutboundHttpService } from "~/outbound-http/operations";
 import type { EmailDeliveryPortService } from "./declarations";
 import { deliverySender } from "~/email-authentication/internal/delivery";
 

@@ -1,7 +1,7 @@
 import { registryBody, registryObject } from "./registry-object";
 import { Clock, Layer, ManagedRuntime, Option, Schema } from "effect";
 import { ErasureUnavailable } from "~/erasure-store/erasure-store-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import type { ErasureRegistry } from "~/erasure/erasure-contract";
 import { checkRegistryKey, checkRegistryValue } from "./registry-value";
 

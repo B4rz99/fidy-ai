@@ -174,7 +174,9 @@ export default {
           "(^|.*/)(?:server|apps/server|node_modules/@fidy/server)/src/(?:" +
           "(?:client|browser-bootstrap|browser-transport|browser-http)\\.ts|" +
           "core/(?:dashboard/contract|_shared/(?:money|context))\\.ts|" +
-          "dashboard/model\\.pure\\.ts|agent/declarations\\.ts|shell/(?:agent/contract|native-http/runtime)\\.ts)$",
+          "kernel/(?:money|context)\\.pure\\.ts|" +
+          "dashboard/model\\.pure\\.ts|agent/declarations\\.ts|shell/(?:agent/contract|native-http/runtime)\\.ts|" +
+          "native-http/runtime\\.ts)$",
       },
     },
     {

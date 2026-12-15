@@ -1,4 +1,4 @@
-import { sanitizeWorkTrace } from "../../../cloudflare/runtime/telemetry/operations";
+import { sanitizeWorkTrace } from "~/runtime/telemetry/telemetry";
 import { type Cause, Effect, Schema } from "effect";
 import { RefundAttemptId } from "~/subscription/model.pure";
 import { type RefundReceiveInput } from "~/subscription/subscription-contract";

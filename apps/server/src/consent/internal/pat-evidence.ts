@@ -2,7 +2,7 @@ import type { PATGrantSelection, PairingGrantSelection } from "~/tokens/declarat
 import type { PATRevocationDisclosure } from "~/consent/model.pure";
 import type { FreshSessionSubject } from "~/web-session/declarations";
 import { freshSessionExists, freshSessionParams } from "~/web-session/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 const randomConsentId = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4'
   || substr(hex(randomblob(2)),2) || '-a' || substr(hex(randomblob(2)),2) || '-'

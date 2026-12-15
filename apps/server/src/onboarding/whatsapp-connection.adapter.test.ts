@@ -3,18 +3,18 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";
 import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { browserSessionBindingHeader } from "~/browser-transport/declarations";
 import { whatsappConnectDisclosure, whatsappSignupDisclosure } from "~/consent/operations";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 import { whatsappConnectionPaths } from "./declarations";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { type InboundContent, inboundWith } from "../../cloudflare/signed-whatsapp.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import {
   native,
   nativeBrowserAlarmPlatform,
   nativeBrowserPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 
 const caller = "CO.WebPerson";
 

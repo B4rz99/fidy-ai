@@ -1,8 +1,8 @@
-import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import type { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { patIdentityQuery } from "~/tokens/operations";
 import { Option } from "effect";
 import { authorizedCallStatement } from "./recording";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import type { FreshSessionSubject } from "~/web-session/declarations";
 import { freshSessionExists, freshSessionParams } from "~/web-session/operations";
 import type { AuditedPATOperation, PATAuthority } from "~/tokens/declarations";

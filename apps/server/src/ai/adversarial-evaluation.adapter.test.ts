@@ -1,4 +1,4 @@
-import { openAiTestKey } from "../../cloudflare/openai.test-fixture";
+import { openAiTestKey } from "./openai.test-fixture";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";

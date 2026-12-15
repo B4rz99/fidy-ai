@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, FileSystem, Option, Predicate, Schema } from "effect";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { AccountHints } from "~/transactions/model.pure";
 import { readNotificationEmail } from "./operations";

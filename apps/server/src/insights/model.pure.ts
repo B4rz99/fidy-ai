@@ -1,9 +1,9 @@
 import { Data, DateTime, Option, Schema, Struct } from "effect";
 import { RecurringSeriesConfirmed } from "~/recurring/model.pure";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
-import { MoneyGroups, type ReadonlyMoney } from "~/core/_shared/money";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
+import { MoneyGroups, type ReadonlyMoney } from "~/kernel/money.pure";
 import { ProviderMessageEvidence } from "~/provider-evidence/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const InsightKind = Schema.Literals([
   "budget-threshold",

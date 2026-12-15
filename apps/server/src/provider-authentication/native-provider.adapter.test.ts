@@ -3,12 +3,12 @@ import { Array as Arr, Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browser, loginOnlyBrowser } from "../../cloudflare/browser-bootstrap.test-fixture";
+import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import {
   native,
   nativeBrowserPlatform,
   nativeLoginPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { UserId } from "~/identity/model.pure";
 

@@ -3,7 +3,7 @@ import { renewalGraceMs } from "~/subscription/model.pure";
 import { UserId } from "~/identity/model.pure";
 import { Option, Schema } from "effect";
 import { selectedUserTrialPeriodQuery } from "~/identity/operations";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 import { type SubscriptionReadAuthority as Authority } from "~/subscription/declarations";
 
 const guard = (authority: Option.Option<Authority>): string =>

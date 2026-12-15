@@ -12,8 +12,8 @@ import {
   alice,
   bob,
   nativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const path = "/web/consent",
   auth = path + "/authorization",

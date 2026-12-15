@@ -16,7 +16,7 @@ import {
 import { categoryIds } from "~/categories/model.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
 import type { UserId } from "~/identity/model.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import { DashboardUnavailable, DashboardView } from "~/dashboard/declarations";
 import { renderDashboardView } from "~/dashboard/operations";
 import {
@@ -28,7 +28,7 @@ import {
   validationRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { boundedJsonBody } from "~/http/http";
 import { defaultDocument } from "./dashboard-mutation";
 import { localDashboardFacts } from "./dashboard-view";
 import { editBodyPolicy } from "./edit-body-policy";

@@ -25,8 +25,8 @@ import {
 import { TranscriptText } from "~/agent/model.pure";
 import { ConsentRecordId, DisclosureSnapshot } from "~/consent/model.pure";
 import type { TemplateNoticeKind } from "~/notices/model.pure";
-import { Currency } from "~/core/_shared/money";
-import { type TelemetryHttpStatus } from "~/shell/observability/contract";
+import { Currency } from "~/kernel/money.pure";
+import { type TelemetryHttpStatus } from "~/observability/declarations";
 
 const maximumProviderIdentifierLength = 256;
 

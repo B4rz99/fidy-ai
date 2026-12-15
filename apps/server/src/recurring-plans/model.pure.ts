@@ -1,6 +1,6 @@
 import { BigDecimal, type Brand, DateTime, Option, Schema } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Currency, Money, type ReadonlyMoney } from "~/kernel/money.pure";
 
 const maximumNameLength = 120;
 

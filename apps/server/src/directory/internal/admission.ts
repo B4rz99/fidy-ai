@@ -1,6 +1,6 @@
 import { Clock, Effect, Option } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { unavailable } from "~/browser-login/browser-login";
 
 const minute = 60000;

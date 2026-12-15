@@ -9,8 +9,8 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "~/identity/model.pure";
 import { WebSessionId } from "~/web-session/model.pure";
-import { WebSessionCarrier } from "~/shell/canonical-policy/contract";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import { WebSessionCarrier } from "~/canonical-policy/declarations";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { AuthenticationProvider } from "~/provider-authentication/declarations";
 
 export const directoryName = "directory-v1";

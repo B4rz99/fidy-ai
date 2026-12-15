@@ -3,12 +3,12 @@ import { Effect, Option, Predicate, Schema } from "effect";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
   native,
   nativeCapacityPlatform,
   nativeUserPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 
 import {
   alice,
@@ -21,7 +21,7 @@ import {
   second,
   seed,
   transaction,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 
 const jsonBody = (response: Pick<Response, "json">): Effect.Effect<unknown> =>
   native(() => response.json());

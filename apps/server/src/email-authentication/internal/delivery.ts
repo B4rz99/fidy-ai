@@ -1,12 +1,12 @@
 import { type Cause, Effect, Option, Predicate, Result, Schema } from "effect";
 import type { EmailProofPurpose, EmailVerificationCode } from "~/email-authentication/model.pure";
-import { UnknownJsonString, jsonStringSchema } from "~/shell/schema-codecs/contract";
+import { UnknownJsonString, jsonStringSchema } from "~/schema-codecs/declarations";
 import {
   type OutboundHttpFailure,
   OutboundHttpRequest,
   type OutboundHttpResponse,
-} from "~/shell/outbound-http/contract";
-import type { OutboundHttpService } from "~/shell/outbound-http/operations";
+} from "~/outbound-http/declarations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
 import {
   type EmailDeliveryPortService,
   EmailSendFailed,

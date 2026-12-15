@@ -1,5 +1,5 @@
 import { Clock, Effect, Option, Schema } from "effect";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { drainBootstrapExpiry } from "./expiry";
 import { CallerAnswer, CallerInbound } from "~/onboarding/onboarding-contract";
 import { admitDirectoryCaller } from "~/onboarding/onboarding";

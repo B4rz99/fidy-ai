@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const InstitutionId = Schema.NonEmptyString.check(
   Schema.isPattern(/^[a-z][a-z0-9-]{0,63}$/u)

@@ -1,6 +1,6 @@
 import { Context, Effect, type JsonSchema, Layer } from "effect";
-import { operationCatalog } from "~/shell/api";
-import { hostedOperationBindings } from "~/shell/canonical-operations/operations";
+import { operationCatalog } from "~/api";
+import { hostedOperationBindings } from "~/canonical-operations/operations";
 import { openAiProviderSchema } from "~/hosted-inference/internal/provider-schema";
 import type {
   HostedConformanceCheck,

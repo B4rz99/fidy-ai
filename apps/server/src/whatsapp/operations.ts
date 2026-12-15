@@ -1,4 +1,4 @@
-import { type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
+import { type ReadonlyMoney, encodeMoneyAmount } from "~/kernel/money.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
 import {
   WhatsAppBatchTooLarge,

@@ -7,10 +7,7 @@ import {
 } from "~/directory/directory-contract";
 import { sendIngestionCapacity } from "~/directory/directory";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const capacityCommand = Data.taggedEnum<typeof EmailCapacityCommand.Type>();
 

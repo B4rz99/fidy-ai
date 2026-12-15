@@ -1,1 +1,1 @@
-export { ResourceLimited } from "~/shell/public-http/contract";
+export { ResourceLimited } from "~/public-http/declarations";

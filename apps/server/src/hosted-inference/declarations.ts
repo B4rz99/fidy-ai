@@ -10,10 +10,10 @@ import {
   Schema,
 } from "effect";
 import type { Response } from "effect/ai";
-import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import type { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import type { User } from "~/identity/model.pure";
 import type { ModelSafeText } from "~/ingestion/model.pure";
-import type { Currency } from "~/core/_shared/money";
+import type { Currency } from "~/kernel/money.pure";
 import type { CategoryLabel } from "~/categories/model.pure";
 import {
   type ProactiveTranscriptEntry,

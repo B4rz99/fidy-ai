@@ -5,7 +5,7 @@ import { Cause, Context, DateTime, Effect, Exit, Layer, Predicate, Redacted, Sch
 import { TestClock } from "effect/testing";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify } from "jose";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { BancolombiaAuthenticationFailed } from "./bancolombia-authentication-contract";
 import { verifyBancolombiaSandboxTokenLifecycle } from "./bancolombia-authentication";
 

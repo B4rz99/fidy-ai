@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, type Redacted, Result, Schema } from "effect";
 import type { ConnectionBankCleanup } from "~/connections/connections-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 import { Candidate } from "./cleanup";
 import { retentionStatements } from "./retention";
 import { failed, one } from "./sqlite-browser";

@@ -1,7 +1,7 @@
 import { Data, Schema } from "effect";
-import { CanonicalCapability, CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalCapability, CanonicalOperationId } from "~/canonical-operations/model.pure";
 
-import { maximumAtomicBatchCalls } from "~/shell/operations/contract";
+import { maximumAtomicBatchCalls } from "~/operations/declarations";
 
 const maximumReviewCharacters = 65536;
 

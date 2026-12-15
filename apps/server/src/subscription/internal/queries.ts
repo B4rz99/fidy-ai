@@ -7,7 +7,7 @@ import {
   SubscriptionOffers,
   SubscriptionStatus,
 } from "~/subscription/model.pure";
-import { Unavailable } from "~/shell/public-http/contract";
+import { Unavailable } from "~/public-http/declarations";
 import {
   subscriptionAttemptsQuery,
   subscriptionOffersQuery,

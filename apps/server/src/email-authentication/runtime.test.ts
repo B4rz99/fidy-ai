@@ -3,8 +3,8 @@ import { expect, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { EmailAddress, EmailVerificationCode } from "./model.pure";
-import { OutboundHttpFailure, OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import { jsonStringSchema } from "~/shell/schema-codecs/contract";
+import { OutboundHttpFailure, OutboundHttpRequest } from "~/outbound-http/declarations";
+import { jsonStringSchema } from "~/schema-codecs/declarations";
 import { type EmailDeliveryPortService, EmailSendFailed } from "./declarations";
 import { makeEmailDelivery } from "./runtime";
 

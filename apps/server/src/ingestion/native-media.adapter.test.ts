@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 

@@ -4,12 +4,12 @@ import {
   type InvalidDashboardResult,
   type WidgetNotFound,
 } from "./model.pure";
-import { NotFound, type SuggestedOperation, ValidationFailed } from "~/shell/public-http/contract";
+import { NotFound, type SuggestedOperation, ValidationFailed } from "~/public-http/declarations";
 import {
   type SuggestedOperationCaller,
   checkpointSuggestedOperations,
   suggestOperation,
-} from "~/shell/canonical-operations/operations";
+} from "~/canonical-operations/operations";
 
 import { Effect, Match, Option, Predicate, Schema } from "effect";
 import {

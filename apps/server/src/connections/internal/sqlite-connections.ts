@@ -8,8 +8,8 @@ import {
   notFoundRejection,
   validationRejection,
 } from "~/canonical-admission/canonical-admission-contract";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { admissionFailure, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { institutionsForUser } from "./institution-registration";
 

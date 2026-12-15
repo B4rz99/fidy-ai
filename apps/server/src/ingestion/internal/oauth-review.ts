@@ -6,7 +6,7 @@ import { ReviewCommand } from "~/ingestion/model.pure";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { TransactionExtraction } from "~/transactions/model.pure";
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { digestBytes } from "~/secret-material/secret-material";
 import type { StatementClarificationOperation } from "./clarification-operation";
 
 const maximumReviewRows = 5000;

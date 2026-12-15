@@ -1,16 +1,16 @@
 import { handoffCancelUrl } from "./directory-contract";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import {
   native,
   nativeBrowserPlatform,
   nativeHostedPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 import { webSignupDisclosure } from "~/consent/operations";
 import { ProviderBrowserProof } from "~/provider-authentication/declarations";

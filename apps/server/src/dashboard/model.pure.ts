@@ -2,8 +2,8 @@ import { UserContext } from "~/identity/model.pure";
 import { Category, CategoryId } from "~/categories/model.pure";
 import { Data, Option, Schema, Struct } from "effect";
 import type { Direction, EffectiveTransactionAggregate } from "~/transactions/model.pure";
-import { Currency, MoneyGroups, type ReadonlyMoney } from "~/core/_shared/money";
-import { DashboardPeriod } from "~/core/_shared/time";
+import { Currency, MoneyGroups, type ReadonlyMoney } from "~/kernel/money.pure";
+import { DashboardPeriod } from "~/kernel/time.pure";
 
 const maximumDashboardLabelLength = 80;
 

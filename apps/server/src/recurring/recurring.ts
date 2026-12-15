@@ -1,4 +1,4 @@
-import { withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { repairSeriesAlarm } from "~/recurring/internal/sqlite-series";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect } from "effect";

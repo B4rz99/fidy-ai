@@ -11,13 +11,13 @@ import {
   TransactionSearchQuery,
   maximumTransactionPageSize,
 } from "~/transactions/model.pure";
-import { Currency, encodeMoneyAmount } from "~/core/_shared/money";
+import { Currency, encodeMoneyAmount } from "~/kernel/money.pure";
 import {
   type effectiveHistoryPage,
   effectiveTransactionRelation,
   selectedEffectiveHistoryPage,
 } from "./effective-transaction";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { Data, DateTime, Effect, Option, Schema } from "effect";
 import { PrivacyTransactionPage } from "~/processing-consent/declarations";
 import type { PrivacyTransactionRequest } from "~/processing-consent/declarations";
@@ -28,7 +28,7 @@ import {
   transactionNoStore as noStore,
   transactionFailure,
   transactionUnavailable as unavailable,
-} from "../../../cloudflare/canonical-work/operations";
+} from "~/canonical-work/canonical-work";
 
 type BoundStatement = Readonly<{
   sql: string;

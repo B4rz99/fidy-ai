@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { type NextDayFacts, NextDayStep } from "./model.pure";
 import { decideNextDay } from "./decisions.pure";
 

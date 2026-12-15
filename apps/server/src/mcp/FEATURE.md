@@ -46,12 +46,12 @@ corrupting the Production fixture:
 
 | MCP behavior                                     | Existing integration checks                                                                                                                                                              |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Native catalog and MCP request handling          | [Catalog](./native-catalog.adapter.test.ts), [native reader](./internal/native-reader.adapter.test.ts), [public Worker MCP](../../cloudflare/public-worker-mcp.test.ts)                  |
+| Native catalog and MCP request handling          | [Catalog](./native-catalog.adapter.test.ts), [native reader](./internal/native-reader.adapter.test.ts), [public Worker MCP](../workers/public-worker-mcp.adapter.test.ts)                |
 | OAuth grants, connection lifecycle and discovery | [Grants](../oauth-agents/native-grant.adapter.test.ts), [connections](../oauth-agents/native-connections.adapter.test.ts), [discovery](../oauth-agents/native-discovery.adapter.test.ts) |
 | Allowance and confirmation                       | [Allowance](../oauth-agents/native-allowance.adapter.test.ts), [ingestion confirmation](../oauth-agents/native-ingestion-confirmation.adapter.test.ts)                                   |
-| Atomic canonical User Store work                 | [Canonical User Store](../../cloudflare/canonical-operations/user-store.test.ts)                                                                                                         |
+| Atomic canonical User Store work                 | [Canonical User Store](../canonical-operations/user-store.adapter.test.ts)                                                                                                               |
 
-Run the focused current suite with `bun run --cwd apps/server test:cloudflare src/mcp src/oauth-agents cloudflare/public-worker-mcp.test.ts cloudflare/canonical-operations/user-store.test.ts`.
+Run the focused current suite with `bun run --cwd apps/server test:cloudflare src/mcp src/oauth-agents src/workers/public-worker-mcp.adapter.test.ts src/canonical-operations/user-store.adapter.test.ts`.
 Canonical financial behavior remains the owning feature's testing responsibility.
 
 ## Production audit, 20 October 2026

@@ -1,8 +1,8 @@
 import { type ErasureRegistryNamespace, erasureRegistryName } from "~/erasure/erasure-contract";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { preserveStoreAlarm, withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
-import type { StoreHistory } from "../../cloudflare/runtime/sqlite/contract";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
 import { Clock, Effect, Schema } from "effect";
 import {
   CleanupCommand,

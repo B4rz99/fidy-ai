@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Array as Arr, Effect, FileSystem } from "effect";
 import { expect } from "vitest";
 import { Miniflare } from "miniflare";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const platform = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

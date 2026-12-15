@@ -1,6 +1,6 @@
 import { type Data, DateTime, Match, Option, Predicate, Schema } from "effect";
 import type { Prompt } from "effect/ai";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
 import { readModelSafeText, redactionMarker } from "~/ingestion/model.pure";
 import type { User } from "~/identity/model.pure";
@@ -26,7 +26,7 @@ import {
   type HostedTextContext,
 } from "~/hosted-inference/declarations";
 import type { HostedPromptProjection } from "./adapter";
-import { encodeHostedOperationWireName } from "~/shell/canonical-operations/operations";
+import { encodeHostedOperationWireName } from "~/canonical-operations/operations";
 
 const conversationStyle =
   `Hablas con una persona que organiza su dinero, no con quien desarrolla Fidy. Responde en español colombiano sencillo, cercano y directo. ` +

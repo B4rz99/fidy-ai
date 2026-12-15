@@ -2,7 +2,7 @@ import { marketingSite } from "./marketing-site";
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Config, Effect, Layer, Schema } from "effect";
-import { productionTopology } from "../../apps/server/cloudflare/runtime/contract";
+import { productionTopology } from "../../apps/server/src/runtime/runtime-contract";
 import { forwardingDomain } from "../../apps/server/src/ingestion/model.pure";
 import { resolveStateBackend } from "./deployment-configuration";
 import { installationNames, storageNamespaces } from "./storage-installation";
@@ -95,7 +95,7 @@ const coreWorker = Effect.fn(function* ({
     ...workerPolicy,
     compatibility: apiCompatibility,
     name: installationNames.Core,
-    main: "../../apps/server/cloudflare/core-worker.ts",
+    main: "../../apps/server/src/workers/core-worker.ts",
     crons: ["* * * * *"],
     dev: { host: "127.0.0.1", port: productionTopology.core.localPort, strictPort: true },
     env: {
@@ -192,7 +192,7 @@ export const nativeApplication = Effect.gen(function* () {
     ...workerPolicy,
     compatibility: apiCompatibility,
     name: installationNames.Ingress,
-    main: "../../apps/server/cloudflare/public-worker.ts",
+    main: "../../apps/server/src/workers/public-worker.ts",
     dev: { host: "127.0.0.1", port: productionTopology.ingress.localPort, strictPort: true },
     domain: domain(release, productionTopology.ingress.hostname),
     env: {

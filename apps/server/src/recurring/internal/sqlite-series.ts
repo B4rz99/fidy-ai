@@ -2,7 +2,7 @@ import { ConsentSubject } from "~/consent/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import { UserContext, UserId } from "~/identity/model.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import {
   type CanonicalRejection,
@@ -13,10 +13,7 @@ import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
 } from "~/canonical-admission/canonical-admission";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreAdmission } from "~/runtime/sqlite/sqlite";
 import { readLocalFactPage, readLocalFactSnapshot } from "~/transactions/transactions";
 import { RecurringUnavailable, recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import { type EvaluationStore, advanceEvaluation } from "./evaluation";

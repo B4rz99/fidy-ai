@@ -1,13 +1,13 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import type { EmailAddress } from "~/email-authentication/model.pure";
 import { UserId } from "~/identity/model.pure";
-import { AccessSigningKeysHttp } from "~/shell/outbound-http/operations";
+import { AccessSigningKeysHttp } from "~/outbound-http/operations";
 import { type ProGrantEntry, ProOperatorCommand, ProTarget } from "~/pro-grants/declarations";
-import type { CoreHttpEnvironment } from "../../cloudflare/core-http/contract";
+import type { CoreHttpEnvironment } from "~/core-http/core-http-contract";
 import { directoryName, emailRouteUrl } from "~/directory/directory-contract";
-import { maintenanceName } from "../../cloudflare/maintenance/contract";
-import { boundedJsonBody } from "../../cloudflare/http/operations";
-import { RequestBodyPolicy } from "../../cloudflare/http/contract";
+import { maintenanceName } from "~/maintenance/maintenance-contract";
+import { boundedJsonBody } from "~/http/http";
+import { RequestBodyPolicy } from "~/http/http-contract";
 import { authenticateOperator } from "~/operator-access/operator-access";
 import {
   type BetaAuthority,

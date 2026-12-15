@@ -2,7 +2,7 @@ import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";
-import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
+import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import { ErasureOperatorReceipt } from "./model.pure";
 import { erasureRegistryName } from "./erasure-contract";
 import { ErasureHandoff, localPurgeUrl } from "~/erasure-store/erasure-store-contract";
@@ -13,12 +13,12 @@ import {
   history,
   receivedStatus,
   seed,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import {
   native,
   nativeBillingPlatform,
   nativePurgePlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 
 const anonymousSample =
   '{"serviceMarket":"CO","sourceFormat":"notification-email","sourceProvider":"cloudflare-email","parserRevision":"cloudflare-mime-v1","anonymizationRevision":"structural-tags-v1","structure":{"table":1,"tr":0,"td":0,"p":0,"span":0,"div":0}}';

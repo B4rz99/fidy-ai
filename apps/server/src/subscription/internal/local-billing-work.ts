@@ -4,10 +4,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Predicate, Result, Schema } from "effect";
 import { UserId } from "~/identity/model.pure";
 import { BillingAttemptId } from "~/subscription/model.pure";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   BillingRegistration,
   LocalBillingCollection,

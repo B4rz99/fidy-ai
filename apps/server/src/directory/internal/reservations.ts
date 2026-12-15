@@ -4,7 +4,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { SessionRoute, bootstrapCancelUrl } from "~/directory/directory-contract";
 import { BrowserLoginPairingId } from "~/browser-login/model.pure";
 import { inspectHandoff } from "./provider";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { invalidProvider, unavailable } from "~/browser-login/browser-login";
 
 const SessionRegistration = Schema.Struct({

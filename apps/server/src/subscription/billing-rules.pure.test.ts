@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { paidPeriodFor, renewalPeriod } from "./decisions.pure";
 
 const finalizedAt = DateTime.makeUnsafe("2026-01-31T23:30:00.000Z");

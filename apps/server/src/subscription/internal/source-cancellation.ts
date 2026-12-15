@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { BillingCollectionFailure } from "~/subscription/subscription-contract";
 import { WompiSourceId } from "./wompi-model";
 import { type WompiTransportFactory } from "./wompi-runtime";

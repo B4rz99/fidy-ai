@@ -1,7 +1,7 @@
 import { understoodCategory } from "./sqlite-history";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import type {
   PlanningTransactionFacts,
   PlanningTransactionRange,

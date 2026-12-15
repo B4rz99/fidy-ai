@@ -1,9 +1,9 @@
 import { Predicate, Schema, SchemaAST } from "effect";
 import { oauthResource } from "~/oauth-agents/declarations";
 import { UserId } from "~/identity/model.pure";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { OAuthClientId, OAuthConnectionId, OAuthCredentialId } from "~/oauth-agents/model.pure";
-import type { CatalogOperation, OperationCatalog } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation, OperationCatalog } from "~/canonical-catalog/declarations";
 
 export const mcpCanonicalMetadata = {
   allowance: "co.fidy/canonicalAllowance",

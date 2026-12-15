@@ -21,7 +21,7 @@ import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 import { sendEvidence } from "./weekly-execution";
 
 const retryMs = 60000;

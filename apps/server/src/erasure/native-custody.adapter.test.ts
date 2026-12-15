@@ -1,10 +1,10 @@
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
 import {
   directoryName,
   externalLookupUrl,
   externalReserveUrl,
 } from "~/directory/directory-contract";
-import { maintenanceName, retireLifetimeUrl } from "../../cloudflare/maintenance/contract";
+import { maintenanceName, retireLifetimeUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
@@ -17,9 +17,9 @@ import {
   history,
   receivedStatus,
   seed,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
-import { native, nativeCustodyPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
+import { native, nativeCustodyPlatform } from "~/test-support/user-store.test-fixture";
 import { erasureRegistryName } from "./erasure-contract";
 
 const readWompiScope = Effect.fn(function* (runtime: Miniflare, reference: string) {

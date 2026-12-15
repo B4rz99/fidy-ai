@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import { Budget } from "./model.pure";
 import {
   alice,
@@ -10,8 +10,8 @@ import {
   category,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const readJson = (response: Response): Effect.Effect<unknown> => native(() => response.json());
 

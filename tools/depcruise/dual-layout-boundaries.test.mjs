@@ -56,8 +56,8 @@ await test("declarations import only browser-safe declarations and pure files", 
     "src/example/model.pure.ts",
     "src/core/example/contract.ts",
     "src/other/declarations.ts",
-    "src/shell/public-http/contract.ts",
-    "src/shell/api.ts",
+    "src/public-http/declarations.ts",
+    "src/api.ts",
     "../../node_modules/effect/dist/index.js",
   ]) {
     assert.deepEqual(inspect("src/example/declarations.ts", allowed), [], allowed);

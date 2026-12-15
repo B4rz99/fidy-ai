@@ -2,14 +2,14 @@ import { PaymentEnrollment } from "./model.pure";
 import type { Miniflare, Response as MiniflareResponse } from "miniflare";
 import { SubscriptionEnrollmentGroup } from "./declarations";
 import { type LocalBillingCollection, collectUserBillingUrl } from "./subscription-contract";
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const BillingWire = Data.taggedEnum<typeof LocalBillingCollection.Encoded>();
 

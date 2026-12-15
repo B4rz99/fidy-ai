@@ -1,7 +1,7 @@
 import { Data, Option, Predicate, Schema } from "effect";
 import { type CanonicalToolOutcome, TranscriptText } from "~/agent/model.pure";
 import { ConnectInstitutionResult } from "~/connections/model.pure";
-import { operationCatalog } from "~/shell/api";
+import { operationCatalog } from "~/api";
 import type {
   HostedContinuationEvent,
   HostedConversationChannel,

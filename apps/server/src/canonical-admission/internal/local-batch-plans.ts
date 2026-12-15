@@ -11,10 +11,10 @@ import {
   childRejection as rejectChild,
 } from "~/canonical-admission/canonical-admission-contract";
 import { recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import type { UserId } from "~/identity/model.pure";
-import type { ErrorCode } from "~/shell/public-http/contract";
+import type { ErrorCode } from "~/public-http/declarations";
 
 export type Context = { user: UserId; current: number; storage: DurableObjectStorage } & Partial<{
   hostedTurn: string;

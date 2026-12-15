@@ -28,12 +28,9 @@ import {
 import { proofPolicy } from "~/browser-login/browser-login-contract";
 import { noAuthority } from "~/canonical-admission/canonical-admission";
 import { type ExternalEventNamespace, directoryName } from "~/directory/directory-contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { boundedJsonBody } from "~/http/http";
 import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "~/identity/identity";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { findBoundWebSession, readBoundWebSessionProof } from "~/web-session/web-session";
 import { stageNotice } from "~/whatsapp/whatsapp";
 import {

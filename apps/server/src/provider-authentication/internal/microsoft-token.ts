@@ -12,9 +12,9 @@ import {
 } from "effect";
 import type { HttpClient } from "effect/http";
 import { createLocalJWKSet, decodeJwt, jwtVerify } from "jose";
-import { ProviderOidcHttp } from "~/shell/outbound-http/operations";
-import type { ProviderOidcHttpService } from "~/shell/outbound-http/contract";
-import { loadMicrosoftClientSecret } from "~/shell/secret-material/operations";
+import { ProviderOidcHttp } from "~/outbound-http/operations";
+import type { ProviderOidcHttpService } from "~/outbound-http/declarations";
+import { loadMicrosoftClientSecret } from "~/secret-material/operations";
 import type { Validation, VerifiedProviderIdentity } from "./token-contract";
 
 const OidcRequest = Data.taggedEnum<Parameters<ProviderOidcHttpService["execute"]>[0]>();

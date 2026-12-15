@@ -1,5 +1,5 @@
 import { BigDecimal, Data, Schema } from "effect";
-import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
+import { Currency, Money, type ReadonlyMoney } from "~/kernel/money.pure";
 import { WeeklyPeriods } from "~/insights/model.pure";
 import { CategoryId } from "~/categories/model.pure";
 

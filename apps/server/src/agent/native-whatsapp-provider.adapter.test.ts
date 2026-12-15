@@ -4,9 +4,9 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { chatWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const safeReply = "No pude completar tu solicitud en este momento. Inténtalo más tarde.";

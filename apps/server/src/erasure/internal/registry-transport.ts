@@ -2,8 +2,8 @@ import { checkRegistryKey, checkRegistryValue } from "./registry-value";
 import { Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 import type { ErasureRegistry } from "~/erasure/erasure-contract";
 import { ErasureUnavailable } from "~/erasure-store/erasure-store-contract";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 import { registryBody, registryObject } from "./registry-object";
 
 const origin = "https://erasure-registry.invalid";

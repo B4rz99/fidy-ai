@@ -1,4 +1,4 @@
-import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
+import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import { ErasureCustodian } from "~/erasure/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
@@ -11,8 +11,8 @@ import {
   makeNativeTransactionJourney,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeConnectionPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeConnectionPlatform } from "~/test-support/user-store.test-fixture";
 
 const inspectActiveConnection = Effect.fn(function* (
   journey: Effect.Success<typeof nativeTransactionJourney>

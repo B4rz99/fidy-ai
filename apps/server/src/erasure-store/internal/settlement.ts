@@ -7,7 +7,7 @@ import {
   expireLifetimeUrl,
   maintenanceName,
   retireLifetimeUrl,
-} from "../../../cloudflare/maintenance/contract";
+} from "~/maintenance/maintenance-contract";
 import {
   CleanupCommand,
   CleanupProgress,

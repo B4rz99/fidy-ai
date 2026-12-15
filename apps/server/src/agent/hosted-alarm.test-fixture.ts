@@ -1,16 +1,13 @@
 import { Option } from "effect";
-import {
-  Directory as NativeDirectory,
-  UserStore as NativeUserStore,
-} from "../../cloudflare/core-worker";
+import { Directory as NativeDirectory, UserStore as NativeUserStore } from "~/workers/core-worker";
 
 const statusUnavailable = 503;
 
 const statusNoContent = 204;
 
-export { default } from "../../cloudflare/core-worker";
+export { default } from "~/workers/core-worker";
 
-export * from "../../cloudflare/core-worker";
+export * from "~/workers/core-worker";
 
 export class UserStore extends NativeUserStore {
   private holdChecks = false;

@@ -5,7 +5,7 @@ import {
   toModelSafeText,
 } from "./model.pure";
 import { Array as Arr, Effect, Option, Predicate, Schema } from "effect";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import type { Category, CategoryId } from "~/categories/model.pure";
 import { TransactionExtraction } from "~/transactions/model.pure";
 import {

@@ -11,7 +11,13 @@ export const ProviderIcon = ({
   provider,
 }: Readonly<{ provider: "google" | "microsoft" | "apple" }>): JSX.Element =>
   provider === "apple" ? (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className="size-5"
+      data-provider-icon=""
+    >
       <path d={appleMark} />
     </svg>
   ) : (

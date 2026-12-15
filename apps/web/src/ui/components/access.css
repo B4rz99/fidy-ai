@@ -163,7 +163,8 @@
   padding: 12px 14px;
 }
 [data-access-action="provider"] img,
-[data-access-action="icon"] img {
+[data-access-action="icon"] img,
+[data-access-action] svg[data-provider-icon] {
   width: 20px;
   height: 20px;
   flex: none;

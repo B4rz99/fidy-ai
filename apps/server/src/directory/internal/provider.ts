@@ -280,7 +280,7 @@ export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.carrier FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });

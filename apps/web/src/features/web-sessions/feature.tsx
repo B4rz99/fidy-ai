@@ -5,9 +5,29 @@ import { useRouter } from "@tanstack/react-router";
 import { Cause, Effect } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { type JSX, useState } from "react";
+import { completeLogoutNavigation, createLogoutOperation } from "@/session/logout";
 import { useSession } from "@/session/session-context";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
+import { cn } from "@/ui/class-names";
+
+const SteadyLabel = ({
+  waiting,
+  idle,
+  pending,
+}: Readonly<{ waiting: boolean; idle: string; pending: string }>): JSX.Element => (
+  <span className="grid">
+    <span className={cn("col-start-1 row-start-1", waiting && "invisible")}>{idle}</span>
+    <span className={cn("col-start-1 row-start-1", !waiting && "invisible")}>{pending}</span>
+  </span>
+);
+
+const LogoutEverywhereFailed = (): JSX.Element => (
+  <Alert variant="destructive" role="alert">
+    <AlertTitle>No pudimos confirmar el cierre de tus sesiones</AlertTitle>
+    <AlertDescription>Revisa tu conexión e intenta de nuevo.</AlertDescription>
+  </Alert>
+);
 
 export const LogoutEverywhereFeature = (): JSX.Element => {
   const router = useRouter();
@@ -15,11 +35,10 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
   const { webAuthClient } = router.options.context;
 
   const [logout] = useState(() =>
-    webAuthClient.runtime.fn<() => void>()((onLoggedOut) =>
+    webAuthClient.runtime.fn<{ onLoggedOut: () => void }>()(
       webAuthClient.pipe(
         Effect.flatMap((client) => client.browserLogin.logoutEverywhere()),
-        Effect.andThen(Effect.sync(onLoggedOut)),
-        Effect.orDie
+        createLogoutOperation
       )
     )
   );
@@ -30,9 +49,10 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
 
   const onLogout = (): void => {
     if (status.waiting) return;
-    runLogout(() => {
-      completeLogout();
-      router.navigate({ to: "/login", reloadDocument: true }).catch(() => undefined);
+    completeLogoutNavigation({
+      completeLogout,
+      navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
+      runLogout,
     });
   };
 
@@ -48,12 +68,7 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
           dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.
         </p>
         <div className="settings-section-actions">
-          {failed ? (
-            <Alert variant="destructive" role="alert">
-              <AlertTitle>No pudimos confirmar el cierre de tus sesiones</AlertTitle>
-              <AlertDescription>Revisa tu conexión e intenta de nuevo.</AlertDescription>
-            </Alert>
-          ) : null}
+          {failed ? <LogoutEverywhereFailed /> : null}
           <div>
             <Button
               contentLayout="wrap"
@@ -62,7 +77,11 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
               type="button"
               variant="outline"
             >
-              {status.waiting ? "Cerrando sesiones…" : "Cerrar sesión en todos los dispositivos"}
+              <SteadyLabel
+                waiting={status.waiting}
+                idle="Cerrar sesión en todos los dispositivos"
+                pending="Cerrando sesiones…"
+              />
             </Button>
           </div>
         </div>

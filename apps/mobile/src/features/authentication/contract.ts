@@ -1,4 +1,4 @@
-import { AuthenticationProviderSchema } from "@fidy/server/client";
+import { AuthenticationProviderSchema, type BackupRecoveryCode } from "@fidy/server/client";
 import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 
 export const Provider = AuthenticationProviderSchema;
@@ -92,15 +92,15 @@ export const SheetOutcome = Schema.Union([SheetReturned, SheetDismissed]);
 
 export type SheetOutcome = typeof SheetOutcome.Type;
 
-export class ProviderSheet extends Context.Service<
-  ProviderSheet,
-  { readonly open: (url: string) => Effect.Effect<SheetOutcome> }
->()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
-
 export class NativeActionFailed extends Schema.TaggedError<
   NativeActionFailed,
   { readonly brand: unique symbol }
 >()("NativeActionFailed", {}) {}
+
+export class ProviderSheet extends Context.Service<
+  ProviderSheet,
+  { readonly open: (url: string) => Effect.Effect<SheetOutcome, NativeActionFailed> }
+>()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
 
 export class ExternalPage extends Context.Service<
   ExternalPage,
@@ -114,7 +114,11 @@ export class ExternalPage extends Context.Service<
 
 export class RecoveryClipboard extends Context.Service<
   RecoveryClipboard,
-  { readonly copy: (code: Redacted.Redacted<string>) => Effect.Effect<void, NativeActionFailed> }
+  {
+    readonly copy: (
+      code: Redacted.Redacted<BackupRecoveryCode>
+    ) => Effect.Effect<void, NativeActionFailed>;
+  }
 >()("@fidy/mobile/features/authentication/contract/RecoveryClipboard") {
   static readonly memory: Layer.Layer<RecoveryClipboard> = Layer.succeed(
     this,

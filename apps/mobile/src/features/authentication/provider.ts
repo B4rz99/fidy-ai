@@ -1,5 +1,6 @@
 import {
   AppProviderReturnProof,
+  type BackupRecoveryCode,
   type StartedBrowserLoginPairing,
   appProviderPaths,
   appProviderReturnParameter,
@@ -44,15 +45,19 @@ const authorizeUrl = (
 
 const decodeReturnProof = Schema.decodeUnknownOption(AppProviderReturnProof);
 
+const returnParameterOf = Option.liftThrowable((url: string) =>
+  new URL(url).searchParams.get(appProviderReturnParameter)
+);
+
 const returnProofOf = (outcome: SheetOutcome): Option.Option<typeof AppProviderReturnProof.Type> =>
   Predicate.isTagged(outcome, "Returned")
-    ? decodeReturnProof(new URL(outcome.url).searchParams.get(appProviderReturnParameter))
+    ? Option.flatMap(returnParameterOf(outcome.url), decodeReturnProof)
     : Option.none();
 
 export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   attempt: ProviderAttempt,
   pairing: StartedBrowserLoginPairing
-): Effect.fn.Return<Option.Option<Redacted.Redacted<string>>, SessionFailure> {
+): Effect.fn.Return<Option.Option<Redacted.Redacted<BackupRecoveryCode>>, SessionFailure> {
   const { client, provider, sheet } = attempt;
 
   const proof = {
@@ -75,7 +80,9 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
       Effect.catch(logged("Provider authentication did not start", "Unavailable"))
     );
 
-  const outcome = yield* sheet.open(authorizeUrl(attempt, ticket));
+  const outcome = yield* sheet
+    .open(authorizeUrl(attempt, ticket))
+    .pipe(Effect.catch(logged("The provider sheet did not open", "Unavailable")));
 
   const { status } = yield* client.appProviderAuthentication
     .status({ params, payload: proof })
@@ -108,6 +115,6 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
     );
 
   return completion.status === "created"
-    ? Option.some(Redacted.make(Redacted.value(completion.backupRecoveryCode)))
+    ? Option.some(completion.backupRecoveryCode)
     : Option.none();
 });

@@ -265,7 +265,20 @@ const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
   });
 
   expect(user.status).toBe(okStatus);
-  yield* drained(user);
+
+  const { data } = yield* json(user, Schema.Struct({ data: Schema.Struct({ id: Schema.String }) }));
+
+  const store = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: data.id })
+  );
+
+  expect(
+    yield* native(() =>
+      store.exec(
+        "SELECT substr(disclosure_message_id,1,4) AS disclosure,substr(decision_message_id,1,4) AS decision FROM consent_history"
+      )
+    )
+  ).toEqual([{ disclosure: "app:", decision: "app:" }]);
 
   const login = yield* signIn(runtime, { provider, subject: "app-user", intent: "login" });
 

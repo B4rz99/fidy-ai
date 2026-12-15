@@ -1,11 +1,16 @@
 import { appProviderReturn } from "@fidy/server/client";
 import { Effect, Layer } from "effect";
 import { dismissAuthSession, openAuthSessionAsync } from "expo-web-browser";
-import { ProviderSheet, SheetDismissed, type SheetOutcome, SheetReturned } from "./contract";
-import { failureDiagnostic } from "@/transport/diagnostics";
+import {
+  NativeActionFailed,
+  ProviderSheet,
+  SheetDismissed,
+  type SheetOutcome,
+  SheetReturned,
+} from "./contract";
 
-const open = (url: string): Effect.Effect<SheetOutcome> =>
-  Effect.callback<SheetOutcome>((resume) => {
+const open = (url: string): Effect.Effect<SheetOutcome, NativeActionFailed> =>
+  Effect.callback<SheetOutcome, NativeActionFailed>((resume) => {
     openAuthSessionAsync(url, appProviderReturn, { preferEphemeralSession: true }).then(
       (result) =>
         resume(
@@ -15,12 +20,7 @@ const open = (url: string): Effect.Effect<SheetOutcome> =>
               : SheetDismissed.make({})
           )
         ),
-      (cause: unknown) =>
-        resume(
-          Effect.logWarning("The provider sheet did not open", failureDiagnostic(cause)).pipe(
-            Effect.as(SheetDismissed.make({}))
-          )
-        )
+      () => resume(Effect.fail(NativeActionFailed.make({})))
     );
 
     return Effect.sync(dismissAuthSession);

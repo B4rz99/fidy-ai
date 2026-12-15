@@ -185,7 +185,11 @@ const Link = ({
     hitSlop={linkHitSlop}
     style={({ pressed }) => ({ opacity: pressed ? pressedOpacity : 1 })}
   >
-    <Text variant="label" tone="primary" style={{ textDecorationLine: "underline" }}>
+    <Text
+      variant="label"
+      tone="primary"
+      style={{ textAlign: "center", textDecorationLine: "underline" }}
+    >
       {children}
     </Text>
   </Control>
@@ -290,7 +294,15 @@ const Consent = ({
   const palette = usePalette();
 
   return (
-    <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }}>
+    <View
+      style={{
+        flexDirection: "row",
+        gap: spacing.md,
+        alignItems: "flex-start",
+        paddingVertical: spacing.sm,
+        minHeight: control.minimumHeight,
+      }}
+    >
       <Control
         testID="consent"
         accessibilityRole="checkbox"
@@ -321,20 +333,12 @@ const Consent = ({
           </Text>
         ) : null}
       </Control>
-      <Text variant="body" tone="primary" style={{ flex: 1 }}>
-        Acepto el tratamiento de datos descrito en la{" "}
-        <Text
-          variant="body"
-          tone="primary"
-          accessibilityRole="link"
-          onPress={actions.onOpenPolicy}
-          suppressHighlighting={false}
-          style={{ textDecorationLine: "underline" }}
-        >
-          Política de privacidad
+      <View style={{ flex: 1, alignItems: "flex-start" }}>
+        <Text variant="body" tone="primary">
+          Acepto el tratamiento de datos descrito en la
         </Text>
-        .
-      </Text>
+        <Link onPress={actions.onOpenPolicy}>Política de privacidad</Link>
+      </View>
     </View>
   );
 };
@@ -357,6 +361,8 @@ const Screen = ({ id, children }: Readonly<{ id: string; children: ReactNode }>)
     >
       <Image
         source={logo}
+        accessible
+        accessibilityRole="image"
         accessibilityLabel="Fidy"
         style={{ ...logoSize, borderRadius: rounded.control }}
       />
@@ -386,7 +392,7 @@ const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element 
   <View
     style={{ marginTop: "auto", alignItems: "center", gap: spacing.xs, paddingTop: spacing.lg }}
   >
-    <Text variant="body" tone="secondary">
+    <Text variant="body" tone="secondary" style={{ textAlign: "center" }}>
       ¿Perdiste el acceso a tu cuenta?
     </Text>
     <Link onPress={onOpen}>Recupérala en app.fidyapp.com</Link>

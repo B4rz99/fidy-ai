@@ -1,8 +1,9 @@
 import { appProviderReturn } from "@fidy/server/client";
 import { Context, Effect, Layer } from "effect";
-import { HttpClient, type HttpClientError } from "effect/http";
+import { HttpClient } from "effect/http";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import {
+  NativeActionFailed,
   ProviderSheet,
   SheetDismissed,
   type SheetOutcome,
@@ -11,11 +12,6 @@ import {
 import type { FixtureName } from "./login-approval.fixture";
 
 const dismissedIdentity = "dismiss";
-
-const failedSheet = (cause: HttpClientError.HttpClientError): Effect.Effect<SheetOutcome> =>
-  Effect.logWarning("The fixture provider sheet failed", failureDiagnostic(cause)).pipe(
-    Effect.as(SheetDismissed.make({}))
-  );
 
 const sheetOutcome = (location: string): SheetOutcome =>
   location.startsWith(appProviderReturn)
@@ -52,7 +48,12 @@ const fixtureSheets = (client: HttpClient.HttpClient) => {
           const returned = yield* follow(approved.location, authorized.cookie);
 
           return sheetOutcome(returned.location);
-        }).pipe(Effect.catch(failedSheet)),
+        }).pipe(
+          Effect.tapError((cause) =>
+            Effect.logWarning("The fixture provider sheet failed", failureDiagnostic(cause))
+          ),
+          Effect.mapError(() => NativeActionFailed.make({}))
+        ),
     });
 };
 

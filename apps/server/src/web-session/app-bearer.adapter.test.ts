@@ -11,6 +11,7 @@ import {
 } from "~/browser-transport/declarations";
 import { logoutEverywherePath } from "./declarations";
 import {
+  type FixtureUser,
   appBearerAs,
   appFixtureUsers,
   approvePairingAs,
@@ -22,6 +23,8 @@ import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fi
 const api = `https://${productionTopology.ingress.hostname}`;
 
 const alice = appFixtureUsers.alice;
+
+const bob = appFixtureUsers.bob;
 
 const hardLifetimeMs = 7776000000;
 
@@ -169,7 +172,7 @@ const appSessionRefusedAsCookie = Effect.gen(function* () {
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
 });
 
-const browserLogin = Effect.fn(function* (runtime: Miniflare) {
+const browserLogin = Effect.fn(function* (runtime: Miniflare, user: FixtureUser = alice) {
   const browser = { origin: browserOrigins.production };
   const started = yield* call(runtime, "/web/pairings", { ...read(browser), method: "POST" });
 
@@ -178,7 +181,7 @@ const browserLogin = Effect.fn(function* (runtime: Miniflare) {
   const proof: unknown = yield* native(() => started.json());
   const pairing = yield* Schema.decodeUnknownEffect(StartedBrowserLoginPairing)(proof);
 
-  expect((yield* approvePairingAs(runtime, alice.caller, pairing.publicCode)).ok).toBe(true);
+  expect((yield* approvePairingAs(runtime, user.caller, pairing.publicCode)).ok).toBe(true);
 
   const redeemed = yield* call(runtime, "/web/pairings/redeem", {
     method: "POST",
@@ -284,6 +287,52 @@ const logoutEverywhere = refusedAfter((runtime) =>
     expect(yield* bindingOf(runtime, browser)).toBe(null);
   }).pipe(Effect.orDie)
 );
+
+const logoutEverywhereRefusesForgedRequests = Effect.gen(function* () {
+  const { runtime, session } = yield* signedIn;
+  const browser = yield* browserLogin(runtime);
+  const binding = (yield* bindingOf(runtime, browser)) ?? "";
+  const cookie = { cookie: browser.cookie };
+
+  const forged = [
+    browser,
+    { ...browser, [browserSessionBindingHeader]: "forged" },
+    { ...cookie, [browserSessionBindingHeader]: binding },
+    { ...cookie, origin: "https://attacker.example", [browserSessionBindingHeader]: binding },
+  ];
+
+  const statuses = yield* Effect.forEach(forged, (headers) =>
+    Effect.map(call(runtime, logoutEverywherePath, send("POST", headers)), ({ status }) => status)
+  );
+
+  expect(statuses).toEqual([401, 401, 403, 403]);
+  expect(yield* bindingOf(runtime, browser)).toBe(binding);
+  expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
+}).pipe(Effect.orDie);
+
+const logoutEverywhereKeepsOtherUsers = Effect.gen(function* () {
+  const { runtime, session } = yield* signedIn;
+
+  yield* prepareFixtureUser(runtime, bob);
+
+  const bobSession = yield* appBearerAs(runtime, bob);
+  const aliceBrowser = yield* browserLogin(runtime, alice);
+  const bobBrowser = yield* browserLogin(runtime, bob);
+  const aliceBinding = yield* bindingOf(runtime, aliceBrowser);
+  const bobBinding = (yield* bindingOf(runtime, bobBrowser)) ?? "";
+
+  const revoked = yield* call(
+    runtime,
+    logoutEverywherePath,
+    send("POST", { ...bobBrowser, [browserSessionBindingHeader]: bobBinding })
+  );
+
+  expect(revoked.status).toBe(204);
+  expect(yield* bindingOf(runtime, bobBrowser)).toBe(null);
+  expect((yield* call(runtime, "/user", read(bearer(bobSession)))).status).toBe(401);
+  expect(yield* bindingOf(runtime, aliceBrowser)).toBe(aliceBinding);
+  expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
+}).pipe(Effect.orDie);
 
 const browserOnly = [
   { path: browserSessionBindingPath, method: "GET" },
@@ -432,6 +481,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("an app bearer stops authorizing after Consent withdrawal", () => consentWithdrawal);
   test.effect("app logout revokes the WebSession server-side", () => logout);
   test.effect("web logout everywhere ends the app's WebSession", () => logoutEverywhere);
+  test.effect(
+    "web logout everywhere refuses a missing binding or foreign Origin without revoking",
+    () => logoutEverywhereRefusesForgedRequests
+  );
+  test.effect(
+    "web logout everywhere ends only the caller's WebSessions",
+    () => logoutEverywhereKeepsOtherUsers
+  );
   test.effect("cookie-only browser routes refuse an app bearer", () => cookieOnlyRoutes);
 
   test.effect(

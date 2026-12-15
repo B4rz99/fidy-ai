@@ -1,4 +1,4 @@
-import { AppLoginApi } from "@fidy/server/client";
+import { AppLoginApi, type BackupRecoveryCode } from "@fidy/server/client";
 import {
   Context,
   Effect,
@@ -47,9 +47,9 @@ export const authenticationAtom = Atom.make<AuthenticationState>(choosingLogin).
   Atom.keepAlive
 );
 
-export const recoveryCodeAtom = Atom.make(Option.none<Redacted.Redacted<string>>()).pipe(
-  Atom.keepAlive
-);
+export const recoveryCodeAtom = Atom.make(
+  Option.none<Redacted.Redacted<BackupRecoveryCode>>()
+).pipe(Atom.keepAlive);
 
 export const authenticationViewAtom = Atom.make((get): AuthenticationState => {
   const state = get(authenticationAtom);
@@ -167,7 +167,7 @@ const signInWith = (
   { owner, client, apiOrigin }: Dependencies,
   { registry, attempt, sheet }: SignIn
 ): Effect.Effect<void> => {
-  const showRecoveryCode = (code: Redacted.Redacted<string>): Effect.Effect<void> =>
+  const showRecoveryCode = (code: Redacted.Redacted<BackupRecoveryCode>): Effect.Effect<void> =>
     Effect.andThen(
       owner.writeIfCurrent(registry, recoveryCodeAtom, Option.some(code)),
       owner.writeIfCurrent(registry, authenticationAtom, recoveryCodeShown)
@@ -274,7 +274,7 @@ const acknowledgeWith = (owner: Owner): Effect.Effect<void> =>
     );
   }).pipe(Effect.withSpan("AuthenticationModel.acknowledgeRecoveryCode"));
 
-const opened =
+const logOpenFailure =
   (page: string) =>
   (failure: unknown): Effect.Effect<void> =>
     Effect.logWarning(`${page} did not open`, failureDiagnostic(failure));
@@ -290,7 +290,7 @@ const openPolicyWith = (owner: Owner, pages: ExternalPage["Service"]): Effect.Ef
 
     yield* pages
       .open(state.disclosure.disclosure.policyUrl)
-      .pipe(Effect.catch(opened("The privacy policy")));
+      .pipe(Effect.catch(logOpenFailure("The privacy policy")));
   }).pipe(Effect.withSpan("AuthenticationModel.openPolicy"));
 
 const copyRecoveryCodeWith = (
@@ -321,7 +321,7 @@ export class AuthenticationModel extends Context.Service<
   AuthenticationModel,
   {
     readonly state: Effect.Effect<AuthenticationState>;
-    readonly recoveryCode: Effect.Effect<Option.Option<Redacted.Redacted<string>>>;
+    readonly recoveryCode: Effect.Effect<Option.Option<Redacted.Redacted<BackupRecoveryCode>>>;
     readonly chooseIntent: (intent: Intent) => Effect.Effect<void>;
     readonly acceptConsent: (accepted: boolean) => Effect.Effect<void>;
     readonly loadDisclosure: Effect.Effect<void>;
@@ -359,9 +359,11 @@ export class AuthenticationModel extends Context.Service<
       recoveryCode: read(recoveryCodeAtom),
       chooseIntent: chooseIntentWith(dependencies),
       acceptConsent: (accepted) =>
-        updateChoosing(owner, (state) => Choosing.make({ ...state, accepted })).pipe(
-          Effect.withSpan("AuthenticationModel.acceptConsent")
-        ),
+        updateChoosing(owner, (state) =>
+          state.intent === "signup" && Predicate.isTagged(state.disclosure, "Ready")
+            ? Choosing.make({ ...state, accepted })
+            : state
+        ).pipe(Effect.withSpan("AuthenticationModel.acceptConsent")),
       loadDisclosure: loadDisclosureWith(dependencies),
       continueWith: continueWithProvider(dependencies, attempts),
       cancel: FiberHandle.clear(attempts).pipe(Effect.withSpan("AuthenticationModel.cancel")),
@@ -370,7 +372,7 @@ export class AuthenticationModel extends Context.Service<
       openRecovery: pages
         .open(webRecoveryUrl)
         .pipe(
-          Effect.catch(opened("Web recovery")),
+          Effect.catch(logOpenFailure("Web recovery")),
           Effect.withSpan("AuthenticationModel.openRecovery")
         ),
       copyRecoveryCode: copyRecoveryCodeWith(owner, clipboard),

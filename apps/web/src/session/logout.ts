@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { reportBrowserDefect } from "@/transport/browser-defects";
 
 type LogoutTrigger = (input: Readonly<{ onLoggedOut: () => void }>) => void;
 
@@ -21,7 +22,7 @@ export const completeLogoutNavigation = ({
   runLogout({
     onLoggedOut: () => {
       completeLogout();
-      navigate().catch(() => undefined);
+      navigate().catch(() => reportBrowserDefect("navigation_failed"));
     },
   });
 };

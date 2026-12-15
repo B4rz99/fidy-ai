@@ -120,7 +120,7 @@ const makeSessionRegistry = Effect.gen(function* () {
     return signedOut;
   });
 
-  const retireIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
+  const endIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
     replace(expected, true);
 
   const retire = Effect.flatMap(SubscriptionRef.get(registry), (current) =>
@@ -140,7 +140,7 @@ const makeSessionRegistry = Effect.gen(function* () {
     current: SubscriptionRef.get(registry),
     changes: SubscriptionRef.changes(registry),
     retire,
-    retireIfCurrent,
+    endIfCurrent,
     writeIfCurrent,
   };
 });
@@ -168,7 +168,7 @@ const makeLoadUser = (
       Effect.andThen(projectedSession(registry)),
       Effect.catchIf(isUnauthenticatedError, () =>
         Effect.andThen(
-          registry.retireIfCurrent(session),
+          registry.endIfCurrent(session),
           Effect.fail(SessionFailure.make({ reason: "SignedOut" }))
         )
       ),
@@ -182,7 +182,7 @@ export class WebSessionOwner extends Context.Service<
     readonly login: (approve: PairingApprover) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
-    readonly retireIfCurrent: (registry: AtomRegistry.AtomRegistry) => Effect.Effect<SessionState>;
+    readonly endIfCurrent: (registry: AtomRegistry.AtomRegistry) => Effect.Effect<SessionState>;
     readonly writeIfCurrent: <Value, Update>(
       registry: AtomRegistry.AtomRegistry,
       atom: Atom.Writable<Value, Update>,
@@ -248,7 +248,7 @@ export class WebSessionOwner extends Context.Service<
       login,
       logout,
       state,
-      retireIfCurrent: registry.retireIfCurrent,
+      endIfCurrent: registry.endIfCurrent,
       writeIfCurrent: registry.writeIfCurrent,
       registry: registry.current,
       registries: registry.changes,

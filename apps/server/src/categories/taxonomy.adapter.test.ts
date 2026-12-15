@@ -82,14 +82,29 @@ const bundle = Effect.fn(function* (release: CategoryTaxonomyRelease) {
   };
 });
 
-const start = Effect.fn(function* (
-  input: Readonly<{ path: string; owner: CategoryTaxonomyRelease; reader: CategoryTaxonomyRelease }>
-) {
-  const [owner, reader] = yield* Effect.all([bundle(input.owner), bundle(input.reader)], {
-    concurrency: 2,
-  });
+type FixtureManifest = Effect.Success<ReturnType<typeof bundle>>;
 
-  const registry = yield* workerManifest("./workers/core-worker.ts");
+const buildManifests = Effect.all(
+  {
+    original: bundle(currentCategoryRelease),
+    reader: bundle(prepared),
+    writer: bundle(writing),
+    registry: workerManifest("./workers/core-worker.ts"),
+  },
+  { concurrency: 4 }
+);
+
+type Manifests = Effect.Success<typeof buildManifests>;
+
+const start = Effect.fn(function* (
+  input: Readonly<{
+    path: string;
+    owner: FixtureManifest;
+    reader: FixtureManifest;
+    registry: Manifests["registry"];
+  }>
+) {
+  const { owner, reader, registry } = input;
 
   const bindings = {
     SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
@@ -201,8 +216,13 @@ const start = Effect.fn(function* (
   return { capture, local, interpret, observer, history, link };
 });
 
-const categorizeUnderOriginalRelease = Effect.fn(function* (path: string) {
-  const runtime = yield* start({ path, owner: currentCategoryRelease, reader: prepared });
+const categorizeUnderOriginalRelease = Effect.fn(function* (path: string, manifests: Manifests) {
+  const runtime = yield* start({
+    path,
+    owner: manifests.original,
+    reader: manifests.reader,
+    registry: manifests.registry,
+  });
 
   yield* Effect.forEach(
     [alice, bob],
@@ -291,8 +311,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-taxonomy-" });
-      yield* Effect.scoped(categorizeUnderOriginalRelease(path));
-      const runtime = yield* start({ path, owner: writing, reader: prepared });
+      const manifests = yield* buildManifests;
+      yield* Effect.scoped(categorizeUnderOriginalRelease(path, manifests));
+
+      const runtime = yield* start({
+        path,
+        owner: manifests.writer,
+        reader: manifests.reader,
+        registry: manifests.registry,
+      });
 
       const published = yield* native(() =>
         runtime.observer.fetch("https://observer.invalid/release")

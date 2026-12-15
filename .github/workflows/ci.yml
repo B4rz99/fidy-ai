@@ -461,6 +461,11 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('bun.lock') }}
+      - name: Install the React Native NDK with retries
+        run: |
+          ndk=$(sed -n 's/^ndkVersion = "\(.*\)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
+          for attempt in 1 2 3; do yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null && break; sleep 15; done
+          test -f "$ANDROID_HOME/ndk/$ndk/source.properties"
       - name: Build the Android development client
         working-directory: apps/mobile
         run: |

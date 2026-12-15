@@ -1,7 +1,7 @@
 import { NotificationEmailInterpretation } from "~/shell/ingestion/contract";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
-import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
+import { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { encodeMoneyAmount } from "~/core/_shared/money";
 import { readNotificationEmail } from "~/shell/ingestion/operations";
 

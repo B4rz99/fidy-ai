@@ -1,5 +1,5 @@
 import { UtcTimestamp } from "~/core/_shared/time";
-import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
+import { InterpretationRevision } from "~/interpretation-evidence/model.pure";
 import { Data, type DateTime, Schema } from "effect";
 import type { ModelSafeText } from "~/core/ingestion/contract";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
@@ -29,7 +29,7 @@ import {
   NotificationInterpretationEvidence,
   Transaction,
   TransactionExtraction,
-} from "~/core/transactions/contract";
+} from "~/transactions/model.pure";
 import {
   NotFound,
   OperationResponse,

@@ -7,7 +7,7 @@ import {
 import { localWorkspaceProjection } from "./read-projection";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import { type UserId, UserPreferences } from "~/core/identity/contract";
 import { type RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";
 import { applyRecurringEdit } from "~/recurring-plans/decisions.pure";
@@ -30,7 +30,7 @@ import {
   readLocalPlanningMonths,
   readLocalPlanningRange,
   readLocalPlanningReferences,
-} from "../../../cloudflare/transactions/operations";
+} from "~/transactions/transactions";
 import { displayDocument } from "./display";
 import { linkedTransactionIds } from "./facts";
 import { validLinkedFulfillment, validPlanCategories } from "./mutation";

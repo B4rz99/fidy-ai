@@ -8,7 +8,7 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "../../../src/core/identity/contract";
 import { Notice } from "../../../src/core/notices/contract";
-import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
 import type { WebSessionId } from "../../../src/core/web-session/contract";
 import { recordWhatsAppGrant } from "../../../src/shell/consent/operations";
 import {

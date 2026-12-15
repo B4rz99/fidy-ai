@@ -46,7 +46,7 @@ import { oauthPaths } from "../../../src/shell/oauth-agents/contract";
 
 import { isLocalHostedPath } from "../../agent/runtime";
 
-import { listCategoriesPath } from "../../../src/shell/categories/contract";
+import { listCategoriesPath } from "../../../src/categories/declarations";
 
 import { type TelemetryService } from "../../../src/shell/observability/contract";
 
@@ -54,7 +54,7 @@ import { observeCanonicalResponse } from "../../runtime/application-observation/
 
 import { Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";
 
-import { ownsTransactionPath as transactionPath } from "../../../src/shell/transactions/runtime";
+import { ownsTransactionPath as transactionPath } from "../../../src/transactions/runtime";
 
 import { ownsWebAuthenticationPath, supportResponse } from "../../web-authentication/operations";
 

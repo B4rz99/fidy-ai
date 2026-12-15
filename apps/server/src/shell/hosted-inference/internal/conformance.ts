@@ -4,7 +4,7 @@ import {
   CreateTransactionInput,
   TransactionId,
   UpdateTransactionInput,
-} from "~/core/transactions/contract";
+} from "~/transactions/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/core/agent/contract";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";

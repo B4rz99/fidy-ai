@@ -37,6 +37,7 @@ await test("a pure file imports only pure files and the pure core tree", () => {
     inspect("src/example/model.pure.ts", "../../node_modules/effect/dist/index.js"),
     []
   );
+  assert.deepEqual(inspect("src/example/model.pure.ts", "src/example/taxonomy-release.json"), []);
   assert.ok(
     inspect("src/example/model.pure.ts", "../../node_modules/other/index.js").includes(
       "pure-imports-only-pure"

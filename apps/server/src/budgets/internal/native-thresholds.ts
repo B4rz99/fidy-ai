@@ -10,7 +10,7 @@ import { budgetAlertDeadline } from "~/insights/decisions.pure";
 import { protectConsentStatement } from "~/shell/consent/operations";
 import { formatWhatsAppDate, formatWhatsAppMoney } from "~/shell/channels/whatsapp/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { readLocalTransactionAggregate } from "../../../cloudflare/transactions/operations";
+import { readLocalTransactionAggregate } from "~/transactions/transactions";
 import { assembleBudgetReport } from "./budget-report";
 import { budgetPeriod } from "./budget-queries";
 import { localMonth, plannedBudgets } from "./sqlite-planning";

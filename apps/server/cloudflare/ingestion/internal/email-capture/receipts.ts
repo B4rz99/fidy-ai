@@ -1,9 +1,9 @@
-import { TransactionId } from "../../../../src/core/transactions/contract";
-import { CreateTransactionResponse } from "../../../../src/shell/transactions/contract";
+import { TransactionId } from "../../../../src/transactions/model.pure";
+import { CreateTransactionResponse } from "../../../../src/transactions/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, type Data, DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "../../../../src/core/identity/contract";
-import type { CategoryId } from "../../../../src/core/categories/contract";
+import type { CategoryId } from "../../../../src/categories/model.pure";
 import {
   type EmailReviewReason,
   type ReviewDraft,
@@ -15,7 +15,7 @@ import { ConsentSubject } from "../../../../src/shell/consent/contract";
 import { protectConsentStatement } from "../../../../src/shell/consent/operations";
 import { allowanceConsumptionCount } from "../../../quotas/operations";
 import { newId } from "../../../secret-material/operations";
-import { prepareSourcedCapture } from "../../../transactions/operations";
+import { prepareSourcedCapture } from "../../../../src/transactions/transactions";
 import { stageManualForwardOutcome } from "./notices";
 import {
   EmailOutcome,

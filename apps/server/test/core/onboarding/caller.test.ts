@@ -13,7 +13,7 @@ import {
   PendingConsentExchangeId,
   Sha256Digest,
 } from "~/core/consent/contract";
-import { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import { decideCaller } from "~/core/onboarding/operations";
 import { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
 

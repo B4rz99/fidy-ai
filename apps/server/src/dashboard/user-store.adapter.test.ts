@@ -3,7 +3,7 @@ import { canonicalRequestProtection } from "../../cloudflare/canonical-admission
 import { resolveDashboardPeriod } from "./decisions.pure";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { DashboardDocument } from "./model.pure";
-import { Transaction } from "~/core/transactions/contract";
+import { Transaction } from "~/transactions/model.pure";
 import { DashboardView } from "./declarations";
 import { assertListSelection, listIds, metricTotals } from "./view.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";

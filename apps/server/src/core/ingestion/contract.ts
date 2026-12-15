@@ -1,14 +1,14 @@
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 import { freeAllowanceLimits } from "~/core/quotas/contract";
 import { type Array as Arr, Brand, Option, Schema, Struct } from "effect";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
-} from "~/core/interpretation-evidence/contract";
+} from "~/interpretation-evidence/model.pure";
 import { Money } from "~/core/_shared/money";
-import { ProviderMessageEvidence } from "~/core/provider-evidence/contract";
+import { ProviderMessageEvidence } from "~/provider-evidence/model.pure";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { Direction, TransactionExtraction, TransactionId } from "~/core/transactions/contract";
+import { Direction, TransactionExtraction, TransactionId } from "~/transactions/model.pure";
 
 export const CaptureOccurrence = Schema.Union([
   Schema.TaggedStruct("Instant", { value: UtcTimestamp }),

@@ -9,8 +9,8 @@ import type { SqlError } from "effect/sql";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { Currency, Money, encodeMoneyAmount } from "~/core/_shared/money";
 import { Budget, type BudgetId, type UpdateBudgetInput } from "~/budgets/model.pure";
-import { CategoryReference } from "~/core/categories/contract";
-import { currentCategoryRelease, interpretCategory } from "~/core/categories/operations";
+import { CategoryReference } from "~/categories/model.pure";
+import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
 import type { UserId } from "~/core/identity/contract";
 import {
   CanonicalAdmissionUnavailable,
@@ -20,10 +20,7 @@ import {
   validationRejection,
   validationRejectionWithFields,
 } from "../../../cloudflare/canonical-admission/contract";
-import {
-  resolveLocalCategory,
-  retainLocalCategory,
-} from "../../../cloudflare/categories/operations";
+import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {
   formatWhatsAppCategory,

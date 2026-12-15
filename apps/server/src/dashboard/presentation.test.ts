@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Effect, Exit, Schema } from "effect";
 import { DashboardDocument } from "./model.pure";
 import { UserContext } from "~/core/identity/contract";
-import { Category } from "~/core/categories/contract";
+import { Category } from "~/categories/model.pure";
 import { Money } from "~/core/_shared/money";
 import { type DashboardFacts, DashboardView } from "./declarations";
 import { renderDashboardView } from "./operations";

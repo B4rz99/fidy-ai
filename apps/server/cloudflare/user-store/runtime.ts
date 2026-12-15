@@ -268,7 +268,7 @@ import {
   dispatchLocalTransaction,
   isLocalTransactionOperation,
   readScopedPrivacyPage,
-} from "../transactions/operations";
+} from "../../src/transactions/transactions";
 import {
   canonicalAdmissionUnavailable,
   dispatchNativeExternalRead,

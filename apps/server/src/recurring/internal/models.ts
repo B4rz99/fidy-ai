@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { RecurringProposal } from "~/recurring/model.pure";
-import { TransactionId } from "~/core/transactions/contract";
+import { TransactionId } from "~/transactions/model.pure";
 
 const progressFields = {
   revision: Schema.Int.check(Schema.isGreaterThan(0)),

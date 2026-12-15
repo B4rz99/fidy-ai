@@ -6,8 +6,8 @@ import {
   encodeMoneyAmount,
 } from "~/core/_shared/money";
 import type { IanaTimeZone } from "~/core/_shared/context";
-import type { Category, CategoryId } from "~/core/categories/contract";
-import type { TransactionPeriod } from "~/core/transactions/contract";
+import type { Category, CategoryId } from "~/categories/model.pure";
+import type { TransactionPeriod } from "~/transactions/model.pure";
 import { WeeklyPeriods } from "~/insights/model.pure";
 import {
   type WeeklyComparison,

@@ -8,7 +8,7 @@ import type {
   BudgetStatusReport,
 } from "~/budgets/model.pure";
 import { calculateBudgetStatus } from "~/budgets/decisions.pure";
-import type { EffectiveTransactionAggregate } from "~/core/transactions/contract";
+import type { EffectiveTransactionAggregate } from "~/transactions/model.pure";
 import { monthlySpending } from "./monthly-cash-flow";
 
 export const assembleBudgetReport = ({

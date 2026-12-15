@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { DateTime, Option, Result, Schema } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { Money } from "~/core/_shared/money";
-import { TransactionId } from "~/core/transactions/contract";
+import { TransactionId } from "~/transactions/model.pure";
 import { decideAnnouncement, detectMonthlySeries, normalizeCounterparty } from "./decisions.pure";
 import { type RecurringFact, RecurringProposal, RecurringSeriesPage } from "./model.pure";
 

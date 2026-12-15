@@ -7,9 +7,9 @@ import {
   ReviewStatus,
   ReviewSummary,
 } from "../../../src/core/ingestion/contract";
-import type { CaptureCategoryInput } from "../../categories/contract";
-import type { CategoryId } from "../../../src/core/categories/contract";
-import { TransactionId } from "../../../src/core/transactions/contract";
+import type { CaptureCategoryInput } from "../../../src/categories/categories-contract";
+import type { CategoryId } from "../../../src/categories/model.pure";
+import { TransactionId } from "../../../src/transactions/model.pure";
 
 export const ReviewRow = Schema.Struct({
   ...ReviewMetadata.fields,

@@ -21,7 +21,7 @@ import type {
   NotificationEmailCategoryOutput,
   NotificationEmailModelOutput,
 } from "../../src/shell/ingestion/contract";
-import { categoryIds } from "../../src/core/categories/contract";
+import { categoryIds } from "../../src/categories/model.pure";
 import {
   type EmailCapacityCommand,
   directoryName,

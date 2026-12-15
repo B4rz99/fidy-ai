@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Category } from "~/core/categories/contract";
+import { Category } from "~/categories/model.pure";
 import type { Effect } from "effect";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";

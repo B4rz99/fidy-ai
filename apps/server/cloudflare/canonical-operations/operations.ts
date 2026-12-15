@@ -1,7 +1,7 @@
 import {
   readAddressedLocalTransaction,
   readLocalTransactionPage,
-} from "../transactions/operations";
+} from "../../src/transactions/transactions";
 import type { CanonicalAuthorityRoot } from "../../src/shell/canonical-policy/contract";
 import { InsightEventId } from "../../src/insights/model.pure";
 import {
@@ -22,7 +22,7 @@ import { queryLocalConnections } from "../connections/operations";
 import { readLocalProfile } from "../identity/operations";
 import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
 import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";
-import { keywordRuleIdFromPath, localKeywordRules } from "../categories/operations";
+import { keywordRuleIdFromPath, localKeywordRules } from "../../src/categories/categories";
 import {
   canonicalAdmissionUnavailable,
   commitLocalPlan,

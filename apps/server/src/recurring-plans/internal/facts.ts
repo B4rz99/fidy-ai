@@ -4,7 +4,7 @@ import {
   type RecurringMatchFact,
   type RecurringPlanInput,
 } from "~/recurring-plans/model.pure";
-import type { Transaction } from "~/core/transactions/contract";
+import type { Transaction } from "~/transactions/model.pure";
 
 export const planningFact = ({
   transaction,

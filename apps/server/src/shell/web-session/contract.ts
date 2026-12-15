@@ -1,7 +1,7 @@
 import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
 import { WhatsAppStanding } from "~/shell/onboarding/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { TransactionListResponse } from "~/shell/transactions/contract";
+import { TransactionListResponse } from "~/transactions/declarations";
 import { CurrentUserMetadata } from "~/shell/identity/contract";
 import {
   GrantedProcessingConsent,

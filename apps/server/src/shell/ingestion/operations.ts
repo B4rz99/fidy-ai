@@ -6,8 +6,8 @@ import {
 } from "~/core/ingestion/contract";
 import { Array as Arr, Effect, Option, Predicate, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import type { Category, CategoryId } from "~/core/categories/contract";
-import { TransactionExtraction } from "~/core/transactions/contract";
+import type { Category, CategoryId } from "~/categories/model.pure";
+import { TransactionExtraction } from "~/transactions/model.pure";
 import {
   type HostedInferenceError,
   type HostedInferenceService,

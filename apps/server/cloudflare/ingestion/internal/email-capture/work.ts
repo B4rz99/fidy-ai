@@ -1,9 +1,9 @@
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { listLaunchCategories } from "../../../../src/core/categories/operations";
+import { listLaunchCategories } from "../../../../src/categories/decisions.pure";
 import { UserId } from "../../../../src/core/identity/contract";
 import { EmailInterpretationReviewReason } from "../../../../src/core/ingestion/contract";
-import { CapturedInterpretationContext } from "../../../../src/core/interpretation-evidence/contract";
+import { CapturedInterpretationContext } from "../../../../src/interpretation-evidence/model.pure";
 import {
   HostedInferenceError,
   HostedInferenceFailureReason,
@@ -20,7 +20,7 @@ import {
 } from "../../../../src/shell/ingestion/operations";
 import type { OpenAiEnvironment } from "../../../ai/contract";
 import { LocalHostedInference } from "../../../ai/runtime";
-import { matchLocalKeywordRule } from "../../../categories/operations";
+import { matchLocalKeywordRule } from "../../../../src/categories/categories";
 import { userPrivateObjectPrefix } from "../../../private-objects/operations";
 import {
   chargeLocalProvider,

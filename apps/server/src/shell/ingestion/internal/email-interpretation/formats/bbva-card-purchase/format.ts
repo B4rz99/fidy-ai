@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
-import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
+import { InterpretationRevision } from "~/interpretation-evidence/model.pure";
 import { Currency } from "~/core/_shared/money";
-import { Counterparty, NotificationFormatId } from "~/core/transactions/contract";
+import { Counterparty, NotificationFormatId } from "~/transactions/model.pure";
 import type { EmailDocument } from "~/shell/ingestion/internal/email-interpretation/document";
 import {
   type NotificationEmailFormat,

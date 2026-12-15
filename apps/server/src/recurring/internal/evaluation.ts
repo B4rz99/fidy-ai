@@ -1,6 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "~/core/identity/contract";
-import { RecurringTransactionFact } from "~/core/transactions/contract";
+import { RecurringTransactionFact } from "~/transactions/model.pure";
 import {
   RecurringConfirmationId,
   type RecurringProposal,
@@ -20,7 +20,7 @@ import type {
   BudgetContributionCursor,
   RecurringFactPage,
   RecurringFactSnapshot,
-} from "../../../cloudflare/transactions/contract";
+} from "~/transactions/transactions-contract";
 import { transactionId } from "../../../cloudflare/canonical-work/operations";
 import { RecurringUnavailable } from "~/recurring/recurring-contract";
 import {

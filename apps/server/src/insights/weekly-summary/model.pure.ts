@@ -1,7 +1,7 @@
 import { BigDecimal, Data, Schema } from "effect";
 import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
 import { WeeklyPeriods } from "~/insights/model.pure";
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 
 const changeFor = (order: number): "Increased" | "Decreased" | "Unchanged" => {
   if (order > 0) return "Increased";

@@ -32,6 +32,7 @@ const safeSource = [
   /^src\/shell\/email-authentication\/contract\.ts$/u,
   /^src\/shell\/partial-input\/contract\.ts$/u,
   /^src\/shell\/authorization\/runtime\.ts$/u,
+  /^src\/authorization\/runtime\.ts$/u,
   /^src\/shell\/canonical-operations\/contract\.ts$/u,
   /^src\/shell\/canonical-policy\/operations\.ts$/u,
   /^src\/shell\/browser-transport\/operations\.ts$/u,

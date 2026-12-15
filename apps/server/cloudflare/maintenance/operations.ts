@@ -5,7 +5,7 @@ import {
 } from "../../src/erasure/erasure-contract";
 import { ErasureReference } from "../../src/erasure/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId } from "../../src/identity/model.pure";
 import { withStoreAdmission } from "../runtime/sqlite/operations";
 import {
   type ScheduledActivity,

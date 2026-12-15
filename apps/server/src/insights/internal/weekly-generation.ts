@@ -1,4 +1,4 @@
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import { type InsightEventId } from "~/insights/model.pure";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 

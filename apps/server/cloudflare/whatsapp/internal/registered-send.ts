@@ -3,7 +3,7 @@ import {
   StatusLookupCoordinates,
   directoryName,
   statusLookupAdmissionUrl,
-} from "../../directory/contract";
+} from "../../../src/directory/directory-contract";
 import {
   type WhatsAppStatusLookupAdmission,
   WhatsAppStatusUnavailable,

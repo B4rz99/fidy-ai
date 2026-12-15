@@ -1,9 +1,9 @@
 import { activeProGrantSelection } from "~/pro-grants/operations";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { Option, Schema } from "effect";
 import { activePaidSubscriptionForUserSelection } from "~/subscription/operations";
-import { activeTrialPeriodForUserSelection } from "~/shell/identity/operations";
+import { activeTrialPeriodForUserSelection } from "~/identity/operations";
 
 export const activeProUserCondition = (
   input: Readonly<{ userId: string; nowEpochMs: number }>

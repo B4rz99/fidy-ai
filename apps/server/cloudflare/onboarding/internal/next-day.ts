@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "../../../src/core/_shared/context";
 import { type DeliveryWindow, dayMs } from "../../../src/core/_shared/time";
-import { UserId } from "../../../src/core/identity/contract";
+import { UserId } from "../../../src/identity/model.pure";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
 import { decideNextDay, nextDayEarliest } from "../../../src/core/onboarding/operations";
 import { decideInsightDelivery, deliveryWindowOf } from "../../../src/insights/decisions.pure";

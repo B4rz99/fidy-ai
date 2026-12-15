@@ -1,4 +1,4 @@
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { type ErasureClass, ErasureReference } from "~/erasure/model.pure";
 import { Data, type Option, Schema } from "effect";
 import type { OwnedStatement } from "~/shell/owner-write/contract";

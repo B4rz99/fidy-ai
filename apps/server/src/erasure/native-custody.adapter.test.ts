@@ -3,7 +3,7 @@ import {
   directoryName,
   externalLookupUrl,
   externalReserveUrl,
-} from "../../cloudflare/directory/contract";
+} from "~/directory/directory-contract";
 import { maintenanceName, retireLifetimeUrl } from "../../cloudflare/maintenance/contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";

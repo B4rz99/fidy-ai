@@ -4,8 +4,8 @@ import {
   type EmailCapacityCommand,
   EmailCapacitySlot,
   type IngestionCapacity,
-} from "../../../cloudflare/directory/contract";
-import { sendIngestionCapacity } from "../../../cloudflare/directory/operations";
+} from "~/directory/directory-contract";
+import { sendIngestionCapacity } from "~/directory/directory";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import {
   preserveStoreAlarm,

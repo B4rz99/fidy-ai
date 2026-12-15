@@ -6,7 +6,7 @@ import { HttpClient } from "effect/http";
 import { activeProUserCondition } from "~/access-tier/operations";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { knownUnsupportedStatementBytes, statementSourceFormat } from "~/ingestion/operations";
 import {
   maximumOutstandingStatementSubmissions,

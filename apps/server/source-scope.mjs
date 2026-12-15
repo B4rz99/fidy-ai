@@ -57,6 +57,17 @@ export const SHELL_ORIGIN_SRC = [
   "src/subscription/internal/query-sql.ts",
   "src/subscription/operations.ts",
   "src/subscription/runtime.ts",
+  "src/authorization/runtime.ts",
+  "src/email-authentication/internal/delivery.ts",
+  "src/email-authentication/internal/pairing-subject.ts",
+  "src/email-authentication/operations.ts",
+  "src/email-authentication/runtime.ts",
+  "src/identity/internal/user-query.ts",
+  "src/identity/operations.ts",
+  "src/oauth-agents/operations.ts",
+  "src/tokens/internal/list-pats.ts",
+  "src/tokens/operations.ts",
+  "src/web-session/operations.ts",
 ];
 
 export const CORE_COVERAGE_INCLUDE = [

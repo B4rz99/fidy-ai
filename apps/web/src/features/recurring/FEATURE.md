@@ -409,7 +409,7 @@ model-written approval prose.
 
 ```sh
 bun run --cwd apps/server test:core
-bun run --cwd apps/server test:cloudflare src/recurring-plans src/recurring/recurring.adapter.test.ts src/insights cloudflare/oauth-agents/oauth-confirmation.test.ts --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/recurring-plans src/recurring/recurring.adapter.test.ts src/insights src/oauth-agents/oauth-confirmation.adapter.test.ts --maxWorkers=1
 ```
 
 The application frame retains a visited recurring workspace within the current authentication

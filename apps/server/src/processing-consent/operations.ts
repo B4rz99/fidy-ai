@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { ProcessingConsentStatus } from "./declarations";
-import { webSessionCredentialAuthority } from "~/shell/web-session/operations";
-import type { WebSessionSubject } from "~/shell/web-session/contract";
+import { webSessionCredentialAuthority } from "~/web-session/operations";
+import type { WebSessionSubject } from "~/web-session/declarations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 
 const receiptRead = (condition: OwnedStatement): OwnedStatement => ({

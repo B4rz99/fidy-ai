@@ -1,4 +1,4 @@
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Clock, Effect, Option, Schema } from "effect";
 import { newId } from "../../cloudflare/secret-material/operations";
 import {

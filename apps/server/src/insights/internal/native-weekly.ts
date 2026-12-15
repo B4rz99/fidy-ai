@@ -7,7 +7,7 @@ import { weeklyDisclosureFor } from "~/consent/operations";
 import { WeeklyQuestionOffer, type WeeklyQuestionSender } from "~/shell/channels/whatsapp/contract";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import type { NativeReminderEnvironment } from "~/insights/insights-contract";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Hex } from "effect/encoding";
 import { WeeklyThresholdConfiguration } from "~/insights/insights-contract";
 import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";

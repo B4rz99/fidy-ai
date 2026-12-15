@@ -2,7 +2,7 @@ import { Digest } from "effect/crypto";
 import type { WompiEnvironment } from "./contract";
 import { type Config, Effect, type Redacted, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import type { TokenBearer } from "~/core/tokens/contract";
+import type { TokenBearer } from "~/tokens/model.pure";
 import { configuredSecret } from "~/shell/secret-material/internal/configured-secret";
 
 export const PATBearerDigest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u)).pipe(

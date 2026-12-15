@@ -5,11 +5,11 @@ import {
   UserId,
   WhatsAppBusinessPhoneNumberId,
   WhatsAppCallerReference,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import { InsightKind } from "~/insights/model.pure";
-import { PATId } from "~/core/tokens/contract";
+import { PATId } from "~/tokens/model.pure";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { WebSessionId } from "~/core/web-session/contract";
+import { WebSessionId } from "~/web-session/model.pure";
 
 export const PendingConsentExchangeId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("PendingConsentExchangeId"))

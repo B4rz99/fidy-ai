@@ -5,11 +5,11 @@ import {
 } from "~/subscription/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
-import type { sessionDigest } from "../../../cloudflare/web-session/operations";
+import type { sessionDigest } from "~/web-session/web-session";
 import type { WompiTransportFactory } from "./wompi-runtime";
 import type { WompiBindings } from "~/subscription/subscription-contract";
 

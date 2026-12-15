@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Exit, Option, type Redacted, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { InstitutionId } from "~/connections/model.pure";
 import { CreateTransactionInput } from "~/transactions/model.pure";
 import {

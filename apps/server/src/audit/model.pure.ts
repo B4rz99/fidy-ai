@@ -1,11 +1,11 @@
 import { Schema } from "effect";
-import { OAuthConnectionId, OAuthCredentialId } from "~/core/oauth-agents/contract";
+import { OAuthConnectionId, OAuthCredentialId } from "~/oauth-agents/model.pure";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { UserId } from "~/core/identity/contract";
-import { PATId } from "~/core/tokens/contract";
+import { UserId } from "~/identity/model.pure";
+import { PATId } from "~/tokens/model.pure";
 import { HostedAgentSessionId, TranscriptTurnId } from "~/core/agent/contract";
-import { WebSessionId } from "~/core/web-session/contract";
+import { WebSessionId } from "~/web-session/model.pure";
 
 export const AuditLogEntryId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("AuditLogEntryId"))

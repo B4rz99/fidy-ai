@@ -1,5 +1,5 @@
 import { Data, Effect, Exit, Option, type Redacted, Schema } from "effect";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   BillingAttemptId,
   DaviplataOtpPolicy,

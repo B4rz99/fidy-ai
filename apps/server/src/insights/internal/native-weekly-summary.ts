@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { ConsentSubject } from "./consent-subject";
 import { Hex } from "effect/encoding";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { InsightEvent, InsightEventId, WeeklySchedule } from "~/insights/model.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
 import { groupMoney } from "~/core/_shared/money";

@@ -1,9 +1,9 @@
-import { canonicalEmailAddressChecks } from "~/core/email-authentication/contract";
+import { canonicalEmailAddressChecks } from "~/email-authentication/model.pure";
 import { BigDecimal, Schema, SchemaTransformation } from "effect";
 import { IanaTimeZone, ServiceMarket } from "~/core/_shared/context";
 import { Money, type ReadonlyMoney } from "~/core/_shared/money";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { TrialPeriod, UserId } from "~/core/identity/contract";
+import { TrialPeriod, UserId } from "~/identity/model.pure";
 import { AccessTier } from "~/access-tier/model.pure";
 
 export const PriceId = Schema.String.check(Schema.isUUID())

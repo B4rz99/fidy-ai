@@ -1,5 +1,5 @@
 import { OperationAccessCaller, OperationAccessDecision } from "~/shell/canonical-policy/contract";
-import { confirmLocalOAuth } from "../../../cloudflare/oauth-confirmation/operations";
+import { confirmLocalOAuth } from "~/oauth-confirmation/oauth-confirmation";
 import {
   type Audit,
   type Child,
@@ -15,7 +15,7 @@ import type { StoreCapacityUnavailable } from "../../../cloudflare/runtime/sqlit
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalRetryKey } from "~/quotas/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   type CatalogOperation,
   getBoundOperationCatalog,

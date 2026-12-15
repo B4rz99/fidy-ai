@@ -10,7 +10,7 @@ import {
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Option, Predicate } from "effect";
 import { IanaTimeZone } from "../../src/core/_shared/context";
-import { UserId } from "../../src/core/identity/contract";
+import { UserId } from "../../src/identity/model.pure";
 import { InsightEventId } from "../../src/insights/model.pure";
 import { type SessionTranscriptEntry, assembleWorkingContext } from "./internal/working-context";
 

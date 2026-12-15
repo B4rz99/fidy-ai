@@ -254,7 +254,7 @@ const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
             name: "browser-oidc-fixture",
             compatibilityDate: "2026-09-08",
             exports: { BrowserOidcFixture: { type: "worker" as const } },
-            manifest: yield* workerManifest("./directory/oidc.test-fixture.ts"),
+            manifest: yield* workerManifest("../src/directory/oidc.test-fixture.ts"),
           },
         },
       ]

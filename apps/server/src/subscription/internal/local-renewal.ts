@@ -6,7 +6,7 @@ import {
   BillingPeriod,
   renewalGraceMs,
 } from "~/subscription/model.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { renewalPeriod } from "~/subscription/decisions.pure";
 import { protectConsentStatement } from "~/consent/operations";

@@ -6,7 +6,7 @@ import {
 } from "~/core/agent/contract";
 import { expect, it } from "@effect/vitest";
 import { Option, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { decideHostedAdmission } from "~/core/agent/operations";
 
 const consent = Schema.decodeSync(HostedAgentSessionConsentBasis)({

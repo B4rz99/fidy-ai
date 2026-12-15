@@ -1,6 +1,6 @@
-import type { ExternalEventBindings } from "../../cloudflare/directory/contract";
+import type { ExternalEventBindings } from "~/directory/directory-contract";
 import { type WompiEnvironment } from "~/shell/secret-material/contract";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import {
   BillingAttemptId,
   BillingPeriod,

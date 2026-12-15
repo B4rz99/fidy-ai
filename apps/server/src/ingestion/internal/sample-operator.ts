@@ -7,7 +7,7 @@ import { OutboundHttp } from "~/shell/outbound-http/operations";
 import type { CoreHttpEnvironment } from "../../../cloudflare/core-http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { authenticateOperator } from "../../../cloudflare/operator-access/operations";
+import { authenticateOperator } from "~/operator-access/operator-access";
 import { localSampleReviewUrl } from "~/ingestion/ingestion-contract";
 
 const policy = Schema.decodeSync(RequestBodyPolicy)({

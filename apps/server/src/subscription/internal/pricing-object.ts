@@ -12,7 +12,7 @@ import {
 } from "../../../cloudflare/runtime/sqlite/contract";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, type SqlError } from "effect/sql";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Price, PriceId, SubscriptionOffers } from "~/subscription/model.pure";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";

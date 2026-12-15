@@ -11,7 +11,7 @@ import {
   seedFixtureLedger,
 } from "../apps/server/cloudflare/app-login.test-fixture";
 import { productionTopology } from "../apps/server/cloudflare/runtime/contract";
-import { BrowserLoginPublicCode } from "../apps/server/src/core/browser-login/contract";
+import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
 import { native } from "../apps/server/cloudflare/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 

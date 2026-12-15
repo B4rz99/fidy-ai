@@ -9,7 +9,7 @@ import {
   maxWhatsAppDeliveryEvents,
 } from "./contract";
 import { DateTime, Effect, Array as EffectArray, Option, type Redacted, Schema } from "effect";
-import { WhatsAppBusinessPortfolioId } from "~/core/identity/contract";
+import { WhatsAppBusinessPortfolioId } from "~/identity/model.pure";
 import {
   RawKapsoEnvelope,
   RawMetaEnvelope,

@@ -1,5 +1,5 @@
 import { DateTime, Duration, Effect, Match, Option, Predicate } from "effect";
-import type { WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
+import type { WhatsAppBusinessPhoneNumberId } from "~/identity/model.pure";
 import {
   ApprovedUnclaimedExpiryPATRevocation,
   AuthenticatedWebPATRevocation,

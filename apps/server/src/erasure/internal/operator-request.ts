@@ -10,7 +10,7 @@ import {
 import {
   type OperatorAccessConfiguration,
   authenticateOperator,
-} from "../../../cloudflare/operator-access/operations";
+} from "~/operator-access/operator-access";
 import { ErasureUnavailable } from "~/erasure-store/erasure-store-contract";
 
 const policy = Schema.decodeSync(RequestBodyPolicy)({

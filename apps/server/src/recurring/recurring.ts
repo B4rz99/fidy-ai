@@ -2,7 +2,7 @@ import { withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
 import { repairSeriesAlarm } from "~/recurring/internal/sqlite-series";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect } from "effect";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 
 export {
   dispatchSeries as dispatchLocalRecurringSeries,

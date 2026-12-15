@@ -11,7 +11,7 @@ import {
 } from "effect";
 import type { Response } from "effect/ai";
 import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import type { User } from "~/core/identity/contract";
+import type { User } from "~/identity/model.pure";
 import type { ModelSafeText } from "~/ingestion/model.pure";
 import type { Currency } from "~/core/_shared/money";
 import type { CategoryLabel } from "~/categories/model.pure";

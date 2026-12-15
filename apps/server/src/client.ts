@@ -1,11 +1,11 @@
 export {
   makeTokenAuthorizationClientLive,
   TokenAuthorizationClientAnonymousLive,
-} from "~/shell/authorization/runtime";
+} from "~/authorization/runtime";
 
 export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "~/shell/api";
 
-export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/web-authentication/contract";
+export { AppLoginApi, AuthenticatedAppPairing } from "~/web-authentication/declarations";
 
 export {
   AppProviderTicket,
@@ -14,7 +14,7 @@ export {
   appProviderPaths,
   appProviderReturn,
   appProviderTicketParameter,
-} from "~/shell/provider-authentication/contract";
+} from "~/provider-authentication/declarations";
 
 export { ConnectInstitutionResult } from "~/connections/model.pure";
 
@@ -51,7 +51,7 @@ export {
   OAuthRequestId,
   OAuthReview,
   OAuthReviewChoice,
-} from "~/shell/oauth-agents/contract";
+} from "~/oauth-agents/declarations";
 
 export { CanonicalAllowance, canonicalAllowanceHeaders } from "~/quotas/declarations";
 
@@ -87,9 +87,9 @@ export {
   TokenBearerFormat,
   TokenShortId,
   recipientLabelLimit,
-} from "~/core/tokens/contract";
+} from "~/tokens/model.pure";
 
-export { PATId } from "~/core/tokens/contract";
+export { PATId } from "~/tokens/model.pure";
 
 export {
   ApprovedPATPairing,
@@ -103,7 +103,7 @@ export {
   PendingPATPairingClaim,
   StartedPATPairing,
   StartPATPairingPayload,
-} from "~/core/tokens/contract";
+} from "~/tokens/model.pure";
 
 export {
   PATPairingApi,
@@ -112,9 +112,9 @@ export {
   PATPairingPollingRateLimitedApi,
   PATPairingRateLimitedApi,
   PATPairingUnavailableApi,
-} from "~/shell/tokens/contract";
+} from "~/tokens/declarations";
 
-export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/core/tokens/operations";
+export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/tokens/decisions.pure";
 
 export { StagedStatementReference, SubmitForExtractionInput } from "~/ingestion/model.pure";
 
@@ -145,20 +145,20 @@ export {
   StartBrowserPairingEmailAuthenticationPayload,
   WebAuthApi,
   type WebAuthApiGroups,
-} from "~/shell/web-authentication/contract";
+} from "~/web-authentication/declarations";
 
-export { StartedBrowserLoginPairing } from "~/core/browser-login/contract";
+export { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 
-export { EmailAddress, EmailVerificationCode } from "~/core/email-authentication/contract";
+export { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 
-export { CompleteEmailReplacementPayload } from "~/shell/web-authentication/contract";
+export { CompleteEmailReplacementPayload } from "~/web-authentication/declarations";
 
-export { RequestEmailReplacementPayload } from "~/shell/email-authentication/contract";
+export { RequestEmailReplacementPayload } from "~/email-authentication/declarations";
 
 export {
   emailReplacementPath,
   emailReplacementCompletionPath,
-} from "~/shell/email-authentication/contract";
+} from "~/email-authentication/declarations";
 
 export { BillingAttemptId, PaymentRequestId } from "~/subscription/model.pure";
 
@@ -168,7 +168,7 @@ export { PriceId } from "~/subscription/model.pure";
 
 export { IanaTimeZone } from "~/core/_shared/context";
 
-export { BackupRecoveryCode, RotatedBackupRecoveryCode } from "~/core/recovery/contract";
+export { BackupRecoveryCode, RotatedBackupRecoveryCode } from "~/recovery/model.pure";
 
 export {
   BillingEmail,
@@ -202,15 +202,15 @@ export {
   EmailReplacementInvalidApi,
   emailReplacementFreshBody,
   emailReplacementInvalidBody,
-} from "~/shell/web-authentication/contract";
+} from "~/web-authentication/declarations";
 
 export { RecurringDigestReport, RecurringDigestReportParams } from "~/insights/model.pure";
 
-export { PATActivity } from "~/shell/tokens/contract";
+export { PATActivity } from "~/tokens/declarations";
 
-export type { AuthenticationProvider } from "~/shell/web-authentication/contract";
+export type { AuthenticationProvider } from "~/web-authentication/declarations";
 
-export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
+export { fidyWhatsAppUrl } from "~/web-authentication/declarations";
 
 export { connectCommand } from "~/shell/onboarding/contract";
 
@@ -237,11 +237,11 @@ export { Category, CategoryId, categoryIds } from "~/categories/model.pure";
 
 export { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
 
-export { User } from "~/core/identity/contract";
+export { User } from "~/identity/model.pure";
 
-export { ManualPATReauthenticationRequired } from "~/shell/tokens/contract";
+export { ManualPATReauthenticationRequired } from "~/tokens/declarations";
 
-export { BrowserSessionBinding } from "~/shell/web-session/contract";
+export { BrowserSessionBinding } from "~/web-session/declarations";
 
 export {
   browserSessionBindingHeader,

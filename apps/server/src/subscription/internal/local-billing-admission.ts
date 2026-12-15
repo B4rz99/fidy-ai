@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { BillingAttempt, Price } from "~/subscription/model.pure";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import { type IanaTimeZone } from "~/core/_shared/context";
 import {
   preserveStoreAlarm,

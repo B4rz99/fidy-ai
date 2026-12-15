@@ -1,8 +1,8 @@
 import { activeProGrantSelection } from "~/pro-grants/operations";
 import { renewalGraceMs } from "~/subscription/model.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Option, Schema } from "effect";
-import { selectedUserTrialPeriodQuery } from "~/shell/identity/operations";
+import { selectedUserTrialPeriodQuery } from "~/identity/operations";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 import { type SubscriptionReadAuthority as Authority } from "~/subscription/declarations";
 

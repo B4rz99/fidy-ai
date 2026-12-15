@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { InsightEventId } from "~/insights/model.pure";
 import { proactivityWorkflowId } from "./proactivity-workflow";
 import { proactivityObservationLimit } from "~/insights/insights-contract";

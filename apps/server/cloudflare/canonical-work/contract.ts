@@ -1,7 +1,7 @@
 import { Data, type Option } from "effect";
-import type { OAuthAuthority, OAuthCaller } from "../../src/shell/oauth-agents/contract";
-import type { PATSubject as AuthorizedPAT, PATAuthority } from "../../src/shell/tokens/contract";
-import type { WebSessionAuthority } from "../../src/shell/web-session/contract";
+import type { OAuthAuthority, OAuthCaller } from "../../src/oauth-agents/declarations";
+import type { PATSubject as AuthorizedPAT, PATAuthority } from "../../src/tokens/declarations";
+import type { WebSessionAuthority } from "../../src/web-session/declarations";
 import type { OwnedStatement } from "../../src/shell/owner-write/contract";
 
 export class TransactionBoundaryFailure extends Data.TaggedError("TransactionBoundaryFailure")<{

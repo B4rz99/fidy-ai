@@ -4,7 +4,7 @@ import {
   E164PhoneNumber,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import {
   ConsentDecisionEvidence,
   ConsentEvent,

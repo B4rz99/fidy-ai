@@ -14,7 +14,7 @@ import {
   TranscriptTurnId,
 } from "../../../src/core/agent/contract";
 import { hostedSessionIdleMilliseconds } from "../../../src/core/agent/operations";
-import { UserContext, UserId } from "../../../src/core/identity/contract";
+import { UserContext, UserId } from "../../../src/identity/model.pure";
 import {
   type ConsentSubject,
   DisclosureSnapshot,
@@ -26,7 +26,7 @@ import {
   boundSecuritySessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
-} from "../../web-session/operations";
+} from "../../../src/web-session/web-session";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { digestBytes, newId } from "../../secret-material/operations";
 import { deliveryAcknowledgmentWindowMs, pendingExecutionRecoveryMs } from "../contract";

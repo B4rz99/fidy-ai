@@ -4,7 +4,7 @@ import { browserSessionBindingPath, telemetryTraceHeader } from "@fidy/server/br
 import {
   microsoftProviderPaths,
   providerPaths,
-} from "../../apps/server/src/shell/provider-authentication/contract";
+} from "../../apps/server/src/provider-authentication/declarations";
 import { it } from "@effect/vitest";
 import { approvedOpenAiModel } from "@fidy/server/hosted-inference-contract";
 import {

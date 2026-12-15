@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule } from "effect";
 import { expect } from "vitest";
-import { directoryName, sourcePressureUrl } from "../directory/contract";
+import { directoryName, sourcePressureUrl } from "../../src/directory/directory-contract";
 import { native, nativeFleetPlatform } from "../user-store.test-fixture";
 import { maintenanceName, recoveryGraceMs, watchdogUrl } from "./contract";
 

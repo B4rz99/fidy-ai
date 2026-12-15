@@ -11,7 +11,7 @@ import {
 import { DisclosureRevision, PendingConsentExchangeId, Sha256Digest } from "~/consent/model.pure";
 import { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import { decideCaller } from "~/core/onboarding/operations";
-import { UserId, WhatsAppBusinessPhoneNumberId } from "~/core/identity/contract";
+import { UserId, WhatsAppBusinessPhoneNumberId } from "~/identity/model.pure";
 
 const now = Date.parse("2026-03-10T15:00:00Z");
 

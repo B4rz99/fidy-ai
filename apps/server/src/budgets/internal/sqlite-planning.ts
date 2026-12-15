@@ -8,7 +8,7 @@ import { Currency, Money, encodeMoneyAmount } from "~/core/_shared/money";
 import { Budget, type BudgetId, type UpdateBudgetInput } from "~/budgets/model.pure";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,

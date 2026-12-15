@@ -1,7 +1,7 @@
-import type { PATGrantSelection, PairingGrantSelection } from "~/shell/tokens/contract";
+import type { PATGrantSelection, PairingGrantSelection } from "~/tokens/declarations";
 import type { PATRevocationDisclosure } from "~/consent/model.pure";
-import type { FreshSessionSubject } from "~/shell/web-session/contract";
-import { freshSessionExists, freshSessionParams } from "~/shell/web-session/operations";
+import type { FreshSessionSubject } from "~/web-session/declarations";
+import { freshSessionExists, freshSessionParams } from "~/web-session/operations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 
 const randomConsentId = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4'

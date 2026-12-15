@@ -5,10 +5,10 @@ import {
   whatsappDisclosureFacts,
 } from "~/consent/internal/whatsapp-disclosure";
 import { Schema } from "effect";
-import { PATScopes } from "~/core/tokens/contract";
+import { PATScopes } from "~/tokens/model.pure";
 
 import { DisclosureSnapshot } from "./model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { decidePATRevocation } from "./decisions.pure";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 import {

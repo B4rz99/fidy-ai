@@ -1,5 +1,5 @@
 import { Data, type Option, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 
 export const RecurringWork = Schema.Struct({ userId: UserId });
 

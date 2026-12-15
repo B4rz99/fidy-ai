@@ -1,6 +1,6 @@
 import { finishErasure } from "./settlement";
 import { advanceLocalPurge } from "./local-purge";
-import { directoryName } from "../../../cloudflare/directory/contract";
+import { directoryName } from "~/directory/directory-contract";
 import { pricingName } from "~/subscription/subscription-contract";
 import { fenceLifetimeUrl, maintenanceName } from "../../../cloudflare/maintenance/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";

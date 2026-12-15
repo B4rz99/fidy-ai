@@ -1,4 +1,4 @@
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { BillingAttempt } from "~/subscription/model.pure";
 import { reportForAttempt, textReport } from "./local-billing-admission";
@@ -6,7 +6,7 @@ import { submitLocalForm } from "./local-enrollment-submit";
 import { Clock, Effect, Option, Schema } from "effect";
 import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
 import { paymentEnrollmentTransport } from "~/subscription/runtime";
-import { sessionCookie, sessionDigest } from "../../../cloudflare/web-session/operations";
+import { sessionCookie, sessionDigest } from "~/web-session/web-session";
 import { daviplataPolicy, enrollmentConfigured } from "./enrollment-policy";
 import {
   type BrowserEnrollment,

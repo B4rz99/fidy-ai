@@ -20,8 +20,8 @@ import { ProactivityDeliveryWork } from "../../../src/insights/insights-contract
 import { receiveProactivityWork } from "../../../src/insights/insights-runtime";
 import { Cause, Clock, Context, Data, Effect, Exit, Option, Result, Schema } from "effect";
 import type { CoreQueueEnvironment } from "../contract";
-import { startLoginWorkflow } from "../../email-authentication/runtime";
-import { NativeLoginEmailWork } from "../../email-authentication/contract";
+import { startLoginWorkflow } from "../../../src/email-authentication/email-authentication-runtime";
+import { NativeLoginEmailWork } from "../../../src/email-authentication/email-authentication-contract";
 import { receiveCanary } from "../../runtime/operational-health/operations";
 import {
   isForwardedEmailWork,

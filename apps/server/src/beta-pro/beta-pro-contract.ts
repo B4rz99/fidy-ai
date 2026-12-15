@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { ProCursor, ProEmailBinding, ProMutation, ProOperator } from "~/pro-grants/declarations";
 
 export const betaUserUrl = "https://user.invalid/beta-pro";

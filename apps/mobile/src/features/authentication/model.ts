@@ -11,12 +11,12 @@ import {
 } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, type AtomRegistry } from "effect/reactivity";
-import type { SessionFailure } from "../../session/contract";
-import type { AppLoginClient } from "../../session/pairing";
-import { ApiOrigin, WebSessionOwner, sessionAtom, sessionEndedAtom } from "../../session/owner";
-import { failureDiagnostic } from "../../transport/diagnostics";
-import { BearerTransport } from "../../transport/http";
-import { retryLimited } from "../../transport/limits";
+import type { SessionFailure } from "@/session/contract";
+import type { AppLoginClient } from "@/session/pairing";
+import { ApiOrigin, WebSessionOwner, sessionAtom, sessionEndedAtom } from "@/session/owner";
+import { failureDiagnostic } from "@/transport/diagnostics";
+import { BearerTransport } from "@/transport/http";
+import { retryLimited } from "@/transport/limits";
 import {
   type AttemptIntent,
   type AuthenticationNotice,

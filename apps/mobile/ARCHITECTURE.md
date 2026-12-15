@@ -8,18 +8,18 @@ to the server through the same public client declarations as the web and CLI. Re
 
 ## Ownership
 
-| Area             | Responsibility                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `src/app`        | Expo Router routes; composes features only                                                  |
-| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                         |
-| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                  |
-| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer     |
-| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode     |
-| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service |
-| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`   |
-| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills        |
-| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                          |
-| `cli`            | The `fidy-app` host process and its command-line client                                     |
+| Area             | Responsibility                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                                      |
+| `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                            |
+| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                                      |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                         |
+| `src/commands`   | The command catalog, fixture login approval and fixture provider sheet shared by tests, the CLI and remote mode |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                     |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`                       |
+| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills                            |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                                              |
+| `cli`            | The `fidy-app` host process and its command-line client                                                         |
 
 Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
 for headless behavior. Session, transport and UI never import features, commands, the bridge or

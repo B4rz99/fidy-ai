@@ -8,6 +8,11 @@ import type {
   ProviderSheet,
   RecoveryClipboard,
 } from "@/features/authentication/contract";
+import {
+  nativeExternalPage,
+  nativeRecoveryClipboard,
+} from "@/features/authentication/external.adapter";
+import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
 import { ApiOrigin } from "@/session/owner";
@@ -16,8 +21,6 @@ import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
-import { nativeExternalPage, nativeRecoveryClipboard } from "./external";
-import { nativeProviderSheet } from "./provider-sheet";
 
 const AppExtra = Schema.Struct({ apiOrigin: Schema.String });
 

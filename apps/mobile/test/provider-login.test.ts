@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { BackupRecoveryCode } from "@fidy/server/client";
 import { Deferred, Effect, Fiber, Layer, Option, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { Continue, Logout, RecoveryCodeSaved, State, runCommand } from "../src/commands/catalog";
+import { Continue, Logout, RecoveryCodeSaved, State, runCommand } from "@/commands/catalog";
 import {
   AcceptConsent,
   Cancelled,
@@ -13,12 +13,12 @@ import {
   Refused,
   SessionEnded,
   choosingLogin,
-} from "../src/features/authentication/contract";
-import { AuthenticationModel, recoveryCodeAtom } from "../src/features/authentication/model";
-import { signedOut } from "../src/session/contract";
-import { WebSessionOwner } from "../src/session/owner";
-import { SecureStorage } from "../src/session/secure-storage";
-import { type HeadlessApp, headlessApp, nativeHttpClient } from "../src/runtime";
+} from "@/features/authentication/contract";
+import { AuthenticationModel, recoveryCodeAtom } from "@/features/authentication/model";
+import { signedOut } from "@/session/contract";
+import { WebSessionOwner } from "@/session/owner";
+import { SecureStorage } from "@/session/secure-storage";
+import { type HeadlessApp, headlessApp, nativeHttpClient } from "@/runtime";
 import { localServer } from "./local-server";
 
 const Projection = Schema.fromJsonString(Schema.Unknown);

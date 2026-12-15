@@ -6,10 +6,10 @@ import {
   appProviderTicketParameter,
 } from "@fidy/server/client";
 import { Effect, Option, Predicate, Redacted, Schema } from "effect";
-import { SessionFailure } from "../../session/contract";
-import type { AppLoginClient } from "../../session/pairing";
-import { failureDiagnostic } from "../../transport/diagnostics";
-import { retryLimited } from "../../transport/limits";
+import { SessionFailure } from "@/session/contract";
+import type { AppLoginClient } from "@/session/pairing";
+import { failureDiagnostic } from "@/transport/diagnostics";
+import { retryLimited } from "@/transport/limits";
 import type { AttemptIntent, Provider, ProviderSheet, SheetOutcome } from "./contract";
 
 export type ProviderAttempt = AttemptIntent &

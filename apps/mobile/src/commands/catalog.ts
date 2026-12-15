@@ -13,7 +13,7 @@ import { type SessionFailure, SessionState } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
-import { ProviderSheets } from "./provider-sheet";
+import { ProviderSheets } from "./provider-sheet.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 

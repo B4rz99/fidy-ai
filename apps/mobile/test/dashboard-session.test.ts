@@ -5,7 +5,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
 import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
-import { ProviderSheets } from "@/commands/provider-sheet";
+import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,

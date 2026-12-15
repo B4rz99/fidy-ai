@@ -9,6 +9,7 @@ const bridgeMarkers = [
   "AppCommand.run",
   "LoginApproval.approve",
   "The fixture provider sheet failed",
+  "The fixture Apple sign-in failed",
 ];
 
 const containsBridge = (line: string): boolean =>

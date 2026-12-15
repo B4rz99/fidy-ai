@@ -9,6 +9,8 @@ export type ProviderConfiguration = Readonly<{ BROWSER_ORIGIN: string }> &
       MICROSOFT_CLIENT_ID: string;
       MICROSOFT_CLIENT_SECRET: string;
       MICROSOFT_REDIRECT_URI: string;
+      APPLE_SERVICES_ID: string;
+      APPLE_REDIRECT_URI: string;
     }>
   >;
 

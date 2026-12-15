@@ -7,14 +7,17 @@ import { AsyncResult } from "effect/reactivity";
 import { type JSX, type ReactNode, useState } from "react";
 import { Alert } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
-import {
-  AccessAction,
-  AccessBack,
-  AccessConsent,
-  AccessHeading,
-  AccessMethodIcon,
-} from "@/ui/components/access";
+import { AccessAction, AccessBack, AccessConsent, AccessHeading } from "@/ui/components/access";
+import { ProviderIcon } from "@/ui/components/provider-icon";
 import { closeProviderReturn, useProviderAuthentication } from "./controller";
+
+const providers: ReadonlyArray<AuthenticationProvider> = ["apple", "google", "microsoft"];
+
+const providerName: Readonly<Record<AuthenticationProvider, string>> = {
+  apple: "Apple",
+  google: "Google",
+  microsoft: "Microsoft",
+};
 
 const canContinue = (intent: "signup" | "login", accepted: boolean, ready: boolean): boolean =>
   intent === "login" || (accepted && ready);
@@ -79,23 +82,29 @@ const EditingForm = ({ intent, setIntent, start, children }: EditingFormProps): 
   return (
     <>
       {intent === "signup" && <ConsentNotice accepted={accepted} setAccepted={setAccepted} />}
-      {(["google", "microsoft"] as const).map((provider) => (
-        <AccessAction
-          kind="provider"
-          key={provider}
-          disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
-          onClick={() =>
-            start(
-              provider,
-              intent,
-              AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
-            )
-          }
-        >
-          <AccessMethodIcon method={provider} />
-          Continuar con {provider === "google" ? "Google" : "Microsoft"}
-        </AccessAction>
-      ))}
+      <div data-access-providers="">
+        <p>Continúa con</p>
+        <div>
+          {providers.map((provider) => (
+            <AccessAction
+              kind="provider"
+              key={provider}
+              aria-label={`Continuar con ${providerName[provider]}`}
+              title={providerName[provider]}
+              disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
+              onClick={() =>
+                start(
+                  provider,
+                  intent,
+                  AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
+                )
+              }
+            >
+              <ProviderIcon provider={provider} />
+            </AccessAction>
+          ))}
+        </div>
+      </div>
       {intent === "login" ? children : null}
       {router.state.location.search.resume === undefined && (
         <p data-access-join="">
@@ -158,8 +167,8 @@ const AttemptStatus = ({
       <>
         <p role="alert">
           No pudimos confirmar el acceso. La cuenta podría haberse creado. Inicia sesión con{" "}
-          {provider === "google" ? "Google" : "Microsoft"} para comprobarlo. El código de
-          recuperación perdido no se vuelve a mostrar.
+          {providerName[provider]} para comprobarlo. El código de recuperación perdido no se vuelve
+          a mostrar.
         </p>
         <Button
           onClick={() => {
@@ -182,7 +191,7 @@ const PopupBlocked = ({
     <Alert variant="warning">
       <div className="grid gap-2 p-1.5 text-base">
         <strong className="font-semibold">
-          No pudimos abrir la ventana de {provider === "google" ? "Google" : "Microsoft"}
+          No pudimos abrir la ventana de {providerName[provider]}
         </strong>
         <p>
           Si tu navegador bloqueó la ventana, permite las ventanas emergentes para Fidy y vuelve a
@@ -212,9 +221,7 @@ const RetryStatus = ({
             ? "Cancelaste el acceso."
             : "No se completó el acceso. Puedes iniciar un nuevo intento."}
         </p>
-        <p>
-          Si sigue abierta, cierra la ventana de {provider === "google" ? "Google" : "Microsoft"}.
-        </p>
+        <p>Si sigue abierta, cierra la ventana de {providerName[provider]}.</p>
         <Button onClick={authentication.retry}>Volver a intentar</Button>
       </>
     )}

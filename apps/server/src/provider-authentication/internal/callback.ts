@@ -73,10 +73,12 @@ const redirectHeaders = ({
     "referrer-policy": "no-referrer",
   };
 
+  const { cookieName, cookieSameSite } = providerConfiguration({ environment, provider });
+
   return clearCookie
     ? {
         ...headers,
-        "set-cookie": `${providerConfiguration({ environment, provider }).cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+        "set-cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=${cookieSameSite}; Max-Age=0`,
       }
     : headers;
 };

@@ -1,10 +1,11 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import type { LinkProvider } from "@/browser/provider-popup";
 import { useRouter } from "@tanstack/react-router";
 import { Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
 import { closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
-import type { AuthenticationProvider, WebAuthClient } from "@/transport/client";
+import type { WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import { type LinkOutcome, linkProvider } from "./link";
@@ -19,7 +20,7 @@ type LinkViewState =
   | LinkOutcome;
 
 type LinkCommand = Readonly<{
-  provider: AuthenticationProvider;
+  provider: LinkProvider;
   popup: Window;
   onOutcome: (outcome: LinkOutcome) => void;
 }>;
@@ -37,7 +38,7 @@ const createLinkCommand = (
   );
 
 type LinkActions = Readonly<{
-  start: (provider: AuthenticationProvider) => void;
+  start: (provider: LinkProvider) => void;
   cancel: () => void;
   dismiss: (origin: Element) => void;
 }>;
@@ -55,7 +56,7 @@ const useLinkActions = ({
   setStanding: (standing: "established" | "missing") => void;
   setDismissed: (dismissed: boolean) => void;
 }>): LinkActions => {
-  const start = (provider: AuthenticationProvider): void => {
+  const start = (provider: LinkProvider): void => {
     if (state.status === "waiting") return;
     const popup = openProviderPopup();
 

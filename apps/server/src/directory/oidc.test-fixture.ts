@@ -21,6 +21,7 @@ const certs = new Set([
   "https://fixture.cloudflareaccess.com/cdn-cgi/access/certs",
   "https://www.googleapis.com/oauth2/v3/certs",
   "https://login.microsoftonline.com/common/discovery/v2.0/keys",
+  "https://appleid.apple.com/auth/keys",
 ]);
 
 const enterpriseTenant = "aabbccdd-eeff-4567-8123-1234567890ab";
@@ -121,6 +122,50 @@ const makeToken = Effect.fn(function* (request: Request) {
   );
 
   return Response.json({ id_token: jwt });
+});
+
+const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-token";
+
+const AppleIdentityRequest = Schema.Struct({
+  nonce: Schema.String,
+  subject: Schema.String,
+  audience: Schema.String,
+  scenario: Schema.String,
+});
+
+const appleEmail = (scenario: string): Readonly<Record<string, string>> => {
+  if (scenario === "missingEmail") return {};
+
+  return scenario === "privateRelay"
+    ? { email: "x7k2m9q4@privaterelay.appleid.com", is_private_email: "true" }
+    : { email: "shared@example.test" };
+};
+
+const appleIdentityToken = Effect.fn(function* (request: Request) {
+  const { nonce, subject, audience, scenario } = yield* Schema.decodeUnknownEffect(
+    AppleIdentityRequest
+  )(yield* Effect.tryPromise(() => request.json()));
+
+  const now = Math.floor((yield* Clock.currentTimeMillis) / millisecondsPerSecond);
+
+  const keys = yield* Effect.tryPromise(() =>
+    signingKeys(scenario === "signature" ? "other" : keyId)
+  );
+
+  const token = new SignJWT({
+    nonce: scenario === "nonce" ? "wrong" : nonce,
+    nonce_supported: true,
+    email_verified: "true",
+    ...appleEmail(scenario),
+  })
+    .setProtectedHeader({ alg: "RS256", kid: keyId })
+    .setIssuer(scenario === "issuer" ? "https://invalid.example" : "https://appleid.apple.com")
+    .setAudience(scenario === "audience" ? "another-client" : audience)
+    .setSubject(scenario === "emptySubject" ? "" : subject)
+    .setIssuedAt(scenario === "future" ? futureIssuedAt : now)
+    .setExpirationTime(scenario === "expiry" ? now - 100 : now + tokenLifetimeSeconds);
+
+  return new Response(yield* Effect.tryPromise(() => token.sign(keys.privateKey)));
 });
 
 const acceptMail = Effect.fn(function* (request: Request) {
@@ -228,6 +273,16 @@ const redirectedIssuerResponse = (url: string): Option.Option<Response> => {
   return Option.none();
 };
 
+const mintedToken = Effect.fn(function* (request: Request) {
+  if (tokens.has(request.url) && request.method === "POST") {
+    return Option.some(yield* makeToken(request));
+  }
+
+  return request.url === appleIdentityTokenUrl
+    ? Option.some(yield* appleIdentityToken(request))
+    : Option.none<Response>();
+});
+
 export class BrowserOidcFixture extends WorkerEntrypoint {
   override fetch(request: Request): Promise<Response> {
     return Effect.runPromise(
@@ -243,7 +298,9 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
 
         if (Option.isSome(kapso)) return kapso.value;
 
-        if (tokens.has(request.url) && request.method === "POST") return yield* makeToken(request);
+        const issued = yield* mintedToken(request);
+
+        if (Option.isSome(issued)) return issued.value;
 
         if (!certs.has(request.url)) return new Response(null, { status: 404 });
 

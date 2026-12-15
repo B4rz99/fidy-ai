@@ -109,6 +109,24 @@ export class ProviderSheet extends Context.Service<
   { readonly open: (url: string) => Effect.Effect<SheetOutcome, NativeActionFailed> }
 >()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
 
+export const AppleSigned = Schema.TaggedStruct("Signed", {
+  identityToken: Schema.Redacted(Schema.String),
+});
+
+export const AppleOutcome = Schema.Union([AppleSigned, SheetDismissed]);
+
+export type AppleOutcome = typeof AppleOutcome.Type;
+
+export class AppleSignIn extends Context.Service<
+  AppleSignIn,
+  { readonly signIn: (nonce: string) => Effect.Effect<AppleOutcome, NativeActionFailed> }
+>()("@fidy/mobile/features/authentication/contract/AppleSignIn") {}
+
+export type ProviderSurfaces = Readonly<{
+  sheet: ProviderSheet["Service"];
+  apple: AppleSignIn["Service"];
+}>;
+
 export class ExternalPage extends Context.Service<
   ExternalPage,
   { readonly open: (url: string) => Effect.Effect<void, NativeActionFailed> }

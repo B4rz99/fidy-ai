@@ -227,6 +227,11 @@ const browserBindings = {
     type: "text",
     value: "https://api.fidyapp.com/providers/microsoft/callback",
   },
+  APPLE_SERVICES_ID: { type: "text", value: "test-browser-client" },
+  APPLE_REDIRECT_URI: {
+    type: "text",
+    value: "https://api.fidyapp.com/providers/apple/callback",
+  },
 } as const;
 
 export const nativeOwnerBindings = {

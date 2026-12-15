@@ -9,6 +9,8 @@ import { cliDistributionResponse } from "~/cli-distribution/cli-distribution-run
 import { appLoginPaths, browserLoginPaths, loginPairingPaths } from "~/browser-login/declarations";
 import {
   appProviderPaths,
+  appleAppProviderPaths,
+  appleProviderPaths,
   microsoftProviderPaths,
   providerLinkPaths,
   providerPaths,
@@ -127,6 +129,14 @@ const unauthenticated = (): Response =>
     }
   );
 
+const appleFormPostOrigin = "https://appleid.apple.com";
+
+const acceptedOrigin = (request: Request, origin: string, browserOrigin: string): boolean =>
+  origin === browserOrigin ||
+  (origin === appleFormPostOrigin &&
+    request.method === "POST" &&
+    new URL(request.url).pathname === appleProviderPaths.callback);
+
 const forbiddenOrigin = (): Response =>
   Response.json({ status: "forbidden_origin" }, { status: 403 });
 
@@ -204,9 +214,14 @@ const categoryAuthorizationFailure = (
   return Option.some(unauthenticated());
 };
 
-const appProviderPosts: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
-  ({ start, status, complete }) => [start, status, complete]
-);
+const appProviderPosts: ReadonlyArray<string> = [
+  ...Object.values(appProviderPaths).flatMap(({ start, status, complete }) => [
+    start,
+    status,
+    complete,
+  ]),
+  ...Object.values(appleAppProviderPaths),
+];
 
 const appProviderAuthorizations: ReadonlyArray<string> = Object.values(appProviderPaths).map(
   ({ authorize }) => authorize
@@ -270,9 +285,13 @@ const postPaths = new Set<string>([
   betaProPath,
   pricePublicationPath,
   "/web/privacy/erasure",
+  appleProviderPaths.callback,
   microsoftProviderPaths.start,
   microsoftProviderPaths.status,
   microsoftProviderPaths.complete,
+  appleProviderPaths.start,
+  appleProviderPaths.status,
+  appleProviderPaths.complete,
   providerPaths.start,
   providerPaths.status,
   providerPaths.complete,
@@ -292,6 +311,9 @@ const browserMutationPaths = new Set<string>([
   microsoftProviderPaths.start,
   microsoftProviderPaths.status,
   microsoftProviderPaths.complete,
+  appleProviderPaths.start,
+  appleProviderPaths.status,
+  appleProviderPaths.complete,
   providerPaths.start,
   providerPaths.status,
   providerPaths.complete,
@@ -635,6 +657,7 @@ const needsProviderSource = (path: string): boolean =>
     ...loginPairingPaths,
     ...Object.values(providerPaths),
     ...Object.values(microsoftProviderPaths),
+    ...Object.values(appleProviderPaths),
     ...appProviderPosts,
     ...appProviderAuthorizations,
   ].some((owned) => owned === path);
@@ -936,7 +959,7 @@ const fetchEffect = (
 
     const origin = Option.fromNullishOr(request.headers.get("origin"));
 
-    if (Option.exists(origin, (value) => value !== browserOrigin.value)) {
+    if (Option.exists(origin, (value) => !acceptedOrigin(request, value, browserOrigin.value))) {
       return applyApiPolicy(forbiddenOrigin(), browserOrigin.value, origin);
     }
 

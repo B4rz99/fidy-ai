@@ -1,22 +1,23 @@
 import { Effect, type Redacted, type Schema } from "effect";
 import type { HttpClientError } from "effect/http";
 import {
-  type ProviderEndpoints,
+  type LinkEndpoints,
+  type LinkProvider,
   type ProviderPairing,
   awaitProviderVerification,
   closeProviderPopup,
+  linkEndpoints,
   makeProviderPoller,
   pairingProof,
-  providerEndpoints,
 } from "@/browser/provider-popup";
-import type { AuthenticationProvider, BackupRecoveryCode, WebAuthClient } from "@/transport/client";
+import type { BackupRecoveryCode, WebAuthClient } from "@/transport/client";
 
 export type LinkOutcome =
   | Readonly<{ status: "disclosed"; code: Redacted.Redacted<BackupRecoveryCode> }>
   | Readonly<{ status: "owned" | "linked" | "stale" | "refused" | "cancelled" | "uncertain" }>;
 
 type LinkRefusal = Exclude<
-  Effect.Error<ReturnType<ProviderEndpoints["link"]>>,
+  Effect.Error<ReturnType<LinkEndpoints["link"]>>,
   HttpClientError.HttpClientError | Schema.SchemaError
 >;
 
@@ -25,10 +26,7 @@ const refusal = (error: LinkRefusal): LinkOutcome =>
     ? { status: "refused" }
     : { status: error.status };
 
-const linkVerified = (
-  api: ProviderEndpoints,
-  pairing: ProviderPairing
-): Effect.Effect<LinkOutcome> =>
+const linkVerified = (api: LinkEndpoints, pairing: ProviderPairing): Effect.Effect<LinkOutcome> =>
   api.link({ payload: pairingProof(pairing) }).pipe(
     Effect.map((linked): LinkOutcome => ({ status: "disclosed", code: linked.backupRecoveryCode })),
     Effect.tapError(Effect.logDebug),
@@ -42,10 +40,10 @@ const linkVerified = (
 export const linkProvider = Effect.fn("linkProvider")(
   function* (
     webAuthClient: WebAuthClient,
-    { provider, popup }: Readonly<{ provider: AuthenticationProvider; popup: Window }>
+    { provider, popup }: Readonly<{ provider: LinkProvider; popup: Window }>
   ) {
     const client = yield* webAuthClient;
-    const api = providerEndpoints({ client, provider });
+    const api = linkEndpoints({ client, provider });
     const pairing = yield* client.browserLogin.startPairing();
 
     const started = yield* api.start({

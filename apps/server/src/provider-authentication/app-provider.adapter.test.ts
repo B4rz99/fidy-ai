@@ -6,8 +6,8 @@ import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { AuthenticatedAppPairing } from "~/browser-login/declarations";
 import {
-  type AuthenticationProvider,
   ProviderBrowserProof,
+  type SheetProvider,
   type StartAppProviderAuthentication,
   appProviderPaths,
   appProviderReturn,
@@ -102,17 +102,13 @@ const startBody = (
     ? { ...proof, intent, consentRevision: webSignupDisclosure().revision }
     : { ...proof, intent };
 
-const authorizeUrl = (provider: AuthenticationProvider, ticket: string): string =>
+const authorizeUrl = (provider: SheetProvider, ticket: string): string =>
   `${appProviderPaths[provider].authorize}?ticket=${ticket}`;
 
 const pkceCookie = (response: Response): string =>
   (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
-const callbackUrl = (
-  provider: AuthenticationProvider,
-  authorization: URL,
-  subject: string
-): string => {
+const callbackUrl = (provider: SheetProvider, authorization: URL, subject: string): string => {
   const callback = new URL(`/providers/${provider}/callback`, api);
   callback.search = new URLSearchParams({
     state: authorization.searchParams.get("state") ?? "",
@@ -131,7 +127,7 @@ const returnFrom = (
 
 const startTicket = Effect.fn(function* (
   runtime: Miniflare,
-  provider: AuthenticationProvider,
+  provider: SheetProvider,
   intent: Intent
 ) {
   const { pairing, proof } = yield* appPairing(runtime);
@@ -151,7 +147,7 @@ const startTicket = Effect.fn(function* (
 
 const statusOf = Effect.fn(function* (
   runtime: Miniflare,
-  provider: AuthenticationProvider,
+  provider: SheetProvider,
   proof: typeof ProviderBrowserProof.Type
 ) {
   const response = yield* post(runtime, appProviderPaths[provider].status, Option.some(proof));
@@ -181,7 +177,7 @@ const signIn = Effect.fn(function* (
     subject,
     intent,
   }: Readonly<{
-    provider: AuthenticationProvider;
+    provider: SheetProvider;
     subject: string;
     intent: Intent;
   }>
@@ -243,7 +239,7 @@ type CompletionProof = typeof ProviderBrowserProof.Type & Readonly<{ returnProof
 
 const complete = Effect.fn(function* (
   runtime: Miniflare,
-  provider: AuthenticationProvider,
+  provider: SheetProvider,
   proof: CompletionProof
 ) {
   const completed = yield* post(runtime, appProviderPaths[provider].complete, Option.some(proof));
@@ -251,7 +247,7 @@ const complete = Effect.fn(function* (
   return yield* native(() => completed.json());
 });
 
-const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
+const signsUpAndIn = Effect.fn(function* (provider: SheetProvider) {
   const runtime = yield* (yield* nativeBrowserPlatform)();
 
   const signup = yield* signIn(runtime, { provider, subject: "app-user", intent: "signup" });
@@ -286,7 +282,7 @@ const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
   yield* redeem(runtime, login.pairing);
 });
 
-const signsFixtureIn = Effect.fn(function* (runtime: Miniflare, provider: AuthenticationProvider) {
+const signsFixtureIn = Effect.fn(function* (runtime: Miniflare, provider: SheetProvider) {
   const login = yield* signIn(runtime, {
     provider,
     subject: appFixtureUsers.alice.subject,

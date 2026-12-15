@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Effect, Option, Redacted } from "effect";
 import type { JSX } from "react";
 import { run } from "@/native/app-runtime";
-import { type Intent, type Provider, ProviderSheet } from "./contract";
+import { AppleSignIn, type Intent, type Provider, ProviderSheet } from "./contract";
 import { AuthenticationModel, authenticationViewAtom, recoveryCodeAtom } from "./model";
 import { type AuthenticationActions, AuthenticationScreen } from "./screen";
 
@@ -13,8 +13,8 @@ const withModel = <A,>(
 
 const continueWith = (provider: Provider): void =>
   run(
-    Effect.flatMap(Effect.service(ProviderSheet), (sheet) =>
-      withModel((model) => model.continueWith(provider, sheet))
+    Effect.all({ sheet: Effect.service(ProviderSheet), apple: Effect.service(AppleSignIn) }).pipe(
+      Effect.flatMap((surfaces) => withModel((model) => model.continueWith(provider, surfaces)))
     )
   );
 

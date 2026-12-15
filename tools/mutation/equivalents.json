@@ -1188,6 +1188,171 @@
           "reason": "BigInt has no negative zero: when remainder is 0n both branches produce 0n, and every nonzero remainder already takes the same branch, so the formatted fraction text is identical."
         }
       ]
+    },
+    "src/dashboard/internal/rules.pure.ts": {
+      "sourceSha256": "7e8d36af803d1c69f909829641036732eab245006a4f9588a77861ac6dc8b2a9",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 66,
+              "line": 130
+            },
+            "start": {
+              "column": 7,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "firstExpanded === undefined || secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the undefined guards always evaluate false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 34,
+              "line": 130
+            },
+            "start": {
+              "column": 7,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "firstExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the undefined guards always evaluate false."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 130,
+              "column": 7
+            },
+            "end": {
+              "line": 130,
+              "column": 66
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "firstExpanded === undefined && secondExpanded === undefined",
+          "original": "firstExpanded === undefined || secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and both undefined guards are always false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 66,
+              "line": 130
+            },
+            "start": {
+              "column": 38,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the second guard always evaluates false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 4,
+              "line": 132
+            },
+            "start": {
+              "column": 68,
+              "line": 130
+            }
+          },
+          "mutatorName": "BlockStatement",
+          "replacement": "{}",
+          "original": "{\n    return { ...node, children };\n  }",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and this fallback block is unreachable."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 26,
+              "line": 303
+            },
+            "start": {
+              "column": 7,
+              "line": 303
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "first === undefined",
+          "reason": "removeSplitWidget only calls this collapse after removing one child from a validated SplitNode whose children tuple has at least two entries, so the remaining children array always has at least one entry."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "resized === undefined || adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "resized === undefined && adjacent === undefined",
+          "original": "resized === undefined || adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 30,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "resized === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 34,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        }
+      ]
     }
   }
 }

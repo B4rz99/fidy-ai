@@ -573,7 +573,17 @@ const appleFormCallback = Effect.fn(function* (request: Request, environment: En
     return invalidProvider();
   }
 
-  const body = yield* readBoundedRequestBody(request, identityTokenPolicy).pipe(Effect.option);
+  const body = yield* readBoundedRequestBody(request, identityTokenPolicy).pipe(
+    Effect.tapError((error) =>
+      Effect.logDebug({
+        component: "http",
+        operation: "appleFormCallback",
+        outcome: "rejected",
+        reason: error._tag,
+      })
+    ),
+    Effect.option
+  );
 
   if (Option.isNone(body)) return invalidProvider();
 

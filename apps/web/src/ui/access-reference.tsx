@@ -11,6 +11,8 @@ import {
   AccessMethodIcon,
 } from "@/ui/components/access";
 
+const providerNames = { apple: "Apple", google: "Google", microsoft: "Microsoft" } as const;
+
 const SignupReference = (): JSX.Element => {
   const [accepted, setAccepted] = useState(false);
 
@@ -25,12 +27,22 @@ const SignupReference = (): JSX.Element => {
           policyUrl="https://app.fidyapp.com/politica"
         />
       </div>
-      {(["google", "microsoft"] as const).map((method) => (
-        <AccessAction key={method} kind="provider" disabled={!accepted}>
-          <AccessMethodIcon method={method} />
-          Continuar con {method === "google" ? "Google" : "Microsoft"}
-        </AccessAction>
-      ))}
+      <div data-access-providers="">
+        <p>Continúa con</p>
+        <div>
+          {(["apple", "google", "microsoft"] as const).map((method) => (
+            <AccessAction
+              key={method}
+              kind="provider"
+              aria-label={`Continuar con ${providerNames[method]}`}
+              title={providerNames[method]}
+              disabled={!accepted}
+            >
+              <AccessMethodIcon method={method} />
+            </AccessAction>
+          ))}
+        </div>
+      </div>
       <p data-access-helper="">Ejemplo local; no acepta acuerdos ni crea cuentas.</p>
     </div>
   );

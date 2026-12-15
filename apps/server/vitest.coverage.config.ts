@@ -14,7 +14,8 @@ export default defineConfig({
       provider: "istanbul",
       enabled: true,
       all: true,
-      reporter: ["text"],
+      reportsDirectory: "coverage",
+      reporter: ["text", "json"],
       include: [...UNIT_COVERAGE_INCLUDE],
       exclude: [...UNIT_COVERAGE_EXCLUDE],
       thresholds: {

@@ -453,17 +453,17 @@
       ]
     },
     "src/categories/decisions.pure.ts": {
-      "sourceSha256": "9e975c7d308f815a88be82bdaf19d9527249772b30e2550a3402aada48745479",
+      "sourceSha256": "9a2fcc0e4614e3ef7fccf0b81b2572762daa73b38280bcfe1eacb831d66b4e16",
       "mutants": [
         {
           "location": {
-            "end": {
-              "column": 62,
-              "line": 79
-            },
             "start": {
-              "column": 11,
-              "line": 79
+              "line": 87,
+              "column": 11
+            },
+            "end": {
+              "line": 87,
+              "column": 62
             }
           },
           "mutatorName": "ConditionalExpression",

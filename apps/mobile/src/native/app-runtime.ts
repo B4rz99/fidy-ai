@@ -1,6 +1,6 @@
 import { Effect, Fiber, ManagedRuntime, Option, Stream } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
-import { WebSessionOwner } from "../session/owner";
+import { WebSessionOwner } from "@/session/owner";
 import { type NativeApp, nativeApp } from "./runtime";
 
 const runtime = ManagedRuntime.make(nativeApp);

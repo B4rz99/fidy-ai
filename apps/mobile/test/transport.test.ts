@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option } from "effect";
 import { FetchHttpClient, HttpClientError, HttpClientRequest } from "effect/http";
-import { nativeHttpClient } from "../src/runtime";
-import { BearerSource, BearerTransport } from "../src/transport/http";
+import { nativeHttpClient } from "@/runtime";
+import { BearerSource, BearerTransport } from "@/transport/http";
 
 const oversizedBytes = 1_024 * 1_024 + 1;
 

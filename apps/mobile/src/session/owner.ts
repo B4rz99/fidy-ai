@@ -20,9 +20,9 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
 import { redeemApprovedPairing } from "./pairing";
 import { SecureStorage } from "./secure-storage";
-import { failureDiagnostic } from "../transport/diagnostics";
-import { BearerTransport } from "../transport/http";
-import { retryLimited } from "../transport/limits";
+import { failureDiagnostic } from "@/transport/diagnostics";
+import { BearerTransport } from "@/transport/http";
+import { retryLimited } from "@/transport/limits";
 
 const unauthorizedStatus = 401;
 

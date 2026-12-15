@@ -1,7 +1,7 @@
 import type { StartedBrowserLoginPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpClient, type HttpClientError, HttpClientRequest } from "effect/http";
-import { SessionFailure } from "../session/contract";
+import { SessionFailure } from "@/session/contract";
 
 const noContentStatus = 204;
 
@@ -41,7 +41,7 @@ export class LoginApproval extends Context.Service<
       fixture: FixtureName
     ) => Effect.Effect<void, SessionFailure>;
   }
->()("@fidy/mobile/commands/login-approval/LoginApproval") {
+>()("@fidy/mobile/commands/login-approval.fixture/LoginApproval") {
   static readonly make = (
     fixtureOrigin: string
   ): Effect.Effect<LoginApproval["Service"], never, HttpClient.HttpClient> =>

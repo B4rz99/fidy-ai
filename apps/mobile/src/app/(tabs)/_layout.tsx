@@ -2,11 +2,11 @@ import { Effect, Option } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
 import { Platform } from "react-native";
-import { Navigator } from "../../navigation/navigator";
-import { type AppRoute, routeAt, tabs } from "../../navigation/routes";
-import { run } from "../../native/app-runtime";
-import { usePalette } from "../../ui/theme";
-import { fontFamily } from "../../ui/tokens";
+import { Navigator } from "@/navigation/navigator";
+import { type AppRoute, routeAt, tabs } from "@/navigation/routes";
+import { run } from "@/native/app-runtime";
+import { usePalette } from "@/ui/theme";
+import { fontFamily } from "@/ui/tokens";
 
 const segmentOf = (pathname: string): string => (pathname === "/" ? "index" : pathname.slice(1));
 

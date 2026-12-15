@@ -2,15 +2,15 @@ import { Effect, Layer, Schema } from "effect";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
-import { type AppCore, appCore } from "../composition";
-import { Navigator } from "../navigation/navigator";
-import { routeHref } from "../navigation/routes";
-import { ApiOrigin } from "../session/owner";
-import type { SecureStorage } from "../session/secure-storage";
-import { fetchHttpClient } from "../transport/http";
+import { type AppCore, appCore } from "@/composition";
+import { Navigator } from "@/navigation/navigator";
+import { routeHref } from "@/navigation/routes";
+import { ApiOrigin } from "@/session/owner";
+import type { SecureStorage } from "@/session/secure-storage";
+import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
-import { nativeSecureStorage } from "./secure-storage";
+import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 
 const AppExtra = Schema.Struct({ apiOrigin: Schema.String });
 

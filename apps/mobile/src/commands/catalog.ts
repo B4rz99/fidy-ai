@@ -1,12 +1,12 @@
 import { Effect, Match, Predicate, Schema } from "effect";
-import { DashboardCommand, DashboardState, FeedState } from "../features/dashboard/contract";
-import { DashboardModel } from "../features/dashboard/model";
-import { Navigator } from "../navigation/navigator";
-import { AppRoute } from "../navigation/routes";
-import { type SessionFailure, SessionState } from "../session/contract";
-import { WebSessionOwner } from "../session/owner";
+import { DashboardCommand, DashboardState, FeedState } from "@/features/dashboard/contract";
+import { DashboardModel } from "@/features/dashboard/model";
+import { Navigator } from "@/navigation/navigator";
+import { AppRoute } from "@/navigation/routes";
+import { type SessionFailure, SessionState } from "@/session/contract";
+import { WebSessionOwner } from "@/session/owner";
 
-import { FixtureName, LoginApproval } from "./login-approval";
+import { FixtureName, LoginApproval } from "./login-approval.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 

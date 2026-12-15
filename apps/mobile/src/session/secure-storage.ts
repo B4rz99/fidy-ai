@@ -1,6 +1,6 @@
 import type { AuthenticatedAppPairing } from "@fidy/server/client";
 import { Context, Effect, Layer, Option, Ref } from "effect";
-import { BearerSource } from "../transport/http";
+import { BearerSource } from "@/transport/http";
 import type { SessionFailure } from "./contract";
 
 export type StoredBearer = AuthenticatedAppPairing["session"];

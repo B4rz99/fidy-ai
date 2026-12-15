@@ -17,7 +17,7 @@ import { assert, describe, expect } from "vitest";
 import coreWorker, {
   makeCoreWorker as composeWorker,
 } from "../../apps/server/cloudflare/core-worker";
-import { registeredConnectionInstitutionIds } from "../../apps/server/src/shell/connections/contract";
+import { registeredConnectionInstitutionIds } from "../../apps/server/src/connections/declarations";
 import { resolveDeploymentConfiguration, resolveStateBackend } from "./deployment-configuration";
 import { edgeSecurityPolicy } from "./edge-security";
 import publicWorker, { makePublicWorker } from "../../apps/server/cloudflare/public-worker";

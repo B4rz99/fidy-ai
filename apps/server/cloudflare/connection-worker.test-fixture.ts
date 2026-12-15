@@ -4,7 +4,7 @@ import { UserStore as NativeUser } from "./core-worker";
 import {
   type ConnectionAdapters,
   ConnectionAuthorizationUnavailable,
-} from "./connections/contract";
+} from "../src/connections/connections-contract";
 
 export { default } from "./core-worker";
 

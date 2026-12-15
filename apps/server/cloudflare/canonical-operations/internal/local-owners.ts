@@ -6,7 +6,7 @@ import {
   readLocalDigestReport,
 } from "../../../src/insights/insights";
 import { prepareLocalMemory } from "../../memory/operations";
-import { prepareLocalConnection } from "../../connections/operations";
+import { prepareLocalConnection } from "../../../src/connections/connections";
 import { userOwnedAgentCapability } from "../../../src/shell/canonical-policy/contract";
 import { getBoundOperationCatalog } from "../../../src/shell/canonical-catalog/contract";
 import type { OAuthCanonicalAdmission } from "../../../src/shell/mcp/contract";
@@ -51,7 +51,7 @@ import {
   readLocalForwarding,
   readLocalReviewItem,
   readLocalReviewWorkspace,
-} from "../../ingestion/operations";
+} from "../../../src/ingestion/ingestion";
 import {
   cancelLocalSubscription,
   localCancellationReview,

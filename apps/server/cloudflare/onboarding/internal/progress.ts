@@ -5,7 +5,7 @@ import type { UserId } from "../../../src/core/identity/contract";
 import { nextDayDue } from "../../../src/core/onboarding/operations";
 import type { WebSessionId } from "../../../src/core/web-session/contract";
 import { activePaidSubscriptionCondition } from "../../../src/shell/subscription/operations";
-import { forwardingStandingQuery } from "../../ingestion/contract";
+import { forwardingStandingQuery } from "../../../src/ingestion/ingestion-contract";
 import { providerCredentialQuery } from "../../provider-authentication/contract";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";
 import { getWhatsAppStanding } from "./connection";

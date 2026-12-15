@@ -19,7 +19,7 @@ through `--group mutation`.
 | `apps/server/test/core/`                                      | `bun run --cwd apps/server test:core <path> --coverage.enabled=false` |
 | `apps/server/src/shell/` (including canonical catalog/policy) | `bun run --cwd apps/server test <path> --coverage.enabled=false`      |
 | `apps/server/src/shell/channels/whatsapp/`                    | `bun run --cwd apps/server test:whatsapp <path>`                      |
-| `apps/server/src/shell/ingestion/`                            | `bun run --cwd apps/server test:email-interpretation <path>`          |
+| `apps/server/src/ingestion/`                                  | `bun run --cwd apps/server test:email-interpretation <path>`          |
 | `apps/server/cloudflare/`                                     | `bun run --cwd apps/server test:cloudflare <path>`                    |
 | `apps/server/tools/contracts/`                                | `bun run --cwd apps/server test:contracts <path>`                     |
 | `apps/web/src/` or web script tests                           | `bun run --cwd apps/web test <path>`                                  |

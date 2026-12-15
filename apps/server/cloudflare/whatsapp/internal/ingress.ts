@@ -1,4 +1,4 @@
-import { localDocumentUrl, localMediaUrl } from "../../ingestion/contract";
+import { localDocumentUrl, localMediaUrl } from "../../../src/ingestion/ingestion-contract";
 import { directoryName, replaceIdentityUrl } from "../../directory/contract";
 import { CallerAdmission, type MemberContent } from "../../onboarding/contract";
 import { admitWhatsAppCaller } from "../../onboarding/runtime";

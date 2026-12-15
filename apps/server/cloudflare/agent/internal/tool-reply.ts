@@ -1,6 +1,6 @@
 import { Data, Option, Predicate, Schema } from "effect";
 import { type CanonicalToolOutcome, TranscriptText } from "../../../src/core/agent/contract";
-import { ConnectInstitutionResult } from "../../../src/core/connections/contract";
+import { ConnectInstitutionResult } from "../../../src/connections/model.pure";
 import { operationCatalog } from "../../../src/shell/api";
 import type {
   HostedContinuationEvent,

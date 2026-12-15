@@ -14,7 +14,7 @@ import {
 import { oauthPaths } from "../src/shell/oauth-agents/contract";
 import { whatsappConnectionPaths } from "../src/shell/onboarding/contract";
 import { processingConsentTransport } from "../src/shell/processing-consent/runtime";
-import { connectionBrowserTransport } from "../src/shell/connections/runtime";
+import { connectionBrowserTransport } from "../src/connections/runtime";
 import {
   pricePublicationPath,
   refundSupportBasePath,
@@ -24,7 +24,7 @@ import { deriveAnonymousSource } from "./anonymous-admission/operations";
 import { keywordRulePath, listCategoriesPath } from "../src/categories/declarations";
 import { atomicBatchOperation } from "../src/shell/operations/contract";
 import { emailReplacementOperations } from "../src/shell/email-authentication/operations";
-import { statementStagingPath } from "../src/shell/ingestion/contract";
+import { statementStagingPath } from "../src/ingestion/declarations";
 import { paymentEnrollmentTransport } from "../src/shell/subscription/runtime";
 import {
   transactionMethods,
@@ -43,8 +43,8 @@ import { cloudflareWorkerTelemetry, observeWorkerRequest } from "./runtime/telem
 import { browserOrigins, productionTopology } from "./runtime/contract";
 import { patBrowserRoute, patDirectRoute, patMethods, patRoute } from "./tokens/operations";
 import { canonicalMethods, canonicalOperation, canonicalRoute } from "./routing/operations";
-import { bancolombiaSandboxResponse } from "./bancolombia-sandbox/operations";
-import { connectionCallbackPath } from "./connections/contract";
+import { bancolombiaSandboxResponse } from "../src/bancolombia-sandbox/bancolombia-sandbox";
+import { connectionCallbackPath } from "../src/connections/connections-contract";
 
 type PublicEnvironment = WorkerTelemetryEnvironment & {
   readonly BROWSER_ORIGIN: string;

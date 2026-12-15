@@ -17,8 +17,8 @@ import {
   readLocalReviewPage,
   readLocalSubmission,
   reserveBatchForwarding,
-} from "../ingestion/operations";
-import { queryLocalConnections } from "../connections/operations";
+} from "../../src/ingestion/ingestion";
+import { queryLocalConnections } from "../../src/connections/connections";
 import { readLocalProfile } from "../identity/operations";
 import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
 import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";

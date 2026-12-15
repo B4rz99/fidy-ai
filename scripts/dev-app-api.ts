@@ -13,6 +13,7 @@ import {
 import { productionTopology } from "../apps/server/src/runtime/runtime-contract";
 import { appProviderReturn, appleAppAudience } from "../apps/server/src/client";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
+import { appleIdentityTokenUrl } from "../apps/server/src/directory/oidc-issuers.test-fixture";
 import { native } from "../apps/server/src/test-support/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 
@@ -192,7 +193,7 @@ const appleApproval = Effect.fn(function* (runtime: Miniflare, url: URL) {
   );
 
   const minted = yield* native(() =>
-    FIXTURE_PROVIDER.fetch("https://appleid.fixture.invalid/identity-token", {
+    FIXTURE_PROVIDER.fetch(appleIdentityTokenUrl, {
       method: "POST",
       body: JSON.stringify({
         nonce,

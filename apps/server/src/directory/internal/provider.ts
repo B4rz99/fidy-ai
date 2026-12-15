@@ -4,8 +4,7 @@ import { Clock, Effect, Option, type PlatformError, Redacted, Result, Schema } f
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   AppProviderTicket,
-  AppleIdentityToken,
-  type AuthenticationProvider,
+  AuthenticationProvider,
   CompleteAppProviderAuthentication,
   CompleteAppleAuthentication,
   ProviderBrowserProof,
@@ -27,6 +26,7 @@ import { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { digestBytes, newId, newSecret } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
+  type Validation,
   appReturnRedirect,
   appTicketResponse,
   authorizationUrl,
@@ -38,6 +38,7 @@ import {
   redirectTo,
   startedResponse,
   validCode,
+  validateAppleToken,
   validateGoogleToken,
   validateMicrosoftToken,
   verifierCookie,
@@ -279,20 +280,13 @@ const rejectAttempt = Effect.fn(function* (
 
 const callbackIdentity = Effect.fn(function* (
   provider: AuthenticationProvider,
-  evidence: Parameters<typeof validateGoogleToken>[0]
+  evidence: Validation
 ) {
   if (provider === "google") return yield* validateGoogleToken(evidence);
 
   if (provider === "microsoft") return yield* validateMicrosoftToken(evidence);
-  const token = Schema.decodeOption(AppleIdentityToken)(evidence.query.get("id_token") ?? "");
 
-  if (Option.isNone(token)) return yield* Effect.fail("invalid" as const);
-
-  return yield* verifyAppleIdentityToken({
-    token: Redacted.make(token.value),
-    audience: evidence.environment.APPLE_SERVICES_ID ?? "",
-    nonce: evidence.attempt.nonce,
-  });
+  return yield* validateAppleToken(evidence);
 });
 
 const callback = Effect.fn(function* (
@@ -703,11 +697,12 @@ const appProviderRequest = Effect.fn(function* (
   return yield* postProvider(request, environment, { provider, carrier: "app", paths });
 });
 
-const webProvider = (path: string): AuthenticationProvider => {
-  if (path.includes("microsoft")) return "microsoft";
-
-  return path.includes("apple") ? "apple" : "google";
-};
+const webProvider = (path: string): Option.Option<AuthenticationProvider> =>
+  Option.fromUndefinedOr(
+    AuthenticationProvider.literals.find((provider) =>
+      Object.values(webProviderPaths[provider]).some((owned) => owned === path)
+    )
+  );
 
 export const providerRequest = Effect.fn(function* (request: Request, environment: Environment) {
   const path = new URL(request.url).pathname;
@@ -725,7 +720,11 @@ export const providerRequest = Effect.fn(function* (request: Request, environmen
       : invalidProvider();
   }
 
-  const provider = webProvider(path);
+  const web = webProvider(path);
+
+  if (Option.isNone(web)) return invalidProvider();
+
+  const provider = web.value;
   const paths = webProviderPaths[provider];
 
   if (request.method === "GET") {

@@ -10,12 +10,19 @@ import {
   Schema,
 } from "effect";
 import type { HttpClient } from "effect/http";
-import { createLocalJWKSet, errors, jwtVerify } from "jose";
+import { type createLocalJWKSet, jwtVerify } from "jose";
 import { ProviderOidcHttp } from "~/outbound-http/operations";
 import type { ProviderOidcHttpService } from "~/outbound-http/declarations";
 import { loadGoogleClientSecret } from "~/secret-material/operations";
 
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
+import {
+  issuanceRefusal,
+  jwtVerificationFailure,
+  maximumEmailLength,
+  maximumSubjectLength,
+  signingKeySet,
+} from "./jwt";
 import {
   ProviderVerificationFailure,
   type Validation,
@@ -24,23 +31,9 @@ import {
 
 const OidcRequest = Data.taggedEnum<Parameters<ProviderOidcHttpService["execute"]>[0]>();
 
-const isJwtExpired = Schema.is(Schema.instanceOf(errors.JWTExpired));
-
-const isJwtClaimValidationFailed = Schema.is(Schema.instanceOf(errors.JWTClaimValidationFailed));
-
-const isJwksNoMatchingKey = Schema.is(Schema.instanceOf(errors.JWKSNoMatchingKey));
-
-const isJwsSignatureVerificationFailed = Schema.is(
-  Schema.instanceOf(errors.JWSSignatureVerificationFailed)
-);
-
 const successStatus = 200;
 
 const maximumTokenLength = 16384;
-
-const maximumSubjectLength = 255;
-
-const maximumEmailLength = 320;
 
 const millisecondsPerSecond = 1000;
 
@@ -75,23 +68,14 @@ const validClaims = ({
   clientId: string;
   multipleAudiences: boolean;
 }>): Effect.Effect<void, ProviderVerificationFailure> => {
-  if (claims.nonce !== attempt.nonce) {
-    return Effect.fail(
-      new ProviderVerificationFailure({
-        reason: "nonce_mismatch",
-        cause: Option.none(),
-      })
-    );
-  }
+  const refused = issuanceRefusal({
+    nonce: claims.nonce,
+    issuedAt: claims.iat,
+    expectedNonce: attempt.nonce,
+    current,
+  });
 
-  if (claims.iat * millisecondsPerSecond > current) {
-    return Effect.fail(
-      new ProviderVerificationFailure({
-        reason: "issued_in_future",
-        cause: Option.none(),
-      })
-    );
-  }
+  if (Option.isSome(refused)) return Effect.fail(refused.value);
 
   if (
     (claims.azp !== undefined && claims.azp !== clientId) ||
@@ -124,20 +108,6 @@ const googleHttp = (
     });
   });
 
-const SigningKeys = Schema.Struct({
-  keys: Schema.Array(
-    Schema.Struct({
-      kty: Schema.Literal("RSA"),
-      n: Schema.String,
-      e: Schema.String,
-      kid: Schema.optionalKey(Schema.String),
-      alg: Schema.optionalKey(Schema.String),
-      use: Schema.optionalKey(Schema.String),
-      key_ops: Schema.optionalKey(Schema.Array(Schema.String)),
-    })
-  ),
-});
-
 const signingKeys = (
   http: ProviderOidcHttpService
 ): Effect.Effect<
@@ -151,71 +121,13 @@ const signingKeys = (
       return yield* Effect.fail("invalid" as const);
     }
 
-    const decoded = yield* Schema.decodeEffect(Schema.fromJsonString(SigningKeys))(
-      new TextDecoder().decode(response.body)
-    );
-
-    return createLocalJWKSet({
-      keys: [...decoded.keys].map((key) => ({
-        ...key,
-        key_ops: key.key_ops === undefined ? undefined : [...key.key_ops],
-      })),
-    });
+    return yield* signingKeySet(response.body);
   });
 
 const verificationFailure =
   (reason: ProviderVerificationFailure["reason"]) =>
   (cause: unknown): ProviderVerificationFailure =>
     new ProviderVerificationFailure({ reason, cause: Option.some(cause) });
-
-const tokenVerificationFailure = (failure: unknown): ProviderVerificationFailure => {
-  if (isJwtExpired(failure)) {
-    return new ProviderVerificationFailure({
-      reason: "token_expired",
-      cause: Option.none(),
-    });
-  }
-
-  if (isJwtClaimValidationFailed(failure)) {
-    if (failure.claim === "aud") {
-      return new ProviderVerificationFailure({
-        reason: "audience_mismatch",
-        cause: Option.none(),
-      });
-    }
-
-    if (failure.claim === "iss") {
-      return new ProviderVerificationFailure({
-        reason: "issuer_mismatch",
-        cause: Option.none(),
-      });
-    }
-
-    return new ProviderVerificationFailure({
-      reason: "claims_invalid",
-      cause: Option.none(),
-    });
-  }
-
-  if (isJwksNoMatchingKey(failure)) {
-    return new ProviderVerificationFailure({
-      reason: "signing_key_unmatched",
-      cause: Option.none(),
-    });
-  }
-
-  if (isJwsSignatureVerificationFailed(failure)) {
-    return new ProviderVerificationFailure({
-      reason: "signature_invalid",
-      cause: Option.none(),
-    });
-  }
-
-  return new ProviderVerificationFailure({
-    reason: "token_verification_failed",
-    cause: Option.none(),
-  });
-};
 
 const exchangeToken = (
   http: ProviderOidcHttpService,
@@ -296,7 +208,7 @@ export const validateGoogleToken = (
           clockTolerance: 0,
           currentDate: DateTime.toDateUtc(DateTime.makeUnsafe(current)),
         }),
-      catch: tokenVerificationFailure,
+      catch: jwtVerificationFailure,
     });
 
     const claims = yield* Schema.decodeUnknownEffect(Claims)(verified.payload).pipe(

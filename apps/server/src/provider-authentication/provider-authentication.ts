@@ -34,7 +34,12 @@ export { validateGoogleToken } from "~/provider-authentication/internal/google-t
 
 export { validateMicrosoftToken } from "~/provider-authentication/internal/microsoft-token";
 
-export { verifyAppleIdentityToken } from "~/provider-authentication/internal/apple-token";
+export {
+  validateAppleToken,
+  verifyAppleIdentityToken,
+} from "~/provider-authentication/internal/apple-token";
+
+export type { Validation } from "~/provider-authentication/internal/token-contract";
 
 export const appProviderPathList: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
   (paths) => Object.values(paths)

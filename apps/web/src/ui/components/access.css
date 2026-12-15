@@ -179,6 +179,8 @@
 }
 [data-access-providers] > p {
   margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
   text-align: center;
   color: var(--access-muted);
 }

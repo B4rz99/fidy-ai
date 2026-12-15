@@ -4,7 +4,6 @@ import { Effect, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
-import { AuthenticatedAppPairing } from "~/browser-login/declarations";
 import { webSignupDisclosure } from "~/consent/operations";
 import { productionTopology } from "~/runtime/runtime-contract";
 import {
@@ -12,10 +11,12 @@ import {
   linkFixtureProviders,
   prepareFixtureUser,
 } from "~/web-session/app-login.test-fixture";
-import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { appleIdentityTokenUrl } from "~/directory/oidc-issuers.test-fixture";
+import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
+import { appPairings, drained } from "./app-pairing.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 import {
-  ProviderBrowserProof,
+  type ProviderBrowserProof,
   appleAppAudience,
   appleAppProviderPaths,
   appleProviderPaths,
@@ -45,9 +46,6 @@ const post = (runtime: Miniflare, path: string, body: unknown): Effect.Effect<Re
     })
   );
 
-const drained = (response: Response): Effect.Effect<ArrayBuffer> =>
-  native(() => response.arrayBuffer());
-
 type Identity = Readonly<{ subject: string; scenario: string; audience: string }>;
 
 const appleUser = (subject: string, scenario = "valid"): Identity => ({
@@ -66,7 +64,7 @@ const appleToken = Effect.fn(function* (
   );
 
   const minted = yield* native(() =>
-    FIXTURE_PROVIDER.fetch("https://appleid.fixture.invalid/identity-token", {
+    FIXTURE_PROVIDER.fetch(appleIdentityTokenUrl, {
       method: "POST",
       body: JSON.stringify({ nonce, subject, audience, scenario }),
     })
@@ -75,25 +73,13 @@ const appleToken = Effect.fn(function* (
   return yield* native(() => minted.text());
 });
 
-const appPairing = Effect.fn(function* (runtime: Miniflare) {
-  const started = yield* post(runtime, "/app/pairings", {});
-  expect(started.status).toBe(okStatus);
-
-  const pairing = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(
-    yield* native(() => started.json())
-  );
-
-  const proof = yield* Schema.decodeUnknownEffect(ProviderBrowserProof)(
-    yield* Schema.encodeEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(pairing)
-  );
-
-  return { pairing, proof };
-});
+const pairings = (runtime: Miniflare): ReturnType<typeof appPairings> =>
+  appPairings((path, body) => post(runtime, path, body));
 
 type Intent = "signup" | "login";
 
 const startApple = Effect.fn(function* (runtime: Miniflare, intent: Intent) {
-  const { pairing, proof } = yield* appPairing(runtime);
+  const { pairing, proof } = yield* pairings(runtime).pair;
 
   const started = yield* post(
     runtime,
@@ -120,22 +106,8 @@ const completeApple = (
 ): Effect.Effect<Response> =>
   post(runtime, appleAppProviderPaths.complete, { ...proof, identityToken });
 
-const redeem = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserLoginPairing) {
-  const redeemed = yield* post(
-    runtime,
-    "/app/pairings/redeem",
-    yield* Schema.encodeEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(pairing)
-  );
-
-  expect(redeemed.status).toBe(okStatus);
-
-  return yield* Schema.decodeUnknownEffect(Schema.toCodecJson(AuthenticatedAppPairing))(
-    yield* native(() => redeemed.json())
-  );
-});
-
 const userOf = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserLoginPairing) {
-  const { session } = yield* redeem(runtime, pairing);
+  const { session } = yield* pairings(runtime).redeem(pairing);
 
   const user = yield* native(() =>
     runtime.dispatchFetch(api + "/user", {
@@ -269,6 +241,14 @@ const formPost = ({
     })
   );
 
+const providerRoutes = Effect.fn(function* (runtime: Miniflare) {
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  return yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"));
+});
+
 const formCallback = (
   runtime: Miniflare,
   form: Readonly<Record<string, string>>,
@@ -317,6 +297,82 @@ const signsUpOnTheWeb = Effect.fn(function* () {
 
   const completed = yield* browserPost(appleProviderPaths.complete, proof);
   expect(yield* native(() => completed.json())).toMatchObject({ status: "created" });
+
+  const replayed = yield* formCallback(runtime, form, cookie);
+  expect(replayed.status).toBe(redirectStatus);
+  yield* drained(replayed);
+
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 1 }]);
+});
+
+const webAudience = "test-browser-client";
+
+const webRefusals = [
+  ["a bad signature", { scenario: "signature", audience: webAudience }],
+  ["the app bundle audience", { scenario: "valid", audience: appleAppAudience }],
+  ["another nonce", { scenario: "nonce", audience: webAudience }],
+] as const;
+
+const refusesOnTheWeb = Effect.fn(function* (
+  _: string,
+  { scenario, audience }: (typeof webRefusals)[number][1]
+) {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { post: browserPost, begin } = browser(runtime);
+  const { proof, authorization, cookie } = yield* begin("apple");
+
+  const idToken = yield* appleToken(runtime, authorization.searchParams.get("nonce") ?? "", {
+    subject: "001234.web-refused",
+    scenario,
+    audience,
+  });
+
+  const returned = yield* formCallback(
+    runtime,
+    { state: authorization.searchParams.get("state") ?? "", code: "c0de", id_token: idToken },
+    cookie
+  );
+
+  expect(returned.status).toBe(redirectStatus);
+  yield* drained(returned);
+
+  const status = yield* browserPost(appleProviderPaths.status, proof);
+  expect(yield* native(() => status.json())).toEqual({ status: "rejected" });
+
+  const completed = yield* browserPost(appleProviderPaths.complete, proof);
+  expect(completed.status).toBe(invalidStatus);
+  yield* drained(completed);
+
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 0 }]);
+});
+
+const logsInOnTheWebAfterSigningUpOnIphone = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const subject = "001234.iphone-then-web";
+  const signup = yield* signIn(runtime, "signup", appleUser(subject));
+  expect(yield* native(() => signup.completed.json())).toMatchObject({ status: "created" });
+
+  const { post: browserPost, begin } = loginOnlyBrowser(runtime);
+  const { proof, authorization, cookie } = yield* begin("apple");
+
+  const idToken = yield* appleToken(runtime, authorization.searchParams.get("nonce") ?? "", {
+    subject,
+    scenario: "valid",
+    audience: webAudience,
+  });
+
+  const returned = yield* formCallback(
+    runtime,
+    { state: authorization.searchParams.get("state") ?? "", code: "c0de", id_token: idToken },
+    cookie
+  );
+
+  expect(returned.status).toBe(redirectStatus);
+  yield* drained(returned);
+
+  const completed = yield* browserPost(appleProviderPaths.complete, proof);
+  expect(yield* native(() => completed.json())).toEqual({ status: "approved" });
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 1 }]);
 });
 
 const startedWebCookie = Effect.fn(function* () {
@@ -389,6 +445,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
   it.effect(
     "sends the web browser-binding cookie on Apple's cross-site form post",
     startedWebCookie
+  );
+
+  it.effect.each(webRefusals)(
+    "refuses an Apple web callback carrying %s before any User or session exists",
+    ([name, identity]) => refusesOnTheWeb(name, identity)
+  );
+
+  it.effect(
+    "logs a User who signed up with Apple on iPhone in on the web with Apple",
+    logsInOnTheWebAfterSigningUpOnIphone
   );
 
   it.effect(

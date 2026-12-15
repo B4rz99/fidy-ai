@@ -20,6 +20,7 @@ import {
   type CopyStatus,
   type Intent,
   type Provider,
+  type SheetProvider,
   loginChoice,
 } from "./contract";
 
@@ -62,7 +63,7 @@ const providerName: Readonly<Record<Provider, string>> = {
   microsoft: "Microsoft",
 };
 
-const providerIcon: Readonly<Record<Exclude<Provider, "apple">, number>> = {
+const providerIcon: Readonly<Record<SheetProvider, number>> = {
   google: googleIcon,
   microsoft: microsoftIcon,
 };

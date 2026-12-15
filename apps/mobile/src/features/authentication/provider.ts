@@ -14,7 +14,13 @@ import { Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SessionFailure } from "@/session/contract";
 import type { AppLoginClient } from "@/session/pairing";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import type { AttemptIntent, Provider, ProviderSurfaces, SheetOutcome } from "./contract";
+import type {
+  AttemptIntent,
+  Provider,
+  ProviderSurfaces,
+  SheetOutcome,
+  SheetProvider,
+} from "./contract";
 
 export type ProviderAttempt = AttemptIntent &
   Readonly<{
@@ -24,7 +30,7 @@ export type ProviderAttempt = AttemptIntent &
     provider: Provider;
   }>;
 
-type SheetAttempt = ProviderAttempt & Readonly<{ provider: Exclude<Provider, "apple"> }>;
+type SheetAttempt = ProviderAttempt & Readonly<{ provider: SheetProvider }>;
 
 const failure = (reason: SessionFailure["reason"]): SessionFailure =>
   SessionFailure.make({ reason });

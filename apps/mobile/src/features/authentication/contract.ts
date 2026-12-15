@@ -1,9 +1,17 @@
-import { AuthenticationProviderSchema, type BackupRecoveryCode } from "@fidy/server/client";
+import {
+  AuthenticationProviderSchema,
+  type BackupRecoveryCode,
+  SheetProviderSchema,
+} from "@fidy/server/client";
 import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 
 export const Provider = AuthenticationProviderSchema;
 
 export type Provider = typeof Provider.Type;
+
+export const SheetProvider = SheetProviderSchema;
+
+export type SheetProvider = typeof SheetProvider.Type;
 
 export const Intent = Schema.Literals(["login", "signup"]);
 

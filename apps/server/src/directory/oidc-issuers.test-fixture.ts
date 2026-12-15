@@ -8,3 +8,5 @@ export const fixtureProviderIssuers = {
   microsoft: issuerOf(fixtureTenant),
   apple: "https://appleid.apple.com",
 } as const;
+
+export const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-token";

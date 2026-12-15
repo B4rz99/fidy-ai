@@ -16,7 +16,6 @@ export {
   StartedAppProviderAuthentication,
   appProviderPaths,
   appleAppAudience,
-  appleAppProviderPaths,
   appProviderReturn,
   appProviderReturnParameter,
   appProviderTicketParameter,

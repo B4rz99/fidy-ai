@@ -1,7 +1,11 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
-import { issuerOf, fixtureTenant as tenant } from "./oidc-issuers.test-fixture";
+import {
+  appleIdentityTokenUrl,
+  issuerOf,
+  fixtureTenant as tenant,
+} from "./oidc-issuers.test-fixture";
 
 const millisecondsPerSecond = 1000;
 
@@ -123,8 +127,6 @@ const makeToken = Effect.fn(function* (request: Request) {
 
   return Response.json({ id_token: jwt });
 });
-
-const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-token";
 
 const AppleIdentityRequest = Schema.Struct({
   nonce: Schema.String,

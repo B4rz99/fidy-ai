@@ -4,9 +4,8 @@ import { Effect, Option, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
-import { AuthenticatedAppPairing } from "~/browser-login/declarations";
 import {
-  ProviderBrowserProof,
+  type ProviderBrowserProof,
   type SheetProvider,
   type StartAppProviderAuthentication,
   appProviderPaths,
@@ -21,6 +20,7 @@ import {
   prepareFixtureUser,
 } from "~/web-session/app-login.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { appPairings, drained } from "./app-pairing.test-fixture";
 
 const api = `https://${productionTopology.ingress.hostname}`;
 
@@ -74,21 +74,8 @@ const json = Effect.fn(function* <A>(response: Response, schema: Schema.Codec<A,
   return yield* Schema.decodeUnknownEffect(schema)(yield* native(() => response.json()));
 });
 
-const drained = (response: Response): Effect.Effect<ArrayBuffer> =>
-  native(() => response.arrayBuffer());
-
-const appPairing = Effect.fn(function* (runtime: Miniflare) {
-  const started = yield* post(runtime, "/app/pairings");
-  expect(started.status).toBe(okStatus);
-  const pairing = yield* json(started, Schema.toCodecJson(StartedBrowserLoginPairing));
-
-  return {
-    pairing,
-    proof: yield* Schema.decodeUnknownEffect(ProviderBrowserProof)(
-      yield* Schema.encodeEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(pairing)
-    ),
-  };
-});
+const pairings = (runtime: Miniflare): ReturnType<typeof appPairings> =>
+  appPairings((path, body) => post(runtime, path, Option.some(body)));
 
 const Ticket = Schema.Struct({ ticket: Schema.String });
 
@@ -130,7 +117,7 @@ const startTicket = Effect.fn(function* (
   provider: SheetProvider,
   intent: Intent
 ) {
-  const { pairing, proof } = yield* appPairing(runtime);
+  const { pairing, proof } = yield* pairings(runtime).pair;
 
   const started = yield* post(
     runtime,
@@ -220,19 +207,6 @@ const signIn = Effect.fn(function* (
   return { pairing, proof: { ...proof, returnProof } };
 });
 
-const redeem = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserLoginPairing) {
-  const redeemed = yield* post(
-    runtime,
-    "/app/pairings/redeem",
-    Option.some(yield* Schema.encodeEffect(Schema.toCodecJson(StartedBrowserLoginPairing))(pairing))
-  );
-
-  expect(redeemed.status).toBe(okStatus);
-  expect(redeemed.headers.get("set-cookie")).toBeNull();
-
-  return yield* json(redeemed, Schema.toCodecJson(AuthenticatedAppPairing));
-});
-
 const providers = ["google", "microsoft"] as const;
 
 type CompletionProof = typeof ProviderBrowserProof.Type & Readonly<{ returnProof: string }>;
@@ -254,7 +228,7 @@ const signsUpAndIn = Effect.fn(function* (provider: SheetProvider) {
 
   expect(yield* complete(runtime, provider, signup.proof)).toMatchObject({ status: "created" });
 
-  const first = yield* redeem(runtime, signup.pairing);
+  const first = yield* pairings(runtime).redeem(signup.pairing);
 
   const user = yield* get(runtime, "/user", {
     authorization: "Bearer " + Redacted.value(first.session),
@@ -279,7 +253,7 @@ const signsUpAndIn = Effect.fn(function* (provider: SheetProvider) {
   const login = yield* signIn(runtime, { provider, subject: "app-user", intent: "login" });
 
   expect(yield* complete(runtime, provider, login.proof)).toEqual({ status: "approved" });
-  yield* redeem(runtime, login.pairing);
+  yield* pairings(runtime).redeem(login.pairing);
 });
 
 const signsFixtureIn = Effect.fn(function* (runtime: Miniflare, provider: SheetProvider) {
@@ -290,7 +264,7 @@ const signsFixtureIn = Effect.fn(function* (runtime: Miniflare, provider: SheetP
   });
 
   expect(yield* complete(runtime, provider, login.proof)).toEqual({ status: "approved" });
-  yield* redeem(runtime, login.pairing);
+  yield* pairings(runtime).redeem(login.pairing);
 });
 
 const refused = Effect.fn(function* (status: number, sent: Effect.Effect<Response>) {
@@ -317,7 +291,7 @@ const keepsCarriersApart = Effect.fn(function* () {
     { discard: true }
   );
 
-  const { proof } = yield* appPairing(runtime);
+  const { proof } = yield* pairings(runtime).pair;
 
   yield* Effect.forEach(
     [browser, { cookie: "__Host-fidy_session=x" }],
@@ -401,7 +375,7 @@ const browserCarriers: ReadonlyArray<Readonly<Record<string, string>>> = [
 const refusesForeignBrowsers = Effect.fn(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();
   const { pairing, proof, ticket } = yield* startTicket(runtime, "google", "signup");
-  const other = yield* appPairing(runtime);
+  const other = yield* pairings(runtime).pair;
 
   const authorized = yield* get(runtime, authorizeUrl("google", ticket));
 

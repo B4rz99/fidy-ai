@@ -3,7 +3,7 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Config, Effect, Layer, Schema } from "effect";
 import { productionTopology } from "../../apps/server/cloudflare/runtime/contract";
-import { forwardingDomain } from "../../apps/server/src/core/ingestion/contract";
+import { forwardingDomain } from "../../apps/server/src/ingestion/model.pure";
 import { resolveStateBackend } from "./deployment-configuration";
 import { installationNames, storageNamespaces } from "./storage-installation";
 import { freeTierWorkerObservability } from "./worker-observability";
@@ -172,7 +172,7 @@ export const nativeApplication = Effect.gen(function* () {
   const email = yield* Cloudflare.Worker("ForwardedEmail", {
     ...workerPolicy,
     name: installationNames.ForwardedEmail,
-    main: "../../apps/server/cloudflare/ingestion/email-worker.ts",
+    main: "../../apps/server/src/ingestion/email-worker.ts",
     env: {
       RELEASE_GIT_SHA: release.release.gitRevision,
       DIRECTORY: Cloudflare.DurableObject("Directory", {

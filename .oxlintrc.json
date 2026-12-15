@@ -439,7 +439,7 @@
       }
     },
     {
-      "files": ["apps/server/cloudflare/ingestion/internal/forwarded-email.ts"],
+      "files": ["apps/server/src/ingestion/internal/forwarded-email.ts"],
       "rules": {
         "complexity": "off",
         "max-lines-per-function": "off"
@@ -495,12 +495,12 @@
         "apps/server/cloudflare/core-http/lost-read.test-fixture.ts",
         "apps/server/cloudflare/erasure-worker.test-fixture.ts",
         "apps/server/cloudflare/storage-forward-repair.test-fixture.ts",
-        "apps/server/cloudflare/ingestion/email-worker.ts",
-        "apps/server/cloudflare/ingestion/private-email.test-fixture.ts",
-        "apps/server/cloudflare/documents/document-extraction-worker.ts",
-        "apps/server/cloudflare/documents/document-parsing-worker.ts",
-        "apps/server/cloudflare/documents/durable-parser-proof-worker.ts",
-        "apps/server/cloudflare/documents/protected-document-worker.ts",
+        "apps/server/src/ingestion/email-worker.ts",
+        "apps/server/src/ingestion/private-email.test-fixture.ts",
+        "apps/server/src/documents/document-extraction-worker.ts",
+        "apps/server/src/documents/document-parsing-worker.ts",
+        "apps/server/src/documents/durable-parser-proof-worker.ts",
+        "apps/server/src/documents/protected-document-worker.ts",
         "apps/server/cloudflare/public-worker.ts",
         "apps/server/cloudflare/resource-admission/resource-admission-worker.fixture.ts",
         "apps/server/cloudflare/coordinator-test-harness.ts",
@@ -703,7 +703,7 @@
       }
     },
     {
-      "files": ["apps/server/src/shell/ingestion/**/*.{ts,tsx}"],
+      "files": ["apps/server/src/ingestion/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -778,8 +778,8 @@
         "apps/site/cloudflare/worker.ts",
         "apps/server/cloudflare/*-worker.ts",
         "apps/server/cloudflare/ai/*-worker.ts",
-        "apps/server/cloudflare/documents/*-worker.ts",
-        "apps/server/cloudflare/ingestion/email-worker.ts",
+        "apps/server/src/documents/*-worker.ts",
+        "apps/server/src/ingestion/email-worker.ts",
         "apps/server/scripts/*.ts",
         "apps/server/tools/*/generate*.ts",
         "apps/server/tools/contracts/digest-artifacts.ts",

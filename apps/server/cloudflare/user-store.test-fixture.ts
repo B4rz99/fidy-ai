@@ -596,7 +596,7 @@ const privateEmailWorker = Effect.fnUntraced(function* (withBilling: boolean) {
                 maxBatchTimeout: 0,
               },
             ],
-            manifest: yield* workerManifest("./ingestion/private-email.test-fixture.ts"),
+            manifest: yield* workerManifest("../src/ingestion/private-email.test-fixture.ts"),
           },
         },
       ]

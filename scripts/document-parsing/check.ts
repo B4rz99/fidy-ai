@@ -45,7 +45,7 @@ const serverPort = 8793;
 
 const inspectorPort = 9293;
 
-const infrastructureRoot = new URL("../../apps/server/cloudflare/", import.meta.url).pathname;
+const infrastructureRoot = new URL("../../apps/server/src/", import.meta.url).pathname;
 
 const documentWorkersRoot = `${infrastructureRoot}documents`;
 

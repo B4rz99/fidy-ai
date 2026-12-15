@@ -184,6 +184,32 @@ await test("roots reject production imports of worker entrypoints and slices imp
   );
 });
 
+await test("worker roots protect every file in the workers directory", () => {
+  const worker = "src/workers/new-worker.ts";
+
+  const allowed = inspect("server", {
+    [worker]: "export const worker = 1;",
+    "src/example/worker-boot.test.ts":
+      'import { worker } from "~/workers/new-worker"; export const check = worker;',
+    "src/example/worker-boot.test-fixture.ts":
+      'import { worker } from "~/workers/new-worker"; export const fixture = worker;',
+  });
+
+  assert.equal(allowed.status, 0, allowed.output);
+
+  const rejected = inspect("server", {
+    [worker]: "export const worker = 1;",
+    "src/example/helper.ts":
+      'import { worker } from "~/workers/new-worker"; export const helper = worker;',
+  });
+
+  assert.equal(rejected.status, 1);
+  assert.match(
+    rejected.output,
+    /native-composition-root-backedge: src\/example\/helper\.ts → src\/workers\/new-worker\.ts/
+  );
+});
+
 await test("hygiene rejects test code imports and dependency cycles and allows acyclic production imports", () => {
   const allowed = inspect("server", {
     "src/example/helper.ts": "export const helper = 1;",

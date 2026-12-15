@@ -1,4 +1,4 @@
-import deliveryWorker from "./email-worker";
+import deliveryWorker from "~/workers/email-worker";
 import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";

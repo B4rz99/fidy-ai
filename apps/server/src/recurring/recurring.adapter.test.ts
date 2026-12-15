@@ -12,7 +12,7 @@ import { it } from "@effect/vitest";
 import { Effect, Option, Schedule, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
-import { Transaction } from "~/core/transactions/contract";
+import { Transaction } from "~/transactions/model.pure";
 
 const fromPromise = <A>(run: () => PromiseLike<A>): Effect.Effect<A> =>
   Effect.tryPromise(() => Promise.resolve(run())).pipe(Effect.orDie);

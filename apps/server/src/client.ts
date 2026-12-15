@@ -212,9 +212,9 @@ export { BudgetMonth } from "~/budgets/model.pure";
 
 export { Currency, currencyMetadata } from "~/core/_shared/money";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
+export { Transaction, TransactionId, TransactionQueryValues } from "~/transactions/model.pure";
 
-export { Category } from "~/core/categories/contract";
+export { Category } from "~/categories/model.pure";
 
 export { User } from "~/core/identity/contract";
 

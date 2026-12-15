@@ -11,6 +11,10 @@ export const DECLARATIONS_SRC = ["src/*/declarations.ts"];
 export const SHELL_ORIGIN_SRC = [
   "src/dashboard/operations.ts",
   "src/dashboard/internal/presentation.ts",
+  "src/transactions/operations.ts",
+  "src/transactions/runtime.ts",
+  "src/categories/operations.ts",
+  "src/categories/internal/query.ts",
 ];
 
 export const CORE_COVERAGE_INCLUDE = [

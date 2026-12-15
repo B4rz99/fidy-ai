@@ -8,7 +8,7 @@ import {
   calculateBudgetStatus,
   deriveCurrentBudgetMonth,
 } from "./decisions.pure";
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 
 const money = (amount: string, currency: Currency = Currency.make("COP")): Money =>
   Money.make({ amount: BigDecimal.fromStringUnsafe(amount), currency });

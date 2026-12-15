@@ -13,8 +13,8 @@ import {
   collectDashboardCategoryReferences,
   dashboardCatalog,
 } from "~/dashboard/decisions.pure";
-import { categoryIds } from "~/core/categories/contract";
-import { listLaunchCategories } from "~/core/categories/operations";
+import { categoryIds } from "~/categories/model.pure";
+import { listLaunchCategories } from "~/categories/decisions.pure";
 import type { UserId } from "~/core/identity/contract";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import { DashboardUnavailable, DashboardView } from "~/dashboard/declarations";

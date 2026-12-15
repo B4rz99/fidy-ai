@@ -6,7 +6,7 @@ import {
   formatWhatsAppLocalDate as localDateText,
   formatWhatsAppMoney as moneyText,
 } from "../../../src/shell/channels/whatsapp/operations";
-import { CreateTransactionResponse } from "../../../src/shell/transactions/contract";
+import { CreateTransactionResponse } from "../../../src/transactions/declarations";
 
 const captured = Schema.toCodecJson(CreateTransactionResponse);
 

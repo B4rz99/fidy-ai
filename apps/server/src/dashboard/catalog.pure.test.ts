@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 import { dashboardCatalog, defaultDashboard, makeCatalogWidget } from "./decisions.pure";
 import { DashboardDocument, Widget, WidgetId } from "./model.pure";
 

@@ -29,7 +29,7 @@ import {
   freePatCaller,
   grantsRequiredTier,
 } from "../../../src/shell/canonical-operations/operations";
-import { listLaunchCategories } from "../../../src/core/categories/operations";
+import { listLaunchCategories } from "../../../src/categories/decisions.pure";
 import { decideOperationAccess } from "../../../src/shell/canonical-policy/operations";
 import { patRouteHeader } from "../../directory/contract";
 import { decodeQuotaStatus, quotaStatusSelection } from "../../quotas/operations";

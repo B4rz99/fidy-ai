@@ -1,5 +1,5 @@
 import type { PendingConsentExchangeId } from "~/core/consent/contract";
-import type { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
+import type { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import { Data, type Option, Schema } from "effect";
 import type { UserId } from "~/core/identity/contract";
 import type { OAuthConnectionId } from "~/core/oauth-agents/contract";
@@ -41,7 +41,7 @@ export {
   WhatsAppBusinessScopedUserId,
 } from "~/core/identity/contract";
 
-export { WhatsAppProviderMessageId } from "~/core/provider-evidence/contract";
+export { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 
 export {
   DisclosureDeliveryCorrelationToken,

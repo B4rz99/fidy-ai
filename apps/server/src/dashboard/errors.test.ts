@@ -1,7 +1,7 @@
 import { OperationAccessCaller } from "~/shell/canonical-policy/contract";
 import { Option, Schema } from "effect";
 import { expect, it } from "vitest";
-import { CategoryId } from "~/core/categories/contract";
+import { CategoryId } from "~/categories/model.pure";
 import {
   DuplicateWidgetId,
   InvalidDashboardResult,

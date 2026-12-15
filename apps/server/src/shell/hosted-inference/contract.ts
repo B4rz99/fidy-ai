@@ -14,7 +14,7 @@ import type { CanonicalOperationId } from "~/core/canonical-operations/contract"
 import type { User } from "~/core/identity/contract";
 import type { ModelSafeText } from "~/core/ingestion/contract";
 import type { Currency } from "~/core/_shared/money";
-import type { CategoryLabel } from "~/core/categories/contract";
+import type { CategoryLabel } from "~/categories/model.pure";
 import {
   type ProactiveTranscriptEntry,
   type TranscriptEntry,

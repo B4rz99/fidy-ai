@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { StatementRowEvidence } from "../../src/core/ingestion/contract";
 import { interpretStatementRows, mechanicalMappingFor } from "../../src/core/ingestion/operations";
-import { TransactionExtraction } from "../../src/core/transactions/contract";
+import { TransactionExtraction } from "../../src/transactions/model.pure";
 import type { ParsedStatement } from "../../src/shell/ingestion/contract";
 
 const chunkSize = 32;

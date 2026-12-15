@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { CORE_COVERAGE_INCLUDE, CORE_EXCLUDE, PURE_TEST_INCLUDE } from "./source-scope.mjs";
+import {
+  PURE_COVERAGE_EXCLUDE,
+  PURE_COVERAGE_INCLUDE,
+  PURE_TEST_INCLUDE,
+} from "./source-scope.mjs";
 
 export default defineConfig({
   resolve: {
@@ -20,8 +24,8 @@ export default defineConfig({
       all: true,
       reportsDirectory: "coverage",
       reporter: ["text", "json"],
-      include: [...CORE_COVERAGE_INCLUDE],
-      exclude: [...CORE_EXCLUDE],
+      include: [...PURE_COVERAGE_INCLUDE],
+      exclude: [...PURE_COVERAGE_EXCLUDE],
       thresholds: {
         lines: 90,
       },

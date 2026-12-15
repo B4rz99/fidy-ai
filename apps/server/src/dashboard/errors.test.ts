@@ -1,4 +1,4 @@
-import { OperationAccessCaller } from "~/shell/canonical-policy/contract";
+import { OperationAccessCaller } from "~/canonical-policy/declarations";
 import { Option, Schema } from "effect";
 import { expect, it } from "vitest";
 import { CategoryId } from "~/categories/model.pure";
@@ -16,7 +16,7 @@ import {
 
 import { DashboardCategoryNotFound } from "./declarations";
 import { toApiFailure } from "./operations";
-import "~/shell/api";
+import "~/api";
 
 const widgetId = Schema.decodeSync(WidgetId)("f1d1a000-0000-4000-8000-000000000991");
 

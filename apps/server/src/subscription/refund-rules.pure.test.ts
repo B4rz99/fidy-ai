@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { BigDecimal, Option, Result, Schema } from "effect";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { RefundAttempt, RefundIntent } from "./model.pure";
 import { refundMinorUnits } from "./decisions.pure";
 

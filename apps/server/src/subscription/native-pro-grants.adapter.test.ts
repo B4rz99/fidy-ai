@@ -2,16 +2,16 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 import { expect } from "vitest";
-import { newId } from "../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { betaUserUrl } from "~/beta-pro/beta-pro-contract";
 import { activeProUserCondition } from "~/access-tier/operations";
 import {
   alice,
   bob,
   nativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { admitPurge } from "../../cloudflare/erasure-purge.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { admitPurge } from "~/test-support/erasure-purge.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const nativeStanding = Effect.gen(function* () {
   const owner = yield* nativeTransactionJourney;

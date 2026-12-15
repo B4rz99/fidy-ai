@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import type { FreshSessionSubject, WebSessionAuthority, WebSessionSubject } from "./declarations";
 
 const freshSessionConditionSql = `EXISTS (SELECT 1 FROM web_sessions WHERE id = ? AND user_id = ? AND revoked_at_ms IS NULL

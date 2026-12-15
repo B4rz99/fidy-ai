@@ -1,5 +1,5 @@
 import { routeBillingEvent } from "./native-billing";
-import { WompiEnvironment } from "~/shell/secret-material/contract";
+import { WompiEnvironment } from "~/secret-material/declarations";
 import { verifiedWompiEventHint } from "./wompi-event";
 import { Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";
 import { type WompiTransportFactory } from "./wompi-runtime";

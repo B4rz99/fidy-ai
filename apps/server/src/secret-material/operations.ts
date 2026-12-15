@@ -1,0 +1,95 @@
+import { Digest } from "effect/crypto";
+import type { WompiEnvironment } from "./declarations";
+import { type Config, Effect, type Redacted, Schema } from "effect";
+import { Hex } from "effect/encoding";
+import type { TokenBearer } from "~/tokens/model.pure";
+import { configuredSecret } from "~/secret-material/internal/configured-secret";
+
+export const PATBearerDigest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u)).pipe(
+  Schema.brand("PATBearerDigest")
+);
+
+export type PATBearerDigest = typeof PATBearerDigest.Type;
+
+export type WompiCredentialPrefixes = Readonly<{
+  readonly publicKey: string;
+  readonly privateKey: string;
+  readonly integritySecret: string;
+}>;
+
+const wompiPrefixesByEnvironment = {
+  sandbox: {
+    publicKey: "pub_test_",
+    privateKey: "prv_test_",
+    integritySecret: "test_integrity_",
+  },
+  production: {
+    publicKey: "pub_prod_",
+    privateKey: "prv_prod_",
+    integritySecret: "prod_integrity_",
+  },
+} as const satisfies Readonly<Record<WompiEnvironment, WompiCredentialPrefixes>>;
+
+export const wompiCredentialPrefixes = (environment: WompiEnvironment): WompiCredentialPrefixes =>
+  wompiPrefixesByEnvironment[environment];
+
+const resendApiKey = (): Config.Config<Redacted.Redacted<string>> =>
+  configuredSecret({
+    name: "RESEND_API_KEY",
+    schema: Schema.String.check(Schema.isPattern(/^re_[A-Za-z0-9_-]{20,253}$/u)),
+    requirement: "must be a Resend API key",
+  });
+
+export const loadResendEmailDeliveryApiKey = resendApiKey();
+
+const WompiPrivateKey = Schema.String.check(
+  Schema.isPattern(/^prv_(?:test|prod)_[A-Za-z0-9_-]{8,}$/u)
+);
+
+const WompiIntegritySecret = Schema.String.check(
+  Schema.isPattern(/^test_integrity_[A-Za-z0-9_-]{8,}$|^prod_integrity_[A-Za-z0-9_-]{8,}$/u)
+);
+
+export const loadWompiPrivateKey = (
+  environment: WompiEnvironment
+): Config.Config<Redacted.Redacted<string>> =>
+  configuredSecret({
+    name: "WOMPI_PRIVATE_KEY",
+    schema: WompiPrivateKey.check(
+      Schema.isStartingWith(wompiCredentialPrefixes(environment).privateKey)
+    ),
+    requirement: `must be a ${environment} Wompi private key`,
+  });
+
+export const loadWompiIntegritySecret = (
+  environment: WompiEnvironment
+): Config.Config<Redacted.Redacted<string>> =>
+  configuredSecret({
+    name: "WOMPI_INTEGRITY_SECRET",
+    schema: WompiIntegritySecret.check(
+      Schema.isStartingWith(wompiCredentialPrefixes(environment).integritySecret)
+    ),
+    requirement: `must be a ${environment} Wompi integrity secret`,
+  });
+
+export const derivePATBearerDigest = (
+  bearer: TokenBearer
+): Effect.Effect<PATBearerDigest, never, Digest.Digest> =>
+  Effect.flatMap(Digest.Digest, (crypto) =>
+    crypto.digest(Digest.sha256, new TextEncoder().encode(bearer))
+  ).pipe(
+    Effect.map((digest) => PATBearerDigest.make(Hex.encode(digest))),
+    Effect.orDie
+  );
+
+export const loadGoogleClientSecret = configuredSecret({
+  name: "GOOGLE_CLIENT_SECRET",
+  schema: Schema.String.check(Schema.isNonEmpty()),
+  requirement: "must be a nonempty Google application secret",
+});
+
+export const loadMicrosoftClientSecret = configuredSecret({
+  name: "MICROSOFT_CLIENT_SECRET",
+  schema: Schema.String.check(Schema.isNonEmpty()),
+  requirement: "must be a nonempty Microsoft application secret",
+});

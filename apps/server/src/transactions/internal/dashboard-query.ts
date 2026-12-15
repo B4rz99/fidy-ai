@@ -1,6 +1,6 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { Option, Schema } from "effect";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { Category } from "~/categories/model.pure";
 import { Transaction } from "~/transactions/model.pure";
 

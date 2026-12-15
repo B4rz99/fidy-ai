@@ -3,8 +3,8 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { UserId, type WhatsAppCallerReference } from "./model.pure";
 
-import type { OwnedStatement } from "~/shell/owner-write/contract";
-import { Unavailable } from "~/shell/public-http/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
+import { Unavailable } from "~/public-http/declarations";
 import { protectConsentAuthority } from "~/consent/operations";
 import type { WebSessionAuthority, WebSessionSubject } from "~/web-session/declarations";
 import { webSessionCredentialAuthority } from "~/web-session/operations";

@@ -12,8 +12,8 @@ import { Effect, Option, Schema } from "effect";
 import { type SqlClient } from "effect/sql";
 import { type UserId } from "~/identity/model.pure";
 import { type SubscriptionOffers, SubscriptionStatus } from "./model.pure";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
-import { type Unavailable } from "~/shell/public-http/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
+import { type Unavailable } from "~/public-http/declarations";
 
 export { readSubscriptionStatus as getSubscriptionStatus } from "~/subscription/internal/queries";
 

@@ -17,8 +17,8 @@ import { buildPATDisclosure, buildPairedPATDisclosure } from "~/tokens/decisions
 import { approvePairingGrant, issueManualPAT } from "~/tokens/operations";
 import { grantManualPATConsent, grantPairedPATConsent } from "~/consent/operations";
 import { recordSessionPATTransition } from "~/audit/operations";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
-import { type CatalogOperation } from "~/shell/canonical-catalog/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
+import { type CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   type CanonicalRejection,
   type LocalMutationResult,
@@ -33,8 +33,8 @@ import {
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "~/web-session/web-session";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { type Directory, FrozenPAT, Reservation, directoryEvidence } from "./native-routes";
 import {
   dayMilliseconds,

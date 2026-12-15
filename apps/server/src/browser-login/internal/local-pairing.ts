@@ -1,7 +1,7 @@
 import { ConsentSubject } from "~/consent/declarations";
 import { Clock, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schema } from "effect";
 import { pairingRedemptionPaths, proofPolicy } from "~/browser-login/browser-login-contract";
-import type { WebSessionCarrier } from "~/shell/canonical-policy/contract";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import {
   ChannelCallerCheck,
@@ -18,9 +18,9 @@ import { ProviderBrowserProof } from "~/provider-authentication/declarations";
 import { calculateWebSessionDeadlines } from "~/web-session/decisions.pure";
 import { decideBrowserLoginRedemption } from "~/browser-login/decisions.pure";
 import { digestVerifier, invalidPairing, unavailable } from "./proof";
-import { newId, newSecret } from "../../../cloudflare/secret-material/operations";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId, newSecret } from "~/secret-material/secret-material";
+import { boundedJsonBody } from "~/http/http";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { sessionSetCookie } from "~/web-session/web-session";
 import { UserId } from "~/identity/model.pure";
 

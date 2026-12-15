@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Effect } from "effect";
-import { productionTopology } from "../../apps/server/cloudflare/runtime/contract";
+import { productionTopology } from "../../apps/server/src/runtime/runtime-contract";
 import { freeTierWorkerObservability } from "./worker-observability";
 
 export const marketingSite = Effect.fn(function* (revision: string, production: boolean) {

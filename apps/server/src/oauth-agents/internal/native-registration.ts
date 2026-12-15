@@ -9,7 +9,7 @@ import {
   directoryName,
   routeIssuedHeader,
 } from "~/directory/directory-contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 export type Directory = Pick<DurableObjectNamespace, "getByName">;
 

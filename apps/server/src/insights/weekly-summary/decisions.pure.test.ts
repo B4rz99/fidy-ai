@@ -1,12 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 import { DateTime, Option, Predicate, Schema } from "effect";
 import { buildWeeklySummary, presentWeeklySummary, summarizeWeek } from "./decisions.pure";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { CategoryId, CategoryLabel } from "~/categories/model.pure";
 import type { EffectiveTransactionAggregate } from "~/transactions/model.pure";
 import { weeklyPeriods } from "~/insights/decisions.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { UtcTimestamp } from "~/kernel/time.pure";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { WeeklySummaryOutcome, WeeklySummaryPayload } from "./model.pure";
 
 const periods = weeklyPeriods({

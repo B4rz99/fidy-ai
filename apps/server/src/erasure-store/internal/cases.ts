@@ -2,7 +2,7 @@ import { finishErasure } from "./settlement";
 import { advanceLocalPurge } from "./local-purge";
 import { directoryName } from "~/directory/directory-contract";
 import { pricingName } from "~/subscription/subscription-contract";
-import { fenceLifetimeUrl, maintenanceName } from "../../../cloudflare/maintenance/contract";
+import { fenceLifetimeUrl, maintenanceName } from "~/maintenance/maintenance-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
 import {
@@ -10,10 +10,7 @@ import {
   confirmHandoffUrl,
   participantFenceUrl,
 } from "~/erasure-store/erasure-store-contract";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const acknowledged = 204;
 

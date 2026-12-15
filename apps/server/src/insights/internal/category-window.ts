@@ -1,5 +1,5 @@
 import { DateTime } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { decideInsightDelivery, deliveryWindowOf } from "~/insights/decisions.pure";
 
 const dayMs = 86400000;

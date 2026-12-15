@@ -1,8 +1,8 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
-import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
-import type { OutboundHttpService } from "~/shell/outbound-http/operations";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { readWhatsAppStatementMedia } from "./operations";
 
 const bytes = new TextEncoder().encode("date,amount,currency\n2026-04-01,13000,COP");

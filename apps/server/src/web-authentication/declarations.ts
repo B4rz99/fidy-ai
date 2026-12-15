@@ -11,7 +11,7 @@ import {
 import { IdentityGroup } from "~/identity/declarations";
 import { RecoveryGroup } from "~/recovery/declarations";
 import { ConnectionBrowserApi } from "~/connections/declarations";
-import { WhatsAppConnectionGroup } from "~/shell/onboarding/contract";
+import { WhatsAppConnectionGroup } from "~/onboarding/declarations";
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/browser-login/declarations";
 

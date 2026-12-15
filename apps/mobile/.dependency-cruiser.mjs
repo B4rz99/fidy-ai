@@ -24,7 +24,7 @@ export default {
       to: {
         path: "^\\.\\./server/",
         pathNot:
-          "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|shell/native-http/runtime\\.ts)$",
+          "^\\.\\./server/src/(?:client\\.ts|core/_shared/money\\.ts|kernel/money\\.pure\\.ts|shell/native-http/runtime\\.ts|native-http/runtime\\.ts)$",
       },
     },
     {

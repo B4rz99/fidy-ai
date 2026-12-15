@@ -7,19 +7,16 @@ import {
 import { UserId } from "~/identity/model.pure";
 import { InstitutionId } from "~/connections/model.pure";
 import { connectionBrowserTransport } from "~/connections/runtime";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 import {
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "~/web-session/web-session";
 import { admitLocalRequest } from "~/canonical-admission/canonical-admission";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   ConnectionAuthorizationUnavailable,
   type ConnectionBankPreparation,

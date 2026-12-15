@@ -1,5 +1,5 @@
 import deliveryWorker from "./email-worker";
-import { admitPurge, caseDriver } from "../../cloudflare/erasure-purge.test-fixture";
+import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
@@ -26,12 +26,12 @@ import {
   outstandingEmailLimit,
   retainedEmailLimit,
 } from "~/directory/directory-contract";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import {
   native,
   nativeBillingPlatform,
   nativePurgePlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 
 const CapacityCommandWire = Data.taggedEnum<typeof EmailCapacityCommand.Encoded>();
 

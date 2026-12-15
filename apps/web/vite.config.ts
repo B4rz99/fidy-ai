@@ -12,11 +12,11 @@ const publicDirectory = (mode: string): string | false => {
 
 const browserTransportModules = [
   "/apps/server/src/browser-transport.ts",
-  "/apps/server/src/shell/browser-transport/contract.ts",
+  "/apps/server/src/browser-transport/declarations.ts",
 ];
 
 const bootstrapModules = [
-  "/apps/server/src/shell/browser-transport/operations.ts",
+  "/apps/server/src/browser-transport/operations.ts",
   "/apps/web/src/transport/origin.ts",
   "/apps/web/src/transport/initial-request.ts",
   "/apps/web/src/session/initial-request.ts",

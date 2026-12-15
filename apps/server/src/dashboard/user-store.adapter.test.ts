@@ -1,7 +1,7 @@
-import type { MoneyGroups } from "~/core/_shared/money";
+import type { MoneyGroups } from "~/kernel/money.pure";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
-import { resolveDashboardPeriod } from "~/core/_shared/time";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { resolveDashboardPeriod } from "~/kernel/time.pure";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { DashboardDocument } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
 import { DashboardView } from "./declarations";
@@ -20,14 +20,14 @@ import {
   type Scope,
 } from "effect";
 import { expect, it as scenario } from "vitest";
-import { native, nativeCapacityPlatform } from "../../cloudflare/user-store.test-fixture";
+import { native, nativeCapacityPlatform } from "~/test-support/user-store.test-fixture";
 import {
   alice,
   bob,
   makeNativeTransactionJourney,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("withholds the absent Dashboard and initializes it in the owning User store", () =>

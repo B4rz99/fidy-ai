@@ -1,6 +1,6 @@
 import { ConsentSubject } from "~/consent/declarations";
 import { Effect, Schema } from "effect";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { User, UserId } from "~/identity/model.pure";
 
 import { protectConsentStatement } from "~/consent/operations";

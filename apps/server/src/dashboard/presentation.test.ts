@@ -4,7 +4,7 @@ import { BigDecimal, DateTime, Effect, Exit, Schema } from "effect";
 import { DashboardDocument } from "./model.pure";
 import { UserContext } from "~/identity/model.pure";
 import { Category } from "~/categories/model.pure";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { type DashboardFacts, DashboardView } from "./declarations";
 import { renderDashboardView } from "./operations";
 

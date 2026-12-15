@@ -59,11 +59,11 @@ await test("a slice's Cloudflare code reaches its own shell and core internals",
   }
 
   assert.deepEqual(
-    inspect("cloudflare/whatsapp/runtime.ts", "src/shell/channels/whatsapp/internal/adapter.ts"),
+    inspect("src/whatsapp/whatsapp-runtime.ts", "src/shell/channels/whatsapp/internal/adapter.ts"),
     []
   );
   assert.deepEqual(
-    inspect("cloudflare/whatsapp/runtime.ts", "src/core/whatsapp/internal/rules.ts"),
+    inspect("src/whatsapp/whatsapp-runtime.ts", "src/core/whatsapp/internal/rules.ts"),
     []
   );
   assert.ok(
@@ -97,8 +97,8 @@ await test("a mirrored owner test reaches its owner's internals but no other own
 await test("code outside a slice cannot import its internals", () => {
   for (const from of [
     "src/client.ts",
-    "src/shell/api.ts",
-    "cloudflare/core-worker.ts",
+    "src/api.ts",
+    "src/workers/core-worker.ts",
     "scripts/helper.ts",
     "tools/helper.mjs",
   ]) {
@@ -174,24 +174,25 @@ await test("repository tooling can import a slice interface", () => {
 
 await test("production code cannot import test code or test support", () => {
   const recovery = "cloudflare/recovery/support-recovery.test.ts";
-  const runtime = "cloudflare/outbound-http/runtime.ts";
+  const runtime = "src/outbound-http/outbound-http-runtime.ts";
   assert.deepEqual(inspect(recovery, runtime), []);
   assert.equal(
-    inspect("cloudflare/core-worker.ts", recovery).some(
+    inspect("src/workers/core-worker.ts", recovery).some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
   );
   assert.equal(
-    inspect("cloudflare/core-worker.ts", "cloudflare/onboarding/consent-ingress.test.ts").some(
+    inspect("src/workers/core-worker.ts", "src/onboarding/consent-ingress.adapter.test.ts").some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
   );
   assert.equal(
-    inspect("cloudflare/core-worker.ts", "cloudflare/connection-worker.test-fixture.ts").some(
-      (violation) => violation.name === "production-imports-test-code"
-    ),
+    inspect(
+      "src/workers/core-worker.ts",
+      "src/test-support/connection-worker.test-fixture.ts"
+    ).some((violation) => violation.name === "production-imports-test-code"),
     true
   );
 });
@@ -235,12 +236,12 @@ await test("future portable and native owners share one privacy and direction po
 await test("shared acceptance fixtures remain unavailable to production", () => {
   for (const { source, fixture } of [
     {
-      source: "cloudflare/agent/native-turn-lifecycle.test.ts",
-      fixture: "cloudflare/openai.test-fixture.ts",
+      source: "src/agent/native-turn-lifecycle.adapter.test.ts",
+      fixture: "src/ai/openai.test-fixture.ts",
     },
   ]) {
     assert.equal(
-      inspect("cloudflare/core-worker.ts", fixture).some(
+      inspect("src/workers/core-worker.ts", fixture).some(
         (violation) => violation.name === "production-imports-test-code"
       ),
       true

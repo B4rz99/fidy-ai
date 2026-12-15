@@ -9,10 +9,10 @@ import {
   linkFixtureProviders,
   prepareFixtureUser,
   seedFixtureLedger,
-} from "../apps/server/cloudflare/app-login.test-fixture";
-import { productionTopology } from "../apps/server/cloudflare/runtime/contract";
+} from "../apps/server/src/web-session/app-login.test-fixture";
+import { productionTopology } from "../apps/server/src/runtime/runtime-contract";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
-import { native } from "../apps/server/cloudflare/user-store.test-fixture";
+import { native } from "../apps/server/src/test-support/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 
 const noContent = 204;

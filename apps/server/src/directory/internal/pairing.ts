@@ -12,9 +12,9 @@ import {
   browserLoginPairingExpiry,
   decideBrowserLoginRedemption,
 } from "~/browser-login/decisions.pure";
-import { newId, newSecret } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { newId, newSecret } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { boundedJsonBody } from "~/http/http";
 import { UserId } from "~/identity/model.pure";
 import { appLoginPaths } from "~/browser-login/declarations";
 

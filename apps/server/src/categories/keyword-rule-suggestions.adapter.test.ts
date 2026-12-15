@@ -6,8 +6,8 @@ import {
   alice,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const RefusalBody = Schema.Struct({
   error: Schema.Struct({ code: Schema.String }),

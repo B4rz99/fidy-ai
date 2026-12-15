@@ -1,5 +1,5 @@
 import { Data, Schema } from "effect";
-import { Locale, ServiceMarket } from "~/core/_shared/context";
+import { Locale, ServiceMarket } from "~/kernel/context.pure";
 import { ProviderMessageEvidence, WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import {
   UserId,
@@ -8,7 +8,7 @@ import {
 } from "~/identity/model.pure";
 import { InsightKind } from "~/insights/model.pure";
 import { PATId } from "~/tokens/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { WebSessionId } from "~/web-session/model.pure";
 
 export const PendingConsentExchangeId = Schema.String.check(Schema.isUUID())

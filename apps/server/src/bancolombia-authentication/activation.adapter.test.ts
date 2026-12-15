@@ -3,7 +3,7 @@ import { assert, expect, it } from "@effect/vitest";
 import { Context, Effect, Layer, Match, Option, Predicate, Redacted } from "effect";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 import { type JWK, SignJWT, exportJWK, exportPKCS8, generateKeyPair } from "jose";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { activateBancolombiaSandbox } from "./bancolombia-authentication";
 
 const issuer = "https://auth1-api-open-finance-sandbox.ambientesbc.com";

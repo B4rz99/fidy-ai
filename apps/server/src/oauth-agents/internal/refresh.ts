@@ -2,7 +2,7 @@ import { Effect, type PlatformError, Redacted, Schema } from "effect";
 import { PATScopes } from "~/tokens/model.pure";
 import { decideOAuthCredentialExpirations } from "~/oauth-agents/decisions.pure";
 import type { OAuthCredentialExpirations } from "~/oauth-agents/model.pure";
-import { newId, newSecret, secretDigest } from "../../../cloudflare/secret-material/operations";
+import { newId, newSecret, secretDigest } from "~/secret-material/secret-material";
 import { oauthResponse } from "./response";
 
 const secondMs = 1000;

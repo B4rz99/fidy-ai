@@ -6,9 +6,9 @@ import {
   maximumPATActivityEntries,
 } from "./model.pure";
 
-import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import type { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import type { OAuthAuthority } from "~/oauth-agents/declarations";
-import type { OwnedStatement, PreparedRead } from "~/shell/owner-write/contract";
+import type { OwnedStatement, PreparedRead } from "~/owner-write/declarations";
 import {
   type AuditCredentialOperation,
   AuditUnavailable,

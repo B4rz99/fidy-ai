@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import type { EmailPairingSubject } from "~/email-authentication/declarations";
 
 export const emailPairingAllowsUser = ({ subject }: EmailPairingSubject): OwnedStatement => ({

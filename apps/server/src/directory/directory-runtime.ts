@@ -55,7 +55,7 @@ import {
   reserveConnectionUrl,
   restoreConnectionUrl,
   settleConnectionUrl,
-} from "../../cloudflare/onboarding/contract";
+} from "~/onboarding/onboarding-contract";
 import {
   recordCallerReply,
   registerConnectCode,
@@ -63,7 +63,7 @@ import {
   restoreWhatsAppConnection,
   retryPinnedSignups,
   settleWhatsAppConnection,
-} from "../../cloudflare/onboarding/operations";
+} from "~/onboarding/onboarding";
 import {
   directoryIdentityRequest,
   reconcileIdentityReplacements,
@@ -96,7 +96,7 @@ import { reserveProviderLink, settleProviderLink } from "~/directory/internal/pr
 
 import { ownsProviderAuthenticationPath } from "~/provider-authentication/provider-authentication";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
-import { OutboundHttpLive } from "../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { pollPairing, startPairing } from "~/directory/internal/pairing";
 import { appLoginPaths, browserLoginPaths, loginPairingPaths } from "~/browser-login/declarations";
@@ -104,7 +104,7 @@ import {
   indexedRecoveryHeader,
   ownerCheckRequest,
   ownerCheckResponse,
-} from "../../cloudflare/maintenance/contract";
+} from "~/maintenance/maintenance-contract";
 import {
   OwnerWorkRecovery,
   createStoreRuntime,
@@ -114,12 +114,12 @@ import {
   storeReadiness,
   withStoreAdmission,
   withStoreCapacity,
-} from "../../cloudflare/runtime/sqlite/operations";
+} from "~/runtime/sqlite/sqlite";
 import {
   StoreCapacity,
   type StoreReleaseEnvironment,
   storeReadinessUrl,
-} from "../../cloudflare/runtime/sqlite/contract";
+} from "~/runtime/sqlite/sqlite-contract";
 
 import { DurableObject } from "cloudflare:workers";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";

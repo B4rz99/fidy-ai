@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { SubscriptionEnrollmentGroup } from "./declarations";
-import { matchesRouteTemplate } from "~/shell/public-http/operations";
+import { matchesRouteTemplate } from "~/public-http/operations";
 
 const transports = Object.values(SubscriptionEnrollmentGroup.endpoints);
 

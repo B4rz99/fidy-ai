@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 export type ProviderConfiguration = Readonly<{ BROWSER_ORIGIN: string }> &
   Partial<

@@ -1,6 +1,6 @@
 import { UserId } from "~/identity/model.pure";
 import { Clock, Effect, Option, Schema } from "effect";
-import { newId } from "../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import {
   type PrivateObjectBucket,
   PrivateObjectKey,

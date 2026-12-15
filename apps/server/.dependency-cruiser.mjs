@@ -11,19 +11,22 @@ export default {
         pathNot: [
           "\\.test\\.ts$",
           "^cloudflare/(agent/hosted-alarm|core-http/lost-read|maintenance/native-(monitor|fleet)|transactions/addressed-read|user-clock|ingestion/private-email)\\.test-fixture\\.ts$",
-          "^src/(transactions/addressed-read|ingestion/private-email)\\.test-fixture\\.ts$",
+          "^src/(transactions/addressed-read|ingestion/private-email|agent/hosted-alarm)\\.test-fixture\\.ts$",
           "^cloudflare/capacity-worker\\.test-fixture\\.ts$",
           "^cloudflare/connection-worker\\.test-fixture\\.ts$",
           "^cloudflare/erasure-worker\\.test-fixture\\.ts$",
           "^cloudflare/login-email-worker\\.test-fixture\\.ts$",
           "^cloudflare/storage-forward-repair\\.test-fixture\\.ts$",
           "^cloudflare/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
+          "^src/workers/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
+          "^src/(core-http/lost-read|maintenance/native-(monitor|fleet)|transactions/addressed-read|agent/hosted-alarm)\\.test-fixture\\.ts$",
+          "^src/test-support/(capacity-worker|connection-worker|erasure-worker|login-email-worker|storage-forward-repair|user-clock)\\.test-fixture\\.ts$",
           "^(cloudflare|src)/ingestion/email-worker\\.ts$",
           "\\.d\\.mts$",
         ],
       },
       to: {
-        path: "^(cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)|src/ingestion/email-worker\\.ts)$",
+        path: "^(cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)|src/workers/(core-worker|public-worker|operational-canary-workflow)\\.ts|src/ingestion/email-worker\\.ts)$",
       },
     },
     {
@@ -43,11 +46,15 @@ export default {
           "^src/core/transactions/contract\\.ts$",
           "^src/core/_shared/money\\.ts$",
           "^src/core/_shared/context\\.ts$",
+          "^src/api\\.ts$",
+          "^src/observability/trace/declarations\\.ts$",
           "^src/shell/api\\.ts$",
           "^src/shell/observability/trace/contract\\.ts$",
           "^src/shell/authorization/runtime\\.ts$",
           "^src/authorization/runtime\\.ts$",
           "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
+          "^src/canonical-policy/operations\\.ts$",
+          "^src/browser-transport/operations\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",
           "^src/[^/]+/declarations\\.ts$",
@@ -85,7 +92,7 @@ export default {
       comment:
         "Portable provider adapters and native billing adapter tests consume Outbound HTTP instead of raw transport. Native runtime construction may bind its client; type declarations carry no execution authority.",
       from: {
-        path: "^src/shell/(channels/whatsapp|subscription)/|^cloudflare/subscription/.*\\.test\\.ts$|^src/subscription/(?:.*\\.adapter\\.test\\.ts|declarations\\.ts|operations\\.ts|runtime\\.ts|internal/queries\\.ts|internal/query-sql\\.ts)$",
+        path: "^src/shell/(channels/whatsapp|subscription)/|^cloudflare/subscription/.*\\.test\\.ts$|^src/subscription/(?:.*\\.adapter\\.test\\.ts|declarations\\.ts|operations\\.ts|runtime\\.ts|internal/queries\\.ts|internal/query-sql\\.ts)$|^src/whatsapp/(?:declarations\\.ts|operations\\.ts|runtime\\.ts|internal/(?:insight-template|kapso-client|kapso-failure|kapso-webhook|notice-template|proactivity-template|weekly-question)\\.ts)$",
       },
       to: {
         path: "(^|.*/)node_modules/effect/(dist|src)/http(/|$)",
@@ -98,7 +105,7 @@ export default {
       comment:
         "The canonical API landmark composes only published declaration contracts and its catalog. It cannot acquire execution, registry, provider, storage or runtime authority. Implementations depend on the assembled API, never the reverse (#612).",
       from: {
-        path: "^src/shell/api\\.ts$",
+        path: "^(?:src/api|src/shell/api)\\.ts$",
       },
       to: {
         path: "^src/",
@@ -115,7 +122,7 @@ export default {
       comment:
         "Agent and Memory orchestration invoke HostedInference; model and tokenizer execution stays behind its budgets and provider-neutral interface.",
       from: {
-        path: "^(src/shell|cloudflare)/(agent|memory)/",
+        path: "^(?:src/(?:shell/)?|cloudflare/)(agent|memory)/",
       },
       to: {
         path: "(^|.*/)node_modules/effect/(dist|src)/ai/(index|LanguageModel|Tokenizer)",

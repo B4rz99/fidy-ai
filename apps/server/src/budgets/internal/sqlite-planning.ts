@@ -3,8 +3,8 @@ import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canoni
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Array as Arr, Data, DateTime, Effect, Option, Schema } from "effect";
 import type { SqlError } from "effect/sql";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Currency, Money, encodeMoneyAmount } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Currency, Money, encodeMoneyAmount } from "~/kernel/money.pure";
 import { Budget, type BudgetId, type UpdateBudgetInput } from "~/budgets/model.pure";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
@@ -18,12 +18,12 @@ import {
   validationRejectionWithFields,
 } from "~/canonical-admission/canonical-admission-contract";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import {
   formatWhatsAppCategory,
   formatWhatsAppDate,
   formatWhatsAppMoney,
-} from "~/shell/channels/whatsapp/operations";
+} from "~/whatsapp/operations";
 import { budgetsFromRows } from "./budget-row";
 
 const maximumBudgets = 128;

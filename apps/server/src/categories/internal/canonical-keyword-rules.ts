@@ -1,7 +1,7 @@
 import { KeywordRuleId } from "~/categories/model.pure";
-import { NotFound } from "~/shell/public-http/contract";
+import { NotFound } from "~/public-http/declarations";
 import { type Option, Schema } from "effect";
-import { pathId } from "../../../cloudflare/http/operations";
+import { pathId } from "~/http/http";
 import { HTTP_NOT_FOUND, keywordRuleJsonHeaders } from "./keyword-rule-shared";
 
 const jsonResponse = (body: string, status: number): Response =>

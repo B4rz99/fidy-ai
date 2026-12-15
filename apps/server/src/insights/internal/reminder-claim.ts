@@ -2,13 +2,13 @@ import { type WeeklyLimits, countWeekly } from "./native-weekly";
 import { countDeliveredReminder } from "./local-reminder-attention";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Predicate, Schema } from "effect";
-import { type DeliverySend } from "../../../cloudflare/whatsapp/contract";
+import { type DeliverySend } from "~/whatsapp/whatsapp-contract";
 import { decideInsightDelivery } from "~/insights/decisions.pure";
 import { DeliveryAttemptId, InsightDeliveryAttempt, InsightEvent } from "~/insights/model.pure";
-import { ProactiveInsightTranscriptEntry, TranscriptEntryId } from "~/core/agent/contract";
-import { PreparedProactivityTemplate } from "~/shell/channels/whatsapp/contract";
+import { ProactiveInsightTranscriptEntry, TranscriptEntryId } from "~/agent/model.pure";
+import { PreparedProactivityTemplate } from "~/whatsapp/declarations";
 import { chargeLocalProvider } from "~/resource-admission/resource-admission";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 
 type Work = typeof DeliverySend.Type;
 

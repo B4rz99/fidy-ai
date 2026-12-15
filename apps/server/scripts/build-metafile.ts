@@ -1,4 +1,4 @@
-import { jsonStringSchema } from "../src/shell/schema-codecs/contract";
+import { jsonStringSchema } from "../src/schema-codecs/declarations";
 import { Predicate, Schema } from "effect";
 
 const BuildMetafile = Schema.Struct({

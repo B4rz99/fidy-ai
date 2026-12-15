@@ -14,13 +14,13 @@ import {
   appProviderReturnParameter,
 } from "./declarations";
 import { webSignupDisclosure } from "~/consent/operations";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
   appFixtureUsers,
   linkFixtureProviders,
   prepareFixtureUser,
-} from "../../cloudflare/app-login.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/web-session/app-login.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const api = `https://${productionTopology.ingress.hostname}`;
 

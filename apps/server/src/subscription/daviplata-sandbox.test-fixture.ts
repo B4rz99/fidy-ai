@@ -1,8 +1,8 @@
 import { Data, Effect, Option, Redacted, Schema } from "effect";
 import { DaviplataOtpPolicy, type PaymentEnrollment } from "./model.pure";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
-import { OutboundHttpRequest, type OutboundHttpResponse } from "~/shell/outbound-http/contract";
-import type { OutboundHttpService } from "~/shell/outbound-http/operations";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
+import { OutboundHttpRequest, type OutboundHttpResponse } from "~/outbound-http/declarations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
 
 export class DaviplataSandboxProofFailure extends Data.TaggedError("DaviplataSandboxProofFailure")<{
   readonly stage:

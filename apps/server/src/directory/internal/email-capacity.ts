@@ -10,11 +10,8 @@ import {
   retainedEmailLimit,
   retainedMediaLimit,
 } from "~/directory/directory-contract";
-import type { StoreCapacityUnavailable } from "../../../cloudflare/runtime/sqlite/contract";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import type { StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
+import { preserveStoreAlarm, withStoreAdmission } from "~/runtime/sqlite/sqlite";
 
 const applied = 204,
   stale = 409,

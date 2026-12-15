@@ -8,16 +8,16 @@ import { StartedPATPairing } from "~/tokens/model.pure";
 import {
   browserSessionBindingHeader,
   browserSessionBindingPath,
-} from "~/shell/browser-transport/contract";
+} from "~/browser-transport/declarations";
 import { logoutEverywherePath } from "./declarations";
 import {
   appBearerAs,
   appFixtureUsers,
   approvePairingAs,
   prepareFixtureUser,
-} from "../../cloudflare/app-login.test-fixture";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "./app-login.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const api = `https://${productionTopology.ingress.hostname}`;
 

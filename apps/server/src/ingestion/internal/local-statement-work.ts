@@ -20,9 +20,9 @@ import { ConsentSubject } from "~/consent/declarations";
 import { commitLocalPlan } from "~/canonical-admission/canonical-admission";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { prepareSourcedCapture } from "~/transactions/transactions";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { StatementCoordinatorActivity, StatementWork } from "~/ingestion/ingestion-contract";
 import {
   materializedHeaderBytes,

@@ -30,7 +30,7 @@ are real local infrastructure; substituted provider responses do not prove live 
 ```sh
 bun run --cwd apps/server test:core
 bun run --cwd apps/server test:cloudflare src/recurring/recurring.adapter.test.ts src/insights
-bun run --cwd apps/server test:cloudflare src/consent cloudflare/agent/proactivity-choice.test.ts src/insights --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/consent src/agent src/insights --maxWorkers=1
 ```
 
 Production checks used the signed-in browser and a separately approved seven-day Recurring QA

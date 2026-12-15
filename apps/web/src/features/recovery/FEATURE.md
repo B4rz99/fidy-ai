@@ -54,5 +54,5 @@ recovery. Never rotate a production User's recovery proof as a test fixture.
 
 ```sh
 bun run --cwd apps/web test src/browser/clipboard.test.ts
-bun run --cwd apps/server test:cloudflare cloudflare/onboarding/browser-authentication.test.ts src/recovery/support-recovery.adapter.test.ts --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/onboarding src/recovery/support-recovery.adapter.test.ts --maxWorkers=1
 ```

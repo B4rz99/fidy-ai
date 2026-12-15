@@ -1,7 +1,7 @@
 import { activateWeekly, weeklyQuestion } from "./native-weekly";
 import { activateDigest } from "./native-recurring-digest";
 import { ProactivityOptInKind } from "~/consent/declarations";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { ConsentSubject } from "./consent-subject";
@@ -25,11 +25,11 @@ import {
   PreparedProactivityTemplate,
   type ProactivityTemplateSender,
   type WeeklyQuestionSender,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 import { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
-import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
+import { digestBytes, newId } from "~/secret-material/secret-material";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
 const life = 600000,
   day = 86400000,

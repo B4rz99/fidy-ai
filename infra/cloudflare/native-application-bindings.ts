@@ -9,8 +9,8 @@ import {
   WhatsAppBusinessPhoneNumberId,
 } from "@fidy/server/whatsapp-contract";
 import { installedOrigins } from "@fidy/server/browser-transport";
-import { resolveLocalCanonicalReadBearer } from "../../apps/server/cloudflare/runtime/operations";
-import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
+import { resolveLocalCanonicalReadBearer } from "../../apps/server/src/runtime/runtime";
+import { browserOrigins, productionTopology } from "../../apps/server/src/runtime/runtime-contract";
 import { resolveDeploymentConfiguration } from "./deployment-configuration";
 
 const origins = {

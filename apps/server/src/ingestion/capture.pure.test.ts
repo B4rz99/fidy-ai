@@ -1,8 +1,8 @@
 import { assert, expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Option, Predicate, Result, Schema, Struct } from "effect";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import { CaptureInterpretation, CaptureOccurrence, CaptureProposal } from "./model.pure";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
 import { interpretCapture } from "./decisions.pure";
 
 const context = {

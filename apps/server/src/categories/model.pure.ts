@@ -1,6 +1,6 @@
 import { Data, Schema, Struct } from "effect";
 import { NormalizedSearchText } from "~/search/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const CategoryId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("CategoryId"))

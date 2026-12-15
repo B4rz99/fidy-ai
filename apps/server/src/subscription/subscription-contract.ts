@@ -1,5 +1,5 @@
 import type { ExternalEventBindings } from "~/directory/directory-contract";
-import { type WompiEnvironment } from "~/shell/secret-material/contract";
+import { type WompiEnvironment } from "~/secret-material/declarations";
 import { UserId } from "~/identity/model.pure";
 import {
   BillingAttemptId,

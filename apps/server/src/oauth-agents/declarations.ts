@@ -2,7 +2,7 @@ import { type Option, Schema } from "effect";
 import { OAuthRecentActivity } from "~/audit/model.pure";
 import { type UserId } from "~/identity/model.pure";
 import { OAuthClientId, OAuthConnectionId, type OAuthCredentialId } from "./model.pure";
-import type { CanonicalCapability } from "~/core/canonical-operations/contract";
+import type { CanonicalCapability } from "~/canonical-operations/model.pure";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { PATLifetimeDays, PATScope, PATScopes } from "~/tokens/model.pure";
 

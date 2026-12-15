@@ -1,6 +1,6 @@
 import { Data, Struct } from "effect";
 import type { OAuthAuthority } from "~/oauth-agents/declarations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { AuditLogEntry } from "./model.pure";
 
 export type AuditCredentialOperation =

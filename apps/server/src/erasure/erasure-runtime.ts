@@ -1,4 +1,4 @@
-import { accessSigningKeysOutboundHttp } from "~/shell/outbound-http/operations";
+import { accessSigningKeysOutboundHttp } from "~/outbound-http/operations";
 import type { ErasureRegistry } from "./erasure-contract";
 import { nativeOperatorRequest } from "~/erasure/internal/operator-request";
 import { Effect, Layer, ManagedRuntime } from "effect";

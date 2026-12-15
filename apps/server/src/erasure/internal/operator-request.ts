@@ -1,7 +1,7 @@
 import { Clock, Effect, Option, Schema } from "effect";
-import type { OutboundHttpService } from "~/shell/outbound-http/operations";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 import {
   ErasureOperatorAction,
   type ErasureRegistryNamespace,

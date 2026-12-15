@@ -10,7 +10,7 @@ credentials, User identifiers, provider payloads, prompts, replies, DOM snapshot
 For a failed API call, use the server-authored `Fidy-Trace-Id` response header. Browser transport
 diagnostics include the validated receipt when a response reached the browser. Search Cloudflare
 custom Worker logs for that trace ID, retaining only the closed span/failure/Work envelopes defined
-in `apps/server/cloudflare/runtime/telemetry/contract.ts` and the observability contract. Platform log
+in `apps/server/src/runtime/telemetry/telemetry-contract.ts` and the observability contract. Platform log
 timestamps establish chronology; parent span IDs establish causality. Trace IDs are diagnostic
 coordinates, never credentials or authority to retrieve another User's data.
 

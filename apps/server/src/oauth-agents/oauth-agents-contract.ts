@@ -2,7 +2,7 @@ import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { OAuthReviewBinding } from "~/oauth-confirmation/oauth-confirmation-contract";
 import type { CanonicalAdmissionFailure } from "~/canonical-admission/canonical-admission-contract";
 import type { OAuthCaller } from "./declarations";
-import type { OAuthCanonicalAdmission } from "~/shell/mcp/contract";
+import type { OAuthCanonicalAdmission } from "~/mcp/declarations";
 import { Context, Data, type Effect, Option } from "effect";
 
 export class BootstrapUnavailable extends Data.TaggedError("BootstrapUnavailable")<{

@@ -1,7 +1,7 @@
 import { type DashboardBucket, type ProjectedRange, Widget } from "./model.pure";
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, Option, Schema } from "effect";
-import { Money, type ReadonlyMoneyGroup } from "~/core/_shared/money";
+import { Money, type ReadonlyMoneyGroup } from "~/kernel/money.pure";
 import { Category, CategoryId } from "~/categories/model.pure";
 
 import {

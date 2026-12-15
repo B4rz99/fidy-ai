@@ -1,7 +1,7 @@
 import { Option } from "effect";
-import { operationCatalog } from "~/shell/api";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
-import { matchesRouteTemplate } from "~/shell/public-http/operations";
+import { operationCatalog } from "~/api";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
+import { matchesRouteTemplate } from "~/public-http/operations";
 
 const implemented = [
   "transactions.createTransaction",

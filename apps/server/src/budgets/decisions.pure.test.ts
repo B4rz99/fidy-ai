@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Effect, Equal, Result } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Currency, CurrencyMismatch, Money } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Currency, CurrencyMismatch, Money } from "~/kernel/money.pure";
 import { type Budget, BudgetId } from "./model.pure";
 import {
   advanceBudgetLatch,

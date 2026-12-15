@@ -205,7 +205,7 @@ jobs:
           report = json.loads(Path("apps/server/test-results/cloudflare-adapters.json").read_text())
           for result in report["testResults"]:
               name = result["name"].replace("\\", "/")
-              marker = "/apps/server/cloudflare/" if "/apps/server/cloudflare/" in name else "/apps/server/"
+              marker = "/apps/server/"
               relative = name.split(marker, 1)[-1]
               seconds = (result["endTime"] - result["startTime"]) / 1000
               print(f"{relative} [{result['status']}] {seconds:.3f}s")

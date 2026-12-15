@@ -1,9 +1,9 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { FrozenChannelApproval, localChannelApprovalUrl } from "~/directory/directory-contract";
-import type { CallerInbound } from "../../../cloudflare/onboarding/contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import type { CallerInbound } from "~/onboarding/onboarding-contract";
+import { newId } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { invalidPairing } from "~/browser-login/browser-login";
 import { UserId } from "~/identity/model.pure";
 

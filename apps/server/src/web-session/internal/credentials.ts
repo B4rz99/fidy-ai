@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import { WebSessionBearer } from "~/web-session/model.pure";
-import type { WebSessionCarrier } from "~/shell/canonical-policy/contract";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { appCarrierHeader } from "~/web-session/web-session-contract";
 
 const cookieName = "__Host-fidy_session=";

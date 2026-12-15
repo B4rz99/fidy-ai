@@ -4,8 +4,8 @@ import { it } from "@effect/vitest";
 import { ProPage } from "~/pro-grants/declarations";
 import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 type Reply = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
 

@@ -1,8 +1,5 @@
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
 import { Clock, DateTime, Effect, Option, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -10,8 +7,8 @@ import {
   type LocalSourceCancellationWork,
 } from "~/subscription/subscription-contract";
 import { WompiSourceId } from "./wompi-model";
-import { WompiEnvironment } from "~/shell/secret-material/contract";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { WompiEnvironment } from "~/secret-material/declarations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
 import { verifyVoidedSource } from "./source-cancellation";
 import { UserId } from "~/identity/model.pure";
 import { BillingAttemptId, SubscriptionCancellation } from "~/subscription/model.pure";

@@ -8,7 +8,7 @@ import {
   HostedInferenceError,
   HostedInferenceFailureReason,
   type HostedInferenceService,
-} from "~/shell/hosted-inference/contract";
+} from "~/hosted-inference/declarations";
 import {
   NotificationEmailInterpretation,
   NotificationEmailModelOutcome,
@@ -18,15 +18,15 @@ import {
   extractNotificationEmail,
   readNotificationEmail,
 } from "~/ingestion/operations";
-import type { OpenAiEnvironment } from "../../../../cloudflare/ai/contract";
-import { LocalHostedInference } from "../../../../cloudflare/ai/runtime";
+import type { OpenAiEnvironment } from "~/ai/ai-contract";
+import { LocalHostedInference } from "~/ai/ai-runtime";
 import { matchLocalKeywordRule } from "~/categories/categories";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { ForwardedEmailWork, type LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { settleSharedEmailCapacity } from "~/ingestion/internal/email-capacity";
 import { type ReadableEmail, fail, nothing, parseReadableEmail } from "./hops";

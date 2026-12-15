@@ -1,15 +1,15 @@
 import { Option, type Redacted } from "effect";
 import { type HttpClient } from "effect/http";
 import { type DisclosureSnapshot } from "./model.pure";
-import { TranscriptText } from "~/core/agent/contract";
+import { TranscriptText } from "~/agent/model.pure";
 import {
   type DisclosureDeliveryCorrelationToken,
   type WhatsAppBusinessPhoneNumberId,
   type WhatsAppDelivery,
   type WhatsAppInboundEvent,
-} from "~/shell/channels/whatsapp/contract";
-import { makeWhatsAppDelivery } from "~/shell/channels/whatsapp/runtime";
-import { makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
+} from "~/whatsapp/declarations";
+import { makeWhatsAppDelivery } from "~/whatsapp/runtime";
+import { makeKapsoOutboundHttp } from "~/outbound-http/operations";
 
 export const makeDisclosureSender = (
   input: Readonly<{

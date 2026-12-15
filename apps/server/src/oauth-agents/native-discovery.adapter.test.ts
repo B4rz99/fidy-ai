@@ -2,14 +2,14 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { operationCatalog } from "~/shell/api";
+import { operationCatalog } from "~/api";
 import {
   discoveryCases,
   excludedAccountSecurityDiscovery,
   readDiscovery,
   sensitiveDiscovery,
 } from "./discovery.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
 
 const ListedTools = Schema.Struct({

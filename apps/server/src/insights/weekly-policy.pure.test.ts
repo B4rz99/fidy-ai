@@ -1,7 +1,7 @@
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Result, Schema } from "effect";
 import { InsightDeliveryDecision, WeeklyPeriods, WeeklyTiming } from "./model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import {
   decideInsightDelivery,
   insightDeliveryDeadline,

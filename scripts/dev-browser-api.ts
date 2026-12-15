@@ -1,13 +1,16 @@
 import {
   approvePairingAs,
   prepareFixtureUser,
-} from "../apps/server/cloudflare/app-login.test-fixture";
+} from "../apps/server/src/web-session/app-login.test-fixture";
 import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
 import { Context, Effect, Layer, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { browserOrigins } from "../apps/server/cloudflare/runtime/contract";
+import { browserOrigins } from "../apps/server/src/runtime/runtime-contract";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
-import { native, nativeBrowserPlatform } from "../apps/server/cloudflare/user-store.test-fixture";
+import {
+  native,
+  nativeBrowserPlatform,
+} from "../apps/server/src/test-support/user-store.test-fixture";
 
 const noContent = 204;
 

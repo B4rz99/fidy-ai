@@ -1,4 +1,4 @@
-import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { browserSessionBindingHeader } from "~/browser-transport/declarations";
 import { appLoginPaths } from "~/browser-login/declarations";
 import { Option, Schema } from "effect";
 import { WebSessionId } from "./model.pure";

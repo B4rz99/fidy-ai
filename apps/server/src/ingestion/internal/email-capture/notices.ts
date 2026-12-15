@@ -1,22 +1,22 @@
 import { Brand, Clock, Effect, Option, Result } from "effect";
-import { TranscriptText } from "~/core/agent/contract";
+import { TranscriptText } from "~/agent/model.pure";
 import type { Sha256Digest } from "~/consent/model.pure";
 import type { UserId } from "~/identity/model.pure";
 import { readModelSafeText, toModelSafeText, withoutRedactions } from "~/ingestion/model.pure";
-import { Notice } from "~/core/notices/contract";
+import { Notice } from "~/notices/model.pure";
 import {
   formatWhatsAppCategory,
   formatWhatsAppCounterparty,
   formatWhatsAppMoney,
-} from "~/shell/channels/whatsapp/operations";
-import { GmailForwardingHttp } from "~/shell/outbound-http/operations";
+} from "~/whatsapp/operations";
+import { GmailForwardingHttp } from "~/outbound-http/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
-import { admitNotice, stageNotice } from "../../../../cloudflare/whatsapp/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { admitNotice, stageNotice } from "~/whatsapp/whatsapp";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { EmailOutcome } from "./reading";
 

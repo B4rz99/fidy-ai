@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { expect } from "vitest";
-import { native, nativeConnectionPlatform } from "../../cloudflare/user-store.test-fixture";
+import { native, nativeConnectionPlatform } from "~/test-support/user-store.test-fixture";
 import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {

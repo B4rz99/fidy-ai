@@ -1,4 +1,4 @@
-import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
+import { Currency, Money, type ReadonlyMoney } from "~/kernel/money.pure";
 import {
   BigDecimal,
   Data,
@@ -9,7 +9,7 @@ import {
   Struct,
 } from "effect";
 import { CategoryId } from "~/categories/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export const TransactionId = Schema.String.check(Schema.isUUID())
   .pipe(Schema.brand("TransactionId"))

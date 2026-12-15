@@ -1,12 +1,12 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Context, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
-import type { StoreCapacity } from "../../../../cloudflare/runtime/sqlite/contract";
+import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
 import { HttpClient } from "effect/http";
-import { DkimKeyLookup, GmailForwardingHttp } from "~/shell/outbound-http/operations";
-import type { OpenAiEnvironment } from "../../../../cloudflare/ai/contract";
+import { DkimKeyLookup, GmailForwardingHttp } from "~/outbound-http/operations";
+import type { OpenAiEnvironment } from "~/ai/ai-contract";
 import { canonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission";
-import { OutboundHttpLive } from "../../../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { admitEmail } from "./arrival";
 import { arrivalUrl, workUrl } from "./hops";

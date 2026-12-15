@@ -11,7 +11,7 @@ import { listLaunchCategories } from "~/categories/decisions.pure";
 import { type UserId, UserPreferences } from "~/identity/model.pure";
 import { type RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";
 import { applyRecurringEdit } from "~/recurring-plans/decisions.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   ApplyRecurringCanonicalInput,
   RecurringWorkspace,
@@ -23,8 +23,8 @@ import {
   validationRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 import { ownsLocalRecurringSeries } from "~/recurring/recurring";
 import {
   readLocalPlanningMonths,

@@ -1,6 +1,6 @@
 import { Digest } from "effect/crypto";
-import { WompiEnvironment } from "~/shell/secret-material/contract";
-import { UnknownJsonString, jsonStringSchema } from "~/shell/schema-codecs/contract";
+import { WompiEnvironment } from "~/secret-material/declarations";
+import { UnknownJsonString, jsonStringSchema } from "~/schema-codecs/declarations";
 import {
   type Cause,
   Config,
@@ -28,9 +28,9 @@ import {
   type OutboundHttpFailure,
   OutboundHttpRequest,
   type OutboundHttpResponse,
-} from "~/shell/outbound-http/contract";
-import { OutboundHttp, type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { wompiCredentialPrefixes } from "~/shell/secret-material/operations";
+} from "~/outbound-http/declarations";
+import { OutboundHttp, type OutboundHttpService } from "~/outbound-http/operations";
+import { wompiCredentialPrefixes } from "~/secret-material/operations";
 
 const successfulStatusMinimum = 200;
 

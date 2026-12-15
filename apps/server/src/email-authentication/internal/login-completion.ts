@@ -2,7 +2,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { EmailVerificationCode } from "~/email-authentication/model.pure";
 import { LoginEmailHandoff } from "~/email-authentication/email-authentication-contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { invalidLoginProof, liveBrowserProof } from "./login-admission";
 import { MailboxWriteUnavailable, mailboxSecretDigest } from "./local-mailbox";
 

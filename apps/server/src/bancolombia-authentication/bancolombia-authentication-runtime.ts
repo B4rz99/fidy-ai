@@ -7,7 +7,7 @@ import {
 } from "~/connections/connections-contract";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { OutboundHttpLive } from "../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 import { sandboxPublicKey } from "~/bancolombia-sandbox/bancolombia-sandbox-contract";
 import {
   BancolombiaAuthenticationFailed,

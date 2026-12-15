@@ -1,4 +1,4 @@
-import { openAiTestKey } from "../../apps/server/cloudflare/openai.test-fixture";
+import { openAiTestKey } from "../../apps/server/src/ai/openai.test-fixture";
 import { browserSessionBindingPath, telemetryTraceHeader } from "@fidy/server/browser-transport";
 
 import {
@@ -16,16 +16,16 @@ import { Clock, DateTime, Effect, Result, Schema } from "effect";
 import { assert, describe, expect } from "vitest";
 import coreWorker, {
   makeCoreWorker as composeWorker,
-} from "../../apps/server/cloudflare/core-worker";
+} from "../../apps/server/src/workers/core-worker";
 import { registeredConnectionInstitutionIds } from "../../apps/server/src/connections/declarations";
 import { resolveDeploymentConfiguration, resolveStateBackend } from "./deployment-configuration";
 import { edgeSecurityPolicy } from "./edge-security";
-import publicWorker, { makePublicWorker } from "../../apps/server/cloudflare/public-worker";
-import { makeWorkerTelemetry } from "../../apps/server/cloudflare/runtime/telemetry/operations";
+import publicWorker, { makePublicWorker } from "../../apps/server/src/workers/public-worker";
+import { makeWorkerTelemetry } from "../../apps/server/src/runtime/telemetry/telemetry";
 import {
   localCanonicalReadBearer,
   productionTopology,
-} from "../../apps/server/cloudflare/runtime/contract";
+} from "../../apps/server/src/runtime/runtime-contract";
 
 const gitRevision = "0123456789abcdef0123456789abcdef01234567";
 

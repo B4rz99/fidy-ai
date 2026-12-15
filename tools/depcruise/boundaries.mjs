@@ -11,26 +11,26 @@ const isPortableSource = (path = "") =>
 const testSource = /(?:\.(?:test|spec|fixture)|\.test-fixture)\.[cm]?[jt]sx?$/u;
 
 const testRunner = new Set([
-  "cloudflare/vitest.config.ts",
-  "cloudflare/test-sequencer.ts",
-  "cloudflare/test-shards.ts",
-  "cloudflare/test-shards.test.ts",
+  "tools/cloudflare/vitest.config.ts",
+  "tools/cloudflare/test-sequencer.ts",
+  "tools/cloudflare/test-shards.ts",
+  "tools/cloudflare/test-shards.test.ts",
 ]);
 
 const sharedTestSupport = new Set([
   "../../scripts/dev-app-api.ts",
   "../../scripts/dev-browser-api.ts",
-  "cloudflare/app-login.test-fixture.ts",
-  "cloudflare/signed-whatsapp.test-fixture.ts",
-  "cloudflare/openai.test-fixture.ts",
-  "src/shell/testing/credential-evidence-harness.ts",
-  "src/shell/testing/crypto-harness.ts",
-  "test/support/outbound-http.ts",
-  "cloudflare/user-store.test-fixture.ts",
-  "cloudflare/financial-user-store.test-fixture.ts",
-  "cloudflare/erasure-purge.test-fixture.ts",
-  "cloudflare/browser-bootstrap.test-fixture.ts",
-  "cloudflare/workflow-test-runtime.ts",
+  "src/web-session/app-login.test-fixture.ts",
+  "src/test-support/signed-whatsapp.test-fixture.ts",
+  "src/ai/openai.test-fixture.ts",
+  "src/test-support/credential-evidence-harness.ts",
+  "src/test-support/crypto-harness.ts",
+  "src/test-support/outbound-http.ts",
+  "src/test-support/user-store.test-fixture.ts",
+  "src/test-support/financial-user-store.test-fixture.ts",
+  "src/test-support/erasure-purge.test-fixture.ts",
+  "src/test-support/browser-bootstrap.test-fixture.ts",
+  "tools/cloudflare/workflow-test-runtime.ts",
 ]);
 
 /** @param {string} path - Every registered harness and fixture is test-only, independently of its composition role. */
@@ -60,8 +60,10 @@ const slice = (path) => {
 
 const isPureFile = (path = "") => path.endsWith(".pure.ts");
 
+const isStaticJsonData = (to = "") => to.startsWith("src/") && to.endsWith(".json");
+
 const isDeclarationsFile = (path = "") =>
-  /^src\/(?!core\/|shell\/)[^/]+\/declarations\.ts$/u.test(path);
+  /^src\/(?!core\/|shell\/)[^/]+(?:\/[^/]+)*\/declarations\.ts$/u.test(path);
 
 const isShellContract = (path = "") => /^src\/shell\/.+\/contract\.ts$/u.test(path);
 
@@ -71,9 +73,10 @@ const isEffectModule = (to = "") =>
 const isBrowserSafeDeclarationTarget = (to = "") =>
   isPureFile(to) ||
   to.startsWith("src/core/") ||
-  /^src\/[^/]+\/declarations\.ts$/u.test(to) ||
+  /^src\/(?!core\/|shell\/)[^/]+(?:\/[^/]+)*\/declarations\.ts$/u.test(to) ||
   isShellContract(to) ||
-  to === "src/shell/api.ts" ||
+  to === "src/api.ts" ||
+  isStaticJsonData(to) ||
   isEffectModule(to);
 
 /** @typedef {{name: string, from: string, to: string, reason: string}} PublicationViolation */
@@ -89,8 +92,6 @@ const portablePlatformReason =
 
 const corePlatformReason =
   "The functional core knows no shell, platform or runtime composition, including through type-only edges.";
-
-const isStaticJsonData = (to = "") => to.startsWith("src/") && to.endsWith(".json");
 
 const pureReason =
   "A *.pure.ts file imports only *.pure.ts files, the pure core tree, static JSON data and the pure parts of effect.";

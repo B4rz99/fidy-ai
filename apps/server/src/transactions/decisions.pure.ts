@@ -12,7 +12,7 @@ import {
   type TransactionPair,
   type TransactionPairInput,
 } from "./model.pure";
-import type { Currency, ReadonlyMoney } from "~/core/_shared/money";
+import type { Currency, ReadonlyMoney } from "~/kernel/money.pure";
 import type { CategoryId } from "~/categories/model.pure";
 import { Array as Arr, BigDecimal, DateTime, Effect, Equal, Option, Order } from "effect";
 

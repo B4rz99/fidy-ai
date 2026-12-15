@@ -2,7 +2,7 @@ import {
   OperationAccessCaller,
   OperationAccessDecision,
   type WebSessionCarrier,
-} from "~/shell/canonical-policy/contract";
+} from "~/canonical-policy/declarations";
 import { confirmLocalOAuth } from "~/oauth-confirmation/oauth-confirmation";
 import { resolveLocalOAuthCaller } from "~/oauth-agents/oauth-agents";
 import {
@@ -13,24 +13,20 @@ import type { PATScopes } from "~/tokens/model.pure";
 import { recordOAuthCall } from "~/audit/operations";
 import { liveOAuthCommitAuthority } from "~/oauth-agents/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { StoreCapacityUnavailable } from "../../../cloudflare/runtime/sqlite/contract";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import type { StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
+import { preserveStoreAlarm, withStoreAdmission, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { CanonicalRetryKey, QuotaStatus, canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { Clock, DateTime, Effect, Match, Option, Predicate, Schema } from "effect";
 import { allowancePeriod } from "~/quotas/decisions.pure";
 import { UserId } from "~/identity/model.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   type SuggestedOperationCaller,
   freePatCaller,
   grantsRequiredTier,
-} from "~/shell/canonical-operations/operations";
+} from "~/canonical-operations/operations";
 import { listLaunchCategories } from "~/categories/decisions.pure";
-import { admitsAppCarrier, decideOperationAccess } from "~/shell/canonical-policy/operations";
+import { admitsAppCarrier, decideOperationAccess } from "~/canonical-policy/operations";
 import { patRouteHeader } from "~/directory/directory-contract";
 import { decodeQuotaStatus, quotaStatusSelection } from "~/quotas/quotas";
 import { localPATCredential, patRouteProof } from "~/tokens/tokens";
@@ -41,7 +37,7 @@ import {
   resolveBoundCanonicalWebSession,
   sessionCarrier,
 } from "~/web-session/web-session";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalOutcome,

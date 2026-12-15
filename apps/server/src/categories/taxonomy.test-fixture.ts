@@ -4,8 +4,8 @@ import { Effect, Option, Schema } from "effect";
 import { CategoryId, CategoryReference } from "./model.pure";
 import { currentCategoryRelease, interpretCategory } from "./decisions.pure";
 import { UserId } from "~/identity/model.pure";
-import { createStoreRuntime } from "../../cloudflare/runtime/sqlite/operations";
-import { UserStore } from "../../cloudflare/user-store/runtime";
+import { createStoreRuntime } from "~/runtime/sqlite/sqlite";
+import { UserStore } from "~/user-store/user-store-runtime";
 import { categorizeLocalCapture } from "./categories";
 
 const Capture = Schema.Struct({

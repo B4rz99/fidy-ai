@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
 import { BetaUserCommand, betaStatus } from "~/beta-pro/beta-pro-contract";
 import type { ProMutation } from "~/pro-grants/declarations";
-import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
 
 type Command = (typeof BetaUserCommand.Type)["command"];
 

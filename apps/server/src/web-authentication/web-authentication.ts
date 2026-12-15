@@ -7,7 +7,7 @@ import type {
   ClassifiedFailure,
   SpanDescriptor,
   TelemetryService,
-} from "~/shell/observability/contract";
+} from "~/observability/declarations";
 
 const SpanMetadata = Data.taggedEnum<SpanDescriptor["metadata"]>();
 

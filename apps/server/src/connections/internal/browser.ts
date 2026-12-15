@@ -4,7 +4,7 @@ import {
   ConnectionContinuationReview,
 } from "~/connections/declarations";
 import { Connection } from "~/connections/model.pure";
-import { transactionNoStore } from "../../../cloudflare/canonical-work/operations";
+import { transactionNoStore } from "~/canonical-work/canonical-work";
 
 const missingStatus = 404;
 

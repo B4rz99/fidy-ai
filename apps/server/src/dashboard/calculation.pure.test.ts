@@ -1,8 +1,8 @@
-import { resolveDashboardPeriod } from "~/core/_shared/time";
+import { resolveDashboardPeriod } from "~/kernel/time.pure";
 import { expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Schema } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Currency, Money, MoneyGroups } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Currency, Money, MoneyGroups } from "~/kernel/money.pure";
 import { dashboardMoneyGroupsFromMetrics, dashboardMoneyGroupsFromSums } from "./decisions.pure";
 
 const bogota = Schema.decodeSync(IanaTimeZone)("America/Bogota");

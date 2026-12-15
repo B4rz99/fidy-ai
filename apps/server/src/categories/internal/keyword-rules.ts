@@ -4,7 +4,7 @@ import { normalizeSearchText as normalizeCategoryKeyword } from "~/search/decisi
 import { KeywordRule, maximumKeywordRulesPerUser } from "~/categories/model.pure";
 
 import { liveWebSessionAuthority } from "~/identity/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 import type { CategoryAuditOperation } from "~/categories/categories-contract";
 

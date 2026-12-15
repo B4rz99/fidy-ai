@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import { InterpretationRevision } from "~/interpretation-evidence/model.pure";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import { Counterparty, NotificationFormatId } from "~/transactions/model.pure";
 import type { EmailDocument } from "~/ingestion/internal/email-interpretation/document";
 import {

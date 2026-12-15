@@ -2,7 +2,7 @@ import { Data, Result } from "effect";
 import {
   contractDigestPattern,
   gitRevisionPattern,
-} from "../../apps/server/cloudflare/runtime/contract";
+} from "../../apps/server/src/runtime/runtime-contract";
 
 const developmentGitRevision = "0000000000000000000000000000000000000000";
 

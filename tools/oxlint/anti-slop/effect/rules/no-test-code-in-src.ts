@@ -113,7 +113,7 @@ export const noTestCodeInSrcRule = defineRule({
 		const inSliceDirectory =
 			options.allowColocatedSliceTests &&
 			relativeSegments.length >= 2 &&
-			!["core", "shell", "workers", "kernel", "test-support"].includes(relativeSegments[0] ?? "");
+			!["core", "shell", "test-support"].includes(relativeSegments[0] ?? "");
 		const isColocatedSliceTest = inSliceDirectory && TEST_FILE.test(context.filename);
 
 		const isTestName = (name: string) => options.testNamePatterns.some((pattern) => pattern.test(name));

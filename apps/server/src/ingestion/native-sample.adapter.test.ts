@@ -4,8 +4,8 @@ import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const scenario = Effect.fn(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();

@@ -1,6 +1,6 @@
 import { Clock, Effect, Option, Schema } from "effect";
-import { getBoundOperationCatalog } from "~/shell/canonical-catalog/contract";
-import type { OAuthCanonicalAdmission } from "~/shell/mcp/contract";
+import { getBoundOperationCatalog } from "~/canonical-catalog/declarations";
+import type { OAuthCanonicalAdmission } from "~/mcp/declarations";
 import type { OAuthCaller } from "~/oauth-agents/declarations";
 import { CanonicalRetryKey } from "~/quotas/model.pure";
 import { invalidRequest } from "./bootstrap";

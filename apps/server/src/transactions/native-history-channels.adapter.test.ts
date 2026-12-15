@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { HostedTurnProcessing, HostedTurnProposal } from "~/shell/agent/contract";
+import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import {
@@ -12,8 +12,8 @@ import {
   makeNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 
 const token = "fin_qqqqqqqq_" + "p".repeat(43);
 

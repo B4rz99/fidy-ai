@@ -18,7 +18,7 @@ import {
 } from "effect";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify } from "jose";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import {
   authorizeBancolombiaSandbox,
   pushBancolombiaSandboxAuthorization,

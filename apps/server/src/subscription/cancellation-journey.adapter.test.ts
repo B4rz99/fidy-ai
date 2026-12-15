@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule } from "effect";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
-import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
+import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
 
 const user = "22370000-0000-4000-8000-000000000001";
 

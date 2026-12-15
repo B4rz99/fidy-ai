@@ -19,16 +19,28 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
+const builds = new Map<string, ReturnType<typeof Bun.build>>();
+
+const buildOnce = (entrypoint: string): ReturnType<typeof Bun.build> => {
+  const cached = builds.get(entrypoint);
+
+  if (cached !== undefined) return cached;
+
+  const build = Bun.build({
+    entrypoints: [entrypoint],
+    target: "browser",
+    external: ["cloudflare:workers", "node:*"],
+  });
+
+  builds.set(entrypoint, build);
+
+  return build;
+};
+
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
 
-  const result = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL(module, manifestRoot).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-    })
-  );
+  const result = yield* native(() => buildOnce(new URL(module, manifestRoot).pathname));
 
   const output = result.outputs[0];
 

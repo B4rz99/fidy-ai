@@ -8,12 +8,7 @@ const workspaceRoot = Bun.fileURLToPath(new URL("../../../", import.meta.url));
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
-const productionDirectories = [
-  "apps/server/src",
-  "apps/server/cloudflare",
-  "apps/web/src",
-  "infra/cloudflare",
-] as const;
+const productionDirectories = ["apps/server/src", "apps/web/src", "infra/cloudflare"] as const;
 
 const productionPaths = productionDirectories
   .flatMap((directory) =>
@@ -146,9 +141,10 @@ const assertProbeResult = (probe: LintProbe, exitCode: number, report: string): 
 
 const probeFiles = probes.map((probe) => ({
   ...probe,
-  path: `${
-    probe.name === "ingestion-node-crypto" ? "src/ingestion" : "src/core"
-  }/.lint-${probe.name}-probe-${process.pid}.ts`,
+  path:
+    probe.name === "ingestion-node-crypto"
+      ? `src/ingestion/.lint-${probe.name}-probe-${process.pid}.ts`
+      : `src/kernel/.lint-${probe.name}-probe-${process.pid}.pure.ts`,
 }));
 
 try {

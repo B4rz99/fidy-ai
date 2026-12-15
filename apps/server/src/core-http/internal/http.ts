@@ -25,6 +25,7 @@ import {
 import { sessionBearer } from "~/web-session/web-session";
 import { admitsAppCarrier } from "~/canonical-policy/operations";
 import { appLoginPaths, loginPairingPaths } from "~/browser-login/declarations";
+import { logoutEverywherePath } from "~/web-session/declarations";
 
 import { sampleReviewPath } from "~/ingestion/model.pure";
 
@@ -570,9 +571,12 @@ const nativeIdentityResponse = (
   if (Option.isSome(bearerIdentity)) return bearerIdentity;
 
   if (
-    ["GET /user", "GET /web/session/binding", "POST /web/session/logout"].includes(
-      request.method + " " + path
-    )
+    [
+      "GET /user",
+      "GET /web/session/binding",
+      "POST /web/session/logout",
+      "POST " + logoutEverywherePath,
+    ].includes(request.method + " " + path)
   ) {
     return Option.some(routeBrowserSession(request, environment));
   }

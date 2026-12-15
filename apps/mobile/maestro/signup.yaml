@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+name: Signup
+---
+- extendedWaitUntil:
+    visible:
+      id: "login"
+    timeout: 30000
+- tapOn: "Crea tu cuenta"
+- extendedWaitUntil:
+    visible:
+      id: "signup"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "consent"
+    timeout: 30000
+- takeScreenshot: 20-signup
+- tapOn:
+    id: "consent"
+- takeScreenshot: 21-signup-accepted
+- tapOn:
+    id: "continue-microsoft"
+- extendedWaitUntil:
+    visible: "Continuar como persona nueva"
+    timeout: 30000
+- tapOn: "Continuar como persona nueva"
+- extendedWaitUntil:
+    visible:
+      id: "recovery-code"
+    timeout: 30000
+- assertVisible: "Guarda tu código de recuperación"
+- takeScreenshot: 22-recovery-code
+- tapOn: "Lo guardé"
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000
+- takeScreenshot: 23-inicio-after-signup

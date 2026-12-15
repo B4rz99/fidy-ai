@@ -11,6 +11,7 @@ import { postToFixture } from "@/commands/login-approval.fixture";
 import { type AppCommand, type AppState, Login, Logout, Open, State } from "@/commands/catalog";
 import { DashboardSignedOut, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
 import { Inicio, Movimientos } from "@/navigation/routes";
+import { ProviderSheet, SheetDismissed } from "@/features/authentication/contract";
 import { headlessApp, nativeHttpClient } from "@/runtime";
 import { localServer } from "./local-server";
 
@@ -115,6 +116,8 @@ const seedFullLedger = Effect.fn(function* (fixtures: string) {
   }).pipe(Effect.as(true));
 });
 
+const dismissingSheet = ProviderSheet.of({ open: () => Effect.succeed(SheetDismissed.make({})) });
+
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
   Predicate.isTagged(dashboard, "Ready")
     ? dashboard.summary.currencies.flatMap((currency) =>
@@ -140,6 +143,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         yield* runBridge({ host: "127.0.0.1", port: testBridgePort }).pipe(
           Effect.provideContext(services),
+          Effect.provideService(ProviderSheet, dismissingSheet),
           Effect.forkScoped
         );
 
@@ -215,6 +219,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         yield* runBridge({ host: "127.0.0.1", port: abandonedBridgePort }).pipe(
           Effect.provideContext(services),
+          Effect.provideService(ProviderSheet, dismissingSheet),
           Effect.provideService(Tracer.Tracer, recordingTracer),
           Effect.forkScoped
         );

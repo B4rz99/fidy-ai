@@ -1,28 +1,39 @@
 import { proofPolicy } from "~/browser-login/browser-login-contract";
 import { chargeBootstrapWindows } from "./admission";
-import { Clock, Effect, Option, Result, Schema } from "effect";
+import { Clock, Effect, Option, type PlatformError, Redacted, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
-  type AuthenticationProvider,
+  AppProviderTicket,
+  AuthenticationProvider,
+  CompleteAppProviderAuthentication,
   ProviderBrowserProof,
+  StartAppProviderAuthentication,
   StartProviderAuthentication,
+  appProviderPaths,
+  appProviderTicketParameter,
   microsoftProviderPaths,
   providerPaths,
 } from "~/provider-authentication/declarations";
 import { webSignupDisclosure } from "~/consent/operations";
 import { boundedJsonBody } from "~/http/http";
-import { digestBytes, newId } from "~/secret-material/secret-material";
+import { WebSessionCarrier } from "~/canonical-policy/declarations";
+import { digestBytes, newId, newSecret } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
+  appReturnRedirect,
+  appTicketResponse,
+  authorizationUrl,
   callbackRedirect,
   cookieVerifier,
   prepareAttempt,
   providerConfiguration,
   providerRejectionReason,
+  redirectTo,
   startedResponse,
   validCode,
   validateGoogleToken,
   validateMicrosoftToken,
+  verifierCookie,
 } from "~/provider-authentication/provider-authentication";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 import {
@@ -59,17 +70,22 @@ export const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
   return Option.some(yield* Schema.decodeUnknownEffect(Schema.Int)(row.expires_at_ms));
 });
 
-const start = Effect.fn(function* (
+const StartInput = {
+  browser: StartProviderAuthentication,
+  app: StartAppProviderAuthentication,
+} as const;
+
+const startAttempt = Effect.fn(function* (
   request: Request,
   environment: Environment,
-  provider: AuthenticationProvider
+  { provider, carrier }: Readonly<{ provider: AuthenticationProvider; carrier: WebSessionCarrier }>
 ) {
   if (!providerConfiguration({ environment, provider }).configured) return unavailable();
 
   const input = yield* boundedJsonBody({
     request,
     policy: proofPolicy,
-    schema: StartProviderAuthentication,
+    schema: StartInput[carrier],
   });
 
   if (Option.isNone(input)) return invalidProvider();
@@ -81,6 +97,15 @@ const start = Effect.fn(function* (
   }
 
   const prepared = yield* prepareAttempt(disclosure);
+
+  const ticket = Redacted.value(yield* newSecret);
+
+  const ticketDigest =
+    carrier === "app" ? yield* digestBytes(new TextEncoder().encode(ticket)) : null;
+
+  const cookieDigest =
+    carrier === "app" ? new Uint8Array(prepared.challenge.length) : prepared.challenge;
+
   const sql = yield* SqliteClient;
 
   return yield* Effect.gen(function* () {
@@ -88,16 +113,100 @@ const start = Effect.fn(function* (
 
     if (Option.isNone(proof)) return invalidProvider();
 
-    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state) VALUES(${prepared.state},${pairingId},${provider},${prepared.challenge},${prepared.nonce},${intent},${intent === "signup" ? prepared.snapshot : null},${intent === "signup" ? prepared.current : null},${proof.value},'pending') ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL`;
+    yield* sql`INSERT INTO provider_attempts(id,pairing_id,provider,cookie_digest,nonce,intent,disclosure,accepted_at_ms,expires_at_ms,state,carrier,ticket_digest) VALUES(${prepared.state},${pairingId},${provider},${cookieDigest},${prepared.nonce},${intent},${intent === "signup" ? prepared.snapshot : null},${intent === "signup" ? prepared.current : null},${proof.value},'pending',${carrier},${ticketDigest}) ON CONFLICT(pairing_id) DO UPDATE SET id=excluded.id,provider=excluded.provider,cookie_digest=excluded.cookie_digest,nonce=excluded.nonce,intent=excluded.intent,disclosure=excluded.disclosure,accepted_at_ms=excluded.accepted_at_ms,expires_at_ms=excluded.expires_at_ms,state='pending',issuer=NULL,subject=NULL,contact_email=NULL,carrier=excluded.carrier,ticket_digest=excluded.ticket_digest`;
 
-    return startedResponse({ environment, provider, ...prepared });
+    return carrier === "app"
+      ? appTicketResponse(ticket)
+      : startedResponse({ environment, provider, ...prepared });
   }).pipe(withStoreCapacity("growth"));
+});
+
+const appReturn = (environment: Environment, provider: AuthenticationProvider): Response =>
+  callbackRedirect({ environment, provider, carrier: "app", clearCookie: false });
+
+const authorize = Effect.fn(function* (
+  request: Request,
+  environment: Environment,
+  provider: AuthenticationProvider
+) {
+  const tickets = new URL(request.url).searchParams.getAll(appProviderTicketParameter);
+  const [ticket = ""] = tickets;
+
+  if (
+    !providerConfiguration({ environment, provider }).configured ||
+    tickets.length !== 1 ||
+    Option.isNone(Schema.decodeOption(AppProviderTicket)(ticket))
+  ) {
+    return appReturn(environment, provider);
+  }
+
+  const ticketDigest = yield* digestBytes(new TextEncoder().encode(ticket));
+  const verifier = Redacted.value(yield* newSecret);
+  const challenge = yield* digestBytes(new TextEncoder().encode(verifier));
+  const sql = yield* SqliteClient;
+  const current = yield* Clock.currentTimeMillis;
+
+  const [row] =
+    yield* sql`UPDATE provider_attempts SET cookie_digest=${challenge},ticket_digest=NULL WHERE ticket_digest=${ticketDigest} AND carrier='app' AND provider=${provider} AND state='pending' AND expires_at_ms>${current} RETURNING id,nonce`;
+
+  if (row === undefined) return appReturn(environment, provider);
+
+  const attempt = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({ id: Schema.String, nonce: Schema.String })
+  )(row);
+
+  return redirectTo({
+    location: authorizationUrl({
+      environment,
+      provider,
+      state: attempt.id,
+      nonce: attempt.nonce,
+      challenge,
+    }),
+    cookie: verifierCookie({ environment, provider, verifier }),
+  });
+});
+
+const AttemptCarrier = Schema.Struct({ carrier: WebSessionCarrier });
+
+const attemptCarrier = Effect.fn(function* (id: string) {
+  const sql = yield* SqliteClient;
+  const [row] = yield* sql`SELECT carrier FROM provider_attempts WHERE id=${id}`;
+
+  return row === undefined
+    ? "browser"
+    : (yield* Schema.decodeUnknownEffect(AttemptCarrier)(row)).carrier;
 });
 
 const callbackState = (query: URLSearchParams): string => query.get("state") ?? "";
 
 const validCallbackState = (query: URLSearchParams, state: string, configured: boolean): boolean =>
   configured && /^[A-Za-z0-9_-]{43}$/u.test(state) && query.getAll("state").length === 1;
+
+type VerifiedIdentity = Readonly<{
+  issuer: string;
+  subject: string;
+  contactEmail: Option.Option<string>;
+  expiresAtMs: number;
+}>;
+
+const settleVerified = Effect.fn(function* (
+  id: string,
+  carrier: WebSessionCarrier,
+  identity: VerifiedIdentity
+) {
+  const sql = yield* SqliteClient;
+  const settled = yield* Clock.currentTimeMillis;
+  const returnProof = Redacted.value(yield* newSecret);
+
+  const returnDigest =
+    carrier === "app" ? yield* digestBytes(new TextEncoder().encode(returnProof)) : null;
+
+  const verified =
+    yield* sql`UPDATE provider_attempts SET state='verified',issuer=${identity.issuer},subject=${identity.subject},contact_email=${Option.getOrNull(identity.contactEmail)},expires_at_ms=MIN(expires_at_ms,${identity.expiresAtMs}),return_digest=${returnDigest} WHERE id=${id} AND state='exchanging' AND expires_at_ms>${settled} RETURNING 1`;
+
+  return carrier === "app" && verified.length === 1 ? Option.some(returnProof) : Option.none();
+});
 
 const callback = Effect.fn(function* (
   request: Request,
@@ -109,8 +218,14 @@ const callback = Effect.fn(function* (
   const id = callbackState(query);
   const verifier = cookieVerifier({ request, cookieName: config.cookieName });
 
-  if (!validCallbackState(query, id, config.configured) || Option.isNone(verifier)) {
-    return callbackRedirect({ environment, provider, clearCookie: false });
+  if (!validCallbackState(query, id, config.configured)) {
+    return callbackRedirect({ environment, provider, carrier: "browser", clearCookie: false });
+  }
+
+  const carrier = yield* attemptCarrier(id);
+
+  if (Option.isNone(verifier)) {
+    return callbackRedirect({ environment, provider, carrier, clearCookie: false });
   }
 
   const digest = yield* digestBytes(new TextEncoder().encode(verifier.value));
@@ -120,7 +235,9 @@ const callback = Effect.fn(function* (
   const [row] =
     yield* sql`UPDATE provider_attempts SET state='exchanging' WHERE id=${id} AND cookie_digest=${digest} AND provider=${provider} AND expires_at_ms>${current} AND state='pending' RETURNING id,nonce,expires_at_ms`;
 
-  if (row === undefined) return callbackRedirect({ environment, provider, clearCookie: false });
+  if (row === undefined) {
+    return callbackRedirect({ environment, provider, carrier, clearCookie: false });
+  }
 
   const attempt = yield* Schema.decodeUnknownEffect(
     Schema.Struct({ id: Schema.String, nonce: Schema.String, expires_at_ms: Schema.Int })
@@ -141,8 +258,11 @@ const callback = Effect.fn(function* (
   );
 
   if (Result.isSuccess(result)) {
-    const settled = yield* Clock.currentTimeMillis;
-    yield* sql`UPDATE provider_attempts SET state='verified',issuer=${result.success.issuer},subject=${result.success.subject},contact_email=${Option.getOrNull(result.success.contactEmail)},expires_at_ms=MIN(expires_at_ms,${result.success.expiresAtMs}) WHERE id=${id} AND state='exchanging' AND expires_at_ms>${settled}`;
+    const returnProof = yield* settleVerified(id, carrier, result.success);
+
+    if (Option.isSome(returnProof)) {
+      return appReturnRedirect({ environment, provider, returnProof: returnProof.value });
+    }
   } else {
     yield* Effect.log({
       component: "api",
@@ -153,14 +273,14 @@ const callback = Effect.fn(function* (
     yield* sql`UPDATE provider_attempts SET state='rejected' WHERE id=${id} AND state='exchanging'`;
   }
 
-  return callbackRedirect({ environment, provider, clearCookie: true });
+  return callbackRedirect({ environment, provider, carrier, clearCookie: true });
 });
 
 export const inspectHandoff = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
 
   const [raw] =
-    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
+    yield* sql`SELECT p.user_id,attempt.id,p.id AS pairing_id,p.ordinal,p.verifier_digest,p.expires_at_ms AS pairing_expires_at_ms,attempt.expires_at_ms,p.wrong_attempts,p.last_poll_ms,p.minimum_poll_seconds,attempt.issuer,attempt.subject,attempt.contact_email,r.creation_attempt,r.established,attempt.disclosure,attempt.accepted_at_ms,attempt.intent,attempt.carrier FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id JOIN provider_routes r ON r.issuer=attempt.issuer AND r.subject=attempt.subject AND r.user_id=p.user_id WHERE attempt.id=${id} AND attempt.state='bound'`;
 
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenBrowserHandoff))(raw ?? null);
 });
@@ -177,9 +297,11 @@ const Attempt = Schema.Struct({
   issuer: Schema.NullOr(Schema.String),
   subject: Schema.NullOr(Schema.String),
   user_id: Schema.NullOr(Schema.String),
+  returned: Schema.NullOr(Schema.Literals([0, 1])),
 });
 
 const completableSubject = (attempt: typeof Attempt.Type): boolean =>
+  attempt.returned === 1 &&
   attempt.state === "verified" &&
   attempt.intent !== "link" &&
   attempt.issuer !== null &&
@@ -212,22 +334,30 @@ const reserveProvider = Effect.fn(function* (
     yield* sql`UPDATE browser_pairings SET user_id=${user} WHERE id=${pairingId} AND user_id IS NULL RETURNING 1`
   );
   yield* requireWrite(
-    yield* sql`UPDATE provider_attempts SET state='bound',cookie_digest=zeroblob(32),nonce='' WHERE id=${attempt.id} AND state='verified' RETURNING 1`
+    yield* sql`UPDATE provider_attempts SET state='bound',cookie_digest=zeroblob(32),nonce='',return_digest=NULL WHERE id=${attempt.id} AND state='verified' RETURNING 1`
   );
 
   return { user, id: attempt.id };
 });
 
+type Handoff = Readonly<{
+  provider: AuthenticationProvider;
+  carrier: WebSessionCarrier;
+  complete: boolean;
+}>;
+
+type HandoffProof = typeof ProviderBrowserProof.Type &
+  Readonly<{ returnDigest: Option.Option<Uint8Array> }>;
+
 const prepareHandoff = Effect.fn(function* (
-  proof: typeof ProviderBrowserProof.Type,
-  provider: AuthenticationProvider,
-  complete: boolean
+  proof: HandoffProof,
+  { provider, carrier, complete }: Handoff
 ) {
   const sql = yield* SqliteClient;
   const { pairingId } = proof;
 
   const [raw] =
-    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,p.user_id FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
+    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,p.user_id,(attempt.carrier='browser' OR attempt.return_digest=${Option.getOrNull(proof.returnDigest)}) AS returned FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND attempt.carrier=${carrier} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
 
   if (raw === undefined) return invalidProvider();
   const attempt = yield* Schema.decodeUnknownEffect(Attempt)(raw);
@@ -245,19 +375,45 @@ const prepareHandoff = Effect.fn(function* (
   });
 });
 
-const routeProvider = Effect.fn(function* (
+const handoffProof = Effect.fn(function* (
   request: Request,
-  environment: Environment,
-  { provider, complete }: Readonly<{ provider: AuthenticationProvider; complete: boolean }>
-) {
+  { carrier, complete }: Handoff
+): Effect.fn.Return<Option.Option<HandoffProof>, PlatformError.PlatformError> {
+  if (carrier !== "app" || !complete) {
+    const proof = yield* boundedJsonBody({
+      request,
+      policy: proofPolicy,
+      schema: ProviderBrowserProof,
+    });
+
+    return Option.map(proof, (value) => ({ ...value, returnDigest: Option.none() }));
+  }
+
   const proof = yield* boundedJsonBody({
     request,
     policy: proofPolicy,
-    schema: ProviderBrowserProof,
+    schema: CompleteAppProviderAuthentication,
   });
 
+  if (Option.isNone(proof)) return Option.none();
+  const { returnProof, ...value } = proof.value;
+
+  return Option.some({
+    ...value,
+    returnDigest: Option.some(yield* digestBytes(new TextEncoder().encode(returnProof))),
+  });
+});
+
+const routeProvider = Effect.fn(function* (
+  request: Request,
+  environment: Environment,
+  handoff: Handoff
+) {
+  const { complete } = handoff;
+  const proof = yield* handoffProof(request, handoff);
+
   if (Option.isNone(proof)) return invalidProvider();
-  const { privateVerifier } = proof.value;
+  const { pairingId, privateVerifier } = proof.value;
 
   if (!complete) {
     const refusal = yield* chargeBootstrapWindows([
@@ -269,14 +425,15 @@ const routeProvider = Effect.fn(function* (
 
   const sql = yield* SqliteClient;
 
-  const result = yield* prepareHandoff(proof.value, provider, complete).pipe(
+  const result = yield* prepareHandoff(proof.value, handoff).pipe(
     withStoreCapacity(complete ? "growth" : "required")
   );
 
   if (isResponse(result)) return result;
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
-    ...proof.value,
+    pairingId,
+    privateVerifier,
     id: result.id,
   });
 
@@ -329,19 +486,66 @@ const getProvider = Effect.fn(function* (
   return invalidProvider();
 });
 
+const appProvider = (path: string): Option.Option<AuthenticationProvider> =>
+  Option.fromUndefinedOr(
+    AuthenticationProvider.literals.find((provider) =>
+      Object.values(appProviderPaths[provider]).some((owned) => owned === path)
+    )
+  );
+
+const postProvider = Effect.fn(function* (
+  request: Request,
+  environment: Environment,
+  {
+    provider,
+    carrier,
+    paths,
+  }: Readonly<{
+    provider: AuthenticationProvider;
+    carrier: WebSessionCarrier;
+    paths: Readonly<{ start: string; complete: string }>;
+  }>
+) {
+  if (request.method !== "POST") return invalidProvider();
+
+  const path = new URL(request.url).pathname;
+
+  if (path === paths.start) return yield* startAttempt(request, environment, { provider, carrier });
+
+  return yield* routeProvider(request, environment, {
+    provider,
+    carrier,
+    complete: path === paths.complete,
+  });
+});
+
+const appProviderRequest = Effect.fn(function* (
+  request: Request,
+  environment: Environment,
+  provider: AuthenticationProvider
+) {
+  const path = new URL(request.url).pathname;
+  const paths = appProviderPaths[provider];
+
+  if (path === paths.authorize) {
+    return request.method === "GET"
+      ? yield* authorize(request, environment, provider)
+      : invalidProvider();
+  }
+
+  return yield* postProvider(request, environment, { provider, carrier: "app", paths });
+});
+
 export const providerRequest = Effect.fn(function* (request: Request, environment: Environment) {
   const path = new URL(request.url).pathname;
+  const app = appProvider(path);
+
+  if (Option.isSome(app)) return yield* appProviderRequest(request, environment, app.value);
+
   const provider = path.includes("microsoft") ? "microsoft" : "google";
   const paths = provider === "google" ? providerPaths : microsoftProviderPaths;
 
   if (request.method === "GET") return yield* getProvider(request, environment, provider);
 
-  if (request.method !== "POST") return invalidProvider();
-
-  if (path === paths.start) return yield* start(request, environment, provider);
-
-  return yield* routeProvider(request, environment, {
-    provider,
-    complete: path === paths.complete,
-  });
+  return yield* postProvider(request, environment, { provider, carrier: "browser", paths });
 });

@@ -36,7 +36,7 @@ describe("pull-request checks workflow policy", () => {
         );
       }));
 
-  it("runs native conformance from a same-run bundle without installing platform workspace dependencies", () => {
+  it("runs native conformance from a same-run bundle, on macOS and Windows only for a CLI that differs from its published release", () => {
     const packageJob = checksWorkflow.slice(
       checksWorkflow.indexOf("\n  cli-native-package:\n"),
       checksWorkflow.indexOf("\n  cli-native:\n")
@@ -47,7 +47,17 @@ describe("pull-request checks workflow policy", () => {
     expect(packageJob).toContain("runs-on: ubuntu-latest");
     expect(packageJob).toContain("bun run --cwd apps/cli build:native");
     expect(packageJob).toContain("if-no-files-found: error");
-    expect(nativeJob).toContain("needs: [changes, cli-native-package]");
+    expect(packageJob).toContain(
+      "release.py compare --covering apps/cli/test/native-store.ts --harness apps/cli/test/"
+    );
+    expect(packageJob).toContain("name: Skip native stores for the published CLI");
+    expect(packageJob).toContain(
+      "native-stores: ${{ steps.published-cli.outputs.native-stores || 'true' }}"
+    );
+    expect(nativeJob).toContain("needs: cli-native-package");
+    expect(nativeJob).toContain(
+      "if: ${{ needs.cli-native-package.outputs.native-stores == 'true' }}"
+    );
     expect(nativeJob).toContain("./.github/actions/bun-runtime");
     expect(nativeJob).toContain("actions/download-artifact@");
     expect(nativeJob).toContain("bun test-results/cli-native/native-store.js");
@@ -55,7 +65,9 @@ describe("pull-request checks workflow policy", () => {
     expect(nativeJob).not.toContain("run-id:");
     expect(nativeJob).not.toContain("repository:");
     expect(checksWorkflow).toContain("cli-native-package: ${{ steps.plan.outputs.cli-native }}");
-    expect(checksWorkflow).toContain("cli-native: ${{ steps.plan.outputs.cli-native }}");
+    expect(checksWorkflow).toContain(
+      "cli-native-harness: ${{ steps.plan.outputs.cli-native-harness }}"
+    );
   });
 
   it("runs mutation testing weekly on Sundays without blocking pull requests", () => {

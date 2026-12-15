@@ -91,7 +91,7 @@ export default {
       comment:
         "Fixture login approval reaches the app only through the command catalog, the development bridge and the headless runtime.",
       from: { path: "^src/", pathNot: "^src/(?:commands/|bridge/|runtime\\.ts$)" },
-      to: { path: "^src/commands/login-approval\\.ts$" },
+      to: { path: "^src/commands/(?:login-approval|provider-sheet)\\.ts$" },
     },
     {
       name: "bridge-only-in-development",

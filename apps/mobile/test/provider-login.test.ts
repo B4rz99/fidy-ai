@@ -1,13 +1,14 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { BackupRecoveryCode } from "@fidy/server/client";
-import { Effect, Layer, Option, Predicate, Redacted, Schema } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { Continue, Logout, RecoveryCodeSaved, State, runCommand } from "../src/commands/catalog";
 import {
   AcceptConsent,
   Cancelled,
   ChooseIntent,
+  ProviderSheet,
   RecoveryCode,
   Refused,
   SessionEnded,
@@ -70,7 +71,15 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         ).pipe(Effect.map(Option.getOrThrow));
 
         expect(created.session._tag).toBe("SignedIn");
-        expect(created.authentication).toEqual(RecoveryCode.make({}));
+        expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
+
+        const copied = yield* inApp(
+          Effect.flatMap(Effect.service(AuthenticationModel), (model) =>
+            Effect.andThen(model.copyRecoveryCode, model.state)
+          )
+        );
+
+        expect(copied).toEqual(RecoveryCode.make({ copy: "Copied" }));
         expect(Schema.is(BackupRecoveryCode)(Redacted.value(code))).toBe(true);
 
         const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
@@ -134,6 +143,41 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         expect(dismissed.session).toEqual(signedOut);
         expect(dismissed.authentication).toMatchObject({ notice: Cancelled.make({}) });
+        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("cancelling while the sheet is open dismisses it and stays signed out", () =>
+      Effect.gen(function* () {
+        const { inApp } = yield* app;
+        const opened = yield* Deferred.make<void>();
+        const dismissed = yield* Deferred.make<void>();
+
+        const sheet = ProviderSheet.of({
+          open: () =>
+            Deferred.succeed(opened, undefined).pipe(
+              Effect.andThen(Effect.never),
+              Effect.onInterrupt(() => Deferred.succeed(dismissed, undefined))
+            ),
+        });
+
+        const model = yield* inApp(Effect.service(AuthenticationModel));
+        const attempt = yield* Effect.forkChild(model.continueWith("google", sheet));
+
+        yield* Deferred.await(opened);
+
+        const waiting = yield* model.state;
+
+        expect(Predicate.isTagged(waiting, "Waiting") && waiting.provider).toBe("google");
+
+        yield* model.cancel;
+        yield* Fiber.await(attempt);
+        yield* Deferred.await(dismissed);
+
+        const cancelled = yield* model.state;
+
+        expect(Predicate.isTagged(cancelled, "Choosing")).toBe(true);
+        expect(cancelled).toMatchObject({ notice: Cancelled.make({}) });
         expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
       }).pipe(Effect.scoped)
     );

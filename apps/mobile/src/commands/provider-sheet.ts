@@ -66,9 +66,4 @@ export class ProviderSheets extends Context.Service<
       ProviderSheets.of({ as: fixtureSheets(client) })
     )
   );
-
-  static readonly native: Layer.Layer<ProviderSheets, never, ProviderSheet> = Layer.effect(
-    this,
-    Effect.map(Effect.service(ProviderSheet), (sheet) => ProviderSheets.of({ as: () => sheet }))
-  );
 }

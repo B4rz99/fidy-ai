@@ -1,5 +1,5 @@
 import { AuthenticationProviderSchema } from "@fidy/server/client";
-import { Context, type Effect, Schema } from "effect";
+import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 
 export const Provider = AuthenticationProviderSchema;
 
@@ -37,22 +37,38 @@ export const Unavailable = Schema.TaggedStruct("Unavailable", {});
 
 export const SessionEnded = Schema.TaggedStruct("SessionEnded", {});
 
-export const Notice = Schema.Union([Cancelled, Uncertain, Refused, Unavailable, SessionEnded]);
+export const AuthenticationNotice = Schema.Union([
+  Cancelled,
+  Uncertain,
+  Refused,
+  Unavailable,
+  SessionEnded,
+]);
 
-export type Notice = typeof Notice.Type;
+export type AuthenticationNotice = typeof AuthenticationNotice.Type;
 
 export const Choosing = Schema.TaggedStruct("Choosing", {
   intent: Intent,
   accepted: Schema.Boolean,
   disclosure: DisclosureState,
-  notice: Schema.optionalKey(Notice),
+  notice: Schema.optionalKey(AuthenticationNotice),
 });
 
 export type Choosing = typeof Choosing.Type;
 
 export const Waiting = Schema.TaggedStruct("Waiting", { provider: Provider, intent: Intent });
 
-export const RecoveryCode = Schema.TaggedStruct("RecoveryCode", {});
+export const CopyStatus = Schema.Literals(["Idle", "Copied", "Failed"]);
+
+export type CopyStatus = typeof CopyStatus.Type;
+
+export const RecoveryCode = Schema.TaggedStruct("RecoveryCode", { copy: CopyStatus });
+
+export const recoveryCodeShown = RecoveryCode.make({ copy: "Idle" });
+
+export type AttemptIntent =
+  | Readonly<{ intent: "login" }>
+  | Readonly<{ intent: "signup"; consentRevision: string }>;
 
 export const AuthenticationState = Schema.Union([Choosing, Waiting, RecoveryCode]);
 
@@ -80,6 +96,31 @@ export class ProviderSheet extends Context.Service<
   ProviderSheet,
   { readonly open: (url: string) => Effect.Effect<SheetOutcome> }
 >()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
+
+export class NativeActionFailed extends Schema.TaggedError<
+  NativeActionFailed,
+  { readonly brand: unique symbol }
+>()("NativeActionFailed", {}) {}
+
+export class ExternalPage extends Context.Service<
+  ExternalPage,
+  { readonly open: (url: string) => Effect.Effect<void, NativeActionFailed> }
+>()("@fidy/mobile/features/authentication/contract/ExternalPage") {
+  static readonly memory: Layer.Layer<ExternalPage> = Layer.succeed(
+    this,
+    this.of({ open: () => Effect.void })
+  );
+}
+
+export class RecoveryClipboard extends Context.Service<
+  RecoveryClipboard,
+  { readonly copy: (code: Redacted.Redacted<string>) => Effect.Effect<void, NativeActionFailed> }
+>()("@fidy/mobile/features/authentication/contract/RecoveryClipboard") {
+  static readonly memory: Layer.Layer<RecoveryClipboard> = Layer.succeed(
+    this,
+    this.of({ copy: () => Effect.void })
+  );
+}
 
 export const ChooseIntent = Schema.TaggedStruct("intent", { intent: Intent });
 

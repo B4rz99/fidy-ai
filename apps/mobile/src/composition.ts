@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 import type { HttpClient } from "effect/http";
+import type { ExternalPage, RecoveryClipboard } from "./features/authentication/contract";
 import { AuthenticationModel } from "./features/authentication/model";
 import { DashboardModel } from "./features/dashboard/model";
 import type { Navigator } from "./navigation/navigator";
@@ -12,7 +13,7 @@ export type AppCore = AuthenticationModel | DashboardModel | WebSessionOwner | B
 export const appCore: Layer.Layer<
   AppCore,
   never,
-  SecureStorage | Navigator | HttpClient.HttpClient | ApiOrigin
+  SecureStorage | Navigator | HttpClient.HttpClient | ApiOrigin | ExternalPage | RecoveryClipboard
 > = Layer.mergeAll(DashboardModel.layer, AuthenticationModel.layer).pipe(
   Layer.provideMerge(WebSessionOwner.layer),
   Layer.provideMerge(BearerTransport.layer),

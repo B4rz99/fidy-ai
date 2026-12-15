@@ -11,15 +11,31 @@ import { Text } from "../../ui/text";
 import { usePalette } from "../../ui/theme";
 import { control, rounded, spacing } from "../../ui/tokens";
 import {
+  type AuthenticationNotice,
   type AuthenticationState,
   type Choosing,
+  type CopyStatus,
   type Intent,
-  type Notice,
   type Provider,
   loginChoice,
 } from "./contract";
 
 const disabledOpacity = 0.55;
+
+const pressedOpacity = 0.6;
+
+const linkHitSlop = {
+  top: spacing.sm + spacing.xs,
+  bottom: spacing.sm + spacing.xs,
+  left: spacing.sm,
+  right: spacing.sm,
+} as const;
+
+const decorative = {
+  accessible: false,
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
 
 const iconSize = 20;
 
@@ -57,7 +73,7 @@ export type AuthenticationActions = Readonly<{
   onContinue: (provider: Provider) => void;
   onCancel: () => void;
   onRetryDisclosure: () => void;
-  onOpenPolicy: (url: string) => void;
+  onOpenPolicy: () => void;
   onOpenRecovery: () => void;
   onCopyRecoveryCode: () => void;
   onRecoveryCodeSaved: () => void;
@@ -83,6 +99,7 @@ const ProviderButton = ({
         gap: spacing.md,
         minHeight: control.recordRowHeight,
         paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
         borderRadius: rounded.control,
         borderWidth: 1,
         borderColor: disabled ? palette.border : palette.borderControl,
@@ -90,8 +107,12 @@ const ProviderButton = ({
         opacity: disabled ? disabledOpacity : 1,
       })}
     >
-      <Image source={providerIcon[provider]} style={{ width: iconSize, height: iconSize }} />
-      <Text variant="body" tone="primary">
+      <Image
+        source={providerIcon[provider]}
+        {...decorative}
+        style={{ width: iconSize, height: iconSize }}
+      />
+      <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
         Continuar con {providerName[provider]}
       </Text>
     </Control>
@@ -110,6 +131,16 @@ const buttonFill = (
   return pressed ? palette.secondaryPressed : "transparent";
 };
 
+const buttonBorder = (
+  palette: ReturnType<typeof usePalette>,
+  kind: ButtonKind,
+  pressed: boolean
+): string => {
+  if (kind === "outline") return palette.borderControl;
+
+  return pressed ? palette.primaryPressedBorder : palette.primaryBorder;
+};
+
 const Button = ({
   label,
   kind,
@@ -126,16 +157,17 @@ const Button = ({
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.sm,
         borderRadius: rounded.control,
         borderWidth: 1,
-        borderColor: kind === "primary" ? palette.primaryBorder : palette.borderControl,
+        borderColor: buttonBorder(palette, kind, pressed),
         backgroundColor: buttonFill(palette, kind, pressed),
       })}
     >
       <Text
         variant="label"
         tone="primary"
-        style={kind === "primary" ? { color: palette.onPrimary } : null}
+        style={[{ textAlign: "center" }, kind === "primary" ? { color: palette.onPrimary } : null]}
       >
         {label}
       </Text>
@@ -147,7 +179,12 @@ const Link = ({
   children,
   onPress,
 }: Readonly<{ children: string; onPress: () => void }>): JSX.Element => (
-  <Control accessibilityRole="link" onPress={onPress} hitSlop={spacing.sm} style={() => ({})}>
+  <Control
+    accessibilityRole="link"
+    onPress={onPress}
+    hitSlop={linkHitSlop}
+    style={({ pressed }) => ({ opacity: pressed ? pressedOpacity : 1 })}
+  >
     <Text variant="label" tone="primary" style={{ textDecorationLine: "underline" }}>
       {children}
     </Text>
@@ -156,13 +193,28 @@ const Link = ({
 
 type NoticeCopy = Readonly<{ tone: "error" | "information"; title: string; body: string }>;
 
-const noticeCopy = (notice: Notice): NoticeCopy =>
+const failedTitle: Readonly<Record<Intent, string>> = {
+  login: "No pudimos iniciar sesión",
+  signup: "No pudimos crear tu cuenta",
+};
+
+const cancelledBody: Readonly<Record<Intent, string>> = {
+  login: "No iniciamos sesión. Puedes volver a intentarlo cuando quieras.",
+  signup: "No creamos tu cuenta. Puedes volver a intentarlo cuando quieras.",
+};
+
+const refusedBody: Readonly<Record<Intent, string>> = {
+  login: "Revisa la cuenta que elegiste o crea una cuenta nueva.",
+  signup: "Revisa la cuenta que elegiste o inicia sesión si ya tienes una.",
+};
+
+const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
   Match.value(notice).pipe(
     Match.tagsExhaustive({
       Cancelled: (): NoticeCopy => ({
         tone: "error",
         title: "Cancelaste el acceso",
-        body: "No iniciamos sesión. Puedes volver a intentarlo cuando quieras.",
+        body: cancelledBody[intent],
       }),
       Uncertain: ({ provider }): NoticeCopy => ({
         tone: "error",
@@ -171,12 +223,12 @@ const noticeCopy = (notice: Notice): NoticeCopy =>
       }),
       Refused: (): NoticeCopy => ({
         tone: "error",
-        title: "No pudimos iniciar sesión",
-        body: "Revisa la cuenta que elegiste o crea una cuenta nueva.",
+        title: failedTitle[intent],
+        body: refusedBody[intent],
       }),
       Unavailable: (): NoticeCopy => ({
         tone: "error",
-        title: "No pudimos iniciar sesión",
+        title: failedTitle[intent],
         body: "Revisa tu conexión y vuelve a intentarlo.",
       }),
       SessionEnded: (): NoticeCopy => ({
@@ -195,6 +247,7 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
     <View
       testID="authentication-notice"
       accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
       style={{
         gap: spacing.xs,
         padding: spacing.md,
@@ -220,15 +273,20 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
   );
 };
 
+const checkboxFill = (
+  palette: ReturnType<typeof usePalette>,
+  accepted: boolean,
+  pressed: boolean
+): string => {
+  if (accepted) return pressed ? palette.primaryPressed : palette.primary;
+
+  return pressed ? palette.secondaryPressed : palette.surface;
+};
+
 const Consent = ({
   accepted,
-  policyUrl,
   actions,
-}: Readonly<{
-  accepted: boolean;
-  policyUrl: string;
-  actions: AuthenticationActions;
-}>): JSX.Element => {
+}: Readonly<{ accepted: boolean; actions: AuthenticationActions }>): JSX.Element => {
   const palette = usePalette();
 
   return (
@@ -240,7 +298,7 @@ const Consent = ({
         accessibilityState={{ checked: accepted }}
         onPress={() => actions.onConsent(!accepted)}
         hitSlop={spacing.sm + spacing.xs}
-        style={() => ({
+        style={({ pressed }) => ({
           width: checkboxSize,
           height: checkboxSize,
           marginTop: spacing.xs / 2,
@@ -249,13 +307,14 @@ const Consent = ({
           alignItems: "center",
           justifyContent: "center",
           borderColor: accepted ? palette.primaryBorder : palette.borderControl,
-          backgroundColor: accepted ? palette.primary : palette.surface,
+          backgroundColor: checkboxFill(palette, accepted, pressed),
         })}
       >
         {accepted ? (
           <Text
             variant="label"
             tone="primary"
+            maxFontSizeMultiplier={1}
             style={{ color: palette.onPrimary, lineHeight: checkmarkLineHeight }}
           >
             ✓
@@ -268,7 +327,8 @@ const Consent = ({
           variant="body"
           tone="primary"
           accessibilityRole="link"
-          onPress={() => actions.onOpenPolicy(policyUrl)}
+          onPress={actions.onOpenPolicy}
+          suppressHighlighting={false}
           style={{ textDecorationLine: "underline" }}
         >
           Política de privacidad
@@ -318,7 +378,7 @@ const Heading = ({ title, intro }: Readonly<{ title: string; intro: string }>): 
 
 const Mascot = (): JSX.Element => (
   <View style={{ alignItems: "center", paddingVertical: spacing.sm }}>
-    <Image source={mascot} accessible={false} style={{ width: mascotSize, height: mascotSize }} />
+    <Image source={mascot} {...decorative} style={{ width: mascotSize, height: mascotSize }} />
   </View>
 );
 
@@ -338,7 +398,13 @@ const Join = ({
   onIntent,
 }: Readonly<{ intent: Intent; onIntent: (intent: Intent) => void }>): JSX.Element => (
   <View
-    style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs }}
+    style={{
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: spacing.xs,
+    }}
   >
     <Text variant="body" tone="secondary">
       {intent === "signup" ? "¿Ya tienes cuenta?" : "¿Es tu primera vez?"}
@@ -391,9 +457,7 @@ const SignupConsent = ({
           <Button kind="outline" label="Volver a intentar" onPress={actions.onRetryDisclosure} />
         </>
       ),
-      Ready: ({ disclosure }) => (
-        <Consent accepted={state.accepted} policyUrl={disclosure.policyUrl} actions={actions} />
-      ),
+      Ready: () => <Consent accepted={state.accepted} actions={actions} />,
     })
   );
 };
@@ -409,7 +473,9 @@ const ChoosingView = ({
     <Screen id={signup ? "signup" : "login"}>
       <Mascot />
       <Heading {...headings[state.intent]} />
-      {state.notice === undefined ? null : <NoticeView {...noticeCopy(state.notice)} />}
+      {state.notice === undefined ? null : (
+        <NoticeView {...noticeCopy(state.notice, state.intent)} />
+      )}
       {signup ? <SignupConsent state={state} actions={actions} /> : null}
       <Providers disabled={signup && !(ready && state.accepted)} onContinue={actions.onContinue} />
       <Join intent={state.intent} onIntent={actions.onIntent} />
@@ -444,7 +510,7 @@ const WaitingView = ({
         }}
       >
         <ActivityIndicator color={palette.text} />
-        <Text variant="body" tone="primary">
+        <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
           Esperando confirmación de {name}…
         </Text>
       </View>
@@ -461,10 +527,17 @@ const groupsOf = (code: string): string => {
     .join("\n");
 };
 
+const copyLabel: Readonly<Record<CopyStatus, string>> = {
+  Idle: "Copiar código",
+  Copied: "Código copiado",
+  Failed: "Copiar código",
+};
+
 const RecoveryCodeView = ({
   code,
+  copy,
   actions,
-}: Readonly<{ code: string; actions: AuthenticationActions }>): JSX.Element => {
+}: Readonly<{ code: string; copy: CopyStatus; actions: AuthenticationActions }>): JSX.Element => {
   const palette = usePalette();
 
   return (
@@ -490,8 +563,17 @@ const RecoveryCodeView = ({
         >
           {groupsOf(code)}
         </Text>
-        <Button kind="outline" label="Copiar código" onPress={actions.onCopyRecoveryCode} />
+        <View accessibilityLiveRegion="polite">
+          <Button kind="outline" label={copyLabel[copy]} onPress={actions.onCopyRecoveryCode} />
+        </View>
       </View>
+      {copy === "Failed" ? (
+        <NoticeView
+          tone="error"
+          title="No pudimos copiar el código"
+          body="Anótalo o selecciónalo para copiarlo antes de continuar."
+        />
+      ) : null}
       <View style={{ marginTop: "auto", gap: spacing.sm }}>
         <Button kind="primary" label="Lo guardé" onPress={actions.onRecoveryCodeSaved} />
       </View>
@@ -514,10 +596,10 @@ export const AuthenticationScreen = ({
       Waiting: ({ provider, intent }) => (
         <WaitingView provider={provider} intent={intent} onCancel={actions.onCancel} />
       ),
-      RecoveryCode: () =>
+      RecoveryCode: ({ copy }) =>
         Option.match(recoveryCode, {
           onNone: () => <ChoosingView state={loginChoice} actions={actions} />,
-          onSome: (code) => <RecoveryCodeView code={code} actions={actions} />,
+          onSome: (code) => <RecoveryCodeView code={code} copy={copy} actions={actions} />,
         }),
     })
   );

@@ -18,16 +18,19 @@ import { failureDiagnostic } from "../../transport/diagnostics";
 import { BearerTransport } from "../../transport/http";
 import { retryLimited } from "../../transport/limits";
 import {
+  type AttemptIntent,
+  type AuthenticationNotice,
   type AuthenticationState,
   Cancelled,
   Choosing,
   DisclosureFailed,
   DisclosureLoading,
   DisclosureReady,
+  ExternalPage,
   type Intent,
-  type Notice,
   type Provider,
   type ProviderSheet,
+  RecoveryClipboard,
   RecoveryCode,
   Refused,
   SessionEnded,
@@ -35,6 +38,8 @@ import {
   Uncertain,
   Waiting,
   choosingLogin,
+  recoveryCodeShown,
+  webRecoveryUrl,
 } from "./contract";
 import { approveWithProvider } from "./provider";
 
@@ -62,12 +67,13 @@ export const signedInAtom = Atom.make(
     !Predicate.isTagged(get(authenticationAtom), "RecoveryCode")
 );
 
-const unavailableNotice = (): Option.Option<Notice> => Option.some(Unavailable.make({}));
+const unavailableNotice = (): Option.Option<AuthenticationNotice> =>
+  Option.some(Unavailable.make({}));
 
-const refusedNotice = (): Option.Option<Notice> => Option.some(Refused.make({}));
+const refusedNotice = (): Option.Option<AuthenticationNotice> => Option.some(Refused.make({}));
 
 const notices: Readonly<
-  Record<SessionFailure["reason"], (provider: Provider) => Option.Option<Notice>>
+  Record<SessionFailure["reason"], (provider: Provider) => Option.Option<AuthenticationNotice>>
 > = {
   ApprovalCancelled: () => Option.some(Cancelled.make({})),
   ApprovalUncertain: (provider) => Option.some(Uncertain.make({ provider })),
@@ -79,17 +85,18 @@ const notices: Readonly<
   Unavailable: unavailableNotice,
 };
 
-const noticeFor = (failure: SessionFailure, provider: Provider): Option.Option<Notice> =>
-  notices[failure.reason](provider);
+const noticeFor = (
+  failure: SessionFailure,
+  provider: Provider
+): Option.Option<AuthenticationNotice> => notices[failure.reason](provider);
 
 type Owner = WebSessionOwner["Service"];
 
-type Attempt = Readonly<{
-  provider: Provider;
-  intent: Intent;
-  consentRevision: string;
-  disclosure: Choosing["disclosure"];
-}>;
+type Attempt = AttemptIntent &
+  Readonly<{
+    provider: Provider;
+    disclosure: Choosing["disclosure"];
+  }>;
 
 type Dependencies = Readonly<{
   owner: Owner;
@@ -139,7 +146,7 @@ const loadDisclosureWith = (dependencies: Dependencies): Effect.Effect<void> =>
     yield* setDisclosure(yield* disclosureOf(dependencies));
   }).pipe(Effect.withSpan("AuthenticationModel.loadDisclosure"));
 
-const restartChoosing = (attempt: Attempt, notice: Option.Option<Notice>): Choosing =>
+const restartChoosing = (attempt: Attempt, notice: Option.Option<AuthenticationNotice>): Choosing =>
   Choosing.make({
     intent: attempt.intent,
     accepted: attempt.intent === "signup",
@@ -163,7 +170,7 @@ const signInWith = (
   const showRecoveryCode = (code: Redacted.Redacted<string>): Effect.Effect<void> =>
     Effect.andThen(
       owner.writeIfCurrent(registry, recoveryCodeAtom, Option.some(code)),
-      owner.writeIfCurrent(registry, authenticationAtom, RecoveryCode.make({}))
+      owner.writeIfCurrent(registry, authenticationAtom, recoveryCodeShown)
     );
 
   const approve = (
@@ -193,13 +200,15 @@ const signInWith = (
 
 type Waiting = typeof Waiting.Type;
 
-const consentRevisionOf = (state: Choosing): Option.Option<string> => {
-  const { intent, accepted, disclosure } = state;
-
-  if (intent === "login") return Option.some("");
+const attemptIntentOf = ({
+  intent,
+  accepted,
+  disclosure,
+}: Choosing): Option.Option<AttemptIntent> => {
+  if (intent === "login") return Option.some({ intent });
 
   return accepted && Predicate.isTagged(disclosure, "Ready")
-    ? Option.some(disclosure.disclosure.revision)
+    ? Option.some({ intent, consentRevision: disclosure.disclosure.revision })
     : Option.none();
 };
 
@@ -217,9 +226,9 @@ const continueWithProvider = (
 
     if (!Predicate.isTagged(current, "Choosing")) return;
 
-    const consentRevision = consentRevisionOf(current);
+    const attemptIntent = attemptIntentOf(current);
 
-    if (Option.isNone(consentRevision)) return;
+    if (Option.isNone(attemptIntent)) return;
 
     const { intent, disclosure } = current;
 
@@ -229,7 +238,7 @@ const continueWithProvider = (
     const fiber = yield* FiberHandle.run(attempts)(
       signInWith(dependencies, {
         registry,
-        attempt: { provider, intent, consentRevision: consentRevision.value, disclosure },
+        attempt: { ...attemptIntent.value, provider, disclosure },
         sheet,
       })
     );
@@ -265,6 +274,49 @@ const acknowledgeWith = (owner: Owner): Effect.Effect<void> =>
     );
   }).pipe(Effect.withSpan("AuthenticationModel.acknowledgeRecoveryCode"));
 
+const opened =
+  (page: string) =>
+  (failure: unknown): Effect.Effect<void> =>
+    Effect.logWarning(`${page} did not open`, failureDiagnostic(failure));
+
+const openPolicyWith = (owner: Owner, pages: ExternalPage["Service"]): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* owner.registry;
+    const state = registry.get(authenticationAtom);
+
+    if (!Predicate.isTagged(state, "Choosing") || !Predicate.isTagged(state.disclosure, "Ready")) {
+      return;
+    }
+
+    yield* pages
+      .open(state.disclosure.disclosure.policyUrl)
+      .pipe(Effect.catch(opened("The privacy policy")));
+  }).pipe(Effect.withSpan("AuthenticationModel.openPolicy"));
+
+const copyRecoveryCodeWith = (
+  owner: Owner,
+  clipboard: RecoveryClipboard["Service"]
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* owner.registry;
+    const code = registry.get(recoveryCodeAtom);
+
+    if (Option.isNone(code)) return;
+
+    const copied = yield* clipboard.copy(code.value).pipe(
+      Effect.as(RecoveryCode.make({ copy: "Copied" })),
+      Effect.catch((failure) =>
+        Effect.logWarning("The recovery code was not copied", failureDiagnostic(failure)).pipe(
+          Effect.as(RecoveryCode.make({ copy: "Failed" }))
+        )
+      )
+    );
+
+    yield* updateState(owner, registry, (state) =>
+      Predicate.isTagged(state, "RecoveryCode") ? copied : state
+    );
+  }).pipe(Effect.withSpan("AuthenticationModel.copyRecoveryCode"));
+
 export class AuthenticationModel extends Context.Service<
   AuthenticationModel,
   {
@@ -279,6 +331,9 @@ export class AuthenticationModel extends Context.Service<
     ) => Effect.Effect<void>;
     readonly cancel: Effect.Effect<void>;
     readonly acknowledgeRecoveryCode: Effect.Effect<void>;
+    readonly openPolicy: Effect.Effect<void>;
+    readonly openRecovery: Effect.Effect<void>;
+    readonly copyRecoveryCode: Effect.Effect<void>;
   }
 >()("@fidy/mobile/features/authentication/model/AuthenticationModel") {
   static readonly make = Effect.gen(function* () {
@@ -286,6 +341,8 @@ export class AuthenticationModel extends Context.Service<
     const apiOrigin = yield* ApiOrigin;
     const transport = yield* BearerTransport;
     const attempts = yield* FiberHandle.make<void, never>();
+    const pages = yield* ExternalPage;
+    const clipboard = yield* RecoveryClipboard;
 
     const client = yield* HttpApiClient.makeWith(AppLoginApi, {
       httpClient: transport.anonymous,
@@ -309,6 +366,14 @@ export class AuthenticationModel extends Context.Service<
       continueWith: continueWithProvider(dependencies, attempts),
       cancel: FiberHandle.clear(attempts).pipe(Effect.withSpan("AuthenticationModel.cancel")),
       acknowledgeRecoveryCode: acknowledgeWith(owner),
+      openPolicy: openPolicyWith(owner, pages),
+      openRecovery: pages
+        .open(webRecoveryUrl)
+        .pipe(
+          Effect.catch(opened("Web recovery")),
+          Effect.withSpan("AuthenticationModel.openRecovery")
+        ),
+      copyRecoveryCode: copyRecoveryCodeWith(owner, clipboard),
     });
   });
 

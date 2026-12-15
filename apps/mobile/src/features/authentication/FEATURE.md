@@ -18,14 +18,19 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
 - When the sheet closes, the app reads `/status`, then `/complete` with the pairing proof and the
   return proof, then
   redeems the pairing for the bearer WebSession exactly as headless login does. Signup records the
-  Consent server-side and returns the BackupRecoveryCode once; the app shows it with Copiar and
-  "Lo guardé" and keeps it only in memory until acknowledged.
+  Consent server-side and returns the BackupRecoveryCode once; the app shows it with "Copiar código" and
+  "Lo guardé" and keeps it only in memory until acknowledged. Copying goes through the
+  `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy failed.
 - Dismissing the sheet or cancelling shows "Cancelaste el acceso"; an unknown account or a refusal
-  shows "No pudimos iniciar sesión"; a completion whose outcome the app cannot learn shows "No
+  shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup); a completion whose outcome the app cannot learn shows "No
   pudimos confirmar el acceso" and asks the User to log in to check, because the account may exist
   and its recovery code is not shown again.
-- A WebSession the server ended returns the User to login with "Tu sesión terminó".
-- "¿No puedes entrar?" opens web recovery at `app.fidyapp.com/login`.
+- A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
+  web, returns the User to login with "Tu sesión terminó".
+- "¿Perdiste el acceso a tu cuenta?" opens web recovery at `app.fidyapp.com/login` through the
+  `ExternalPage` service, as the privacy policy link does.
+- The fixture provider sheets used by `continue --as` live in `src/commands/` and reach only the
+  headless runtime and the development bridge; store bundles carry the native sheet alone.
 
 The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
 are known for a verified Universal Link and App Link. The return proof is useless without the

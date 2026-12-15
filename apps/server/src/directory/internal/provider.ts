@@ -3,7 +3,8 @@ import { chargeBootstrapWindows } from "./admission";
 import { Clock, Effect, Option, type PlatformError, Redacted, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
-  type AuthenticationProvider,
+  AppProviderTicket,
+  AuthenticationProvider,
   CompleteAppProviderAuthentication,
   ProviderBrowserProof,
   StartAppProviderAuthentication,
@@ -129,13 +130,12 @@ const authorize = Effect.fn(function* (
   provider: AuthenticationProvider
 ) {
   const tickets = new URL(request.url).searchParams.getAll(appProviderTicketParameter);
-  const [ticket] = tickets;
+  const [ticket = ""] = tickets;
 
   if (
     !providerConfiguration({ environment, provider }).configured ||
     tickets.length !== 1 ||
-    ticket === undefined ||
-    !/^[A-Za-z0-9_-]{43}$/u.test(ticket)
+    Option.isNone(Schema.decodeOption(AppProviderTicket)(ticket))
   ) {
     return appReturn(environment, provider);
   }
@@ -488,7 +488,7 @@ const getProvider = Effect.fn(function* (
 
 const appProvider = (path: string): Option.Option<AuthenticationProvider> =>
   Option.fromUndefinedOr(
-    (["google", "microsoft"] as const).find((provider) =>
+    AuthenticationProvider.literals.find((provider) =>
       Object.values(appProviderPaths[provider]).some((owned) => owned === path)
     )
   );

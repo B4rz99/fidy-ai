@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { run } from "../native/app-runtime";
 import { signedInAtom } from "../features/authentication/model";
 import { AppProvider } from "../native/provider";
+import { usePalette } from "../ui/theme";
 
 const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
   Effect.tryPromise(step).pipe(
@@ -24,9 +25,12 @@ const revealApp = (): void => run(splash(() => SplashScreen.hideAsync()));
 
 const AppStack = (): JSX.Element => {
   const signedIn = useAtomValue(signedInAtom);
+  const palette = usePalette();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.canvas } }}
+    >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>
@@ -39,9 +43,13 @@ const AppStack = (): JSX.Element => {
 
 export default function RootLayout(): JSX.Element {
   const [loaded] = useFonts({ Poppins_400Regular, Poppins_600SemiBold });
+  const palette = usePalette();
 
   return loaded ? (
-    <GestureHandlerRootView style={{ flex: 1 }} onLayout={revealApp}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: palette.canvas }}
+      onLayout={revealApp}
+    >
       <AppProvider>
         <StatusBar style="auto" />
         <AppStack />

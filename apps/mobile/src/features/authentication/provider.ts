@@ -10,16 +10,15 @@ import { SessionFailure } from "../../session/contract";
 import type { AppLoginClient } from "../../session/pairing";
 import { failureDiagnostic } from "../../transport/diagnostics";
 import { retryLimited } from "../../transport/limits";
-import type { Intent, Provider, ProviderSheet, SheetOutcome } from "./contract";
+import type { AttemptIntent, Provider, ProviderSheet, SheetOutcome } from "./contract";
 
-export type ProviderAttempt = Readonly<{
-  client: AppLoginClient;
-  apiOrigin: string;
-  sheet: ProviderSheet["Service"];
-  provider: Provider;
-  intent: Intent;
-  consentRevision: string;
-}>;
+export type ProviderAttempt = AttemptIntent &
+  Readonly<{
+    client: AppLoginClient;
+    apiOrigin: string;
+    sheet: ProviderSheet["Service"];
+    provider: Provider;
+  }>;
 
 const failure = (reason: SessionFailure["reason"]): SessionFailure =>
   SessionFailure.make({ reason });
@@ -54,7 +53,7 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   attempt: ProviderAttempt,
   pairing: StartedBrowserLoginPairing
 ): Effect.fn.Return<Option.Option<Redacted.Redacted<string>>, SessionFailure> {
-  const { client, provider, intent, consentRevision, sheet } = attempt;
+  const { client, provider, sheet } = attempt;
 
   const proof = {
     pairingId: pairing.pairingId,
@@ -66,7 +65,10 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   const { ticket } = yield* client.appProviderAuthentication
     .start({
       params,
-      payload: intent === "signup" ? { ...proof, intent, consentRevision } : { ...proof, intent },
+      payload:
+        attempt.intent === "signup"
+          ? { ...proof, intent: attempt.intent, consentRevision: attempt.consentRevision }
+          : { ...proof, intent: attempt.intent },
     })
     .pipe(
       retryLimited,

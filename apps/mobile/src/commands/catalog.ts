@@ -1,8 +1,7 @@
 import { Effect, Match, Predicate, Schema } from "effect";
 import {
-  AcceptConsent,
+  AuthenticationCommand,
   AuthenticationState,
-  ChooseIntent,
   Provider,
 } from "../features/authentication/contract";
 import { AuthenticationModel } from "../features/authentication/model";
@@ -33,8 +32,7 @@ export const AppCommand = Schema.Union([
   Logout,
   State,
   Open,
-  ChooseIntent,
-  AcceptConsent,
+  ...AuthenticationCommand.members,
   Continue,
   RecoveryCodeSaved,
   ...DashboardCommand.members,

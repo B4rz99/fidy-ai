@@ -2,9 +2,12 @@ import { Effect, Layer, Schema } from "effect";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
-import { ProviderSheets } from "../commands/provider-sheet";
 import { type AppCore, appCore } from "../composition";
-import type { ProviderSheet } from "../features/authentication/contract";
+import type {
+  ExternalPage,
+  ProviderSheet,
+  RecoveryClipboard,
+} from "../features/authentication/contract";
 import { Navigator } from "../navigation/navigator";
 import { routeHref } from "../navigation/routes";
 import { ApiOrigin } from "../session/owner";
@@ -12,6 +15,7 @@ import type { SecureStorage } from "../session/secure-storage";
 import { fetchHttpClient } from "../transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
+import { nativeExternalPage, nativeRecoveryClipboard } from "./external";
 import { nativeProviderSheet } from "./provider-sheet";
 import { nativeSecureStorage } from "./secure-storage";
 
@@ -23,7 +27,8 @@ export type NativeApp =
   | AppCore
   | Navigator
   | ProviderSheet
-  | ProviderSheets
+  | ExternalPage
+  | RecoveryClipboard
   | SecureStorage
   | HttpClient.HttpClient;
 
@@ -41,8 +46,9 @@ export const nativeApp: Layer.Layer<NativeApp> = Layer.effectDiscard(
   Effect.forkScoped(developmentBridge)
 ).pipe(
   Layer.provideMerge(appCore),
-  Layer.provideMerge(ProviderSheets.native),
   Layer.provideMerge(nativeProviderSheet),
+  Layer.provideMerge(nativeExternalPage),
+  Layer.provideMerge(nativeRecoveryClipboard),
   Layer.provideMerge(routerNavigator),
   Layer.provideMerge(nativeSecureStorage),
   Layer.provideMerge(httpClient),

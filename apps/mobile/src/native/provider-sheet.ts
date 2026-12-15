@@ -7,6 +7,7 @@ import {
   type SheetOutcome,
   SheetReturned,
 } from "../features/authentication/contract";
+import { failureDiagnostic } from "../transport/diagnostics";
 
 const open = (url: string): Effect.Effect<SheetOutcome> =>
   Effect.callback<SheetOutcome>((resume) => {
@@ -21,7 +22,7 @@ const open = (url: string): Effect.Effect<SheetOutcome> =>
         ),
       (cause: unknown) =>
         resume(
-          Effect.logWarning("The provider sheet did not open", { cause: String(cause) }).pipe(
+          Effect.logWarning("The provider sheet did not open", failureDiagnostic(cause)).pipe(
             Effect.as(SheetDismissed.make({}))
           )
         )

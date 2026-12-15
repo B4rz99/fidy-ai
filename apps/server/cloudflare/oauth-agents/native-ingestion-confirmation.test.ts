@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
 import { native } from "../user-store.test-fixture";
 import { alice } from "../financial-user-store.test-fixture";
-import type { ReviewCommand } from "../../src/core/ingestion/contract";
+import type { ReviewCommand } from "../../src/ingestion/model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
 

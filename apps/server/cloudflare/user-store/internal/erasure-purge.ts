@@ -1,5 +1,5 @@
-import { ConnectionInstitutions } from "../../../src/shell/connections/contract";
-import { drainLocalIngestion } from "../../ingestion/runtime";
+import { ConnectionInstitutions } from "../../../src/connections/declarations";
+import { drainLocalIngestion } from "../../../src/ingestion/ingestion-runtime";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import {
@@ -15,8 +15,8 @@ import {
   resendScopePageStatus,
 } from "../../erasure-store/contract";
 import { erasureRegistryName } from "../../erasure/contract";
-import { userPrivateObjectPrefix } from "../../private-objects/operations";
-import type { LocalIngestionEnvironment } from "../../ingestion/contract";
+import { userPrivateObjectPrefix } from "../../../src/private-objects/private-objects";
+import type { LocalIngestionEnvironment } from "../../../src/ingestion/ingestion-contract";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 
 const acknowledged = 204,

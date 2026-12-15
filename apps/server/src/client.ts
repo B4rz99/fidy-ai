@@ -7,7 +7,7 @@ export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from 
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/web-authentication/contract";
 
-export { ConnectInstitutionResult } from "~/core/connections/contract";
+export { ConnectInstitutionResult } from "~/connections/model.pure";
 
 export { decideOperationAccess } from "~/shell/canonical-policy/operations";
 
@@ -53,7 +53,7 @@ export {
   ConnectionContinuationInput,
   ConnectionContinuationFailure,
   ConnectionContinuationReview,
-} from "~/shell/connections/contract";
+} from "~/connections/declarations";
 
 export { ResourceLimited } from "~/shell/public-http/contract";
 
@@ -107,7 +107,7 @@ export {
 
 export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/core/tokens/operations";
 
-export { StagedStatementReference, SubmitForExtractionInput } from "~/core/ingestion/contract";
+export { StagedStatementReference, SubmitForExtractionInput } from "~/ingestion/model.pure";
 
 export type { CanonicalInput } from "~/shell/canonical-operations/contract";
 
@@ -247,12 +247,8 @@ export {
   RecurringMonth,
 } from "~/recurring-plans/model.pure";
 
-export { ReviewCommand, ReviewDraft } from "~/core/ingestion/contract";
+export { ReviewCommand, ReviewDraft } from "~/ingestion/model.pure";
 
 export { telemetryTraceHeader } from "~/shell/browser-transport/contract";
 
-export {
-  SampleReviewCommand,
-  SampleReviewResult,
-  sampleReviewPath,
-} from "~/core/ingestion/contract";
+export { SampleReviewCommand, SampleReviewResult, sampleReviewPath } from "~/ingestion/model.pure";

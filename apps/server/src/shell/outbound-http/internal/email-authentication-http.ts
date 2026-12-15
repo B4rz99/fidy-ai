@@ -5,7 +5,7 @@ import {
   type GmailForwardingHttpService,
   OutboundHttpFailure,
 } from "~/shell/outbound-http/contract";
-import { isGmailConfirmation } from "~/core/ingestion/operations";
+import { isGmailConfirmation } from "~/ingestion/decisions.pure";
 import { providerTransport } from "./transport";
 
 const dnsQueryUrl = "https://cloudflare-dns.com/dns-query";

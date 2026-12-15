@@ -2,8 +2,8 @@
 
 Fidy uses native Cloudflare Workflows for durable orchestration, with Effect programs inside owned
 steps. This is not an Effect WorkflowEngine deployment. Existing runtime seams include
-`apps/server/cloudflare/ingestion/runtime.ts`, `email-authentication/runtime.ts`, and
-`subscription/runtime.ts` under the same Cloudflare directory. They adapt `WorkflowEntrypoint` and
+`apps/server/src/ingestion/runtime.ts`, plus `email-authentication/runtime.ts` and
+`subscription/runtime.ts` under the Cloudflare directory. They adapt `WorkflowEntrypoint` and
 `WorkflowStep.do` to owner operations; a Workflow orchestrates but does not own domain authority.
 
 When comparing Effect's workflow APIs, inspect `node_modules/effect/src/workflow/Workflow.ts`

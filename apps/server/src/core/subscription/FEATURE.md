@@ -46,7 +46,7 @@ identity responses are controlled fixtures; D1 and public/Core execution are rea
 bun run --cwd apps/server test:core
 bun run --cwd apps/server test:cloudflare cloudflare/subscription --maxWorkers=1
 bun run --cwd apps/server test:cloudflare cloudflare/access-tier.test.ts cloudflare/canonical-admission/operations.test.ts --maxWorkers=1
-bun run --cwd apps/server test:cloudflare cloudflare/ingestion/statement-ingestion.test.ts --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/ingestion --maxWorkers=1
 bun run --cwd apps/server test src/shell/subscription --coverage.enabled=false
 bun run --cwd apps/web test src/features/subscription
 ```

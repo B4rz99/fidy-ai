@@ -1,4 +1,4 @@
-import { registeredConnectionInstitutionIds } from "../../src/shell/connections/contract";
+import { registeredConnectionInstitutionIds } from "../../src/connections/declarations";
 import { Effect, Schema } from "effect";
 import { type CoreHttpEnvironment } from "./contract";
 import { it } from "@effect/vitest";

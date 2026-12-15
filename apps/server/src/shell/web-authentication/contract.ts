@@ -10,7 +10,7 @@ import {
 } from "~/shell/email-authentication/contract";
 import { IdentityGroup } from "~/shell/identity/contract";
 import { RecoveryGroup } from "~/shell/recovery/contract";
-import { ConnectionBrowserApi } from "~/shell/connections/contract";
+import { ConnectionBrowserApi } from "~/connections/declarations";
 import { WhatsAppConnectionGroup } from "~/shell/onboarding/contract";
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/browser-login/contract";

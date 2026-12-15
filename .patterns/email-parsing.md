@@ -51,9 +51,9 @@ read; never serve the original as active HTML or disclose it to another User or 
 
 ## Test seam
 
-[Forwarded Email integration tests](../apps/server/cloudflare/ingestion/native-email.test.ts)
+[Forwarded Email integration tests](../apps/server/src/ingestion/native-email.adapter.test.ts)
 exercise the real parser with native Durable Object SQLite and R2: encoded multipart capture and replay, exact raw evidence,
 legacy charset decoding, original-material User isolation and aggregate header limits. The
-[Automatic forwarding tests](../apps/server/cloudflare/ingestion/automatic-forwarding.test.ts) sign raw
+[Automatic forwarding tests](../apps/server/src/ingestion/automatic-forwarding.adapter.test.ts) sign raw
 messages with generated DKIM keys and fake only the key lookup, Google's confirmation link and Kapso.
 The Email interpretation suite separately checks canonical extraction and unsupported-content behavior.

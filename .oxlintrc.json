@@ -322,6 +322,12 @@
   },
   "overrides": [
     {
+      "files": ["apps/mobile/src/native/intl-polyfills.ts"],
+      "rules": {
+        "import/extensions": ["error", "never", { "pattern": { "js": "always" } }]
+      }
+    },
+    {
       "files": ["scripts/comment-syntax.ts"],
       "rules": {
         "import/extensions": [
@@ -398,7 +404,13 @@
       }
     },
     {
-      "files": ["apps/cli/vitest.config.ts"],
+      "files": [
+        "apps/cli/vitest.config.ts",
+        "apps/mobile/vitest.config.ts",
+        "apps/mobile/app.config.ts",
+        "apps/mobile/metro.config.ts",
+        "apps/mobile/src/app/**/*.tsx"
+      ],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -420,30 +432,26 @@
       }
     },
     {
-      "files": ["apps/server/cloudflare/agent/internal/hosted-turn.ts"],
+      "files": ["apps/server/src/agent/internal/hosted-turn.ts"],
       "rules": {
         "complexity": "off",
         "max-lines-per-function": "off"
       }
     },
     {
-      "files": ["apps/server/cloudflare/agent/internal/turn-store.ts"],
+      "files": ["apps/server/src/agent/internal/turn-store.ts"],
       "rules": {
         "max-lines-per-function": "off"
       }
     },
     {
-      "files": [
-        "tools/depcruise/run.mjs",
-        "tools/depcruise/check-publication.mjs",
-        "tools/mutation/run.mjs"
-      ],
+      "files": ["tools/depcruise/run.mjs", "tools/mutation/run.mjs"],
       "rules": {
         "no-console": "off"
       }
     },
     {
-      "files": ["apps/server/cloudflare/ingestion/internal/forwarded-email.ts"],
+      "files": ["apps/server/src/ingestion/internal/forwarded-email.ts"],
       "rules": {
         "complexity": "off",
         "max-lines-per-function": "off"
@@ -483,36 +491,34 @@
         "infra/cloudflare/alchemy.run.ts",
         "infra/cloudflare/alchemy.site.ts",
         "infra/docs/alchemy.run.ts",
-        "apps/server/cloudflare/core-worker.ts",
+        "apps/server/src/workers/core-worker.ts",
         "apps/site/cloudflare/worker.ts",
-        "apps/server/cloudflare/financial-client.test-fixture.ts",
-        "apps/server/cloudflare/login-email-worker.test-fixture.ts",
-        "apps/server/cloudflare/agent/provider.test-fixture.ts",
-        "apps/server/cloudflare/capacity-worker.test-fixture.ts",
-        "apps/server/cloudflare/connection-worker.test-fixture.ts",
-        "apps/server/cloudflare/user-clock.test-fixture.ts",
-        "apps/server/cloudflare/transactions/addressed-read.test-fixture.ts",
-        "apps/server/cloudflare/agent/hosted-alarm.test-fixture.ts",
-        "apps/server/cloudflare/maintenance/native-monitor.test-fixture.ts",
-        "apps/server/cloudflare/maintenance/native-fleet.test-fixture.ts",
-        "apps/server/cloudflare/subscription/wompi-cancellation.test-fixture.ts",
-        "apps/server/cloudflare/core-http/lost-read.test-fixture.ts",
-        "apps/server/cloudflare/erasure-worker.test-fixture.ts",
-        "apps/server/cloudflare/storage-forward-repair.test-fixture.ts",
-        "apps/server/cloudflare/ingestion/email-worker.ts",
-        "apps/server/cloudflare/ingestion/private-email.test-fixture.ts",
-        "apps/server/cloudflare/documents/document-extraction-worker.ts",
-        "apps/server/cloudflare/documents/document-parsing-worker.ts",
-        "apps/server/cloudflare/documents/durable-parser-proof-worker.ts",
-        "apps/server/cloudflare/documents/protected-document-worker.ts",
-        "apps/server/cloudflare/public-worker.ts",
-        "apps/server/cloudflare/resource-admission/resource-admission-worker.fixture.ts",
-        "apps/server/cloudflare/coordinator-test-harness.ts",
-        "apps/server/cloudflare/queue/recovery-worker.fixture.ts",
-        "apps/server/cloudflare/ai/openai-conformance-worker.ts",
-        "apps/server/cloudflare/ai/openai-evaluation-worker.ts",
+        "apps/server/src/test-support/financial-client.test-fixture.ts",
+        "apps/server/src/test-support/login-email-worker.test-fixture.ts",
+        "apps/server/src/agent/provider.test-fixture.ts",
+        "apps/server/src/test-support/capacity-worker.test-fixture.ts",
+        "apps/server/src/test-support/connection-worker.test-fixture.ts",
+        "apps/server/src/test-support/user-clock.test-fixture.ts",
+        "apps/server/src/transactions/addressed-read.test-fixture.ts",
+        "apps/server/src/agent/hosted-alarm.test-fixture.ts",
+        "apps/server/src/maintenance/native-monitor.test-fixture.ts",
+        "apps/server/src/maintenance/native-fleet.test-fixture.ts",
+        "apps/server/src/subscription/wompi-cancellation.test-fixture.ts",
+        "apps/server/src/core-http/lost-read.test-fixture.ts",
+        "apps/server/src/test-support/erasure-worker.test-fixture.ts",
+        "apps/server/src/test-support/storage-forward-repair.test-fixture.ts",
+        "apps/server/src/ingestion/email-worker.ts",
+        "apps/server/src/ingestion/private-email.test-fixture.ts",
+        "apps/server/src/documents/document-extraction-worker.ts",
+        "apps/server/src/documents/document-parsing-worker.ts",
+        "apps/server/src/documents/durable-parser-proof-worker.ts",
+        "apps/server/src/documents/protected-document-worker.ts",
+        "apps/server/src/workers/public-worker.ts",
+        "apps/server/src/queue/recovery-worker.fixture.ts",
+        "apps/server/src/ai/openai-conformance-worker.ts",
+        "apps/server/src/ai/openai-evaluation-worker.ts",
         "infra/cloudflare/vitest.config.ts",
-        "apps/server/cloudflare/vitest.config.ts"
+        "apps/server/tools/cloudflare/vitest.config.ts"
       ],
       "rules": {
         "import/no-default-export": "off"
@@ -523,12 +529,6 @@
       "rules": {
         "max-lines-per-function": "off",
         "complexity": "off"
-      }
-    },
-    {
-      "files": ["apps/server/cloudflare/resource-admission/resource-admission.test.ts"],
-      "rules": {
-        "import/extensions": "off"
       }
     },
     {
@@ -591,7 +591,18 @@
       }
     },
     {
-      "files": ["apps/server/src/core/**"],
+      "files": ["apps/server/src/**/*.ts"],
+      "rules": {
+        "anti-slop-effect/no-test-code-in-src": [
+          "error",
+          {
+            "allowColocatedSliceTests": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/**/*.pure.ts"],
       "rules": {
         "effect-guards/no-ambient-nondeterminism": "error",
         "effect-guards/no-datetime-internals": "error",
@@ -609,11 +620,11 @@
           "error",
           {
             "name": "process",
-            "message": "core may not read ambient process state. `argv`, `cwd`, `platform` and `env` are a shell concern, and `exit` in core would end the run from inside a pure function. Take the value as a parameter and let the shell read it."
+            "message": "Pure files may not read ambient process state. `argv`, `cwd`, `platform` and `env` are a slice interface concern, and `exit` could end the run from inside a pure function. Take the value as a parameter and let the slice interface read it."
           },
           {
             "name": "queueMicrotask",
-            "message": "core may not schedule. Return a description of the work and let the shell run it."
+            "message": "Pure files may not schedule. Return a description of the work and let the slice interface run it."
           }
         ],
         "no-restricted-properties": [
@@ -621,29 +632,29 @@
           {
             "object": "Date",
             "property": "now",
-            "message": "core may not read the clock. Take the timestamp as a parameter and let the shell call Clock."
+            "message": "Pure files may not read the clock. Take the timestamp as a parameter and let the slice interface call Clock."
           },
           {
             "object": "Math",
             "property": "random",
-            "message": "core may not be random. Take the value as a parameter and let the shell generate it."
+            "message": "Pure files may not be random. Take the value as a parameter and let the slice interface generate it."
           },
           {
             "object": "Clock",
-            "message": "core may not read the clock. Clock is an Effect default service: using it keeps the type `Effect<A, E, never>` while making the function depend on when it runs, so the requirements channel never reveals it."
+            "message": "Pure files may not read the clock. Clock is an Effect default service: using it keeps the type `Effect<A, E, never>` while making the function depend on when it runs, so the requirements channel never reveals it."
           },
           {
             "object": "Random",
-            "message": "core may not be random. Random is an Effect default service: using it keeps the type `Effect<A, E, never>` while making the function nondeterministic."
+            "message": "Pure files may not be random. Random is an Effect default service: using it keeps the type `Effect<A, E, never>` while making the function nondeterministic."
           },
           {
             "object": "Console",
-            "message": "core may not log. Return what happened and let the shell decide whether to print it \u2014 Console is an Effect default service, so it does not appear in the requirements channel and nothing else will catch this."
+            "message": "Pure files may not log. Return what happened and let the slice interface decide whether to print it \u2014 Console is an Effect default service, so it does not appear in the requirements channel and nothing else will catch this."
           },
           {
             "object": "performance",
             "property": "now",
-            "message": "core may not read the clock. `performance.now()` is a clock like any other \u2014 a monotonic one \u2014 so a core function using it depends on when it runs."
+            "message": "Pure files may not read the clock. `performance.now()` is a clock like any other \u2014 a monotonic one \u2014 so a pure function using it depends on when it runs."
           }
         ],
         "typescript/prefer-readonly-parameter-types": [
@@ -683,12 +694,8 @@
           {
             "patterns": [
               {
-                "group": ["~/shell", "~/shell/**", "**/shell", "**/shell/**"],
-                "message": "core may not import shell. Shell may import core; the arrow only points one way (ARCHITECTURE.md \u00a71). Take what you need as a plain parameter and let the shell supply it."
-              },
-              {
                 "group": ["effect/http-api", "effect/http-api/**", "effect/http", "effect/http/**"],
-                "message": "core may not import the HTTP modules. A canonical operation's declaration \u2014 path, status code, required scope, cost class \u2014 is a delivery concern and belongs in the slice's shell contract; core holds the canonical schema and has no knowledge it is served over HTTP (ARCHITECTURE.md \u00a74)."
+                "message": "Pure files may not import the HTTP modules. A canonical operation's declaration \u2014 path, status code, required scope, cost class \u2014 is a delivery concern and belongs in the slice's declarations; a pure file holds the canonical schema and has no knowledge it is served over HTTP (ARCHITECTURE.md \u00a74)."
               }
             ]
           }
@@ -696,7 +703,7 @@
       }
     },
     {
-      "files": ["apps/server/src/shell/ingestion/**/*.{ts,tsx}"],
+      "files": ["apps/server/src/ingestion/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -716,13 +723,7 @@
       }
     },
     {
-      "files": [
-        "**/*.test.ts",
-        "**/*.test.js",
-        "apps/server/cloudflare/oauth-agents/oauth-ingress.test-fixture.ts",
-        "apps/server/cloudflare/agent/hosted-turn.test-fixture.ts",
-        "apps/server/cloudflare/provider-authentication/whatsapp-messages.test-fixture.ts"
-      ],
+      "files": ["**/*.test.ts", "**/*.test.js"],
       "rules": {
         "max-nested-callbacks": ["error", 4],
         "max-lines-per-function": "off",
@@ -732,13 +733,13 @@
     {
       "files": [
         "apps/server/vitest.config.ts",
-        "apps/server/vitest.core.config.ts",
+        "apps/server/vitest.coverage.config.ts",
+        "apps/server/vitest.pure.config.ts",
         "apps/server/vitest.mutation.config.ts",
-        "apps/server/vitest.email-interpretation.config.ts",
-        "apps/server/vitest.whatsapp.config.ts",
         "apps/server/stryker.config.mjs",
         "apps/web/.dependency-cruiser.mjs",
         "apps/cli/.dependency-cruiser.mjs",
+        "apps/mobile/.dependency-cruiser.mjs",
         "apps/server/.dependency-cruiser.mjs",
         "scripts/oxlint/*.js"
       ],
@@ -769,10 +770,10 @@
         "apps/cli/src/main.ts",
         "apps/web/src/main.tsx",
         "apps/site/cloudflare/worker.ts",
-        "apps/server/cloudflare/*-worker.ts",
-        "apps/server/cloudflare/ai/*-worker.ts",
-        "apps/server/cloudflare/documents/*-worker.ts",
-        "apps/server/cloudflare/ingestion/email-worker.ts",
+        "apps/server/src/workers/*-worker.ts",
+        "apps/server/src/ai/*-worker.ts",
+        "apps/server/src/documents/*-worker.ts",
+        "apps/server/src/ingestion/email-worker.ts",
         "apps/server/scripts/*.ts",
         "apps/server/tools/*/generate*.ts",
         "apps/server/tools/contracts/digest-artifacts.ts",

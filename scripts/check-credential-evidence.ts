@@ -14,33 +14,33 @@ type CredentialEvidence = Readonly<{
 const credentialEvidence = [
   {
     configuration: "MICROSOFT_CLIENT_SECRET",
-    testFile: "apps/server/cloudflare/provider-authentication/native-provider.test.ts",
+    testFile: "apps/server/src/provider-authentication/native-provider.adapter.test.ts",
     testName:
       "keeps configured Microsoft credentials and protocol proofs out of exported diagnostics",
   },
   {
     configuration: "GOOGLE_CLIENT_SECRET",
-    testFile: "apps/server/cloudflare/provider-authentication/native-provider.test.ts",
+    testFile: "apps/server/src/provider-authentication/native-provider.adapter.test.ts",
     testName: "keeps configured Google credentials and protocol proofs out of exported diagnostics",
   },
   {
     configuration: "RESEND_API_KEY",
-    testFile: "apps/server/test/shell/outbound-http/operations.test.ts",
+    testFile: "apps/server/src/outbound-http/operations.test.ts",
     testName: "owns the Resend delivery destination, authorization, and idempotency",
   },
   {
     configuration: "KAPSO_API_KEY",
-    testFile: "apps/server/test/shell/outbound-http/operations.test.ts",
+    testFile: "apps/server/src/outbound-http/operations.test.ts",
     testName: "keeps the configured Kapso API key redacted while sending it only as a header",
   },
   {
     configuration: "WOMPI_PRIVATE_KEY",
-    testFile: "apps/server/cloudflare/subscription/internal/wompi-client.test.ts",
+    testFile: "apps/server/src/subscription/internal/wompi-client.adapter.test.ts",
     testName: "keeps provider credentials, card tokens, and response bodies out of failures",
   },
   {
     configuration: "WOMPI_INTEGRITY_SECRET",
-    testFile: "apps/server/cloudflare/subscription/internal/wompi-billing-client.test.ts",
+    testFile: "apps/server/src/subscription/internal/wompi-billing-client.adapter.test.ts",
     testName: "keeps Wompi integrity credentials and response bodies out of failures",
   },
 ] as const satisfies ReadonlyArray<CredentialEvidence>;
@@ -351,7 +351,7 @@ const runCredentialLoaderRejectionRegression = (): void => {
 
     expectConfiguredSecretRejection(
       `
-        import { ${loader.call} } from "~/shell/_shared/secret-barrel";
+        import { ${loader.call} } from "~/kernel/secret-barrel";
         ${loader.call}(${loaderDeclaration(loader, "BARREL_SECRET")});
       `,
       `a ${loader.call} imported through a barrel`

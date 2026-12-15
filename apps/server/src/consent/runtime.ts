@@ -1,0 +1,52 @@
+import { Option, type Redacted } from "effect";
+import { type HttpClient } from "effect/http";
+import { type DisclosureSnapshot } from "./model.pure";
+import { TranscriptText } from "~/agent/model.pure";
+import {
+  type DisclosureDeliveryCorrelationToken,
+  type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppDelivery,
+  type WhatsAppInboundEvent,
+} from "~/whatsapp/declarations";
+import { makeWhatsAppDelivery } from "~/whatsapp/runtime";
+import { makeKapsoOutboundHttp } from "~/outbound-http/operations";
+
+export const makeDisclosureSender = (
+  input: Readonly<{
+    readonly apiKey: Redacted.Redacted<string>;
+    readonly httpClient: HttpClient.HttpClient;
+    readonly sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): ((
+  request: Readonly<{
+    caller: WhatsAppInboundEvent["caller"];
+    phoneNumberId: WhatsAppBusinessPhoneNumberId;
+    disclosure: DisclosureSnapshot;
+    correlationToken: DisclosureDeliveryCorrelationToken;
+  }>
+) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+  const client = makeWhatsAppDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return (
+    request: Readonly<{
+      readonly caller: WhatsAppInboundEvent["caller"];
+      readonly phoneNumberId: WhatsAppBusinessPhoneNumberId;
+      readonly disclosure: DisclosureSnapshot;
+      readonly correlationToken: DisclosureDeliveryCorrelationToken;
+    }>
+  ): ReturnType<WhatsAppDelivery["sendText"]> =>
+    client.sendText({
+      confirmation: Option.none(),
+      businessPhoneNumberId: request.phoneNumberId,
+      destination: {
+        recipient: request.caller.businessScopedUserId,
+        sandboxPhone: request.caller.phoneNumber,
+      },
+      text: TranscriptText.make(request.disclosure.text),
+      opaqueCallbackData: Option.some(request.correlationToken),
+    });
+};

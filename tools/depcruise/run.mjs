@@ -1,12 +1,9 @@
 import { loadGraph } from "./graph.mjs";
-import { boundaryViolations } from "./boundaries.mjs";
-import { launderingViolations } from "./laundering.mjs";
-
-const publication = process.argv.includes("--publication");
+import { boundaryViolations } from "./boundaries.mts";
 
 const { forbiddenRules, packageRoot, report } = await loadGraph(
   process.argv[2] ?? process.cwd(),
-  process.argv.slice(3).filter((argument) => argument !== "--publication")
+  process.argv.slice(3)
 );
 
 /** @param {string} path - Package-relative module path. */
@@ -45,19 +42,14 @@ const boundaries = packageRoot.endsWith("/apps/server")
   ? boundaryViolations(report, packageRoot)
   : [];
 
-const publications =
-  publication && packageRoot.endsWith("/apps/server")
-    ? launderingViolations(report, packageRoot)
-    : [];
-
-for (const { name, from, to, reason } of [...boundaries, ...publications]) {
+for (const { name, from, to, reason } of boundaries) {
   console.error(`error ${name}: ${displayPath(from)} → ${displayPath(to)}`);
   console.error(`  ${reason}\n`);
 }
 
 reportViolations(report);
 
-if (boundaries.length + publications.length > 0) process.exit(1);
+if (boundaries.length > 0) process.exit(1);
 
 console.log(
   `module graph clean: ${report.summary.totalCruised} modules, ${report.summary.totalDependenciesCruised} dependencies.`

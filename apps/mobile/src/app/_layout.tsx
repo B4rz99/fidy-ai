@@ -1,0 +1,36 @@
+import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
+import { useFonts } from "expo-font";
+import { Slot } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { Effect } from "effect";
+import type { JSX } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { run } from "../native/app-runtime";
+import { AppProvider } from "../native/provider";
+
+const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
+  Effect.tryPromise(step).pipe(
+    Effect.catch((cause) => Effect.logWarning("The splash screen did not respond", cause)),
+    Effect.asVoid
+  );
+
+run(splash(() => SplashScreen.preventAutoHideAsync()));
+
+const revealApp = (): void => run(splash(() => SplashScreen.hideAsync()));
+
+export default function RootLayout(): JSX.Element {
+  const [loaded] = useFonts({ Poppins_400Regular, Poppins_600SemiBold });
+
+  return loaded ? (
+    <GestureHandlerRootView style={{ flex: 1 }} onLayout={revealApp}>
+      <AppProvider>
+        <StatusBar style="auto" />
+        <Slot />
+      </AppProvider>
+    </GestureHandlerRootView>
+  ) : (
+    <></>
+  );
+}

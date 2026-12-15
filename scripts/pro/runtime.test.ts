@@ -6,7 +6,7 @@ import {
   ProCommand,
   ProGrantFailure,
   type ProOperatorCommand,
-} from "../../apps/server/src/shell/pro-grants/contract";
+} from "../../apps/server/src/pro-grants/declarations";
 import { runProCommand } from "./runtime";
 
 const userId = "10000000-0000-4000-8000-000000000001",

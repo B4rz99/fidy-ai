@@ -1,13 +1,15 @@
 export {
   makeTokenAuthorizationClientLive,
   TokenAuthorizationClientAnonymousLive,
-} from "~/shell/authorization/runtime";
+} from "~/authorization/runtime";
 
-export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "~/shell/api";
+export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "./api";
 
-export { ConnectInstitutionResult } from "~/core/connections/contract";
+export { AppLoginApi, AuthenticatedAppPairing } from "~/web-authentication/declarations";
 
-export { decideOperationAccess } from "~/shell/canonical-policy/operations";
+export { ConnectInstitutionResult } from "~/connections/model.pure";
+
+export { decideOperationAccess } from "~/canonical-policy/operations";
 
 export {
   AtomicBatchCallId,
@@ -17,7 +19,7 @@ export {
   atomicBatchOperation,
   getAtomicBatchInputSchema,
   projectAtomicBatchSchemas,
-} from "~/shell/operations/contract";
+} from "~/operations/declarations";
 
 export {
   HostedTurnApi,
@@ -28,13 +30,13 @@ export {
   HostedTurnProcessing,
   HostedTurnProgressRequest,
   type HostedTurnApiGroups,
-} from "~/shell/agent/contract";
+} from "~/agent/declarations";
 
 export {
   OAuthConnectionLifetimeDays,
   defaultOAuthConnectionLifetimeDays,
   oauthConnectionLifetimeDayOptions,
-} from "~/core/oauth-agents/contract";
+} from "~/oauth-agents/model.pure";
 
 export {
   OAuthConsentWithdrawn,
@@ -48,9 +50,9 @@ export {
   OAuthRequestId,
   OAuthReview,
   OAuthReviewChoice,
-} from "~/shell/oauth-agents/contract";
+} from "~/oauth-agents/declarations";
 
-export { CanonicalAllowance, canonicalAllowanceHeaders } from "~/shell/quotas/contract";
+export { CanonicalAllowance, canonicalAllowanceHeaders } from "~/quotas/declarations";
 
 export {
   ConnectionBrowserApi,
@@ -59,11 +61,11 @@ export {
   ConnectionContinuationInput,
   ConnectionContinuationFailure,
   ConnectionContinuationReview,
-} from "~/shell/connections/contract";
+} from "~/connections/declarations";
 
-export { ResourceLimited } from "~/shell/public-http/contract";
+export { ResourceLimited } from "~/public-http/declarations";
 
-export { TelemetryTraceId } from "~/shell/observability/trace/contract";
+export { TelemetryTraceId } from "~/observability/trace/declarations";
 
 export {
   ActivePATList,
@@ -84,9 +86,9 @@ export {
   TokenBearerFormat,
   TokenShortId,
   recipientLabelLimit,
-} from "~/core/tokens/contract";
+} from "~/tokens/model.pure";
 
-export { PATId } from "~/core/tokens/contract";
+export { PATId } from "~/tokens/model.pure";
 
 export {
   ApprovedPATPairing,
@@ -100,7 +102,7 @@ export {
   PendingPATPairingClaim,
   StartedPATPairing,
   StartPATPairingPayload,
-} from "~/core/tokens/contract";
+} from "~/tokens/model.pure";
 
 export {
   PATPairingApi,
@@ -109,17 +111,17 @@ export {
   PATPairingPollingRateLimitedApi,
   PATPairingRateLimitedApi,
   PATPairingUnavailableApi,
-} from "~/shell/tokens/contract";
+} from "~/tokens/declarations";
 
-export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/core/tokens/operations";
+export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/tokens/decisions.pure";
 
-export { StagedStatementReference, SubmitForExtractionInput } from "~/core/ingestion/contract";
+export { StagedStatementReference, SubmitForExtractionInput } from "~/ingestion/model.pure";
 
-export type { CanonicalInput } from "~/shell/canonical-operations/contract";
+export type { CanonicalInput } from "~/canonical-operations/declarations";
 
-export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
+export type { CanonicalSuccess } from "~/canonical-operations/declarations";
 
-export { DashboardView, DashboardWidgetView } from "~/shell/dashboard/contract";
+export { DashboardView, DashboardWidgetView } from "~/dashboard/declarations";
 
 export {
   DashboardCatalogEntry,
@@ -130,7 +132,7 @@ export {
   minimumSplitWeight,
   SplitWeight,
   WidgetId,
-} from "~/core/dashboard/contract";
+} from "~/dashboard/model.pure";
 
 export {
   ApprovedBrowserPairingEmailAuthentication,
@@ -142,30 +144,30 @@ export {
   StartBrowserPairingEmailAuthenticationPayload,
   WebAuthApi,
   type WebAuthApiGroups,
-} from "~/shell/web-authentication/contract";
+} from "~/web-authentication/declarations";
 
-export { StartedBrowserLoginPairing } from "~/core/browser-login/contract";
+export { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 
-export { EmailAddress, EmailVerificationCode } from "~/core/email-authentication/contract";
+export { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 
-export { CompleteEmailReplacementPayload } from "~/shell/web-authentication/contract";
+export { CompleteEmailReplacementPayload } from "~/web-authentication/declarations";
 
-export { RequestEmailReplacementPayload } from "~/shell/email-authentication/contract";
+export { RequestEmailReplacementPayload } from "~/email-authentication/declarations";
 
 export {
   emailReplacementPath,
   emailReplacementCompletionPath,
-} from "~/shell/email-authentication/contract";
+} from "~/email-authentication/declarations";
 
-export { BillingAttemptId, PaymentRequestId } from "~/core/subscription/contract";
+export { BillingAttemptId, PaymentRequestId } from "~/subscription/model.pure";
 
-export { SubscriptionStatus, SubscriptionOffers } from "~/core/subscription/contract";
+export { SubscriptionStatus, SubscriptionOffers } from "~/subscription/model.pure";
 
-export { PriceId } from "~/core/subscription/contract";
+export { PriceId } from "~/subscription/model.pure";
 
-export { IanaTimeZone } from "~/core/_shared/context";
+export { IanaTimeZone } from "~/kernel/context.pure";
 
-export { BackupRecoveryCode, RotatedBackupRecoveryCode } from "~/core/recovery/contract";
+export { BackupRecoveryCode, RotatedBackupRecoveryCode } from "~/recovery/model.pure";
 
 export {
   BillingEmail,
@@ -175,13 +177,13 @@ export {
   EnrollmentDecisions,
   PaymentSubmission,
   PaymentEnrollmentId,
-} from "~/core/subscription/contract";
+} from "~/subscription/model.pure";
 
 export type {
   PaymentEnrollment as PaymentEnrollmentType,
   PaymentSubmission as PaymentSubmissionType,
   EnrollmentMethod,
-} from "~/core/subscription/contract";
+} from "~/subscription/model.pure";
 
 export {
   PaymentEnrollmentInvalidApi,
@@ -189,7 +191,7 @@ export {
   SubscriptionEnrollmentApi,
   type SubscriptionEnrollmentApiGroups,
   type SubmitPaymentEnrollmentPayload,
-} from "~/shell/subscription/contract";
+} from "~/subscription/declarations";
 
 export {
   BrowserLoginPairingInvalidApi,
@@ -199,55 +201,65 @@ export {
   EmailReplacementInvalidApi,
   emailReplacementFreshBody,
   emailReplacementInvalidBody,
-} from "~/shell/web-authentication/contract";
+} from "~/web-authentication/declarations";
 
-export { RecurringDigestReport, RecurringDigestReportParams } from "~/core/insights/contract";
+export { RecurringDigestReport, RecurringDigestReportParams } from "~/insights/model.pure";
 
-export { PATActivity } from "~/shell/tokens/contract";
+export { PATActivity } from "~/tokens/declarations";
 
 export {
   AuthenticationProvider,
   ProviderLinkConflict,
   ProviderLinkStale,
-} from "~/shell/web-authentication/contract";
+} from "~/web-authentication/declarations";
 
-export { StartProviderAuthentication } from "~/shell/web-authentication/contract";
+export { StartProviderAuthentication } from "~/web-authentication/declarations";
 
-export { fidyWhatsAppUrl } from "~/shell/web-authentication/contract";
+export { fidyWhatsAppUrl } from "~/web-authentication/declarations";
 
-export { connectCommand } from "~/shell/onboarding/contract";
+export { connectCommand } from "~/onboarding/declarations";
 
 export type {
   WhatsAppConnectionSetback,
   WhatsAppConnectionStanding,
-} from "~/shell/onboarding/contract";
+} from "~/onboarding/declarations";
 
-export { BudgetMonth } from "~/core/budgets/contract";
+export { BudgetMonth } from "~/budgets/model.pure";
 
-export { Currency, currencyMetadata } from "~/core/_shared/money";
+export { Currency, currencyMetadata } from "~/kernel/money.pure";
 
-export { Transaction, TransactionId, TransactionQueryValues } from "~/core/transactions/contract";
+export {
+  CategoryTotal,
+  CurrencyTotals,
+  Direction,
+  DirectionTotal,
+  Transaction,
+  TransactionId,
+  TransactionQueryValues,
+} from "~/transactions/model.pure";
 
-export { Category } from "~/core/categories/contract";
+export { Category, CategoryId, categoryIds } from "~/categories/model.pure";
 
-export { User } from "~/core/identity/contract";
+export { AppliedDashboardPeriod, DashboardPeriod } from "~/kernel/time.pure";
 
-export { ManualPATReauthenticationRequired } from "~/shell/tokens/contract";
+export { User } from "~/identity/model.pure";
 
-export { BrowserSessionBinding } from "~/shell/web-session/contract";
+export { ManualPATReauthenticationRequired } from "~/tokens/declarations";
+
+export { BrowserSessionBinding } from "~/web-session/declarations";
 
 export {
   browserSessionBindingHeader,
   browserSessionBindingPath,
-} from "~/shell/browser-transport/contract";
+} from "~/browser-transport/declarations";
 
-export { Budget, BudgetStatusReport } from "~/core/budgets/contract";
+export { Budget, BudgetStatusReport } from "~/budgets/model.pure";
 
 export type {
   ProcessingConsentStatus,
   ProcessingAuthorization,
   PrivacyTransactionPage,
-} from "~/shell/processing-consent/contract";
+} from "~/processing-consent/declarations";
 
 export {
   RecurringCommand,
@@ -257,14 +269,10 @@ export {
   RecurringPlanId,
   RecurringDate,
   RecurringMonth,
-} from "~/core/recurring-plans/contract";
+} from "~/recurring-plans/model.pure";
 
-export { ReviewCommand, ReviewDraft } from "~/core/ingestion/contract";
+export { ReviewCommand, ReviewDraft } from "~/ingestion/model.pure";
 
-export { telemetryTraceHeader } from "~/shell/browser-transport/contract";
+export { telemetryTraceHeader } from "~/browser-transport/declarations";
 
-export {
-  SampleReviewCommand,
-  SampleReviewResult,
-  sampleReviewPath,
-} from "~/core/ingestion/contract";
+export { SampleReviewCommand, SampleReviewResult, sampleReviewPath } from "~/ingestion/model.pure";

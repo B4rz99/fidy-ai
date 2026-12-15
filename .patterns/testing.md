@@ -14,30 +14,31 @@ Run commands from the repository root; test paths are **relative to the selected
 Select a gate with `bun run verify -- --group unit` (or another group); mutation testing is opt-in
 through `--group mutation`.
 
-| Test location                                                 | Command from repository root                                          |
-| ------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `apps/server/test/core/`                                      | `bun run --cwd apps/server test:core <path> --coverage.enabled=false` |
-| `apps/server/src/shell/` (including canonical catalog/policy) | `bun run --cwd apps/server test <path> --coverage.enabled=false`      |
-| `apps/server/src/shell/channels/whatsapp/`                    | `bun run --cwd apps/server test:whatsapp <path>`                      |
-| `apps/server/src/shell/ingestion/`                            | `bun run --cwd apps/server test:email-interpretation <path>`          |
-| `apps/server/cloudflare/`                                     | `bun run --cwd apps/server test:cloudflare <path>`                    |
-| `apps/server/tools/contracts/`                                | `bun run --cwd apps/server test:contracts <path>`                     |
-| `apps/web/src/` or web script tests                           | `bun run --cwd apps/web test <path>`                                  |
-| `apps/cli/src/`                                               | `bun run --cwd apps/cli test <path>`                                  |
-| `infra/cloudflare/`                                           | `bun run --cwd infra/cloudflare test <path>`                          |
+| Test location                             | Command from repository root                                          |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| `apps/server/src/` (`*.pure.test.ts`)     | `bun run --cwd apps/server test:pure <path> --coverage.enabled=false` |
+| `apps/server/src/` (colocated unit tests) | `bun run --cwd apps/server test <path> --coverage.enabled=false`      |
+| `apps/server/src/` (`*.adapter.test.ts`)  | `bun run --cwd apps/server test:cloudflare <path>`                    |
+| `apps/server/tools/contracts/`            | `bun run --cwd apps/server test:contracts <path>`                     |
+| `apps/web/src/` or web script tests       | `bun run --cwd apps/web test <path>`                                  |
+| `apps/cli/src/`                           | `bun run --cwd apps/cli test <path>`                                  |
+| `infra/cloudflare/`                       | `bun run --cwd infra/cloudflare test <path>`                          |
 
 ```sh
-bun run --cwd apps/server test:core test/core/_shared/money.test.ts --coverage.enabled=false
-bun run --cwd apps/server test test/shell/canonical-catalog/contract.test.ts --coverage.enabled=false
+bun run --cwd apps/server test:pure src/kernel/money.pure.test.ts --coverage.enabled=false
+bun run --cwd apps/server test src/canonical-catalog/declarations.test.ts --coverage.enabled=false
 bun run --cwd apps/web test test/transport/client.node.test.ts
 ```
 
-`test:core` only includes core tests. Server `test:contracts` covers artifact-checker tests in
+`test:pure` only includes `*.pure.test.ts`. Server `test:contracts` covers artifact-checker tests in
 `tools/contracts`, not every `contract.test.ts`. “No test files found” requires checking the selected
 config's `include`/`exclude` and path, not changing the suite or claiming success.
 
-Core and general server configs enable whole-scope coverage. Disable it only for focused iteration;
-then run the relevant unfiltered gate with normal coverage. A focused pass is not full verification.
+The pure server config enables whole-scope coverage over `*.pure.ts`. The `test:coverage` run executes
+the pure and unit projects together with merged Istanbul coverage and per-glob thresholds: lines 90 for
+`src/**/*.pure.ts` and 85/80/75/85 over the 210-file scope (pure, declarations and the generated
+manifest). The unit config runs without coverage. Disable coverage only for focused iteration; then run
+the relevant unfiltered gate with normal coverage. A focused pass is not full verification.
 
 ## Test styles
 
@@ -60,7 +61,7 @@ For local-only behavior such as byte counting, use a binding that fails if exter
 Keep deliberate defective-collaborator fixtures when testing defect containment, and narrow fakes
 when proving forbidden effects; these are different evidence from a successful integration path.
 
-Core tests prove domain transitions, authorization, retention, redaction, and validation. Contract
+Pure tests prove domain transitions, authorization, retention, redaction, and validation. Contract
 tests prove reflected operation ids, access metadata, OpenAPI, browser declarations, and compatibility
 artifacts. Provider tests use the published transport contract and deterministic bounded responses.
 

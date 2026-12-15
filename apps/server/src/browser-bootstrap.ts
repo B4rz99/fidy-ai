@@ -1,23 +1,23 @@
 import { HttpApi } from "effect/http-api";
-import { BrowserSessionGroup } from "~/shell/web-session/contract";
+import { BrowserSessionGroup } from "~/web-session/declarations";
 
 export {
   BrowserSessionBinding,
   type BrowserSessionInitialContext,
   type InitialTransactionPage,
-} from "~/shell/web-session/contract";
+} from "~/web-session/declarations";
 
 export {
   browserSessionBindingHeader,
   telemetryTraceHeader,
-} from "~/shell/browser-transport/contract";
+} from "~/browser-transport/declarations";
 
-export { isHttpOrigin } from "~/shell/browser-transport/operations";
+export { isHttpOrigin } from "~/browser-transport/operations";
 
-export { ResourceLimited } from "~/shell/public-http/contract";
+export { ResourceLimited } from "~/public-http/declarations";
 
-export { TelemetryTraceId } from "~/shell/observability/trace/contract";
+export { TelemetryTraceId } from "~/observability/trace/declarations";
 
-export { connectionBrowserPaths } from "~/shell/browser-transport/contract";
+export { connectionBrowserPaths } from "~/browser-transport/declarations";
 
 export const BrowserBootstrapApi = HttpApi.make("BrowserBootstrapApi").add(BrowserSessionGroup);

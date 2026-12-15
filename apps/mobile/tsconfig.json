@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "../../.tsbuild/mobile",
+    "tsBuildInfoFile": "../../.tsbuild/mobile.tsbuildinfo",
+    "jsx": "react-jsx",
+    "types": ["bun-types"]
+  },
+  "references": [{ "path": "../server" }],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "cli/**/*.ts",
+    "tools/**/*.ts",
+    "test/**/*.ts",
+    "vitest.config.ts",
+    "app.config.ts",
+    "metro.config.ts"
+  ]
+}

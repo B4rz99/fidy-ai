@@ -59,7 +59,7 @@ AbortSignal, and wrap the body with `highWaterMark: 0` to avoid prefetch. On abo
 consumer cancellation they start native cancellation, handle its rejection, and release the raw
 reader lock without awaiting untrusted cancellation. Normal end also releases the lock. Decode
 unknown chunks before accounting bytes; catch decoder failures as well as rejected reads. See the
-[Cloudflare native transport](../apps/server/cloudflare/outbound-http/runtime.ts) and the linked CLI
+[Cloudflare native transport](../apps/server/src/outbound-http/outbound-http-runtime.ts) and the linked CLI
 transport. Test against the native Fetch adapter with pending and rejected cancellation, not only
 a stub HttpClient.
 
@@ -77,7 +77,7 @@ a collector must recognize the bodyless status instead of trying to consume that
 does not change the owner's status/refusal policy.
 
 Cancellation policy belongs to the resource owner. The
-[MCP SDK reader owner](../apps/server/cloudflare/mcp/internal/native-reader.ts) deliberately joins
+[MCP SDK reader owner](../apps/server/src/mcp/internal/native-reader.ts) deliberately joins
 SDK cancellation before releasing its resident lease; releasing that lease early would admit new
 work while the previous SDK disposal is still active. Do not apply the Fetch cleanup policy to that
 settlement guarantee.

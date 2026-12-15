@@ -1,6 +1,6 @@
 # Server contract artifacts
 
-`apps/server/src/shell/api.ts` owns `FidyApi`, the canonical operation declaration. The web
+`apps/server/src/api.ts` owns `FidyApi`, the canonical operation declaration. The web
 application consumes only `@fidy/server/client`; it does not own or copy an API contract.
 
 ## Derived artifacts
@@ -12,9 +12,9 @@ writes:
 - `apps/server/contracts/operation-policy.json` from every catalog operation's identity and reflected
   policy;
 - `apps/server/contracts/pat-pairing-openapi.json` from the separate proof-bearing direct API.
-- `apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json` from the hosted
+- `apps/server/src/hosted-inference/internal/tool-parameters.generated.json` from the hosted
   operations' input schemas, using the inference owner's provider projection;
-- `apps/server/src/shell/observability/canonical-metadata.generated.json` from every
+- `apps/server/src/observability/canonical-metadata.generated.json` from every
   canonical operation's id, HTTP method and route template.
 
 These files are deterministic review evidence, not declarations. The canonical OpenAPI and operation
@@ -39,7 +39,7 @@ checks, portable tests, security checks, and quality gates. No database, local s
 or process-local runtime is required or used.
 
 The project-reference build proves that the web compiles against the same-revision browser-safe
-server declaration graph. Portable core, schema, security, provider-boundary, and browser tests
+server declaration graph. Pure, schema, security, provider-boundary, and browser tests
 provide behavioral evidence. There is no pull-request breaking-change gate against trunk: before
 launch, older browser builds and PAT clients are not supported compatibility targets. A same-revision
 build does not protect already-open browser tabs or independently updated clients. Define a support

@@ -173,7 +173,9 @@ export default {
         pathNot:
           "(^|.*/)(?:server|apps/server|node_modules/@fidy/server)/src/(?:" +
           "(?:client|browser-bootstrap|browser-transport|browser-http)\\.ts|" +
-          "core/(?:dashboard/contract|_shared/(?:money|context))\\.ts|shell/(?:agent/contract|native-http/runtime)\\.ts)$",
+          "kernel/(?:money|context)\\.pure\\.ts|" +
+          "dashboard/model\\.pure\\.ts|agent/declarations\\.ts|" +
+          "native-http/runtime\\.ts)$",
       },
     },
     {

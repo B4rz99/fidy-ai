@@ -1,0 +1,118 @@
+import { Schema } from "effect";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
+import {
+  Category,
+  CreateKeywordRuleInput,
+  KeywordRule,
+  KeywordRuleId,
+  UpdateKeywordRuleInput,
+} from "./model.pure";
+import {
+  NotFound,
+  OperationResponse,
+  Unavailable,
+  ValidationFailed,
+  createdStatus,
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+
+export const listCategoriesPath = "/categories";
+
+export const keywordRulesPath = "/category-keyword-rules";
+
+export const retainedKeywordRulePath = `${keywordRulesPath}/:id`;
+
+export const keywordRulePath = (path: string): boolean =>
+  path === keywordRulesPath || path.startsWith(`${keywordRulesPath}/`);
+
+export const ListCategoriesResponse = OperationResponse(Schema.Array(Category));
+
+export const ListKeywordRulesResponse = OperationResponse(Schema.Array(KeywordRule));
+
+export const KeywordRuleResponse = OperationResponse(KeywordRule);
+
+export const RemovedKeywordRuleResponse = OperationResponse(KeywordRuleId);
+
+const retainedKeywordRuleParams = (): Schema.Struct<{ readonly id: typeof KeywordRuleId }> =>
+  Schema.Struct({ id: KeywordRuleId });
+
+const read = operationPolicy({
+  access: userOwnedAgentScoped("read"),
+  requiredTier: "free",
+  agentConfirmation: "not-required",
+  kind: "query",
+});
+
+const unconfirmedWrite = operationPolicy({
+  access: userOwnedAgentScoped("write"),
+  requiredTier: "free",
+  agentConfirmation: "not-required",
+  kind: "mutation",
+});
+
+const confirmedWrite = operationPolicy({
+  access: userOwnedAgentScoped("write"),
+  requiredTier: "free",
+  agentConfirmation: "required",
+  kind: "mutation",
+});
+
+export const CategoriesGroup = HttpApiGroup.make("categories")
+  .add(
+    HttpApiEndpoint.get("listCategories", listCategoriesPath, {
+      success: ListCategoriesResponse,
+      error: [Unavailable, ValidationFailed],
+    })
+      .annotate(
+        OpenApi.Description,
+        "List the Colombian Categories in presentation order. Use the stable id, not the Spanish label or list position, when recording or correcting a Transaction."
+      )
+      .annotateMerge(read)
+  )
+  .add(
+    HttpApiEndpoint.get("listKeywordRules", keywordRulesPath, {
+      success: ListKeywordRulesResponse,
+    })
+      .annotate(
+        OpenApi.Description,
+        "List the caller's counterparty keyword instructions. These rules categorize future capture before the model fallback and never rewrite existing Transactions."
+      )
+      .annotateMerge(read)
+  )
+  .add(
+    HttpApiEndpoint.post("createKeywordRule", keywordRulesPath, {
+      payload: CreateKeywordRuleInput,
+      success: KeywordRuleResponse.pipe(HttpApiSchema.status(createdStatus)),
+      error: [NotFound, ValidationFailed],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Teach future capture that a counterparty containing this case- and accent-insensitive keyword belongs to one stable Category. More specific longer matching keywords win."
+      )
+      .annotateMerge(unconfirmedWrite)
+  )
+  .add(
+    HttpApiEndpoint.put("updateKeywordRule", retainedKeywordRulePath, {
+      params: retainedKeywordRuleParams(),
+      payload: UpdateKeywordRuleInput,
+      success: KeywordRuleResponse,
+      error: [NotFound, ValidationFailed],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Replace one of the caller's keyword instructions for future capture. Existing Transaction Categories remain unchanged."
+      )
+      .annotateMerge(unconfirmedWrite)
+  )
+  .add(
+    HttpApiEndpoint.delete("deleteKeywordRule", retainedKeywordRulePath, {
+      params: retainedKeywordRuleParams(),
+      success: RemovedKeywordRuleResponse,
+      error: NotFound,
+    })
+      .annotate(
+        OpenApi.Description,
+        "Stop applying one of the caller's keyword instructions to future capture. Existing Transactions remain unchanged."
+      )
+      .annotateMerge(confirmedWrite)
+  );

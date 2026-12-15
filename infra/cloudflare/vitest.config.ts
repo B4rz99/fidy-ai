@@ -50,7 +50,7 @@ export default defineConfig({
     alias: {
       "~": new URL("../../apps/server/src", import.meta.url).pathname,
       "cloudflare:workers": new URL(
-        "../../apps/server/cloudflare/workflow-test-runtime.ts",
+        "../../apps/server/tools/cloudflare/workflow-test-runtime.ts",
         import.meta.url
       ).pathname,
     },

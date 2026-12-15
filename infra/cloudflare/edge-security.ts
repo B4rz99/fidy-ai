@@ -3,10 +3,10 @@ import { browserSessionBindingPath } from "@fidy/server/browser-transport";
 import {
   microsoftProviderPaths,
   providerPaths,
-} from "../../apps/server/src/shell/provider-authentication/contract";
-import { ProcessingConsentGroup } from "../../apps/server/src/shell/processing-consent/contract";
-import { connectionBrowserPaths } from "../../apps/server/src/shell/connections/contract";
-import { oauthPaths } from "../../apps/server/src/shell/oauth-agents/contract";
+} from "../../apps/server/src/provider-authentication/declarations";
+import { ProcessingConsentGroup } from "../../apps/server/src/processing-consent/declarations";
+import { connectionBrowserPaths } from "../../apps/server/src/connections/declarations";
+import { oauthPaths } from "../../apps/server/src/oauth-agents/declarations";
 import { operationCatalog } from "@fidy/server/canonical-catalog";
 import {
   emailReplacementCompletionPath,
@@ -14,8 +14,8 @@ import {
 } from "@fidy/server/email-authentication-api";
 import { statementStagingPath } from "@fidy/server/ingestion-contract";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
-import { browserOrigins, productionTopology } from "../../apps/server/cloudflare/runtime/contract";
-import { refundSupportBasePath } from "../../apps/server/cloudflare/subscription/contract";
+import { browserOrigins, productionTopology } from "../../apps/server/src/runtime/runtime-contract";
+import { refundSupportBasePath } from "../../apps/server/src/subscription/subscription-contract";
 
 const kapsoCallbackPath = "/providers/kapso/callback";
 

@@ -17,7 +17,7 @@ A generic row type is not runtime validation.
 
 Use the owner’s SQLite transaction to read the current state and commit guarded mutations,
 accounting, and Audit together. Compose canonical children through the existing mutation unit
-in [the User Store batch planner](../apps/server/cloudflare/canonical-admission/internal/local-batch.ts).
+in [the User Store batch planner](../apps/server/src/canonical-admission/internal/local-batch.ts).
 Prepared children must neither commit independently nor call a provider. Recheck live authority
 and preserve the User boundary for every child.
 

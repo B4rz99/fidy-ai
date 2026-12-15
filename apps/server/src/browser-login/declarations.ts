@@ -1,4 +1,4 @@
-import { logoutWebSessionEndpoint } from "~/web-session/declarations";
+import { logoutEverywhereEndpoint, logoutWebSessionEndpoint } from "~/web-session/declarations";
 import {
   BrowserLoginPairingId,
   StartedBrowserLoginPairing,
@@ -208,7 +208,8 @@ export const BrowserLoginWebAuthGroup = HttpApiGroup.make("browserLogin")
       "Poll one browser pairing and atomically redeem it after hosted approval."
     )
   )
-  .add(logoutWebSessionEndpoint);
+  .add(logoutWebSessionEndpoint)
+  .add(logoutEverywhereEndpoint);
 
 export const appLoginPaths = {
   start: "/app/pairings",

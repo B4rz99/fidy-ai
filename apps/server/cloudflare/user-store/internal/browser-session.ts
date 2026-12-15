@@ -4,7 +4,7 @@ import {
   browserSessionBindingHeader,
   browserSessionBindingPath,
 } from "../../../src/shell/browser-transport/contract";
-import { BrowserSessionBinding } from "../../../src/web-session/declarations";
+import { BrowserSessionBinding, logoutEverywherePath } from "../../../src/web-session/declarations";
 import { CurrentUserMetadata } from "../../../src/identity/declarations";
 import { prepareSelectedCurrentUser } from "../../../src/identity/operations";
 import { listCategoriesResponse } from "../../../src/categories/operations";
@@ -26,6 +26,7 @@ import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { onboardingStanding } from "../../onboarding/operations";
 import {
   absentSessionResponse,
+  loggedOutResponse,
   sessionCookie,
   sessionDigest,
 } from "../../../src/web-session/web-session";
@@ -175,6 +176,17 @@ const observe = Effect.fn(function* (input: Observation) {
 
 const logoutPaths = new Set<string>(["/web/session/logout", appLoginPaths.logout]);
 
+const revokeEverywhere = Effect.fn(function* (session: typeof Session.Type, now: number) {
+  const sql = yield* SqliteClient;
+
+  const revoked =
+    yield* sql`UPDATE web_sessions SET revoked_at_ms=${now} WHERE user_id=${session.user_id} AND revoked_at_ms IS NULL RETURNING id`;
+
+  if (!revoked.some((row) => row["id"] === session.id)) return yield* new SessionWriteUnavailable();
+
+  return loggedOutResponse();
+});
+
 const bareBinding = (url: URL): boolean =>
   url.pathname === browserSessionBindingPath && !url.searchParams.has("context");
 
@@ -200,6 +212,8 @@ export const browserSessionRequest = Effect.fn(
       const expected = request.headers.get(browserSessionBindingHeader);
 
       if (expected !== session.id) return noAuthority();
+
+      if (url.pathname === logoutEverywherePath) return yield* revokeEverywhere(session, now);
 
       if (logoutPaths.has(url.pathname)) {
         const revoked =

@@ -5,7 +5,11 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { StartedPATPairing } from "~/tokens/model.pure";
-import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
+import {
+  browserSessionBindingHeader,
+  browserSessionBindingPath,
+} from "~/shell/browser-transport/contract";
+import { logoutEverywherePath } from "./declarations";
 import {
   appBearerAs,
   appFixtureUsers,
@@ -254,9 +258,37 @@ const logout = refusedAfter((runtime, session) =>
   })
 );
 
+const BindingResponse = Schema.Struct({ binding: Schema.NullOr(Schema.String) });
+
+const bindingOf = Effect.fn(function* (runtime: Miniflare, browser: RequestHeaders) {
+  const response = yield* call(runtime, browserSessionBindingPath, read(browser));
+
+  const body: unknown = yield* native(() => response.json());
+
+  return (yield* Schema.decodeUnknownEffect(BindingResponse)(body).pipe(Effect.orDie)).binding;
+});
+
+const logoutEverywhere = refusedAfter((runtime) =>
+  Effect.gen(function* () {
+    const browser = yield* browserLogin(runtime);
+    const binding = (yield* bindingOf(runtime, browser)) ?? "";
+
+    const revoked = yield* call(
+      runtime,
+      logoutEverywherePath,
+      send("POST", { ...browser, [browserSessionBindingHeader]: binding })
+    );
+
+    expect(revoked.status).toBe(204);
+    expect(revoked.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(yield* bindingOf(runtime, browser)).toBe(null);
+  }).pipe(Effect.orDie)
+);
+
 const browserOnly = [
   { path: browserSessionBindingPath, method: "GET" },
   { path: "/web/session/logout", method: "POST" },
+  { path: logoutEverywherePath, method: "POST" },
   { path: "/web/subscription/payment-enrollments/availability", method: "GET" },
   { path: "/web/subscription/payment-enrollments/prepare", method: "POST" },
   { path: "/web/hosted-turns", method: "POST" },
@@ -280,7 +312,7 @@ const cookieOnlyRoutes = Effect.gen(function* () {
     Effect.map(call(runtime, path, send(method, claimedBrowser)), ({ status }) => status)
   );
 
-  expect(claimed).toEqual([200, 204, 401, 401, 401, 401]);
+  expect(claimed).toEqual([200, 204, 401, 401, 401, 401, 401]);
 
   const binding = yield* call(runtime, browserSessionBindingPath, read(claimedBrowser));
 
@@ -399,6 +431,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("an app bearer stops authorizing once erasure is requested", () => erasure);
   test.effect("an app bearer stops authorizing after Consent withdrawal", () => consentWithdrawal);
   test.effect("app logout revokes the WebSession server-side", () => logout);
+  test.effect("web logout everywhere ends the app's WebSession", () => logoutEverywhere);
   test.effect("cookie-only browser routes refuse an app bearer", () => cookieOnlyRoutes);
 
   test.effect(

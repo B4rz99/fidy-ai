@@ -50,6 +50,7 @@ import { browserOrigins, productionTopology } from "./runtime/contract";
 import { patBrowserRoute, patDirectRoute, patMethods, patRoute } from "../src/tokens/tokens";
 import { patBearerPrefix } from "../src/tokens/model.pure";
 import { hasBrowserCarrier } from "../src/web-session/web-session";
+import { logoutEverywherePath } from "../src/web-session/declarations";
 import { canonicalMethods, canonicalOperation, canonicalRoute } from "./routing/operations";
 import { bancolombiaSandboxResponse } from "../src/bancolombia-sandbox/bancolombia-sandbox";
 import { connectionCallbackPath } from "../src/connections/connections-contract";
@@ -226,6 +227,7 @@ const pairingPaths = [
   browserLoginPaths.start,
   browserLoginPaths.redeem,
   "/web/session/logout",
+  logoutEverywherePath,
 ] as const;
 
 const userPath = "/user";
@@ -414,6 +416,7 @@ const providerHeaders = (request: Request, path: string): Headers =>
 
 const cookieForwardPaths = new Set<string>([
   "/web/session/logout",
+  logoutEverywherePath,
   rotateRecoveryPath,
   ...Object.values(providerLinkPaths),
   ...Object.values(whatsappConnectionPaths),

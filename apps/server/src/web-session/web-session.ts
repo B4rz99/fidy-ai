@@ -54,6 +54,15 @@ export const boundSessionLookup = (input: BoundProof): BoundWebSessionLookup =>
 export const boundSecuritySessionLookup = (input: BoundProof): BoundWebSessionLookup =>
   lookupBoundProof(input, false);
 
+export const loggedOutResponse = (): Response =>
+  new Response(null, {
+    status: 204,
+    headers: {
+      "set-cookie": "__Host-fidy_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
+      "cache-control": "no-store",
+    },
+  });
+
 export const absentSessionResponse = (path: string): Response => {
   if (path === "/web/session/binding") {
     return Response.json({ binding: null }, { headers: { "cache-control": "no-store" } });
@@ -63,15 +72,7 @@ export const absentSessionResponse = (path: string): Response => {
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
 
-  if (path === "/web/session/logout") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "set-cookie": "__Host-fidy_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
-        "cache-control": "no-store",
-      },
-    });
-  }
+  if (path === "/web/session/logout") return loggedOutResponse();
 
   return Response.json(
     {

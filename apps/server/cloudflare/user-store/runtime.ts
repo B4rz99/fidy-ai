@@ -1,4 +1,5 @@
 import { appLoginPaths } from "../../src/browser-login/declarations";
+import { logoutEverywherePath } from "../../src/web-session/declarations";
 import { pairingRedemptionPaths } from "../../src/browser-login/browser-login-contract";
 import { betaUserUrl } from "../../src/beta-pro/beta-pro-contract";
 import { runBetaUserCommand } from "../../src/beta-pro/beta-pro";
@@ -343,9 +344,12 @@ type UserStoreEnvironment = {
   }>;
 
 const isSessionObservation = (command: string, request: Request): boolean =>
-  ["GET /web/session/binding", "POST /web/session/logout", "POST " + appLoginPaths.logout].includes(
-    command
-  ) ||
+  [
+    "GET /web/session/binding",
+    "POST /web/session/logout",
+    "POST " + logoutEverywherePath,
+    "POST " + appLoginPaths.logout,
+  ].includes(command) ||
   (command === "GET /user" && !request.headers.has("authorization"));
 
 const alarmObservation = {

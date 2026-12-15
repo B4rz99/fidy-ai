@@ -15,8 +15,8 @@ import {
   ReviewDetail,
   StatementSubmission,
   SubmitForExtractionInput,
-} from "../../../src/core/ingestion/contract";
-import { ResolveNeedsReviewItemInput } from "../../../src/shell/ingestion/contract";
+} from "../../../src/ingestion/model.pure";
+import { ResolveNeedsReviewItemInput } from "../../../src/ingestion/declarations";
 import { CanonicalToolEvidence } from "../../../src/core/agent/contract";
 import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";

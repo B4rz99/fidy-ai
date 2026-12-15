@@ -87,7 +87,7 @@ import {
   localDocumentUrl,
   localMediaUrl,
   localSampleReviewUrl,
-} from "../ingestion/contract";
+} from "../../src/ingestion/ingestion-contract";
 import {
   admitLocalDocument,
   admitLocalMedia,
@@ -97,7 +97,7 @@ import {
   recoverLocalIngestion,
   repairLocalIngestionAlarm,
   serveEmailCapture,
-} from "../ingestion/runtime";
+} from "../../src/ingestion/ingestion-runtime";
 import {
   checkConnectionAlarm,
   cleanConnectionGrants,
@@ -107,16 +107,16 @@ import {
   repairConnectionRetention,
   runConnectionWork,
   sandboxConnectionAdapters,
-} from "../connections/runtime";
+} from "../../src/connections/connections-runtime";
 import {
   type ConnectionAdapters,
   ConnectionSandboxAdmission,
   type SynchronizationWork,
   connectionCallbackPath,
-} from "../connections/contract";
-import { connectionBrowserTransport } from "../../src/shell/connections/runtime";
-import type { BancolombiaSandboxEnvironment } from "../bancolombia-authentication/contract";
-import { bancolombiaSandboxAdmission } from "../bancolombia-authentication/runtime";
+} from "../../src/connections/connections-contract";
+import { connectionBrowserTransport } from "../../src/connections/runtime";
+import type { BancolombiaSandboxEnvironment } from "../../src/bancolombia-authentication/bancolombia-authentication-contract";
+import { bancolombiaSandboxAdmission } from "../../src/bancolombia-authentication/bancolombia-authentication-runtime";
 import { localPATClaimUrl } from "../tokens/contract";
 import { type McpResidency, localProtocolAdmission, mcpResidency } from "../mcp/runtime";
 import {
@@ -237,7 +237,7 @@ import {
   forwardingAddressOf,
   isLocalForwardingOperation,
   isLocalReviewOperation,
-} from "../ingestion/operations";
+} from "../../src/ingestion/ingestion";
 import { dispatchLocalDashboard, isLocalDashboardOperation } from "../../src/dashboard/dashboard";
 import {
   dispatchLocalBudget,

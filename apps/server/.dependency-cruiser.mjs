@@ -11,19 +11,19 @@ export default {
         pathNot: [
           "\\.test\\.ts$",
           "^cloudflare/(agent/hosted-alarm|core-http/lost-read|maintenance/native-(monitor|fleet)|transactions/addressed-read|user-clock|ingestion/private-email)\\.test-fixture\\.ts$",
-          "^src/transactions/addressed-read\\.test-fixture\\.ts$",
+          "^src/(transactions/addressed-read|ingestion/private-email)\\.test-fixture\\.ts$",
           "^cloudflare/capacity-worker\\.test-fixture\\.ts$",
           "^cloudflare/connection-worker\\.test-fixture\\.ts$",
           "^cloudflare/erasure-worker\\.test-fixture\\.ts$",
           "^cloudflare/login-email-worker\\.test-fixture\\.ts$",
           "^cloudflare/storage-forward-repair\\.test-fixture\\.ts$",
           "^cloudflare/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
-          "^cloudflare/ingestion/email-worker\\.ts$",
+          "^(cloudflare|src)/ingestion/email-worker\\.ts$",
           "\\.d\\.mts$",
         ],
       },
       to: {
-        path: "^cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)$",
+        path: "^(cloudflare/((core-worker|public-worker|operational-canary-workflow)\\.ts|ingestion/email-worker\\.ts)|src/ingestion/email-worker\\.ts)$",
       },
     },
     {

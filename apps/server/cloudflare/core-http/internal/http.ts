@@ -4,7 +4,7 @@ import { webAuthenticationEndpoints } from "../../../src/shell/web-authenticatio
 
 import { supportRecoveryPath } from "../../recovery/contract";
 
-import { handleSampleReview } from "../../ingestion/runtime";
+import { handleSampleReview } from "../../../src/ingestion/ingestion-runtime";
 
 import { nativeSupportRecovery } from "../../recovery/operations";
 
@@ -26,7 +26,7 @@ import { sessionBearer } from "../../web-session/operations";
 import { admitsAppCarrier } from "../../../src/shell/canonical-policy/operations";
 import { appLoginPaths, loginPairingPaths } from "../../../src/shell/browser-login/contract";
 
-import { sampleReviewPath } from "../../../src/core/ingestion/contract";
+import { sampleReviewPath } from "../../../src/ingestion/model.pure";
 
 import { handleNativeErasureOperator } from "../../erasure/runtime";
 
@@ -34,9 +34,9 @@ import { captureTraceHeaders } from "../../runtime/telemetry/operations";
 
 import { processingConsentTransport } from "../../../src/shell/processing-consent/runtime";
 
-import { connectionBrowserTransport } from "../../../src/shell/connections/runtime";
+import { connectionBrowserTransport } from "../../../src/connections/runtime";
 
-import { connectionCallbackPath } from "../../connections/contract";
+import { connectionCallbackPath } from "../../../src/connections/connections-contract";
 
 import type { HttpClient } from "effect/http";
 
@@ -82,7 +82,7 @@ import { type CatalogOperation } from "../../../src/shell/canonical-catalog/cont
 
 import { contractDigestPattern, gitRevisionPattern } from "../../runtime/contract";
 
-import { statementStagingPath } from "../../../src/shell/ingestion/contract";
+import { statementStagingPath } from "../../../src/ingestion/declarations";
 
 import { WhatsAppInboundAdmission } from "../../whatsapp/contract";
 

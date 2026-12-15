@@ -147,7 +147,7 @@ const assertProbeResult = (probe: LintProbe, exitCode: number, report: string): 
 const probeFiles = probes.map((probe) => ({
   ...probe,
   path: `${
-    probe.name === "ingestion-node-crypto" ? "src/shell/ingestion" : "src/core"
+    probe.name === "ingestion-node-crypto" ? "src/ingestion" : "src/core"
   }/.lint-${probe.name}-probe-${process.pid}.ts`,
 }));
 

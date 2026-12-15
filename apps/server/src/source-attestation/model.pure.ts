@@ -10,7 +10,7 @@ import {
   ReceivedEmailId,
   StatementSourceFormat,
   StatementSubmissionId,
-} from "~/core/ingestion/contract";
+} from "~/ingestion/model.pure";
 import { NotificationInterpretationEvidence, TransactionId } from "~/transactions/model.pure";
 
 const maximumAttestationNameLength = 80;

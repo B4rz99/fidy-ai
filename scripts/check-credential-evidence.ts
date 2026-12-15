@@ -351,7 +351,7 @@ const runCredentialLoaderRejectionRegression = (): void => {
 
     expectConfiguredSecretRejection(
       `
-        import { ${loader.call} } from "~/shell/_shared/secret-barrel";
+        import { ${loader.call} } from "~/kernel/secret-barrel";
         ${loader.call}(${loaderDeclaration(loader, "BARREL_SECRET")});
       `,
       `a ${loader.call} imported through a barrel`

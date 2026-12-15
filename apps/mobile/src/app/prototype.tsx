@@ -1,5 +1,9 @@
 import { useLocalSearchParams } from "expo-router";
 import { Schema } from "effect";
+import logo from "../../assets/prototype/fidy-logo.png";
+import googleIcon from "../../assets/prototype/google.png";
+import mascot from "../../assets/prototype/mascot.png";
+import microsoftIcon from "../../assets/prototype/microsoft.png";
 import { type JSX, type ReactNode, useState } from "react";
 import { ActivityIndicator, Image, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,18 +21,7 @@ const providerName: Readonly<Record<Provider, string>> = {
   microsoft: "Microsoft",
 };
 
-const providerIcon = {
-  // oxlint-disable-next-line typescript/no-require-imports, import/extensions -- Metro bundles static images only through require
-  google: require("../../assets/prototype/google.png"),
-  // oxlint-disable-next-line typescript/no-require-imports, import/extensions -- Metro bundles static images only through require
-  microsoft: require("../../assets/prototype/microsoft.png"),
-};
-
-// oxlint-disable-next-line typescript/no-require-imports, import/extensions -- Metro bundles static images only through require
-const logo = require("../../assets/prototype/fidy-logo.png");
-
-// oxlint-disable-next-line typescript/no-require-imports, import/extensions -- Metro bundles static images only through require
-const mascot = require("../../assets/prototype/mascot.png");
+const providerIcon = { google: googleIcon, microsoft: microsoftIcon };
 
 const ProviderButton = ({
   provider,

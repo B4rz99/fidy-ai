@@ -346,8 +346,8 @@
         }
       ]
     },
-    "src/core/agent/operations.ts": {
-      "sourceSha256": "e28c9f333da35d5ec2fcf40eb0de0a7e4b43f8348978e9c505052c58e882d9a5",
+    "src/agent/decisions.pure.ts": {
+      "sourceSha256": "698ab50ac492552fc381e1f721e5e4b88a1e6b0e711fade3d8813e7a94c2bcd3",
       "mutants": [
         {
           "location": {

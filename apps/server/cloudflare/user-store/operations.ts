@@ -7,7 +7,10 @@ import {
   forwardedEmailAdmissionSchema,
   whatsappEndpointSchema,
 } from "./internal/onboarding-schema";
-import { onboardingSchema, whatsappConnectionSchema } from "../onboarding/contract";
+import {
+  onboardingSchema,
+  whatsappConnectionSchema,
+} from "../../src/onboarding/onboarding-contract";
 import { whatsappNoticeSchema } from "./internal/notice-schema";
 import { billingAdmissionSchema } from "./internal/billing-admission-schema";
 import { connectionGrantCleanupSchema, connectionSchema } from "./internal/connection-schema";

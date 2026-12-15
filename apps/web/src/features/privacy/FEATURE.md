@@ -101,6 +101,6 @@ local evidence; no Production erasure was performed.
 ## Rerun
 
 ```sh
-bun run --cwd apps/server test:cloudflare src/consent cloudflare/onboarding/consent-ingress.test.ts
+bun run --cwd apps/server test:cloudflare src/consent src/onboarding/consent-ingress.adapter.test.ts
 bun run --cwd apps/server test:core
 ```

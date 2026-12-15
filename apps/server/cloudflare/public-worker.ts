@@ -17,7 +17,7 @@ import {
   providerPaths,
 } from "../src/provider-authentication/declarations";
 import { oauthPaths } from "../src/oauth-agents/declarations";
-import { whatsappConnectionPaths } from "../src/shell/onboarding/contract";
+import { whatsappConnectionPaths } from "../src/onboarding/declarations";
 import { processingConsentTransport } from "../src/processing-consent/runtime";
 import { connectionBrowserTransport } from "../src/connections/runtime";
 import {
@@ -35,7 +35,7 @@ import {
   transactionMethods,
   ownsTransactionPath as transactionPath,
 } from "../src/transactions/runtime";
-import { ownsMemoryPath as memoryPath } from "../src/shell/memory/runtime";
+import { ownsMemoryPath as memoryPath } from "../src/memory/runtime";
 import type { TelemetryService } from "../src/shell/observability/contract";
 
 import { encodeTraceParent } from "../src/shell/observability/operations";

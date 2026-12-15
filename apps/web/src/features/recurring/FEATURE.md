@@ -425,7 +425,7 @@ the approved seven-day Inspector connection read the November workspace and its 
 monthly plan. Exact stop-tracking elicitation appeared, but client decline/acceptance timed out;
 independent reads still showed document revision 1 and the active plan. A later mutation returned
 safe unavailability. Tracking changes, client cancellation and retained history are therefore not
-claimed as live passes. The owning [MCP audit](../../../../server/src/shell/mcp/FEATURE.md) records
+claimed as live passes. The owning [MCP audit](../../../../server/src/mcp/FEATURE.md) records
 the transport observations and pending grant cleanup. No Transaction deletion or external service
 cancellation was performed.
 

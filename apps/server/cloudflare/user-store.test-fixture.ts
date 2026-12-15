@@ -396,8 +396,8 @@ const connectionPlatformOptions = Effect.fnUntraced(function* (enabled: boolean)
 
 const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "lost-read": "./core-http/lost-read.test-fixture.ts",
-  hosted: "./agent/hosted-alarm.test-fixture.ts",
-  "browser-alarm": "./agent/hosted-alarm.test-fixture.ts",
+  hosted: "../src/agent/hosted-alarm.test-fixture.ts",
+  "browser-alarm": "../src/agent/hosted-alarm.test-fixture.ts",
   health: "./maintenance/native-monitor.test-fixture.ts",
   fleet: "./maintenance/native-fleet.test-fixture.ts",
   "addressed-read": "../src/transactions/addressed-read.test-fixture.ts",
@@ -472,7 +472,7 @@ const hostedFixture = Effect.fnUntraced(function* (mode: NativeFixture) {
                 exportName: "HostedProviderControl",
               },
             },
-            manifest: yield* workerManifest("./agent/provider.test-fixture.ts"),
+            manifest: yield* workerManifest("../src/agent/provider.test-fixture.ts"),
           },
         },
       ]

@@ -44,11 +44,11 @@ import {
   ownsProviderAuthenticationPath,
   ownsProviderLinkPath,
 } from "../../../src/provider-authentication/provider-authentication";
-import { ownsWhatsAppConnectionPath } from "../../onboarding/operations";
+import { ownsWhatsAppConnectionPath } from "../../../src/onboarding/onboarding";
 
 import { oauthPaths } from "../../../src/oauth-agents/declarations";
 
-import { isLocalHostedPath } from "../../agent/runtime";
+import { isLocalHostedPath } from "../../../src/agent/agent-runtime";
 
 import { listCategoriesPath } from "../../../src/categories/declarations";
 
@@ -87,9 +87,9 @@ import { contractDigestPattern, gitRevisionPattern } from "../../runtime/contrac
 
 import { statementStagingPath } from "../../../src/ingestion/declarations";
 
-import { WhatsAppInboundAdmission } from "../../whatsapp/contract";
+import { WhatsAppInboundAdmission } from "../../../src/whatsapp/whatsapp-contract";
 
-import { receiveWhatsAppWebhook } from "../../whatsapp/runtime";
+import { receiveWhatsAppWebhook } from "../../../src/whatsapp/whatsapp-runtime";
 
 import type { CoreHttpEnvironment } from "../contract";
 

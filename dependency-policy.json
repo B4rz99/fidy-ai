@@ -24,7 +24,7 @@
     {
       "name": "eslint-plugin-ai-guard",
       "manifest": "package.json",
-      "reason": "1.4.10 no longer counts assertions inside test helpers declared with Effect.fn or Effect.fnUntraced, so no-assertionless-test reports 83 false positives across 28 unchanged server and infra test files (for example `() => expiredConfirmationJourney()` in apps/server/cloudflare/agent/user-store.test.ts). Reproduced on 2026-12-13 with oxlint 1.94.0. Revisit when ai-guard recognises Effect generator helpers again, then rerun lint before updating.",
+      "reason": "1.4.10 no longer counts assertions inside test helpers declared with Effect.fn or Effect.fnUntraced, so no-assertionless-test reports 83 false positives across 28 unchanged server and infra test files (for example `() => expiredConfirmationJourney()` in apps/server/src/agent/user-store.adapter.test.ts). Reproduced on 2026-12-13 with oxlint 1.94.0. Revisit when ai-guard recognises Effect generator helpers again, then rerun lint before updating.",
       "until": "2027-01-13T00:00:00Z"
     },
     {

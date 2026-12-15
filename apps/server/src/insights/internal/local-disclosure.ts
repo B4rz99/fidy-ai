@@ -13,10 +13,10 @@ import {
   type ProactivityTemplateSender,
   WeeklyQuestionOffer,
   type WeeklyQuestionSender,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 import type { ExternalEventBindings } from "~/directory/directory-contract";
-import { claimRegisteredSend, recordRegisteredSend } from "../../../cloudflare/whatsapp/operations";
-import type { DeliverySend } from "../../../cloudflare/whatsapp/contract";
+import { claimRegisteredSend, recordRegisteredSend } from "~/whatsapp/whatsapp";
+import type { DeliverySend } from "~/whatsapp/whatsapp-contract";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,

@@ -2,7 +2,7 @@ import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
 import { expect, it } from "@effect/vitest";
 import { Context, Effect, Option, Redacted } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
+import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
 import { makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 
 const redirectValue = (value: RequestInit): Option.Option<string> =>

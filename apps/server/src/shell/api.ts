@@ -14,7 +14,7 @@ import { RecurringPlansGroup } from "~/recurring-plans/declarations";
 import { RecurringGroup } from "~/recurring/declarations";
 import { InsightsGroup } from "~/insights/declarations";
 import { IngestionGroup } from "~/ingestion/declarations";
-import { MemoryGroup } from "~/shell/memory/contract";
+import { MemoryGroup } from "~/memory/declarations";
 import { makeOperationsGroup } from "~/shell/operations/contract";
 import { SubscriptionGroup } from "~/subscription/declarations";
 import { PATsGroup } from "~/tokens/declarations";

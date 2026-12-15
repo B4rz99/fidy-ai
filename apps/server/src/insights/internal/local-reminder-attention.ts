@@ -4,11 +4,8 @@ import { Hex } from "effect/encoding";
 import { DisclosureSnapshot } from "~/consent/model.pure";
 import { ProactivityOptInKind } from "~/consent/declarations";
 import { proactivityDisclosureFor } from "~/consent/operations";
-import {
-  PreparedProactivityTemplate,
-  proactivityTemplateBody,
-} from "~/shell/channels/whatsapp/contract";
-import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";
+import { PreparedProactivityTemplate, proactivityTemplateBody } from "~/whatsapp/declarations";
+import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 
 const timestampSlop = 999;

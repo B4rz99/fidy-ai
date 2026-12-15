@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Schema } from "effect";
-import { TranscriptText } from "~/core/agent/contract";
+import { TranscriptText } from "~/agent/model.pure";
 import {
   reminderPauseMention as reminder,
   weeklyPauseMention as weekly,

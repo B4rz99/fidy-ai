@@ -33,8 +33,8 @@ Cancellation-safe publication needs an explicit commit point and stale-generatio
 any local uninterruptible state transition short; it cannot make a remote commit atomic. Fidy's
 User Store retains the accepted Turn and observes delivery only after an authenticated receipt.
 Native Promises without cancellation keep running when an Effect waiter loses a race. See
-[Agent ownership](../apps/server/cloudflare/agent/internal/local-turn-store.ts) and its
-[in-flight interruption tests](../apps/server/cloudflare/agent/native-turn-lifecycle.test.ts).
+[Agent ownership](../apps/server/src/agent/internal/local-turn-store.ts) and its
+[in-flight interruption tests](../apps/server/src/agent/native-turn-lifecycle.adapter.test.ts).
 
 ## Volatile state and bounded buffers
 

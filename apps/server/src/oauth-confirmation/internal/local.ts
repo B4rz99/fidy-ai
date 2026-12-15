@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Match, Option, Schema } from "effect";
-import type { OAuthConfirmationAttempt } from "~/shell/mcp/contract";
+import type { OAuthConfirmationAttempt } from "~/mcp/declarations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 import type { LocalOAuthInvocation } from "~/oauth-agents/oauth-agents-contract";
 import {

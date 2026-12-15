@@ -8,7 +8,7 @@ import { groupMoney } from "~/core/_shared/money";
 import { InsightEvent, InsightEventId, ScheduleId, ScheduleVersion } from "~/insights/model.pure";
 import { budgetAlertDeadline } from "~/insights/decisions.pure";
 import { protectConsentStatement } from "~/consent/operations";
-import { formatWhatsAppDate, formatWhatsAppMoney } from "~/shell/channels/whatsapp/operations";
+import { formatWhatsAppDate, formatWhatsAppMoney } from "~/whatsapp/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import { readLocalTransactionAggregate } from "~/transactions/transactions";
 import { assembleBudgetReport } from "./budget-report";

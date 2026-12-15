@@ -8,11 +8,11 @@ import {
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
 } from "~/identity/model.pure";
-import type { ProactivityTemplateSender } from "~/shell/channels/whatsapp/contract";
+import type { ProactivityTemplateSender } from "~/whatsapp/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";
+import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
 import { available, enqueueDisclosure } from "./local-reminder-choice";
 
 const offerLifetime = 600000;

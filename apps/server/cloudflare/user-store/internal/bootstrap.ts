@@ -7,7 +7,7 @@ import { webSignupDisclosure } from "../../../src/consent/operations";
 import { ProviderBrowserProof } from "../../../src/provider-authentication/declarations";
 import { BrowserLoginPairingId } from "../../../src/browser-login/model.pure";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { registerWebUser } from "../../onboarding/operations";
+import { registerWebUser } from "../../../src/onboarding/onboarding";
 import { registerUserLifetime } from "./registration";
 import {
   FrozenBrowserHandoff,

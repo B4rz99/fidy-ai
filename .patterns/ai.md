@@ -2,8 +2,8 @@
 
 Use this reference for `effect/ai`, backed by Effect 4.0.4's
 `node_modules/effect/src/ai/{LanguageModel,Prompt,Tool,Toolkit}.ts`. Fidy's provider-neutral hosted
-inference contract lives in `apps/server/src/shell/hosted-inference/operations.ts`; its implemented
-OpenAI adapter lives under `apps/server/cloudflare/ai/`. Effect's `LanguageModel` is a library
+inference contract lives in `apps/server/src/hosted-inference/operations.ts`; its implemented
+OpenAI adapter lives under `apps/server/src/ai/`. Effect's `LanguageModel` is a library
 service, not a second Fidy authority. OpenAI is the sole hosted inference provider under ADR 0038; no model fallback is installed.
 
 ## Core mechanics
@@ -37,7 +37,7 @@ concurrency to `"unbounded"`. Choose sequential execution for dependent mutation
 alone does not bound rounds, total calls or output. Interrupt the model request and tool work with
 the owning Turn; a cancelled remote operation may still have committed.
 
-The concrete Fidy recipe is the [OpenAI inference adapter](../apps/server/src/shell/hosted-inference/internal/openai.ts):
+The concrete Fidy recipe is the [OpenAI inference adapter](../apps/server/src/hosted-inference/internal/openai.ts):
 keep bounded provider conversion below HostedInference, then use the canonical operation pipeline.
 Use the library selection above only when implementing a LanguageModel-backed adapter, without
 creating another AgentService loop.
@@ -87,7 +87,7 @@ and streamed-response bounds. Native tests replace that external HTTP seam.
 
 Measure the serialized request after schema projection, including multi-Turn history. Numeric
 refinements emitted under `allOf` can increase tool bytes after an Effect upgrade. The
-[provider schema adapter](../apps/server/src/shell/hosted-inference/internal/provider-schema.ts)
+[provider schema adapter](../apps/server/src/hosted-inference/internal/provider-schema.ts)
 compacts only equivalent finite inclusive numeric conjunctions and omits empty definition maps;
 preserve richer constraints and referenced definitions. Test preservation and full-catalog capacity
 instead of increasing the budget to absorb redundant guidance.

@@ -97,6 +97,11 @@ import { OutboundHttpLive } from "../outbound-http/runtime";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { pollPairing, startPairing } from "./internal/pairing";
 import {
+  appLoginPaths,
+  browserLoginPaths,
+  loginPairingPaths,
+} from "../../src/shell/browser-login/contract";
+import {
   indexedRecoveryHeader,
   ownerCheckRequest,
   ownerCheckResponse,
@@ -430,7 +435,8 @@ const credentialLookup = Effect.fn(function* (request: Request) {
     Effect.gen(function* () {
       const current = yield* Clock.currentTimeMillis;
 
-      const rows = yield* sql`SELECT user_id AS userId,session_id AS sessionId FROM session_routes
+      const rows =
+        yield* sql`SELECT user_id AS userId,session_id AS sessionId,carrier FROM session_routes
           WHERE token_digest=${digest} AND hard_expires_at_ms>${current}`;
 
       if (rows.length === 0) return new Response(null, { status: 404 });
@@ -481,7 +487,9 @@ const pairRequest = Effect.fn(function* (request: Request, environment: Director
 
   if (Option.isSome(refusal)) return refusal.value;
 
-  return yield* new URL(request.url).pathname === "/web/pairings"
+  return yield* [appLoginPaths.start, browserLoginPaths.start].some(
+    (path) => path === new URL(request.url).pathname
+  )
     ? startPairing
     : pollPairing(request, environment.USER_STORE);
 });
@@ -597,7 +605,7 @@ const directoryRequest = Effect.fn(function* (request: Request, environment: Dir
     return yield* patPairingRequest(request, environment);
   }
 
-  if (["/web/pairings", "/web/pairings/redeem"].includes(path)) {
+  if (loginPairingPaths.includes(path)) {
     return yield* pairRequest(request, environment);
   }
 

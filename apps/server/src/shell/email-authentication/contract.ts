@@ -13,8 +13,8 @@ import {
 import type { UserId } from "~/core/identity/contract";
 import {
   AtomicBatchEligible,
+  browserOperationPolicy,
   freshWebSessionOnly,
-  operationPolicy,
 } from "~/shell/canonical-policy/contract";
 import { OperationResponse } from "~/shell/public-http/contract";
 
@@ -213,7 +213,7 @@ const requestEmailReplacement = HttpApiEndpoint.post(
   )
   .annotate(AtomicBatchEligible, false)
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",
@@ -243,7 +243,7 @@ const completeEmailReplacement = HttpApiEndpoint.post(
   )
   .annotate(AtomicBatchEligible, false)
   .annotateMerge(
-    operationPolicy({
+    browserOperationPolicy({
       access: freshWebSessionOnly,
       requiredTier: "free",
       agentConfirmation: "not-required",

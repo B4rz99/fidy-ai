@@ -103,6 +103,7 @@ export const makeContractArtifacts = (): ContractArtifacts => ({
             requiredTier: policy.requiredTier,
             agentConfirmation: policy.agentConfirmation,
             kind: policy.kind,
+            webSessionCarriers: policy.webSessionCarriers,
           },
         }),
       }))

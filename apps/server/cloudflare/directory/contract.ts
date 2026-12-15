@@ -12,6 +12,7 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
 import { WebSessionId } from "../../src/core/web-session/contract";
+import { WebSessionCarrier } from "../../src/shell/canonical-policy/contract";
 import type { OwnedStatement } from "../../src/shell/owner-write/contract";
 import { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
 
@@ -19,7 +20,11 @@ export const directoryName = "directory-v1";
 
 export const sessionRouteUrl = "https://directory.invalid/session-route";
 
-export const SessionRoute = Schema.Struct({ userId: UserId, sessionId: WebSessionId });
+export const SessionRoute = Schema.Struct({
+  userId: UserId,
+  sessionId: WebSessionId,
+  carrier: WebSessionCarrier,
+});
 
 export type DuePinnedSignup = Readonly<{
   user: UserId;

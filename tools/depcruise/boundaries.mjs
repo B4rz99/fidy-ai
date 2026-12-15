@@ -18,7 +18,9 @@ const testRunner = new Set([
 ]);
 
 const sharedTestSupport = new Set([
+  "../../scripts/dev-app-api.ts",
   "../../scripts/dev-browser-api.ts",
+  "cloudflare/app-login.test-fixture.ts",
   "cloudflare/signed-whatsapp.test-fixture.ts",
   "cloudflare/openai.test-fixture.ts",
   "src/shell/testing/credential-evidence-harness.ts",

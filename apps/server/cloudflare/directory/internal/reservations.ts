@@ -29,10 +29,10 @@ export const registerBrowserSession = Effect.fn(function* (request: Request) {
       (p.email_handoff=${input.attemptId} OR EXISTS(SELECT 1 FROM provider_attempts a WHERE a.id=${input.attemptId} AND a.pairing_id=p.id AND a.state='bound') OR EXISTS(SELECT 1 FROM support_handoffs h WHERE h.id=${input.attemptId} AND h.pairing_id=p.id AND h.user_id=p.user_id) OR EXISTS(SELECT 1 FROM channel_approvals c WHERE c.id=${input.attemptId} AND c.pairing_id=p.id AND c.user_id=p.user_id))`;
 
     if (route === undefined) return invalidProvider();
-    yield* sql`INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms) VALUES(${digest},${input.userId},${input.sessionId},${input.attemptId},${input.hard}) ON CONFLICT DO NOTHING`;
+    yield* sql`INSERT INTO session_routes(token_digest,user_id,session_id,reservation_id,hard_expires_at_ms,carrier) VALUES(${digest},${input.userId},${input.sessionId},${input.attemptId},${input.hard},${input.carrier}) ON CONFLICT DO NOTHING`;
 
     const exact =
-      yield* sql`SELECT 1 FROM session_routes WHERE token_digest=${digest} AND user_id=${input.userId} AND session_id=${input.sessionId} AND reservation_id=${input.attemptId} AND hard_expires_at_ms=${input.hard}`;
+      yield* sql`SELECT 1 FROM session_routes WHERE token_digest=${digest} AND user_id=${input.userId} AND session_id=${input.sessionId} AND reservation_id=${input.attemptId} AND hard_expires_at_ms=${input.hard} AND carrier=${input.carrier}`;
 
     return exact.length === 1 ? new Response(null, { status: 204 }) : invalidProvider();
   }).pipe(withStoreCapacity("growth"));

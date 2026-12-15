@@ -1,4 +1,5 @@
 import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { appLoginPaths } from "~/shell/browser-login/contract";
 import { Option, Schema } from "effect";
 import { WebSessionId } from "../../src/core/web-session/contract";
 import { type BoundWebSessionLookup } from "./contract";
@@ -9,7 +10,13 @@ export { decodeSessionLookup as resolveBoundCanonicalWebSession } from "./intern
 
 export { findBoundSession as findBoundWebSession } from "./internal/authentication";
 
-export { sessionSetCookie } from "./internal/credentials";
+export {
+  hasBrowserCarrier,
+  sessionBearer,
+  sessionCarrier,
+  sessionCookieHeader,
+  sessionSetCookie,
+} from "./internal/credentials";
 
 export { sessionCookie, sessionDigest };
 
@@ -50,6 +57,10 @@ export const boundSecuritySessionLookup = (input: BoundProof): BoundWebSessionLo
 export const absentSessionResponse = (path: string): Response => {
   if (path === "/web/session/binding") {
     return Response.json({ binding: null }, { headers: { "cache-control": "no-store" } });
+  }
+
+  if (path === appLoginPaths.logout) {
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
 
   if (path === "/web/session/logout") {

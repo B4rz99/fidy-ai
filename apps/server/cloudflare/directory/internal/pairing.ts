@@ -1,5 +1,5 @@
 import { drainBootstrapExpiry } from "./expiry";
-import { proofPolicy } from "../../browser-login/contract";
+import { pairingRedemptionPaths, proofPolicy } from "../../browser-login/contract";
 import {
   digestVerifier,
   invalidPairing,
@@ -16,6 +16,7 @@ import { newId, newSecret } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { boundedJsonBody } from "../../http/operations";
 import { UserId } from "../../../src/core/identity/contract";
+import { appLoginPaths } from "../../../src/shell/browser-login/contract";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
@@ -115,6 +116,11 @@ const inspectPairing = Effect.fn(function* (pairingId: string, digest: string) {
   );
 });
 
+const redemptionUrl = (request: Request): string =>
+  new URL(request.url).pathname === appLoginPaths.redeem
+    ? "https://user.invalid" + pairingRedemptionPaths.app
+    : "https://user.invalid" + pairingRedemptionPaths.browser;
+
 export const pollPairing = Effect.fn(function* (
   request: Request,
   users: Pick<DurableObjectNamespace, "getByName">
@@ -134,7 +140,7 @@ export const pollPairing = Effect.fn(function* (
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(proof.value);
 
   return yield* Effect.tryPromise((signal) =>
-    users.getByName(result).fetch("https://user.invalid/browser/redeem", {
+    users.getByName(result).fetch(redemptionUrl(request), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,

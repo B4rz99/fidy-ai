@@ -1007,6 +1007,27 @@
           "reason": "The pinned Effect JSON Schema compiler recognizes approximate check output solely with Array.isArray and reads only element zero. It never reads the tuple marker, so replacing true with false preserves the generated constraints and approximation metadata."
         }
       ]
+    },
+    "src/kernel/money.pure.ts": {
+      "sourceSha256": "cdd3fd098134da680149c558d84143cfd841c80e3a04b31ae5073a1aa61e046d",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 33,
+              "line": 520
+            },
+            "start": {
+              "column": 19,
+              "line": 520
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "remainder <= 0n",
+          "original": "remainder < 0n",
+          "reason": "BigInt has no negative zero: when remainder is 0n both branches produce 0n, and every nonzero remainder already takes the same branch, so the formatted fraction text is identical."
+        }
+      ]
     }
   }
 }

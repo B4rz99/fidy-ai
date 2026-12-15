@@ -12,8 +12,11 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   accepted Consent revision to a provider attempt and returns a one-use ticket. The system
   authentication sheet (`expo-web-browser`, ephemeral) opens `/authorize?ticket=`, which sets the
   PKCE cookie inside the sheet and redirects to the provider. The provider callback verifies the
-  identity, never mints a session and redirects to `fidy://auth/return`, which closes the sheet.
-- When the sheet closes, the app reads `/status` and `/complete` with the pairing proof, then
+  identity, never mints a session and redirects to `fidy://auth/return?proof=`, which closes the
+  sheet. The one-use return proof only reaches the device that signed in, so a ticket relayed to
+  another person's browser cannot be completed by whoever holds the verifier.
+- When the sheet closes, the app reads `/status`, then `/complete` with the pairing proof and the
+  return proof, then
   redeems the pairing for the bearer WebSession exactly as headless login does. Signup records the
   Consent server-side and returns the BackupRecoveryCode once; the app shows it with Copiar and
   "Lo guardé" and keeps it only in memory until acknowledged.
@@ -25,8 +28,8 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
 - "¿No puedes entrar?" opens web recovery at `app.fidyapp.com/login`.
 
 The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
-are known for a verified Universal Link and App Link; a scheme return carries no credential, only
-closes the sheet.
+are known for a verified Universal Link and App Link. The return proof is useless without the
+pairing's private verifier, which never leaves the app.
 
 Commands: `intent <login|signup>`, `consent <accept|decline>`, `continue <google|microsoft> --as
 <alice|bob|new|deny|dismiss>` (the fixture provider's choice) and `saved` (acknowledge the recovery

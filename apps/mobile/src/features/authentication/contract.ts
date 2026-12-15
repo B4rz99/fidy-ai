@@ -68,7 +68,11 @@ export const choosingLogin: AuthenticationState = loginChoice;
 
 export const webRecoveryUrl = "https://app.fidyapp.com/login";
 
-export const SheetOutcome = Schema.Literals(["Returned", "Dismissed"]);
+export const SheetReturned = Schema.TaggedStruct("Returned", { url: Schema.String });
+
+export const SheetDismissed = Schema.TaggedStruct("Dismissed", {});
+
+export const SheetOutcome = Schema.Union([SheetReturned, SheetDismissed]);
 
 export type SheetOutcome = typeof SheetOutcome.Type;
 

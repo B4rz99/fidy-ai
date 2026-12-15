@@ -2,15 +2,25 @@ import { appProviderReturn } from "@fidy/server/client";
 import { Context, Effect, Layer } from "effect";
 import { HttpClient, type HttpClientError } from "effect/http";
 import { failureDiagnostic } from "../transport/diagnostics";
-import { ProviderSheet, type SheetOutcome } from "../features/authentication/contract";
+import {
+  ProviderSheet,
+  SheetDismissed,
+  type SheetOutcome,
+  SheetReturned,
+} from "../features/authentication/contract";
 import type { FixtureName } from "./login-approval";
 
 const dismissedIdentity = "dismiss";
 
 const failedSheet = (cause: HttpClientError.HttpClientError): Effect.Effect<SheetOutcome> =>
   Effect.logWarning("The fixture provider sheet failed", failureDiagnostic(cause)).pipe(
-    Effect.as("Dismissed" as const)
+    Effect.as(SheetDismissed.make({}))
   );
+
+const sheetOutcome = (location: string): SheetOutcome =>
+  location.startsWith(appProviderReturn)
+    ? SheetReturned.make({ url: location })
+    : SheetDismissed.make({});
 
 const fixtureSheets = (client: HttpClient.HttpClient) => {
   const follow = Effect.fnUntraced(function* (url: string, cookie: string) {
@@ -28,9 +38,11 @@ const fixtureSheets = (client: HttpClient.HttpClient) => {
         Effect.gen(function* () {
           const authorized = yield* follow(url, "");
 
-          if (authorized.location === appProviderReturn) return "Returned" as const;
+          if (authorized.location.startsWith(appProviderReturn)) {
+            return sheetOutcome(authorized.location);
+          }
 
-          if (identity === dismissedIdentity) return "Dismissed" as const;
+          if (identity === dismissedIdentity) return SheetDismissed.make({});
 
           const page = new URL(authorized.location);
           const approval = new URL(`${page.pathname}/approve${page.search}`, page.origin);
@@ -39,7 +51,7 @@ const fixtureSheets = (client: HttpClient.HttpClient) => {
           const approved = yield* follow(approval.href, "");
           const returned = yield* follow(approved.location, authorized.cookie);
 
-          return returned.location === appProviderReturn ? "Returned" : "Dismissed";
+          return sheetOutcome(returned.location);
         }).pipe(Effect.catch(failedSheet)),
     });
 };

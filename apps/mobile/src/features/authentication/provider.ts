@@ -1,14 +1,16 @@
 import {
+  AppProviderReturnProof,
   type StartedBrowserLoginPairing,
   appProviderPaths,
+  appProviderReturnParameter,
   appProviderTicketParameter,
 } from "@fidy/server/client";
-import { Effect, Option, Redacted, Schema } from "effect";
+import { Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SessionFailure } from "../../session/contract";
 import type { AppLoginClient } from "../../session/pairing";
 import { failureDiagnostic } from "../../transport/diagnostics";
 import { retryLimited } from "../../transport/limits";
-import type { Intent, Provider, ProviderSheet } from "./contract";
+import type { Intent, Provider, ProviderSheet, SheetOutcome } from "./contract";
 
 export type ProviderAttempt = Readonly<{
   client: AppLoginClient;
@@ -40,6 +42,13 @@ const authorizeUrl = (
 
   return url.href;
 };
+
+const decodeReturnProof = Schema.decodeUnknownOption(AppProviderReturnProof);
+
+const returnProofOf = (outcome: SheetOutcome): Option.Option<typeof AppProviderReturnProof.Type> =>
+  Predicate.isTagged(outcome, "Returned")
+    ? decodeReturnProof(new URL(outcome.url).searchParams.get(appProviderReturnParameter))
+    : Option.none();
 
 export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   attempt: ProviderAttempt,
@@ -76,11 +85,17 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   if (status === "rejected") return yield* failure("ApprovalRefused");
 
   if (status === "pending") {
-    return yield* failure(outcome === "Dismissed" ? "ApprovalCancelled" : "ApprovalUncertain");
+    return yield* failure(
+      Predicate.isTagged(outcome, "Dismissed") ? "ApprovalCancelled" : "ApprovalUncertain"
+    );
   }
 
+  const returnProof = returnProofOf(outcome);
+
+  if (Option.isNone(returnProof)) return yield* failure("ApprovalUncertain");
+
   const completion = yield* client.appProviderAuthentication
-    .complete({ params, payload: proof })
+    .complete({ params, payload: { ...proof, returnProof: returnProof.value } })
     .pipe(
       retryLimited,
       Effect.catch((cause) =>

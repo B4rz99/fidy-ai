@@ -5,6 +5,7 @@ import { ProviderVerificationFailure } from "./token-contract";
 import {
   type AuthenticationProvider,
   appProviderReturn,
+  appProviderReturnParameter,
 } from "~/provider-authentication/declarations";
 
 const redirectStatus = 303;
@@ -99,3 +100,17 @@ export const redirectTo = ({
       "referrer-policy": "no-referrer",
     },
   });
+
+export const appReturnRedirect = ({
+  returnProof,
+  ...destination
+}: Omit<ProviderReturn, "carrier"> & Readonly<{ returnProof: string }>): Response => {
+  const location = new URL(appProviderReturn);
+  location.searchParams.set(appProviderReturnParameter, returnProof);
+  const headers = redirectHeaders({ ...destination, carrier: "app", clearCookie: true });
+
+  return new Response(null, {
+    status: redirectStatus,
+    headers: { ...headers, location: location.href },
+  });
+};

@@ -9,6 +9,7 @@ export { providerConfiguration } from "~/provider-authentication/internal/config
 
 export {
   type ProviderCarrier,
+  appReturnRedirect,
   callbackRedirect,
   cookieVerifier,
   redirectTo,

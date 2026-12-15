@@ -1,9 +1,10 @@
 import { proofPolicy } from "~/browser-login/browser-login-contract";
 import { chargeBootstrapWindows } from "./admission";
-import { Clock, Effect, Option, Redacted, Result, Schema } from "effect";
+import { Clock, Effect, Option, type PlatformError, Redacted, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type AuthenticationProvider,
+  CompleteAppProviderAuthentication,
   ProviderBrowserProof,
   StartAppProviderAuthentication,
   StartProviderAuthentication,
@@ -18,6 +19,7 @@ import { digestBytes, newId, newSecret } from "../../../cloudflare/secret-materi
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import {
   type ProviderCarrier,
+  appReturnRedirect,
   appTicketResponse,
   authorizationUrl,
   callbackRedirect,
@@ -181,6 +183,31 @@ const callbackState = (query: URLSearchParams): string => query.get("state") ?? 
 const validCallbackState = (query: URLSearchParams, state: string, configured: boolean): boolean =>
   configured && /^[A-Za-z0-9_-]{43}$/u.test(state) && query.getAll("state").length === 1;
 
+type VerifiedIdentity = Readonly<{
+  issuer: string;
+  subject: string;
+  contactEmail: Option.Option<string>;
+  expiresAtMs: number;
+}>;
+
+const settleVerified = Effect.fn(function* (
+  id: string,
+  carrier: ProviderCarrier,
+  identity: VerifiedIdentity
+) {
+  const sql = yield* SqliteClient;
+  const settled = yield* Clock.currentTimeMillis;
+  const returnProof = Redacted.value(yield* newSecret);
+
+  const returnDigest =
+    carrier === "app" ? yield* digestBytes(new TextEncoder().encode(returnProof)) : null;
+
+  const verified =
+    yield* sql`UPDATE provider_attempts SET state='verified',issuer=${identity.issuer},subject=${identity.subject},contact_email=${Option.getOrNull(identity.contactEmail)},expires_at_ms=MIN(expires_at_ms,${identity.expiresAtMs}),return_digest=${returnDigest} WHERE id=${id} AND state='exchanging' AND expires_at_ms>${settled} RETURNING 1`;
+
+  return carrier === "app" && verified.length === 1 ? Option.some(returnProof) : Option.none();
+});
+
 const callback = Effect.fn(function* (
   request: Request,
   environment: Environment,
@@ -231,8 +258,11 @@ const callback = Effect.fn(function* (
   );
 
   if (Result.isSuccess(result)) {
-    const settled = yield* Clock.currentTimeMillis;
-    yield* sql`UPDATE provider_attempts SET state='verified',issuer=${result.success.issuer},subject=${result.success.subject},contact_email=${Option.getOrNull(result.success.contactEmail)},expires_at_ms=MIN(expires_at_ms,${result.success.expiresAtMs}) WHERE id=${id} AND state='exchanging' AND expires_at_ms>${settled}`;
+    const returnProof = yield* settleVerified(id, carrier, result.success);
+
+    if (Option.isSome(returnProof)) {
+      return appReturnRedirect({ environment, provider, returnProof: returnProof.value });
+    }
   } else {
     yield* Effect.log({
       component: "api",
@@ -267,9 +297,11 @@ const Attempt = Schema.Struct({
   issuer: Schema.NullOr(Schema.String),
   subject: Schema.NullOr(Schema.String),
   user_id: Schema.NullOr(Schema.String),
+  returned: Schema.NullOr(Schema.Literals([0, 1])),
 });
 
 const completableSubject = (attempt: typeof Attempt.Type): boolean =>
+  attempt.returned === 1 &&
   attempt.state === "verified" &&
   attempt.intent !== "link" &&
   attempt.issuer !== null &&
@@ -302,7 +334,7 @@ const reserveProvider = Effect.fn(function* (
     yield* sql`UPDATE browser_pairings SET user_id=${user} WHERE id=${pairingId} AND user_id IS NULL RETURNING 1`
   );
   yield* requireWrite(
-    yield* sql`UPDATE provider_attempts SET state='bound',cookie_digest=zeroblob(32),nonce='' WHERE id=${attempt.id} AND state='verified' RETURNING 1`
+    yield* sql`UPDATE provider_attempts SET state='bound',cookie_digest=zeroblob(32),nonce='',return_digest=NULL WHERE id=${attempt.id} AND state='verified' RETURNING 1`
   );
 
   return { user, id: attempt.id };
@@ -314,15 +346,18 @@ type Handoff = Readonly<{
   complete: boolean;
 }>;
 
+type HandoffProof = typeof ProviderBrowserProof.Type &
+  Readonly<{ returnDigest: Option.Option<Uint8Array> }>;
+
 const prepareHandoff = Effect.fn(function* (
-  proof: typeof ProviderBrowserProof.Type,
+  proof: HandoffProof,
   { provider, carrier, complete }: Handoff
 ) {
   const sql = yield* SqliteClient;
   const { pairingId } = proof;
 
   const [raw] =
-    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,p.user_id FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND attempt.carrier=${carrier} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
+    yield* sql`SELECT attempt.id,attempt.intent,attempt.state,attempt.issuer,attempt.subject,p.user_id,(attempt.carrier='browser' OR attempt.return_digest=${Option.getOrNull(proof.returnDigest)}) AS returned FROM provider_attempts attempt JOIN browser_pairings p ON p.id=attempt.pairing_id WHERE attempt.pairing_id=${pairingId} AND attempt.provider=${provider} AND attempt.carrier=${carrier} AND NOT EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=p.user_id) AND attempt.expires_at_ms>${yield* Clock.currentTimeMillis}`;
 
   if (raw === undefined) return invalidProvider();
   const attempt = yield* Schema.decodeUnknownEffect(Attempt)(raw);
@@ -340,21 +375,45 @@ const prepareHandoff = Effect.fn(function* (
   });
 });
 
+const handoffProof = Effect.fn(function* (
+  request: Request,
+  { carrier, complete }: Handoff
+): Effect.fn.Return<Option.Option<HandoffProof>, PlatformError.PlatformError> {
+  if (carrier !== "app" || !complete) {
+    const proof = yield* boundedJsonBody({
+      request,
+      policy: proofPolicy,
+      schema: ProviderBrowserProof,
+    });
+
+    return Option.map(proof, (value) => ({ ...value, returnDigest: Option.none() }));
+  }
+
+  const proof = yield* boundedJsonBody({
+    request,
+    policy: proofPolicy,
+    schema: CompleteAppProviderAuthentication,
+  });
+
+  if (Option.isNone(proof)) return Option.none();
+  const { returnProof, ...value } = proof.value;
+
+  return Option.some({
+    ...value,
+    returnDigest: Option.some(yield* digestBytes(new TextEncoder().encode(returnProof))),
+  });
+});
+
 const routeProvider = Effect.fn(function* (
   request: Request,
   environment: Environment,
   handoff: Handoff
 ) {
   const { complete } = handoff;
-
-  const proof = yield* boundedJsonBody({
-    request,
-    policy: proofPolicy,
-    schema: ProviderBrowserProof,
-  });
+  const proof = yield* handoffProof(request, handoff);
 
   if (Option.isNone(proof)) return invalidProvider();
-  const { privateVerifier } = proof.value;
+  const { pairingId, privateVerifier } = proof.value;
 
   if (!complete) {
     const refusal = yield* chargeBootstrapWindows([
@@ -373,7 +432,8 @@ const routeProvider = Effect.fn(function* (
   if (isResponse(result)) return result;
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
-    ...proof.value,
+    pairingId,
+    privateVerifier,
     id: result.id,
   });
 

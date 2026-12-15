@@ -64,6 +64,8 @@ export const appProviderReturn = "fidy://auth/return";
 
 export const appProviderTicketParameter = "ticket";
 
+export const appProviderReturnParameter = "proof";
+
 export const ProviderBrowserProof = Schema.Struct({
   pairingId: BrowserLoginPairingId,
   privateVerifier: BrowserLoginPrivateVerifier,
@@ -101,6 +103,15 @@ export type StartAppProviderAuthentication = typeof StartAppProviderAuthenticati
 export const AppProviderTicket = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/u))
   .pipe(Schema.brand("AppProviderTicket"))
   .annotate({ identifier: "AppProviderTicket" });
+
+export const AppProviderReturnProof = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/u))
+  .pipe(Schema.brand("AppProviderReturnProof"))
+  .annotate({ identifier: "AppProviderReturnProof" });
+
+export const CompleteAppProviderAuthentication = Schema.Struct({
+  ...ProviderBrowserProof.fields,
+  returnProof: AppProviderReturnProof,
+});
 
 export const StartedAppProviderAuthentication = Schema.Struct({
   ticket: Schema.RedactedFromValue(AppProviderTicket),
@@ -251,7 +262,7 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
   .add(
     HttpApiEndpoint.post("complete", "/app/providers/:provider/complete", {
       params: AppProviderParams,
-      payload: ProviderBrowserProof,
+      payload: CompleteAppProviderAuthentication,
       success: ProviderCompletion,
       error: [
         HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),

@@ -11,6 +11,7 @@ import {
   type StartAppProviderAuthentication,
   appProviderPaths,
   appProviderReturn,
+  appProviderReturnParameter,
 } from "./declarations";
 import { webSignupDisclosure } from "~/consent/operations";
 import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
@@ -154,13 +155,19 @@ const signIn = Effect.fn(function* (
   );
 
   expect(returned.status).toBe(redirectStatus);
-  expect(returned.headers.get("location")).toBe(appProviderReturn);
   yield* drained(returned);
+  const returnLocation = new URL(returned.headers.get("location") ?? "");
+  const returnProof = returnLocation.searchParams.get(appProviderReturnParameter) ?? "";
+
+  expect(`${returnLocation.protocol}//${returnLocation.host}${returnLocation.pathname}`).toBe(
+    appProviderReturn
+  );
+  expect(returnProof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
 
   const status = yield* post(runtime, appProviderPaths[provider].status, Option.some(proof));
   expect(yield* native(() => status.json())).toEqual({ status: "verified" });
 
-  return { pairing, proof };
+  return { pairing, proof: { ...proof, returnProof } };
 });
 
 const redeem = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserLoginPairing) {
@@ -178,10 +185,12 @@ const redeem = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserL
 
 const providers = ["google", "microsoft"] as const;
 
+type CompletionProof = typeof ProviderBrowserProof.Type & Readonly<{ returnProof: string }>;
+
 const complete = Effect.fn(function* (
   runtime: Miniflare,
   provider: AuthenticationProvider,
-  proof: typeof ProviderBrowserProof.Type
+  proof: CompletionProof
 ) {
   const completed = yield* post(runtime, appProviderPaths[provider].complete, Option.some(proof));
 
@@ -278,6 +287,29 @@ const keepsCarriersApart = Effect.fn(function* () {
   yield* drained(forged);
 });
 
+const refusesRelayedTickets = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+
+  const relayed = yield* signIn(runtime, {
+    provider: "google",
+    subject: "relayed",
+    intent: "signup",
+  });
+
+  const { returnProof, ...withoutReturn } = relayed.proof;
+
+  yield* Effect.forEach(
+    [withoutReturn, { ...withoutReturn, returnProof: "b".repeat(43) }],
+    (body) =>
+      refused(invalidStatus, post(runtime, appProviderPaths.google.complete, Option.some(body))),
+    { discard: true }
+  );
+
+  expect(yield* complete(runtime, "google", { ...withoutReturn, returnProof })).toMatchObject({
+    status: "created",
+  });
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
   "Fidy app provider authentication",
   (it) => {
@@ -301,6 +333,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
     it.effect(
       "keeps app and browser provider attempts apart and refuses browser carriers",
       keepsCarriersApart
+    );
+
+    it.effect(
+      "refuses to complete a relayed ticket without the return proof sent to the signing-in device",
+      refusesRelayedTickets
     );
   }
 );

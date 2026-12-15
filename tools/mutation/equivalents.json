@@ -1353,6 +1353,27 @@
           "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
         }
       ]
+    },
+    "src/categories/internal/taxonomy.pure.ts": {
+      "sourceSha256": "bb9b736578a38929b36b69d61bfd811a32d62eee139d92c0ec9887b80eb8369c",
+      "mutants": [
+        {
+          "location": {
+            "start": {
+              "line": 38,
+              "column": 25
+            },
+            "end": {
+              "line": 38,
+              "column": 55
+            }
+          },
+          "mutatorName": "OptionalChaining",
+          "replacement": "revision.categories[index].id",
+          "original": "revision.categories[index]?.id",
+          "reason": "The preceding definition.categories.length === revision.categories.length check guarantees every index visited by definition.categories.every exists in revision.categories, so the optional access never receives undefined."
+        }
+      ]
     }
   }
 }

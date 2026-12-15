@@ -65,6 +65,25 @@ it("sends the Gmail verification template 30 hours after the User's last message
   );
 });
 
+it.each([{ status: "deferred" as const, until: now + hourMs }, { status: "expired" as const }])(
+  "sends the Gmail verification template regardless of the $status delivery window",
+  (window) => {
+    const verified = Notice.cases.GmailForwardingVerified.make({
+      digest: Sha256Digest.make("e".repeat(64)),
+    });
+
+    expect(
+      decideNotice(
+        facts({ notice: verified, lastInboundAt: Option.some(now - 30 * hourMs), window })
+      )
+    ).toEqual(
+      NoticeDecision.Send({
+        message: NoticeMessage.Template({ template: "GmailForwardingVerified" }),
+      })
+    );
+  }
+);
+
 it("waits for a Notice's earliest instant and drops it once it expires", () => {
   expect(decideNotice(facts({ notBefore: now + hourMs }))).toEqual(
     NoticeDecision.Defer({ until: now + hourMs })

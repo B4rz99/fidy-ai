@@ -1395,6 +1395,27 @@
           "reason": "When measured equals highestReached both sides of the comparison produce the same threshold value, and newlyReached filters on the same old and new bounds, so the returned latch is identical."
         }
       ]
+    },
+    "src/notices/decisions.pure.ts": {
+      "sourceSha256": "79f8eabed5d3eebe83a1b7e31960c9710b1c1934eaa777b339603922c0a84d54",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 17,
+              "line": 64
+            },
+            "start": {
+              "column": 12,
+              "line": 64
+            }
+          },
+          "mutatorName": "BooleanLiteral",
+          "replacement": "true",
+          "original": "false",
+          "reason": "This policy always carries a Text message, which decideNotice sends through sendText without reading daytime. The daytime flag is only consulted for Template notices, so changing it cannot alter a decision."
+        }
+      ]
     }
   }
 }

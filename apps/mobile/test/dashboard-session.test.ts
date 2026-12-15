@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "../src/commands/catalog";
-import { LoginApproval, postToFixture } from "../src/commands/login-approval";
+import { LoginApproval, postToFixture } from "../src/commands/login-approval.fixture";
 import { appCore } from "../src/composition";
 import {
   DashboardSignedOut,

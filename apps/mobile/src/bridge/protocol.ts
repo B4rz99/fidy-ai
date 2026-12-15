@@ -1,7 +1,7 @@
 import { StartedBrowserLoginPairing } from "@fidy/server/client";
 import { Schema } from "effect";
 import { AppCommand, AppState } from "../commands/catalog";
-import { FixtureName } from "../commands/login-approval";
+import { FixtureName } from "../commands/login-approval.fixture";
 import { SessionFailureReason } from "../session/contract";
 
 export const bridgePort = 4178;

@@ -7,7 +7,7 @@ import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
 import { Approve, FromAppFrame, Run, ToAppFrame } from "../src/bridge/protocol";
 import { runBridge } from "../src/bridge/remote";
-import { postToFixture } from "../src/commands/login-approval";
+import { postToFixture } from "../src/commands/login-approval.fixture";
 import {
   type AppCommand,
   type AppState,

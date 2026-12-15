@@ -1,7 +1,7 @@
 import { Deferred, Effect, FiberSet, Match, Option, Schema, type Scope } from "effect";
 import type { HttpClient } from "effect/http";
 import type { AppCommand, AppState } from "../src/commands/catalog";
-import { LoginApproval } from "../src/commands/login-approval";
+import { LoginApproval } from "../src/commands/login-approval.fixture";
 import {
   Approval,
   type Approve,

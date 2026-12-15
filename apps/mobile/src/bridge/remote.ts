@@ -1,6 +1,6 @@
 import { Effect, FiberSet, Match, Option, Queue, Schedule, Schema } from "effect";
 import { type AppCommand, type AppServices, runCommand } from "../commands/catalog";
-import { LoginApproval } from "../commands/login-approval";
+import { LoginApproval } from "../commands/login-approval.fixture";
 import { SessionFailure } from "../session/contract";
 import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 

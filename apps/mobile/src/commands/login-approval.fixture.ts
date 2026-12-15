@@ -41,7 +41,7 @@ export class LoginApproval extends Context.Service<
       fixture: FixtureName
     ) => Effect.Effect<void, SessionFailure>;
   }
->()("@fidy/mobile/commands/login-approval/LoginApproval") {
+>()("@fidy/mobile/commands/login-approval.fixture/LoginApproval") {
   static readonly make = (
     fixtureOrigin: string
   ): Effect.Effect<LoginApproval["Service"], never, HttpClient.HttpClient> =>

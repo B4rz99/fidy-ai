@@ -31,31 +31,44 @@ export default {
       name: "behavior-runs-headlessly",
       severity: "error",
       comment:
-        "App behavior runs under Bun without React Native or Expo; only routes, native adapters, UI components and feature screens may import them. The UI value modules that behavior imports stay headless too.",
+        "App behavior runs under Bun without React Native or Expo. Only routes, native composition, UI components (*.tsx) and native adapters (*.adapter.ts) may import them; every other .ts file under src/ is headless.",
       from: {
         path: "^src/",
-        pathNot:
-          "^src/(?:app|native)/|^src/ui/(?!(?:tokens|category-tone)\\.ts$)|(?:screen|feature)\\.tsx$",
+        pathNot: ["^src/(?:app|native)/", "\\.tsx$", "\\.adapter\\.ts$"],
       },
       to: {
         path: "(?:^|/)node_modules/(?:react|react-native|react-native-[^/]+|@effect/atom-react|victory-native|expo|expo-[^/]+|@expo/[^/]+|@expo-google-fonts/[^/]+)/",
       },
     },
     {
-      name: "behavior-avoids-ui-components",
+      name: "headless-avoids-tsx",
       severity: "error",
       comment:
-        "UI components and hooks render through React Native, so headless behavior uses only the UI value modules: tokens and tones.",
-      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
-      to: { path: "^src/ui/", pathNot: "^src/ui/(?:tokens|category-tone)\\.ts$" },
+        "Headless files render nothing; only routes, native composition, UI components (*.tsx) and native adapters (*.adapter.ts) may import a .tsx module.",
+      from: {
+        path: "^src/",
+        pathNot: ["^src/(?:app|native)/", "\\.tsx$", "\\.adapter\\.ts$"],
+      },
+      to: { path: "\\.tsx$" },
     },
     {
-      name: "behavior-avoids-native-adapters",
+      name: "headless-avoids-native",
       severity: "error",
       comment:
-        "Native adapters wrap React Native and Expo, so headless behavior reaches them only through the Effect services it owns.",
-      from: { path: "^src/", pathNot: "^src/(?:app|native|ui)/|(?:screen|feature)\\.tsx$" },
+        "Headless behavior reaches native composition only through the Effect services it owns.",
+      from: {
+        path: "^src/",
+        pathNot: ["^src/(?:app|native)/", "\\.tsx$", "\\.adapter\\.ts$"],
+      },
       to: { path: "^src/native/" },
+    },
+    {
+      name: "native-adapters-are-native-only",
+      severity: "error",
+      comment:
+        "A native adapter implements a seam for native composition; only src/native/** imports *.adapter.ts.",
+      from: { path: "^(?:src|cli|test)/", pathNot: "^src/native/" },
+      to: { path: "\\.adapter\\.ts$" },
     },
     {
       name: "features-are-sealed",
@@ -89,15 +102,15 @@ export default {
       name: "fixture-approval-stays-out-of-the-app",
       severity: "error",
       comment:
-        "Fixture login approval reaches the app only through the command catalog, the development bridge and the headless runtime.",
+        "Development fixtures (*.fixture.ts) never reach a store build; they reach the app only through the command catalog, the development bridge and the headless runtime.",
       from: { path: "^src/", pathNot: "^src/(?:commands/|bridge/|runtime\\.ts$)" },
-      to: { path: "^src/commands/login-approval\\.ts$" },
+      to: { path: "\\.fixture\\.ts$" },
     },
     {
       name: "bridge-only-in-development",
       severity: "error",
       comment:
-        "The remote bridge exposes financial state, so only the development-gated loader may import it.",
+        "The remote bridge exposes financial state, so only the development-gated loader may import it. The one-file exception for src/native/development-bridge.ts is a security containment boundary, not a list of files.",
       from: { path: "^src/", pathNot: "^src/(?:bridge/|native/development-bridge\\.ts$)" },
       to: { path: "^src/bridge/" },
     },

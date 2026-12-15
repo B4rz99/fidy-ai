@@ -5,7 +5,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { type AppCommand, Login, Logout, Open, State } from "../src/commands/catalog";
 import { bridgePort } from "../src/bridge/protocol";
-import { FixtureName, postToFixture } from "../src/commands/login-approval";
+import { FixtureName, postToFixture } from "../src/commands/login-approval.fixture";
 import { MoreTransactions, OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
 import { TabName, tabRoute } from "../src/navigation/routes";
 import { nativeHttpClient } from "../src/runtime";

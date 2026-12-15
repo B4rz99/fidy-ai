@@ -1,13 +1,8 @@
 import { appProviderReturn } from "@fidy/server/client";
 import { Effect, Layer } from "effect";
 import { dismissAuthSession, openAuthSessionAsync } from "expo-web-browser";
-import {
-  ProviderSheet,
-  SheetDismissed,
-  type SheetOutcome,
-  SheetReturned,
-} from "../features/authentication/contract";
-import { failureDiagnostic } from "../transport/diagnostics";
+import { ProviderSheet, SheetDismissed, type SheetOutcome, SheetReturned } from "./contract";
+import { failureDiagnostic } from "@/transport/diagnostics";
 
 const open = (url: string): Effect.Effect<SheetOutcome> =>
   Effect.callback<SheetOutcome>((resume) => {

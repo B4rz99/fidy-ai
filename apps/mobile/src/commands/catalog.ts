@@ -3,17 +3,17 @@ import {
   AuthenticationCommand,
   AuthenticationState,
   Provider,
-} from "../features/authentication/contract";
-import { AuthenticationModel } from "../features/authentication/model";
-import { DashboardCommand, DashboardState, FeedState } from "../features/dashboard/contract";
-import { DashboardModel } from "../features/dashboard/model";
-import { Navigator } from "../navigation/navigator";
-import { AppRoute } from "../navigation/routes";
-import { type SessionFailure, SessionState } from "../session/contract";
-import { WebSessionOwner } from "../session/owner";
+} from "@/features/authentication/contract";
+import { AuthenticationModel } from "@/features/authentication/model";
+import { DashboardCommand, DashboardState, FeedState } from "@/features/dashboard/contract";
+import { DashboardModel } from "@/features/dashboard/model";
+import { Navigator } from "@/navigation/navigator";
+import { AppRoute } from "@/navigation/routes";
+import { type SessionFailure, SessionState } from "@/session/contract";
+import { WebSessionOwner } from "@/session/owner";
 
-import { FixtureName, LoginApproval } from "./login-approval";
-import { ProviderSheets } from "./provider-sheet";
+import { FixtureName, LoginApproval } from "./login-approval.fixture";
+import { ProviderSheets } from "./provider-sheet.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 

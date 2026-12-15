@@ -29,8 +29,10 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   web, returns the User to login with "Tu sesión terminó".
 - "¿Perdiste el acceso a tu cuenta?" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
-- The fixture provider sheets used by `continue --as` live in `src/commands/` and reach only the
-  headless runtime and the development bridge; store bundles carry the native sheet alone.
+- The fixture provider sheets used by `continue --as` live in `src/commands/provider-sheet.fixture.ts`
+  and reach only the headless runtime and the development bridge; store bundles carry the native
+  sheet alone, `provider-sheet.adapter.ts` beside the seam, with `external.adapter.ts` for pages
+  and the clipboard.
 
 The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
 are known for a verified Universal Link and App Link. The return proof is useless without the

@@ -1,6 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
-import deliveryWorker from "./email-worker";
+import deliveryWorker from "~/workers/email-worker";
 import { StatementWork } from "./ingestion-contract";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
 

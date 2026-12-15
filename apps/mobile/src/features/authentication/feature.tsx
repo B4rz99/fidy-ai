@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Effect, Option, Redacted } from "effect";
 import type { JSX } from "react";
-import { run } from "../../native/app-runtime";
+import { run } from "@/native/app-runtime";
 import { type Intent, type Provider, ProviderSheet } from "./contract";
 import { AuthenticationModel, authenticationViewAtom, recoveryCodeAtom } from "./model";
 import { type AuthenticationActions, AuthenticationScreen } from "./screen";

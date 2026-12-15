@@ -7,7 +7,7 @@ import {
   TransactionId,
 } from "@fidy/server/client";
 import { Schema } from "effect";
-import { ChartTone } from "../../ui/category-tone";
+import { ChartTone } from "@/ui/category-tone";
 
 export const SpendingBar = Schema.Struct({
   category: Category,

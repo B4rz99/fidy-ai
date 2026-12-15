@@ -1,11 +1,7 @@
 import { Effect, Layer, Redacted } from "effect";
 import { setStringAsync } from "expo-clipboard";
 import { openBrowserAsync } from "expo-web-browser";
-import {
-  ExternalPage,
-  NativeActionFailed,
-  RecoveryClipboard,
-} from "../features/authentication/contract";
+import { ExternalPage, NativeActionFailed, RecoveryClipboard } from "./contract";
 
 const failed = (): NativeActionFailed => NativeActionFailed.make({});
 

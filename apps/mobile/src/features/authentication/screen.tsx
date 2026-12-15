@@ -6,10 +6,10 @@ import googleIcon from "../../../assets/login/google.png";
 import logo from "../../../assets/login/fidy-logo.png";
 import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
-import { Control } from "../../ui/control";
-import { Text } from "../../ui/text";
-import { usePalette } from "../../ui/theme";
-import { control, rounded, spacing } from "../../ui/tokens";
+import { Control } from "@/ui/control";
+import { Text } from "@/ui/text";
+import { usePalette } from "@/ui/theme";
+import { control, rounded, spacing } from "@/ui/tokens";
 import {
   type AuthenticationNotice,
   type AuthenticationState,

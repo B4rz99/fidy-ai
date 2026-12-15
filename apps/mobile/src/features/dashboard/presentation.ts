@@ -7,8 +7,8 @@ import type {
 } from "@fidy/server/client";
 import { formatMoneyWithCode } from "@fidy/server/money";
 import { Array as Arr, DateTime, Option } from "effect";
-import { categoryTone } from "../../ui/category-tone";
-import type { SignedInUser } from "../../session/contract";
+import { categoryTone } from "@/ui/category-tone";
+import type { SignedInUser } from "@/session/contract";
 import type { FeedRow, InicioSummary } from "./contract";
 
 type Locale = SignedInUser["locale"];

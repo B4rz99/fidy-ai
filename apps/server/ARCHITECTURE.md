@@ -26,7 +26,9 @@ A slice owns its data and invariants; a process coordinates slices through their
 files are independent of slice interfaces and native adapters. A slice's `internal/` directories
 are importable only from that slice; every other production file in the slice is part of its
 interface, and an interface file may re-export a private value. Private storage and provider
-representations stay behind that interface.
+representations stay behind that interface. Worker entrypoints live in `src/workers/` and are roots:
+nothing imports them. Only Worker entries themselves, tests and test fixtures that boot a Worker,
+and the deployment configuration may name an entrypoint.
 
 | Domain area                  | Ownership                                                                     |
 | ---------------------------- | ----------------------------------------------------------------------------- |

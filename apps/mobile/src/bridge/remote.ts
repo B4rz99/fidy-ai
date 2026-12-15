@@ -1,9 +1,9 @@
 import { Effect, FiberSet, Match, Option, Queue, Schedule, Schema } from "effect";
-import { type AppCommand, type AppServices, runCommand } from "../commands/catalog";
-import { LoginApproval } from "../commands/login-approval";
-import { ProviderSheets } from "../commands/provider-sheet";
-import { ProviderSheet } from "../features/authentication/contract";
-import { SessionFailure } from "../session/contract";
+import { type AppCommand, type AppServices, runCommand } from "@/commands/catalog";
+import { LoginApproval } from "@/commands/login-approval.fixture";
+import { ProviderSheets } from "@/commands/provider-sheet.fixture";
+import { ProviderSheet } from "@/features/authentication/contract";
+import { SessionFailure } from "@/session/contract";
 import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 
 export type BridgeServices = Exclude<AppServices, LoginApproval | ProviderSheets> | ProviderSheet;

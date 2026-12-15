@@ -11,19 +11,14 @@ import {
   Open,
   RecoveryCodeSaved,
   State,
-} from "../src/commands/catalog";
-import { bridgePort } from "../src/bridge/protocol";
-import { FixtureName, postToFixture } from "../src/commands/login-approval";
-import {
-  AcceptConsent,
-  ChooseIntent,
-  Intent,
-  Provider,
-} from "../src/features/authentication/contract";
-import { MoreTransactions, OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
-import { TabName, tabRoute } from "../src/navigation/routes";
-import { nativeHttpClient } from "../src/runtime";
-import { failureDiagnostic } from "../src/transport/diagnostics";
+} from "@/commands/catalog";
+import { bridgePort } from "@/bridge/protocol";
+import { FixtureName, postToFixture } from "@/commands/login-approval.fixture";
+import { AcceptConsent, ChooseIntent, Intent, Provider } from "@/features/authentication/contract";
+import { MoreTransactions, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
+import { TabName, tabRoute } from "@/navigation/routes";
+import { nativeHttpClient } from "@/runtime";
+import { failureDiagnostic } from "@/transport/diagnostics";
 import { CommandReply, defaultSocket, sendCommand, serveHost } from "./host";
 import { sendRemoteCommand } from "./remote";
 

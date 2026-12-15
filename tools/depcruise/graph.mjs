@@ -116,7 +116,20 @@ export const loadGraph = async (directory, roots, validate = true) => {
   process.chdir(packageRoot);
 
   try {
-    const { output } = await cruise(sourceRoots, { ruleSet, validate }, undefined, { tsConfig });
+    const applicationsRoot = resolve(packageRoot, "..");
+
+    const references = readdirSync(applicationsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => resolve(applicationsRoot, entry.name))
+      .filter((path) => path !== packageRoot && existsSync(resolve(path, "tsconfig.json")));
+
+    const resolveOptions = {
+      tsconfig: { configFile: resolve(packageRoot, fileName), references },
+    };
+
+    const { output } = await cruise(sourceRoots, { ruleSet, validate }, resolveOptions, {
+      tsConfig,
+    });
 
     if (Predicate.isString(output)) throw new Error("Expected a dependency-cruiser graph object");
     assertCruisedSomething(output);

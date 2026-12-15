@@ -3,7 +3,7 @@ import type { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Effect } from "effect";
 import { useFocusEffect } from "expo-router";
 import { type JSX, useCallback, useState } from "react";
-import { run } from "../../native/app-runtime";
+import { run } from "@/native/app-runtime";
 import { DashboardModel, dashboardAtom, feedAtom } from "./model";
 import { DashboardScreen } from "./screen";
 

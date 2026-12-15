@@ -1,14 +1,14 @@
 import { appProviderReturn } from "@fidy/server/client";
 import { Context, Effect, Layer } from "effect";
 import { HttpClient, type HttpClientError } from "effect/http";
-import { failureDiagnostic } from "../transport/diagnostics";
+import { failureDiagnostic } from "@/transport/diagnostics";
 import {
   ProviderSheet,
   SheetDismissed,
   type SheetOutcome,
   SheetReturned,
-} from "../features/authentication/contract";
-import type { FixtureName } from "./login-approval";
+} from "@/features/authentication/contract";
+import type { FixtureName } from "./login-approval.fixture";
 
 const dismissedIdentity = "dismiss";
 
@@ -59,7 +59,7 @@ const fixtureSheets = (client: HttpClient.HttpClient) => {
 export class ProviderSheets extends Context.Service<
   ProviderSheets,
   { readonly as: (identity: FixtureName) => ProviderSheet["Service"] }
->()("@fidy/mobile/commands/provider-sheet/ProviderSheets") {
+>()("@fidy/mobile/commands/provider-sheet.fixture/ProviderSheets") {
   static readonly fixture: Layer.Layer<ProviderSheets, never, HttpClient.HttpClient> = Layer.effect(
     this,
     Effect.map(Effect.service(HttpClient.HttpClient), (client) =>

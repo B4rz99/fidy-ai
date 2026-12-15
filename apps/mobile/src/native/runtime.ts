@@ -2,22 +2,25 @@ import { Effect, Layer, Schema } from "effect";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
-import { type AppCore, appCore } from "../composition";
+import { type AppCore, appCore } from "@/composition";
 import type {
   ExternalPage,
   ProviderSheet,
   RecoveryClipboard,
-} from "../features/authentication/contract";
-import { Navigator } from "../navigation/navigator";
-import { routeHref } from "../navigation/routes";
-import { ApiOrigin } from "../session/owner";
-import type { SecureStorage } from "../session/secure-storage";
-import { fetchHttpClient } from "../transport/http";
+} from "@/features/authentication/contract";
+import { Navigator } from "@/navigation/navigator";
+import { routeHref } from "@/navigation/routes";
+import { ApiOrigin } from "@/session/owner";
+import type { SecureStorage } from "@/session/secure-storage";
+import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
-import { nativeExternalPage, nativeRecoveryClipboard } from "./external";
-import { nativeProviderSheet } from "./provider-sheet";
-import { nativeSecureStorage } from "./secure-storage";
+import {
+  nativeExternalPage,
+  nativeRecoveryClipboard,
+} from "@/features/authentication/external.adapter";
+import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
+import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 
 const AppExtra = Schema.Struct({ apiOrigin: Schema.String });
 

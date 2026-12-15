@@ -16,5 +16,6 @@ through `BearerSource`.
 - Retirement deletes the bearer and replaces the Atom registry, so no session-bound state survives.
 
 Headlessly, secure storage is in memory. The command catalog's `LoginApproval` approves pairings
-through the local fixture seam; the owner never sees fixture names. On a device, `expo-secure-store`
-keeps the bearer in the Keychain or Keystore, readable only while the device is unlocked.
+through `login-approval.fixture.ts`; the owner never sees fixture names. On a device,
+`secure-storage.adapter.ts` beside the seam uses `expo-secure-store` to keep the bearer in the
+Keychain or Keystore, readable only while the device is unlocked.

@@ -9,7 +9,7 @@ import {
   rounded,
   spacing,
   typography,
-} from "../src/ui/tokens";
+} from "@/ui/tokens";
 
 const tokenDeclaration = /--fidy-([\w-]+):\s*([^;]+);/gu;
 

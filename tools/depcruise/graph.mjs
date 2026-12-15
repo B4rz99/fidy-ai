@@ -23,9 +23,7 @@ const sourceFiles = (packageRoot, directory) =>
 const ServerRuntimeGraph = Schema.Struct({
   application: Schema.Literal("apps/server"),
   roots: Schema.Array(Schema.String).check(
-    Schema.makeFilter(
-      (roots) => roots.includes("src") && (roots.includes("cloudflare") || roots.includes("tools"))
-    )
+    Schema.makeFilter((roots) => roots.includes("src") && roots.includes("tools"))
   ),
 });
 
@@ -86,10 +84,6 @@ const assertCompleteGraph = (graph, packageRoot, sourceRoots) => {
 const providedImports = [
   { module: "cloudflare:workers", from: /^/u },
   { module: "astro:content", from: /^\.\.\/docs\/src\//u },
-  {
-    module: "./browser-acceptance-core-bundle.mjs",
-    from: /^cloudflare\/browser-acceptance-core-module\.ts$/u,
-  },
 ];
 
 /** @param {import("dependency-cruiser").ICruiseResult} graph - Resolved imports. */

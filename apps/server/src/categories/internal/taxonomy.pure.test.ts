@@ -36,7 +36,7 @@ it("returns absence when a reference names a missing revision or category", () =
   expect(
     interpretReference({
       release: current,
-      reference: { revision: "co-1", categoryId: extraId },
+      reference: { revision: "co-1", categoryId: categoryIds.restaurantes },
     })
   ).toEqual(Option.none());
 });

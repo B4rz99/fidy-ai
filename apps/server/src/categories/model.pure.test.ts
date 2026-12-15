@@ -35,7 +35,7 @@ it("rejects a release that defines the same revision identity twice", () => {
 
   expect(
     Result.isFailure(
-      Schema.decodeUnknownResult(CategoryTaxonomyRelease)({
+      Schema.decodeResult(CategoryTaxonomyRelease)({
         write: "co-1",
         revisions: [revision, revision],
       })

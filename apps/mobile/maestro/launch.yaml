@@ -11,7 +11,7 @@ name: Launch the development build
 - repeat:
     while:
       notVisible:
-        id: "inicio"
+        id: "inicio|login"
     times: 18
     commands:
       - tapOn:
@@ -19,8 +19,8 @@ name: Launch the development build
           optional: true
       - extendedWaitUntil:
           visible:
-            id: "inicio"
+            id: "inicio|login"
           timeout: 10000
           optional: true
 - assertVisible:
-    id: "inicio"
+    id: "inicio|login"

@@ -12,7 +12,7 @@
     "test": "bun --bun vitest run",
     "lint:deps": "bun ../../tools/depcruise/run.mjs . src cli test",
     "check:store-bundle": "bun tools/check-store-bundle.ts",
-    "smoke:inicio": "bun tools/smoke-inicio.ts"
+    "smoke": "bun tools/smoke.ts"
   },
   "dependencies": {
     "@effect/atom-react": "4.2.1",

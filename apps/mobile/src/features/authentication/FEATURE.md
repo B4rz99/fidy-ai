@@ -1,0 +1,33 @@
+# Authentication
+
+Login and signup with Google or Microsoft. `AuthenticationModel` owns `authenticationAtom`
+(Choosing, Waiting or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
+the model. `signedInAtom` decides whether the tabs or the login route show.
+
+- Choosing `login` or `signup` shows the same screen titled "Inicia sesión" or "Crea tu cuenta".
+  Signup loads the server's signup Consent disclosure and keeps both providers disabled until the
+  User accepts it; a disclosure that fails to load shows a retry.
+- Continuing starts a BrowserLoginPairing at `/app/pairings`; its private verifier never leaves the
+  app. `POST /app/providers/{provider}/start` binds the pairing, the intent and, for signup, the
+  accepted Consent revision to a provider attempt and returns a one-use ticket. The system
+  authentication sheet (`expo-web-browser`, ephemeral) opens `/authorize?ticket=`, which sets the
+  PKCE cookie inside the sheet and redirects to the provider. The provider callback verifies the
+  identity, never mints a session and redirects to `fidy://auth/return`, which closes the sheet.
+- When the sheet closes, the app reads `/status` and `/complete` with the pairing proof, then
+  redeems the pairing for the bearer WebSession exactly as headless login does. Signup records the
+  Consent server-side and returns the BackupRecoveryCode once; the app shows it with Copiar and
+  "Lo guardé" and keeps it only in memory until acknowledged.
+- Dismissing the sheet or cancelling shows "Cancelaste el acceso"; an unknown account or a refusal
+  shows "No pudimos iniciar sesión"; a completion whose outcome the app cannot learn shows "No
+  pudimos confirmar el acceso" and asks the User to log in to check, because the account may exist
+  and its recovery code is not shown again.
+- A WebSession the server ended returns the User to login with "Tu sesión terminó".
+- "¿No puedes entrar?" opens web recovery at `app.fidyapp.com/login`.
+
+The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
+are known for a verified Universal Link and App Link; a scheme return carries no credential, only
+closes the sheet.
+
+Commands: `intent <login|signup>`, `consent <accept|decline>`, `continue <google|microsoft> --as
+<alice|bob|new|deny|dismiss>` (the fixture provider's choice) and `saved` (acknowledge the recovery
+code).

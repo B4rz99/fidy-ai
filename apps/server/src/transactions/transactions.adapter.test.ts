@@ -22,6 +22,8 @@ import { RestoredTransactionPair, Transaction, TransactionPresentation } from ".
 import { encodeMoneyAmount } from "~/core/_shared/money";
 import { ErrorCode, ScopeMissing } from "~/shell/public-http/contract";
 import { transactionNow } from "../../cloudflare/canonical-work/operations";
+import { resolveDashboardPeriod } from "~/core/_shared/time";
+import { IanaTimeZone } from "~/core/_shared/context";
 
 class TestPromiseFailure extends Data.TaggedError("TestPromiseFailure") {}
 
@@ -6156,5 +6158,150 @@ it("reads an addressed linked Transaction without work proportional to retained 
         }),
         { discard: true }
       );
+    }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
+  ));
+
+it("sums the applied period per Currency, direction and Category with shares for the caller only", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const db = yield* nativeTransactionJourney;
+      const owner = users[0] ?? "";
+      const neighbor = users[1] ?? "";
+
+      const period = resolveDashboardPeriod({
+        now: DateTime.makeUnsafe(yield* Clock.currentTimeMillis),
+        period: "this-month",
+        timeZone: yield* Schema.decodeEffect(IanaTimeZone)("America/Bogota"),
+      });
+
+      const inRange = DateTime.formatIso(period.from);
+
+      yield* fromTestPromise(() =>
+        Promise.all([
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000601",
+            categoryId: category,
+            amount: "48500",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000602",
+            categoryId: category,
+            amount: "1500.25",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000603",
+            categoryId: category,
+            amount: "12",
+            currency: "USD",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000604",
+            categoryId: category,
+            amount: "2000000",
+            direction: "inflow",
+            occurredAt: inRange,
+          }),
+          seedNativeTransaction({
+            db,
+            userId: owner,
+            id: "30000000-0000-4000-8000-000000000605",
+            categoryId: category,
+            occurredAt: DateTime.formatIso(DateTime.subtract(period.from, { milliseconds: 1 })),
+          }),
+          seedNativeTransaction({
+            db,
+            userId: neighbor,
+            id: "30000000-0000-4000-8000-000000000606",
+            categoryId: category,
+            occurredAt: inRange,
+          }),
+        ])
+      );
+
+      const current = yield* Clock.currentTimeMillis;
+      const writeToken = `fin_${"t".repeat(8)}_${"w".repeat(43)}`;
+
+      yield* seedNativePAT({ db, userId: owner, token: writeToken, scopes: ["write"], current });
+
+      const totals = (query: string, headers: HeadersInit): Promise<Response> =>
+        db.send(new Request(`https://api.fidyapp.com/transactions/totals?${query}`, { headers }));
+
+      const signedIn = {
+        origin: "https://app.fidyapp.com",
+        "Fidy-Session-Binding": sessions[0] ?? "invalid",
+        cookie: `__Host-fidy_session=${bearer(0)}`,
+      };
+
+      const response = yield* fromTestPromise(() => totals("period=this-month", signedIn));
+
+      expect(response.status).toBe(200);
+      expect(yield* fromTestPromise(() => response.json())).toEqual({
+        data: {
+          period: {
+            requested: "this-month",
+            from: DateTime.formatIso(period.from),
+            toExclusive: DateTime.formatIso(period.toExclusive),
+            timeZone: "America/Bogota",
+          },
+          currencies: [
+            {
+              currency: "COP",
+              outflow: {
+                sum: { amount: "50000.25", currency: "COP" },
+                categories: [
+                  { categoryId: category, sum: { amount: "50000.25", currency: "COP" }, share: 1 },
+                ],
+              },
+              inflow: {
+                sum: { amount: "2000000", currency: "COP" },
+                categories: [
+                  { categoryId: category, sum: { amount: "2000000", currency: "COP" }, share: 1 },
+                ],
+              },
+            },
+            {
+              currency: "USD",
+              outflow: {
+                sum: { amount: "12", currency: "USD" },
+                categories: [
+                  { categoryId: category, sum: { amount: "12", currency: "USD" }, share: 1 },
+                ],
+              },
+              inflow: { sum: { amount: "0", currency: "USD" }, categories: [] },
+            },
+          ],
+        },
+        next: [],
+      });
+
+      yield* Effect.forEach(
+        ["period=next-year", "period=", ""],
+        Effect.fnUntraced(function* (query) {
+          expect((yield* fromTestPromise(() => totals(query, signedIn))).status).toBe(400);
+        }),
+        { discard: true }
+      );
+
+      const underScoped = yield* fromTestPromise(() =>
+        totals("period=this-month", {
+          authorization: `Bearer ${writeToken}`,
+          "x-provider-id": owner,
+        })
+      );
+
+      expect(underScoped.status).toBe(403);
+      expect(yield* fromTestPromise(() => underScoped.text())).not.toContain("totals");
+      expect((yield* fromTestPromise(() => totals("period=this-month", {}))).status).toBe(401);
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));

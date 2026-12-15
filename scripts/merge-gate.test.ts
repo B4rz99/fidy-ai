@@ -27,6 +27,7 @@ describe("merge gate", () => {
     const verdict = evaluateMergeGate({
       plan: plan({ unit: true }),
       native: false,
+      mobile: false,
       jobs: [...always, job("Unit and artifact tests"), job("Builds", "skipped")],
     });
 
@@ -38,6 +39,7 @@ describe("merge gate", () => {
       const verdict = evaluateMergeGate({
         plan: plan({ builds: true }),
         native: false,
+        mobile: false,
         jobs: [...always, job("Builds", conclusion)],
       });
 
@@ -49,6 +51,7 @@ describe("merge gate", () => {
     const verdict = evaluateMergeGate({
       plan: plan(),
       native: false,
+      mobile: false,
       jobs: [...always, job("Builds")],
     });
 
@@ -64,6 +67,7 @@ describe("merge gate", () => {
       evaluateMergeGate({
         plan: plan({ "cloudflare-adapters": true }),
         native: false,
+        mobile: false,
         jobs: [...always, ...shards],
       }).passed
     ).toBe(true);
@@ -71,6 +75,7 @@ describe("merge gate", () => {
       evaluateMergeGate({
         plan: plan({ "cloudflare-adapters": true }),
         native: false,
+        mobile: false,
         jobs: [
           ...always,
           ...shards.slice(0, 1),
@@ -81,11 +86,28 @@ describe("merge gate", () => {
     ).toBe(false);
   });
 
+  it("requires the Android emulator only when mobile inputs changed", () => {
+    const emulator = (conclusion: string, mobile: boolean): boolean =>
+      evaluateMergeGate({
+        plan: plan(),
+        native: false,
+        mobile,
+        jobs: [...always, job("Android emulator", conclusion)],
+      }).passed;
+
+    expect(emulator("success", true)).toBe(true);
+    expect(emulator("failure", true)).toBe(false);
+    expect(emulator("skipped", true)).toBe(false);
+    expect(emulator("skipped", false)).toBe(true);
+    expect(emulator("success", false)).toBe(false);
+  });
+
   it("requires the always-on jobs and a successful run conclusion", () => {
     expect(
       evaluateMergeGate({
         plan: plan(),
         native: false,
+        mobile: false,
         jobs: [job("Select affected checks"), job("Workspace Gate")],
       }).passed
     ).toBe(false);

@@ -1128,6 +1128,22 @@
       }
     },
     {
+      "id": "transactions.summarizeTransactions",
+      "policy": {
+        "access": {
+          "scope": {
+            "capability": "read",
+            "evaluation": "operation"
+          },
+          "type": "user-owned-agent-scoped"
+        },
+        "agentConfirmation": "not-required",
+        "kind": "query",
+        "requiredTier": "free",
+        "webSessionCarriers": "browser-and-app"
+      }
+    },
+    {
       "id": "transactions.unlinkTransactions",
       "policy": {
         "access": {

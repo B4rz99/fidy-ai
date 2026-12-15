@@ -136,6 +136,22 @@ export const selectNativeChecks = (paths: ReadonlyArray<string>): boolean =>
     );
   });
 
+const mobileInputs = [
+  "apps/mobile/",
+  "scripts/dev-app-api.ts",
+  "scripts/install-",
+  "patches/",
+  ".github/actions/",
+  ".github/workflows/ci.yml",
+] as const;
+
+export const selectMobileChecks = (paths: ReadonlyArray<string>): boolean =>
+  paths.some(
+    (path) =>
+      !path.endsWith(".md") &&
+      (isDependencyInput(path) || mobileInputs.some((prefix) => path.startsWith(prefix)))
+  );
+
 if (import.meta.main) {
   const base = Bun.env.PR_BASE_SHA;
   const head = Bun.env.PR_HEAD_SHA;
@@ -163,7 +179,7 @@ if (import.meta.main) {
   const plan = selectChecks(paths);
   const lines = Object.entries(plan).map(([job, selected]) => `${job}=${selected}`);
   const native = selectNativeChecks(paths);
-  lines.push(`cli-native=${native}`);
+  lines.push(`cli-native=${native}`, `mobile-android=${selectMobileChecks(paths)}`);
 
   const stacks = Object.entries(selectStackPlans(paths)).flatMap(([stack, planned]) =>
     planned ? [stack] : []

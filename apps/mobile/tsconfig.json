@@ -6,8 +6,19 @@
     "emitDeclarationOnly": true,
     "noEmit": false,
     "outDir": "../../.tsbuild/mobile",
-    "tsBuildInfoFile": "../../.tsbuild/mobile.tsbuildinfo"
+    "tsBuildInfoFile": "../../.tsbuild/mobile.tsbuildinfo",
+    "jsx": "react-jsx",
+    "types": ["bun-types"]
   },
   "references": [{ "path": "../server" }],
-  "include": ["src/**/*.ts", "cli/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "cli/**/*.ts",
+    "tools/**/*.ts",
+    "test/**/*.ts",
+    "vitest.config.ts",
+    "app.config.ts",
+    "metro.config.ts"
+  ]
 }

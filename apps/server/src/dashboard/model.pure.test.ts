@@ -1,7 +1,7 @@
+import { AppliedDashboardPeriod } from "~/core/_shared/time";
 import { assert, expect, it } from "@effect/vitest";
 import { Option, Result, Schema } from "effect";
 import {
-  AppliedDashboardPeriod,
   DashboardBucket,
   DashboardCatalog,
   DashboardDocument,

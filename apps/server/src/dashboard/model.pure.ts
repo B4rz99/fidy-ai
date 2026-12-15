@@ -1,10 +1,9 @@
 import { UserContext } from "~/core/identity/contract";
 import { Category, CategoryId } from "~/categories/model.pure";
-import { Data, DateTime, Option, Schema, Struct } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { Data, Option, Schema, Struct } from "effect";
 import type { Direction, EffectiveTransactionAggregate } from "~/transactions/model.pure";
 import { Currency, MoneyGroups, type ReadonlyMoney } from "~/core/_shared/money";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { DashboardPeriod } from "~/core/_shared/time";
 
 const maximumDashboardLabelLength = 80;
 
@@ -34,17 +33,6 @@ export const WidgetTitle = Schema.NonEmptyString.check(Schema.isTrimmed()).check
 
 export type WidgetTitle = typeof WidgetTitle.Type;
 
-export const DashboardPeriod = Schema.Literals([
-  "this-week",
-  "this-month",
-  "last-week",
-  "last-month",
-  "last-7-days",
-  "last-30-days",
-]);
-
-export type DashboardPeriod = typeof DashboardPeriod.Type;
-
 export const SpendingGroupBy = Schema.Literals(["category", "day", "month"]);
 
 export type SpendingGroupBy = typeof SpendingGroupBy.Type;
@@ -65,26 +53,6 @@ export type MoneyAggregation = typeof MoneyAggregation.Type;
 export const DashboardQueryContext = UserContext.annotate({ identifier: "DashboardQueryContext" });
 
 export type DashboardQueryContext = typeof DashboardQueryContext.Type;
-
-const UncheckedAppliedDashboardPeriod = Schema.Struct({
-  requested: DashboardPeriod,
-  from: UtcTimestamp,
-  toExclusive: UtcTimestamp,
-  timeZone: IanaTimeZone,
-});
-
-const validAppliedPeriod = Schema.makeFilter<typeof UncheckedAppliedDashboardPeriod.Type>(
-  (period) =>
-    DateTime.Order(period.from, period.toExclusive) < 0
-      ? undefined
-      : { path: ["toExclusive"], issue: "Expected an instant after from" }
-);
-
-export const AppliedDashboardPeriod = UncheckedAppliedDashboardPeriod.check(
-  validAppliedPeriod
-).annotate({ identifier: "AppliedDashboardPeriod" });
-
-export type AppliedDashboardPeriod = typeof AppliedDashboardPeriod.Type;
 
 const TransactionSearch = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
   Schema.isMaxLength(100)

@@ -4,14 +4,25 @@ import {
   type StartedBrowserLoginPairing,
   TokenAuthorizationClientAnonymousLive,
 } from "@fidy/server/client";
-import { Context, Effect, Layer, Option, Predicate, Ref, Schema } from "effect";
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+  type Stream,
+  SubscriptionRef,
+} from "effect";
 import { HttpClientError } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
 import { redeemApprovedPairing } from "./pairing";
 import { SecureStorage } from "./secure-storage";
+import { failureDiagnostic } from "../transport/diagnostics";
 import { BearerTransport } from "../transport/http";
+import { retryLimited } from "../transport/limits";
 
 const unauthorizedStatus = 401;
 
@@ -26,7 +37,7 @@ const isUnauthorizedResponse = (failure: unknown): boolean =>
     (response) => response.status === unauthorizedStatus
   );
 
-const isUnauthenticatedError = (failure: unknown): boolean =>
+export const isUnauthenticatedError = (failure: unknown): boolean =>
   Predicate.isTagged(failure, "Unauthenticated");
 
 export type PairingApprover = (
@@ -48,6 +59,22 @@ const makeIdentity = Effect.gen(function* () {
   }).pipe(Effect.provideContext(authorization));
 });
 
+const makeAppLoginClients = Effect.gen(function* () {
+  const baseUrl = yield* ApiOrigin;
+  const transport = yield* BearerTransport;
+
+  return {
+    anonymous: yield* HttpApiClient.makeWith(AppLoginApi, {
+      httpClient: transport.anonymous,
+      baseUrl,
+    }),
+    authenticated: yield* HttpApiClient.makeWith(AppLoginApi, {
+      httpClient: transport.client,
+      baseUrl,
+    }),
+  };
+});
+
 const disposeRegistry = (registry: AtomRegistry.AtomRegistry): void => registry.dispose();
 
 const asSessionFailure = (failure: unknown): SessionFailure =>
@@ -55,28 +82,82 @@ const asSessionFailure = (failure: unknown): SessionFailure =>
 
 const makeSessionRegistry = Effect.gen(function* () {
   const storage = yield* SecureStorage;
-  const registry = yield* Ref.make(AtomRegistry.make());
+  const registry = yield* SubscriptionRef.make(AtomRegistry.make());
 
-  yield* Effect.addFinalizer(() => Effect.map(Ref.get(registry), disposeRegistry));
+  yield* Effect.addFinalizer(() => Effect.map(SubscriptionRef.get(registry), disposeRegistry));
 
-  const retire = Effect.gen(function* () {
+  const replaceIfCurrent = (
+    expected: AtomRegistry.AtomRegistry
+  ): Effect.Effect<Option.Option<AtomRegistry.AtomRegistry>> =>
+    SubscriptionRef.modifySome(registry, (current) =>
+      current === expected
+        ? [Option.some(current), Option.some(AtomRegistry.make())]
+        : [Option.none(), Option.none()]
+    );
+
+  const retireIfCurrent = Effect.fnUntraced(function* (
+    expected: AtomRegistry.AtomRegistry
+  ): Effect.fn.Return<SessionState> {
+    const retired = yield* replaceIfCurrent(expected);
+
+    if (Option.isNone(retired)) return signedOut;
+
     yield* storage.remove;
-    const previous = yield* Ref.getAndSet(registry, AtomRegistry.make());
-
-    previous.dispose();
+    retired.value.dispose();
 
     return signedOut;
   });
 
-  const project = (state: SessionState): Effect.Effect<SessionState> =>
-    Effect.map(Ref.get(registry), (current) => {
-      current.set(sessionAtom, state);
+  const retire = Effect.flatMap(SubscriptionRef.get(registry), retireIfCurrent);
 
-      return state;
+  const writeIfCurrent = <Value, Update>(
+    expected: AtomRegistry.AtomRegistry,
+    atom: Atom.Writable<Value, Update>,
+    value: Update
+  ): Effect.Effect<void> =>
+    Effect.sync(() => {
+      if (SubscriptionRef.getUnsafe(registry) === expected) expected.set(atom, value);
     });
 
-  return { current: Ref.get(registry), retire, project };
+  return {
+    current: SubscriptionRef.get(registry),
+    changes: SubscriptionRef.changes(registry),
+    retire,
+    retireIfCurrent,
+    writeIfCurrent,
+  };
 });
+
+type SessionRegistry = Effect.Success<typeof makeSessionRegistry>;
+
+type Identity = Effect.Success<typeof makeIdentity>;
+
+const projectedSession = (registry: SessionRegistry): Effect.Effect<SessionState> =>
+  Effect.map(registry.current, (current) => current.get(sessionAtom));
+
+const makeLoadUser = (
+  registry: SessionRegistry,
+  identity: Identity
+): Effect.Effect<SessionState, SessionFailure> =>
+  Effect.flatMap(registry.current, (session) =>
+    retryLimited(identity.getCurrentUser()).pipe(
+      Effect.flatMap(({ data: { id, serviceMarket, locale, timeZone } }) =>
+        registry.writeIfCurrent(
+          session,
+          sessionAtom,
+          SignedIn.make({ user: { id, serviceMarket, locale, timeZone } })
+        )
+      ),
+      Effect.andThen(projectedSession(registry)),
+      Effect.catchIf(isUnauthenticatedError, () =>
+        Effect.andThen(
+          registry.retireIfCurrent(session),
+          Effect.fail(SessionFailure.make({ reason: "SignedOut" }))
+        )
+      ),
+      Effect.mapError(asSessionFailure)
+    )
+  );
 
 export class WebSessionOwner extends Context.Service<
   WebSessionOwner,
@@ -84,44 +165,36 @@ export class WebSessionOwner extends Context.Service<
     readonly login: (approve: PairingApprover) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
+    readonly retireIfCurrent: (registry: AtomRegistry.AtomRegistry) => Effect.Effect<SessionState>;
+    readonly writeIfCurrent: <Value, Update>(
+      registry: AtomRegistry.AtomRegistry,
+      atom: Atom.Writable<Value, Update>,
+      value: Update
+    ) => Effect.Effect<void>;
     readonly registry: Effect.Effect<AtomRegistry.AtomRegistry>;
+    readonly registries: Stream.Stream<AtomRegistry.AtomRegistry>;
   }
 >()("@fidy/mobile/session/owner/WebSessionOwner") {
   static readonly make = Effect.gen(function* () {
-    const baseUrl = yield* ApiOrigin;
     const storage = yield* SecureStorage;
-    const transport = yield* BearerTransport;
     const registry = yield* makeSessionRegistry;
     const identity = yield* makeIdentity;
+    const { anonymous, authenticated } = yield* makeAppLoginClients;
 
-    const anonymous = yield* HttpApiClient.makeWith(AppLoginApi, {
-      httpClient: transport.anonymous,
-      baseUrl,
-    });
-
-    const authenticated = yield* HttpApiClient.makeWith(AppLoginApi, {
-      httpClient: transport.client,
-      baseUrl,
-    });
-
-    const loadUser = identity.getCurrentUser().pipe(
-      Effect.flatMap(({ data: { id, serviceMarket, locale, timeZone } }) =>
-        registry.project(SignedIn.make({ user: { id, serviceMarket, locale, timeZone } }))
-      ),
-      Effect.catchIf(isUnauthenticatedError, () =>
-        Effect.andThen(registry.retire, Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
-      ),
-      Effect.mapError(asSessionFailure)
-    );
+    const projected = projectedSession(registry);
+    const loadUser = makeLoadUser(registry, identity);
 
     const login = Effect.fn("WebSessionOwner.login")(function* (approve: PairingApprover) {
       if (Option.isSome(yield* storage.read)) {
         return yield* SessionFailure.make({ reason: "AlreadySignedIn" });
       }
 
-      const started = yield* anonymous.appLogin
-        .startPairing()
-        .pipe(Effect.mapError(() => unavailable()));
+      const started = yield* anonymous.appLogin.startPairing().pipe(
+        Effect.tapError((failure) =>
+          Effect.logWarning("The app pairing did not start", failureDiagnostic(failure))
+        ),
+        Effect.mapError(() => unavailable())
+      );
 
       yield* approve(started.publicCode);
       yield* storage.write(yield* redeemApprovedPairing({ client: anonymous, started }));
@@ -140,8 +213,6 @@ export class WebSessionOwner extends Context.Service<
       return yield* registry.retire;
     }).pipe(Effect.withSpan("WebSessionOwner.logout"));
 
-    const projected = Effect.map(registry.current, (current) => current.get(sessionAtom));
-
     const state = Effect.gen(function* () {
       if (Option.isNone(yield* storage.read)) return yield* projected;
 
@@ -149,14 +220,22 @@ export class WebSessionOwner extends Context.Service<
         Effect.catch((failure) =>
           failure.reason === "SignedOut"
             ? Effect.succeed(signedOut)
-            : Effect.logWarning("WebSession state kept the last projection", failure).pipe(
-                Effect.andThen(projected)
-              )
+            : Effect.logWarning("WebSession state kept the last projection", {
+                reason: failure.reason,
+              }).pipe(Effect.andThen(projected))
         )
       );
     }).pipe(Effect.withSpan("WebSessionOwner.state"));
 
-    return WebSessionOwner.of({ login, logout, state, registry: registry.current });
+    return WebSessionOwner.of({
+      login,
+      logout,
+      state,
+      retireIfCurrent: registry.retireIfCurrent,
+      writeIfCurrent: registry.writeIfCurrent,
+      registry: registry.current,
+      registries: registry.changes,
+    });
   });
 
   static readonly layer = Layer.effect(this, this.make);

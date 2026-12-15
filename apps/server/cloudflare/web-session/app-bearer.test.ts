@@ -5,9 +5,13 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "../../src/core/browser-login/contract";
 import { StartedPATPairing } from "../../src/core/tokens/contract";
-import { AuthenticatedAppPairing } from "../../src/shell/browser-login/contract";
 import { browserSessionBindingPath } from "../../src/shell/browser-transport/contract";
-import { appFixtureUsers, approvePairingAs, prepareFixtureUser } from "../app-login.test-fixture";
+import {
+  appBearerAs,
+  appFixtureUsers,
+  approvePairingAs,
+  prepareFixtureUser,
+} from "../app-login.test-fixture";
 import { browserOrigins, productionTopology } from "../runtime/contract";
 import { native, nativeBrowserPlatform } from "../user-store.test-fixture";
 
@@ -57,44 +61,12 @@ const call = (
 
 const bearer = (session: string): AppCarrier => ({ authorization: "Bearer " + session });
 
-const login = Effect.fn(function* (runtime: Miniflare) {
-  const started = yield* call(runtime, "/app/pairings", {
-    method: "POST",
-    headers: {},
-    body: Option.none(),
-  });
-
-  expect(started.status).toBe(200);
-
-  const pairing = yield* Schema.decodeUnknownEffect(StartedBrowserLoginPairing)(
-    yield* native(() => started.json())
-  );
-
-  expect((yield* approvePairingAs(runtime, alice.caller, pairing.publicCode)).ok).toBe(true);
-
-  const redeemed = yield* call(runtime, "/app/pairings/redeem", {
-    method: "POST",
-    headers: {},
-    body: Option.some(yield* Schema.encodeEffect(StartedBrowserLoginPairing)(pairing)),
-  });
-
-  expect(redeemed.status).toBe(200);
-  expect(redeemed.headers.get("set-cookie")).toBe(null);
-  expect(redeemed.headers.get("cache-control")).toBe("no-store");
-
-  const { session } = yield* Schema.decodeUnknownEffect(AuthenticatedAppPairing)(
-    yield* native(() => redeemed.json())
-  );
-
-  return Redacted.value(session);
-});
-
 const signedIn = Effect.gen(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();
 
   yield* prepareFixtureUser(runtime, alice);
 
-  return { runtime, session: yield* login(runtime) };
+  return { runtime, session: yield* appBearerAs(runtime, alice) };
 });
 
 const userStore = (runtime: Miniflare): ReturnType<Miniflare["unsafeGetDurableObjectStorage"]> =>

@@ -150,6 +150,11 @@
     "route": "/transactions/search"
   },
   {
+    "id": "transactions.summarizeTransactions",
+    "method": "GET",
+    "route": "/transactions/totals"
+  },
+  {
     "id": "transactions.getTransaction",
     "method": "GET",
     "route": "/transactions/:id"

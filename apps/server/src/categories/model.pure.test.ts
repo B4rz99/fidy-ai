@@ -3,6 +3,7 @@ import { Result, Schema } from "effect";
 import {
   CategoryKeyword,
   CategoryTaxonomyRelease,
+  CategoryTaxonomyRevision,
   CreateKeywordRuleInput,
   UpdateKeywordRuleInput,
 } from "./model.pure";
@@ -22,6 +23,19 @@ it("bounds the normalized keyword length independently of its raw spelling", () 
 
 it("rejects a trimmed keyword whose normalized spelling exposes surrounding whitespace", () => {
   expect(Result.isFailure(Schema.decodeResult(CategoryKeyword)("\u0301 a"))).toBe(true);
+});
+
+it("accepts only complete anchored revision identifiers", () => {
+  const decode = Schema.decodeUnknownResult(CategoryTaxonomyRevision);
+
+  const categories = [
+    { id: "10000000-0000-4000-8000-000000000015", label: "Ingresos" },
+    { id: "10000000-0000-4000-8000-000000000016", label: "Otros" },
+  ];
+
+  expect(Result.isSuccess(decode({ id: "co-12", categories }))).toBe(true);
+  expect(Result.isFailure(decode({ id: "xco-1", categories }))).toBe(true);
+  expect(Result.isFailure(decode({ id: "co-1x", categories }))).toBe(true);
 });
 
 it("rejects a release that defines the same revision identity twice", () => {

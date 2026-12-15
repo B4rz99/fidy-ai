@@ -978,21 +978,21 @@
       ]
     },
     "src/tokens/model.pure.ts": {
-      "sourceSha256": "426f3c13a3ebe3d0ead9714186a3bcedea3c84402f51619f4f261836ac2efb27",
+      "sourceSha256": "5d884e5d82a928718c91e70bf17dc51c97445725b6d565b824c74f04996df57c",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 64,
-              "line": 298
+              "line": 287
             },
             "start": {
               "column": 34,
-              "line": 298
+              "line": 287
             }
           },
           "mutatorName": "Regex",
-          "replacement": "/[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
+          "replacement": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}/u",
           "original": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "reason": "Loosening an anchor can only change normalization for an input longer than eight symbols. The transformation preserves every input character and inserts a hyphen, so the canonical four-plus-four target still rejects that longer result. Valid eight-symbol input normalizes identically."
         },
@@ -1000,15 +1000,15 @@
           "location": {
             "end": {
               "column": 64,
-              "line": 298
+              "line": 287
             },
             "start": {
               "column": 34,
-              "line": 298
+              "line": 287
             }
           },
           "mutatorName": "Regex",
-          "replacement": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}/u",
+          "replacement": "/[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "original": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "reason": "Loosening an anchor can only change normalization for an input longer than eight symbols. The transformation preserves every input character and inserts a hyphen, so the canonical four-plus-four target still rejects that longer result. Valid eight-symbol input normalizes identically."
         }

@@ -1060,6 +1060,123 @@
           "reason": "Every inspected core contains at least ten decimal digits. Any integer-only core is therefore at least ten digits, which the integer bound rejects just as the failed match does; cores with an exempt integer keep their fraction and still match."
         }
       ]
+    },
+    "src/ingestion/internal/email-admission.pure.ts": {
+      "sourceSha256": "ae83a26b4ff1760d9ccd4e16688c2584da6837acf4852a76c4170112584773db",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 11
+            },
+            "start": {
+              "column": 21,
+              "line": 11
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^(?:from|de)\\s*:\\s*(.+)/iu",
+          "original": "/^(?:from|de)\\s*:\\s*(.+)$/iu",
+          "reason": "contentLines splits on newlines and trims every line before senderField runs, so the field value has no trailing newline. A greedy dot-plus already consumes the rest of the line, making the end anchor observationally identical."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 62,
+              "line": 40
+            },
+            "start": {
+              "column": 42,
+              "line": 40
+            }
+          },
+          "mutatorName": "MethodExpression",
+          "replacement": "word.endsWith('\"')",
+          "original": "word.startsWith('\"')",
+          "reason": "The mailbox tokenizer emits quoted tokens only as complete opening-to-closing pairs and emits no quote characters in any other token. Every possible word therefore starts with a quote exactly when it ends with one."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 63,
+              "line": 46
+            },
+            "start": {
+              "column": 53,
+              "line": 46
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "angles > 1",
+          "reason": "When two or more words start with an angle bracket, angleAddress rejects either because the last word does not start with one or because another angle word remains in the earlier words and fails the excludes-angle-or-at check. Removing this guard therefore cannot change any result."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 33,
+              "line": 69
+            },
+            "start": {
+              "column": 31,
+              "line": 69
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The sentinel string does not begin with a from or de sender field, so searching this placeholder header finds no sender exactly as searching an empty header does."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 98,
+              "line": 20
+            },
+            "start": {
+              "column": 22,
+              "line": 20
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s/gu",
+          "original": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s+/gu",
+          "reason": "Whitespace runs are tokenized only to reconstruct the original value and are then discarded as non-meaningful tokens. Splitting a run into single-character whitespace tokens preserves the joined value and filters out every one of those tokens identically."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[,;:]$/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^[,;:]/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        }
+      ]
     }
   }
 }

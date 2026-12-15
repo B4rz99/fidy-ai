@@ -1,7 +1,7 @@
 import type { SharedBindings } from "../storage-bootstrap/contract";
 import type { UserStoreBindings } from "../directory/contract";
 import type { ProviderConfiguration } from "../provider-authentication/contract";
-import type { BancolombiaSandboxEnvironment } from "../bancolombia-authentication/contract";
+import type { BancolombiaSandboxEnvironment } from "../../src/bancolombia-authentication/bancolombia-authentication-contract";
 
 export type CoreHttpEnvironment = ProviderConfiguration &
   Partial<UserStoreBindings> &

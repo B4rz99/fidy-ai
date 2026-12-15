@@ -1,5 +1,5 @@
 import { readLocalSubscriptionOffers } from "../../subscription/operations";
-import { reserveBatchForwarding } from "../../ingestion/operations";
+import { reserveBatchForwarding } from "../../../src/ingestion/ingestion";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
 import {

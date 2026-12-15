@@ -1,9 +1,9 @@
-import { bancolombiaSandboxAdmission } from "../bancolombia-authentication/runtime";
-import { ConnectionSandboxAdmission } from "../connections/contract";
+import { bancolombiaSandboxAdmission } from "../../src/bancolombia-authentication/bancolombia-authentication-runtime";
+import { ConnectionSandboxAdmission } from "../../src/connections/connections-contract";
 import {
   ConnectionInstitutions,
   type registeredConnectionInstitutionIds,
-} from "../../src/shell/connections/contract";
+} from "../../src/connections/declarations";
 
 import type { CoreRejectionBoundary } from "../runtime/operational-health/contract";
 import { coreRejectionObserver } from "../runtime/operational-health/runtime";

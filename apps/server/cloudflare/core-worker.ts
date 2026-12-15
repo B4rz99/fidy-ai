@@ -1,7 +1,7 @@
 import type { SharedBindings } from "./storage-bootstrap/contract";
 import type { CoreHttpEnvironment } from "./core-http/contract";
 import type { CoreQueueEnvironment } from "./queue/contract";
-import { registeredConnectionInstitutionIds } from "../src/shell/connections/contract";
+import { registeredConnectionInstitutionIds } from "../src/connections/declarations";
 import {
   ScheduledWorkFailed,
   completedCheckStatus,
@@ -19,7 +19,7 @@ export { Erasure } from "./erasure-store/runtime";
 
 export { Maintenance } from "./maintenance/runtime";
 
-export { ConnectionSynchronizationWorkflow } from "./connections/runtime";
+export { ConnectionSynchronizationWorkflow } from "../src/connections/connections-runtime";
 
 export { Directory } from "./directory/runtime";
 
@@ -37,7 +37,7 @@ export {
 
 export { ProactivityDeliveryWorkflow } from "../src/insights/insights-runtime";
 
-export { StatementExtractionWorkflowV1 } from "./ingestion/runtime";
+export { StatementExtractionWorkflowV1 } from "../src/ingestion/ingestion-runtime";
 
 type CoreEnvironment = CoreHttpEnvironment &
   CoreQueueEnvironment &

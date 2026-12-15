@@ -1,4 +1,4 @@
-import { SynchronizationWork } from "../../connections/contract";
+import { SynchronizationWork } from "../../../src/connections/connections-contract";
 import { WhatsAppLifecycleWork } from "../../whatsapp/contract";
 import { routeWhatsAppStatus } from "../../whatsapp/runtime";
 import {
@@ -28,7 +28,7 @@ import {
   isStatementExtractionWork,
   receiveForwardedEmailWork,
   receiveNativeStatementExtraction,
-} from "../../ingestion/runtime";
+} from "../../../src/ingestion/ingestion-runtime";
 
 export class QueueDeliveryUnavailable extends Data.TaggedError("QueueDeliveryUnavailable")<{
   readonly original: unknown;

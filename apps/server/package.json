@@ -30,9 +30,9 @@
       "default": "./src/shell/email-authentication/contract.ts"
     },
     "./ingestion-contract": {
-      "types": "./src/shell/ingestion/contract.ts",
-      "import": "./src/shell/ingestion/contract.ts",
-      "default": "./src/shell/ingestion/contract.ts"
+      "types": "./src/ingestion/declarations.ts",
+      "import": "./src/ingestion/declarations.ts",
+      "default": "./src/ingestion/declarations.ts"
     },
     "./canonical-catalog": {
       "types": "./src/shell/api.ts",

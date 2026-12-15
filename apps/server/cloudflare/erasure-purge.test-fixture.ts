@@ -1,5 +1,5 @@
 import type { Miniflare } from "miniflare";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { alice } from "./financial-user-store.test-fixture";
 import { native } from "./user-store.test-fixture";
 import { erasureRegistryName } from "./erasure/contract";
@@ -38,7 +38,14 @@ export const caseDriver = Effect.fn(function* (runtime: Miniflare) {
       storage.exec("UPDATE erasure_cases SET next_check_ms=1 WHERE state<>'ExternalPending'")
     );
     yield* native(() => cases.fetch(ownerCheckUrl, { method: "POST" }));
-    yield* Effect.sleep("120 millis");
+    yield* native(() => storage.exec("SELECT 1 FROM erasure_cases WHERE next_check_ms=1")).pipe(
+      Effect.repeat({
+        until: (due) => due.length === 0,
+        times: 100,
+        schedule: Schedule.spaced("20 millis"),
+      })
+    );
+    yield* Effect.sleep("400 millis");
 
     return (yield* native(() => storage.exec("SELECT state FROM erasure_cases")))[0]?.state;
   });

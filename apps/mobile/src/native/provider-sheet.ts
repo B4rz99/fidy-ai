@@ -1,0 +1,24 @@
+import { appProviderReturn } from "@fidy/server/client";
+import { Effect, Layer } from "effect";
+import { dismissAuthSession, openAuthSessionAsync } from "expo-web-browser";
+import { ProviderSheet, type SheetOutcome } from "../features/authentication/contract";
+
+const open = (url: string): Effect.Effect<SheetOutcome> =>
+  Effect.callback<SheetOutcome>((resume) => {
+    openAuthSessionAsync(url, appProviderReturn, { preferEphemeralSession: true }).then(
+      (result) => resume(Effect.succeed(result.type === "success" ? "Returned" : "Dismissed")),
+      (cause: unknown) =>
+        resume(
+          Effect.logWarning("The provider sheet did not open", { cause: String(cause) }).pipe(
+            Effect.as("Dismissed" as const)
+          )
+        )
+    );
+
+    return Effect.sync(dismissAuthSession);
+  });
+
+export const nativeProviderSheet: Layer.Layer<ProviderSheet> = Layer.succeed(
+  ProviderSheet,
+  ProviderSheet.of({ open })
+);

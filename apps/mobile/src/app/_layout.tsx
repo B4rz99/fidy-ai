@@ -1,13 +1,15 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
 import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
 import { useFonts } from "expo-font";
-import { Slot } from "expo-router";
+import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { Effect } from "effect";
 import type { JSX } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { run } from "../native/app-runtime";
+import { signedInAtom } from "../features/authentication/model";
 import { AppProvider } from "../native/provider";
 
 const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
@@ -20,6 +22,21 @@ run(splash(() => SplashScreen.preventAutoHideAsync()));
 
 const revealApp = (): void => run(splash(() => SplashScreen.hideAsync()));
 
+const AppStack = (): JSX.Element => {
+  const signedIn = useAtomValue(signedInAtom);
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+    </Stack>
+  );
+};
+
 export default function RootLayout(): JSX.Element {
   const [loaded] = useFonts({ Poppins_400Regular, Poppins_600SemiBold });
 
@@ -27,7 +44,7 @@ export default function RootLayout(): JSX.Element {
     <GestureHandlerRootView style={{ flex: 1 }} onLayout={revealApp}>
       <AppProvider>
         <StatusBar style="auto" />
-        <Slot />
+        <AppStack />
       </AppProvider>
     </GestureHandlerRootView>
   ) : (

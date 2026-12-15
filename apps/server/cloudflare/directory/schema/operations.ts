@@ -295,5 +295,14 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE session_routes ADD COLUMN carrier TEXT NOT NULL DEFAULT 'browser' CHECK(carrier IN('browser','app'))",
       ],
     },
+    {
+      version: 21,
+      id: "provider-attempt-carrier",
+      statements: [
+        "ALTER TABLE provider_attempts ADD COLUMN carrier TEXT NOT NULL DEFAULT 'browser' CHECK(carrier IN('browser','app'))",
+        "ALTER TABLE provider_attempts ADD COLUMN ticket_digest BLOB CHECK(ticket_digest IS NULL OR length(ticket_digest)=32)",
+        "CREATE UNIQUE INDEX provider_attempt_ticket ON provider_attempts(ticket_digest) WHERE ticket_digest IS NOT NULL",
+      ],
+    },
   ],
 };

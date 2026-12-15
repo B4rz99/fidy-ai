@@ -1,0 +1,84 @@
+import { AuthenticationProviderSchema } from "@fidy/server/client";
+import { Context, type Effect, Schema } from "effect";
+
+export const Provider = AuthenticationProviderSchema;
+
+export type Provider = typeof Provider.Type;
+
+export const Intent = Schema.Literals(["login", "signup"]);
+
+export type Intent = typeof Intent.Type;
+
+export const ConsentDisclosure = Schema.Struct({
+  revision: Schema.String,
+  text: Schema.String,
+  policyUrl: Schema.String,
+});
+
+export type ConsentDisclosure = typeof ConsentDisclosure.Type;
+
+export const DisclosureLoading = Schema.TaggedStruct("Loading", {});
+
+export const DisclosureReady = Schema.TaggedStruct("Ready", { disclosure: ConsentDisclosure });
+
+export const DisclosureFailed = Schema.TaggedStruct("Failed", {});
+
+export const DisclosureState = Schema.Union([DisclosureLoading, DisclosureReady, DisclosureFailed]);
+
+export type DisclosureState = typeof DisclosureState.Type;
+
+export const Cancelled = Schema.TaggedStruct("Cancelled", {});
+
+export const Uncertain = Schema.TaggedStruct("Uncertain", { provider: Provider });
+
+export const Refused = Schema.TaggedStruct("Refused", {});
+
+export const Unavailable = Schema.TaggedStruct("Unavailable", {});
+
+export const SessionEnded = Schema.TaggedStruct("SessionEnded", {});
+
+export const Notice = Schema.Union([Cancelled, Uncertain, Refused, Unavailable, SessionEnded]);
+
+export type Notice = typeof Notice.Type;
+
+export const Choosing = Schema.TaggedStruct("Choosing", {
+  intent: Intent,
+  accepted: Schema.Boolean,
+  disclosure: DisclosureState,
+  notice: Schema.optionalKey(Notice),
+});
+
+export type Choosing = typeof Choosing.Type;
+
+export const Waiting = Schema.TaggedStruct("Waiting", { provider: Provider, intent: Intent });
+
+export const RecoveryCode = Schema.TaggedStruct("RecoveryCode", {});
+
+export const AuthenticationState = Schema.Union([Choosing, Waiting, RecoveryCode]);
+
+export type AuthenticationState = typeof AuthenticationState.Type;
+
+export const loginChoice: Choosing = Choosing.make({
+  intent: "login",
+  accepted: false,
+  disclosure: DisclosureLoading.make({}),
+});
+
+export const choosingLogin: AuthenticationState = loginChoice;
+
+export const webRecoveryUrl = "https://app.fidyapp.com/login";
+
+export const SheetOutcome = Schema.Literals(["Returned", "Dismissed"]);
+
+export type SheetOutcome = typeof SheetOutcome.Type;
+
+export class ProviderSheet extends Context.Service<
+  ProviderSheet,
+  { readonly open: (url: string) => Effect.Effect<SheetOutcome> }
+>()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
+
+export const ChooseIntent = Schema.TaggedStruct("intent", { intent: Intent });
+
+export const AcceptConsent = Schema.TaggedStruct("consent", { accepted: Schema.Boolean });
+
+export const AuthenticationCommand = Schema.Union([ChooseIntent, AcceptConsent]);

@@ -9,6 +9,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 import { WebSessionBearer } from "~/core/web-session/contract";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
+import { AppProviderAuthenticationGroup } from "~/shell/provider-authentication/contract";
 
 import {
   type CanonicalRejectedFailure,
@@ -261,4 +262,5 @@ export const AppLoginGroup = HttpApiGroup.make("appLogin")
 
 export class AppLoginApi extends HttpApi.make("appLogin")
   .add(AppLoginGroup)
+  .add(AppProviderAuthenticationGroup)
   .annotate(OpenApi.Title, "fidy-ai AppLogin API") {}

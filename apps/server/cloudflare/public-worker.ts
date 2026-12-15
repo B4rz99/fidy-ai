@@ -12,6 +12,7 @@ import {
   loginPairingPaths,
 } from "../src/shell/browser-login/contract";
 import {
+  appProviderPaths,
   microsoftProviderPaths,
   providerLinkPaths,
   providerPaths,
@@ -209,6 +210,14 @@ const categoryAuthorizationFailure = (
   return Option.some(unauthenticated());
 };
 
+const appProviderPosts: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
+  ({ start, status, complete }) => [start, status, complete]
+);
+
+const appProviderAuthorizations: ReadonlyArray<string> = Object.values(appProviderPaths).map(
+  ({ authorize }) => authorize
+);
+
 const callbackPath = "/providers/kapso/callback";
 
 const wompiBillingEventPath = "/providers/wompi/billing-events";
@@ -275,6 +284,7 @@ const postPaths = new Set<string>([
   ...emailAuthenticationPaths,
   ...pairingPaths,
   ...Object.values(appLoginPaths),
+  ...appProviderPosts,
   statementStagingPath,
   ...hostedBrowserPaths,
 ]);
@@ -319,6 +329,7 @@ const ownedPaths = new Set<string>([
   "/health",
   listCategoriesPath,
   userPath,
+  ...appProviderAuthorizations,
   ...postPaths,
 ]);
 
@@ -612,7 +623,8 @@ const preservesCoreQuery = (path: string): boolean =>
   canonicalRoute(path) ||
   dedicatedBrowserPath(path) ||
   path === providerPaths.callback ||
-  path === microsoftProviderPaths.callback;
+  path === microsoftProviderPaths.callback ||
+  appProviderAuthorizations.includes(path);
 
 const patSourcePath = (path: string): boolean =>
   path === "/pat-pairings" || path === "/pat-pairings/claim";
@@ -627,6 +639,8 @@ const needsProviderSource = (path: string): boolean =>
     ...loginPairingPaths,
     ...Object.values(providerPaths),
     ...Object.values(microsoftProviderPaths),
+    ...appProviderPosts,
+    ...appProviderAuthorizations,
   ].some((owned) => owned === path);
 
 const coreRequest = (
@@ -752,7 +766,7 @@ const mixedConsentCredentials = (request: Request, path: string): boolean =>
   request.headers.has("cookie");
 
 const appPath = (path: string): boolean =>
-  Object.values(appLoginPaths).some((owned) => owned === path);
+  Object.values(appLoginPaths).some((owned) => owned === path) || appProviderPosts.includes(path);
 
 const browserCarrierOnAppPath = (request: Request, path: string): boolean =>
   appPath(path) && hasBrowserCarrier(request);

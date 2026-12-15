@@ -28,6 +28,8 @@ const unauthorizedStatus = 401;
 
 export const sessionAtom = Atom.make<SessionState>(signedOut).pipe(Atom.keepAlive);
 
+export const sessionEndedAtom = Atom.make(false).pipe(Atom.keepAlive);
+
 const unavailable = (): SessionFailure => SessionFailure.make({ reason: "Unavailable" });
 
 const isUnauthorizedResponse = (failure: unknown): boolean =>
@@ -41,7 +43,7 @@ export const isUnauthenticatedError = (failure: unknown): boolean =>
   Predicate.isTagged(failure, "Unauthenticated");
 
 export type PairingApprover = (
-  publicCode: StartedBrowserLoginPairing["publicCode"]
+  pairing: StartedBrowserLoginPairing
 ) => Effect.Effect<void, SessionFailure>;
 
 export class ApiOrigin extends Context.Service<ApiOrigin, string>()(
@@ -86,19 +88,29 @@ const makeSessionRegistry = Effect.gen(function* () {
 
   yield* Effect.addFinalizer(() => Effect.map(SubscriptionRef.get(registry), disposeRegistry));
 
+  const successor = (ended: boolean): AtomRegistry.AtomRegistry => {
+    const next = AtomRegistry.make();
+
+    if (ended) next.set(sessionEndedAtom, true);
+
+    return next;
+  };
+
   const replaceIfCurrent = (
-    expected: AtomRegistry.AtomRegistry
+    expected: AtomRegistry.AtomRegistry,
+    ended: boolean
   ): Effect.Effect<Option.Option<AtomRegistry.AtomRegistry>> =>
     SubscriptionRef.modifySome(registry, (current) =>
       current === expected
-        ? [Option.some(current), Option.some(AtomRegistry.make())]
+        ? [Option.some(current), Option.some(successor(ended))]
         : [Option.none(), Option.none()]
     );
 
-  const retireIfCurrent = Effect.fnUntraced(function* (
-    expected: AtomRegistry.AtomRegistry
+  const replace = Effect.fnUntraced(function* (
+    expected: AtomRegistry.AtomRegistry,
+    ended: boolean
   ): Effect.fn.Return<SessionState> {
-    const retired = yield* replaceIfCurrent(expected);
+    const retired = yield* replaceIfCurrent(expected, ended);
 
     if (Option.isNone(retired)) return signedOut;
 
@@ -108,7 +120,12 @@ const makeSessionRegistry = Effect.gen(function* () {
     return signedOut;
   });
 
-  const retire = Effect.flatMap(SubscriptionRef.get(registry), retireIfCurrent);
+  const retireIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
+    replace(expected, true);
+
+  const retire = Effect.flatMap(SubscriptionRef.get(registry), (current) =>
+    replace(current, false)
+  );
 
   const writeIfCurrent = <Value, Update>(
     expected: AtomRegistry.AtomRegistry,
@@ -196,7 +213,7 @@ export class WebSessionOwner extends Context.Service<
         Effect.mapError(() => unavailable())
       );
 
-      yield* approve(started.publicCode);
+      yield* approve(started);
       yield* storage.write(yield* redeemApprovedPairing({ client: anonymous, started }));
 
       return yield* loadUser;

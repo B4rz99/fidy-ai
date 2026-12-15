@@ -2,7 +2,10 @@ import { Cause, Option, Schema } from "effect";
 import type { ProviderConfiguration } from "../contract";
 import { providerConfiguration } from "./configuration";
 import { ProviderVerificationFailure } from "./token-contract";
-import type { AuthenticationProvider } from "../../../src/shell/provider-authentication/contract";
+import {
+  type AuthenticationProvider,
+  appProviderReturn,
+} from "../../../src/shell/provider-authentication/contract";
 
 const redirectStatus = 303;
 
@@ -47,17 +50,25 @@ export const rejectionReason = (
 
 const isProviderVerificationFailure = Schema.is(Schema.instanceOf(ProviderVerificationFailure));
 
-const redirectHeaders = ({
-  environment,
-  provider,
-  clearCookie,
-}: Readonly<{
+export type ProviderCarrier = "browser" | "app";
+
+export type ProviderReturn = Readonly<{
   environment: ProviderConfiguration;
   provider: AuthenticationProvider;
-  clearCookie: boolean;
-}>): Record<string, string> => {
+  carrier: ProviderCarrier;
+}>;
+
+const returnLocation = ({ environment, provider, carrier }: ProviderReturn): string =>
+  carrier === "app" ? appProviderReturn : `${environment.BROWSER_ORIGIN}/auth/${provider}-return`;
+
+const redirectHeaders = ({
+  clearCookie,
+  ...destination
+}: ProviderReturn & Readonly<{ clearCookie: boolean }>): Record<string, string> => {
+  const { environment, provider } = destination;
+
   const headers = {
-    location: `${environment.BROWSER_ORIGIN}/auth/${provider}-return`,
+    location: returnLocation(destination),
     "cache-control": "no-store",
     "referrer-policy": "no-referrer",
   };
@@ -70,16 +81,21 @@ const redirectHeaders = ({
     : headers;
 };
 
-export const callbackRedirect = ({
-  environment,
-  provider,
-  clearCookie,
-}: Readonly<{
-  environment: ProviderConfiguration;
-  provider: AuthenticationProvider;
-  clearCookie: boolean;
-}>): Response =>
+export const callbackRedirect = (
+  destination: ProviderReturn & Readonly<{ clearCookie: boolean }>
+): Response =>
+  new Response(null, { status: redirectStatus, headers: redirectHeaders(destination) });
+
+export const redirectTo = ({
+  location,
+  cookie,
+}: Readonly<{ location: string; cookie: string }>): Response =>
   new Response(null, {
     status: redirectStatus,
-    headers: redirectHeaders({ environment, provider, clearCookie }),
+    headers: {
+      location,
+      "set-cookie": cookie,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
   });

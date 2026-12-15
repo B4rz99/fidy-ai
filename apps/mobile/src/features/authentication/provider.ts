@@ -1,0 +1,96 @@
+import {
+  type StartedBrowserLoginPairing,
+  appProviderPaths,
+  appProviderTicketParameter,
+} from "@fidy/server/client";
+import { Effect, Option, Redacted, Schema } from "effect";
+import { SessionFailure } from "../../session/contract";
+import type { AppLoginClient } from "../../session/pairing";
+import { failureDiagnostic } from "../../transport/diagnostics";
+import { retryLimited } from "../../transport/limits";
+import type { Intent, Provider, ProviderSheet } from "./contract";
+
+export type ProviderAttempt = Readonly<{
+  client: AppLoginClient;
+  apiOrigin: string;
+  sheet: ProviderSheet["Service"];
+  provider: Provider;
+  intent: Intent;
+  consentRevision: string;
+}>;
+
+const failure = (reason: SessionFailure["reason"]): SessionFailure =>
+  SessionFailure.make({ reason });
+
+const logged =
+  (message: string, reason: SessionFailure["reason"]) =>
+  (cause: unknown): Effect.Effect<never, SessionFailure> =>
+    Effect.logWarning(message, failureDiagnostic(cause)).pipe(
+      Effect.andThen(Effect.fail(failure(reason)))
+    );
+
+const isInvalid = Schema.is(Schema.Struct({ status: Schema.Literal("invalid") }));
+
+const authorizeUrl = (
+  { apiOrigin, provider }: ProviderAttempt,
+  ticket: Redacted.Redacted<string>
+): string => {
+  const url = new URL(appProviderPaths[provider].authorize, apiOrigin);
+  url.searchParams.set(appProviderTicketParameter, Redacted.value(ticket));
+
+  return url.href;
+};
+
+export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
+  attempt: ProviderAttempt,
+  pairing: StartedBrowserLoginPairing
+): Effect.fn.Return<Option.Option<Redacted.Redacted<string>>, SessionFailure> {
+  const { client, provider, intent, consentRevision, sheet } = attempt;
+
+  const proof = {
+    pairingId: pairing.pairingId,
+    privateVerifier: Redacted.value(pairing.privateVerifier),
+  };
+
+  const params = { provider };
+
+  const { ticket } = yield* client.appProviderAuthentication
+    .start({
+      params,
+      payload: intent === "signup" ? { ...proof, intent, consentRevision } : { ...proof, intent },
+    })
+    .pipe(
+      retryLimited,
+      Effect.catch(logged("Provider authentication did not start", "Unavailable"))
+    );
+
+  const outcome = yield* sheet.open(authorizeUrl(attempt, ticket));
+
+  const { status } = yield* client.appProviderAuthentication
+    .status({ params, payload: proof })
+    .pipe(
+      retryLimited,
+      Effect.catch(logged("Provider authentication status was not read", "ApprovalUncertain"))
+    );
+
+  if (status === "rejected") return yield* failure("ApprovalRefused");
+
+  if (status === "pending") {
+    return yield* failure(outcome === "Dismissed" ? "ApprovalCancelled" : "ApprovalUncertain");
+  }
+
+  const completion = yield* client.appProviderAuthentication
+    .complete({ params, payload: proof })
+    .pipe(
+      retryLimited,
+      Effect.catch((cause) =>
+        isInvalid(cause)
+          ? Effect.fail(failure("ApprovalRefused"))
+          : logged("Provider authentication did not complete", "ApprovalUncertain")(cause)
+      )
+    );
+
+  return completion.status === "created"
+    ? Option.some(Redacted.make(Redacted.value(completion.backupRecoveryCode)))
+    : Option.none();
+});

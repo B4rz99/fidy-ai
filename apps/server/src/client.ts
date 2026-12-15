@@ -7,6 +7,15 @@ export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from 
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/web-authentication/contract";
 
+export {
+  AppProviderTicket,
+  AuthenticationProvider as AuthenticationProviderSchema,
+  StartedAppProviderAuthentication,
+  appProviderPaths,
+  appProviderReturn,
+  appProviderTicketParameter,
+} from "~/shell/provider-authentication/contract";
+
 export { ConnectInstitutionResult } from "~/connections/model.pure";
 
 export { decideOperationAccess } from "~/shell/canonical-policy/operations";

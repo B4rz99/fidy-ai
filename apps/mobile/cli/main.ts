@@ -3,9 +3,23 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
-import { type AppCommand, Login, Logout, Open, State } from "../src/commands/catalog";
+import {
+  type AppCommand,
+  Continue,
+  Login,
+  Logout,
+  Open,
+  RecoveryCodeSaved,
+  State,
+} from "../src/commands/catalog";
 import { bridgePort } from "../src/bridge/protocol";
 import { FixtureName, postToFixture } from "../src/commands/login-approval";
+import {
+  AcceptConsent,
+  ChooseIntent,
+  Intent,
+  Provider,
+} from "../src/features/authentication/contract";
 import { MoreTransactions, OpenCategory, SelectPeriod } from "../src/features/dashboard/contract";
 import { TabName, tabRoute } from "../src/navigation/routes";
 import { nativeHttpClient } from "../src/runtime";
@@ -18,6 +32,10 @@ const usage = `Usage:
   fidy-app [--remote] login --as <alice|bob> [--socket <path>]
   fidy-app [--remote] state [--socket <path>]
   fidy-app [--remote] logout [--socket <path>]
+  fidy-app [--remote] intent <login|signup>
+  fidy-app [--remote] consent <accept|decline>
+  fidy-app [--remote] continue <google|microsoft> --as <alice|bob|new name|dismiss|deny>
+  fidy-app [--remote] saved
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
   fidy-app [--remote] category <CategoryId>
@@ -70,34 +88,64 @@ const host = Effect.gen(function* () {
 const argument = <A>(schema: Schema.Decoder<A>, value: unknown): Option.Option<A> =>
   Schema.decodeUnknownOption(schema)(value);
 
-const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> => {
-  const [name, value] = input;
+const ConsentAnswer = Schema.Literals(["accept", "decline"]);
 
-  if (name === "state") return Option.some(State.make({}));
+type CommandParser = (input: ReadonlyArray<string>) => Option.Option<AppCommand>;
 
-  if (name === "logout") return Option.some(Logout.make({}));
-
-  if (name === "more") return Option.some(MoreTransactions.make({}));
-
-  if (name === "open") {
-    return argument(TabName, value).pipe(Option.map((tab) => Open.make({ route: tabRoute(tab) })));
-  }
-
-  if (name === "period") {
-    return Option.map(argument(DashboardPeriod, value), (period) => SelectPeriod.make({ period }));
-  }
-
-  if (name === "category") {
-    return Option.map(argument(CategoryId, value), (category) => OpenCategory.make({ category }));
-  }
-
-  return name === "login"
-    ? flagValue(input, "--as").pipe(
+const commandParsers = new Map<string, CommandParser>([
+  ["state", (): Option.Option<AppCommand> => Option.some(State.make({}))],
+  ["logout", (): Option.Option<AppCommand> => Option.some(Logout.make({}))],
+  ["more", (): Option.Option<AppCommand> => Option.some(MoreTransactions.make({}))],
+  ["saved", (): Option.Option<AppCommand> => Option.some(RecoveryCodeSaved.make({}))],
+  [
+    "open",
+    ([, value]): Option.Option<AppCommand> =>
+      argument(TabName, value).pipe(Option.map((tab) => Open.make({ route: tabRoute(tab) }))),
+  ],
+  [
+    "period",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(DashboardPeriod, value), (period) => SelectPeriod.make({ period })),
+  ],
+  [
+    "category",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(CategoryId, value), (category) => OpenCategory.make({ category })),
+  ],
+  [
+    "intent",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(Intent, value), (intent) => ChooseIntent.make({ intent })),
+  ],
+  [
+    "consent",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(ConsentAnswer, value), (answer) =>
+        AcceptConsent.make({ accepted: answer === "accept" })
+      ),
+  ],
+  [
+    "continue",
+    (input): Option.Option<AppCommand> =>
+      Option.all({
+        provider: argument(Provider, input[1]),
+        as: Option.flatMap(flagValue(input, "--as"), Schema.decodeUnknownOption(FixtureName)),
+      }).pipe(Option.map(({ provider, as }) => Continue.make({ provider, as }))),
+  ],
+  [
+    "login",
+    (input): Option.Option<AppCommand> =>
+      flagValue(input, "--as").pipe(
         Option.flatMap(Schema.decodeUnknownOption(FixtureName)),
         Option.map((as) => Login.make({ as }))
-      )
-    : Option.none();
-};
+      ),
+  ],
+]);
+
+const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =>
+  Option.fromUndefinedOr(commandParsers.get(input[0] ?? "")).pipe(
+    Option.flatMap((parse) => parse(input))
+  );
 
 const FixtureLedger = Schema.NonEmptyString;
 

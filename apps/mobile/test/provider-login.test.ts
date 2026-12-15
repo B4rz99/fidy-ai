@@ -1,0 +1,167 @@
+import { BunServices } from "@effect/platform-bun";
+import { expect, it } from "@effect/vitest";
+import { BackupRecoveryCode } from "@fidy/server/client";
+import { Effect, Layer, Option, Predicate, Redacted, Schema } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import { Continue, Logout, RecoveryCodeSaved, State, runCommand } from "../src/commands/catalog";
+import {
+  AcceptConsent,
+  Cancelled,
+  ChooseIntent,
+  RecoveryCode,
+  Refused,
+  SessionEnded,
+  choosingLogin,
+} from "../src/features/authentication/contract";
+import { AuthenticationModel, recoveryCodeAtom } from "../src/features/authentication/model";
+import { signedOut } from "../src/session/contract";
+import { WebSessionOwner } from "../src/session/owner";
+import { SecureStorage } from "../src/session/secure-storage";
+import { type HeadlessApp, headlessApp, nativeHttpClient } from "../src/runtime";
+import { localServer } from "./local-server";
+
+const Projection = Schema.fromJsonString(Schema.Unknown);
+
+const app = Effect.gen(function* () {
+  const server = yield* localServer;
+
+  const services = yield* Layer.build(
+    headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+  );
+
+  const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
+    Effect.provideContext(effect, services);
+
+  return { server, inApp };
+});
+
+const storedBearer = Effect.flatMap(Effect.service(SecureStorage), (storage) => storage.read);
+
+it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
+  "provider login against the local server",
+  (it) => {
+    it.effect("signup records Consent, shows the recovery code once and signs in", () =>
+      Effect.gen(function* () {
+        const { inApp } = yield* app;
+
+        const signup = yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+
+        expect(signup.authentication).toMatchObject({ intent: "signup", accepted: false });
+        expect(
+          Predicate.isTagged(signup.authentication, "Choosing") &&
+            Predicate.isTagged(signup.authentication.disclosure, "Ready")
+        ).toBe(true);
+
+        const unaccepted = yield* inApp(
+          runCommand(Continue.make({ provider: "google", as: "carol" }))
+        );
+
+        expect(unaccepted.session).toEqual(signedOut);
+        expect(unaccepted.authentication).toMatchObject({ intent: "signup", accepted: false });
+
+        yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
+
+        const created = yield* inApp(
+          runCommand(Continue.make({ provider: "google", as: "carol" }))
+        );
+
+        const code = yield* inApp(
+          Effect.flatMap(Effect.service(AuthenticationModel), (model) => model.recoveryCode)
+        ).pipe(Effect.map(Option.getOrThrow));
+
+        expect(created.session._tag).toBe("SignedIn");
+        expect(created.authentication).toEqual(RecoveryCode.make({}));
+        expect(Schema.is(BackupRecoveryCode)(Redacted.value(code))).toBe(true);
+
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const projected = yield* Schema.encodeEffect(Projection)(created);
+
+        expect(projected).not.toContain(bearer);
+        expect(projected).not.toContain(Redacted.value(code));
+
+        const saved = yield* inApp(runCommand(RecoveryCodeSaved.make({})));
+        const registry = yield* inApp(WebSessionOwner.use((owner) => owner.registry));
+
+        expect(saved.authentication).toEqual(choosingLogin);
+        expect(saved.session._tag).toBe("SignedIn");
+        expect(Option.isNone(registry.get(recoveryCodeAtom))).toBe(true);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("login signs a linked User in with Microsoft and logout ends it", () =>
+      Effect.gen(function* () {
+        const { server, inApp } = yield* app;
+
+        const signedIn = yield* inApp(
+          runCommand(Continue.make({ provider: "microsoft", as: "alice" }))
+        );
+
+        expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
+        expect(signedIn.authentication).toEqual(choosingLogin);
+
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const loggedOut = yield* inApp(runCommand(Logout.make({})));
+        const client = yield* HttpClient.HttpClient;
+
+        const user = yield* client.execute(
+          HttpClientRequest.get(new URL("/user", server.api)).pipe(
+            HttpClientRequest.bearerToken(bearer)
+          )
+        );
+
+        expect(loggedOut.session).toEqual(signedOut);
+        expect(loggedOut.authentication).toEqual(choosingLogin);
+        expect(user.status).toBe(401);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("an unknown account, a refusal and a dismissed sheet stay signed out", () =>
+      Effect.gen(function* () {
+        const { inApp } = yield* app;
+
+        const unknown = yield* inApp(runCommand(Continue.make({ provider: "google", as: "dave" })));
+
+        expect(unknown.session).toEqual(signedOut);
+        expect(unknown.authentication).toMatchObject({ notice: Refused.make({}) });
+
+        const denied = yield* inApp(runCommand(Continue.make({ provider: "google", as: "deny" })));
+
+        expect(denied.authentication).toMatchObject({ notice: Refused.make({}) });
+
+        const dismissed = yield* inApp(
+          runCommand(Continue.make({ provider: "microsoft", as: "dismiss" }))
+        );
+
+        expect(dismissed.session).toEqual(signedOut);
+        expect(dismissed.authentication).toMatchObject({ notice: Cancelled.make({}) });
+        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("a session the server ended returns to login with a notice", () =>
+      Effect.gen(function* () {
+        const { server, inApp } = yield* app;
+
+        yield* inApp(runCommand(Continue.make({ provider: "google", as: "bob" })));
+
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const client = yield* HttpClient.HttpClient;
+
+        yield* client.execute(
+          HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
+            HttpClientRequest.bearerToken(bearer)
+          )
+        );
+
+        const ended = yield* inApp(runCommand(State.make({})));
+
+        expect(ended.session).toEqual(signedOut);
+        expect(ended.authentication).toMatchObject({ notice: SessionEnded.make({}) });
+
+        const signup = yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+
+        expect(signup.authentication).not.toHaveProperty("notice");
+      }).pipe(Effect.scoped)
+    );
+  }
+);

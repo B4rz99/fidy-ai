@@ -1374,6 +1374,27 @@
           "reason": "The preceding definition.categories.length === revision.categories.length check guarantees every index visited by definition.categories.every exists in revision.categories, so the optional access never receives undefined."
         }
       ]
+    },
+    "src/budgets/decisions.pure.ts": {
+      "sourceSha256": "f9e488120dc7133af733c14f7f8ca66258fd50dfa94fd0d7ebbbeec0a75f3a9e",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 59,
+              "line": 78
+            },
+            "start": {
+              "column": 28,
+              "line": 78
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "measured >= latch.highestReached",
+          "original": "measured > latch.highestReached",
+          "reason": "When measured equals highestReached both sides of the comparison produce the same threshold value, and newlyReached filters on the same old and new bounds, so the returned latch is identical."
+        }
+      ]
     }
   }
 }

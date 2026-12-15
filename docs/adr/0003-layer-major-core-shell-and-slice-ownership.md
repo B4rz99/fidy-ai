@@ -1,6 +1,6 @@
 # Layer-major core and shell with slice-owned data
 
-- **Status:** Accepted
+- **Status:** Partially superseded by [ADR 0070](0070-one-privacy-rule-and-a-slice-major-server-tree.md): its layer-major tree is replaced; its ownership rule, "a slice owns data; a process coordinates slices", stands.
 - **Date:** 2026-08-01
 - **Refined by:** [ADR 0031](0031-published-owner-interfaces-and-visible-internals.md), which replaces `reference.ts` with earned Published Trio interfaces
 

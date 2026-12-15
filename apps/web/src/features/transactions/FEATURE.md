@@ -136,7 +136,7 @@ An additional built-browser journey, `transaction-native-pagination.spec.ts`, si
 
 ```sh
 bun run --cwd apps/web test src/features/transactions
-bun run --cwd apps/server test:core src/transactions --coverage.enabled=false
+bun run --cwd apps/server test:pure src/transactions --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/transactions --maxWorkers=1
 INFRA_PERFORMANCE_MEASURE=1 bun run --cwd apps/server test:cloudflare src/transactions --maxWorkers=1
 INFRA_PERFORMANCE_GROWTH=1 bun run --cwd apps/server test:cloudflare src/transactions/transactions.adapter.test.ts --maxWorkers=1 --testNamePattern="measures sustained mixed public requests"

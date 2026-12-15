@@ -18,7 +18,7 @@ Bad names cause bugs. **A good name says what the entity is and what it is not.*
 | files                                  | kebab-case — `needs-review.ts`                                                                                      |
 | schemas, types, classes                | PascalCase                                                                                                          |
 | functions, values                      | camelCase                                                                                                           |
-| core decisions                         | verb-first — `decideAlerts`, `matchTransaction`, `applyEdit`                                                        |
+| pure decisions                         | verb-first — `decideAlerts`, `matchTransaction`, `applyEdit`                                                        |
 | repo reads returning `Option`          | `find*` — `findBudget`                                                                                              |
 | repo reads where absence is impossible | `get*`                                                                                                              |
 | classless production compositions      | `Live` suffix — `PgLive`, `ApiLive`                                                                                 |
@@ -104,7 +104,7 @@ Judge a `Record` by its actual keyspace and value contract.
   not an escape from assignability.
 - Use `WeakMap` only when private data must be associated with an object by identity and must not
   extend that object's lifetime.
-- Decode raw input at the shell boundary before passing it to core.
+- Decode raw input at the slice interface before passing it to a `*.pure.ts` file.
 - `ReadonlyArray<T>` in **return** types.
 - `Data.struct` / `Data.tuple` for value objects needing structural equality.
 - Effect's own collections (`Chunk`, `HashMap`) only where they earn it. `ReadonlyArray` is the
@@ -144,7 +144,7 @@ honest. See [ADR 0070](docs/adr/0070-one-privacy-rule-and-a-slice-major-server-t
 | ------------------------------- | ----------------------------------------------- | --------------------------------------------- | --------------- |
 | repos                           | no — the Cloudflare data adapter is the service | no — the API seam owns the binding            | plain function  |
 | OpenAI · Kapso · Resend · Wompi | yes                                             | yes — hosted inference is stubbed at the edge | service + layer |
-| core                            | no                                              | no, and the type forbids it                   | plain function  |
+| pure files                      | no                                              | no, and the type forbids it                   | plain function  |
 
 Repos are not services because the main thing that buys is substitution, and we have decided not to
 substitute them. Thirteen unused substitution seams would sit there inviting someone to mock a repo.
@@ -156,7 +156,7 @@ everywhere and banning them would be nonsense. The line is what they are used **
 error or a service to Effect, never modelling behaviour and never sharing it by extension.
 
 So: nothing this repo defines `extends` anything this repo defines, and two handlers that look
-alike do not get an abstract base — the shared decision moves into a core function both call. This
+alike do not get an abstract base — the shared decision moves into a pure function both call. This
 is the composition half of the same rule the table above states for state.
 
 ---
@@ -228,8 +228,8 @@ as stopping the underlying work.
 ## Observability
 
 Every new or materially changed external workflow must decide whether its latency, failures, retries,
-or durable continuation need observing. If so, instrument its bounded Work at the shell orchestration
-boundary; otherwise state why not. Keep telemetry out of core and report each failure once.
+or durable continuation need observing. If so, instrument its bounded Work at the slice interface
+boundary; otherwise state why not. Keep telemetry out of pure files and report each failure once.
 
 Every production outbound HTTP adapter applies the shared external-provider policy before execution.
 Automatic client telemetry must not export full URLs, paths, queries, request or response headers, or

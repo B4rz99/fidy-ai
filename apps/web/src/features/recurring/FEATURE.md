@@ -408,7 +408,7 @@ and **15 browser checks**, including direct delivery, interrupted delivery recov
 model-written approval prose.
 
 ```sh
-bun run --cwd apps/server test:core
+bun run --cwd apps/server test:pure
 bun run --cwd apps/server test:cloudflare src/recurring-plans src/recurring/recurring.adapter.test.ts src/insights src/oauth-agents/oauth-confirmation.adapter.test.ts --maxWorkers=1
 ```
 

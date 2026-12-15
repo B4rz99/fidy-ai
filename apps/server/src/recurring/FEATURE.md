@@ -28,7 +28,7 @@ passed **421 tests** and its coverage thresholds. D1, coordinator execution and 
 are real local infrastructure; substituted provider responses do not prove live delivery.
 
 ```sh
-bun run --cwd apps/server test:core
+bun run --cwd apps/server test:pure
 bun run --cwd apps/server test:cloudflare src/recurring/recurring.adapter.test.ts src/insights
 bun run --cwd apps/server test:cloudflare src/consent src/agent src/insights --maxWorkers=1
 ```

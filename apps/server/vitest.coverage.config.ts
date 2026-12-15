@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { CORE_COVERAGE_INCLUDE, CORE_EXCLUDE, PURE_TEST_INCLUDE } from "./source-scope.mjs";
+import { UNIT_COVERAGE_EXCLUDE, UNIT_COVERAGE_INCLUDE } from "./source-scope.mjs";
 
 export default defineConfig({
   resolve: {
@@ -9,21 +9,23 @@ export default defineConfig({
     },
   },
   test: {
-    include: [...PURE_TEST_INCLUDE],
-    clearMocks: true,
-    environment: "node",
-    pool: "forks",
-    isolate: false,
+    projects: ["./vitest.pure.config.ts", "./vitest.config.ts"],
     coverage: {
       provider: "istanbul",
       enabled: true,
       all: true,
       reportsDirectory: "coverage",
       reporter: ["text", "json"],
-      include: [...CORE_COVERAGE_INCLUDE],
-      exclude: [...CORE_EXCLUDE],
+      include: [...UNIT_COVERAGE_INCLUDE],
+      exclude: [...UNIT_COVERAGE_EXCLUDE],
       thresholds: {
-        lines: 90,
+        branches: 80,
+        functions: 75,
+        lines: 85,
+        statements: 85,
+        "src/**/*.pure.ts": {
+          lines: 90,
+        },
       },
     },
   },

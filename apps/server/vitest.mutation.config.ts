@@ -1,4 +1,4 @@
 import { mergeConfig } from "vitest/config";
-import core from "./vitest.core.config";
+import pure from "./vitest.pure.config";
 
-export default mergeConfig(core, { test: { isolate: true } });
+export default mergeConfig(pure, { test: { isolate: true } });

@@ -14,7 +14,7 @@ const run = (runId: string, seconds: number, shardCount = 4): (typeof timingRuns
     numTodoTests: 0,
     testResults: [
       {
-        name: `/runner/apps/server/cloudflare/file-${index}.test.ts`,
+        name: `/runner/apps/server/src/example/file-${index}.adapter.test.ts`,
         status: "passed",
         startTime: 1000,
         endTime: 1000 + seconds * 1000,
@@ -26,7 +26,7 @@ const run = (runId: string, seconds: number, shardCount = 4): (typeof timingRuns
 it("uses the median without discarding a noisy run and preserves the sample range", () => {
   const runs = [run("1", 10), run("2", 80), run("3", 12)];
   expect(medianAdapterTimings(runs)[0]).toEqual({
-    file: "file-0.test.ts",
+    file: "src/example/file-0.adapter.test.ts",
     seconds: 12,
     samples: [10, 80, 12],
     minimum: 10,
@@ -86,7 +86,7 @@ it("refuses incomplete, duplicated, or non-equivalent evidence", () => {
           numTodoTests: 0,
           testResults: [
             {
-              name: "/runner/apps/server/cloudflare/duplicate.test.ts",
+              name: "/runner/apps/server/src/example/duplicate.adapter.test.ts",
               status: "passed",
               startTime: 0,
               endTime: 1000,

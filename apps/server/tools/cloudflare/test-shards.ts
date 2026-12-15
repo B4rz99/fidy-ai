@@ -37,7 +37,6 @@ const estimatedSeconds = new Map(
     "src/maintenance/watchdog-traversal.adapter.test.ts": 15.79,
     "src/canonical-operations/user-store.adapter.test.ts": 15.54,
     "src/ingestion/native-media.adapter.test.ts": 15.54,
-    "provider-authentication/whatsapp-link-signup.test.ts": 14.96,
     "src/recurring-plans/user-store.adapter.test.ts": 14.92,
     "src/erasure/native-admission.adapter.test.ts": 14.76,
     "src/erasure/native-custody.adapter.test.ts": 13.85,
@@ -49,7 +48,6 @@ const estimatedSeconds = new Map(
     "src/tokens/native-authority.adapter.test.ts": 11.53,
     "src/memory/user-store.adapter.test.ts": 11.36,
     "src/recovery/native-rotation.adapter.test.ts": 11.21,
-    "storage-bootstrap/release.test.ts": 11.15,
     "src/maintenance/watchdog.adapter.test.ts": 11.03,
     "src/subscription/cancellation-journey.adapter.test.ts": 10.95,
     "src/insights/native-reminder.adapter.test.ts": 10.82,
@@ -145,35 +143,14 @@ const estimatedSeconds = new Map(
 
 export const cloudflareTestShards = ({
   files,
-  cloudflareRoot,
   count,
 }: Readonly<{
   files: ReadonlyArray<string>;
-  cloudflareRoot: string;
   count: number;
 }>): ReadonlyArray<ReadonlyArray<string>> => {
   if (!Number.isInteger(count) || count < 1) throw new Error("Shard count must be positive");
-  const prefix = `${cloudflareRoot.replaceAll("\\", "/").replace(/\/$/u, "")}/`;
-  const serverPrefix = prefix.replace(/\/cloudflare\/$/u, "/");
 
-  const duration = (file: string): number => {
-    const normalized = file.replaceAll("\\", "/");
-
-    const cloudflareKey = normalized.startsWith(prefix)
-      ? normalized.slice(prefix.length)
-      : undefined;
-
-    const serverKey =
-      serverPrefix !== prefix && normalized.startsWith(serverPrefix)
-        ? normalized.slice(serverPrefix.length)
-        : undefined;
-
-    return (
-      (cloudflareKey === undefined ? undefined : estimatedSeconds.get(cloudflareKey)) ??
-      (serverKey === undefined ? undefined : estimatedSeconds.get(serverKey)) ??
-      1
-    );
-  };
+  const duration = (file: string): number => estimatedSeconds.get(file.replaceAll("\\", "/")) ?? 1;
 
   const shards = Array.from({ length: count }, () => {
     const shardFiles: string[] = [];

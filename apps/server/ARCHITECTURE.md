@@ -23,7 +23,7 @@ Public ingress owns edge HTTP policy. Private Core composes each transport and r
 ## 2. Ownership and privacy
 
 A slice owns its data and invariants; a process coordinates slices through their interfaces. Pure
-core code is independent of shell effects and native adapters. A slice's `internal/` directories
+files are independent of slice interfaces and native adapters. A slice's `internal/` directories
 are importable only from that slice; every other production file in the slice is part of its
 interface, and an interface file may re-export a private value. Private storage and provider
 representations stay behind that interface.

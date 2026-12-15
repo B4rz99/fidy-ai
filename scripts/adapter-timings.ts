@@ -31,13 +31,6 @@ const millisecondsPerSecond = 1000;
 
 const timingFile = (name: string): Option.Option<string> => {
   const normalized = name.replaceAll("\\", "/");
-  const cloudflareMarker = "/apps/server/cloudflare/";
-  const cloudflarePosition = normalized.lastIndexOf(cloudflareMarker);
-
-  if (cloudflarePosition >= 0) {
-    return Option.some(normalized.slice(cloudflarePosition + cloudflareMarker.length));
-  }
-
   const serverMarker = "/apps/server/";
   const serverPosition = normalized.lastIndexOf(serverMarker);
 

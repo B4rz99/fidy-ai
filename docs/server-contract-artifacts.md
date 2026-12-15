@@ -39,7 +39,7 @@ checks, portable tests, security checks, and quality gates. No database, local s
 or process-local runtime is required or used.
 
 The project-reference build proves that the web compiles against the same-revision browser-safe
-server declaration graph. Portable core, schema, security, provider-boundary, and browser tests
+server declaration graph. Pure, schema, security, provider-boundary, and browser tests
 provide behavioral evidence. There is no pull-request breaking-change gate against trunk: before
 launch, older browser builds and PAT clients are not supported compatibility targets. A same-revision
 build does not protect already-open browser tabs or independently updated clients. Define a support

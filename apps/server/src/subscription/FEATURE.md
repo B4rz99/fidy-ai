@@ -43,7 +43,7 @@ in scope; they are not a claim of exhaustive Production coverage. Local external
 identity responses are controlled fixtures; D1 and public/Core execution are real local adapters.
 
 ```sh
-bun run --cwd apps/server test:core
+bun run --cwd apps/server test:pure
 bun run --cwd apps/server test:cloudflare src/subscription --maxWorkers=1
 bun run --cwd apps/server test:cloudflare src/access-tier src/canonical-admission --maxWorkers=1
 bun run --cwd apps/server test:cloudflare src/ingestion --maxWorkers=1

@@ -139,7 +139,7 @@ it.effect.each([
     (fixtureRoot) =>
       Effect.gen(function* () {
         const fixtureWebRoot = join(fixtureRoot, "apps/web");
-        const importPath = `../../../server/cloudflare/${nativePath}`;
+        const importPath = `../../../server/src/${nativePath}`;
         yield* Effect.tryPromise(() =>
           Bun.write(
             join(fixtureWebRoot, "src/main.tsx"),
@@ -154,7 +154,7 @@ it.effect.each([
         );
         yield* Effect.tryPromise(() =>
           Bun.write(
-            join(fixtureRoot, `apps/server/cloudflare/${nativePath}.ts`),
+            join(fixtureRoot, `apps/server/src/${nativePath}.ts`),
             "export type NativeProof = { readonly protocolVersion: 1 };\n"
           )
         );

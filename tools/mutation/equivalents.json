@@ -1015,17 +1015,17 @@
       ]
     },
     "src/transactions/decisions.pure.ts": {
-      "sourceSha256": "349ddd583b4daf83b27482cf54fa4f3238b0c6b80f6e9bf41b6c2c2393833e18",
+      "sourceSha256": "f1906ff5b5de01294dd27148595909977685b49f0082edafec2f38a102ded9f9",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 74,
-              "line": 56
+              "line": 62
             },
             "start": {
               "column": 5,
-              "line": 56
+              "line": 62
             }
           },
           "mutatorName": "EqualityOperator",
@@ -1037,17 +1037,33 @@
           "location": {
             "end": {
               "column": 75,
-              "line": 73
+              "line": 79
             },
             "start": {
               "column": 30,
-              "line": 73
+              "line": 79
             }
           },
           "mutatorName": "EqualityOperator",
           "replacement": "compareVisibleMembers(visible, candidate) <= 0",
           "original": "compareVisibleMembers(visible, candidate) < 0",
           "reason": "Distinct Transaction identities are checked before this comparison. UUID locale ordering is nonzero for distinct accepted identities, and the visible-member comparator falls back to that identity order for equal creation instants. Including equality therefore cannot change either result."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 62,
+              "line": 127
+            },
+            "start": {
+              "column": 3,
+              "line": 127
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "BigDecimal.isPositive(whole) || BigDecimal.isPositive(part)",
+          "original": "BigDecimal.isPositive(whole) && BigDecimal.isPositive(part)",
+          "reason": "Effective Transaction sums are non-negative Money and shareOf receives one aggregated part of the same non-negative total. Replacing conjunction with disjunction differs only for a zero part (ratio is still 0) or a positive part with zero total, which the sum relation forbids."
         }
       ]
     },

@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Fiber, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const dayMs = 86400000;

@@ -1,7 +1,7 @@
 import { BigDecimal, DateTime, Effect, Exit, Schema } from "effect";
 import { expect, it } from "vitest";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Money } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Money } from "~/kernel/money.pure";
 import { BudgetId, type BudgetStatus, BudgetWorkspace } from "./model.pure";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
 import { CategoryId } from "~/categories/model.pure";

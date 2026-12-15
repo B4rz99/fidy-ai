@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { RecurringProposal } from "~/recurring/model.pure";
 import { TransactionId } from "~/transactions/model.pure";
 

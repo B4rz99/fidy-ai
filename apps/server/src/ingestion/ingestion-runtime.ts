@@ -10,7 +10,7 @@ import {
   observeWorkerPromise,
   workTraceParent,
   workerRelease,
-} from "../../cloudflare/runtime/telemetry/operations";
+} from "~/runtime/telemetry/telemetry";
 import { runStatementExtractionWorkflow } from "~/ingestion/internal/statement-delivery";
 
 export { isStatementExtractionWork } from "~/ingestion/internal/statement-delivery";

@@ -1,7 +1,7 @@
 import { UserId } from "~/identity/model.pure";
 import { type ErasureClass, ErasureReference } from "~/erasure/model.pure";
 import { Data, type Option, Schema } from "effect";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 export class ErasureUnavailable extends Data.TaggedError("ErasureUnavailable")<{
   readonly cause: Option.Option<unknown>;

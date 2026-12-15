@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { RecurringSeriesPage } from "./model.pure";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { OperationResponse, ValidationFailed } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { OperationResponse, ValidationFailed } from "~/public-http/declarations";
 
 const maximumCursorLength = 1024;
 

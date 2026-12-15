@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import { AuditUnavailable } from "./declarations";
-import { preserveStoreAlarm, withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { auditDeadlineExpression, retainedAuditKinds } from "./audit-contract";
 
 const pageSize = 64;

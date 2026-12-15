@@ -11,8 +11,8 @@ import { UserId } from "~/identity/model.pure";
 import type { NativeStatementDocument } from "~/ingestion/ingestion-contract";
 import { retainLocalStatementDocumentOrigin } from "~/ingestion/ingestion";
 import { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { AgentUnavailable } from "~/agent/agent-contract";
 import {
   beginTurn,

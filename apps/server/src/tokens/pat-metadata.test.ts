@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Option } from "effect";
 import { expect } from "vitest";
-import { Unavailable } from "~/shell/public-http/contract";
+import { Unavailable } from "~/public-http/declarations";
 import { preparePATMetadata } from "./operations";
 
 it.effect.each(["created_at_ms", "last_used_at_ms", "expires_at_ms"])(

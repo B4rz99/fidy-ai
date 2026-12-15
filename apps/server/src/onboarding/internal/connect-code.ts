@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { Hex } from "effect/encoding";
 import { Sha256Digest } from "~/consent/model.pure";
 import { WhatsAppConnectCode } from "~/onboarding/declarations";
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { digestBytes } from "~/secret-material/secret-material";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 

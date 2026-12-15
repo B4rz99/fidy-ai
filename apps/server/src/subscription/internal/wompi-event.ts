@@ -1,8 +1,8 @@
-import { type WompiEnvironment } from "~/shell/secret-material/contract";
+import { type WompiEnvironment } from "~/secret-material/declarations";
 import { WompiTransactionId } from "./wompi-model";
 import { Effect, Option, Predicate, Schema } from "effect";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { readBoundedRequestBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { readBoundedRequestBody } from "~/http/http";
 
 const maximumEventBytes = 8192;
 

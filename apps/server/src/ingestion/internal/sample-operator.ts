@@ -3,10 +3,10 @@ import { withdrawArtifact } from "./sample-publication";
 import { Clock, Effect, Option, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { SampleReviewCommand } from "~/ingestion/model.pure";
-import { OutboundHttp } from "~/shell/outbound-http/operations";
-import type { CoreHttpEnvironment } from "../../../cloudflare/core-http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
+import { OutboundHttp } from "~/outbound-http/operations";
+import type { CoreHttpEnvironment } from "~/core-http/core-http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { RequestBodyPolicy } from "~/http/http-contract";
 import { authenticateOperator } from "~/operator-access/operator-access";
 import { localSampleReviewUrl } from "~/ingestion/ingestion-contract";
 

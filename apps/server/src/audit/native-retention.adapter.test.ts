@@ -8,8 +8,8 @@ import {
   bob,
   makeNativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 
 const retention = Effect.gen(function* () {
   const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);

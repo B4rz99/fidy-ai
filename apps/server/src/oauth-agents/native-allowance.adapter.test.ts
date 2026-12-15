@@ -4,8 +4,8 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { allowancePeriod } from "~/quotas/decisions.pure";
 import { oauthIssuer, oauthResource } from "./declarations";
-import { alice, category } from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { alice, category } from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
 
 const mixedClients = Effect.gen(function* () {

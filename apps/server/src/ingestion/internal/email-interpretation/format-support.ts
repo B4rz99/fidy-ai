@@ -1,5 +1,5 @@
 import { Array as Arr, DateTime, Function, Option, Schema } from "effect";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import {
   AccountHints,

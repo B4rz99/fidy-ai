@@ -1,4 +1,4 @@
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { type ErasureProjection, ErasureQuiescence } from "~/erasure-store/erasure-store-contract";
 
 export const projections: ReadonlyArray<ErasureProjection> = [

@@ -1,10 +1,7 @@
 import { waitForDocument } from "./local-document-reply";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Result, Schema } from "effect";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { hostedTranscriptRetentionMs } from "~/agent/agent-contract";
 import { Turn } from "./local-turn";
 import { finishTurn } from "./local-turn-store";

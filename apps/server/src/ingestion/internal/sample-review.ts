@@ -8,11 +8,8 @@ import {
   SampleReviewCommand,
   type SampleReviewResult,
 } from "~/ingestion/model.pure";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 import { type LocalIngestionRequest } from "~/ingestion/ingestion-contract";
 import { sampleAuthority } from "./sample-authority";
 import { sampleOutcome, sampleReply, sampleStatus } from "./sample-response";

@@ -5,6 +5,6 @@ export {
   telemetryTraceIdPatternSource,
   connectionBrowserPaths,
   installedOrigins,
-} from "~/shell/browser-transport/contract";
+} from "~/browser-transport/declarations";
 
-export { isHttpOrigin } from "~/shell/browser-transport/operations";
+export { isHttpOrigin } from "~/browser-transport/operations";

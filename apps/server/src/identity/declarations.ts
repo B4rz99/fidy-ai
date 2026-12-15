@@ -1,11 +1,11 @@
 import { Schema } from "effect";
 import { Category } from "~/categories/model.pure";
 import type { Effect } from "effect";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { User, UserPreferences } from "./model.pure";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { OperationResponse, Unavailable } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { OperationResponse, Unavailable } from "~/public-http/declarations";
 
 export const CurrentUserMetadata = Schema.Struct({
   ...OperationResponse(User).fields,

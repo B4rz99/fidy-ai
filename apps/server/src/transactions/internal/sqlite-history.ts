@@ -1,7 +1,7 @@
 import type { UserId } from "~/identity/model.pure";
 import { TransactionListResponse } from "~/transactions/declarations";
 import { localTransactionRefusal } from "./sqlite-capture";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { CategoryReference } from "~/categories/model.pure";
 import { currentCategoryRelease, interpretCategory } from "~/categories/decisions.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -17,7 +17,7 @@ import {
 } from "~/canonical-admission/canonical-admission";
 
 import { decodeQuotaStatus, quotaStatusSelection } from "~/quotas/quotas";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import {
   boundSessionLookup,
   readBoundWebSessionProof,

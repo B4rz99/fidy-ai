@@ -10,7 +10,7 @@ import { PATScopes } from "~/tokens/model.pure";
 import { DisclosureSnapshot } from "./model.pure";
 import type { UserId } from "~/identity/model.pure";
 import { decidePATRevocation } from "./decisions.pure";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 import {
   expirePATConsentsStatement,
   expirePairingConsentsStatement,

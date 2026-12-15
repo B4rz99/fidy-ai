@@ -1,6 +1,6 @@
 import { Digest, SecureRandom } from "effect/crypto";
 import * as assert from "node:assert/strict";
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { expect, it } from "@effect/vitest";
 import {
   Cause,

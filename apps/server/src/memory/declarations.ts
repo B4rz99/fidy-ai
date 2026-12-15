@@ -9,8 +9,8 @@ import {
   Unavailable,
   createdStatus,
   omittedTag,
-} from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 export class MemoryCapacityExceededApi extends Schema.Error<
   MemoryCapacityExceededApi,

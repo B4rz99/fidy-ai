@@ -9,7 +9,7 @@ import {
 import { RecurringPlanningUnavailable } from "~/recurring-plans/recurring-plans-contract";
 
 import { displayDocument } from "./display";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 const JsonDocument = Schema.toCodecJson(RecurringDocument);
 

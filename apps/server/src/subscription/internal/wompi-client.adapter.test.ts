@@ -1,4 +1,4 @@
-import { TestCrypto } from "~/shell/testing/crypto-harness";
+import { TestCrypto } from "~/test-support/crypto-harness";
 import { expect, it, layer } from "@effect/vitest";
 import {
   Cause,
@@ -12,11 +12,11 @@ import {
   Option,
   Redacted,
 } from "effect";
-import { OutboundHttp } from "~/shell/outbound-http/operations";
-import { testOutboundTransportLayer } from "../../../test/support/outbound-http";
+import { OutboundHttp } from "~/outbound-http/operations";
+import { testOutboundTransportLayer } from "~/test-support/outbound-http";
 import { BillingEmail } from "~/subscription/model.pure";
 import { WompiSourceId } from "./wompi-model";
-import { exitFailure, renderedFailure } from "~/shell/testing/credential-evidence-harness";
+import { exitFailure, renderedFailure } from "~/test-support/credential-evidence-harness";
 import {
   WompiEnrollmentClient,
   WompiSourceCreationFailed,
@@ -25,7 +25,7 @@ import {
 } from "./wompi-client";
 
 import assert from "node:assert/strict";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
 
 const exampleKey = (visibility: "pub" | "prv", environment: "prod" | "test"): string =>
   [visibility, environment, "f1d7c0de".repeat(3)].join("_");

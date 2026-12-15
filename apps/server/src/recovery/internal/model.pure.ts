@@ -1,5 +1,5 @@
 import { DateTime, Match, Schema } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { BrowserLoginPairingId } from "~/browser-login/model.pure";
 import { UserId } from "~/identity/model.pure";
 

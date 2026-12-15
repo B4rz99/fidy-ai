@@ -6,8 +6,8 @@ import {
   makeAccessSigningKeysOutboundHttp,
   makeGoogleOutboundHttp,
   makeMicrosoftOutboundHttp,
-} from "~/shell/outbound-http/operations";
-import { OutboundHttpRequest, ProviderOidcHttpRequest } from "~/shell/outbound-http/contract";
+} from "~/outbound-http/operations";
+import { OutboundHttpRequest, ProviderOidcHttpRequest } from "~/outbound-http/declarations";
 
 const providerWorker = `export default { async fetch(request) {
   const input = await request.json();

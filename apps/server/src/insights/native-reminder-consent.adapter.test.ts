@@ -1,11 +1,11 @@
 import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, category, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, category, seed } from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 import { DisclosureSnapshot, type ProactivityOptInKind } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 

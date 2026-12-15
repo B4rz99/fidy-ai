@@ -1,11 +1,11 @@
-import { captureTraceHeaders } from "../../../cloudflare/runtime/telemetry/operations";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
+import { captureTraceHeaders } from "~/runtime/telemetry/telemetry";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
 import { type JWKSCacheInput, createRemoteJWKSet, customFetch, jwksCache, jwtVerify } from "jose";
 import { Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 import { StartRefundInput } from "~/subscription/model.pure";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 import {
   type RefundAuthority,
   RefundRead,

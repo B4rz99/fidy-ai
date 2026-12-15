@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { Data, Effect, Schema } from "effect";
-import { operationCatalog } from "~/shell/api";
+import { operationCatalog } from "~/api";
 
 class TelemetryMetadataGenerationFailure extends Data.TaggedError(
   "TelemetryMetadataGenerationFailure"
@@ -19,7 +19,7 @@ const main = Effect.gen(function* () {
   }
 
   const file = Bun.file(
-    new URL("../../src/shell/observability/canonical-metadata.generated.json", import.meta.url)
+    new URL("../../src/observability/canonical-metadata.generated.json", import.meta.url)
   );
 
   const parameters = yield* Schema.decodeEffect(Schema.Json)(

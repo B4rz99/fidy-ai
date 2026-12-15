@@ -7,7 +7,7 @@ import { OAuthClientId } from "~/oauth-agents/model.pure";
 import { PATScopes } from "~/tokens/model.pure";
 import { activeProUserCondition } from "~/access-tier/operations";
 import { liveOAuthCommitAuthority } from "~/oauth-agents/operations";
-import { secretDigest } from "../../../cloudflare/secret-material/operations";
+import { secretDigest } from "~/secret-material/secret-material";
 import { OAuthMcpCallerUnavailable } from "~/oauth-agents/oauth-agents-contract";
 import { Destination } from "./native-registration";
 

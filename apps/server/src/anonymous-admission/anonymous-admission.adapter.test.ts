@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import publicWorker from "../../cloudflare/public-worker";
+import publicWorker from "~/workers/public-worker";
 import { Effect } from "effect";
 import { deriveAnonymousSource } from "./anonymous-admission";
 

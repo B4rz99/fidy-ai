@@ -25,16 +25,16 @@ import {
   type WidgetId,
 } from "./model.pure";
 import { BigDecimal, DateTime, Effect, Function, Option } from "effect";
-import { type IanaTimeZone } from "~/core/_shared/context";
+import { type IanaTimeZone } from "~/kernel/context.pure";
 import {
   type Currency,
   Money,
   type MoneyGroups,
   type ReadonlyMoney,
   currencyMetadata,
-} from "~/core/_shared/money";
+} from "~/kernel/money.pure";
 import { layoutLeaves } from "~/dashboard/internal/layout.pure";
-import { DashboardPeriod, resolveDashboardPeriod } from "~/core/_shared/time";
+import { DashboardPeriod, resolveDashboardPeriod } from "~/kernel/time.pure";
 import {
   applyAdd,
   applyMove,

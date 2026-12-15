@@ -1,11 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import { Direction, TransactionId } from "~/transactions/model.pure";
-import {
-  type TransactionBoundaryFailure,
-  boundaryFailure,
-} from "../../../cloudflare/canonical-work/operations";
+import { type TransactionBoundaryFailure, boundaryFailure } from "~/canonical-work/canonical-work";
 import {
   type StoredTransaction,
   TransactionOutput,

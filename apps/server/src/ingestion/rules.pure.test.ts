@@ -1,6 +1,6 @@
 import { assert, expect, it } from "@effect/vitest";
 import { BigDecimal, DateTime, Effect, Option, Result, Schema, Tracer } from "effect";
-import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
+import { Currency, Money, type ReadonlyMoney } from "~/kernel/money.pure";
 import {
   type InterpretedStatementRow,
   ParsedStatementRow,

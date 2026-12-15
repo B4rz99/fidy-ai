@@ -1,4 +1,4 @@
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import {
   Cause,
   Clock,

@@ -2,13 +2,13 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Data, Effect } from "effect";
 import { expect } from "vitest";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import {
   alice,
   bob,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import { batchCallId } from "./statement-batch.test-fixture";
 import { type ReviewCommand, type ReviewDraft } from "./model.pure";
 

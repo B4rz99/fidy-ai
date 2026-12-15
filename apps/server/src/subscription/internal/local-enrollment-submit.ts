@@ -12,12 +12,8 @@ import {
   type Price,
 } from "~/subscription/model.pure";
 import { SubmitPaymentEnrollmentPayload } from "~/subscription/declarations";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreAdmission, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import {
   billingAttemptIdFor,
   daviplataPolicy,

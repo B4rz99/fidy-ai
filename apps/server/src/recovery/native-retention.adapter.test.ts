@@ -6,8 +6,8 @@ import {
   alice,
   bob,
   makeNativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

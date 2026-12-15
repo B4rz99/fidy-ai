@@ -18,8 +18,8 @@ import type { UserContext } from "~/identity/model.pure";
 
 import { type Brand, Data, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { Currency, MoneyGroups } from "~/core/_shared/money";
-import { AppliedDashboardPeriod, UtcTimestamp } from "~/core/_shared/time";
+import { Currency, MoneyGroups } from "~/kernel/money.pure";
+import { AppliedDashboardPeriod, UtcTimestamp } from "~/kernel/time.pure";
 
 import { Transaction } from "~/transactions/model.pure";
 import {
@@ -28,8 +28,8 @@ import {
   OperationResponse,
   ValidationFailed,
   omittedTag,
-} from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 const SpendingChartResult = Schema.Struct({
   appliedPeriod: AppliedDashboardPeriod,

@@ -11,9 +11,9 @@ import {
 } from "effect";
 import type { HttpClient } from "effect/http";
 import { createLocalJWKSet, errors, jwtVerify } from "jose";
-import { ProviderOidcHttp } from "~/shell/outbound-http/operations";
-import type { ProviderOidcHttpService } from "~/shell/outbound-http/contract";
-import { loadGoogleClientSecret } from "~/shell/secret-material/operations";
+import { ProviderOidcHttp } from "~/outbound-http/operations";
+import type { ProviderOidcHttpService } from "~/outbound-http/declarations";
+import { loadGoogleClientSecret } from "~/secret-material/operations";
 
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 import {

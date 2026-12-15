@@ -1,5 +1,5 @@
-import { nativeCanonicalOperations } from "../../cloudflare/canonical-operations/operations";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import { nativeCanonicalOperations } from "~/canonical-operations/canonical-operations";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 
 export const nativeMcpCatalog = (): ReadonlyArray<CatalogOperation> =>
   nativeCanonicalOperations().filter(

@@ -5,7 +5,7 @@ import {
 } from "~/canonical-admission/canonical-admission-contract";
 import { Effect, Option, Schema } from "effect";
 import { InsightEvent, type InsightEventId, RecurringDigestReport } from "~/insights/model.pure";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { InsightUnavailable } from "~/insights/insights-contract";
 import { ReportJson } from "./recurring-models";
 

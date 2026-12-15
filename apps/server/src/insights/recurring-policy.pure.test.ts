@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Result, Schema } from "effect";
 import { ConfirmationDay, RecurringDigestPayload } from "./model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { captureConfirmationDay, recurringDigestTiming } from "./decisions.pure";
 
 it("captures a complete local day and schedules the following local morning", () => {

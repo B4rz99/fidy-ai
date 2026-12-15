@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { type DeliveryWindow, dayMs } from "~/core/_shared/time";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { type DeliveryWindow, dayMs } from "~/kernel/time.pure";
 import { UserId } from "~/identity/model.pure";
 import { NextDayStep } from "~/onboarding/model.pure";
 import { decideNextDay, nextDayEarliest } from "~/onboarding/decisions.pure";
@@ -11,7 +11,7 @@ import { protectConsentStatement } from "~/consent/operations";
 import { findWhatsAppContact } from "~/agent/agent";
 import type { ProactivityOffer, ProactivityOfferOutcome } from "~/insights/insights-contract";
 import { findUnansweredDisclosure } from "~/insights/insights";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 import { getForwardingStanding } from "./progress";
 
 const Due = Schema.Struct({ user_id: UserId, next_offer_ms: Schema.Int, time_zone: IanaTimeZone });

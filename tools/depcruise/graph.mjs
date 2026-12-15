@@ -23,7 +23,9 @@ const sourceFiles = (packageRoot, directory) =>
 const ServerRuntimeGraph = Schema.Struct({
   application: Schema.Literal("apps/server"),
   roots: Schema.Array(Schema.String).check(
-    Schema.makeFilter((roots) => roots.includes("src") && roots.includes("cloudflare"))
+    Schema.makeFilter(
+      (roots) => roots.includes("src") && (roots.includes("cloudflare") || roots.includes("tools"))
+    )
   ),
 });
 

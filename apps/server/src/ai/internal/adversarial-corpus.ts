@@ -1,7 +1,7 @@
 import { Brand, DateTime, Schema } from "effect";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { RecallOutput } from "~/memory/model.pure";
-import { OperationResponse } from "~/shell/public-http/contract";
+import { OperationResponse } from "~/public-http/declarations";
 import {
   AgentIteration,
   AssistantTranscriptEntry,
@@ -16,7 +16,7 @@ import {
   TranscriptTurnId,
   UserTranscriptEntry,
 } from "~/agent/model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import {
   HostedActiveRequest,
   HostedContextSection,

@@ -1,6 +1,6 @@
 import { BigDecimal, DateTime, Option } from "effect";
-import type { IanaTimeZone } from "~/core/_shared/context";
-import type { ReadonlyMoney } from "~/core/_shared/money";
+import type { IanaTimeZone } from "~/kernel/context.pure";
+import type { ReadonlyMoney } from "~/kernel/money.pure";
 import type { Announcement, RecurringFact, RecurringProposal } from "./model.pure";
 
 const monthsPerYear = 12;

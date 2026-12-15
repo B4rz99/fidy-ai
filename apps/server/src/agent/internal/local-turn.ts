@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { localHostedCatalog } from "../../../cloudflare/canonical-operations/operations";
+import { localHostedCatalog } from "~/canonical-operations/canonical-operations";
 import type { HostedConversationChannel } from "~/hosted-inference/declarations";
 import { UserId } from "~/identity/model.pure";
 import { HostedAgentSessionId, TranscriptText, TranscriptTurnId } from "~/agent/model.pure";

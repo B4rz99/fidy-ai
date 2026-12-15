@@ -2,8 +2,8 @@ import { type Cause, Clock, Data, Effect, Option, Schema, type Scope } from "eff
 import { McpProtocol, McpSchema } from "effect/ai";
 import { OAuthConfirmationAttempt } from "./declarations";
 import { OAuthNativeReview } from "~/oauth-confirmation/oauth-confirmation-contract";
-import { readBoundedRequestBody } from "../../cloudflare/http/operations";
-import type { RequestBodyPolicy } from "../../cloudflare/http/contract";
+import { readBoundedRequestBody } from "~/http/http";
+import type { RequestBodyPolicy } from "~/http/http-contract";
 
 const [ReviewAttempt, DecisionAttempt] = OAuthConfirmationAttempt.members;
 

@@ -1,7 +1,7 @@
 import { Effect, type PlatformError } from "effect";
 import { Hex } from "effect/encoding";
 
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { digestBytes } from "~/secret-material/secret-material";
 import { browserLoginPairingInvalidBody } from "~/browser-login/declarations";
 
 export const digestVerifier = (value: string): Effect.Effect<string, PlatformError.PlatformError> =>

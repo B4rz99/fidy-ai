@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,

@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { QuotaStatus } from "./model.pure";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { OperationResponse, Unavailable } from "~/shell/public-http/contract";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { OperationResponse, Unavailable } from "~/public-http/declarations";
 
 export const canonicalAllowanceHeaders = {
   allowance: "fidy-canonical-allowance",

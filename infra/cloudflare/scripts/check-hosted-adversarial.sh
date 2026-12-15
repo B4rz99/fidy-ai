@@ -50,7 +50,7 @@ fi
 jq -n --arg main "$root/apps/server/src/ai/openai-evaluation-worker.ts" \
   --arg model "$model" --arg commit "$commit" --arg mode "${mode#--}" \
   '{name:"fidy-hosted-adversarial-local",main:$main,compatibility_date:"2026-09-22",compatibility_flags:["nodejs_compat"],vars:{HOSTED_AI_MODEL:$model,EVALUATION_COMMIT:$commit,EVALUATION_MODE:$mode},observability:{enabled:false}}' > "$config"
-git ls-files --cached --others --exclude-standard -z apps/server/src/hosted-inference apps/server/src/ai apps/server/src/shell/canonical-operations apps/server/src/shell/api.ts apps/server/src/agent bun.lock infra/cloudflare/scripts/check-hosted-adversarial.sh \
+git ls-files --cached --others --exclude-standard -z apps/server/src/hosted-inference apps/server/src/ai apps/server/src/canonical-operations apps/server/src/api.ts apps/server/src/agent bun.lock infra/cloudflare/scripts/check-hosted-adversarial.sh \
   | xargs -0 shasum -a 256 > "$proof/source-sha256.txt"
 python3 "$root/scripts/cli-release/command.py" --timeout 1320 -- bunx --no-install wrangler dev --config "$config" --ip 127.0.0.1 --port "$port" \
   --inspector-ip 127.0.0.1 --inspector-port 0 --show-interactive-dev-session=false \

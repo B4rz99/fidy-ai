@@ -2,7 +2,7 @@ import { Digest } from "effect/crypto";
 import { DaviplataOtpPolicy } from "~/subscription/model.pure";
 import { type WompiBindings } from "~/subscription/subscription-contract";
 
-import { OutboundHttp, type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { OutboundHttp, type OutboundHttpService } from "~/outbound-http/operations";
 import { type Effect, ManagedRuntime, Option, Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 

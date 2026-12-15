@@ -2,7 +2,7 @@ import { CurrentOAuthInvocation } from "~/oauth-agents/oauth-agents-contract";
 import { recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import type { Category } from "~/categories/model.pure";
 import type { LocalMutationResult } from "~/canonical-admission/canonical-admission-contract";
-import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -21,12 +21,12 @@ import {
   missingLocalTransaction,
   reconcileLocalTransactions,
 } from "~/transactions/internal/sqlite-corrections";
-import { type CatalogOperation } from "~/shell/canonical-catalog/contract";
+import { type CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
 } from "~/canonical-admission/canonical-admission";
-import { rawPathId } from "../../cloudflare/http/operations";
+import { rawPathId } from "~/http/http";
 import { captureLocalTransaction } from "~/transactions/internal/sqlite-capture";
 import { readLocalTransactionPage, readUserHistory } from "~/transactions/internal/sqlite-history";
 import { readLocalRequestTotals } from "~/transactions/internal/sqlite-aggregate";

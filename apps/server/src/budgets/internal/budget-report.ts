@@ -1,6 +1,6 @@
 import { BigDecimal, Effect } from "effect";
-import type { CurrencyMismatch } from "~/core/_shared/money";
-import { Money } from "~/core/_shared/money";
+import type { CurrencyMismatch } from "~/kernel/money.pure";
+import { Money } from "~/kernel/money.pure";
 import type {
   AppliedBudgetMonth,
   Budget,

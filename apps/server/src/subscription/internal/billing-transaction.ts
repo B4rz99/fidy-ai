@@ -1,7 +1,7 @@
-import { WompiEnvironment } from "~/shell/secret-material/contract";
+import { WompiEnvironment } from "~/secret-material/declarations";
 import { BillingAttemptId, BillingEmail, EnrollmentMethod } from "~/subscription/model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
-import { Money } from "~/core/_shared/money";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { Money } from "~/kernel/money.pure";
 import { type WompiTransaction } from "./wompi-billing-client";
 import { WompiSourceId, type WompiTransactionId, WompiTransactionReference } from "./wompi-model";
 import { amountInCentsForBilling } from "./billing-rules";

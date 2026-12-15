@@ -1,6 +1,6 @@
 import { PATPairingDirectGroup, PATsGroup } from "~/tokens/declarations";
 import { HttpApi } from "effect/http-api";
-import { matchesRouteTemplate } from "~/shell/public-http/operations";
+import { matchesRouteTemplate } from "~/public-http/operations";
 
 const declared = HttpApi.make("patWorker").add(PATPairingDirectGroup).add(PATsGroup);
 

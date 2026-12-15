@@ -1,5 +1,5 @@
 import { Brand, DateTime } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import {
   HostedActiveRequest,
   HostedContextSection,

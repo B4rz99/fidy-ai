@@ -9,14 +9,11 @@ import {
   decideEmailAdmission,
 } from "~/ingestion/decisions.pure";
 import { verifyEmailAuthentication } from "~/ingestion/operations";
-import { DkimKeyLookup } from "~/shell/outbound-http/operations";
+import { DkimKeyLookup } from "~/outbound-http/operations";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "~/private-objects/private-objects";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import type {
   LocalIngestionEnvironment,
   LocalIngestionRequest,

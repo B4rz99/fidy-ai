@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { Currency } from "~/core/_shared/money";
+import { Currency } from "~/kernel/money.pure";
 import { RecurringSeries, RecurringSeriesId, RecurringSeriesPage } from "~/recurring/model.pure";
 import { pageSize } from "./models";
 

@@ -20,10 +20,10 @@ import {
   noAuthority,
   rateLimited,
 } from "~/canonical-admission/canonical-admission";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { readBoundWebSessionProof } from "~/web-session/web-session";
 import { consentResponse } from "./browser";
 

@@ -9,7 +9,7 @@ import {
   whatsappSignupDisclosure,
 } from "~/consent/operations";
 import { registerUser } from "~/identity/identity";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { stageNotice } from "~/whatsapp/whatsapp";
 import { RegistrationRefused, type SignupReservation } from "~/onboarding/onboarding-contract";
 

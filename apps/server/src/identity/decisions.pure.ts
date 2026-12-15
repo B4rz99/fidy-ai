@@ -1,5 +1,5 @@
 import { DateTime, Effect, Schema } from "effect";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
 import { TrialPeriod, User, type UserId } from "./model.pure";
 
 export const trialPeriodStartingAt = (createdAt: DateTime.Utc): TrialPeriod =>

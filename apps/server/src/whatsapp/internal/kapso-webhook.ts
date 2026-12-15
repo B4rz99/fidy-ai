@@ -1,4 +1,4 @@
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
 import { HostedTurnConfirmation } from "~/agent/declarations";
 import {
   DisclosureDeliveryCorrelationToken,
@@ -42,10 +42,10 @@ import {
   WhatsAppUsername,
 } from "~/identity/model.pure";
 import { TranscriptText } from "~/agent/model.pure";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { okStatus } from "~/shell/public-http/contract";
+import { type OutboundHttpService } from "~/outbound-http/operations";
+import { okStatus } from "~/public-http/declarations";
 
 const maximumReplyButtonTitleLength = 20;
 

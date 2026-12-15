@@ -12,8 +12,8 @@ import {
   makeNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 
 const token = "fin_qqqqqqqq_" + "p".repeat(43);
 

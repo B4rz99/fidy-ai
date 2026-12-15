@@ -1,5 +1,5 @@
-import { UtcTimestamp } from "~/core/_shared/time";
-import { connectionBrowserPaths } from "~/shell/browser-transport/contract";
+import { UtcTimestamp } from "~/kernel/time.pure";
+import { connectionBrowserPaths } from "~/browser-transport/declarations";
 import { Context, Schema } from "effect";
 import type { InstitutionId } from "./model.pure";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
@@ -16,8 +16,8 @@ import {
   OperationResponse,
   ResourceLimited,
   ValidationFailed,
-} from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 const read = operationPolicy({
   access: userOwnedAgentScoped("read"),

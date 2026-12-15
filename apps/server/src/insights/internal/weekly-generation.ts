@@ -1,6 +1,6 @@
 import { type UserId } from "~/identity/model.pure";
 import { type InsightEventId } from "~/insights/model.pure";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 
 export const weeklyReportDeliveryQuery = (
   input: Readonly<{ userId: UserId; insightEventId: InsightEventId }>

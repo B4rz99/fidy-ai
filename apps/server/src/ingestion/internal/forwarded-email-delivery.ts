@@ -1,7 +1,4 @@
-import {
-  sanitizeWorkTrace,
-  workTraceHeaders,
-} from "../../../cloudflare/runtime/telemetry/operations";
+import { sanitizeWorkTrace, workTraceHeaders } from "~/runtime/telemetry/telemetry";
 import { ForwardedEmailWork } from "~/ingestion/ingestion-contract";
 import { workUrl } from "~/ingestion/internal/email-capture/hops";
 import { Data, Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";

@@ -1,6 +1,6 @@
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { constFalse } from "effect/Function";
-import type { DkimKeyLookupService, OutboundHttpFailure } from "~/shell/outbound-http/contract";
+import type { DkimKeyLookupService, OutboundHttpFailure } from "~/outbound-http/declarations";
 import type { DkimVerification, EmailAuthenticationClaim } from "~/ingestion/model.pure";
 import { parseDkimPublicKey } from "~/ingestion/decisions.pure";
 

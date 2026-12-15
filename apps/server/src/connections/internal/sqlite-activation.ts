@@ -1,9 +1,9 @@
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Predicate, Redacted, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { InstitutionId } from "~/connections/model.pure";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 import {
   type ConnectionBankActivation,
   type ConnectionCallbackAdmission,

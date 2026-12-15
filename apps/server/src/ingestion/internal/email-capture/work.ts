@@ -26,7 +26,7 @@ import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { ForwardedEmailWork, type LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { settleSharedEmailCapacity } from "~/ingestion/internal/email-capacity";
 import { type ReadableEmail, fail, nothing, parseReadableEmail } from "./hops";

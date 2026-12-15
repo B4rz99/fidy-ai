@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { browserOrigins } from "../../cloudflare/runtime/contract";
-import { native, nativeUserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { browserOrigins } from "~/runtime/runtime-contract";
+import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
 
 type TransportResult = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
 

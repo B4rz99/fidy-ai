@@ -11,7 +11,7 @@ import {
   repairWeekly,
 } from "~/insights/internal/native-weekly";
 import { recordReminderReply } from "~/insights/internal/local-reminder-attention";
-import { withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { activeChoiceText, handleChoice } from "~/insights/internal/local-reminder-choice";
 import { dispatchDisclosure } from "~/insights/internal/local-disclosure";
 import { type ProactivitySenders, offerProactivity } from "~/insights/internal/proactivity-offer";
@@ -24,7 +24,7 @@ import {
   processReminder,
   repairReminder,
 } from "~/insights/internal/local-reminder";
-import { OutboundHttpLive } from "../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 import { proactivityWorkflowId } from "~/insights/internal/proactivity-workflow";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import {
@@ -47,7 +47,7 @@ import {
   WeeklyQuestionTemplateConfiguration,
 } from "~/whatsapp/declarations";
 import { TemplateSenders } from "~/whatsapp/runtime";
-import { OutboundHttp } from "~/shell/outbound-http/operations";
+import { OutboundHttp } from "~/outbound-http/operations";
 import {
   captureTraceHeaders,
   cloudflareWorkerTelemetry,
@@ -56,7 +56,7 @@ import {
   sanitizeWorkTrace,
   workTraceParent,
   workerRelease,
-} from "../../cloudflare/runtime/telemetry/operations";
+} from "~/runtime/telemetry/telemetry";
 import {
   InsightUnavailable,
   type NativeReminderEnvironment,

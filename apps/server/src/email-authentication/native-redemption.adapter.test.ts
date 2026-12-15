@@ -2,10 +2,10 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
 import { loginMailbox } from "./native-login.test-fixture";
-import { alice } from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { alice } from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const deliveredProof = Effect.fn(function* () {
   const setup = yield* loginMailbox("person@example.test");

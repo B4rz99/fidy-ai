@@ -3,13 +3,13 @@ export {
   TokenAuthorizationClientAnonymousLive,
 } from "~/authorization/runtime";
 
-export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "~/shell/api";
+export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "./api";
 
 export { AppLoginApi, AuthenticatedAppPairing } from "~/web-authentication/declarations";
 
 export { ConnectInstitutionResult } from "~/connections/model.pure";
 
-export { decideOperationAccess } from "~/shell/canonical-policy/operations";
+export { decideOperationAccess } from "~/canonical-policy/operations";
 
 export {
   AtomicBatchCallId,
@@ -19,7 +19,7 @@ export {
   atomicBatchOperation,
   getAtomicBatchInputSchema,
   projectAtomicBatchSchemas,
-} from "~/shell/operations/contract";
+} from "~/operations/declarations";
 
 export {
   HostedTurnApi,
@@ -55,9 +55,9 @@ export {
   ConnectionContinuationReview,
 } from "~/connections/declarations";
 
-export { ResourceLimited } from "~/shell/public-http/contract";
+export { ResourceLimited } from "~/public-http/declarations";
 
-export { TelemetryTraceId } from "~/shell/observability/trace/contract";
+export { TelemetryTraceId } from "~/observability/trace/declarations";
 
 export {
   ActivePATList,
@@ -109,9 +109,9 @@ export { buildPATDisclosure, getTokenShortId, patScopeCopy } from "~/tokens/deci
 
 export { StagedStatementReference, SubmitForExtractionInput } from "~/ingestion/model.pure";
 
-export type { CanonicalInput } from "~/shell/canonical-operations/contract";
+export type { CanonicalInput } from "~/canonical-operations/declarations";
 
-export type { CanonicalSuccess } from "~/shell/canonical-operations/contract";
+export type { CanonicalSuccess } from "~/canonical-operations/declarations";
 
 export { DashboardView, DashboardWidgetView } from "~/dashboard/declarations";
 
@@ -157,7 +157,7 @@ export { SubscriptionStatus, SubscriptionOffers } from "~/subscription/model.pur
 
 export { PriceId } from "~/subscription/model.pure";
 
-export { IanaTimeZone } from "~/core/_shared/context";
+export { IanaTimeZone } from "~/kernel/context.pure";
 
 export { BackupRecoveryCode, RotatedBackupRecoveryCode } from "~/recovery/model.pure";
 
@@ -212,7 +212,7 @@ export type {
 
 export { BudgetMonth } from "~/budgets/model.pure";
 
-export { Currency, currencyMetadata } from "~/core/_shared/money";
+export { Currency, currencyMetadata } from "~/kernel/money.pure";
 
 export {
   CategoryTotal,
@@ -226,7 +226,7 @@ export {
 
 export { Category, CategoryId, categoryIds } from "~/categories/model.pure";
 
-export { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
+export { AppliedDashboardPeriod, DashboardPeriod } from "~/kernel/time.pure";
 
 export { User } from "~/identity/model.pure";
 
@@ -237,7 +237,7 @@ export { BrowserSessionBinding } from "~/web-session/declarations";
 export {
   browserSessionBindingHeader,
   browserSessionBindingPath,
-} from "~/shell/browser-transport/contract";
+} from "~/browser-transport/declarations";
 
 export { Budget, BudgetStatusReport } from "~/budgets/model.pure";
 
@@ -259,6 +259,6 @@ export {
 
 export { ReviewCommand, ReviewDraft } from "~/ingestion/model.pure";
 
-export { telemetryTraceHeader } from "~/shell/browser-transport/contract";
+export { telemetryTraceHeader } from "~/browser-transport/declarations";
 
 export { SampleReviewCommand, SampleReviewResult, sampleReviewPath } from "~/ingestion/model.pure";

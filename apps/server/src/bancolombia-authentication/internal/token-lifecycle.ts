@@ -1,6 +1,6 @@
 import { Clock, Effect, Option, type Redacted, Result, Schema } from "effect";
 import type { HttpClient } from "effect/http";
-import { BancolombiaSandboxHttpRequest } from "~/shell/outbound-http/contract";
+import { BancolombiaSandboxHttpRequest } from "~/outbound-http/declarations";
 import { sandboxHttp } from "./sandbox-http";
 import {
   BancolombiaAuthenticationFailed,

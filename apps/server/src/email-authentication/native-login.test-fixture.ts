@@ -1,11 +1,11 @@
 import { Effect, Schedule, Schema } from "effect";
-import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { native, nativeLoginPlatform } from "../../cloudflare/user-store.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { native, nativeLoginPlatform } from "~/test-support/user-store.test-fixture";
 import { NativeLoginEmailWork, loginDeliverUrl } from "./email-authentication-contract";
-import { alice, seed } from "../../cloudflare/financial-user-store.test-fixture";
+import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
 
 type Owner = Effect.Success<ReturnType<typeof seed>>;
 

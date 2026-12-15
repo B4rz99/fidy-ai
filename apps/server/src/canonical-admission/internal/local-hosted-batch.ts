@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import { Effect, Option, Schema } from "effect";
-import { grantsRequiredTier } from "~/shell/canonical-operations/operations";
-import { AtomicBatchAdmission } from "~/shell/operations/contract";
+import { grantsRequiredTier } from "~/canonical-operations/operations";
+import { AtomicBatchAdmission } from "~/operations/declarations";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalOutcome,

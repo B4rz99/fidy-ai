@@ -3,10 +3,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 import { selectEmailCodeSymbols } from "~/email-authentication/decisions.pure";
 import { UserId } from "~/identity/model.pure";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { sendClaimedProof } from "./proof-delivery";
 import { MailboxWriteUnavailable, mailboxSecretDigest } from "./local-mailbox";
 

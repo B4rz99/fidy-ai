@@ -5,13 +5,15 @@
 
 ## 1. Application shape
 
-| Area            | Responsibility                                                         |
-| --------------- | ---------------------------------------------------------------------- |
-| `src/core/`     | Pure business decisions and domain schemas                             |
-| `src/shell/`    | Operation declarations, orchestration and provider-neutral contracts   |
-| `cloudflare/`   | Native entrypoints, persistence, coordination and background execution |
-| `contracts/`    | Generated public-contract artifacts                                    |
-| `src/client.ts` | Browser/CLI-safe declaration publication                               |
+| Area                | Responsibility                                                                    |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `src/<slice>/`      | Slice-major pure decisions, declarations, application interface, internals, tests |
+| `src/api.ts`        | The canonical API assembly                                                        |
+| `src/workers/`      | Worker entrypoints                                                                |
+| `src/kernel/`       | Money, product context and time                                                   |
+| `src/test-support/` | Shared test harnesses and fixtures                                                |
+| `contracts/`        | Generated public-contract artifacts                                               |
+| `src/client.ts`     | Browser/CLI-safe declaration publication                                          |
 
 `@fidy/server/money` publishes Money values, exact arithmetic and the one locale formatter the web
 and mobile apps render amounts with, so an exact amount reads the same on every client.
@@ -250,7 +252,7 @@ state. See [background operations](../../docs/operations/cloudflare-background-w
 
 ## Further reading
 
-Feature specifications live beside their owners in `src/core/` and `src/shell/`.
+Feature specifications live beside their owners in `src/<slice>/`.
 [ADRs](../../docs/adr/) retain design rationale; [operations](../../docs/operations/) and
 [runbooks](../../docs/runbooks/) retain procedures. Test boundaries and security evidence belong in
 [coding standards](../../CODING_STANDARDS.md#tests) and

@@ -9,7 +9,7 @@ import {
   type WhatsAppInboundEvent,
 } from "~/whatsapp/declarations";
 import { makeWhatsAppDelivery } from "~/whatsapp/runtime";
-import { makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
+import { makeKapsoOutboundHttp } from "~/outbound-http/operations";
 
 export const makeDisclosureSender = (
   input: Readonly<{

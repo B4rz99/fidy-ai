@@ -1,8 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { PrivateObjectUnavailable } from "~/private-objects/private-objects-contract";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import { UserId } from "~/identity/model.pure";

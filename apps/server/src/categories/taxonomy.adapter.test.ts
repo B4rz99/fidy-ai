@@ -5,7 +5,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Miniflare } from "miniflare";
 import { compatibleCategoryReleases, currentCategoryRelease } from "./decisions.pure";
 import { CategoryReference, CategoryTaxonomyRelease, categoryIds } from "./model.pure";
-import { native, workerManifest } from "../../cloudflare/user-store.test-fixture";
+import { native, workerManifest } from "~/test-support/user-store.test-fixture";
 
 const alice = "10000000-0000-4000-8000-000000000051";
 
@@ -89,7 +89,7 @@ const start = Effect.fn(function* (
     concurrency: 2,
   });
 
-  const registry = yield* workerManifest("./core-worker.ts");
+  const registry = yield* workerManifest("./workers/core-worker.ts");
 
   const bindings = {
     SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },

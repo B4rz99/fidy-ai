@@ -2,14 +2,14 @@ import { NodeFileSystem } from "@effect/platform-node";
 import {
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import { type Cause, DateTime, Effect, Array as EffectArray, Option, Schema } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Budget, BudgetStatusReport } from "./model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
-import { encodeMoneyAmount } from "~/core/_shared/money";
-import { AtomicBatchRejected } from "~/shell/operations/contract";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
+import { AtomicBatchRejected } from "~/operations/declarations";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
 const users = [

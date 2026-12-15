@@ -14,15 +14,15 @@ import {
   UpdateTransactionInput,
 } from "./model.pure";
 import { SourceAttestation, SourceAttestationKind } from "~/source-attestation/model.pure";
-import { AppliedDashboardPeriod, DashboardPeriod } from "~/core/_shared/time";
+import { AppliedDashboardPeriod, DashboardPeriod } from "~/kernel/time.pure";
 import {
   NotFound,
   OperationResponse,
   ResourceLimited,
   ValidationFailed,
   createdStatus,
-} from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 const CaptureSource = Schema.Struct({
   transactionId: TransactionId,

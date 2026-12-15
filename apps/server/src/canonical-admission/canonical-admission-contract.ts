@@ -1,13 +1,13 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Context, Data, type Effect, Option, Schema } from "effect";
-import { OperationAccessCaller } from "~/shell/canonical-policy/contract";
+import { OperationAccessCaller } from "~/canonical-policy/declarations";
 import type { AccessTier } from "~/access-tier/model.pure";
 import {
   ErrorCode,
   FieldIssue,
   type SuggestedOperation,
   SuggestedOperation as SuggestedOperationSchema,
-} from "~/shell/public-http/contract";
+} from "~/public-http/declarations";
 
 export const CurrentSuggestionCaller = Context.Reference<
   Readonly<{ accessCaller: OperationAccessCaller; tier: AccessTier }>

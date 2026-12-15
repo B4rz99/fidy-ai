@@ -3,7 +3,7 @@ import type {
   CapturedInterpretationContext,
   InterpretationRevision,
 } from "~/interpretation-evidence/model.pure";
-import type { Currency } from "~/core/_shared/money";
+import type { Currency } from "~/kernel/money.pure";
 import type {
   AccountHints,
   Counterparty,

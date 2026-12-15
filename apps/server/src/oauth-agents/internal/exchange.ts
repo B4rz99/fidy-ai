@@ -1,8 +1,8 @@
 import { Effect, Option, Schema } from "effect";
 import { OAuthRedirect, oauthResource } from "~/oauth-agents/declarations";
 import { OAuthClientId } from "~/oauth-agents/model.pure";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { readBoundedRequestBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { readBoundedRequestBody } from "~/http/http";
 import { BootstrapInvalid } from "./bootstrap";
 
 const CodeExchange = Schema.Struct({

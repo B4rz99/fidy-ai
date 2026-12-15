@@ -1,5 +1,5 @@
 import { Match, Option } from "effect";
-import { dayMs } from "~/core/_shared/time";
+import { dayMs } from "~/kernel/time.pure";
 import { TranscriptText } from "~/agent/model.pure";
 import {
   type CapFacts,

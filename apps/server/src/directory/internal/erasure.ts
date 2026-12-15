@@ -5,13 +5,13 @@ import {
   erasureRegistryName,
 } from "~/erasure/erasure-contract";
 import type { CleanupCommand, CleanupPermission } from "~/erasure-store/erasure-store-contract";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
 import { forgetCallers } from "~/onboarding/onboarding";
 import { UserId } from "~/identity/model.pure";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const pageSize = 8;
 

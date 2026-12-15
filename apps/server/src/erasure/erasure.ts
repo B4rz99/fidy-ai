@@ -1,7 +1,7 @@
 import { recordNativeEvidence } from "~/erasure/internal/native-evidence";
 import { nativeScopeRequest } from "~/erasure/internal/native-scope";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { preserveStoreAlarm, withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { validContinuation } from "~/erasure/internal/control-admission";
 import type { ErasureRegistryNamespace } from "./erasure-contract";
 import { initializeRegistryStorage } from "~/erasure/internal/registry-initialization";

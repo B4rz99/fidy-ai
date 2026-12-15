@@ -1,4 +1,4 @@
-import { OperationAccessCaller, OperationAccessDecision } from "~/shell/canonical-policy/contract";
+import { OperationAccessCaller, OperationAccessDecision } from "~/canonical-policy/declarations";
 import { confirmLocalOAuth } from "~/oauth-confirmation/oauth-confirmation";
 import {
   type Audit,
@@ -11,30 +11,27 @@ import {
   prepareChildren,
   refuseChild,
 } from "./local-batch-plans";
-import type { StoreCapacityUnavailable } from "../../../cloudflare/runtime/sqlite/contract";
+import type { StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { CanonicalRetryKey } from "~/quotas/model.pure";
 import type { UserId } from "~/identity/model.pure";
-import {
-  type CatalogOperation,
-  getBoundOperationCatalog,
-} from "~/shell/canonical-catalog/contract";
-import { grantsRequiredTier } from "~/shell/canonical-operations/operations";
-import { decideOperationPolicy } from "~/shell/canonical-policy/operations";
+import { type CatalogOperation, getBoundOperationCatalog } from "~/canonical-catalog/declarations";
+import { grantsRequiredTier } from "~/canonical-operations/operations";
+import { decideOperationPolicy } from "~/canonical-policy/operations";
 import {
   AtomicBatchCallId,
   atomicBatchChildOperations,
   maximumAtomicBatchCalls,
-} from "~/shell/operations/contract";
-import { type ErrorCode } from "~/shell/public-http/contract";
+} from "~/operations/declarations";
+import { type ErrorCode } from "~/public-http/declarations";
 import {
   maximumTransactionGroupInputBytes,
   maximumTransactionInputBytes,
-} from "../../../cloudflare/canonical-work/contract";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBodyWithSize } from "../../../cloudflare/http/operations";
-import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
+} from "~/canonical-work/canonical-work-contract";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBodyWithSize } from "~/http/http";
+import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalOutcome,

@@ -3,7 +3,7 @@ import { Clock, Effect, type PlatformError, Redacted, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { type AuthenticationProvider } from "~/provider-authentication/declarations";
 import { DisclosureSnapshot } from "~/consent/model.pure";
-import { digestBytes, newSecret } from "../../../cloudflare/secret-material/operations";
+import { digestBytes, newSecret } from "~/secret-material/secret-material";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 
 const successStatus = 200;

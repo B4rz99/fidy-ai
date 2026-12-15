@@ -1,5 +1,5 @@
 import { BigDecimal, DateTime, Effect, Option, Schema } from "effect";
-import type { ReadonlyMoney } from "~/core/_shared/money";
+import type { ReadonlyMoney } from "~/kernel/money.pure";
 import {
   InvalidRecurringEdit,
   type RecurringCommand,

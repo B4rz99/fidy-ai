@@ -2,9 +2,9 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
-import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { browserOrigins } from "../../cloudflare/runtime/contract";
-import { native, nativeOAuthPlatform } from "../../cloudflare/user-store.test-fixture";
+import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { browserOrigins } from "~/runtime/runtime-contract";
+import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 
 type NativeResponse = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;

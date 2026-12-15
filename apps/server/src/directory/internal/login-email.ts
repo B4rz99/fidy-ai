@@ -12,11 +12,11 @@ import {
   loginStartUrl,
   loginVerifyUrl,
 } from "~/email-authentication/email-authentication-contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
+import { boundedJsonBody } from "~/http/http";
+import { RequestBodyPolicy } from "~/http/http-contract";
 import { digestVerifier } from "~/browser-login/browser-login";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { findMailboxRoute } from "./replacement";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));

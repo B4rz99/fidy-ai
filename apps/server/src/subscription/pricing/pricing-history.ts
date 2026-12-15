@@ -3,7 +3,7 @@ import {
   deletionWitness,
   erasureBarrierSchema,
 } from "~/erasure-store/erasure-store";
-import type { StoreHistory } from "../../../cloudflare/runtime/sqlite/contract";
+import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
 import { Schema } from "effect";
 import { Price, SubscriptionOffers } from "~/subscription/model.pure";
 

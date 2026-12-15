@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { detectLocalThresholds } from "~/budgets/internal/native-thresholds";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
-import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
 import { budgetUnavailable, plannedBudgets } from "~/budgets/internal/sqlite-planning";
 import { BudgetMonth } from "./model.pure";

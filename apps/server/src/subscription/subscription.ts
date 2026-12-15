@@ -11,7 +11,7 @@ import {
   runLocalMutation,
 } from "~/canonical-admission/canonical-admission";
 
-import { withStoreCapacity } from "../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import type { LocalMutationResult } from "~/canonical-admission/canonical-admission-contract";
 import {
   repairCancellationAlarm as inspectCancellation,

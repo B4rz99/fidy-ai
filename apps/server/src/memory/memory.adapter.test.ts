@@ -1,19 +1,19 @@
-import { newId } from "../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Option, Schema } from "effect";
 import { expect, it } from "vitest";
 import { Memory, MemoryId, maximumAggregateMemoryTokens } from "./model.pure";
-import { ErrorCode } from "~/shell/public-http/contract";
+import { ErrorCode } from "~/public-http/declarations";
 import {
   alice,
   bob,
   nativeTransactionJourney,
   seed,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import {
   native as fromTestPromise,
   nativeBrowserPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 
 const users = [alice.user, bob.user] as const,
   sessions = [alice.session, bob.session] as const;

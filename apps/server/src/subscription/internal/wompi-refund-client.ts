@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
 import { type RefundAttemptId } from "~/subscription/model.pure";
 import { WompiTransactionId } from "./wompi-model";
 

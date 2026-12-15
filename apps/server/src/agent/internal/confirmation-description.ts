@@ -19,7 +19,7 @@ import {
 import { ResolveNeedsReviewItemInput } from "~/ingestion/declarations";
 import { CanonicalToolEvidence } from "~/agent/model.pure";
 import { type Data, DateTime, Effect, Option, Predicate, Schema } from "effect";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { Budget, CreateBudgetInput, UpdateBudgetInput } from "~/budgets/model.pure";
 import { CreateKeywordRuleInput, KeywordRule } from "~/categories/model.pure";
 import { Memory, RememberInput, ReviseInput } from "~/memory/model.pure";
@@ -29,7 +29,7 @@ import {
   TransactionPairInput,
   UpdateTransactionInput,
 } from "~/transactions/model.pure";
-import { AtomicBatchAdmission } from "~/shell/operations/contract";
+import { AtomicBatchAdmission } from "~/operations/declarations";
 import {
   formatWhatsAppCategory as categoryText,
   formatWhatsAppDate as dateText,

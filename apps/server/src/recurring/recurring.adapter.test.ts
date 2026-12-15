@@ -1,12 +1,12 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { NodeFileSystem } from "@effect/platform-node";
-import { nativePurgePlatform } from "../../cloudflare/user-store.test-fixture";
+import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
   alice,
   makeNativeTransactionJourney,
   type nativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 import { expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schedule, Schema } from "effect";

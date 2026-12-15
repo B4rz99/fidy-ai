@@ -1,11 +1,11 @@
-import publicWorker from "../../cloudflare/public-worker";
+import publicWorker from "~/workers/public-worker";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Clock, Effect, Schema } from "effect";
 import type { Miniflare, Response } from "miniflare";
 import { expect } from "vitest";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 
 const drain = (response: Pick<Response, "arrayBuffer">): Effect.Effect<ArrayBuffer> =>

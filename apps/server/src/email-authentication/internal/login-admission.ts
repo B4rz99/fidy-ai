@@ -8,11 +8,8 @@ import {
   loginAllowanceUrl,
 } from "~/email-authentication/email-authentication-contract";
 import { directoryName } from "~/directory/directory-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { MailboxWriteUnavailable, mailboxProof } from "./local-mailbox";
 
 export const invalidLoginProof = (): Response =>

@@ -1,12 +1,12 @@
 import { type Duration, Effect, Option, Predicate, Schema } from "effect";
 import { type Prompt, Tool } from "effect/ai";
 import { type TranscriptEntry, maximumModelRoundMillis } from "~/agent/model.pure";
-import { operationCatalog } from "~/shell/api";
+import { operationCatalog } from "~/api";
 import {
   HostedOperationWireName,
   hostedOperationBindings,
   hostedToolDescription,
-} from "~/shell/canonical-operations/operations";
+} from "~/canonical-operations/operations";
 import {
   type ApprovedOpenAiModel,
   HostedActiveRequest,

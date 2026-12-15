@@ -1,5 +1,5 @@
 import { Match, Option, Predicate } from "effect";
-import { type JSX, type ReactNode } from "react";
+import { type JSX, type ReactNode, useState } from "react";
 import { ActivityIndicator, Image, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import googleIcon from "../../../assets/login/google.png";
@@ -7,6 +7,7 @@ import logo from "../../../assets/login/fidy-logo.png";
 import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
 import { Control } from "@/ui/control";
+import { TickIcon } from "@/ui/icon";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, rounded, spacing } from "@/ui/tokens";
@@ -48,11 +49,9 @@ const checkboxRadius = 6;
 
 const checkboxBorder = 1.5;
 
-const checkmarkLineHeight = 18;
-
 const screenPadding = 20;
 
-const codeType = { fontSize: 18, lineHeight: 28, letterSpacing: 1 } as const;
+const codeLetterSpacing = 1;
 
 const codeGroupsPerLine = 3;
 
@@ -111,7 +110,7 @@ const ProviderButton = ({
         style={{ width: iconSize, height: iconSize }}
       />
       <Text
-        variant="body"
+        variant="label"
         tone="primary"
         style={[{ flexShrink: 1 }, disabled ? { color: palette.disabledForeground } : null]}
       >
@@ -187,43 +186,20 @@ const Button = ({
   );
 };
 
-type LinkAlignment = "center" | "start";
-
-const noHitSlop = { top: 0, bottom: 0, left: 0, right: 0 } as const;
-
-const linkLayout: Readonly<
-  Record<
-    LinkAlignment,
-    Readonly<{
-      hitSlop: Readonly<Record<keyof typeof noHitSlop, number>>;
-      minHeight: number;
-      textAlign: "center" | "left";
-    }>
-  >
-> = {
-  center: { hitSlop: linkHitSlop, minHeight: 0, textAlign: "center" },
-  start: { hitSlop: noHitSlop, minHeight: control.minimumHeight, textAlign: "left" },
-};
-
 const Link = ({
   children,
   onPress,
-  align,
-}: Readonly<{ children: string; onPress: () => void; align: LinkAlignment }>): JSX.Element => (
+}: Readonly<{ children: string; onPress: () => void }>): JSX.Element => (
   <Control
     accessibilityRole="link"
     onPress={onPress}
-    hitSlop={linkLayout[align].hitSlop}
-    style={({ pressed }) => ({
-      minHeight: linkLayout[align].minHeight,
-      justifyContent: "center",
-      opacity: pressed ? pressedOpacity : 1,
-    })}
+    hitSlop={linkHitSlop}
+    style={({ pressed }) => ({ justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
   >
     <Text
       variant="label"
       tone="primary"
-      style={{ textAlign: linkLayout[align].textAlign, textDecorationLine: "underline" }}
+      style={{ textAlign: "center", textDecorationLine: "underline" }}
     >
       {children}
     </Text>
@@ -263,7 +239,7 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
   Match.value(notice).pipe(
     Match.tagsExhaustive({
       Cancelled: (): NoticeCopy => ({
-        tone: "error",
+        tone: "information",
         title: "Cancelaste el acceso",
         body: cancelledBody[intent],
       }),
@@ -330,6 +306,7 @@ const Consent = ({
   actions,
 }: Readonly<{ accepted: boolean; actions: AuthenticationActions }>): JSX.Element => {
   const palette = usePalette();
+  const [policyPressed, setPolicyPressed] = useState(false);
 
   return (
     <View
@@ -360,25 +337,26 @@ const Consent = ({
           backgroundColor: checkboxFill(palette, accepted, pressed),
         })}
       >
-        {accepted ? (
-          <Text
-            variant="label"
-            tone="primary"
-            maxFontSizeMultiplier={1}
-            style={{ color: palette.onPrimary, lineHeight: checkmarkLineHeight }}
-          >
-            ✓
-          </Text>
-        ) : null}
+        {accepted ? <TickIcon size={iconSize} color={palette.onPrimary} /> : null}
       </Control>
-      <View style={{ flex: 1, alignItems: "flex-start" }}>
-        <Text variant="body" tone="primary">
-          Acepto el tratamiento de datos descrito en la
-        </Text>
-        <Link align="start" onPress={actions.onOpenPolicy}>
+      <Text variant="body" tone="primary" style={{ flex: 1 }}>
+        Acepto el tratamiento de datos descrito en la{" "}
+        <Text
+          variant="body"
+          tone="primary"
+          accessibilityRole="link"
+          onPress={actions.onOpenPolicy}
+          onPressIn={() => setPolicyPressed(true)}
+          onPressOut={() => setPolicyPressed(false)}
+          style={[
+            { textDecorationLine: "underline" },
+            policyPressed ? { color: palette.textSecondary } : null,
+          ]}
+        >
           Política de privacidad
-        </Link>
-      </View>
+        </Text>
+        .
+      </Text>
     </View>
   );
 };
@@ -435,9 +413,7 @@ const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element 
     <Text variant="body" tone="secondary" style={{ textAlign: "center" }}>
       ¿Perdiste el acceso a tu cuenta?
     </Text>
-    <Link align="center" onPress={onOpen}>
-      Recupérala en app.fidyapp.com
-    </Link>
+    <Link onPress={onOpen}>Recupérala en app.fidyapp.com</Link>
   </View>
 );
 
@@ -458,13 +434,9 @@ const IntentSwitch = ({
       {intent === "signup" ? "¿Ya tienes cuenta?" : "¿Es tu primera vez?"}
     </Text>
     {intent === "signup" ? (
-      <Link align="center" onPress={() => onIntent("login")}>
-        Inicia sesión
-      </Link>
+      <Link onPress={() => onIntent("login")}>Inicia sesión</Link>
     ) : (
-      <Link align="center" onPress={() => onIntent("signup")}>
-        Crea tu cuenta
-      </Link>
+      <Link onPress={() => onIntent("signup")}>Crea tu cuenta</Link>
     )}
   </View>
 );
@@ -615,7 +587,10 @@ const RecoveryCodeView = ({
           tone="primary"
           selectable
           accessibilityLabel={`Código de recuperación ${code}`}
-          style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", ...codeType }}
+          style={{
+            fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+            letterSpacing: codeLetterSpacing,
+          }}
         >
           {groupsOf(code)}
         </Text>

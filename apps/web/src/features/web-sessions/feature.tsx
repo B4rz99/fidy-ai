@@ -1,5 +1,6 @@
 import { Logout02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useRouter } from "@tanstack/react-router";
 import type { JSX } from "react";
 import { useLogoutAction } from "@/session/logout";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
@@ -25,7 +26,13 @@ const LogoutEverywhereFailed = (): JSX.Element => (
 );
 
 export const LogoutEverywhereFeature = (): JSX.Element => {
-  const { waiting, failed, onLogout } = useLogoutAction("logoutEverywhere");
+  const router = useRouter();
+
+  const { waiting, failed, onLogout } = useLogoutAction({
+    request: "logoutEverywhere",
+    webAuthClient: router.options.context.webAuthClient,
+    navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
+  });
 
   return (
     <section aria-label="Sesiones" className="settings-section">

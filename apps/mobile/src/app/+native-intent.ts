@@ -1,4 +1,10 @@
-const providerReturnPath = "auth/return";
+import { appProviderReturn } from "@fidy/server/client";
+
+const schemeSeparator = "://";
+
+const providerReturnPath = appProviderReturn.slice(
+  appProviderReturn.indexOf(schemeSeparator) + schemeSeparator.length
+);
 
 export const redirectSystemPath = ({
   path,

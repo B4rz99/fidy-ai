@@ -16,6 +16,7 @@ export {
   appProviderReturn,
   appProviderReturnParameter,
   appProviderTicketParameter,
+  ProviderRefusal,
 } from "~/provider-authentication/declarations";
 
 export { ConnectInstitutionResult } from "~/connections/model.pure";

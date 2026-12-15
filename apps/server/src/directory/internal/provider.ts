@@ -493,6 +493,32 @@ const appProvider = (path: string): Option.Option<AuthenticationProvider> =>
     )
   );
 
+const postProvider = Effect.fn(function* (
+  request: Request,
+  environment: Environment,
+  {
+    provider,
+    carrier,
+    paths,
+  }: Readonly<{
+    provider: AuthenticationProvider;
+    carrier: WebSessionCarrier;
+    paths: Readonly<{ start: string; complete: string }>;
+  }>
+) {
+  if (request.method !== "POST") return invalidProvider();
+
+  const path = new URL(request.url).pathname;
+
+  if (path === paths.start) return yield* startAttempt(request, environment, { provider, carrier });
+
+  return yield* routeProvider(request, environment, {
+    provider,
+    carrier,
+    complete: path === paths.complete,
+  });
+});
+
 const appProviderRequest = Effect.fn(function* (
   request: Request,
   environment: Environment,
@@ -507,17 +533,7 @@ const appProviderRequest = Effect.fn(function* (
       : invalidProvider();
   }
 
-  if (request.method !== "POST") return invalidProvider();
-
-  if (path === paths.start) {
-    return yield* startAttempt(request, environment, { provider, carrier: "app" });
-  }
-
-  return yield* routeProvider(request, environment, {
-    provider,
-    carrier: "app",
-    complete: path === paths.complete,
-  });
+  return yield* postProvider(request, environment, { provider, carrier: "app", paths });
 });
 
 export const providerRequest = Effect.fn(function* (request: Request, environment: Environment) {
@@ -531,15 +547,5 @@ export const providerRequest = Effect.fn(function* (request: Request, environmen
 
   if (request.method === "GET") return yield* getProvider(request, environment, provider);
 
-  if (request.method !== "POST") return invalidProvider();
-
-  if (path === paths.start) {
-    return yield* startAttempt(request, environment, { provider, carrier: "browser" });
-  }
-
-  return yield* routeProvider(request, environment, {
-    provider,
-    carrier: "browser",
-    complete: path === paths.complete,
-  });
+  return yield* postProvider(request, environment, { provider, carrier: "browser", paths });
 });

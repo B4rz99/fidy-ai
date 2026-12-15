@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { type ComponentProps, type JSX, type ReactNode } from "react";
 import { useLogoutAction } from "@/session/logout";
 import { useSession } from "@/session/session-context";
@@ -70,7 +70,13 @@ export const ApplicationShell = ({
   prepareNavigation,
 }: ApplicationShellProps): JSX.Element => {
   const desktop = useDesktopViewport();
-  const logout = useLogoutAction("logout");
+  const router = useRouter();
+
+  const logout = useLogoutAction({
+    request: "logout",
+    webAuthClient: router.options.context.webAuthClient,
+    navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
+  });
 
   return (
     <ApplicationSurface>

@@ -1,6 +1,7 @@
 import {
   AppProviderReturnProof,
   type BackupRecoveryCode,
+  ProviderRefusal,
   type StartedBrowserLoginPairing,
   appProviderPaths,
   appProviderReturnParameter,
@@ -10,7 +11,6 @@ import { Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SessionFailure } from "@/session/contract";
 import type { AppLoginClient } from "@/session/pairing";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import { retryLimited } from "@/transport/limits";
 import type { AttemptIntent, Provider, ProviderSheet, SheetOutcome } from "./contract";
 
 export type ProviderAttempt = AttemptIntent &
@@ -31,7 +31,7 @@ const logged =
       Effect.andThen(Effect.fail(failure(reason)))
     );
 
-const isInvalid = Schema.is(Schema.Struct({ status: Schema.Literal("invalid") }));
+const isRefusal = Schema.is(ProviderRefusal);
 
 const authorizeUrl = (
   { apiOrigin, provider }: ProviderAttempt,
@@ -75,10 +75,7 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
           ? { ...proof, intent: attempt.intent, consentRevision: attempt.consentRevision }
           : { ...proof, intent: attempt.intent },
     })
-    .pipe(
-      retryLimited,
-      Effect.catch(logged("Provider authentication did not start", "Unavailable"))
-    );
+    .pipe(Effect.catch(logged("Provider authentication did not start", "Unavailable")));
 
   const outcome = yield* sheet
     .open(authorizeUrl(attempt, ticket))
@@ -86,10 +83,7 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
 
   const { status } = yield* client.appProviderAuthentication
     .status({ params, payload: proof })
-    .pipe(
-      retryLimited,
-      Effect.catch(logged("Provider authentication status was not read", "ApprovalUncertain"))
-    );
+    .pipe(Effect.catch(logged("Provider authentication status was not read", "ApprovalUncertain")));
 
   if (status === "rejected") return yield* failure("ApprovalRefused");
 
@@ -106,9 +100,8 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
   const completion = yield* client.appProviderAuthentication
     .complete({ params, payload: { ...proof, returnProof: returnProof.value } })
     .pipe(
-      retryLimited,
       Effect.catch((cause) =>
-        isInvalid(cause)
+        isRefusal(cause) && cause.status === "invalid"
           ? Effect.fail(failure("ApprovalRefused"))
           : logged("Provider authentication did not complete", "ApprovalUncertain")(cause)
       )

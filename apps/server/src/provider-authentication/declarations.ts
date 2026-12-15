@@ -138,13 +138,15 @@ export const WebSignupDisclosure = Schema.Struct({
   policy: Schema.Struct({ publicUrl: PolicyUrl }),
 });
 
-const Refusal = Schema.Struct({ status: Schema.Literals(["invalid", "unavailable"]) });
+export const ProviderRefusal = Schema.Struct({
+  status: Schema.Literals(["invalid", "unavailable"]),
+});
 
 export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentication")
   .add(
     HttpApiEndpoint.get("disclosure", providerPaths.disclosure, {
       success: WebSignupDisclosure,
-      error: HttpApiSchema.status(unavailableStatus)(Refusal),
+      error: HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
     })
   )
   .add(
@@ -152,8 +154,8 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: StartProviderAuthentication,
       success: Schema.Struct({ authorizationUrl: Schema.String }),
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   )
@@ -161,7 +163,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
     HttpApiEndpoint.post("status", providerPaths.status, {
       payload: ProviderBrowserProof,
       success: ProviderAuthenticationStatus,
-      error: HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
     })
   )
   .add(
@@ -169,8 +171,8 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: ProviderBrowserProof,
       success: ProviderCompletion,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   )
@@ -179,10 +181,10 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: ProviderBrowserProof,
       success: ProviderLinked,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
         HttpApiSchema.status(providerLinkStaleStatus)(ProviderLinkStale),
         HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   )
@@ -191,10 +193,10 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: ProviderBrowserProof,
       success: ProviderLinked,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
         HttpApiSchema.status(providerLinkStaleStatus)(ProviderLinkStale),
         HttpApiSchema.status(providerLinkConflictStatus)(ProviderLinkConflict),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   )
@@ -203,8 +205,8 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: StartProviderAuthentication,
       success: Schema.Struct({ authorizationUrl: Schema.String }),
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   )
@@ -212,7 +214,7 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
     HttpApiEndpoint.post("statusMicrosoft", microsoftProviderPaths.status, {
       payload: ProviderBrowserProof,
       success: ProviderAuthenticationStatus,
-      error: HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
     })
   )
   .add(
@@ -220,8 +222,8 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
       payload: ProviderBrowserProof,
       success: ProviderCompletion,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   );
@@ -232,7 +234,7 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
   .add(
     HttpApiEndpoint.get("disclosure", providerPaths.disclosure, {
       success: WebSignupDisclosure,
-      error: HttpApiSchema.status(unavailableStatus)(Refusal),
+      error: HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
     })
   )
   .add(
@@ -241,8 +243,8 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
       payload: StartAppProviderAuthentication,
       success: StartedAppProviderAuthentication,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     }).annotate(
       OpenApi.Description,
@@ -254,7 +256,7 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
       params: AppProviderParams,
       payload: ProviderBrowserProof,
       success: ProviderAuthenticationStatus,
-      error: HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
     })
   )
   .add(
@@ -263,8 +265,8 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
       payload: CompleteAppProviderAuthentication,
       success: ProviderCompletion,
       error: [
-        HttpApiSchema.status(providerLinkInvalidStatus)(Refusal),
-        HttpApiSchema.status(unavailableStatus)(Refusal),
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
   );

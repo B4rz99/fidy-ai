@@ -1,9 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useRouter } from "@tanstack/react-router";
 import { Cause, Effect } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { reportBrowserDefect } from "@/transport/browser-defects";
+import type { WebAuthClient } from "@/transport/client";
 import { useSession } from "./session-context";
 
 type LogoutTrigger = (input: Readonly<{ onLoggedOut: () => void }>) => void;
@@ -11,9 +11,9 @@ type LogoutTrigger = (input: Readonly<{ onLoggedOut: () => void }>) => void;
 const createLogoutOperation =
   <A, E, R>(
     logout: Effect.Effect<A, E, R>
-  ): ((input: Readonly<{ onLoggedOut: () => void }>) => Effect.Effect<void, never, R>) =>
+  ): ((input: Readonly<{ onLoggedOut: () => void }>) => Effect.Effect<void, E, R>) =>
   ({ onLoggedOut }) =>
-    logout.pipe(Effect.andThen(Effect.sync(onLoggedOut)), Effect.orDie);
+    logout.pipe(Effect.andThen(Effect.sync(onLoggedOut)));
 
 const completeLogoutNavigation = ({
   completeLogout,
@@ -34,10 +34,16 @@ const completeLogoutNavigation = ({
 
 export type LogoutAction = Readonly<{ waiting: boolean; failed: boolean; onLogout: () => void }>;
 
-export const useLogoutAction = (request: "logout" | "logoutEverywhere"): LogoutAction => {
-  const router = useRouter();
+export const useLogoutAction = ({
+  request,
+  webAuthClient,
+  navigate,
+}: Readonly<{
+  request: "logout" | "logoutEverywhere";
+  webAuthClient: WebAuthClient;
+  navigate: () => Promise<void>;
+}>): LogoutAction => {
   const { completeLogout } = useSession();
-  const { webAuthClient } = router.options.context;
 
   const [logout] = useState(() =>
     webAuthClient.runtime.fn<{ onLoggedOut: () => void }>()(
@@ -58,7 +64,7 @@ export const useLogoutAction = (request: "logout" | "logoutEverywhere"): LogoutA
       if (status.waiting) return;
       completeLogoutNavigation({
         completeLogout,
-        navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
+        navigate,
         runLogout,
       });
     },

@@ -166,6 +166,11 @@ const makeLoadUser = (
         )
       ),
       Effect.andThen(projectedSession(registry)),
+      Effect.tapError((cause) =>
+        isUnauthenticatedError(cause)
+          ? Effect.void
+          : Effect.logWarning("The current User was not read", failureDiagnostic(cause))
+      ),
       Effect.catchIf(isUnauthenticatedError, () =>
         Effect.andThen(
           registry.endIfCurrent(session),
@@ -252,11 +257,7 @@ export class WebSessionOwner extends Context.Service<
 
       return yield* loadUser.pipe(
         Effect.catch((failure) =>
-          failure.reason === "SignedOut"
-            ? Effect.succeed(signedOut)
-            : Effect.logWarning("WebSession state kept the last projection", {
-                reason: failure.reason,
-              }).pipe(Effect.andThen(projected))
+          failure.reason === "SignedOut" ? Effect.succeed(signedOut) : projected
         )
       );
     }).pipe(Effect.withSpan("WebSessionOwner.state"));

@@ -16,7 +16,6 @@ import type { AppLoginClient } from "@/session/pairing";
 import { ApiOrigin, WebSessionOwner, sessionAtom, sessionEndedAtom } from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
-import { retryLimited } from "@/transport/limits";
 import {
   type AuthenticationNotice,
   type AuthenticationState,
@@ -125,7 +124,6 @@ const updateChoosing = (owner: Owner, change: (state: Choosing) => Choosing): Ef
 
 const disclosureOf = ({ client }: Dependencies): Effect.Effect<DisclosureState> =>
   client.appProviderAuthentication.disclosure().pipe(
-    retryLimited,
     Effect.map(({ revision, text, policy }) =>
       DisclosureReady.make({
         disclosure: { revision, text, policyUrl: policy.publicUrl },

@@ -5,7 +5,7 @@ import type { UserId } from "~/identity/model.pure";
 import type { OAuthConnectionId } from "~/oauth-agents/model.pure";
 import type { PATScopes } from "~/tokens/model.pure";
 import { DisclosureSnapshot } from "./model.pure";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 import { type PATGrantSelection, type PairingGrantSelection } from "~/tokens/declarations";
 import { type FreshSessionSubject } from "~/web-session/declarations";
 

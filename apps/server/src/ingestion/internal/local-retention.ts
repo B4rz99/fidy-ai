@@ -8,10 +8,7 @@ import {
 } from "~/ingestion/internal/email-capture/upkeep";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Array as Arr, Effect, Option, Schema } from "effect";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { erasePrivateObject } from "~/private-objects/private-objects";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 

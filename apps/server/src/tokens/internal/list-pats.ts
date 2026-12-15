@@ -9,8 +9,8 @@ import {
   TokenShortId,
 } from "~/tokens/model.pure";
 import type { UserId } from "~/identity/model.pure";
-import { Unavailable } from "~/shell/public-http/contract";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import { Unavailable } from "~/public-http/declarations";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import type { FreshSessionSubject } from "~/web-session/declarations";
 import { liveSessionConditions } from "~/web-session/operations";

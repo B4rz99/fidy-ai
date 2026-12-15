@@ -1,8 +1,8 @@
 import { maximumSubmissionInputBytes } from "~/ingestion/ingestion-contract";
 import { SubmitForExtractionInput } from "~/ingestion/declarations";
 import { type Effect, type Option, Schema } from "effect";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 
 const HTTP_BAD_REQUEST = 400;
 

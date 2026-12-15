@@ -8,8 +8,8 @@ import {
   nativeBrowserWrite,
   nativeTransactionJourney,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

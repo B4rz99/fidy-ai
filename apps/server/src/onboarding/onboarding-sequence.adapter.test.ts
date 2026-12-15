@@ -8,8 +8,8 @@ import {
   type InboundContent,
   inboundWith,
   signedWebhook,
-} from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 
 const secret = "callback-fixture-secret";
 

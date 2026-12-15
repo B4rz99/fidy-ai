@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Schema } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { Widget } from "./model.pure";
 import { dashboardProjectionRanges } from "./decisions.pure";
 

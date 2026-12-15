@@ -5,9 +5,9 @@ import {
   CapturedInterpretationContext,
   InterpretationRevision,
 } from "~/interpretation-evidence/model.pure";
-import { Money } from "~/core/_shared/money";
+import { Money } from "~/kernel/money.pure";
 import { ProviderMessageEvidence } from "~/provider-evidence/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { Direction, TransactionExtraction, TransactionId } from "~/transactions/model.pure";
 
 export const CaptureOccurrence = Schema.Union([

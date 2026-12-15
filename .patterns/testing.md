@@ -14,21 +14,21 @@ Run commands from the repository root; test paths are **relative to the selected
 Select a gate with `bun run verify -- --group unit` (or another group); mutation testing is opt-in
 through `--group mutation`.
 
-| Test location                                                 | Command from repository root                                          |
-| ------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `apps/server/test/core/`                                      | `bun run --cwd apps/server test:core <path> --coverage.enabled=false` |
-| `apps/server/src/shell/` (including canonical catalog/policy) | `bun run --cwd apps/server test <path> --coverage.enabled=false`      |
-| `apps/server/src/whatsapp/`                                   | `bun run --cwd apps/server test:whatsapp <path>`                      |
-| `apps/server/src/ingestion/`                                  | `bun run --cwd apps/server test:email-interpretation <path>`          |
-| `apps/server/cloudflare/`                                     | `bun run --cwd apps/server test:cloudflare <path>`                    |
-| `apps/server/tools/contracts/`                                | `bun run --cwd apps/server test:contracts <path>`                     |
-| `apps/web/src/` or web script tests                           | `bun run --cwd apps/web test <path>`                                  |
-| `apps/cli/src/`                                               | `bun run --cwd apps/cli test <path>`                                  |
-| `infra/cloudflare/`                                           | `bun run --cwd infra/cloudflare test <path>`                          |
+| Test location                                   | Command from repository root                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `apps/server/src/kernel/` (`*.pure.test.ts`)    | `bun run --cwd apps/server test:core <path> --coverage.enabled=false` |
+| `apps/server/src/` (colocated shell unit tests) | `bun run --cwd apps/server test <path> --coverage.enabled=false`      |
+| `apps/server/src/whatsapp/`                     | `bun run --cwd apps/server test:whatsapp <path>`                      |
+| `apps/server/src/ingestion/`                    | `bun run --cwd apps/server test:email-interpretation <path>`          |
+| `apps/server/tools/cloudflare/`                 | `bun run --cwd apps/server test:cloudflare <path>`                    |
+| `apps/server/tools/contracts/`                  | `bun run --cwd apps/server test:contracts <path>`                     |
+| `apps/web/src/` or web script tests             | `bun run --cwd apps/web test <path>`                                  |
+| `apps/cli/src/`                                 | `bun run --cwd apps/cli test <path>`                                  |
+| `infra/cloudflare/`                             | `bun run --cwd infra/cloudflare test <path>`                          |
 
 ```sh
-bun run --cwd apps/server test:core test/core/_shared/money.test.ts --coverage.enabled=false
-bun run --cwd apps/server test test/shell/canonical-catalog/contract.test.ts --coverage.enabled=false
+bun run --cwd apps/server test:core src/kernel/money.pure.test.ts --coverage.enabled=false
+bun run --cwd apps/server test src/canonical-catalog/declarations.test.ts --coverage.enabled=false
 bun run --cwd apps/web test test/transport/client.node.test.ts
 ```
 

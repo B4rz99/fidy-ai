@@ -1,7 +1,4 @@
-import {
-  sanitizeWorkTrace,
-  workTraceHeaders,
-} from "../../../cloudflare/runtime/telemetry/operations";
+import { sanitizeWorkTrace, workTraceHeaders } from "~/runtime/telemetry/telemetry";
 import type { WorkflowStepConfig } from "cloudflare:workers";
 import { Cause, Data, Effect, Exit, Layer, ManagedRuntime, Option, Ref, Schema } from "effect";
 import {

@@ -6,9 +6,9 @@ import {
   supportApprovalUrl,
 } from "~/directory/directory-contract";
 import { Effect, Option } from "effect";
-import { type OwnedStatement } from "~/shell/owner-write/contract";
+import { type OwnedStatement } from "~/owner-write/declarations";
 import { type SupportAccessConfiguration } from "./recovery-contract";
-import { accessSigningKeysOutboundHttp } from "~/shell/outbound-http/operations";
+import { accessSigningKeysOutboundHttp } from "~/outbound-http/operations";
 import { handleSupportProof } from "~/recovery/internal/support-recovery";
 
 export { recoveryCodeDigest, sampleRecoveryCode } from "~/recovery/internal/material";

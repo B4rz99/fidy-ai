@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { maxWhatsAppWebhookBytes } from "~/consent/declarations";
-import { browser, chatWith, signedWebhook } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { inboundWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { browser, chatWith, signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
+import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const caller = "CO.Original";
 

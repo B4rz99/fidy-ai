@@ -27,8 +27,8 @@ import {
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "~/web-session/web-session";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 import { deliveryAcknowledgmentWindowMs, pendingExecutionRecoveryMs } from "~/agent/agent-contract";
 
 export const channelStatus = {

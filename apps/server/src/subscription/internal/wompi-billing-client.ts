@@ -1,5 +1,5 @@
-import { WompiEnvironment } from "~/shell/secret-material/contract";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
+import { WompiEnvironment } from "~/secret-material/declarations";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
 import {
   Config,
   Context,
@@ -18,8 +18,8 @@ import {
   WompiTransactionReference,
 } from "./wompi-model";
 import { type BillingEmail, type EnrollmentMethod } from "~/subscription/model.pure";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
-import { OutboundHttp, type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
+import { OutboundHttp, type OutboundHttpService } from "~/outbound-http/operations";
 
 const successfulStatusMinimum = 200;
 

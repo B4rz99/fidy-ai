@@ -1,7 +1,7 @@
 import { defaultDashboard } from "~/dashboard/decisions.pure";
 import { categoryIds } from "~/categories/model.pure";
 import { type DashboardDocument, WidgetId } from "~/dashboard/model.pure";
-import { transactionId } from "../../../cloudflare/canonical-work/operations";
+import { transactionId } from "~/canonical-work/canonical-work";
 
 export const defaultDocument = (): DashboardDocument =>
   defaultDashboard({

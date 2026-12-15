@@ -3,10 +3,10 @@ import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canoni
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "~/identity/model.pure";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import type { CreateTransactionInput } from "~/transactions/model.pure";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { recordActivation } from "~/onboarding/onboarding";
 import {
   CanonicalAdmissionUnavailable,

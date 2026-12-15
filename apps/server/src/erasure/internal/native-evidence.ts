@@ -3,10 +3,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { ErasureCustodyAdmission } from "~/erasure/erasure-contract";
 import { validContinuation } from "./control-admission";
 import { recoveryWindowMs } from "./retention-policy";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const acceptedStatus = 202,
   conflictStatus = 409;

@@ -1,5 +1,5 @@
 import { type BigDecimal, DateTime, Duration, Effect, Option } from "effect";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { type WompiBillingStatus } from "./wompi-model";
 
 export const amountInCentsForBilling = (

@@ -7,8 +7,8 @@ import {
   bob,
   makeNativeTransactionJourney,
   nativeBrowserWrite,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 

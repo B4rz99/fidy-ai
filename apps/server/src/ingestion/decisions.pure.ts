@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { allowancePeriod } from "~/quotas/decisions.pure";
 import type { AccessTier } from "~/access-tier/model.pure";
-import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/core/_shared/money";
+import { Currency, Money, type ReadonlyMoney, encodeMoneyAmount } from "~/kernel/money.pure";
 import type { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { Counterparty, TransactionExtraction } from "~/transactions/model.pure";
 import {

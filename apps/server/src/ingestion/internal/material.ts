@@ -1,10 +1,10 @@
 import { DateTime, Schema } from "effect";
-import { ServiceMarket } from "~/core/_shared/context";
+import { ServiceMarket } from "~/kernel/context.pure";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
 } from "~/interpretation-evidence/model.pure";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import {
   EmailSourceFormat,
   IngestSampleId,

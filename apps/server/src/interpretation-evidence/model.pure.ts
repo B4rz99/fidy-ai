@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
 
 const maximumInterpretationRevisionLength = 80;
 

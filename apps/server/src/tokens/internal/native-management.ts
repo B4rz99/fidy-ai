@@ -26,9 +26,9 @@ import {
   recordPATActivityQuery,
   recordPATList,
 } from "~/audit/operations";
-import { type CatalogOperation } from "~/shell/canonical-catalog/contract";
+import { type CatalogOperation } from "~/canonical-catalog/declarations";
 import { liveWebSessionAuthority } from "~/identity/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import {
   type CanonicalRejection,
   type LocalMutationResult,
@@ -36,7 +36,7 @@ import {
   unauthenticatedRejection,
 } from "~/canonical-admission/canonical-admission-contract";
 import { readBoundWebSessionProof } from "~/web-session/web-session";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { PATUnavailable } from "~/tokens/tokens-contract";
 
 const read = Effect.fn(function* (statement: OwnedStatement) {

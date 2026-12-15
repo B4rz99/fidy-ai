@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Predicate, Schema } from "effect";
 import { expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
-import { alice, bob } from "../../cloudflare/financial-user-store.test-fixture";
+import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
 import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
-import { native, nativeOAuthPlatform } from "../../cloudflare/user-store.test-fixture";
+import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());

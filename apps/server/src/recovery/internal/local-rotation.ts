@@ -8,15 +8,12 @@ import {
   directoryName,
   rotateRecoveryRouteUrl,
 } from "~/directory/directory-contract";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   canonicalAdmissionUnavailable,
   noAuthority,
 } from "~/canonical-admission/canonical-admission";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { recoveryCodeDigest, sampleRecoveryCode } from "./material";
 
 type Rotation = typeof RecoveryRotation.Type;

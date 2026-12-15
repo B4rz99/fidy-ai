@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { type InboundContent, inboundWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
+import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
 
 const secret = "callback-fixture-secret";
 

@@ -1,7 +1,7 @@
 import { BigDecimal, Data, DateTime, Schema, Struct } from "effect";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
-import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
+import { Currency, Money, type ReadonlyMoney } from "~/kernel/money.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { CategoryId } from "~/categories/model.pure";
 
 export const BudgetId = Schema.String.check(Schema.isUUID())

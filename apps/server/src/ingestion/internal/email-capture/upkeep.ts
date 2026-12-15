@@ -5,8 +5,8 @@ import { UserId } from "~/identity/model.pure";
 import { ConsentSubject } from "~/consent/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { erasePrivateObject, userPrivateObjectPrefix } from "~/private-objects/private-objects";
-import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
-import { captureWorkTrace } from "../../../../cloudflare/runtime/telemetry/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { captureWorkTrace } from "~/runtime/telemetry/telemetry";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import {
   settleSharedEmailCapacity,

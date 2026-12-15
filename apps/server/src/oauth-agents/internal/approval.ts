@@ -6,7 +6,7 @@ import {
   type OAuthReviewChoice,
 } from "~/oauth-agents/declarations";
 import type { FreshSessionSubject } from "~/web-session/declarations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { freshSessionConditions } from "~/web-session/operations";
 import { protectConsentStatement } from "~/consent/operations";
 

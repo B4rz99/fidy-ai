@@ -4,8 +4,8 @@ import {
   AtomicBatchEligible,
   browserOperationPolicy,
   freshWebSessionOnly,
-} from "~/shell/canonical-policy/contract";
-import { OperationResponse } from "~/shell/public-http/contract";
+} from "~/canonical-policy/declarations";
+import { OperationResponse } from "~/public-http/declarations";
 
 const rotateBackupRecoveryCode = HttpApiEndpoint.post(
   "rotateBackupRecoveryCode",

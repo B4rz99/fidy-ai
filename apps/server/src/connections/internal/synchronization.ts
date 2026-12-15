@@ -7,11 +7,8 @@ import {
   type SynchronizationProvider,
   SynchronizationWork,
 } from "~/connections/connections-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { prepareConnectionMovement } from "~/transactions/transactions";
 import { commitLocalPlan } from "~/canonical-admission/canonical-admission";
 import { institutionsForUser } from "./institution-registration";

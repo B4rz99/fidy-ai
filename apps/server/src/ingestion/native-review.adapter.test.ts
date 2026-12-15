@@ -5,8 +5,8 @@ import { expect } from "vitest";
 import {
   alice,
   makeNativeTransactionJourney,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { type ReviewCommand } from "./model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();

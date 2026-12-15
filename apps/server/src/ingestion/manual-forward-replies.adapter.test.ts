@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import {
   forwardingJourney,
   manualForward,

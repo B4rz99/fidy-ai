@@ -13,9 +13,9 @@ import {
   type WhatsAppSentMessage,
   consentAcceptanceButtonId,
 } from "~/whatsapp/declarations";
-import { TelemetryHttpStatus } from "~/shell/observability/contract";
-import { type OutboundHttpFailure, OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import { OutboundHttp, type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { TelemetryHttpStatus } from "~/observability/declarations";
+import { type OutboundHttpFailure, OutboundHttpRequest } from "~/outbound-http/declarations";
+import { OutboundHttp, type OutboundHttpService } from "~/outbound-http/operations";
 import {
   firstServerErrorStatus,
   forbiddenStatus,
@@ -24,8 +24,8 @@ import {
   requestTimeoutStatus,
   tooManyRequestsStatus,
   unauthorizedStatus,
-} from "~/shell/public-http/contract";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
+} from "~/public-http/declarations";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";
 
 const maximumReplyButtonBodyLength = 1024;

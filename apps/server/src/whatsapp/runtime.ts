@@ -14,7 +14,7 @@ import { buildNoticeTemplateSender } from "~/whatsapp/internal/notice-template";
 import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/identity/model.pure";
 import { TranscriptText } from "~/agent/model.pure";
 import { makeWhatsAppDelivery } from "~/whatsapp/internal/kapso-client";
-import { OutboundHttp, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
+import { OutboundHttp, makeKapsoOutboundHttp } from "~/outbound-http/operations";
 import {
   type HostedDeliveryCorrelationToken,
   type InsightTemplateSender,

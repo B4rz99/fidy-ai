@@ -3,7 +3,7 @@ import type { SqlClient } from "effect/sql";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { committedPendingAttempt } from "~/directory/directory-contract";
 import type { WhatsAppInboundContent } from "~/whatsapp/declarations";
-import type { StoreCapacity } from "../../cloudflare/runtime/sqlite/contract";
+import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
 import { PhoneSuffix, WhatsAppConnectionSetback } from "./declarations";
 import { PendingConsentExchangeId, Sha256Digest } from "~/consent/model.pure";
 import { UserId, WhatsAppAddress } from "~/identity/model.pure";

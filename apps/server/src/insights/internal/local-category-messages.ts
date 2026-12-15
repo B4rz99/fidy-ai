@@ -7,9 +7,9 @@ import {
   type ProactivityTemplateSender,
 } from "~/whatsapp/declarations";
 import { protectConsentStatement } from "~/consent/operations";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 
-import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
 
 const rows = Schema.Array(
   Schema.Struct({

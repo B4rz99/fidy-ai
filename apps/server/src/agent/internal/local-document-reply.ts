@@ -1,11 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { TranscriptText } from "~/agent/model.pure";
 import { applyTool } from "./local-tool";
 import { type HostedCatalog, type LocalTurn } from "./local-turn";
 import { liveTurn, propose } from "./local-turn-store";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
 const recheckMs = 1000;
 

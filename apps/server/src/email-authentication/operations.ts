@@ -3,7 +3,7 @@ import type {
   CanonicalImplementationCaller,
   CanonicalInput,
   CanonicalSuccess,
-} from "~/shell/canonical-operations/contract";
+} from "~/canonical-operations/declarations";
 import {
   EmailAuthenticationGroup,
   type EmailReplacementFreshPairingRequiredApi,
@@ -16,12 +16,12 @@ import {
 import { Context, Effect, Option, Predicate } from "effect";
 import { UserId } from "~/identity/model.pure";
 import { WebSessionId } from "~/web-session/model.pure";
-import { decideOperationAccess } from "~/shell/canonical-policy/operations";
+import { decideOperationAccess } from "~/canonical-policy/operations";
 import {
   OperationAccessCaller,
   OperationAccessDecision,
   getOperationPolicy,
-} from "~/shell/canonical-policy/contract";
+} from "~/canonical-policy/declarations";
 
 export { emailPairingAllowsUser } from "~/email-authentication/internal/pairing-subject";
 

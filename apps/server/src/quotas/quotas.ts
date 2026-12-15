@@ -2,7 +2,7 @@ import { DateTime, Option, Schema } from "effect";
 import { allowancePeriod, projectQuotaStatus } from "./decisions.pure";
 import { type AllowanceKind, type QuotaStatus } from "./model.pure";
 import { activeProForUserSelection } from "~/access-tier/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 const CountRow = Schema.Struct({
   pro: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1 })),

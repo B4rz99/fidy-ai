@@ -5,15 +5,15 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { StartedPATPairing } from "~/tokens/model.pure";
-import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
+import { browserSessionBindingPath } from "~/browser-transport/declarations";
 import {
   appBearerAs,
   appFixtureUsers,
   approvePairingAs,
   prepareFixtureUser,
-} from "../../cloudflare/app-login.test-fixture";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+} from "./app-login.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 
 const api = `https://${productionTopology.ingress.hostname}`;
 

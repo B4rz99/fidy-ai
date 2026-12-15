@@ -6,8 +6,8 @@ import { Hex } from "effect/encoding";
 import { PATPairingDeviceCode, PATPairingId, StartPATPairingPayload } from "~/tokens/model.pure";
 import { decidePATPairingClaim, pairingWrongProofLimit } from "~/tokens/decisions.pure";
 import { maxPairingsPerWindow } from "~/tokens/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   digest,
   invalid,

@@ -2,8 +2,8 @@ import { measureStatementWork } from "./statement-work-proof";
 import { type StatementParseFailed, statementParserLimits } from "~/ingestion/declarations";
 import { parseStatementFile } from "~/ingestion/operations";
 import { Effect, Option, Predicate, Schema } from "effect";
-import type { BoundedBodyReadFailed } from "../../cloudflare/http/contract";
-import { collectBoundedRequestBody } from "../../cloudflare/http/operations";
+import type { BoundedBodyReadFailed } from "~/http/http-contract";
+import { collectBoundedRequestBody } from "~/http/http";
 
 type RejectionReason =
   | BoundedBodyReadFailed["reason"]

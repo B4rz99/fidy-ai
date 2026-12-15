@@ -45,7 +45,9 @@ const timingFile = (name: string): Option.Option<string> => {
 
   const file = normalized.slice(serverPosition + serverMarker.length);
 
-  return /^src\/.+\.adapter\.test\.ts$/u.test(file) ? Option.some(file) : Option.none();
+  return /^(?:src\/.+\.adapter\.test\.ts|tools\/cloudflare\/.+\.test\.ts)$/u.test(file)
+    ? Option.some(file)
+    : Option.none();
 };
 
 const runSamples = (run: typeof timingRun.Type): ReadonlyMap<string, number> => {

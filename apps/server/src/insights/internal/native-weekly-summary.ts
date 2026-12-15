@@ -5,7 +5,7 @@ import { Hex } from "effect/encoding";
 import { UserId } from "~/identity/model.pure";
 import { InsightEvent, InsightEventId, WeeklySchedule } from "~/insights/model.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
-import { groupMoney } from "~/core/_shared/money";
+import { groupMoney } from "~/kernel/money.pure";
 import {
   insightDeliveryDeadline,
   latestWeeklyOccurrence,
@@ -16,8 +16,8 @@ import { WeeklySummaryPayload } from "~/insights/weekly-summary/model.pure";
 import { buildWeeklySummary, presentWeeklySummary } from "~/insights/weekly-summary/decisions.pure";
 import { type InsightTemplateSender, InsightTemplateSummary } from "~/whatsapp/declarations";
 import { protectConsentStatement } from "~/consent/operations";
-import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 import { readLocalFactSnapshot, readLocalTransactionAggregate } from "~/transactions/transactions";
 import { InsightUnavailable } from "~/insights/insights-contract";
 

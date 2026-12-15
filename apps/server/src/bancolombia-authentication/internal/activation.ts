@@ -2,7 +2,7 @@ import { Digest, type SecureRandom } from "effect/crypto";
 import { Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { createLocalJWKSet, jwtVerify } from "jose";
-import { BancolombiaSandboxHttpRequest } from "~/shell/outbound-http/contract";
+import { BancolombiaSandboxHttpRequest } from "~/outbound-http/declarations";
 import { sandboxHttp } from "./sandbox-http";
 import {
   type BancolombiaActivationInput,

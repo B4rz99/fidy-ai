@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import type { UserId } from "~/identity/model.pure";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   localPreparationSubject,
   runLocalMutation,

@@ -14,14 +14,11 @@ import {
   statementParserRevision,
   statementStagingLifetimeMilliseconds,
 } from "~/ingestion/model.pure";
-import { OutboundHttp } from "~/shell/outbound-http/operations";
+import { OutboundHttp } from "~/outbound-http/operations";
 import { settleObservedOriginal, trackOriginalPut } from "./original-writers";
 import { resumePrivateUpload, userPrivateObjectPrefix } from "~/private-objects/private-objects";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 
 import {
   type LocalIngestionEnvironment,

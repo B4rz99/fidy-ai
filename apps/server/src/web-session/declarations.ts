@@ -1,6 +1,6 @@
-import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
+import { browserSessionBindingPath } from "~/browser-transport/declarations";
 import { WhatsAppStanding } from "~/onboarding/declarations";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { TransactionListResponse } from "~/transactions/declarations";
 import { CurrentUserMetadata } from "~/identity/declarations";
 import {
@@ -8,7 +8,7 @@ import {
   MissingProcessingConsent,
   RevokedProcessingConsent,
 } from "~/processing-consent/declarations";
-import { ResourceLimited, Unavailable } from "~/shell/public-http/contract";
+import { ResourceLimited, Unavailable } from "~/public-http/declarations";
 import { Schema } from "effect";
 import { WebSessionId } from "./model.pure";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";

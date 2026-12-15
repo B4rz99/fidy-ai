@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { readBoundedRequestBody } from "../../../cloudflare/http/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { readBoundedRequestBody } from "~/http/http";
 
 const policy = Schema.decodeSync(RequestBodyPolicy)({
   maximumBytes: 1024,

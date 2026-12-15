@@ -1,5 +1,5 @@
 import { DateTime, Effect, Schema } from "effect";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import type { RecurringWorkspaceQuery } from "~/recurring-plans/declarations";
 import { readLocalCompactProjection, readLocalDocument } from "./store";
 

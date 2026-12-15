@@ -12,13 +12,10 @@ import {
 } from "~/identity/model.pure";
 import { HostedDeliveryCorrelationToken } from "~/whatsapp/declarations";
 import { HostedSender } from "~/whatsapp/runtime";
-import { OutboundHttpLive } from "../../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 import type { ExternalEventBindings } from "~/directory/directory-contract";
 import { claimRegisteredSend, recordRegisteredSend } from "~/whatsapp/whatsapp";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const retryMs = 5000;
 

@@ -1,6 +1,6 @@
 import { readLocalSubscriptionOffers } from "~/subscription/subscription";
 import { reserveBatchForwarding } from "~/ingestion/ingestion";
-import { getAtomicBatchInputSchema } from "~/shell/operations/contract";
+import { getAtomicBatchInputSchema } from "~/operations/declarations";
 import { captureWithoutCommit } from "./capture-reply";
 import {
   HostedToolAction,
@@ -36,10 +36,7 @@ import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { AgentUnavailable } from "~/agent/agent-contract";
 import { assembleWorkingContext } from "./working-context";
 import {

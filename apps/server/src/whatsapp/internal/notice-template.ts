@@ -4,7 +4,7 @@ import {
   type NoticeTemplateConfiguration,
   type NoticeTemplateSender,
 } from "~/whatsapp/declarations";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
 import { sendKapsoMessage, templateMessage } from "./kapso-client";
 
 export const buildNoticeTemplateSender = (

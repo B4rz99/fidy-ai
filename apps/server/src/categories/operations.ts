@@ -13,12 +13,12 @@ import {
   type SuggestedOperation,
   Unavailable,
   ValidationFailed,
-} from "~/shell/public-http/contract";
+} from "~/public-http/declarations";
 import {
   type SuggestedOperationCaller,
   checkpointSuggestedOperations,
   suggestOperation,
-} from "~/shell/canonical-operations/operations";
+} from "~/canonical-operations/operations";
 
 export { categoryResponseFromRows as decodeCategoryRead } from "~/categories/internal/query";
 

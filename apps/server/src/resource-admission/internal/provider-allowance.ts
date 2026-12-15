@@ -5,7 +5,7 @@ import {
   providerAllowanceUrl,
 } from "~/resource-admission/resource-admission-contract";
 import { type ExternalEventNamespace, directoryName } from "~/directory/directory-contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const acceptedStatus = 204,
   limitedStatus = 429;

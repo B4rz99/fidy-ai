@@ -1,5 +1,5 @@
 import { InsightUnavailable } from "~/insights/insights-contract";
-import type { StoreCapacityUnavailable } from "../../../cloudflare/runtime/sqlite/contract";
+import type { StoreCapacityUnavailable } from "~/runtime/sqlite/sqlite-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import * as Arr from "effect/Array";
@@ -15,14 +15,11 @@ import {
 } from "~/insights/model.pure";
 import { captureConfirmationDay, recurringDigestTiming } from "~/insights/decisions.pure";
 import { UserContext, type UserId } from "~/identity/model.pure";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { RecurringSeriesConfirmed } from "~/recurring/model.pure";
 import { protectConsentStatement } from "~/consent/operations";
-import {
-  preserveStoreAlarm,
-  withStoreAdmission,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreAdmission } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import { presentation, sortedDigestItems } from "./recurring-presentation";
 import { maximumItems } from "./recurring-models";
 

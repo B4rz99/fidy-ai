@@ -1,4 +1,4 @@
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { InterpretationRevision } from "~/interpretation-evidence/model.pure";
 import { Data, type DateTime, Schema } from "effect";
 import type { ModelSafeText } from "./model.pure";
@@ -36,13 +36,13 @@ import {
   PaywallRequired,
   ValidationFailed,
   acceptedStatus,
-} from "~/shell/public-http/contract";
+} from "~/public-http/declarations";
 import {
   operationPolicy,
   userOwnedAgentScoped,
   verifiedWhatsAppHostedOnly,
   webSessionOnly,
-} from "~/shell/canonical-policy/contract";
+} from "~/canonical-policy/declarations";
 
 export const ResolveNeedsReviewItemInput = Schema.Struct({
   extraction: TransactionExtraction,

@@ -6,7 +6,7 @@ import { ProactivityOptInKind } from "~/consent/declarations";
 import { proactivityDisclosureFor } from "~/consent/operations";
 import { PreparedProactivityTemplate, proactivityTemplateBody } from "~/whatsapp/declarations";
 import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
+import { digestBytes, newId } from "~/secret-material/secret-material";
 
 const timestampSlop = 999;
 

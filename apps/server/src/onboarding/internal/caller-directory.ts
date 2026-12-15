@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Duration, Effect, Option, Predicate, Result, Schema } from "effect";
-import { dayMs, hourMs } from "~/core/_shared/time";
+import { dayMs, hourMs } from "~/kernel/time.pure";
 import {
   ConsentInboundContent,
   DisclosureRevision,
@@ -44,8 +44,8 @@ import {
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
 } from "~/directory/directory";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import {
   type WhatsAppConnectCode,
   type WhatsAppConnectionSetback,

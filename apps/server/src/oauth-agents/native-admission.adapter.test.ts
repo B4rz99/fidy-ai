@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { storeReadinessUrl } from "../../cloudflare/runtime/sqlite/contract";
-import { native, nativeOAuthPlatform } from "../../cloudflare/user-store.test-fixture";
+import { storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
+import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
 
 type DirectoryStorage = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;
 

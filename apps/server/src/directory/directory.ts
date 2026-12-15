@@ -1,4 +1,4 @@
-import { browserSessionBindingHeader } from "~/shell/browser-transport/contract";
+import { browserSessionBindingHeader } from "~/browser-transport/declarations";
 import {
   DirectoryWriteUnavailable,
   EmailCapacityCommand,
@@ -28,7 +28,7 @@ import {
   sessionDigest,
 } from "~/web-session/web-session";
 import type { WebSessionBearer } from "~/web-session/model.pure";
-import type { WebSessionCarrier } from "~/shell/canonical-policy/contract";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { appCarrierHeader } from "~/web-session/web-session-contract";
 import { patRouteProof } from "~/tokens/tokens";
 

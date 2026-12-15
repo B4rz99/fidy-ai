@@ -1,4 +1,4 @@
-import { coreRejectionObserver } from "../../cloudflare/runtime/operational-health/runtime";
+import { coreRejectionObserver } from "~/runtime/operational-health/operational-health-runtime";
 import {
   type Cause,
   Clock,
@@ -16,10 +16,10 @@ import {
 } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
-import { operationCatalog } from "~/shell/api";
-import { checkpointResponseSuggestions } from "~/shell/canonical-operations/operations";
+import { operationCatalog } from "~/api";
+import { checkpointResponseSuggestions } from "~/canonical-operations/operations";
 import { nativeMcpCatalog } from "./mcp";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   OAuthCanonicalAdmission,
   type OAuthConfirmationAttempt,
@@ -32,16 +32,16 @@ import {
   readNativeConfirmation,
   requestNativeConfirmation,
 } from "./native-confirmation";
-import { OperationAccessCaller, OperationAccessDecision } from "~/shell/canonical-policy/contract";
+import { OperationAccessCaller, OperationAccessDecision } from "~/canonical-policy/declarations";
 import { leaseNativeReader } from "~/mcp/internal/native-reader";
 import { OAuthMcpAdmission, maximumMcpRequestBytes } from "./mcp-contract";
 import { type OAuthCaller } from "~/oauth-agents/declarations";
 import { CanonicalAllowance, canonicalAllowanceHeaders } from "~/quotas/declarations";
-import { Unavailable } from "~/shell/public-http/contract";
+import { Unavailable } from "~/public-http/declarations";
 import { type PATScopes } from "~/tokens/model.pure";
-import { decideOperationAccess } from "~/shell/canonical-policy/operations";
-import { RequestBodyPolicy } from "../../cloudflare/http/contract";
-import { readBoundedRequestBody } from "../../cloudflare/http/operations";
+import { decideOperationAccess } from "~/canonical-policy/operations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { readBoundedRequestBody } from "~/http/http";
 import { type resolveLocalOAuthCaller } from "~/oauth-agents/oauth-agents";
 
 const queryLifetimeMilliseconds = 3000;

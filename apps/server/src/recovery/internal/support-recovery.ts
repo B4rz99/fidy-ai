@@ -1,11 +1,11 @@
 import { BackupRecoveryCode } from "~/recovery/model.pure";
 import { recoveryCodeDigest } from "./material";
 import { type JWKSCacheInput, createRemoteJWKSet, customFetch, jwksCache, jwtVerify } from "jose";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
 import { Clock, Data, DateTime, Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
-import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
+import { OutboundHttpRequest } from "~/outbound-http/declarations";
+import { RequestBodyPolicy } from "~/http/http-contract";
+import { boundedJsonBody } from "~/http/http";
 
 const Payload = Schema.Struct({
   pairingCode: Schema.String.check(Schema.isPattern(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/u)),

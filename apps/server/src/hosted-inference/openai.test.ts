@@ -12,8 +12,8 @@ import {
   Schema,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import { operationCatalog } from "~/shell/api";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
+import { operationCatalog } from "~/api";
 import { RecurringDate, RecurringMonth } from "~/recurring-plans/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/agent/model.pure";
 import {

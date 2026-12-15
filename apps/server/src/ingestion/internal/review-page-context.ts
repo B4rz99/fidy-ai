@@ -1,4 +1,4 @@
-import { transactionNow } from "../../../cloudflare/canonical-work/operations";
+import { transactionNow } from "~/canonical-work/canonical-work";
 import { reviewRelation } from "./review-page";
 import { DateTime, Option, Schema } from "effect";
 import { type ReviewPageContext, maximumReviewExcerptCharacters } from "~/ingestion/declarations";

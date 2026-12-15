@@ -1,5 +1,5 @@
 import type { WebSessionAuthority, WebSessionSubject } from "./declarations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 export type AuthenticatedWebSession = WebSessionSubject;
 

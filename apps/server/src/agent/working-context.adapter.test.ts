@@ -9,7 +9,7 @@ import {
 } from "./model.pure";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Option, Predicate } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { UserId } from "~/identity/model.pure";
 import { InsightEventId } from "~/insights/model.pure";
 import {

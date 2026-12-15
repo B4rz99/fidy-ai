@@ -7,16 +7,16 @@ import {
 import { type Brand, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import { WebSessionBearer } from "~/web-session/model.pure";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 import {
   type CanonicalRejectedFailure,
   NextOperations,
   OperationResponse,
   omittedTag,
-} from "~/shell/public-http/contract";
-import { operationPolicy, verifiedWhatsAppHostedOnly } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, verifiedWhatsAppHostedOnly } from "~/canonical-policy/declarations";
 
 export const browserLoginApprovalOperation = CanonicalOperationId.make(
   "browserLogin.approvePairing"

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { nativeMcpCatalog } from "./mcp";
-import { decideOperationAccess } from "~/shell/canonical-policy/operations";
-import { OperationAccessCaller, OperationAccessDecision } from "~/shell/canonical-policy/contract";
+import { decideOperationAccess } from "~/canonical-policy/operations";
+import { OperationAccessCaller, OperationAccessDecision } from "~/canonical-policy/declarations";
 
 const published = [
   "budgets.createBudget",

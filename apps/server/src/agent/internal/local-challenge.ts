@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { CanonicalToolEvidence, TranscriptText } from "~/agent/model.pure";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import type { LocalReviewFacts } from "~/canonical-admission/canonical-admission-contract";
 import type { HostedTextToolCall } from "~/hosted-inference/declarations";
 import { type LocalTurn } from "./local-turn";

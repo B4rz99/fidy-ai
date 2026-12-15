@@ -7,7 +7,7 @@ import type {
 } from "~/whatsapp/whatsapp-contract";
 import type { NativeReminderEnvironment } from "~/insights/insights-contract";
 import { offerLocalProactivity } from "~/insights/insights-runtime";
-import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 import { admitWhatsAppCaller as admitCaller } from "~/onboarding/internal/caller-ingress";
 import {
   expireWhatsAppConnections,

@@ -12,11 +12,8 @@ import { OAuthClientId } from "~/oauth-agents/model.pure";
 import { PATScopes } from "~/tokens/model.pure";
 import { OAuthRedirect, oauthResource } from "~/oauth-agents/declarations";
 import { protectConsentStatement, revokeOAuthReplayConsent } from "~/consent/operations";
-import { digestBytes, newId, secretDigest } from "../../../cloudflare/secret-material/operations";
-import {
-  withStoreAdmission,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { digestBytes, newId, secretDigest } from "~/secret-material/secret-material";
+import { withStoreAdmission, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { decodeExchange } from "./exchange";
 import { invalidGrant, prepareIssuance } from "./refresh";
 import { Destination, type Directory, register } from "./native-registration";

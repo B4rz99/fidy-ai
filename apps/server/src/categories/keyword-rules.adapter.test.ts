@@ -8,8 +8,8 @@ import {
   nativeTransactionJourney,
   category as retainedCategory,
   seedNativePAT,
-} from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { KeywordRuleResponse, ListKeywordRulesResponse } from "./declarations";
 import { CreateTransactionResponse } from "~/transactions/declarations";
 

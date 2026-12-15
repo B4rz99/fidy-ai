@@ -10,9 +10,9 @@ import {
   providerPaths,
 } from "~/provider-authentication/declarations";
 import { webSignupDisclosure } from "~/consent/operations";
-import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { boundedJsonBody } from "~/http/http";
+import { digestBytes, newId } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   callbackRedirect,
   cookieVerifier,

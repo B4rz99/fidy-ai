@@ -1,8 +1,8 @@
 import type { Miniflare } from "miniflare";
 import { Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { type seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { type seed } from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 
 const portfolio = "123456789012345";
 

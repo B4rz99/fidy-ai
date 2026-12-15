@@ -1,6 +1,6 @@
-import { installedOrigins } from "~/shell/browser-transport/contract";
+import { installedOrigins } from "~/browser-transport/declarations";
 import type { AuthenticationProvider } from "~/provider-authentication/declarations";
-import { browserOrigins } from "../../../cloudflare/runtime/contract";
+import { browserOrigins } from "~/runtime/runtime-contract";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 
 const bindingNames = {

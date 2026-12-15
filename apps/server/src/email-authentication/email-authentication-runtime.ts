@@ -22,7 +22,7 @@ import {
   observeWorkerPromise,
   workTraceParent,
   workerRelease,
-} from "../../cloudflare/runtime/telemetry/operations";
+} from "~/runtime/telemetry/telemetry";
 
 export { isBrowserPairingEmailWork } from "~/email-authentication/internal/browser-pairing-workflow";
 

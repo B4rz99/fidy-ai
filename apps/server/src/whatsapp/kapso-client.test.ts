@@ -14,23 +14,23 @@ import {
 import { TestClock } from "effect/testing";
 import assert from "node:assert/strict";
 import {
-  makeTestOutboundTransport,
+  makeOutboundTransportFixture,
   testOutboundTransportResponse,
-} from "../../test/support/outbound-http";
+} from "~/test-support/outbound-http";
 import {
   E164PhoneNumber,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
 } from "~/identity/model.pure";
 import { TranscriptText } from "~/agent/model.pure";
-import { TelemetryHttpStatus } from "~/shell/observability/contract";
+import { TelemetryHttpStatus } from "~/observability/declarations";
 import {
   OutboundHttpFailure,
   type OutboundHttpRequest,
   type OutboundHttpResponse,
-} from "~/shell/outbound-http/contract";
-import { type OutboundHttpService } from "~/shell/outbound-http/operations";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
+} from "~/outbound-http/declarations";
+import { type OutboundHttpService } from "~/outbound-http/operations";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
 import {
   DisclosureDeliveryCorrelationToken,
   HostedDeliveryCorrelationToken,
@@ -52,7 +52,7 @@ it.effect.each(["123456789", "987654321"])(
       const sender = makeHostedSender({
         apiKey: Redacted.make("sandbox-test-key"),
         sandboxPhoneNumberId,
-        httpClient: makeTestOutboundTransport((request) => {
+        httpClient: makeOutboundTransportFixture((request) => {
           if (!Predicate.isTagged(request.body, "Uint8Array")) {
             return Effect.die("Expected JSON bytes");
           }
@@ -106,7 +106,7 @@ it.effect("fails closed before provider egress when a sandbox caller has no phon
     const sender = makeHostedSender({
       apiKey: Redacted.make("sandbox-test-key"),
       sandboxPhoneNumberId: Option.some("123456789"),
-      httpClient: makeTestOutboundTransport(() => {
+      httpClient: makeOutboundTransportFixture(() => {
         requests++;
 
         return Effect.die("Unexpected egress");
@@ -148,7 +148,7 @@ it.effect("addresses the fixed voice failure reply to the authenticated sandbox 
     const sender = voiceUnavailableSender({
       apiKey: Redacted.make("sandbox-test-key"),
       sandboxPhoneNumberId: Option.some("123456789"),
-      httpClient: makeTestOutboundTransport((request) => {
+      httpClient: makeOutboundTransportFixture((request) => {
         if (!Predicate.isTagged(request.body, "Uint8Array")) {
           return Effect.die("Expected JSON bytes");
         }

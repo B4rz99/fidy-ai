@@ -1,17 +1,14 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
 import { expirePATConsents, expirePairingConsents } from "~/consent/operations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import {
   expireApprovedPairings,
   expireFixedPATs,
   expiredPATGrants,
   expiredPairingGrants,
 } from "~/tokens/operations";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { PATUnavailable } from "~/tokens/tokens-contract";
 
 const pageSize = 32;

@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { storeReadinessUrl } from "../../cloudflare/runtime/sqlite/contract";
-import { native, nativeUserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
+import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
 
 type LeaseStorage = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;
 

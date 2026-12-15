@@ -1,6 +1,6 @@
 import { BigDecimal, Schema } from "effect";
-import { Money, type ReadonlyMoney } from "~/core/_shared/money";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { Money, type ReadonlyMoney } from "~/kernel/money.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import {
   Counterparty,
   type RecurringTransactionFact,

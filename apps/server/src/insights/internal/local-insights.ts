@@ -19,9 +19,9 @@ import {
   notFoundRejection,
   validationRejection,
 } from "~/canonical-admission/canonical-admission-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
 const jsonText = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 

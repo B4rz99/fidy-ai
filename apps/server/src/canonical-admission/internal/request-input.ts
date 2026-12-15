@@ -1,13 +1,13 @@
 import { Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { getBoundOperationCatalog } from "~/shell/canonical-catalog/contract";
-import { atomicBatchOperation, getAtomicBatchInputSchema } from "~/shell/operations/contract";
-import { userOwnedAgentCapability } from "~/shell/canonical-policy/contract";
-import type { CanonicalCapability } from "~/core/canonical-operations/contract";
-import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
-import { readBoundedRequestBody } from "../../../cloudflare/http/operations";
+import { getBoundOperationCatalog } from "~/canonical-catalog/declarations";
+import { atomicBatchOperation, getAtomicBatchInputSchema } from "~/operations/declarations";
+import { userOwnedAgentCapability } from "~/canonical-policy/declarations";
+import type { CanonicalCapability } from "~/canonical-operations/model.pure";
+import type { CatalogOperation } from "~/canonical-catalog/declarations";
+import { readBoundedRequestBody } from "~/http/http";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
-import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
+import { RequestBodyPolicy } from "~/http/http-contract";
 
 const bodyPolicy = Schema.decodeSync(RequestBodyPolicy)({
   maximumBytes: 1048576,

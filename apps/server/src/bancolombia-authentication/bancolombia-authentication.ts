@@ -4,10 +4,10 @@ import {
   verifyTokenLifecycle,
 } from "~/bancolombia-authentication/internal/token-lifecycle";
 import { activate } from "~/bancolombia-authentication/internal/activation";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
 import { SignJWT, importJWK, importPKCS8, jwtVerify } from "jose";
-import { BancolombiaSandboxHttpRequest } from "~/shell/outbound-http/contract";
+import { BancolombiaSandboxHttpRequest } from "~/outbound-http/declarations";
 import { sandboxHttp } from "~/bancolombia-authentication/internal/sandbox-http";
 import {
   type BancolombiaActivationInput,

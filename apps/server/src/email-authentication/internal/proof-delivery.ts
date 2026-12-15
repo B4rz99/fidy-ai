@@ -1,18 +1,15 @@
-import {
-  OutboundHttpLive,
-  installedProviderFetch,
-} from "../../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive, installedProviderFetch } from "~/outbound-http/outbound-http-runtime";
 import { Cause, Context, Effect, Exit, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import type { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 import { EmailDelivery, type EmailDeliveryPortService } from "~/email-authentication/runtime";
-import { OutboundHttp } from "~/shell/outbound-http/operations";
+import { OutboundHttp } from "~/outbound-http/operations";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,
   workerRelease,
-} from "../../../cloudflare/runtime/telemetry/operations";
-import type { WorkerTraceContinuation } from "../../../cloudflare/runtime/telemetry/contract";
+} from "~/runtime/telemetry/telemetry";
+import type { WorkerTraceContinuation } from "~/runtime/telemetry/telemetry-contract";
 
 export type ProviderCertainty = "accepted" | "rejected" | "ambiguous";
 

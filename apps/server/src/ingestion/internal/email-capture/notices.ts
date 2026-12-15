@@ -9,13 +9,13 @@ import {
   formatWhatsAppCounterparty,
   formatWhatsAppMoney,
 } from "~/whatsapp/operations";
-import { GmailForwardingHttp } from "~/shell/outbound-http/operations";
+import { GmailForwardingHttp } from "~/outbound-http/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import { withStoreCapacity } from "../../../../cloudflare/runtime/sqlite/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { admitNotice, stageNotice } from "~/whatsapp/whatsapp";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { EmailOutcome } from "./reading";

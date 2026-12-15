@@ -15,8 +15,8 @@ import {
   OAuthSource,
   oauthPaths,
 } from "~/oauth-agents/declarations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import {
   attemptLifetimeMs,
   invalidRequest,

@@ -14,8 +14,8 @@ import {
   OperationResponse,
   ValidationFailed,
   createdStatus,
-} from "~/shell/public-http/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
 
 const read = operationPolicy({
   access: userOwnedAgentScoped("read"),

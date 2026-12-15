@@ -3,8 +3,8 @@ import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Schedule } from "effect";
 import { expect } from "vitest";
-import { alice } from "../../cloudflare/financial-user-store.test-fixture";
-import { native } from "../../cloudflare/user-store.test-fixture";
+import { alice } from "~/test-support/financial-user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
 import { generateDkimKey, signDkim, signDkimWithTags } from "./dkim-signing.test-fixture";
 import {
   forwardingJourney,

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { Effect, Exit, Option, Redacted, Schema } from "effect";
 import { expect, it } from "vitest";
-import { type OutboundHttpService, makeWompiOutboundHttp } from "~/shell/outbound-http/operations";
+import { type OutboundHttpService, makeWompiOutboundHttp } from "~/outbound-http/operations";
 import {
-  makeTestOutboundTransport,
+  makeOutboundTransportFixture,
   testOutboundTransportResponse,
-} from "../../test/support/outbound-http";
+} from "~/test-support/outbound-http";
 import { workerDigest } from "~/subscription/internal/wompi-runtime";
 import {
   DaviplataSandboxProofFailure,
@@ -22,7 +22,7 @@ const endpoint = "https://api-sandbox.wompi.co/v1/webhook_events/daviplata_respo
 const policy = { sendUrl: endpoint, confirmUrl: endpoint };
 
 const outboundFor = (
-  handler: Parameters<typeof makeTestOutboundTransport>[0]
+  handler: Parameters<typeof makeOutboundTransportFixture>[0]
 ): OutboundHttpService =>
   makeWompiOutboundHttp({
     environment: "sandbox",
@@ -31,7 +31,7 @@ const outboundFor = (
     integritySecret: Redacted.make("synthetic-integrity"),
     digest: workerDigest,
     daviplataSandboxPolicy: Option.some(policy),
-    httpClient: makeTestOutboundTransport(handler),
+    httpClient: makeOutboundTransportFixture(handler),
   });
 
 type ProtocolPremise = Readonly<{

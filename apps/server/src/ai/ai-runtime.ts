@@ -1,4 +1,4 @@
-import type { OutboundHttpFailure } from "~/shell/outbound-http/contract";
+import type { OutboundHttpFailure } from "~/outbound-http/declarations";
 import { type OpenAiEnvironment } from "./ai-contract";
 import { openAiHostedInference } from "~/hosted-inference/runtime";
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
@@ -10,8 +10,8 @@ import {
   type OpenAiRequest,
   type OpenAiRun,
 } from "~/hosted-inference/declarations";
-import { openAiOutboundHttp } from "~/shell/outbound-http/operations";
-import { OutboundHttpLive } from "../../cloudflare/outbound-http/runtime";
+import { openAiOutboundHttp } from "~/outbound-http/operations";
+import { OutboundHttpLive } from "~/outbound-http/outbound-http-runtime";
 
 const transportFailure = (
   failure: OutboundHttpFailure,

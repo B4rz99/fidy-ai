@@ -5,7 +5,7 @@ import { DisclosureSnapshot, OnboardingConsentGrantId, Sha256Digest } from "~/co
 import { Transaction } from "~/transactions/model.pure";
 import { UserPreferences } from "~/identity/model.pure";
 import { Category } from "~/categories/model.pure";
-import { ResourceLimited } from "~/shell/public-http/contract";
+import { ResourceLimited } from "~/public-http/declarations";
 
 export const PrivacyTransactionCursor = Schema.Struct({
   occurredAt: Transaction.fields.occurredAt,

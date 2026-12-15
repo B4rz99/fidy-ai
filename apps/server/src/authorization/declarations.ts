@@ -12,7 +12,7 @@ import type {
 import type {
   CanonicalCapabilities,
   CanonicalOperationId,
-} from "~/core/canonical-operations/contract";
+} from "~/canonical-operations/model.pure";
 import type { UserId } from "~/identity/model.pure";
 import { TokenBearerFormat } from "~/tokens/model.pure";
 import {
@@ -24,8 +24,8 @@ import {
   Unauthenticated,
   Unavailable,
   UserActionRequired,
-} from "~/shell/public-http/contract";
-import type { CanonicalAuthorityRoot } from "~/shell/canonical-policy/contract";
+} from "~/public-http/declarations";
+import type { CanonicalAuthorityRoot } from "~/canonical-policy/declarations";
 
 export const webSessionCookieName = "__Host-fidy_session";
 

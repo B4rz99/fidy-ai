@@ -16,8 +16,8 @@ import {
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "~/web-session/web-session";
-import { newId, newSecret, secretDigest } from "../../../cloudflare/secret-material/operations";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import { newId, newSecret, secretDigest } from "~/secret-material/secret-material";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { BootstrapUnavailable } from "~/oauth-agents/oauth-agents-contract";
 import { projectReview, readReference } from "./review";
 import { grantStatement } from "./approval";

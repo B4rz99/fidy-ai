@@ -3,7 +3,7 @@ import { type Cause, Clock, Data, Effect, Schema } from "effect";
 import { EmailAddress } from "~/email-authentication/model.pure";
 import { type UserId } from "~/identity/model.pure";
 import { type ReservedIdentity } from "~/directory/directory-contract";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 
 export class MailboxWriteUnavailable extends Data.TaggedError("MailboxWriteUnavailable") {}
 

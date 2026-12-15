@@ -1,13 +1,13 @@
 import {
-  makeTestOutboundTransport,
+  makeOutboundTransportFixture,
   testOutboundTransportResponse,
-} from "../../test/support/outbound-http";
+} from "~/test-support/outbound-http";
 import { lifecycleVerifier } from "./runtime";
 import { expect, it } from "@effect/vitest";
 import { Cause, Data, DateTime, Effect, Exit, Option, Predicate, Redacted, Schema } from "effect";
 import assert from "node:assert/strict";
-import { UnknownJsonString } from "~/shell/schema-codecs/contract";
-import { expectNotInspected } from "~/shell/testing/credential-evidence-harness";
+import { UnknownJsonString } from "~/schema-codecs/declarations";
+import { expectNotInspected } from "~/test-support/credential-evidence-harness";
 import { InvalidWhatsAppSignature, maxWhatsAppWebhookBytes } from "./declarations";
 import { authenticateDisclosureStatus, authenticateHostedStatus } from "./operations";
 
@@ -426,7 +426,7 @@ it.effect.each([
     const verifier = lifecycleVerifier({
       apiKey: Redacted.make("test-kapso-key"),
       admitLookup: () => Effect.void,
-      httpClient: makeTestOutboundTransport((request) => {
+      httpClient: makeOutboundTransportFixture((request) => {
         reads++;
 
         return Effect.succeed(

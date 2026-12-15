@@ -1,6 +1,6 @@
 import { Data, Effect, Option, Schema } from "effect";
-import { type BoundedBodyReadFailed } from "../../cloudflare/http/contract";
-import { awaitRequestAbort, collectBoundedRequestBody } from "../../cloudflare/http/operations";
+import { type BoundedBodyReadFailed } from "~/http/http-contract";
+import { awaitRequestAbort, collectBoundedRequestBody } from "~/http/http";
 
 const maximumInputBytes = Number("5242880");
 

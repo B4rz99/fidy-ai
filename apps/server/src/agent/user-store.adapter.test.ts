@@ -6,7 +6,7 @@ import {
   native,
   nativeConnectionProfile,
   nativeHostedPlatform,
-} from "../../cloudflare/user-store.test-fixture";
+} from "~/test-support/user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schedule, Schema } from "effect";
@@ -19,7 +19,7 @@ import {
   nativeBrowserWrite,
   nativeTransactionJourney,
   seed,
-} from "../../cloudflare/financial-user-store.test-fixture";
+} from "~/test-support/financial-user-store.test-fixture";
 
 const checkBatchEffects = Effect.fnUntraced(function* (
   mode: string,

@@ -4,7 +4,7 @@ import { UserId } from "~/identity/model.pure";
 import { Data, type Effect, type Option, type Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import type { JWK } from "jose";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 export class BancolombiaAuthenticationFailed extends Data.TaggedError(
   "BancolombiaAuthenticationFailed"

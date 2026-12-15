@@ -1,6 +1,6 @@
 import { activeProGrantSelection } from "~/pro-grants/operations";
 import { UserId } from "~/identity/model.pure";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 import { Option, Schema } from "effect";
 import { activePaidSubscriptionForUserSelection } from "~/subscription/operations";
 import { activeTrialPeriodForUserSelection } from "~/identity/operations";

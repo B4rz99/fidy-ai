@@ -4,8 +4,8 @@ import { Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browser } from "../../cloudflare/browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "../../cloudflare/user-store.test-fixture";
+import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 import { UserId } from "~/identity/model.pure";
 import type { AuthenticationProvider } from "./declarations";
 

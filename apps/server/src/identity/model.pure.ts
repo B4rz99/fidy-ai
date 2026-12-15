@@ -1,6 +1,6 @@
 import { Duration, Schema, Struct } from "effect";
-import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/kernel/context.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 
 const maximumBusinessPortfolioIdLength = 128;
 

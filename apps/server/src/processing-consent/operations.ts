@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
 import { ProcessingConsentStatus } from "./declarations";
 import { webSessionCredentialAuthority } from "~/web-session/operations";
 import type { WebSessionSubject } from "~/web-session/declarations";
-import type { OwnedStatement } from "~/shell/owner-write/contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 const receiptRead = (condition: OwnedStatement): OwnedStatement => ({
   sql: `SELECT w.id AS id, w.user_id AS userId,

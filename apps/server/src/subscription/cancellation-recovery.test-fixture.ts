@@ -8,8 +8,8 @@ import { BillingAttemptId } from "./model.pure";
 import { DurableObject } from "cloudflare:workers";
 import { Effect, Option, Predicate, Result } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { createStoreRuntime, openSqliteStore } from "../../cloudflare/runtime/sqlite/operations";
-import { recoverUserWork, userStoreHistory } from "../../cloudflare/user-store/operations";
+import { createStoreRuntime, openSqliteStore } from "~/runtime/sqlite/sqlite";
+import { recoverUserWork, userStoreHistory } from "~/user-store/user-store";
 import { offerDueSourceCancellations, retainSubscriptionCancellation } from "./subscription";
 
 const user = "22370000-0000-4000-8000-000000000001";

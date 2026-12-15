@@ -12,10 +12,7 @@ import {
   voiceRefusalUrl,
 } from "~/whatsapp/whatsapp-contract";
 import { Digest, SecureRandom } from "effect/crypto";
-import {
-  OutboundHttpLive,
-  installedProviderFetch,
-} from "../../../cloudflare/outbound-http/runtime";
+import { OutboundHttpLive, installedProviderFetch } from "~/outbound-http/outbound-http-runtime";
 import { nativeStatusAdmission } from "./registered-send";
 import { TranscriptText } from "~/agent/model.pure";
 import { Sha256Digest } from "~/consent/declarations";
@@ -46,7 +43,7 @@ import {
 import { Hex } from "effect/encoding";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { type UserId } from "~/identity/model.pure";
-import { cloudflareWorkerTelemetry } from "../../../cloudflare/runtime/telemetry/operations";
+import { cloudflareWorkerTelemetry } from "~/runtime/telemetry/telemetry";
 
 const HTTP_OK = 200;
 

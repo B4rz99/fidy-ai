@@ -4,8 +4,8 @@ import { CompactedConversationOutput, TranscriptEntry, TranscriptText } from "~/
 import { defaultCompactionMaximumTokens, shouldCompactConversation } from "~/agent/decisions.pure";
 import type { HostedInferenceService } from "~/hosted-inference/declarations";
 import type { SqlClient } from "effect/sql";
-import type { StoreCapacity } from "../../../cloudflare/runtime/sqlite/contract";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
+import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { type LocalTurn } from "./local-turn";
 import { liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "~/agent/agent-contract";

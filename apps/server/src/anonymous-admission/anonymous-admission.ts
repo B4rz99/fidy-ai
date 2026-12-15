@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { Hex } from "effect/encoding";
-import { browserOrigins } from "../../cloudflare/runtime/contract";
+import { browserOrigins } from "~/runtime/runtime-contract";
 import type { AnonymousAdmissionRequest } from "./anonymous-admission-contract";
 
 const minimumAdmissionKeyLength = 32;

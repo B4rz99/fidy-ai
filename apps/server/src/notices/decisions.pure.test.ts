@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
-import { IanaTimeZone } from "~/core/_shared/context";
+import { IanaTimeZone } from "~/kernel/context.pure";
 import { TranscriptText } from "~/agent/model.pure";
 import { Sha256Digest } from "~/consent/model.pure";
 import { Notice, NoticeDecision, type NoticeFacts, NoticeMessage } from "./model.pure";

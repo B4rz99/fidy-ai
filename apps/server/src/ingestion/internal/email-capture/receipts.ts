@@ -14,7 +14,7 @@ import { activeProUserCondition } from "~/access-tier/operations";
 import { ConsentSubject } from "~/consent/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { allowanceConsumptionCount } from "~/quotas/quotas";
-import { newId } from "../../../../cloudflare/secret-material/operations";
+import { newId } from "~/secret-material/secret-material";
 import { prepareSourcedCapture } from "~/transactions/transactions";
 import { stageManualForwardOutcome } from "./notices";
 import {

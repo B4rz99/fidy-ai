@@ -1,4 +1,4 @@
-import type { IanaTimeZone } from "~/core/_shared/context";
+import type { IanaTimeZone } from "~/kernel/context.pure";
 import {
   type EffectiveTransactionAggregate,
   type RecurringTransactionFact,

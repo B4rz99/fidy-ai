@@ -1,4 +1,4 @@
-import type { StoreReleaseEnvironment } from "../../cloudflare/runtime/sqlite/contract";
+import type { StoreReleaseEnvironment } from "~/runtime/sqlite/sqlite-contract";
 import { Pricing } from "./subscription-runtime";
 
 const restrictAt = 0.8;

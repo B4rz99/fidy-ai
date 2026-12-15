@@ -1,6 +1,6 @@
 import { DateTime, Effect, Exit } from "effect";
 import { expect, it } from "vitest";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { budgetFromRow, budgetsFromRows } from "~/budgets/internal/budget-row";
 
 const row = {

@@ -2,8 +2,8 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Result, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { SampleArtifact } from "~/ingestion/model.pure";
-import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
-import { newId } from "../../../cloudflare/secret-material/operations";
+import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { newId } from "~/secret-material/secret-material";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
 import { sampleAuthority } from "./sample-authority";
 

@@ -2,9 +2,9 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { native, nativeUserPlatform } from "../../cloudflare/user-store.test-fixture";
-import { alice, seed } from "../../cloudflare/financial-user-store.test-fixture";
-import { browserOrigins, productionTopology } from "../../cloudflare/runtime/contract";
+import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

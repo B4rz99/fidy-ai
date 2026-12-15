@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import type { RecurringDigestItem, RecurringDigestReport } from "~/insights/model.pure";
-import { encodeMoneyAmount } from "~/core/_shared/money";
+import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { PreparedProactivityTemplate } from "~/whatsapp/declarations";
 
 const compareItems = (left: RecurringDigestItem, right: RecurringDigestItem): number => {

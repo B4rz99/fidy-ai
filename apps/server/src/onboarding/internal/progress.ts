@@ -7,7 +7,7 @@ import type { WebSessionId } from "~/web-session/model.pure";
 import { activePaidSubscriptionCondition } from "~/subscription/operations";
 import { forwardingStandingQuery } from "~/ingestion/ingestion-contract";
 import { providerCredentialQuery } from "~/provider-authentication/provider-authentication-contract";
-import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
+import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 import { getWhatsAppStanding } from "./connection";
 
 const emailCaptureOffer =

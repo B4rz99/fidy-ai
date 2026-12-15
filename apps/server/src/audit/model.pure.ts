@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { OAuthConnectionId, OAuthCredentialId } from "~/oauth-agents/model.pure";
-import { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import { UtcTimestamp } from "~/core/_shared/time";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
+import { UtcTimestamp } from "~/kernel/time.pure";
 import { UserId } from "~/identity/model.pure";
 import { PATId } from "~/tokens/model.pure";
 import { HostedAgentSessionId, TranscriptTurnId } from "~/agent/model.pure";

@@ -1,4 +1,4 @@
-import { resolveDashboardPeriod } from "~/core/_shared/time";
+import { resolveDashboardPeriod } from "~/kernel/time.pure";
 import { type DashboardDocument, type LayoutNode, type Widget } from "~/dashboard/model.pure";
 import { type DateTime, Effect, Option } from "effect";
 

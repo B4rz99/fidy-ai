@@ -20,7 +20,7 @@ import {
 } from "effect";
 
 import { budgetCategories } from "./production-fixture";
-import { operationCatalog } from "../../apps/server/src/shell/api";
+import { operationCatalog } from "../../apps/server/src/api";
 
 export type NativeHost = "claude" | "codex";
 

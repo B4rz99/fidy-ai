@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { HttpClient } from "effect/http";
-import type { BancolombiaSandboxHttpService } from "~/shell/outbound-http/contract";
-import { BancolombiaSandboxHttp } from "~/shell/outbound-http/operations";
+import type { BancolombiaSandboxHttpService } from "~/outbound-http/declarations";
+import { BancolombiaSandboxHttp } from "~/outbound-http/operations";
 
 export const sandboxHttp = (
   httpClient: HttpClient.HttpClient

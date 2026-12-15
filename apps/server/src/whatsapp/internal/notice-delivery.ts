@@ -13,8 +13,8 @@ import {
   Schema,
 } from "effect";
 import { Hex } from "effect/encoding";
-import { IanaTimeZone } from "~/core/_shared/context";
-import type { DeliveryWindow } from "~/core/_shared/time";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import type { DeliveryWindow } from "~/kernel/time.pure";
 import { decideInsightDelivery, deliveryWindowOf } from "~/insights/decisions.pure";
 import type { TranscriptText } from "~/agent/model.pure";
 import {
@@ -46,11 +46,8 @@ import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
 } from "~/resource-admission/resource-admission";
-import {
-  preserveStoreAlarm,
-  withStoreCapacity,
-} from "../../../cloudflare/runtime/sqlite/operations";
-import { digestBytes } from "../../../cloudflare/secret-material/operations";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { digestBytes } from "~/secret-material/secret-material";
 import type { DeliverySend, NoticeEnvironment } from "~/whatsapp/whatsapp-contract";
 import { recordDeliveryReply, reserveDelivery, startDelivery } from "./native-delivery";
 

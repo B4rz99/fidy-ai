@@ -22,6 +22,13 @@ export type Palette = Readonly<{
   error: string;
   errorForeground: string;
   errorSubtle: string;
+  warningForeground: string;
+  warningSubtle: string;
+  informationForeground: string;
+  informationSubtle: string;
+  disabledFill: string;
+  disabledForeground: string;
+  disabledBorder: string;
   information: string;
   pending: string;
   onPastel: string;
@@ -67,6 +74,13 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     ...pastels,
     errorForeground: "#9F2723",
     errorSubtle: "#FDEAE7",
+    warningForeground: "#6B4200",
+    warningSubtle: "#FFF0D1",
+    informationForeground: "#245B84",
+    informationSubtle: "#E6F1FA",
+    disabledFill: "#E7E2DD",
+    disabledForeground: "#514D48",
+    disabledBorder: "#76716B",
     chart,
   },
   dark: {
@@ -87,6 +101,13 @@ export const palettes: Readonly<Record<ColorScheme, Palette>> = {
     ...pastels,
     errorForeground: "#FFB0A8",
     errorSubtle: "#3B2323",
+    warningForeground: "#F5CF80",
+    warningSubtle: "#352A17",
+    informationForeground: "#A8D5F5",
+    informationSubtle: "#1B2E3D",
+    disabledFill: "#363636",
+    disabledForeground: "#A2A2A2",
+    disabledBorder: "#858585",
     chart,
   },
 };

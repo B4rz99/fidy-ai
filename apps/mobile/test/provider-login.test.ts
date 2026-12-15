@@ -47,18 +47,20 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         const signup = yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
 
-        expect(signup.authentication).toMatchObject({ intent: "signup", accepted: false });
-        expect(
-          Predicate.isTagged(signup.authentication, "Choosing") &&
-            Predicate.isTagged(signup.authentication.disclosure, "Ready")
-        ).toBe(true);
+        expect(signup.authentication).toMatchObject({
+          intent: "signup",
+          disclosure: { accepted: false },
+        });
 
         const unaccepted = yield* inApp(
           runCommand(Continue.make({ provider: "google", as: "carol" }))
         );
 
         expect(unaccepted.session).toEqual(signedOut);
-        expect(unaccepted.authentication).toMatchObject({ intent: "signup", accepted: false });
+        expect(unaccepted.authentication).toMatchObject({
+          intent: "signup",
+          disclosure: { accepted: false },
+        });
 
         yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
 
@@ -205,6 +207,29 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         const signup = yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
 
         expect(signup.authentication).not.toHaveProperty("notice");
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("a stored session the server ended does not block a new login", () =>
+      Effect.gen(function* () {
+        const { server, inApp } = yield* app;
+
+        yield* inApp(runCommand(Continue.make({ provider: "google", as: "bob" })));
+
+        const ended = Option.getOrThrow(yield* inApp(storedBearer));
+        const client = yield* HttpClient.HttpClient;
+
+        yield* client.execute(
+          HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
+            HttpClientRequest.bearerToken(Redacted.value(ended))
+          )
+        );
+
+        const again = yield* inApp(runCommand(Continue.make({ provider: "google", as: "bob" })));
+        const renewed = Option.getOrThrow(yield* inApp(storedBearer));
+
+        expect(Predicate.isTagged(again.session, "SignedIn")).toBe(true);
+        expect(Redacted.value(renewed)).not.toBe(Redacted.value(ended));
       }).pipe(Effect.scoped)
     );
   }

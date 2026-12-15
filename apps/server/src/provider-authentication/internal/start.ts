@@ -125,3 +125,19 @@ export const verifierCookie = ({
 
 export const appTicketResponse = (ticket: string): Response =>
   providerJson({ body: { ticket }, status: successStatus });
+
+const redirectStatus = 303;
+
+export const redirectTo = ({
+  location,
+  cookie,
+}: Readonly<{ location: string; cookie: string }>): Response =>
+  new Response(null, {
+    status: redirectStatus,
+    headers: {
+      location,
+      "set-cookie": cookie,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });

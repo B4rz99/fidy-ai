@@ -61,7 +61,7 @@ export const FrozenBrowserHandoff = Schema.Struct({
   disclosure: Schema.NullOr(Schema.String),
   accepted_at_ms: Schema.NullOr(Schema.Int),
   intent: Schema.Literals(["signup", "login"]),
-  carrier: Schema.Literals(["browser", "app"]),
+  carrier: WebSessionCarrier,
 });
 
 export const handoffInspectUrl = "https://directory.invalid/bootstrap/inspect";

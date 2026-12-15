@@ -8,11 +8,9 @@ export {
 export { providerConfiguration } from "~/provider-authentication/internal/configuration";
 
 export {
-  type ProviderCarrier,
   appReturnRedirect,
   callbackRedirect,
   cookieVerifier,
-  redirectTo,
   validCode,
   rejectionReason as providerRejectionReason,
 } from "~/provider-authentication/internal/callback";
@@ -21,6 +19,7 @@ export {
   appTicketResponse,
   authorizationUrl,
   prepareAttempt,
+  redirectTo,
   startedResponse,
   verifierCookie,
 } from "~/provider-authentication/internal/start";

@@ -1,12 +1,7 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Logout02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRouter } from "@tanstack/react-router";
-import { Cause, Effect } from "effect";
-import { AsyncResult } from "effect/reactivity";
-import { type JSX, useState } from "react";
-import { completeLogoutNavigation, createLogoutOperation } from "@/session/logout";
-import { useSession } from "@/session/session-context";
+import type { JSX } from "react";
+import { useLogoutAction } from "@/session/logout";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 import { cn } from "@/ui/class-names";
@@ -30,31 +25,7 @@ const LogoutEverywhereFailed = (): JSX.Element => (
 );
 
 export const LogoutEverywhereFeature = (): JSX.Element => {
-  const router = useRouter();
-  const { completeLogout } = useSession();
-  const { webAuthClient } = router.options.context;
-
-  const [logout] = useState(() =>
-    webAuthClient.runtime.fn<{ onLoggedOut: () => void }>()(
-      webAuthClient.pipe(
-        Effect.flatMap((client) => client.browserLogin.logoutEverywhere()),
-        createLogoutOperation
-      )
-    )
-  );
-
-  const status = useAtomValue(logout);
-  const failed = AsyncResult.isFailure(status) && !Cause.hasInterruptsOnly(status.cause);
-  const runLogout = useAtomSet(logout);
-
-  const onLogout = (): void => {
-    if (status.waiting) return;
-    completeLogoutNavigation({
-      completeLogout,
-      navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
-      runLogout,
-    });
-  };
+  const { waiting, failed, onLogout } = useLogoutAction("logoutEverywhere");
 
   return (
     <section aria-label="Sesiones" className="settings-section">
@@ -72,13 +43,13 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
           <div>
             <Button
               contentLayout="wrap"
-              disabled={status.waiting}
+              disabled={waiting}
               onClick={onLogout}
               type="button"
               variant="outline"
             >
               <SteadyLabel
-                waiting={status.waiting}
+                waiting={waiting}
                 idle="Cerrar sesión en todos los dispositivos"
                 pending="Cerrando sesiones…"
               />

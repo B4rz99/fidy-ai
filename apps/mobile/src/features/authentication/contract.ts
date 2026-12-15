@@ -19,7 +19,10 @@ export type ConsentDisclosure = typeof ConsentDisclosure.Type;
 
 export const DisclosureLoading = Schema.TaggedStruct("Loading", {});
 
-export const DisclosureReady = Schema.TaggedStruct("Ready", { disclosure: ConsentDisclosure });
+export const DisclosureReady = Schema.TaggedStruct("Ready", {
+  disclosure: ConsentDisclosure,
+  accepted: Schema.Boolean,
+});
 
 export const DisclosureFailed = Schema.TaggedStruct("Failed", {});
 
@@ -47,12 +50,20 @@ export const AuthenticationNotice = Schema.Union([
 
 export type AuthenticationNotice = typeof AuthenticationNotice.Type;
 
-export const Choosing = Schema.TaggedStruct("Choosing", {
-  intent: Intent,
-  accepted: Schema.Boolean,
+export const ChoosingLogin = Schema.TaggedStruct("Choosing", {
+  intent: Schema.Literal("login"),
+  notice: Schema.optionalKey(AuthenticationNotice),
+});
+
+export const ChoosingSignup = Schema.TaggedStruct("Choosing", {
+  intent: Schema.Literal("signup"),
   disclosure: DisclosureState,
   notice: Schema.optionalKey(AuthenticationNotice),
 });
+
+export type ChoosingSignup = typeof ChoosingSignup.Type;
+
+export const Choosing = Schema.Union([ChoosingLogin, ChoosingSignup]);
 
 export type Choosing = typeof Choosing.Type;
 
@@ -74,11 +85,7 @@ export const AuthenticationState = Schema.Union([Choosing, Waiting, RecoveryCode
 
 export type AuthenticationState = typeof AuthenticationState.Type;
 
-export const loginChoice: Choosing = Choosing.make({
-  intent: "login",
-  accepted: false,
-  disclosure: DisclosureLoading.make({}),
-});
+export const loginChoice: Choosing = ChoosingLogin.make({ intent: "login" });
 
 export const choosingLogin: AuthenticationState = loginChoice;
 

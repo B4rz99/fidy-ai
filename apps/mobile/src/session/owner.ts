@@ -176,12 +176,29 @@ const makeLoadUser = (
     )
   );
 
+const makeResume = (
+  storage: SecureStorage["Service"],
+  loadUser: Effect.Effect<SessionState, SessionFailure>
+): Effect.Effect<Option.Option<SessionState>, SessionFailure> =>
+  Effect.gen(function* () {
+    if (Option.isNone(yield* storage.read)) return Option.none<SessionState>();
+
+    return yield* loadUser.pipe(
+      Effect.map(Option.some),
+      Effect.catchIf(
+        (failure) => failure.reason === "SignedOut",
+        () => Effect.succeed(Option.none<SessionState>())
+      )
+    );
+  }).pipe(Effect.withSpan("WebSessionOwner.resume"));
+
 export class WebSessionOwner extends Context.Service<
   WebSessionOwner,
   {
     readonly login: (approve: PairingApprover) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
+    readonly resume: Effect.Effect<Option.Option<SessionState>, SessionFailure>;
     readonly endIfCurrent: (registry: AtomRegistry.AtomRegistry) => Effect.Effect<SessionState>;
     readonly writeIfCurrent: <Value, Update>(
       registry: AtomRegistry.AtomRegistry,
@@ -248,6 +265,7 @@ export class WebSessionOwner extends Context.Service<
       login,
       logout,
       state,
+      resume: makeResume(storage, loadUser),
       endIfCurrent: registry.endIfCurrent,
       writeIfCurrent: registry.writeIfCurrent,
       registry: registry.current,

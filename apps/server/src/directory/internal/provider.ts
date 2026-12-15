@@ -16,10 +16,10 @@ import {
 } from "~/provider-authentication/declarations";
 import { webSignupDisclosure } from "~/consent/operations";
 import { boundedJsonBody } from "~/http/http";
+import { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { digestBytes, newId, newSecret } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
-  type ProviderCarrier,
   appReturnRedirect,
   appTicketResponse,
   authorizationUrl,
@@ -78,7 +78,7 @@ const StartInput = {
 const startAttempt = Effect.fn(function* (
   request: Request,
   environment: Environment,
-  { provider, carrier }: Readonly<{ provider: AuthenticationProvider; carrier: ProviderCarrier }>
+  { provider, carrier }: Readonly<{ provider: AuthenticationProvider; carrier: WebSessionCarrier }>
 ) {
   if (!providerConfiguration({ environment, provider }).configured) return unavailable();
 
@@ -167,7 +167,7 @@ const authorize = Effect.fn(function* (
   });
 });
 
-const AttemptCarrier = Schema.Struct({ carrier: Schema.Literals(["browser", "app"]) });
+const AttemptCarrier = Schema.Struct({ carrier: WebSessionCarrier });
 
 const attemptCarrier = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
@@ -192,7 +192,7 @@ type VerifiedIdentity = Readonly<{
 
 const settleVerified = Effect.fn(function* (
   id: string,
-  carrier: ProviderCarrier,
+  carrier: WebSessionCarrier,
   identity: VerifiedIdentity
 ) {
   const sql = yield* SqliteClient;
@@ -342,7 +342,7 @@ const reserveProvider = Effect.fn(function* (
 
 type Handoff = Readonly<{
   provider: AuthenticationProvider;
-  carrier: ProviderCarrier;
+  carrier: WebSessionCarrier;
   complete: boolean;
 }>;
 

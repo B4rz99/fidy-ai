@@ -18,14 +18,16 @@ import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
 import { retryLimited } from "@/transport/limits";
 import {
-  type AttemptIntent,
   type AuthenticationNotice,
   type AuthenticationState,
   Cancelled,
-  Choosing,
+  type Choosing,
+  ChoosingSignup,
+  type ConsentDisclosure,
   DisclosureFailed,
   DisclosureLoading,
   DisclosureReady,
+  type DisclosureState,
   ExternalPage,
   type Intent,
   type Provider,
@@ -38,6 +40,7 @@ import {
   Uncertain,
   Waiting,
   choosingLogin,
+  loginChoice,
   recoveryCodeShown,
   webRecoveryUrl,
 } from "./contract";
@@ -57,7 +60,7 @@ export const authenticationViewAtom = Atom.make((get): AuthenticationState => {
   return Predicate.isTagged(state, "Choosing") &&
     state.notice === undefined &&
     get(sessionEndedAtom)
-    ? Choosing.make({ ...state, notice: SessionEnded.make({}) })
+    ? { ...state, notice: SessionEnded.make({}) }
     : state;
 });
 
@@ -92,11 +95,11 @@ const noticeFor = (
 
 type Owner = WebSessionOwner["Service"];
 
-type Attempt = AttemptIntent &
-  Readonly<{
-    provider: Provider;
-    disclosure: Choosing["disclosure"];
-  }>;
+type Attempt = Readonly<{ provider: Provider }> &
+  (
+    | Readonly<{ intent: "login" }>
+    | Readonly<{ intent: "signup"; consentRevision: string; disclosure: ConsentDisclosure }>
+  );
 
 type Dependencies = Readonly<{
   owner: Owner;
@@ -120,11 +123,14 @@ const updateChoosing = (owner: Owner, change: (state: Choosing) => Choosing): Ef
     )
   );
 
-const disclosureOf = ({ client }: Dependencies): Effect.Effect<Choosing["disclosure"]> =>
+const disclosureOf = ({ client }: Dependencies): Effect.Effect<DisclosureState> =>
   client.appProviderAuthentication.disclosure().pipe(
     retryLimited,
     Effect.map(({ revision, text, policy }) =>
-      DisclosureReady.make({ disclosure: { revision, text, policyUrl: policy.publicUrl } })
+      DisclosureReady.make({
+        disclosure: { revision, text, policyUrl: policy.publicUrl },
+        accepted: false,
+      })
     ),
     Effect.tapError((cause) =>
       Effect.logWarning("The signup Consent did not load", failureDiagnostic(cause))
@@ -137,25 +143,34 @@ const loadDisclosureWith = (dependencies: Dependencies): Effect.Effect<void> =>
     const { owner } = dependencies;
     const registry = yield* owner.registry;
 
-    const setDisclosure = (disclosure: Choosing["disclosure"]): Effect.Effect<void> =>
+    const setDisclosure = (disclosure: DisclosureState): Effect.Effect<void> =>
       updateState(owner, registry, (state) =>
-        Predicate.isTagged(state, "Choosing") ? Choosing.make({ ...state, disclosure }) : state
+        Predicate.isTagged(state, "Choosing") && state.intent === "signup"
+          ? ChoosingSignup.make({ ...state, disclosure })
+          : state
       );
 
     yield* setDisclosure(DisclosureLoading.make({}));
     yield* setDisclosure(yield* disclosureOf(dependencies));
   }).pipe(Effect.withSpan("AuthenticationModel.loadDisclosure"));
 
-const restartChoosing = (attempt: Attempt, notice: Option.Option<AuthenticationNotice>): Choosing =>
-  Choosing.make({
-    intent: attempt.intent,
-    accepted: attempt.intent === "signup",
-    disclosure: attempt.disclosure,
-    ...Option.match(notice, {
-      onNone: () => ({}),
-      onSome: (value) => ({ notice: value }),
-    }),
+const restartChoosing = (
+  attempt: Attempt,
+  notice: Option.Option<AuthenticationNotice>
+): Choosing => {
+  const shown = Option.match(notice, {
+    onNone: () => ({}),
+    onSome: (value) => ({ notice: value }),
   });
+
+  return attempt.intent === "login"
+    ? { ...loginChoice, ...shown }
+    : ChoosingSignup.make({
+        intent: "signup",
+        disclosure: DisclosureReady.make({ disclosure: attempt.disclosure, accepted: true }),
+        ...shown,
+      });
+};
 
 type SignIn = Readonly<{
   registry: AtomRegistry.AtomRegistry;
@@ -200,17 +215,34 @@ const signInWith = (
 
 type Waiting = typeof Waiting.Type;
 
-const attemptIntentOf = ({
-  intent,
-  accepted,
-  disclosure,
-}: Choosing): Option.Option<AttemptIntent> => {
-  if (intent === "login") return Option.some({ intent });
+const attemptOf = (state: Choosing, provider: Provider): Option.Option<Attempt> => {
+  if (state.intent === "login") return Option.some({ intent: "login", provider });
 
-  return accepted && Predicate.isTagged(disclosure, "Ready")
-    ? Option.some({ intent, consentRevision: disclosure.disclosure.revision })
+  const { disclosure } = state;
+
+  return Predicate.isTagged(disclosure, "Ready") && disclosure.accepted
+    ? Option.some({
+        intent: "signup",
+        provider,
+        consentRevision: disclosure.disclosure.revision,
+        disclosure: disclosure.disclosure,
+      })
     : Option.none();
 };
+
+const resumedOrFailed = (
+  { owner }: Dependencies,
+  registry: AtomRegistry.AtomRegistry,
+  attempt: Attempt
+): Effect.Effect<boolean> =>
+  owner.resume.pipe(
+    Effect.map(Option.isSome),
+    Effect.catch((failure) =>
+      updateState(owner, registry, () =>
+        restartChoosing(attempt, noticeFor(failure, attempt.provider))
+      ).pipe(Effect.as(true))
+    )
+  );
 
 const continueWithProvider = (
   dependencies: Dependencies,
@@ -221,26 +253,30 @@ const continueWithProvider = (
     sheet: ProviderSheet["Service"]
   ) {
     const { owner } = dependencies;
-    const registry = yield* owner.registry;
-    const current = registry.get(authenticationAtom);
+    const chosenIn = yield* owner.registry;
+    const current = chosenIn.get(authenticationAtom);
 
     if (!Predicate.isTagged(current, "Choosing")) return;
 
-    const attemptIntent = attemptIntentOf(current);
+    const chosen = attemptOf(current, provider);
 
-    if (Option.isNone(attemptIntent)) return;
+    if (Option.isNone(chosen)) return;
 
-    const { intent, disclosure } = current;
+    const attempt = chosen.value;
+
+    if (yield* resumedOrFailed(dependencies, chosenIn, attempt)) return;
+
+    const registry = yield* owner.registry;
 
     yield* owner.writeIfCurrent(registry, sessionEndedAtom, false);
-    yield* owner.writeIfCurrent(registry, authenticationAtom, Waiting.make({ provider, intent }));
+    yield* owner.writeIfCurrent(
+      registry,
+      authenticationAtom,
+      Waiting.make({ provider, intent: attempt.intent })
+    );
 
     const fiber = yield* FiberHandle.run(attempts)(
-      signInWith(dependencies, {
-        registry,
-        attempt: { ...attemptIntent.value, provider, disclosure },
-        sheet,
-      })
+      signInWith(dependencies, { registry, attempt, sheet })
     );
 
     yield* Fiber.await(fiber);
@@ -256,12 +292,12 @@ const chooseIntentWith = (dependencies: Dependencies): ((intent: Intent) => Effe
 
     yield* owner.writeIfCurrent(registry, sessionEndedAtom, false);
     yield* updateState(owner, registry, () =>
-      Choosing.make({ intent, accepted: false, disclosure: current.disclosure })
+      intent === "login"
+        ? loginChoice
+        : ChoosingSignup.make({ intent: "signup", disclosure: DisclosureLoading.make({}) })
     );
 
-    if (intent === "signup" && !Predicate.isTagged(current.disclosure, "Ready")) {
-      yield* loadDisclosureWith(dependencies);
-    }
+    if (intent === "signup") yield* loadDisclosureWith(dependencies);
   });
 
 const acknowledgeWith = (owner: Owner): Effect.Effect<void> =>
@@ -284,7 +320,11 @@ const openPolicyWith = (owner: Owner, pages: ExternalPage["Service"]): Effect.Ef
     const registry = yield* owner.registry;
     const state = registry.get(authenticationAtom);
 
-    if (!Predicate.isTagged(state, "Choosing") || !Predicate.isTagged(state.disclosure, "Ready")) {
+    if (
+      !Predicate.isTagged(state, "Choosing") ||
+      state.intent !== "signup" ||
+      !Predicate.isTagged(state.disclosure, "Ready")
+    ) {
       return;
     }
 
@@ -361,7 +401,10 @@ export class AuthenticationModel extends Context.Service<
       acceptConsent: (accepted) =>
         updateChoosing(owner, (state) =>
           state.intent === "signup" && Predicate.isTagged(state.disclosure, "Ready")
-            ? Choosing.make({ ...state, accepted })
+            ? ChoosingSignup.make({
+                ...state,
+                disclosure: DisclosureReady.make({ ...state.disclosure, accepted }),
+              })
             : state
         ).pipe(Effect.withSpan("AuthenticationModel.acceptConsent")),
       loadDisclosure: loadDisclosureWith(dependencies),

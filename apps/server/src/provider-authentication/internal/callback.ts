@@ -1,4 +1,5 @@
 import { Cause, Option, Schema } from "effect";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 import { providerConfiguration } from "./configuration";
 import { ProviderVerificationFailure } from "./token-contract";
@@ -51,12 +52,10 @@ export const rejectionReason = (
 
 const isProviderVerificationFailure = Schema.is(Schema.instanceOf(ProviderVerificationFailure));
 
-export type ProviderCarrier = "browser" | "app";
-
 export type ProviderReturn = Readonly<{
   environment: ProviderConfiguration;
   provider: AuthenticationProvider;
-  carrier: ProviderCarrier;
+  carrier: WebSessionCarrier;
 }>;
 
 const returnLocation = ({ environment, provider, carrier }: ProviderReturn): string =>
@@ -86,20 +85,6 @@ export const callbackRedirect = (
   destination: ProviderReturn & Readonly<{ clearCookie: boolean }>
 ): Response =>
   new Response(null, { status: redirectStatus, headers: redirectHeaders(destination) });
-
-export const redirectTo = ({
-  location,
-  cookie,
-}: Readonly<{ location: string; cookie: string }>): Response =>
-  new Response(null, {
-    status: redirectStatus,
-    headers: {
-      location,
-      "set-cookie": cookie,
-      "cache-control": "no-store",
-      "referrer-policy": "no-referrer",
-    },
-  });
 
 export const appReturnRedirect = ({
   returnProof,

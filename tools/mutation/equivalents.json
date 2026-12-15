@@ -676,7 +676,7 @@
       ]
     },
     "src/insights/model.pure.ts": {
-      "sourceSha256": "24bda3fb6d1005f6c95f7d5376e21868d552ce5b110896975c1cfa642dbacea4",
+      "sourceSha256": "16fc03a476829206eeaafa7cf737b4cc55a1183f5aaedee84fbff0c51bbe593e",
       "mutants": [
         {
           "location": {
@@ -698,11 +698,11 @@
           "location": {
             "end": {
               "column": 100,
-              "line": 214
+              "line": 215
             },
             "start": {
               "column": 59,
-              "line": 214
+              "line": 215
             }
           },
           "mutatorName": "EqualityOperator",
@@ -714,11 +714,11 @@
           "location": {
             "end": {
               "column": 55,
-              "line": 215
+              "line": 217
             },
             "start": {
               "column": 10,
-              "line": 215
+              "line": 217
             }
           },
           "mutatorName": "EqualityOperator",

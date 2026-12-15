@@ -1,4 +1,4 @@
-import { readLocalSubscriptionOffers } from "../../subscription/operations";
+import { readLocalSubscriptionOffers } from "../../../src/subscription/subscription";
 import { reserveBatchForwarding } from "../../../src/ingestion/ingestion";
 import { getAtomicBatchInputSchema } from "../../../src/shell/operations/contract";
 import { captureWithoutCommit } from "./capture-reply";
@@ -35,7 +35,7 @@ import { LocalHostedInference } from "../../ai/runtime";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../resource-admission/operations";
+} from "../../../src/resource-admission/resource-admission";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 import { AgentUnavailable } from "../contract";
 import { assembleWorkingContext } from "./working-context";

@@ -58,7 +58,9 @@ const billingProvider = Effect.fnUntraced(function* (withBilling: boolean) {
                 exportName: "ProviderState",
               },
             },
-            manifest: yield* workerManifest("./subscription/wompi-cancellation.test-fixture.ts"),
+            manifest: yield* workerManifest(
+              "../src/subscription/wompi-cancellation.test-fixture.ts"
+            ),
           },
         },
       ]

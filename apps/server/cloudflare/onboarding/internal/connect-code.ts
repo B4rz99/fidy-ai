@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { Hex } from "effect/encoding";
-import { Sha256Digest } from "../../../src/core/consent/contract";
+import { Sha256Digest } from "../../../src/consent/model.pure";
 import { WhatsAppConnectCode } from "../../../src/shell/onboarding/contract";
 import { digestBytes } from "../../secret-material/operations";
 

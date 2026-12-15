@@ -18,7 +18,7 @@ import { summarizeTransactionTotals } from "~/transactions/decisions.pure";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { resolveDashboardPeriod } from "~/core/_shared/time";
 import { TransactionTotals, TransactionTotalsQuery } from "~/transactions/declarations";
-import { committedResult } from "../../../cloudflare/canonical-admission/contract";
+import { committedResult } from "~/canonical-admission/canonical-admission-contract";
 import { TransactionAggregatesUnavailable } from "~/transactions/transactions-contract";
 import { localTransactionRefusal } from "./sqlite-capture";
 

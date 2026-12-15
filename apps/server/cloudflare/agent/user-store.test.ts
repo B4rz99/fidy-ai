@@ -1,5 +1,5 @@
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
+import { DisclosureSnapshot } from "../../src/consent/declarations";
 import { Budget } from "../../src/budgets/model.pure";
 import { HostedTurnProcessing, HostedTurnProposal } from "../../src/shell/agent/contract";
 import { native, nativeConnectionProfile, nativeHostedPlatform } from "../user-store.test-fixture";

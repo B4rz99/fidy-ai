@@ -8,7 +8,7 @@ import type {
   OAuthAuditCaller,
   PatAuditCaller,
   WebSessionAuditCaller,
-} from "~/core/audit/contract";
+} from "~/audit/model.pure";
 import type {
   CanonicalCapabilities,
   CanonicalOperationId,

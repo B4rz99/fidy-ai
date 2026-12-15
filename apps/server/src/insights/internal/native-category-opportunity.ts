@@ -9,7 +9,7 @@ import {
   WhatsAppBusinessScopedUserId,
 } from "~/core/identity/contract";
 import type { ProactivityTemplateSender } from "~/shell/channels/whatsapp/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import type { WhatsAppTurnAdmission } from "../../../cloudflare/whatsapp/contract";

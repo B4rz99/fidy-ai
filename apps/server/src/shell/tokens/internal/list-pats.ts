@@ -1,4 +1,4 @@
-import { ConsentSubject } from "~/shell/consent/contract";
+import { ConsentSubject } from "~/consent/declarations";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import {
@@ -11,7 +11,7 @@ import {
 import type { UserId } from "~/core/identity/contract";
 import { Unavailable } from "~/shell/public-http/contract";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import type { FreshSessionSubject } from "~/shell/web-session/contract";
 import { liveSessionConditions } from "~/shell/web-session/operations";
 

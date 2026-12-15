@@ -10,7 +10,7 @@ import { IanaTimeZone } from "~/core/_shared/context";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
 import { encodeMoneyAmount } from "~/core/_shared/money";
 import { AtomicBatchRejected } from "~/shell/operations/contract";
-import { canonicalRequestProtection } from "../../cloudflare/canonical-admission/contract";
+import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
 const users = [
   "10000000-0000-4000-8000-000000000051",

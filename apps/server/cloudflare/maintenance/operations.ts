@@ -1,6 +1,9 @@
-import { confirmLifetimeCaseUrl } from "../erasure-store/contract";
-import { type ErasureRegistryNamespace, erasureRegistryName } from "../erasure/contract";
-import { ErasureReference } from "../../src/core/erasure/contract";
+import { confirmLifetimeCaseUrl } from "../../src/erasure-store/erasure-store-contract";
+import {
+  type ErasureRegistryNamespace,
+  erasureRegistryName,
+} from "../../src/erasure/erasure-contract";
+import { ErasureReference } from "../../src/erasure/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "../../src/core/identity/contract";
 import { withStoreAdmission } from "../runtime/sqlite/operations";

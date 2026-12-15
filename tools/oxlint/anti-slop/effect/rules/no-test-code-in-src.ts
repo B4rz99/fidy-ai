@@ -109,12 +109,19 @@ export const noTestCodeInSrcRule = defineRule({
 		const sourceIndex = segments.findIndex((segment) => options.sourceDirectories.has(segment));
 		if (sourceIndex < 0) return {};
 		const sourceDirectory = segments[sourceIndex] ?? "src";
+		const relativeSegments = segments.slice(sourceIndex + 1);
+		const inSliceDirectory =
+			options.allowColocatedSliceTests &&
+			relativeSegments.length >= 2 &&
+			!["core", "shell", "workers", "kernel", "test-support"].includes(relativeSegments[0] ?? "");
+		const isColocatedSliceTest = inSliceDirectory && TEST_FILE.test(context.filename);
 
 		const isTestName = (name: string) => options.testNamePatterns.some((pattern) => pattern.test(name));
 		const reportName = (node: ESTree.Node, name: string) => {
 			if (isTestName(name)) context.report({ node, messageId: "testExport", data: { name } });
 		};
 		const checkSource = (source: ESTree.Node | null) => {
+			if (isColocatedSliceTest) return;
 			if (source?.type !== "Literal" || typeof source.value !== "string") return;
 			const path = source.value;
 			if (!(path.startsWith("./") || path.startsWith("../"))) return;
@@ -125,11 +132,6 @@ export const noTestCodeInSrcRule = defineRule({
 		return {
 			Program(node) {
 				const inTestDirectory = segments.slice(sourceIndex + 1, -1).some((segment) => options.testDirectories.has(segment));
-				const relativeSegments = segments.slice(sourceIndex + 1);
-				const inSliceDirectory =
-					options.allowColocatedSliceTests &&
-					relativeSegments.length >= 2 &&
-					!["core", "shell", "workers", "kernel", "test-support"].includes(relativeSegments[0] ?? "");
 				if (TEST_FILE.test(context.filename) || inTestDirectory) {
 					if (!inSliceDirectory) {
 						context.report({ node, messageId: "testFileInSource", data: { directory: sourceDirectory } });

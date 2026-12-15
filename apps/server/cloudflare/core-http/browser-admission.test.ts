@@ -5,9 +5,9 @@ import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { oauthPaths } from "../../src/shell/oauth-agents/contract";
 import { operationCatalog } from "../../src/shell/api";
-import { canonicalAllowanceHeaders } from "../../src/shell/quotas/contract";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
+import { canonicalAllowanceHeaders } from "../../src/quotas/declarations";
+import { DisclosureSnapshot } from "../../src/consent/declarations";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
 import { native, nativeLostReadPlatform } from "../user-store.test-fixture";
 import { alice, bob, makeNativeTransactionJourney } from "../financial-user-store.test-fixture";
 

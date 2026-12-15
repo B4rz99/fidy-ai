@@ -1,4 +1,4 @@
-import { OnboardingConsentBasis } from "~/core/consent/contract";
+import { OnboardingConsentBasis } from "~/consent/model.pure";
 import { InsightEventId } from "~/insights/model.pure";
 import { UserId } from "~/core/identity/contract";
 import { Data, type Option, Predicate, Schema, Struct } from "effect";

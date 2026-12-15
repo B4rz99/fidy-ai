@@ -1,11 +1,11 @@
-import { ConsentSubject } from "~/shell/consent/contract";
+import { ConsentSubject } from "~/consent/declarations";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { UserId, type WhatsAppCallerReference } from "~/core/identity/contract";
 
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { Unavailable } from "~/shell/public-http/contract";
-import { protectConsentAuthority } from "~/shell/consent/operations";
+import { protectConsentAuthority } from "~/consent/operations";
 import type { WebSessionAuthority, WebSessionSubject } from "~/shell/web-session/contract";
 import { webSessionCredentialAuthority } from "~/shell/web-session/operations";
 import {

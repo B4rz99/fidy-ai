@@ -1,4 +1,4 @@
-import type { PATActivityAuthority } from "../../../src/shell/audit/contract";
+import type { PATActivityAuthority } from "../../../src/audit/declarations";
 import type { UserId } from "../../../src/core/identity/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
@@ -18,14 +18,14 @@ import {
   revokeAllPATConsents,
   revokeAllPairingConsents,
   revokeOnePATConsent,
-} from "../../../src/shell/consent/operations";
+} from "../../../src/consent/operations";
 import {
   preparePATActivity,
   recordAllPATRevocations,
   recordOnePATRevocation,
   recordPATActivityQuery,
   recordPATList,
-} from "../../../src/shell/audit/operations";
+} from "../../../src/audit/operations";
 import { type CatalogOperation } from "../../../src/shell/canonical-catalog/contract";
 import { liveWebSessionAuthority } from "../../../src/shell/identity/operations";
 import type { OwnedStatement } from "../../../src/shell/owner-write/contract";
@@ -34,7 +34,7 @@ import {
   type LocalMutationResult,
   notFoundRejection,
   unauthenticatedRejection,
-} from "../../canonical-admission/contract";
+} from "../../../src/canonical-admission/canonical-admission-contract";
 import { readBoundWebSessionProof } from "../../web-session/operations";
 import { newId } from "../../secret-material/operations";
 import { PATUnavailable } from "../contract";

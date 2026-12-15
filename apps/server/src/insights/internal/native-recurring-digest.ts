@@ -17,7 +17,7 @@ import { captureConfirmationDay, recurringDigestTiming } from "~/insights/decisi
 import { UserContext, type UserId } from "~/core/identity/contract";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { RecurringSeriesConfirmed } from "~/recurring/model.pure";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import {
   preserveStoreAlarm,
   withStoreAdmission,

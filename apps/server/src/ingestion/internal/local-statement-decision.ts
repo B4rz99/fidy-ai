@@ -4,11 +4,11 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "~/core/identity/contract";
 import type { TransactionExtraction } from "~/transactions/model.pure";
-import { protectConsentStatement } from "~/shell/consent/operations";
-import { ConsentSubject } from "~/shell/consent/contract";
+import { protectConsentStatement } from "~/consent/operations";
+import { ConsentSubject } from "~/consent/declarations";
 import { prepareSourcedCapture } from "~/transactions/transactions";
-import { prepareLocalWrite } from "../../../cloudflare/canonical-admission/operations";
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { missing } from "./local-review-snapshot";
 import { localSubmission } from "./local-review-list";
 

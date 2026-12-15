@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Redacted, Result, Schema } from "effect";
-import { PendingConsentExchangeId } from "../../../src/core/consent/contract";
+import { PendingConsentExchangeId } from "../../../src/consent/model.pure";
 import {
   UserId,
   WhatsAppBusinessPhoneNumberId,
@@ -10,7 +10,7 @@ import {
 import { Notice } from "../../../src/core/notices/contract";
 import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
 import type { WebSessionId } from "../../../src/core/web-session/contract";
-import { recordWhatsAppGrant } from "../../../src/shell/consent/operations";
+import { recordWhatsAppGrant } from "../../../src/consent/operations";
 import {
   PhoneSuffix,
   WhatsAppConnectionDecided,
@@ -26,7 +26,7 @@ import {
   whatsappConnectionPaths,
 } from "../../../src/shell/onboarding/contract";
 import { proofPolicy } from "../../browser-login/contract";
-import { noAuthority } from "../../canonical-admission/operations";
+import { noAuthority } from "../../../src/canonical-admission/canonical-admission";
 import { type ExternalEventNamespace, directoryName } from "../../directory/contract";
 import { boundedJsonBody } from "../../http/operations";
 import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../identity/operations";

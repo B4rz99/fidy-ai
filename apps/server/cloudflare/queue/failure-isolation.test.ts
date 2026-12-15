@@ -15,15 +15,18 @@ import { TelemetryWorkRecord } from "../../src/shell/observability/contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { alice, seed as seedUser } from "../financial-user-store.test-fixture";
 import { native, nativeUserPlatform } from "../user-store.test-fixture";
-import { whatsappSignupDisclosure } from "../../src/shell/consent/operations";
-import { DisclosureSnapshot } from "../../src/shell/consent/contract";
+import { whatsappSignupDisclosure } from "../../src/consent/operations";
+import { DisclosureSnapshot } from "../../src/consent/declarations";
 import { makeWorkerTelemetry } from "../runtime/telemetry/operations";
 import type { WorkerTelemetryEvent } from "../runtime/telemetry/contract";
 import type { CoreQueueEnvironment } from "./contract";
 import { coreQueue } from "./runtime";
-import { LocalBillingCollection, LocalRefundWork } from "../subscription/contract";
+import {
+  LocalBillingCollection,
+  LocalRefundWork,
+} from "../../src/subscription/subscription-contract";
 import { UserId } from "../../src/core/identity/contract";
-import { BillingAttemptId, RefundAttemptId } from "../../src/core/subscription/contract";
+import { BillingAttemptId, RefundAttemptId } from "../../src/subscription/model.pure";
 
 const makeCoreQueue =
   (

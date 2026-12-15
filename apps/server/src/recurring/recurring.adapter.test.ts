@@ -1,5 +1,5 @@
-import { canonicalRetryLifetimeMs } from "~/core/quotas/contract";
-import { canonicalRequestProtection } from "../../cloudflare/canonical-admission/contract";
+import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
+import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { nativePurgePlatform } from "../../cloudflare/user-store.test-fixture";
 import {

@@ -1,8 +1,5 @@
 import { BudgetThresholdEvaluation } from "~/budgets/budgets-contract";
-import {
-  commitLocalPlan,
-  prepareLocalWrite,
-} from "../../../cloudflare/canonical-admission/operations";
+import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Array as Arr, Data, DateTime, Effect, Option, Schema } from "effect";
 import type { SqlError } from "effect/sql";
@@ -19,7 +16,7 @@ import {
   notFoundRejection,
   validationRejection,
   validationRejectionWithFields,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {

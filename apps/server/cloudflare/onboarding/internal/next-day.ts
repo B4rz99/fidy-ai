@@ -6,8 +6,8 @@ import { UserId } from "../../../src/core/identity/contract";
 import { NextDayStep } from "../../../src/core/onboarding/contract";
 import { decideNextDay, nextDayEarliest } from "../../../src/core/onboarding/operations";
 import { decideInsightDelivery, deliveryWindowOf } from "../../../src/insights/decisions.pure";
-import { ConsentSubject } from "../../../src/shell/consent/contract";
-import { protectConsentStatement } from "../../../src/shell/consent/operations";
+import { ConsentSubject } from "../../../src/consent/declarations";
+import { protectConsentStatement } from "../../../src/consent/operations";
 import { findWhatsAppContact } from "../../agent/operations";
 import type {
   ProactivityOffer,

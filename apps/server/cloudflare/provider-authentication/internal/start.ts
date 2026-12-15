@@ -2,7 +2,7 @@ import { providerConfiguration } from "./configuration";
 import { Clock, Effect, type PlatformError, Redacted, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { type AuthenticationProvider } from "../../../src/shell/provider-authentication/contract";
-import { DisclosureSnapshot } from "../../../src/core/consent/contract";
+import { DisclosureSnapshot } from "../../../src/consent/model.pure";
 import { digestBytes, newSecret } from "../../secret-material/operations";
 import type { ProviderConfiguration } from "../contract";
 

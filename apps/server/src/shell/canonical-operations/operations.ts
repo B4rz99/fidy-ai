@@ -8,7 +8,7 @@ import {
   type CanonicalCapability,
   type CanonicalOperationId,
 } from "~/core/canonical-operations/contract";
-import { type AccessTier } from "~/core/access-tier/contract";
+import { type AccessTier } from "~/access-tier/model.pure";
 import type { OperationId } from "~/shell/api";
 
 import { type CanonicalInput } from "./contract";

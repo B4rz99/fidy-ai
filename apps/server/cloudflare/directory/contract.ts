@@ -1,4 +1,4 @@
-import type { PendingConsentExchangeId } from "../../src/core/consent/contract";
+import type { PendingConsentExchangeId } from "../../src/consent/model.pure";
 import { EmailForwardingLocalPart, forwardingDomain } from "../../src/ingestion/model.pure";
 import { PATId } from "../../src/core/tokens/contract";
 import {

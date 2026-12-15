@@ -3,13 +3,13 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { type ReviewCommand, ReviewEditResult } from "~/ingestion/model.pure";
 import { UserContext, type UserId } from "~/core/identity/contract";
-import { prepareLocalWrite } from "../../../cloudflare/canonical-admission/operations";
+import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,
   type LocalMutationPlan,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { prepareSourcedCapture } from "~/transactions/transactions";
 import { reviewDraftJson } from "./review-store";
 import { readOwnedDetail, result } from "./local-review-snapshot";

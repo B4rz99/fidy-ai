@@ -24,12 +24,12 @@ import {
   PreparedProactivityTemplate,
   type ProactivityTemplateSender,
 } from "~/shell/channels/whatsapp/contract";
-import { protectConsentStatement } from "~/shell/consent/operations";
+import { protectConsentStatement } from "~/consent/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../../cloudflare/resource-admission/operations";
+} from "~/resource-admission/resource-admission";
 import {
   preserveStoreAlarm,
   withStoreCapacity,

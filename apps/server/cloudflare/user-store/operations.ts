@@ -1,4 +1,4 @@
-import { auditRetentionSchema } from "../audit/contract";
+import { auditRetentionSchema } from "../../src/audit/audit-contract";
 import { sampleSchema } from "./internal/sample-schema";
 import { hostedSchema } from "./internal/hosted-schema";
 import { emailModelReviewReasonSchema, ingestionSchema } from "./internal/ingestion-schema";

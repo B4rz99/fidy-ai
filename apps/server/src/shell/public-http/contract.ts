@@ -6,7 +6,7 @@ import {
   getBoundOperationCatalog,
 } from "~/shell/canonical-catalog/contract";
 import { userOwnedAgentCapability } from "~/shell/canonical-policy/contract";
-import { AllowanceKind } from "~/core/quotas/contract";
+import { AllowanceKind } from "~/quotas/model.pure";
 
 const englishSentenceSegmenter = new Intl.Segmenter("en", {
   granularity: "sentence",

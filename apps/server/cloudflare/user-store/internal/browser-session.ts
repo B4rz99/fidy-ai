@@ -11,11 +11,15 @@ import { listCategoriesResponse } from "../../../src/categories/operations";
 import {
   decodeProcessingConsentStatusRead,
   prepareSelectedProcessingConsentRead,
-} from "../../../src/shell/processing-consent/operations";
+} from "../../../src/processing-consent/operations";
 import { webSessionIdleRenewalCandidate } from "../../../src/core/web-session/operations";
 import { TransactionListResponse } from "../../../src/transactions/declarations";
 import { UserId } from "../../../src/core/identity/contract";
-import { admitLocalRequest, noAuthority, rateLimited } from "../../canonical-admission/operations";
+import {
+  admitLocalRequest,
+  noAuthority,
+  rateLimited,
+} from "../../../src/canonical-admission/canonical-admission";
 import { readLocalTransactionPage } from "../../../src/transactions/transactions";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";

@@ -1,7 +1,7 @@
 import { appLoginPaths } from "../../src/shell/browser-login/contract";
 import { pairingRedemptionPaths } from "../browser-login/contract";
-import { betaUserUrl } from "../beta-pro/contract";
-import { runBetaUserCommand } from "../beta-pro/operations";
+import { betaUserUrl } from "../../src/beta-pro/beta-pro-contract";
+import { runBetaUserCommand } from "../../src/beta-pro/beta-pro";
 import {
   logOperationalSignal,
   observeNativePending,
@@ -16,9 +16,9 @@ import {
   workerRelease,
 } from "../runtime/telemetry/operations";
 import { verifyReleaseTransaction } from "../storage-bootstrap/operations";
-import { handleLocalProcessingConsent } from "../consent/runtime";
-import { processingConsentTransport } from "../../src/shell/processing-consent/runtime";
-import { recoverLocalAudit, repairLocalAuditAlarm } from "../audit/operations";
+import { handleLocalProcessingConsent } from "../../src/consent/consent-runtime";
+import { processingConsentTransport } from "../../src/processing-consent/runtime";
+import { recoverLocalAudit, repairLocalAuditAlarm } from "../../src/audit/audit";
 import { inspectUncertainty } from "./internal/uncertainty";
 import { forwardingAddressPromise, pendingExecutionRecoveryMs } from "../agent/contract";
 import {
@@ -56,7 +56,11 @@ import {
 import { replaceLocalProposedAnswer } from "../agent/operations";
 import { forwardingAddressStanding } from "../whatsapp/operations";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
-import { confirmHandoffUrl, localDrainUrl, localPurgeUrl } from "../erasure-store/contract";
+import {
+  confirmHandoffUrl,
+  localDrainUrl,
+  localPurgeUrl,
+} from "../../src/erasure-store/erasure-store-contract";
 import {
   confirmErasureHandoff,
   offerErasureHandoff,
@@ -217,8 +221,8 @@ import {
   type WompiBindings,
   collectUserBillingUrl,
   settleUserBillingUrl,
-} from "../subscription/contract";
-import { paymentEnrollmentTransport } from "../../src/shell/subscription/runtime";
+} from "../../src/subscription/subscription-contract";
+import { paymentEnrollmentTransport } from "../../src/subscription/runtime";
 import {
   answerRegistration,
   billingWake,
@@ -230,7 +234,7 @@ import {
   offerLocalBilling,
   recoverNativeRefunds,
   repairRefundAlarm,
-} from "../subscription/runtime";
+} from "../../src/subscription/subscription-runtime";
 import {
   dispatchLocalForwarding,
   dispatchLocalReview,
@@ -255,7 +259,7 @@ import {
   observeLocalSubscription,
   offerDueSourceCancellations,
   repairCancellationAlarm,
-} from "../subscription/operations";
+} from "../../src/subscription/subscription";
 import { DurableObject } from "cloudflare:workers";
 import {
   OwnerWorkRecovery,
@@ -277,7 +281,7 @@ import {
   recoverLocalReceipts,
   repairReceiptAlarm,
   runLocalMutation,
-} from "../canonical-admission/operations";
+} from "../../src/canonical-admission/canonical-admission";
 import { observeUserRegistration, recoverUserWork, userStoreHistory } from "./operations";
 import {
   type StoreReleaseEnvironment,

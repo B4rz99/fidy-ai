@@ -5,8 +5,8 @@ import { expect } from "vitest";
 import { alice, bob, category, seed } from "../../cloudflare/financial-user-store.test-fixture";
 import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
 import { chatWith } from "../../cloudflare/signed-whatsapp.test-fixture";
-import { whatsappSignupDisclosure } from "~/shell/consent/operations";
-import { DisclosureSnapshot } from "~/shell/consent/contract";
+import { whatsappSignupDisclosure } from "~/consent/operations";
+import { DisclosureSnapshot } from "~/consent/declarations";
 
 const setup = Effect.gen(function* () {
   const runtime = yield* (yield* nativeHostedPlatform)(),

@@ -10,7 +10,7 @@ import {
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
 } from "../../src/core/identity/contract";
-import { type Sha256Digest } from "../../src/shell/consent/contract";
+import { type Sha256Digest } from "../../src/consent/declarations";
 import {
   HostedDeliveryCorrelationToken,
   WhatsAppBusinessPhoneNumberId,

@@ -1,8 +1,5 @@
 import { BudgetThresholdEvaluation } from "~/budgets/budgets-contract";
-import {
-  commitLocalPlan,
-  prepareLocalWrite,
-} from "../../../cloudflare/canonical-admission/operations";
+import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "~/core/identity/contract";
@@ -17,7 +14,7 @@ import {
   type LocalMutationResult,
   notFoundRejection,
   validationRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { TransactionOutput, decodeTransactionRow } from "./transaction-history";
 
 const invalidStatus = 400;

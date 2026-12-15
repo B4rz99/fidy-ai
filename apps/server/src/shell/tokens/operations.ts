@@ -1,5 +1,5 @@
-import { ConsentSubject, PATRevocationProtection } from "~/shell/consent/contract";
-import type { PATActivityAuthority } from "~/shell/audit/contract";
+import { ConsentSubject, PATRevocationProtection } from "~/consent/declarations";
+import type { PATActivityAuthority } from "~/audit/declarations";
 import { Effect, Option, Schema } from "effect";
 import {
   type ActivePATList,
@@ -15,7 +15,7 @@ import {
   protectConsentAuthority,
   protectConsentStatement,
   protectPATRevocationStatement,
-} from "~/shell/consent/operations";
+} from "~/consent/operations";
 import { type FreshSessionSubject } from "~/shell/web-session/contract";
 import {
   freshSessionExists,

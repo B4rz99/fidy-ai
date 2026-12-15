@@ -10,7 +10,7 @@ import {
   seedNativePAT,
 } from "../financial-user-store.test-fixture";
 import { native } from "../user-store.test-fixture";
-import { canonicalRequestProtection } from "../canonical-admission/contract";
+import { canonicalRequestProtection } from "../../src/canonical-admission/canonical-admission-contract";
 
 const successfulBody = (response: Response): Effect.Effect<string> => {
   expect(response.status).toBe(200);

@@ -1,4 +1,4 @@
-import { betaRegistryUrl } from "../beta-pro/contract";
+import { betaRegistryUrl } from "../../src/beta-pro/beta-pro-contract";
 import { readBetaRegistry } from "./internal/beta-registry";
 import { handleRecoveryIndex } from "./internal/overdue-work";
 import { reportWatchdog, runWatchdog } from "./internal/watchdog";

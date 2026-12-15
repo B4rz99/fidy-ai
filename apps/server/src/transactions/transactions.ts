@@ -1,7 +1,7 @@
 import { CurrentOAuthInvocation } from "../../cloudflare/oauth-agents/contract";
 import { recurringDiscoveryIntervalMs } from "~/recurring/recurring-contract";
 import type { Category } from "~/categories/model.pure";
-import type { LocalMutationResult } from "../../cloudflare/canonical-admission/contract";
+import type { LocalMutationResult } from "~/canonical-admission/canonical-admission-contract";
 import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
 
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -25,7 +25,7 @@ import { type CatalogOperation } from "~/shell/canonical-catalog/contract";
 import {
   canonicalAdmissionUnavailable,
   runLocalMutation,
-} from "../../cloudflare/canonical-admission/operations";
+} from "~/canonical-admission/canonical-admission";
 import { rawPathId } from "../../cloudflare/http/operations";
 import { captureLocalTransaction } from "~/transactions/internal/sqlite-capture";
 import { readLocalTransactionPage, readUserHistory } from "~/transactions/internal/sqlite-history";

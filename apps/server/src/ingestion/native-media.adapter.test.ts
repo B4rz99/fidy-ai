@@ -4,8 +4,8 @@ import { Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
 import { native, nativeBillingPlatform } from "../../cloudflare/user-store.test-fixture";
-import { whatsappSignupDisclosure } from "~/shell/consent/operations";
-import { DisclosureSnapshot } from "~/shell/consent/contract";
+import { whatsappSignupDisclosure } from "~/consent/operations";
+import { DisclosureSnapshot } from "~/consent/declarations";
 
 const setup = Effect.fn(function* (bsuid: string = "CO.13491208655302741918") {
   const runtime = yield* (yield* nativeBillingPlatform)(),

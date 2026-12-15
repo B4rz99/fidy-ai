@@ -6,7 +6,7 @@ import {
   type IngestionCapacity,
 } from "../../../cloudflare/directory/contract";
 import { sendIngestionCapacity } from "../../../cloudflare/directory/operations";
-import { CanonicalAdmissionUnavailable } from "../../../cloudflare/canonical-admission/contract";
+import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import {
   preserveStoreAlarm,
   withStoreCapacity,

@@ -1,9 +1,9 @@
-import { providerAllowanceSchema } from "../../resource-admission/contract";
+import { providerAllowanceSchema } from "../../../src/resource-admission/resource-admission-contract";
 import {
   cleanupBarrierColumns,
   deletionWitness,
   erasureBarrierSchema,
-} from "../../erasure-store/operations";
+} from "../../../src/erasure-store/erasure-store";
 import { publicDirectorySchema } from "./credential-schema";
 import { externalRoutesSchema } from "./external-events";
 import type { StoreHistory } from "../../runtime/sqlite/contract";

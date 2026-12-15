@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   type LocalMutationResult,
   notFoundRejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { Effect, Option, Schema } from "effect";
 import { InsightEvent, type InsightEventId, RecurringDigestReport } from "~/insights/model.pure";
 import type { OwnedStatement } from "~/shell/owner-write/contract";

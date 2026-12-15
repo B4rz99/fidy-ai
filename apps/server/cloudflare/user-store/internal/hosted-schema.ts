@@ -1,4 +1,4 @@
-import { providerAllowanceSchema } from "../../resource-admission/contract";
+import { providerAllowanceSchema } from "../../../src/resource-admission/resource-admission-contract";
 
 export const hostedSchema = (): ReadonlyArray<string> => [
   "CREATE TABLE memories(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),text TEXT NOT NULL,created_at_ms INTEGER NOT NULL,updated_at_ms INTEGER NOT NULL) STRICT",

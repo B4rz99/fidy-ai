@@ -19,14 +19,14 @@ import {
   CurrentSuggestionCaller,
   canonicalRejectionStatus,
   rejection,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import type { SuggestedOperationCaller } from "~/shell/canonical-operations/operations";
 import { toApiFailure } from "~/categories/operations";
-import { prepareLocalWrite } from "../../../cloudflare/canonical-admission/operations";
+import { prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import type {
   LocalMutationPlan,
   LocalMutationResult,
-} from "../../../cloudflare/canonical-admission/contract";
+} from "~/canonical-admission/canonical-admission-contract";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import {
   CategoriesUnavailable,

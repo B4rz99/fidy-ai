@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { BrowserLoginPairingId, BrowserLoginPrivateVerifier } from "~/core/browser-login/contract";
 import { BackupRecoveryCode } from "~/core/recovery/contract";
-import { PolicyUrl } from "~/core/consent/contract";
+import { PolicyUrl } from "~/consent/model.pure";
 
 const maximumRevisionLength = 128;
 

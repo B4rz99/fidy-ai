@@ -4,7 +4,7 @@ import {
   type AuthenticationProvider,
   ProviderBrowserProof,
 } from "../src/shell/provider-authentication/contract";
-import { webSignupDisclosure } from "../src/shell/consent/operations";
+import { webSignupDisclosure } from "../src/consent/operations";
 import { native } from "./user-store.test-fixture";
 import { browserOrigins, productionTopology } from "./runtime/contract";
 import { expect } from "vitest";

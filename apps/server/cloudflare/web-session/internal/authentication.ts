@@ -1,5 +1,5 @@
-import { ConsentSubject } from "../../../src/shell/consent/contract";
-import { protectConsentAuthority } from "../../../src/shell/consent/operations";
+import { ConsentSubject } from "../../../src/consent/declarations";
+import { protectConsentAuthority } from "../../../src/consent/operations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { UserId } from "../../../src/core/identity/contract";

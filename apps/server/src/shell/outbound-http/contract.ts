@@ -1,5 +1,5 @@
 import { type Cause, Data, type Effect, type Option, type Redacted } from "effect";
-import { type EnrollmentMethod } from "~/core/subscription/contract";
+import { type EnrollmentMethod } from "~/subscription/model.pure";
 import {
   type WhatsAppBusinessPhoneNumberId,
   type WhatsAppMediaId,

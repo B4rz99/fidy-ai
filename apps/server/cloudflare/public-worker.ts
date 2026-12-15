@@ -1,4 +1,4 @@
-import { betaProPath } from "../src/shell/pro-grants/contract";
+import { betaProPath } from "../src/pro-grants/declarations";
 import {
   browserSessionBindingHeader,
   browserSessionBindingPath,
@@ -18,19 +18,19 @@ import {
 } from "../src/shell/provider-authentication/contract";
 import { oauthPaths } from "../src/shell/oauth-agents/contract";
 import { whatsappConnectionPaths } from "../src/shell/onboarding/contract";
-import { processingConsentTransport } from "../src/shell/processing-consent/runtime";
+import { processingConsentTransport } from "../src/processing-consent/runtime";
 import { connectionBrowserTransport } from "../src/connections/runtime";
 import {
   pricePublicationPath,
   refundSupportBasePath,
   refundSupportReadPath,
-} from "./subscription/contract";
-import { deriveAnonymousSource } from "./anonymous-admission/operations";
+} from "../src/subscription/subscription-contract";
+import { deriveAnonymousSource } from "../src/anonymous-admission/anonymous-admission";
 import { keywordRulePath, listCategoriesPath } from "../src/categories/declarations";
 import { atomicBatchOperation } from "../src/shell/operations/contract";
 import { emailReplacementOperations } from "../src/shell/email-authentication/operations";
 import { statementStagingPath } from "../src/ingestion/declarations";
-import { paymentEnrollmentTransport } from "../src/shell/subscription/runtime";
+import { paymentEnrollmentTransport } from "../src/subscription/runtime";
 import {
   transactionMethods,
   ownsTransactionPath as transactionPath,

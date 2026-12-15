@@ -1,6 +1,6 @@
 import { Data } from "effect";
 import { browserPairingsForErasureQuery } from "../../browser-login/operations";
-import type { ErasureProjection } from "../../erasure-store/contract";
+import type { ErasureProjection } from "../../../src/erasure-store/erasure-store-contract";
 
 const Quiescence = Data.taggedEnum<ErasureProjection["quiescence"]>();
 

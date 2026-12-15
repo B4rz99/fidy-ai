@@ -7,7 +7,7 @@ import {
   dnsTxtHttp,
   gmailForwardingHttp,
 } from "~/shell/outbound-http/internal/email-authentication-http";
-import { type DaviplataOtpPolicy } from "~/core/subscription/contract";
+import { type DaviplataOtpPolicy } from "~/subscription/model.pure";
 import { WompiEnvironment } from "~/shell/secret-material/contract";
 import { Config, Context, Effect, Layer, Option, type Redacted, Schema } from "effect";
 import { HttpClient } from "effect/http";

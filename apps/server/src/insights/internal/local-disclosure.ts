@@ -20,7 +20,7 @@ import type { DeliverySend } from "../../../cloudflare/whatsapp/contract";
 import {
   chargeLocalProvider,
   reserveSharedProviderSpend,
-} from "../../../cloudflare/resource-admission/operations";
+} from "~/resource-admission/resource-admission";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";
 import { sendEvidence } from "./weekly-execution";
 

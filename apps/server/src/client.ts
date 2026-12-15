@@ -5,6 +5,8 @@ export {
 
 export { FidyApi, operationCatalog, type FidyApiGroups, type OperationId } from "~/shell/api";
 
+export { AppLoginApi, AuthenticatedAppPairing } from "~/shell/web-authentication/contract";
+
 export { ConnectInstitutionResult } from "~/connections/model.pure";
 
 export { decideOperationAccess } from "~/shell/canonical-policy/operations";

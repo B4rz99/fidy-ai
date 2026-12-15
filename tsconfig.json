@@ -5,6 +5,7 @@
   "references": [
     { "path": "./apps/server" },
     { "path": "./apps/cli" },
+    { "path": "./apps/mobile" },
     { "path": "./apps/web/tsconfig.app.json" },
     { "path": "./infra/cloudflare" }
   ]

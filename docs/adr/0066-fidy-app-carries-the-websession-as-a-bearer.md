@@ -40,7 +40,8 @@ requires a privacy-preserving login next to Google on iOS.
   revoked consent or a deleted Apple account retire the ProviderCredential, and Fidy erasure revokes
   the User's Apple tokens as Apple requires.
 - **The app is a first-party client, not a User-owned agent.** It never uses a PAT or an
-  OAuthConnection, and PAT, CLI pairing and OAuth management stay on the web.
+  OAuthConnection, and PAT, CLI pairing and OAuth management stay on the web. Those operations, email
+  replacement and BackupRecoveryCode rotation declare the browser as their only WebSession carrier.
 
 ## Consequences
 

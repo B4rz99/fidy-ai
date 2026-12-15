@@ -124,7 +124,7 @@ Production revision `52f83b8d096eb86d79769ea47370f68c1148d1c8` (the same runtime
 
 ```sh
 bun run --cwd apps/web test src/features/dashboard
-bun run --cwd apps/server test:core src/dashboard --coverage.enabled=false
+bun run --cwd apps/server test:pure src/dashboard --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/dashboard --maxWorkers=1
 ```
 

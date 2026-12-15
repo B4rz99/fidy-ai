@@ -1,5 +1,5 @@
 import { loadGraph } from "./graph.mjs";
-import { boundaryViolations } from "./boundaries.mjs";
+import { boundaryViolations } from "./boundaries.mts";
 
 const { forbiddenRules, packageRoot, report } = await loadGraph(
   process.argv[2] ?? process.cwd(),

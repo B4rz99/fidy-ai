@@ -46,23 +46,12 @@ const inspect = (application, files, { entrypoint = "run.mjs", exclude } = {}) =
   }
 };
 
-await test("resolved aliases and type-only imports obey Core to Shell direction", () => {
-  const result = inspect("server", {
-    "src/core/example/contract.ts":
-      'import type { Value } from "~/shell/example/contract"; export type Result = Value;',
-    "src/shell/example/contract.ts": "export type Value = string;",
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.output, /core-imports-platform: src\/core\/example\/contract.ts/);
-});
-
-await test("interface imports pass while foreign internal imports fail", () => {
+await test("privacy allows slices to reach their own internals and rejects foreign internals", () => {
   const files = {
-    "src/core/source/operations.ts":
-      'import { value } from "~/core/target/operations"; export const result = value;',
-    "src/core/target/operations.ts": 'export { value } from "~/core/target/internal/value";',
-    "src/core/target/internal/value.ts": "export const value = 1;",
+    "src/source/operations.ts":
+      'import { value } from "~/target/operations"; export const result = value;',
+    "src/target/operations.ts": 'export { value } from "~/target/internal/value";',
+    "src/target/internal/value.ts": "export const value = 1;",
   };
 
   const allowed = inspect("server", files);
@@ -70,34 +59,157 @@ await test("interface imports pass while foreign internal imports fail", () => {
 
   const rejected = inspect("server", {
     ...files,
-    "src/core/source/operations.ts":
-      'import { value } from "~/core/target/internal/value"; export const result = value;',
+    "src/source/operations.ts":
+      'import { value } from "~/target/internal/value"; export const result = value;',
   });
 
   assert.equal(rejected.status, 1);
-  assert.match(rejected.output, /slice-internal-is-private: src\/core\/source\/operations.ts/);
+  assert.match(
+    rejected.output,
+    /slice-internal-is-private: src\/source\/operations\.ts → src\/target\/internal\/value\.ts/
+  );
 });
 
-await test("a slice's shell code reaches its own shell and core internals across trees", () => {
-  const files = {
-    "src/shell/ingestion/runtime.ts":
-      'import { capture } from "~/shell/ingestion/internal/capture"; import { rule } from "~/core/ingestion/internal/rule"; export const value = { capture, rule };',
-    "src/shell/ingestion/internal/capture.ts": "export const capture = 1;",
-    "src/core/ingestion/internal/rule.ts": "export const rule = 1;",
-  };
-
-  const allowed = inspect("server", files);
-  assert.equal(allowed.status, 0, allowed.output);
-
-  const rejected = inspect("server", {
-    ...files,
-    "src/shell/ingestion/runtime.ts":
-      'import { rule } from "~/core/other/internal/rule"; export const value = rule;',
-    "src/core/other/internal/rule.ts": "export const rule = 1;",
+await test("purity allows pure-to-pure imports including type-only edges and rejects impure pure files", () => {
+  const allowed = inspect("server", {
+    "src/example/decisions.pure.ts": "export type Decision = string;",
+    "src/example/model.pure.ts":
+      'import type { Decision } from "./decisions.pure"; export type Model = Decision;',
   });
 
-  assert.equal(rejected.status, 1);
-  assert.match(rejected.output, /slice-internal-is-private: src\/shell\/ingestion\/runtime.ts/);
+  assert.equal(allowed.status, 0, allowed.output);
+
+  const rejectedImpure = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/model.pure.ts":
+      'import { value } from "~/example/example"; export const pure = value;',
+  });
+
+  assert.equal(rejectedImpure.status, 1);
+  assert.match(rejectedImpure.output, /pure-imports-only-pure: src\/example\/model\.pure\.ts/);
+
+  const rejectedPlatform = inspect("server", {
+    "src/example/x.pure.ts":
+      'import { readFileSync } from "node:fs"; export const read = readFileSync;',
+  });
+
+  assert.equal(rejectedPlatform.status, 1);
+  assert.match(rejectedPlatform.output, /pure-imports-no-platform: src\/example\/x\.pure\.ts/);
+});
+
+await test("browser safety allows browser-safe declarations and restricts API assembly and browser publications", () => {
+  const declarationsAllowed = inspect("server", {
+    "src/example/model.pure.ts": "export type Value = string;",
+    "src/example/declarations.ts":
+      'import { type Value } from "./model.pure"; export type Declaration = Value;',
+  });
+
+  assert.equal(declarationsAllowed.status, 0, declarationsAllowed.output);
+
+  const declarationsRejected = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/example/declarations.ts":
+      'import { value } from "~/example/example"; export type Declaration = typeof value;',
+  });
+
+  assert.equal(declarationsRejected.status, 1);
+  assert.match(
+    declarationsRejected.output,
+    /declarations-import-outside-browser-safe: src\/example\/declarations\.ts/
+  );
+
+  const apiAllowed = inspect("server", {
+    "src/example/declarations.ts": "export const operation = 1;",
+    "src/api.ts": 'export { operation } from "~/example/declarations";',
+  });
+
+  assert.equal(apiAllowed.status, 0, apiAllowed.output);
+
+  const apiRejected = inspect("server", {
+    "src/example/helper.ts": "export const helper = 1;",
+    "src/api.ts": 'export { helper } from "~/example/helper";',
+  });
+
+  assert.equal(apiRejected.status, 1);
+  assert.match(apiRejected.output, /api-assembly-imports-beyond-operations: src\/api\.ts/);
+
+  const publicationAllowed = inspect("server", {
+    "src/example/model.pure.ts": "export type Value = string;",
+    "src/example/declarations.ts": "export type Declaration = string;",
+    "src/client.ts":
+      'export type { Value } from "~/example/model.pure"; export type { Declaration } from "~/example/declarations";',
+  });
+
+  assert.equal(publicationAllowed.status, 0, publicationAllowed.output);
+
+  const publicationRejected = inspect("server", {
+    "src/example/example.ts": "export const value = 1;",
+    "src/client.ts": 'export { value } from "~/example/example";',
+  });
+
+  assert.equal(publicationRejected.status, 1);
+  assert.match(publicationRejected.output, /browser-publication-target: src\/client\.ts/);
+});
+
+await test("roots reject production imports of worker entrypoints and slices importing the client publication", () => {
+  const workerAllowed = inspect("server", {
+    "src/workers/core-worker.ts": "export const worker = 1;",
+    "src/example/worker.test.ts":
+      'import { worker } from "~/workers/core-worker"; export const check = worker;',
+  });
+
+  assert.equal(workerAllowed.status, 0, workerAllowed.output);
+
+  const workerRejected = inspect("server", {
+    "src/workers/core-worker.ts": "export const worker = 1;",
+    "src/example/helper.ts":
+      'import { worker } from "~/workers/core-worker"; export const helper = worker;',
+  });
+
+  assert.equal(workerRejected.status, 1);
+  assert.match(
+    workerRejected.output,
+    /native-composition-root-backedge: src\/example\/helper\.ts → src\/workers\/core-worker\.ts/
+  );
+
+  const clientRejected = inspect("server", {
+    "src/client.ts": "export const client = 1;",
+    "src/example/helper.ts": 'import { client } from "~/client"; export const helper = client;',
+  });
+
+  assert.equal(clientRejected.status, 1);
+  assert.match(
+    clientRejected.output,
+    /server-imports-browser-publication: src\/example\/helper\.ts → src\/client\.ts/
+  );
+});
+
+await test("hygiene rejects test code imports and dependency cycles and allows acyclic production imports", () => {
+  const allowed = inspect("server", {
+    "src/example/helper.ts": "export const helper = 1;",
+    "src/example/operations.ts": 'import { helper } from "./helper"; export const value = helper;',
+    "src/example/operations.test.ts":
+      'import { value } from "./operations"; export const check = value;',
+  });
+
+  assert.equal(allowed.status, 0, allowed.output);
+
+  const testImport = inspect("server", {
+    "src/example/feature.test.ts": "export const fixture = 1;",
+    "src/example/production.ts":
+      'import { fixture } from "./feature.test"; export const value = fixture;',
+  });
+
+  assert.equal(testImport.status, 1);
+  assert.match(testImport.output, /production-imports-test-code: src\/example\/production\.ts/);
+
+  const cycle = inspect("server", {
+    "src/example/left.ts": 'export { value } from "./right";',
+    "src/example/right.ts": 'export { value } from "./left";',
+  });
+
+  assert.equal(cycle.status, 1);
+  assert.match(cycle.output, /cycle: src\/example\/left\.ts/);
 });
 
 await test("empty, incomplete and unresolved graphs cannot pass", () => {
@@ -106,15 +218,15 @@ await test("empty, incomplete and unresolved graphs cannot pass", () => {
     [{ "src/.keep": "" }, undefined, /cruised 0 modules/],
     [
       {
-        "src/core/example/operations.ts": "export const value = 1;",
-        "src/core/target/contract.ts": "export type Value = string;",
+        "src/example/operations.ts": "export const value = 1;",
+        "src/target/declarations.ts": "export type Value = string;",
       },
       "operations",
       /omitted source inputs/,
     ],
     [
       {
-        "src/core/example/operations.ts":
+        "src/example/operations.ts":
           'import { missing } from "./missing"; export const value = missing;',
       },
       undefined,
@@ -167,69 +279,19 @@ await test("ordinary provider files cannot bypass transport or inference through
     }),
     "node_modules/effect/dist/http/HttpClient.js": "export const client = 1;",
     "node_modules/effect/dist/ai/LanguageModel.js": "export const model = 1;",
-    "src/shell/channels/whatsapp/internal/adapter.ts":
+    "src/whatsapp/internal/kapso-client.ts":
       'import { client } from "effect/http/HttpClient"; export const transport = client;',
-    "src/shell/memory/internal/summary.ts":
+    "src/memory/internal/summary.ts":
       'import { model } from "effect/ai/LanguageModel"; export const inference = model;',
   });
 
   assert.equal(result.status, 1);
   assert.match(
     result.output,
-    /provider-callers-import-raw-http: src\/shell\/channels\/whatsapp\/internal\/adapter.ts/
+    /provider-callers-import-raw-http: src\/whatsapp\/internal\/kapso-client\.ts/
   );
   assert.match(
     result.output,
-    /hosted-inference-orchestration-imports-provider: src\/shell\/memory\/internal\/summary.ts/
+    /hosted-inference-orchestration-imports-provider: src\/memory\/internal\/summary\.ts/
   );
-});
-
-await test("slice-major gates reject foreign internal imports, impure pure files, and unsafe declarations", () => {
-  const privacy = inspect("server", {
-    "src/example/internal/secret.ts": "export const secret = 1;",
-    "src/other/helper.ts":
-      'import { secret } from "~/example/internal/secret"; export const value = secret;',
-  });
-
-  assert.equal(privacy.status, 1);
-  assert.match(privacy.output, /slice-internal-is-private: src\/other\/helper\.ts/);
-
-  const purity = inspect("server", {
-    "src/example/example.ts": "export const value = 1;",
-    "src/example/model.pure.ts":
-      'import { value } from "~/example/example"; export const pure = value;',
-  });
-
-  assert.equal(purity.status, 1);
-  assert.match(purity.output, /pure-imports-only-pure: src\/example\/model\.pure\.ts/);
-
-  const declarations = inspect("server", {
-    "src/example/example.ts": "export const value = 1;",
-    "src/example/declarations.ts":
-      'import { value } from "~/example/example"; export type Declaration = typeof value;',
-  });
-
-  assert.equal(declarations.status, 1);
-  assert.match(
-    declarations.output,
-    /declarations-import-outside-browser-safe: src\/example\/declarations\.ts/
-  );
-
-  const allowed = inspect("server", {
-    "src/example/model.pure.ts": "export type Value = string;",
-    "src/example/declarations.ts":
-      'import { type Value } from "./model.pure"; export type Declaration = Value;',
-  });
-
-  assert.equal(allowed.status, 0, allowed.output);
-});
-
-await test("a slice-major pure file cannot import node builtins", () => {
-  const result = inspect("server", {
-    "src/example/x.pure.ts":
-      'import { readFileSync } from "node:fs"; export const read = readFileSync;',
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.output, /core-imports-the-world: src\/example\/x\.pure\.ts/);
 });

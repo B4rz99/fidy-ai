@@ -87,7 +87,7 @@ The current Budget Worker/D1 file passed all 37 checks in 18.58 seconds when run
 
 ```sh
 bun run --cwd apps/web test src/features/budgets/presentation.test.ts src/features/budgets/navigation.test.ts
-bun run --cwd apps/server test:core src/budgets --coverage.enabled=false
+bun run --cwd apps/server test:pure src/budgets --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/budgets/budgets.adapter.test.ts --maxWorkers=1
 ```
 

@@ -202,7 +202,7 @@ Remaining checks:
 
 ```sh
 bun run --cwd apps/web test src/features/agent src/application.test.ts
-bun run --cwd apps/server test:core src/agent/hosted-agent-session.pure.test.ts --coverage.enabled=false
+bun run --cwd apps/server test:pure src/agent/hosted-agent-session.pure.test.ts --coverage.enabled=false
 bun run --cwd apps/server test:hosted-inference
 bun run --cwd apps/server test:cloudflare src/agent --maxWorkers=1
 ```

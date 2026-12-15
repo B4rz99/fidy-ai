@@ -23,7 +23,7 @@ use real local D1/R2/Workers execution and controlled external responses; they d
 provider compatibility.
 
 ```sh
-bun run --cwd apps/server test:core
+bun run --cwd apps/server test:pure
 bun run --cwd apps/server test src/ingestion/parser.test.ts src/ingestion/parser-limits.test.ts src/ingestion/parser-amplification.test.ts src/ingestion/xlsx-admission.test.ts src/ingestion/whatsapp-media.test.ts --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/ingestion --maxWorkers=1
 bun run --cwd apps/server test:cloudflare src/agent -t 'statement|upload|clarification' --maxWorkers=1

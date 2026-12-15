@@ -378,7 +378,6 @@ try {
   for (const directory of [
     "apps/server/scripts",
     "apps/server/src",
-    "apps/server/cloudflare",
     "apps/web/src",
     "infra/cloudflare",
   ]) {

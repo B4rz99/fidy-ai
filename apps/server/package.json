@@ -54,11 +54,6 @@
       "import": "./src/kernel/money.pure.ts",
       "default": "./src/kernel/money.pure.ts"
     },
-    "./product-context": {
-      "types": "./src/kernel/context.pure.ts",
-      "import": "./src/kernel/context.pure.ts",
-      "default": "./src/kernel/context.pure.ts"
-    },
     "./browser-bootstrap": {
       "types": "./src/browser-bootstrap.ts",
       "import": "./src/browser-bootstrap.ts",
@@ -100,17 +95,15 @@
     "contracts:digest": "bun tools/contracts/digest-artifacts.ts contracts/openapi.json contracts/operation-policy.json",
     "test:contracts": "bun --bun vitest run --config tools/contracts/vitest.config.ts",
     "test": "bun --bun vitest run --config vitest.config.ts",
+    "test:coverage": "bun --bun vitest run --config vitest.coverage.config.ts",
     "test:hosted-inference": "bun --bun vitest run src/hosted-inference/conformance.test.ts src/hosted-inference/operations.test.ts src/hosted-inference/openai.test.ts --coverage.enabled=false",
-    "test:core": "bun --bun vitest run --config vitest.core.config.ts",
-    "test:whatsapp": "bun --bun vitest run --config vitest.whatsapp.config.ts",
+    "test:pure": "bun --bun vitest run --config vitest.pure.config.ts",
     "test:cloudflare": "bun --bun vitest run --config tools/cloudflare/vitest.config.ts",
     "test:cloudflare:watchdog-measure": "FIDY_MEASURE_WATCHDOG=1 bun --bun vitest run --config tools/cloudflare/vitest.config.ts --testTimeout=65000 --coverage.enabled=false src/maintenance/watchdog-traversal.adapter.test.ts",
-    "test:email-interpretation": "bun --bun vitest run --config vitest.email-interpretation.config.ts",
     "test:mutation": "node ../../tools/mutation/run.mjs",
     "check:browser-client": "bun scripts/check-browser-client.ts",
     "lint:deps": "bun scripts/check-module-layout.ts && bun ../../tools/depcruise/run.mjs . src scripts tools",
-    "check:lint-guards": "bun scripts/check-lint-guards.ts",
-    "test:memory": "bun --bun vitest run --config vitest.config.ts src/memory --coverage.enabled=false"
+    "check:lint-guards": "bun scripts/check-lint-guards.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-do": "4.2.1",

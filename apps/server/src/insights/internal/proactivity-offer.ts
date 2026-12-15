@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Result, Schema } from "effect";
 import { dayMs } from "~/core/_shared/time";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import type { ProactivityOffer, ProactivityOfferOutcome } from "~/insights/insights-contract";
 import { type ChoiceSenders, enqueueDisclosure } from "./local-reminder-choice";

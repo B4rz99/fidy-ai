@@ -11,7 +11,7 @@ import {
   validRecurringFulfillment,
 } from "~/recurring-plans/decisions.pure";
 
-import { type UserPreferences } from "~/core/identity/contract";
+import { type UserPreferences } from "~/identity/model.pure";
 import type {
   PlanningTransactionFacts,
   PlanningTransactionRange,

@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Result, Schema } from "effect";
 import { DisclosureSnapshot } from "~/consent/model.pure";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import {
   ProcessingAuthorization,
   ProcessingConsentRenewal,
@@ -13,7 +13,7 @@ import {
   prepareProcessingConsentStatusRead,
 } from "~/processing-consent/operations";
 import { processingConsentTransport } from "~/processing-consent/runtime";
-import type { WebSessionSubject } from "~/shell/web-session/contract";
+import type { WebSessionSubject } from "~/web-session/declarations";
 import {
   admitLocalRequest,
   canonicalAdmissionUnavailable,
@@ -24,7 +24,7 @@ import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { readBoundWebSessionProof } from "../../../cloudflare/web-session/operations";
+import { readBoundWebSessionProof } from "~/web-session/web-session";
 import { consentResponse } from "./browser";
 
 const ok = (body: unknown): Response =>

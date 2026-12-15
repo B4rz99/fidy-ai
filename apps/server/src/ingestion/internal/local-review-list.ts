@@ -7,7 +7,7 @@ import {
   StatementSubmission,
   type SubmitForExtractionInput,
 } from "~/ingestion/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import {
   decodeOwnedSubmission,

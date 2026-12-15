@@ -13,7 +13,7 @@ import {
 } from "~/categories/model.pure";
 import { validateKeywordRuleChange } from "~/categories/decisions.pure";
 import { normalizeSearchText } from "~/search/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   type CanonicalRejection,
   CurrentSuggestionCaller,

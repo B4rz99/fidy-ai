@@ -13,7 +13,7 @@ import {
   followsDisclosure,
   pendingConsentLifetime,
 } from "../../../src/consent/decisions.pure";
-import { UserId, WhatsAppBusinessPhoneNumberId } from "../../../src/core/identity/contract";
+import { UserId, WhatsAppBusinessPhoneNumberId } from "../../../src/identity/model.pure";
 import {
   CallerContent,
   type CallerMessage,
@@ -31,7 +31,7 @@ import {
   localCallerUrl,
   reservedAttempt,
   routedAttempt,
-} from "../../directory/contract";
+} from "../../../src/directory/directory-contract";
 import {
   chargeBootstrapWindows,
   commitWhatsAppRoute,
@@ -43,7 +43,7 @@ import {
   releaseCommittedWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
-} from "../../directory/operations";
+} from "../../../src/directory/directory";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { newId } from "../../secret-material/operations";
 import {

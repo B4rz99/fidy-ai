@@ -41,7 +41,7 @@ the owning public schemas. No Category behavior changed to make these cases pass
 
 ```sh
 bun run --cwd apps/server test:core src/categories --coverage.enabled=false
-bun run --cwd apps/server test:cloudflare src/categories src/transactions/transactions.adapter.test.ts src/canonical-admission cloudflare/oauth-agents/oauth-confirmation.test.ts --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/categories src/transactions/transactions.adapter.test.ts src/canonical-admission src/oauth-agents/oauth-confirmation.adapter.test.ts --maxWorkers=1
 ```
 
 Production checks used release `a539302ef269a3ca1b4cfc78615a917b960c7c48`. The native CLI

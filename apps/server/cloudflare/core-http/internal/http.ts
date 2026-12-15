@@ -1,17 +1,17 @@
 import { betaProPath } from "../../../src/pro-grants/declarations";
 import { handleBetaPro } from "../../../src/beta-pro/beta-pro-runtime";
-import { webAuthenticationEndpoints } from "../../../src/shell/web-authentication/contract";
+import { webAuthenticationEndpoints } from "../../../src/web-authentication/declarations";
 
-import { supportRecoveryPath } from "../../recovery/contract";
+import { supportRecoveryPath } from "../../../src/recovery/recovery-contract";
 
 import { handleSampleReview } from "../../../src/ingestion/ingestion-runtime";
 
-import { nativeSupportRecovery } from "../../recovery/operations";
+import { nativeSupportRecovery } from "../../../src/recovery/recovery";
 
 import {
   emailReplacementCompletionPath,
   emailReplacementPath,
-} from "../../../src/shell/email-authentication/contract";
+} from "../../../src/email-authentication/declarations";
 
 import {
   currentMountedBinding,
@@ -21,10 +21,10 @@ import {
   routeConnectionCallback,
   routePATRequest,
   routeSessionRequest,
-} from "../../directory/operations";
-import { sessionBearer } from "../../web-session/operations";
+} from "../../../src/directory/directory";
+import { sessionBearer } from "../../../src/web-session/web-session";
 import { admitsAppCarrier } from "../../../src/shell/canonical-policy/operations";
-import { appLoginPaths, loginPairingPaths } from "../../../src/shell/browser-login/contract";
+import { appLoginPaths, loginPairingPaths } from "../../../src/browser-login/declarations";
 
 import { sampleReviewPath } from "../../../src/ingestion/model.pure";
 
@@ -43,10 +43,10 @@ import type { HttpClient } from "effect/http";
 import {
   ownsProviderAuthenticationPath,
   ownsProviderLinkPath,
-} from "../../provider-authentication/operations";
+} from "../../../src/provider-authentication/provider-authentication";
 import { ownsWhatsAppConnectionPath } from "../../onboarding/operations";
 
-import { oauthPaths } from "../../../src/shell/oauth-agents/contract";
+import { oauthPaths } from "../../../src/oauth-agents/declarations";
 
 import { isLocalHostedPath } from "../../agent/runtime";
 
@@ -60,7 +60,10 @@ import { Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";
 
 import { ownsTransactionPath as transactionPath } from "../../../src/transactions/runtime";
 
-import { ownsWebAuthenticationPath, supportResponse } from "../../web-authentication/operations";
+import {
+  ownsWebAuthenticationPath,
+  supportResponse,
+} from "../../../src/web-authentication/web-authentication";
 
 import { pricePublicationPath } from "../../../src/subscription/subscription-contract";
 
@@ -74,7 +77,7 @@ import {
   receiveWompiBillingEvent,
 } from "../../../src/subscription/subscription-runtime";
 
-import { isLocalPATGrant, isLocalPATManagement, patDirectRoute } from "../../tokens/operations";
+import { isLocalPATGrant, isLocalPATManagement, patDirectRoute } from "../../../src/tokens/tokens";
 
 import { canonicalOperation, canonicalRoute } from "../../routing/operations";
 

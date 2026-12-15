@@ -21,7 +21,7 @@ import {
   E164PhoneNumber,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import { TranscriptText } from "~/core/agent/contract";
 import { TelemetryHttpStatus } from "~/shell/observability/contract";
 import {

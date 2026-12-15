@@ -1,4 +1,4 @@
-import { UserContext } from "~/core/identity/contract";
+import { UserContext } from "~/identity/model.pure";
 import { Category, CategoryId } from "~/categories/model.pure";
 import { Data, Option, Schema, Struct } from "effect";
 import type { Direction, EffectiveTransactionAggregate } from "~/transactions/model.pure";

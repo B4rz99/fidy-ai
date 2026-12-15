@@ -6,7 +6,7 @@ import { preserveStoreAlarm } from "../../cloudflare/runtime/sqlite/operations";
 import { budgetUnavailable, plannedBudgets } from "~/budgets/internal/sqlite-planning";
 import { BudgetMonth } from "./model.pure";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 
 export { dispatchLocalBudget, isLocalBudgetOperation } from "~/budgets/internal/sqlite-dispatch";
 

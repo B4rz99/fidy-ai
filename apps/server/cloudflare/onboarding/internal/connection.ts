@@ -6,10 +6,10 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "../../../src/core/identity/contract";
+} from "../../../src/identity/model.pure";
 import { Notice } from "../../../src/core/notices/contract";
 import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
-import type { WebSessionId } from "../../../src/core/web-session/contract";
+import type { WebSessionId } from "../../../src/web-session/model.pure";
 import { recordWhatsAppGrant } from "../../../src/consent/operations";
 import {
   PhoneSuffix,
@@ -25,13 +25,19 @@ import {
   type WhatsAppStanding,
   whatsappConnectionPaths,
 } from "../../../src/shell/onboarding/contract";
-import { proofPolicy } from "../../browser-login/contract";
+import { proofPolicy } from "../../../src/browser-login/browser-login-contract";
 import { noAuthority } from "../../../src/canonical-admission/canonical-admission";
-import { type ExternalEventNamespace, directoryName } from "../../directory/contract";
+import {
+  type ExternalEventNamespace,
+  directoryName,
+} from "../../../src/directory/directory-contract";
 import { boundedJsonBody } from "../../http/operations";
-import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../identity/operations";
+import { attachWhatsAppIdentity, detachWhatsAppIdentity } from "../../../src/identity/identity";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
-import { findBoundWebSession, readBoundWebSessionProof } from "../../web-session/operations";
+import {
+  findBoundWebSession,
+  readBoundWebSessionProof,
+} from "../../../src/web-session/web-session";
 import { stageNotice } from "../../whatsapp/operations";
 import {
   ConnectCodeRegistration,

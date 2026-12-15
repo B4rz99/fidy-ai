@@ -1,5 +1,5 @@
-import { activateWhatsAppIdentity } from "../../identity/operations";
-import { activateMailbox } from "../../email-authentication/operations";
+import { activateWhatsAppIdentity } from "../../../src/identity/identity";
+import { activateMailbox } from "../../../src/email-authentication/email-authentication";
 import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
@@ -7,8 +7,8 @@ import {
   IdentityOutcome,
   ReservedIdentity,
   localIdentityCancelUrl,
-} from "../../directory/contract";
-import { IdentityUnavailable } from "../../identity/contract";
+} from "../../../src/directory/directory-contract";
+import { IdentityUnavailable } from "../../../src/identity/identity-contract";
 
 export const applyIdentityChange = Effect.fn(function* (
   request: Request,

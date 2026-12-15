@@ -2,7 +2,7 @@ import { Data, Effect, Option, Schema } from "effect";
 import type { OutboundHttpService } from "~/shell/outbound-http/operations";
 import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
-import { authenticateOperator } from "../../../cloudflare/operator-access/operations";
+import { authenticateOperator } from "~/operator-access/operator-access";
 import {
   AdmittedPricePublication,
   PricePublication,

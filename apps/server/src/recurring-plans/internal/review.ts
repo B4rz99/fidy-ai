@@ -10,7 +10,7 @@ import {
   type RecurringEdit,
   type RecurringPlanInput,
 } from "~/recurring-plans/model.pure";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import { readLocalRecurringSeries } from "~/recurring/recurring";
 
 const quote = (text: string): string => `«${text}»`;

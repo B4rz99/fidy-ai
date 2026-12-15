@@ -15,12 +15,12 @@ import {
   readLocalPATMetadata,
   repairLocalPATExpiry,
   stageLocalPATGrant,
-} from "../../tokens/operations";
-import { prepareLocalPreferences } from "../../identity/operations";
+} from "../../../src/tokens/tokens";
+import { prepareLocalPreferences } from "../../../src/identity/identity";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Cause, Effect, Option, Predicate, Schema } from "effect";
 import type { OperationId } from "../../../src/shell/api";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import { getCanonicalOperationInput } from "../../../src/shell/canonical-operations/operations";
 import type { CanonicalInput } from "../../../src/shell/canonical-operations/contract";
 import {

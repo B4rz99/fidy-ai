@@ -38,14 +38,14 @@ import {
 } from "../../src/shell/canonical-policy/contract";
 import { leaseNativeReader } from "./internal/native-reader";
 import { OAuthMcpAdmission, maximumMcpRequestBytes } from "./contract";
-import { type OAuthCaller } from "../../src/shell/oauth-agents/contract";
+import { type OAuthCaller } from "../../src/oauth-agents/declarations";
 import { CanonicalAllowance, canonicalAllowanceHeaders } from "../../src/quotas/declarations";
 import { Unavailable } from "../../src/shell/public-http/contract";
-import { type PATScopes } from "../../src/core/tokens/contract";
+import { type PATScopes } from "../../src/tokens/model.pure";
 import { decideOperationAccess } from "../../src/shell/canonical-policy/operations";
 import { RequestBodyPolicy } from "../http/contract";
 import { readBoundedRequestBody } from "../http/operations";
-import { type resolveLocalOAuthCaller } from "../oauth-agents/operations";
+import { type resolveLocalOAuthCaller } from "../../src/oauth-agents/oauth-agents";
 
 const queryLifetimeMilliseconds = 3000;
 

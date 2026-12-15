@@ -46,6 +46,7 @@ export default {
           "^src/shell/api\\.ts$",
           "^src/shell/observability/trace/contract\\.ts$",
           "^src/shell/authorization/runtime\\.ts$",
+          "^src/authorization/runtime\\.ts$",
           "^src/shell/(agent|canonical-operations|processing-consent|connections|dashboard|email-authentication|oauth-agents|onboarding|operations|public-http|quotas|subscription|tokens|web-authentication|web-session|browser-transport)/contract\\.ts$",
           "^src/shell/canonical-policy/operations\\.ts$",
           "^src/shell/browser-transport/operations\\.ts$",

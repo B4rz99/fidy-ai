@@ -4,17 +4,17 @@ import {
   browserSessionBindingHeader,
   browserSessionBindingPath,
 } from "../../../src/shell/browser-transport/contract";
-import { BrowserSessionBinding } from "../../../src/shell/web-session/contract";
-import { CurrentUserMetadata } from "../../../src/shell/identity/contract";
-import { prepareSelectedCurrentUser } from "../../../src/shell/identity/operations";
+import { BrowserSessionBinding } from "../../../src/web-session/declarations";
+import { CurrentUserMetadata } from "../../../src/identity/declarations";
+import { prepareSelectedCurrentUser } from "../../../src/identity/operations";
 import { listCategoriesResponse } from "../../../src/categories/operations";
 import {
   decodeProcessingConsentStatusRead,
   prepareSelectedProcessingConsentRead,
 } from "../../../src/processing-consent/operations";
-import { webSessionIdleRenewalCandidate } from "../../../src/core/web-session/operations";
+import { webSessionIdleRenewalCandidate } from "../../../src/web-session/decisions.pure";
 import { TransactionListResponse } from "../../../src/transactions/declarations";
-import { UserId } from "../../../src/core/identity/contract";
+import { UserId } from "../../../src/identity/model.pure";
 import {
   admitLocalRequest,
   noAuthority,
@@ -24,9 +24,13 @@ import { readLocalTransactionPage } from "../../../src/transactions/transactions
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { onboardingStanding } from "../../onboarding/operations";
-import { absentSessionResponse, sessionCookie, sessionDigest } from "../../web-session/operations";
-import { WebSessionId } from "../../../src/core/web-session/contract";
-import { appLoginPaths } from "../../../src/shell/browser-login/contract";
+import {
+  absentSessionResponse,
+  sessionCookie,
+  sessionDigest,
+} from "../../../src/web-session/web-session";
+import { WebSessionId } from "../../../src/web-session/model.pure";
+import { appLoginPaths } from "../../../src/browser-login/declarations";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 

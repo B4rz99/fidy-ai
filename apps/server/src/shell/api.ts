@@ -1,15 +1,15 @@
 import { CanonicalTelemetry, ValidationGate } from "~/shell/public-http/contract";
 import { HttpApi, type HttpApiGroup, OpenApi } from "effect/http-api";
-import { TokenAuthorization } from "~/shell/authorization/contract";
+import { TokenAuthorization } from "~/authorization/declarations";
 
 import { bindOperationCatalog, makeOperationCatalog } from "~/shell/canonical-catalog/contract";
-import { BrowserLoginGroup } from "~/shell/browser-login/contract";
+import { BrowserLoginGroup } from "~/browser-login/declarations";
 import { BudgetsGroup } from "~/budgets/declarations";
 import { ConnectionsGroup } from "~/connections/declarations";
 import { CategoriesGroup } from "~/categories/declarations";
 import { DashboardGroup } from "~/dashboard/declarations";
-import { EmailAuthenticationGroup } from "~/shell/email-authentication/contract";
-import { IdentityGroup } from "~/shell/identity/contract";
+import { EmailAuthenticationGroup } from "~/email-authentication/declarations";
+import { IdentityGroup } from "~/identity/declarations";
 import { RecurringPlansGroup } from "~/recurring-plans/declarations";
 import { RecurringGroup } from "~/recurring/declarations";
 import { InsightsGroup } from "~/insights/declarations";
@@ -17,9 +17,9 @@ import { IngestionGroup } from "~/ingestion/declarations";
 import { MemoryGroup } from "~/shell/memory/contract";
 import { makeOperationsGroup } from "~/shell/operations/contract";
 import { SubscriptionGroup } from "~/subscription/declarations";
-import { PATsGroup } from "~/shell/tokens/contract";
+import { PATsGroup } from "~/tokens/declarations";
 import { QuotasGroup } from "~/quotas/declarations";
-import { RecoveryGroup } from "~/shell/recovery/contract";
+import { RecoveryGroup } from "~/recovery/declarations";
 import { TransactionsGroup } from "~/transactions/declarations";
 
 const OrdinaryFidyApi = HttpApi.make("fidy")

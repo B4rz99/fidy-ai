@@ -25,7 +25,7 @@ import {
   emailCapacityUrl,
   outstandingEmailLimit,
   retainedEmailLimit,
-} from "../../cloudflare/directory/contract";
+} from "~/directory/directory-contract";
 import { alice, bob, seed } from "../../cloudflare/financial-user-store.test-fixture";
 import {
   native,

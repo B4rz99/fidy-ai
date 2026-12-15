@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import { Notice, type NoticeAdmission } from "../../../src/core/notices/contract";
 import { decideNoticeAdmission, scheduleNotice } from "../../../src/core/notices/operations";
 import { preserveStoreAlarm } from "../../runtime/sqlite/operations";

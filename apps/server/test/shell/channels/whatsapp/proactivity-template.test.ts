@@ -6,7 +6,7 @@ import {
   PreparedProactivityTemplate,
   WhatsAppBusinessPhoneNumberId,
 } from "~/shell/channels/whatsapp/contract";
-import { WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
+import { WhatsAppBusinessScopedUserId } from "~/identity/model.pure";
 
 const body = "Fidy te avisa: {{1}} Más en Fidy.";
 

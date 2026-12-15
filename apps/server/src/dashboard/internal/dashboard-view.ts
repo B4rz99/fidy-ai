@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { listLaunchCategories } from "~/categories/decisions.pure";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import { DateTime, Effect, Option, Schema } from "effect";
 import type { Category } from "~/categories/model.pure";
 import {

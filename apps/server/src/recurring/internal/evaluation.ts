@@ -1,5 +1,5 @@
 import { DateTime, Effect, Option, Schema } from "effect";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import { RecurringTransactionFact } from "~/transactions/model.pure";
 import {
   RecurringConfirmationId,

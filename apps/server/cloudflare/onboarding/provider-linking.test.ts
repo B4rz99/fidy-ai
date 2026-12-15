@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { BackupRecoveryCode } from "../../src/core/recovery/contract";
+import { BackupRecoveryCode } from "../../src/recovery/model.pure";
 import { browserSessionBindingHeader } from "../../src/shell/browser-transport/contract";
-import type { AuthenticationProvider } from "../../src/shell/provider-authentication/contract";
+import type { AuthenticationProvider } from "../../src/provider-authentication/declarations";
 import {
   browser,
   chatWith,

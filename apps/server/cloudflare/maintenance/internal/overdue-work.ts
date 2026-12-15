@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { directoryName } from "../../directory/contract";
+import { directoryName } from "../../../src/directory/directory-contract";
 import { withStoreAdmission } from "../../runtime/sqlite/operations";
 import {
   RecoveryOwner,

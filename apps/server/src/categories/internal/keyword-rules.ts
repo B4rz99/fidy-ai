@@ -3,7 +3,7 @@ import { recordAuthorizedCall } from "~/audit/operations";
 import { normalizeSearchText as normalizeCategoryKeyword } from "~/search/decisions.pure";
 import { KeywordRule, maximumKeywordRulesPerUser } from "~/categories/model.pure";
 
-import { liveWebSessionAuthority } from "~/shell/identity/operations";
+import { liveWebSessionAuthority } from "~/identity/operations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 
 import type { CategoryAuditOperation } from "~/categories/categories-contract";

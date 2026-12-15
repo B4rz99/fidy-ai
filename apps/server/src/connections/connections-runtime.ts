@@ -19,7 +19,7 @@ import {
 } from "~/bancolombia-authentication/bancolombia-authentication-runtime";
 import type { BancolombiaSandboxEnvironment } from "~/bancolombia-authentication/bancolombia-authentication-contract";
 import { Effect, Layer, ManagedRuntime, Option, Redacted, Schema } from "effect";
-import { readBoundWebSessionProof } from "../../cloudflare/web-session/operations";
+import { readBoundWebSessionProof } from "~/web-session/web-session";
 import {
   type ConnectionAdapters,
   ConnectionCallbackAdmission,

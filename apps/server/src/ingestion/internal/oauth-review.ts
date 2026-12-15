@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { resolveLocalCategory } from "~/categories/categories";
 import type { CategoryId } from "~/categories/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { ReviewCommand } from "~/ingestion/model.pure";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";

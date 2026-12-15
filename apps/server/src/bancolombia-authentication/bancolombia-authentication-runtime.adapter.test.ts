@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Option, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { ConnectionAttemptReference } from "~/connections/declarations";
 import { BancolombiaAuthenticationFailed } from "./bancolombia-authentication-contract";
 import {

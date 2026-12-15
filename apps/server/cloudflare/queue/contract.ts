@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type { ExternalEventBindings } from "../directory/contract";
+import type { ExternalEventBindings } from "../../src/directory/directory-contract";
 import type { ProactivityDeliveryWork } from "../../src/insights/insights-contract";
 
 import type { BillingWorkRouting } from "../../src/subscription/subscription-contract";

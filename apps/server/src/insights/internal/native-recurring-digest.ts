@@ -14,7 +14,7 @@ import {
   ScheduleVersion,
 } from "~/insights/model.pure";
 import { captureConfirmationDay, recurringDigestTiming } from "~/insights/decisions.pure";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { RecurringSeriesConfirmed } from "~/recurring/model.pure";
 import { protectConsentStatement } from "~/consent/operations";

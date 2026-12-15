@@ -10,13 +10,13 @@ import {
   appLoginPaths,
   browserLoginPaths,
   loginPairingPaths,
-} from "../src/shell/browser-login/contract";
+} from "../src/browser-login/declarations";
 import {
   microsoftProviderPaths,
   providerLinkPaths,
   providerPaths,
-} from "../src/shell/provider-authentication/contract";
-import { oauthPaths } from "../src/shell/oauth-agents/contract";
+} from "../src/provider-authentication/declarations";
+import { oauthPaths } from "../src/oauth-agents/declarations";
 import { whatsappConnectionPaths } from "../src/shell/onboarding/contract";
 import { processingConsentTransport } from "../src/processing-consent/runtime";
 import { connectionBrowserTransport } from "../src/connections/runtime";
@@ -28,7 +28,7 @@ import {
 import { deriveAnonymousSource } from "../src/anonymous-admission/anonymous-admission";
 import { keywordRulePath, listCategoriesPath } from "../src/categories/declarations";
 import { atomicBatchOperation } from "../src/shell/operations/contract";
-import { emailReplacementOperations } from "../src/shell/email-authentication/operations";
+import { emailReplacementOperations } from "../src/email-authentication/operations";
 import { statementStagingPath } from "../src/ingestion/declarations";
 import { paymentEnrollmentTransport } from "../src/subscription/runtime";
 import {
@@ -46,9 +46,9 @@ import {
 import { Cause, Effect, Option } from "effect";
 import { cloudflareWorkerTelemetry, observeWorkerRequest } from "./runtime/telemetry/operations";
 import { browserOrigins, productionTopology } from "./runtime/contract";
-import { patBrowserRoute, patDirectRoute, patMethods, patRoute } from "./tokens/operations";
-import { patBearerPrefix } from "../src/core/tokens/contract";
-import { hasBrowserCarrier } from "./web-session/operations";
+import { patBrowserRoute, patDirectRoute, patMethods, patRoute } from "../src/tokens/tokens";
+import { patBearerPrefix } from "../src/tokens/model.pure";
+import { hasBrowserCarrier } from "../src/web-session/web-session";
 import { canonicalMethods, canonicalOperation, canonicalRoute } from "./routing/operations";
 import { bancolombiaSandboxResponse } from "../src/bancolombia-sandbox/bancolombia-sandbox";
 import { connectionCallbackPath } from "../src/connections/connections-contract";

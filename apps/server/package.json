@@ -20,14 +20,14 @@
       "default": "./src/consent/operations.ts"
     },
     "./email-authentication-contract": {
-      "types": "./src/core/email-authentication/contract.ts",
-      "import": "./src/core/email-authentication/contract.ts",
-      "default": "./src/core/email-authentication/contract.ts"
+      "types": "./src/email-authentication/model.pure.ts",
+      "import": "./src/email-authentication/model.pure.ts",
+      "default": "./src/email-authentication/model.pure.ts"
     },
     "./email-authentication-api": {
-      "types": "./src/shell/email-authentication/contract.ts",
-      "import": "./src/shell/email-authentication/contract.ts",
-      "default": "./src/shell/email-authentication/contract.ts"
+      "types": "./src/email-authentication/declarations.ts",
+      "import": "./src/email-authentication/declarations.ts",
+      "default": "./src/email-authentication/declarations.ts"
     },
     "./ingestion-contract": {
       "types": "./src/ingestion/declarations.ts",

@@ -1,8 +1,8 @@
 import { Predicate, Schema, SchemaAST } from "effect";
-import { oauthResource } from "~/shell/oauth-agents/contract";
-import { UserId } from "~/core/identity/contract";
+import { oauthResource } from "~/oauth-agents/declarations";
+import { UserId } from "~/identity/model.pure";
 import { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import { OAuthClientId, OAuthConnectionId, OAuthCredentialId } from "~/core/oauth-agents/contract";
+import { OAuthClientId, OAuthConnectionId, OAuthCredentialId } from "~/oauth-agents/model.pure";
 import type { CatalogOperation, OperationCatalog } from "~/shell/canonical-catalog/contract";
 
 export const mcpCanonicalMetadata = {

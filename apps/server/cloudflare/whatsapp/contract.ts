@@ -2,14 +2,14 @@ import {
   DeliveryFamily,
   type ExternalEventBindings,
   type UserStoreBindings,
-} from "../directory/contract";
+} from "../../src/directory/directory-contract";
 import { TranscriptText } from "../../src/core/agent/contract";
 import {
   E164PhoneNumber,
   UserId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "../../src/core/identity/contract";
+} from "../../src/identity/model.pure";
 import { type Sha256Digest } from "../../src/consent/declarations";
 import {
   HostedDeliveryCorrelationToken,

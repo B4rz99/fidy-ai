@@ -1,7 +1,7 @@
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect } from "effect";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 
 export const hostedStatementSelection = ({
   turn,

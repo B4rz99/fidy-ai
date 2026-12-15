@@ -1,7 +1,7 @@
 import type { ErasureUnavailable } from "~/erasure-store/erasure-store-contract";
 import type { Effect } from "effect";
 import { Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { ErasureCustodyEvidence, ErasureReference } from "./model.pure";
 
 const maximumOperatorLength = 256;

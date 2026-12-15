@@ -5,7 +5,7 @@ import {
   HostedDeliveryCorrelationToken,
   WhatsAppBusinessPhoneNumberId,
 } from "~/shell/channels/whatsapp/contract";
-import { WhatsAppBusinessScopedUserId } from "~/core/identity/contract";
+import { WhatsAppBusinessScopedUserId } from "~/identity/model.pure";
 
 const configuration = {
   name: "fidy_weekly_summary",

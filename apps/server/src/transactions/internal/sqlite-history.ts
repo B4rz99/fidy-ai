@@ -1,4 +1,4 @@
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { TransactionListResponse } from "~/transactions/declarations";
 import { localTransactionRefusal } from "./sqlite-capture";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
@@ -22,7 +22,7 @@ import {
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
-} from "../../../cloudflare/web-session/operations";
+} from "~/web-session/web-session";
 import {
   decodeLocalHistoryPage,
   invalid,

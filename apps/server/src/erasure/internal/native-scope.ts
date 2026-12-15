@@ -6,7 +6,7 @@ import {
   custodyScopePage,
   scopeDirectoryUrl,
 } from "~/erasure/erasure-contract";
-import { directoryName } from "../../../cloudflare/directory/contract";
+import { directoryName } from "~/directory/directory-contract";
 import { validContinuation } from "./control-admission";
 
 const conflict = (): Response => new Response(null, { status: 409 });

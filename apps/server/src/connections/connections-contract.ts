@@ -1,7 +1,7 @@
 import type { SecureRandom } from "effect/crypto";
 import { Context, Data, type Effect, Option, type Redacted, Schema } from "effect";
-import { WebSessionId } from "~/core/web-session/contract";
-import { UserId } from "~/core/identity/contract";
+import { WebSessionId } from "~/web-session/model.pure";
+import { UserId } from "~/identity/model.pure";
 import { ConnectionAttemptReference } from "./declarations";
 
 const digestLength = 32;

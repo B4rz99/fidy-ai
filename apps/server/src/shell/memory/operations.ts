@@ -1,4 +1,4 @@
-import { liveWebSessionAuthority } from "~/shell/identity/operations";
+import { liveWebSessionAuthority } from "~/identity/operations";
 import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { recordAuthorizedCall } from "~/audit/operations";
 import { jsonStringSchema } from "~/shell/schema-codecs/contract";

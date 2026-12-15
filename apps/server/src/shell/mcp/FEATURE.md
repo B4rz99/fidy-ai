@@ -3,7 +3,7 @@
 Users connect their own agents to `https://api.fidyapp.com/mcp` and use permitted
 canonical operations. Financial behavior belongs to the operation's owner; MCP
 owns discovery, transport and native confirmation. OAuth grants belong to
-[OAuth Agents](../oauth-agents/contract.ts).
+[OAuth Agents](../../oauth-agents/declarations.ts).
 
 Public client registration validates supported redirects, grants and scopes under the existing
 16 KiB body limit. Unsupported self-asserted metadata is discarded before response or persistence,
@@ -44,14 +44,14 @@ The [Production runner](../../../../../scripts/mcp/README.md) repeats the five
 journeys above with both native clients. Current local integration and native SQLite tests cover the failure cases without exhausting or
 corrupting the Production fixture:
 
-| MCP behavior                                     | Existing integration checks                                                                                                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Native catalog and MCP request handling          | [Catalog](../../../cloudflare/mcp/native-catalog.test.ts), [native reader](../../../cloudflare/mcp/internal/native-reader.test.ts), [public Worker MCP](../../../cloudflare/public-worker-mcp.test.ts)              |
-| OAuth grants, connection lifecycle and discovery | [Grants](../../../cloudflare/oauth-agents/native-grant.test.ts), [connections](../../../cloudflare/oauth-agents/native-connections.test.ts), [discovery](../../../cloudflare/oauth-agents/native-discovery.test.ts) |
-| Allowance and confirmation                       | [Allowance](../../../cloudflare/oauth-agents/native-allowance.test.ts), [ingestion confirmation](../../../cloudflare/oauth-agents/native-ingestion-confirmation.test.ts)                                            |
-| Atomic canonical User Store work                 | [Canonical User Store](../../../cloudflare/canonical-operations/user-store.test.ts)                                                                                                                                 |
+| MCP behavior                                     | Existing integration checks                                                                                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Native catalog and MCP request handling          | [Catalog](../../../cloudflare/mcp/native-catalog.test.ts), [native reader](../../../cloudflare/mcp/internal/native-reader.test.ts), [public Worker MCP](../../../cloudflare/public-worker-mcp.test.ts) |
+| OAuth grants, connection lifecycle and discovery | [Grants](../../oauth-agents/native-grant.adapter.test.ts), [connections](../../oauth-agents/native-connections.adapter.test.ts), [discovery](../../oauth-agents/native-discovery.adapter.test.ts)      |
+| Allowance and confirmation                       | [Allowance](../../oauth-agents/native-allowance.adapter.test.ts), [ingestion confirmation](../../oauth-agents/native-ingestion-confirmation.adapter.test.ts)                                           |
+| Atomic canonical User Store work                 | [Canonical User Store](../../../cloudflare/canonical-operations/user-store.test.ts)                                                                                                                    |
 
-Run the focused current suite with `bun run --cwd apps/server test:cloudflare cloudflare/mcp cloudflare/oauth-agents cloudflare/public-worker-mcp.test.ts cloudflare/canonical-operations/user-store.test.ts`.
+Run the focused current suite with `bun run --cwd apps/server test:cloudflare cloudflare/mcp src/oauth-agents cloudflare/public-worker-mcp.test.ts cloudflare/canonical-operations/user-store.test.ts`.
 Canonical financial behavior remains the owning feature's testing responsibility.
 
 ## Production audit, 20 October 2026

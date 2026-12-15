@@ -1,6 +1,6 @@
-import { digestVerifier } from "../../cloudflare/browser-login/operations";
+import { digestVerifier } from "~/browser-login/browser-login";
 import { participantFenceUrl } from "~/erasure-store/erasure-store-contract";
-import { directoryName, externalReserveUrl } from "../../cloudflare/directory/contract";
+import { directoryName, externalReserveUrl } from "~/directory/directory-contract";
 import { BillingRegistration } from "~/subscription/subscription-contract";
 import type { Miniflare } from "miniflare";
 import { ErasureReceipt } from "./model.pure";

@@ -1,6 +1,6 @@
 import { type Digest, type SecureRandom } from "effect/crypto";
 import { ConnectionConsentIntent } from "~/connections/connections-contract";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { Data, type Effect, type Option, type Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import type { JWK } from "jose";

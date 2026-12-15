@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Result, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { RefundAttemptId } from "~/subscription/model.pure";
 import { LocalRefundWork, RefundWorkFailure } from "~/subscription/subscription-contract";
 import {

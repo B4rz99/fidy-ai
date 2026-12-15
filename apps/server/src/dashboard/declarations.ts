@@ -14,7 +14,7 @@ import {
   makeLayoutNodeSchema,
 } from "./model.pure";
 import { type Budget, BudgetProgress } from "~/budgets/model.pure";
-import type { UserContext } from "~/core/identity/contract";
+import type { UserContext } from "~/identity/model.pure";
 
 import { type Brand, Data, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";

@@ -8,7 +8,7 @@ import {
   interpretCategory,
   matchKeywordCategory,
 } from "~/categories/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { type CaptureCategoryInput, CategoriesUnavailable } from "~/categories/categories-contract";
 import { keywordRulesFromRows, keywordRulesQuery } from "./keyword-rules";
 

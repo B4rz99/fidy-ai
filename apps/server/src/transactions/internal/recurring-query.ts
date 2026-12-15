@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { IanaTimeZone } from "~/core/_shared/context";
 import { RecurringTransactionFact, TransactionId } from "~/transactions/model.pure";
 import { UtcTimestamp } from "~/core/_shared/time";
-import { type UserId } from "~/core/identity/contract";
+import { type UserId } from "~/identity/model.pure";
 import {
   type BudgetContributionCursor,
   type RecurringFactPage,

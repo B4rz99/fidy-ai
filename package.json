@@ -99,7 +99,7 @@
     "sh-syntax": "0.8.7",
     "toml-eslint-parser": "1.0.3",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yaml": "2.9.1"

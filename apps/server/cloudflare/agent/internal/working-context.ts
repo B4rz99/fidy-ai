@@ -4,7 +4,7 @@ import {
   type TranscriptTurnId,
 } from "../../../src/core/agent/contract";
 import { Brand, Data, type DateTime, Option } from "effect";
-import { type User, type UserId } from "../../../src/core/identity/contract";
+import { type User, type UserId } from "../../../src/identity/model.pure";
 
 import type {
   HostedConversationChannel,

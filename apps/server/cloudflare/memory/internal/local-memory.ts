@@ -6,7 +6,7 @@ import {
   type MemoryText,
   maximumAggregateMemoryTokens,
 } from "../../../src/core/memory/contract";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import {
   type CanonicalRejection,
   type LocalMutationResult,

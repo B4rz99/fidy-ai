@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
 

@@ -7,7 +7,7 @@ import {
 } from "./model.pure";
 
 import type { CanonicalOperationId } from "~/core/canonical-operations/contract";
-import type { OAuthAuthority } from "~/shell/oauth-agents/contract";
+import type { OAuthAuthority } from "~/oauth-agents/declarations";
 import type { OwnedStatement, PreparedRead } from "~/shell/owner-write/contract";
 import {
   type AuditCredentialOperation,

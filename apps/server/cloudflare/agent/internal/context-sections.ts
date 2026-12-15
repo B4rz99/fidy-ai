@@ -1,6 +1,6 @@
 import { Data, type DateTime, Option } from "effect";
 
-import type { User } from "../../../src/core/identity/contract";
+import type { User } from "../../../src/identity/model.pure";
 import type { TranscriptEntry } from "../../../src/core/agent/contract";
 import type {
   HostedContextSection,

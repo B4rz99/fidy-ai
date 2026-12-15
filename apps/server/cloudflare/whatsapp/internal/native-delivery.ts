@@ -9,8 +9,11 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { protectConsentStatement } from "../../../src/consent/operations";
 import { ConsentSubject } from "../../../src/consent/declarations";
-import type { ExternalEventBindings } from "../../directory/contract";
-import { lookupExternalEventRoute, reserveExternalEventRoute } from "../../directory/operations";
+import type { ExternalEventBindings } from "../../../src/directory/directory-contract";
+import {
+  lookupExternalEventRoute,
+  reserveExternalEventRoute,
+} from "../../../src/directory/directory";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import {
   DeliveredObservation,

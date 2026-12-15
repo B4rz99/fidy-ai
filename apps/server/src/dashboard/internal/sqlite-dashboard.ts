@@ -15,7 +15,7 @@ import {
 } from "~/dashboard/decisions.pure";
 import { categoryIds } from "~/categories/model.pure";
 import { listLaunchCategories } from "~/categories/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import { DashboardUnavailable, DashboardView } from "~/dashboard/declarations";
 import { renderDashboardView } from "~/dashboard/operations";

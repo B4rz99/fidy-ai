@@ -13,7 +13,7 @@ import { WompiSourceId } from "./wompi-model";
 import { WompiEnvironment } from "~/shell/secret-material/contract";
 import { type OutboundHttpService } from "~/shell/outbound-http/operations";
 import { verifyVoidedSource } from "./source-cancellation";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { BillingAttemptId, SubscriptionCancellation } from "~/subscription/model.pure";
 
 const Cancelled = Schema.Struct({

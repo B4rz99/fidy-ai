@@ -3,7 +3,7 @@ import {
   materializeCategoryOpportunity,
 } from "~/insights/internal/native-category-opportunity";
 import { materializeWeekly } from "~/insights/internal/native-weekly-summary";
-import type { UserStoreBindings } from "../../cloudflare/directory/contract";
+import type { UserStoreBindings } from "~/directory/directory-contract";
 import {
   offerWeeklyQuestions,
   prepareGovernorQuestion,

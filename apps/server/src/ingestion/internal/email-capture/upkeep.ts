@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { ConsentSubject } from "~/consent/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { erasePrivateObject, userPrivateObjectPrefix } from "~/private-objects/private-objects";

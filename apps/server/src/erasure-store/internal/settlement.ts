@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Predicate, Schema } from "effect";
 import { ErasureCustodian } from "~/erasure/model.pure";
-import { directoryName } from "../../../cloudflare/directory/contract";
+import { directoryName } from "~/directory/directory-contract";
 import { pricingName } from "~/subscription/subscription-contract";
 import {
   expireLifetimeUrl,

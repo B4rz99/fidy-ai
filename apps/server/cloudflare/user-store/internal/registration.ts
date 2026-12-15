@@ -1,5 +1,5 @@
 import { Clock, Effect } from "effect";
-import type { UserId } from "../../../src/core/identity/contract";
+import type { UserId } from "../../../src/identity/model.pure";
 import {
   UserRegistrationUnavailable,
   maintenanceName,

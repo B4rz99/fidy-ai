@@ -1,7 +1,7 @@
 import { ConsentSubject } from "~/consent/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { UserContext, UserId } from "~/core/identity/contract";
+import { UserContext, UserId } from "~/identity/model.pure";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 import { protectConsentStatement } from "~/consent/operations";
 import {

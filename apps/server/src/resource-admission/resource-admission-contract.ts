@@ -1,6 +1,6 @@
 import { Data, Schema } from "effect";
-import type { UserId } from "~/core/identity/contract";
-import type { WebSessionId } from "~/core/web-session/contract";
+import type { UserId } from "~/identity/model.pure";
+import type { WebSessionId } from "~/web-session/model.pure";
 
 export class ResourceAdmissionRefused extends Data.TaggedError("ResourceAdmissionRefused")<{
   readonly reason: "resource_limit";

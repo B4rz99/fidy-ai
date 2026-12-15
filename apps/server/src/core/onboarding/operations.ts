@@ -1,7 +1,7 @@
 import { Option, type Types } from "effect";
 import { dayMs } from "~/core/_shared/time";
 import type { PendingConsentExchangeId } from "~/consent/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   CallerContent,
   type CallerContext,

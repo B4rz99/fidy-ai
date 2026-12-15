@@ -5,7 +5,7 @@ import {
   maximumEmailAddressCharacters,
 } from "~/ingestion/model.pure";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
-import { lookupExternalEventRoute } from "../../../../cloudflare/directory/operations";
+import { lookupExternalEventRoute } from "~/directory/directory";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "~/ingestion/ingestion-contract";
 import { maximumRawBytes, recipientPattern } from "~/ingestion/internal/email-envelope";
 import { accepted, arrivalUrl, fail, rejected, unknownUser } from "./hops";

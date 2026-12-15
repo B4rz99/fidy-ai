@@ -1,7 +1,7 @@
 import { Data } from "effect";
 import { HostedTurnRequest } from "../../src/shell/agent/contract";
 import { type ProactiveTranscriptEntry, TranscriptText } from "../../src/core/agent/contract";
-import { type UserId } from "../../src/core/identity/contract";
+import { type UserId } from "../../src/identity/model.pure";
 
 export type ProactiveReplyContext = Readonly<{ userId: UserId; entry: ProactiveTranscriptEntry }>;
 

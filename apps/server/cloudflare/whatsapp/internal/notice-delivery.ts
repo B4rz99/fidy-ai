@@ -24,7 +24,7 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "../../../src/core/identity/contract";
+} from "../../../src/identity/model.pure";
 import {
   Notice,
   NoticeDecision,

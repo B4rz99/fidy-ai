@@ -7,7 +7,7 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import type { ProactivityTemplateSender } from "~/shell/channels/whatsapp/contract";
 import { protectConsentStatement } from "~/consent/operations";
 import { preserveStoreAlarm } from "../../../cloudflare/runtime/sqlite/operations";

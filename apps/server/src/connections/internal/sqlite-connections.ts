@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Schema } from "effect";
 import { Account, Connection, InstitutionId } from "~/connections/model.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   type CanonicalRejection,
   type LocalMutationResult,

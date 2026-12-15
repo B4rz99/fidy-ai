@@ -14,17 +14,14 @@ import {
   freeForwardedEmailDeferredCap,
 } from "~/ingestion/model.pure";
 import { emailAllowancePeriod } from "~/ingestion/decisions.pure";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import { activeProUserCondition } from "~/access-tier/operations";
 import { protectConsentStatement } from "~/consent/operations";
 import { ConsentSubject } from "~/consent/declarations";
 import { allowanceConsumptionCount } from "~/quotas/quotas";
 
-import {
-  DirectoryWriteUnavailable,
-  type UserStoreBindings,
-} from "../../../cloudflare/directory/contract";
-import { reserveExternalEventRoute } from "../../../cloudflare/directory/operations";
+import { DirectoryWriteUnavailable, type UserStoreBindings } from "~/directory/directory-contract";
+import { reserveExternalEventRoute } from "~/directory/directory";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import { stageNotice } from "../../../cloudflare/whatsapp/operations";
 import { TranscriptText } from "~/core/agent/contract";

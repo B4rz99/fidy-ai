@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { DisclosureSnapshot, OnboardingConsentGrantId, Sha256Digest } from "~/consent/model.pure";
 import { Transaction } from "~/transactions/model.pure";
-import { UserPreferences } from "~/core/identity/contract";
+import { UserPreferences } from "~/identity/model.pure";
 import { Category } from "~/categories/model.pure";
 import { ResourceLimited } from "~/shell/public-http/contract";
 

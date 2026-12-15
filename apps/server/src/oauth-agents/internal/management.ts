@@ -1,0 +1,54 @@
+import type { OAuthRecentActivity } from "~/audit/model.pure";
+import { DateTime, Effect, Option, Schema } from "effect";
+import { OAuthConnectionId } from "~/oauth-agents/model.pure";
+import { PATScopes } from "~/tokens/model.pure";
+import { oauthScopeCopy } from "~/oauth-agents/decisions.pure";
+import { OAuthConnectionMetadata, OAuthRegistration } from "~/oauth-agents/declarations";
+import { type AuditUnavailable } from "~/audit/declarations";
+
+export const ConnectionRow = Schema.Struct({
+  id: OAuthConnectionId,
+  claimed_client_name: OAuthRegistration.fields.client_name,
+  scopes_json: Schema.String,
+  expires_at_ms: Schema.DateTimeUtcFromMillis,
+  revoked_at_ms: Schema.OptionFromNullOr(Schema.DateTimeUtcFromMillis),
+});
+
+const permissionCopy = (
+  scope: PATScopes[number]
+): OAuthConnectionMetadata["permissions"][number] => ({
+  scope,
+  ...oauthScopeCopy[scope],
+});
+
+const connectionState = (
+  row: typeof ConnectionRow.Type,
+  current: number
+): "revoked" | "expired" | "active" => {
+  if (Option.isSome(row.revoked_at_ms)) return "revoked";
+
+  return DateTime.toEpochMillis(row.expires_at_ms) <= current ? "expired" : "active";
+};
+
+export const projectConnection = ({
+  current,
+  row,
+  recentActivity,
+}: {
+  current: number;
+  row: typeof ConnectionRow.Type;
+  recentActivity: OAuthRecentActivity;
+}): Effect.Effect<OAuthConnectionMetadata, AuditUnavailable | Schema.SchemaError> =>
+  Effect.gen(function* () {
+    const scopes = yield* Schema.decodeEffect(Schema.fromJsonString(PATScopes))(row.scopes_json);
+
+    return yield* Schema.decodeUnknownEffect(Schema.toType(OAuthConnectionMetadata))({
+      connectionId: row.id,
+      claimedClientName: row.claimed_client_name,
+      scopes,
+      permissions: scopes.map(permissionCopy),
+      expiresAt: row.expires_at_ms,
+      state: connectionState(row, current),
+      recentActivity,
+    });
+  });

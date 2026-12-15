@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 import { localHostedCatalog } from "../../canonical-operations/operations";
 import type { HostedConversationChannel } from "../../../src/shell/hosted-inference/contract";
-import { UserId } from "../../../src/core/identity/contract";
+import { UserId } from "../../../src/identity/model.pure";
 import {
   HostedAgentSessionId,
   TranscriptText,

@@ -6,7 +6,7 @@ import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
 import { Context, Effect, Layer, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { browserOrigins } from "../apps/server/cloudflare/runtime/contract";
-import { BrowserLoginPublicCode } from "../apps/server/src/core/browser-login/contract";
+import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
 import { native, nativeBrowserPlatform } from "../apps/server/cloudflare/user-store.test-fixture";
 
 const noContent = 204;

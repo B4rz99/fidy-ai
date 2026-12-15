@@ -1,13 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Predicate, Result, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 import { BillingAttemptId, renewalGraceMs } from "~/subscription/model.pure";
 import { WompiEnvironment } from "~/shell/secret-material/contract";
-import { type ExternalEventBindings } from "../../../cloudflare/directory/contract";
-import {
-  lookupExternalEventRoute,
-  reserveExternalEventRoute,
-} from "../../../cloudflare/directory/operations";
+import { type ExternalEventBindings } from "~/directory/directory-contract";
+import { lookupExternalEventRoute, reserveExternalEventRoute } from "~/directory/directory";
 import {
   preserveStoreAlarm,
   withStoreCapacity,

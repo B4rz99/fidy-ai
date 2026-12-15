@@ -1,13 +1,13 @@
 import type { PendingConsentExchangeId } from "./model.pure";
 import type { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import { Data, type Option, Schema } from "effect";
-import type { UserId } from "~/core/identity/contract";
-import type { OAuthConnectionId } from "~/core/oauth-agents/contract";
-import type { PATScopes } from "~/core/tokens/contract";
+import type { UserId } from "~/identity/model.pure";
+import type { OAuthConnectionId } from "~/oauth-agents/model.pure";
+import type { PATScopes } from "~/tokens/model.pure";
 import { DisclosureSnapshot } from "./model.pure";
 import { type OwnedStatement } from "~/shell/owner-write/contract";
-import { type PATGrantSelection, type PairingGrantSelection } from "~/shell/tokens/contract";
-import { type FreshSessionSubject } from "~/shell/web-session/contract";
+import { type PATGrantSelection, type PairingGrantSelection } from "~/tokens/declarations";
+import { type FreshSessionSubject } from "~/web-session/declarations";
 
 export const ProactivityOptInKind = Schema.Literals([
   "budget-threshold",
@@ -17,7 +17,7 @@ export const ProactivityOptInKind = Schema.Literals([
 
 export type ProactivityOptInKind = typeof ProactivityOptInKind.Type;
 
-export { E164PhoneNumber } from "~/core/identity/contract";
+export { E164PhoneNumber } from "~/identity/model.pure";
 
 export {
   ConsentIngressExchange,
@@ -39,7 +39,7 @@ export {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 
 export { WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 

@@ -7,7 +7,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { TranscriptText } from "../../../src/core/agent/contract";
 import { hostedSessionIdleMilliseconds } from "../../../src/core/agent/operations";
-import { UserId } from "../../../src/core/identity/contract";
+import { UserId } from "../../../src/identity/model.pure";
 import type { NativeStatementDocument } from "../../../src/ingestion/ingestion-contract";
 import { retainLocalStatementDocumentOrigin } from "../../../src/ingestion/ingestion";
 import { WhatsAppTurnAdmission } from "../../whatsapp/contract";

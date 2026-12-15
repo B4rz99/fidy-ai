@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Predicate, Result, Schema } from "effect";
-import { UserContext, UserId } from "~/core/identity/contract";
+import { UserContext, UserId } from "~/identity/model.pure";
 import {
   type InterpretedStatementRow,
   ParsedStatementRow,

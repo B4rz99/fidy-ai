@@ -9,11 +9,11 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "../../../src/core/identity/contract";
+} from "../../../src/identity/model.pure";
 import { HostedDeliveryCorrelationToken } from "../../../src/shell/channels/whatsapp/contract";
 import { HostedSender } from "../../../src/shell/channels/whatsapp/runtime";
 import { OutboundHttpLive } from "../../outbound-http/runtime";
-import type { ExternalEventBindings } from "../../directory/contract";
+import type { ExternalEventBindings } from "../../../src/directory/directory-contract";
 import { claimRegisteredSend, recordRegisteredSend } from "../../whatsapp/operations";
 import { preserveStoreAlarm, withStoreCapacity } from "../../runtime/sqlite/operations";
 

@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Data, Effect, Option, Schema } from "effect";
-import { UserId, UserPreferences } from "~/core/identity/contract";
+import { UserId, UserPreferences } from "~/identity/model.pure";
 import { PrivacyTransactionRequest } from "~/processing-consent/declarations";
 import { listCategoriesResponse } from "~/categories/operations";
 import {
@@ -13,7 +13,7 @@ import { RequestBodyPolicy } from "../../../cloudflare/http/contract";
 import { boundedJsonBody } from "../../../cloudflare/http/operations";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { readBoundWebSessionProof } from "../../../cloudflare/web-session/operations";
+import { readBoundWebSessionProof } from "~/web-session/web-session";
 import { understoodCategory } from "./sqlite-history";
 import { invalid, localHistoryPage, presentPrivacyPage, privacyQuery } from "./transaction-history";
 

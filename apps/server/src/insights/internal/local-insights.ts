@@ -1,7 +1,7 @@
 import { maximumPendingInsights, pendingCursor } from "./insight-store";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   DeliveryAttemptId,
   DeliveryEvidenceInput,

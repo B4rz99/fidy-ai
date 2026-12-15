@@ -2,7 +2,7 @@ import { BudgetThresholdEvaluation } from "~/budgets/budgets-contract";
 import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canonical-admission";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { UserContext, type UserId } from "~/core/identity/contract";
+import { UserContext, type UserId } from "~/identity/model.pure";
 import { encodeMoneyAmount } from "~/core/_shared/money";
 import type { CreateTransactionInput } from "~/transactions/model.pure";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";

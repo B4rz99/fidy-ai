@@ -6,7 +6,7 @@ import {
   WhatsAppBusinessPhoneNumberId,
   WhatsAppBusinessPortfolioId,
   WhatsAppBusinessScopedUserId,
-} from "~/core/identity/contract";
+} from "~/identity/model.pure";
 import {
   HostedDeliveryCorrelationToken,
   PreparedProactivityTemplate,
@@ -14,7 +14,7 @@ import {
   WeeklyQuestionOffer,
   type WeeklyQuestionSender,
 } from "~/shell/channels/whatsapp/contract";
-import type { ExternalEventBindings } from "../../../cloudflare/directory/contract";
+import type { ExternalEventBindings } from "~/directory/directory-contract";
 import { claimRegisteredSend, recordRegisteredSend } from "../../../cloudflare/whatsapp/operations";
 import type { DeliverySend } from "../../../cloudflare/whatsapp/contract";
 import {

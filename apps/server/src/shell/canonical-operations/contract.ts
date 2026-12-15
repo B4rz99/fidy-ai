@@ -3,7 +3,7 @@ import type { HttpApiEndpoint } from "effect/http-api";
 import type { AccessTier } from "~/access-tier/model.pure";
 import type { ProviderQualifiedMessages } from "~/consent/model.pure";
 import type { FidyApi, OperationId } from "~/shell/api";
-import type { CanonicalCaller } from "~/shell/authorization/contract";
+import type { CanonicalCaller } from "~/authorization/declarations";
 
 export type CanonicalEndpoint<Id extends OperationId> =
   Id extends `${infer Group}.${infer Endpoint}`

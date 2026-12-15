@@ -1,6 +1,6 @@
-import { EmailAddress } from "~/core/email-authentication/contract";
+import { EmailAddress } from "~/email-authentication/model.pure";
 import { Data, Schema } from "effect";
-import { UserId } from "~/core/identity/contract";
+import { UserId } from "~/identity/model.pure";
 
 export const maximumProGrants = 1000;
 

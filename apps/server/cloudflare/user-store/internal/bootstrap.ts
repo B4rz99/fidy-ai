@@ -1,11 +1,11 @@
-import { proofPolicy } from "../../browser-login/contract";
+import { proofPolicy } from "../../../src/browser-login/browser-login-contract";
 import { Hex } from "effect/encoding";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DisclosureSnapshot } from "../../../src/consent/model.pure";
 import { webSignupDisclosure } from "../../../src/consent/operations";
-import { ProviderBrowserProof } from "../../../src/shell/provider-authentication/contract";
-import { BrowserLoginPairingId } from "../../../src/core/browser-login/contract";
+import { ProviderBrowserProof } from "../../../src/provider-authentication/declarations";
+import { BrowserLoginPairingId } from "../../../src/browser-login/model.pure";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { registerWebUser } from "../../onboarding/operations";
 import { registerUserLifetime } from "./registration";
@@ -16,10 +16,14 @@ import {
   directoryName,
   handoffInspectUrl,
   reserveRecoveryUrl,
-} from "../../directory/contract";
+} from "../../../src/directory/directory-contract";
 import { boundedJsonBody } from "../../http/operations";
-import { digestVerifier, invalidProvider, unavailable } from "../../browser-login/operations";
-import { recoveryCodeDigest, sampleRecoveryCode } from "../../recovery/operations";
+import {
+  digestVerifier,
+  invalidProvider,
+  unavailable,
+} from "../../../src/browser-login/browser-login";
+import { recoveryCodeDigest, sampleRecoveryCode } from "../../../src/recovery/recovery";
 
 const missingStatus = 404;
 

@@ -1,8 +1,8 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import type { UserStoreBindings } from "../../cloudflare/directory/contract";
+import type { UserStoreBindings } from "~/directory/directory-contract";
 import { Context, Data, Effect, Option, Schema } from "effect";
 import { InsightEventId, ProactivityThresholds, ScheduleId } from "./model.pure";
-import { UserId, type WhatsAppAddress } from "~/core/identity/contract";
+import { UserId, type WhatsAppAddress } from "~/identity/model.pure";
 import type { NextDayOffer } from "~/core/onboarding/contract";
 import { type TranscriptText } from "~/core/agent/contract";
 

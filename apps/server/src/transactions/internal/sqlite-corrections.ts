@@ -5,7 +5,7 @@ import { commitLocalPlan, prepareLocalWrite } from "~/canonical-admission/canoni
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import type { UserId } from "~/core/identity/contract";
+import type { UserId } from "~/identity/model.pure";
 import {
   RestoredTransactionPair,
   type TransactionPairInput,

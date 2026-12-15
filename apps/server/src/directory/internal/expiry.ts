@@ -1,8 +1,8 @@
 import { oauthClientIdleMs, oauthClientUnusedMs } from "~/oauth-agents/oauth-agents-contract";
 import { Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { callerExpiryDeadlines } from "../../../cloudflare/onboarding/contract";
-import { drainCallerExpiry } from "../../../cloudflare/onboarding/operations";
+import { callerExpiryDeadlines } from "~/onboarding/onboarding-contract";
+import { drainCallerExpiry } from "~/onboarding/onboarding";
 import { establishCommittedWhatsAppRoutes } from "./whatsapp-route";
 
 const pageSize = 32,

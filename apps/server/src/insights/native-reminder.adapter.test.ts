@@ -1,4 +1,4 @@
-import { statusDeliveryUrl } from "../../cloudflare/whatsapp/contract";
+import { statusDeliveryUrl } from "~/whatsapp/whatsapp-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Data, DateTime, Effect, Schedule, Schema } from "effect";
@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { alice, seed } from "../../cloudflare/financial-user-store.test-fixture";
 import { native, nativeHostedPlatform } from "../../cloudflare/user-store.test-fixture";
 import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
-import type { WhatsAppLifecycleWork } from "../../cloudflare/whatsapp/contract";
+import type { WhatsAppLifecycleWork } from "~/whatsapp/whatsapp-contract";
 
 const LifecycleWire = Data.taggedEnum<typeof WhatsAppLifecycleWork.Encoded>();
 

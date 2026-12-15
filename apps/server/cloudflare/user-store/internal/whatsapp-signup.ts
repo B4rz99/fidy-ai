@@ -1,10 +1,10 @@
 import { Effect, Schema } from "effect";
-import { SignupReservation } from "../../onboarding/contract";
+import { SignupReservation } from "../../../src/onboarding/onboarding-contract";
 import {
   isCurrentSignup,
   isSignupRecorded,
   registerWhatsAppUser,
-} from "../../onboarding/operations";
+} from "../../../src/onboarding/onboarding";
 import { registerUserLifetime } from "./registration";
 
 const created = (): Response =>

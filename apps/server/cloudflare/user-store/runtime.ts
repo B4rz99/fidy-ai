@@ -23,14 +23,17 @@ import { handleLocalProcessingConsent } from "../../src/consent/consent-runtime"
 import { processingConsentTransport } from "../../src/processing-consent/runtime";
 import { recoverLocalAudit, repairLocalAuditAlarm } from "../../src/audit/audit";
 import { inspectUncertainty } from "./internal/uncertainty";
-import { forwardingAddressPromise, pendingExecutionRecoveryMs } from "../agent/contract";
+import {
+  forwardingAddressPromise,
+  pendingExecutionRecoveryMs,
+} from "../../src/agent/agent-contract";
 import {
   nativeReminderActivity,
   recoverLocalReminders,
   repairLocalReminderAlarm,
 } from "../../src/insights/insights-runtime";
 import type { NativeReminderEnvironment } from "../../src/insights/insights-contract";
-import { advanceOnboarding } from "../onboarding/runtime";
+import { advanceOnboarding } from "../../src/onboarding/onboarding-runtime";
 import {
   connectionStanding,
   decideConnection,
@@ -40,13 +43,13 @@ import {
   ownsWhatsAppConnectionPath,
   recordConnectionSetback,
   recordEmailOfferDelivered,
-} from "../onboarding/operations";
+} from "../../src/onboarding/onboarding";
 import {
   localConnectionOfferUrl,
   localConnectionSetbackUrl,
   localSignupUrl,
-} from "../onboarding/contract";
-import { whatsappConnectionPaths } from "../../src/shell/onboarding/contract";
+} from "../../src/onboarding/onboarding-contract";
+import { whatsappConnectionPaths } from "../../src/onboarding/declarations";
 import {
   acceptLocalHostedText,
   admitLocalHostedDocument,
@@ -55,9 +58,9 @@ import {
   offerLocalHostedReply,
   recoverLocalHosted,
   repairLocalHostedAlarm,
-} from "../agent/runtime";
-import { replaceLocalProposedAnswer } from "../agent/operations";
-import { forwardingAddressStanding } from "../whatsapp/operations";
+} from "../../src/agent/agent-runtime";
+import { replaceLocalProposedAnswer } from "../../src/agent/agent";
+import { forwardingAddressStanding } from "../../src/whatsapp/whatsapp";
 import { drainLocalUser, keepErasedStoreEmpty, purgeLocalUser } from "./internal/erasure-purge";
 import {
   confirmHandoffUrl,
@@ -83,12 +86,12 @@ import {
   Result,
   Schema,
 } from "effect";
-import { TranscriptText } from "../../src/core/agent/contract";
+import { TranscriptText } from "../../src/agent/model.pure";
 import { UserId } from "../../src/identity/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { OutboundHttpLive } from "../outbound-http/runtime";
 import { OutboundHttp } from "../../src/shell/outbound-http/operations";
-import { HostedSender, TemplateSenders } from "../../src/shell/channels/whatsapp/runtime";
+import { HostedSender, TemplateSenders } from "../../src/whatsapp/runtime";
 import {
   type LocalIngestionEnvironment,
   localDocumentUrl,
@@ -125,7 +128,7 @@ import { connectionBrowserTransport } from "../../src/connections/runtime";
 import type { BancolombiaSandboxEnvironment } from "../../src/bancolombia-authentication/bancolombia-authentication-contract";
 import { bancolombiaSandboxAdmission } from "../../src/bancolombia-authentication/bancolombia-authentication-runtime";
 import { localPATClaimUrl } from "../../src/tokens/tokens-contract";
-import { type McpResidency, localProtocolAdmission, mcpResidency } from "../mcp/runtime";
+import { type McpResidency, localProtocolAdmission, mcpResidency } from "../../src/mcp/mcp-runtime";
 import {
   denyMcpAccess,
   handleLocalOAuthManagement,
@@ -212,14 +215,14 @@ import {
   reserveDeliveryUrl,
   statusDeliveryUrl,
   voiceRefusalUrl,
-} from "../whatsapp/contract";
+} from "../../src/whatsapp/whatsapp-contract";
 import {
   deliverLocalNotices,
   nativeDeliveryRequest,
   nativeVoiceRefusal,
   repairLocalNoticeAlarm,
-} from "../whatsapp/runtime";
-import type { NoticeEnvironment } from "../whatsapp/contract";
+} from "../../src/whatsapp/whatsapp-runtime";
+import type { NoticeEnvironment } from "../../src/whatsapp/whatsapp-contract";
 import {
   type LocalBillingCollection,
   type LocalRefundWork,

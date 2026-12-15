@@ -5,7 +5,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
 import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
 import { OutboundHttpLive } from "./runtime";
-import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
+import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
 
 const pendingCancellation = (): Promise<void> => Promise.withResolvers<void>().promise;
 

@@ -9,7 +9,7 @@ import type { OwnedStatement } from "~/shell/owner-write/contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
-import { forgetCallers } from "../../../cloudflare/onboarding/operations";
+import { forgetCallers } from "~/onboarding/onboarding";
 import { UserId } from "~/identity/model.pure";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 

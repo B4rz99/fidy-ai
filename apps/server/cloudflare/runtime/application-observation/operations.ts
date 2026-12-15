@@ -4,7 +4,7 @@ import {
   HostedInferenceError,
   type HostedInferenceFailureReason,
   type HostedInvalidOutputDescription,
-} from "../../../src/shell/hosted-inference/contract";
+} from "../../../src/hosted-inference/declarations";
 import type {
   ClassifiedFailure,
   DeclaredOutcome,

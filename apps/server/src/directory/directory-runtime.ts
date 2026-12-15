@@ -55,7 +55,7 @@ import {
   reserveConnectionUrl,
   restoreConnectionUrl,
   settleConnectionUrl,
-} from "../../cloudflare/onboarding/contract";
+} from "~/onboarding/onboarding-contract";
 import {
   recordCallerReply,
   registerConnectCode,
@@ -63,7 +63,7 @@ import {
   restoreWhatsAppConnection,
   retryPinnedSignups,
   settleWhatsAppConnection,
-} from "../../cloudflare/onboarding/operations";
+} from "~/onboarding/onboarding";
 import {
   directoryIdentityRequest,
   reconcileIdentityReplacements,

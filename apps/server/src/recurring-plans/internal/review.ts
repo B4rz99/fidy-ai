@@ -3,7 +3,7 @@ import {
   formatWhatsAppCategory,
   formatWhatsAppDate,
   formatWhatsAppMoney,
-} from "~/shell/channels/whatsapp/operations";
+} from "~/whatsapp/operations";
 import { RecurringSeriesPage } from "~/recurring/model.pure";
 import {
   type RecurringDocument,

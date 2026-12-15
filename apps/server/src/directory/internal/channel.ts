@@ -1,7 +1,7 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { FrozenChannelApproval, localChannelApprovalUrl } from "~/directory/directory-contract";
-import type { CallerInbound } from "../../../cloudflare/onboarding/contract";
+import type { CallerInbound } from "~/onboarding/onboarding-contract";
 import { newId } from "../../../cloudflare/secret-material/operations";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import { invalidPairing } from "~/browser-login/browser-login";

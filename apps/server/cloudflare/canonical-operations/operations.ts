@@ -9,7 +9,7 @@ import {
   readLocalPendingInsights,
   readLocalReminder,
 } from "../../src/insights/insights";
-import { readLocalMemories } from "../memory/operations";
+import { readLocalMemories } from "../../src/memory/memory";
 import type { UserId } from "../../src/identity/model.pure";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import type { UserStoreBindings } from "../../src/directory/directory-contract";

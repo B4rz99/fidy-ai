@@ -8,7 +8,7 @@ import {
   HostedInferenceError,
   HostedInferenceFailureReason,
   type HostedInferenceService,
-} from "~/shell/hosted-inference/contract";
+} from "~/hosted-inference/declarations";
 import {
   NotificationEmailInterpretation,
   NotificationEmailModelOutcome,
@@ -18,8 +18,8 @@ import {
   extractNotificationEmail,
   readNotificationEmail,
 } from "~/ingestion/operations";
-import type { OpenAiEnvironment } from "../../../../cloudflare/ai/contract";
-import { LocalHostedInference } from "../../../../cloudflare/ai/runtime";
+import type { OpenAiEnvironment } from "~/ai/ai-contract";
+import { LocalHostedInference } from "~/ai/ai-runtime";
 import { matchLocalKeywordRule } from "~/categories/categories";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import {

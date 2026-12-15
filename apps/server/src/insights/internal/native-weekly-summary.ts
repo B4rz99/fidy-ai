@@ -14,10 +14,7 @@ import {
 } from "~/insights/decisions.pure";
 import { WeeklySummaryPayload } from "~/insights/weekly-summary/model.pure";
 import { buildWeeklySummary, presentWeeklySummary } from "~/insights/weekly-summary/decisions.pure";
-import {
-  type InsightTemplateSender,
-  InsightTemplateSummary,
-} from "~/shell/channels/whatsapp/contract";
+import { type InsightTemplateSender, InsightTemplateSummary } from "~/whatsapp/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { withStoreAdmission } from "../../../cloudflare/runtime/sqlite/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";

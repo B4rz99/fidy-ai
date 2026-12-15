@@ -2,10 +2,7 @@ import { OutboundHttpRequest } from "~/shell/outbound-http/contract";
 import { Digest } from "effect/crypto";
 import { Data, DateTime, Effect, Option, Redacted, Schema } from "effect";
 import { maximumStatementBytes } from "~/ingestion/model.pure";
-import type {
-  WhatsAppBusinessPhoneNumberId,
-  WhatsAppMediaId,
-} from "~/shell/channels/whatsapp/contract";
+import type { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
 import type { OutboundHttpService } from "~/shell/outbound-http/operations";
 import { UnknownJsonString } from "~/shell/schema-codecs/contract";
 import { Hex } from "effect/encoding";

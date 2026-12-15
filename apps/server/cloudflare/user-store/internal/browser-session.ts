@@ -23,7 +23,7 @@ import {
 import { readLocalTransactionPage } from "../../../src/transactions/transactions";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
-import { onboardingStanding } from "../../onboarding/operations";
+import { onboardingStanding } from "../../../src/onboarding/onboarding";
 import {
   absentSessionResponse,
   sessionCookie,

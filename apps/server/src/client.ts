@@ -30,7 +30,7 @@ export {
   HostedTurnProcessing,
   HostedTurnProgressRequest,
   type HostedTurnApiGroups,
-} from "~/shell/agent/contract";
+} from "~/agent/declarations";
 
 export {
   OAuthConnectionId,
@@ -203,12 +203,12 @@ export type { AuthenticationProvider } from "~/web-authentication/declarations";
 
 export { fidyWhatsAppUrl } from "~/web-authentication/declarations";
 
-export { connectCommand } from "~/shell/onboarding/contract";
+export { connectCommand } from "~/onboarding/declarations";
 
 export type {
   WhatsAppConnectionSetback,
   WhatsAppConnectionStanding,
-} from "~/shell/onboarding/contract";
+} from "~/onboarding/declarations";
 
 export { BudgetMonth } from "~/budgets/model.pure";
 

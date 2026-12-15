@@ -12,7 +12,7 @@ writes:
 - `apps/server/contracts/operation-policy.json` from every catalog operation's identity and reflected
   policy;
 - `apps/server/contracts/pat-pairing-openapi.json` from the separate proof-bearing direct API.
-- `apps/server/src/shell/hosted-inference/internal/tool-parameters.generated.json` from the hosted
+- `apps/server/src/hosted-inference/internal/tool-parameters.generated.json` from the hosted
   operations' input schemas, using the inference owner's provider projection;
 - `apps/server/src/shell/observability/canonical-metadata.generated.json` from every
   canonical operation's id, HTTP method and route template.

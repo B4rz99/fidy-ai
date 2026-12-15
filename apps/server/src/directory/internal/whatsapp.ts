@@ -1,8 +1,8 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { withStoreCapacity } from "../../../cloudflare/runtime/sqlite/operations";
 import { drainBootstrapExpiry } from "./expiry";
-import { CallerAnswer, CallerInbound } from "../../../cloudflare/onboarding/contract";
-import { admitDirectoryCaller } from "../../../cloudflare/onboarding/operations";
+import { CallerAnswer, CallerInbound } from "~/onboarding/onboarding-contract";
+import { admitDirectoryCaller } from "~/onboarding/onboarding";
 import { approveChannelPairing } from "./channel";
 
 const unavailableStatus = 500;

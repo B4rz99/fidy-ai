@@ -432,14 +432,14 @@
       }
     },
     {
-      "files": ["apps/server/cloudflare/agent/internal/hosted-turn.ts"],
+      "files": ["apps/server/src/agent/internal/hosted-turn.ts"],
       "rules": {
         "complexity": "off",
         "max-lines-per-function": "off"
       }
     },
     {
-      "files": ["apps/server/cloudflare/agent/internal/turn-store.ts"],
+      "files": ["apps/server/src/agent/internal/turn-store.ts"],
       "rules": {
         "max-lines-per-function": "off"
       }
@@ -495,12 +495,12 @@
         "apps/site/cloudflare/worker.ts",
         "apps/server/cloudflare/financial-client.test-fixture.ts",
         "apps/server/cloudflare/login-email-worker.test-fixture.ts",
-        "apps/server/cloudflare/agent/provider.test-fixture.ts",
+        "apps/server/src/agent/provider.test-fixture.ts",
         "apps/server/cloudflare/capacity-worker.test-fixture.ts",
         "apps/server/cloudflare/connection-worker.test-fixture.ts",
         "apps/server/cloudflare/user-clock.test-fixture.ts",
         "apps/server/src/transactions/addressed-read.test-fixture.ts",
-        "apps/server/cloudflare/agent/hosted-alarm.test-fixture.ts",
+        "apps/server/src/agent/hosted-alarm.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-monitor.test-fixture.ts",
         "apps/server/cloudflare/maintenance/native-fleet.test-fixture.ts",
         "apps/server/src/subscription/wompi-cancellation.test-fixture.ts",
@@ -517,8 +517,8 @@
         "apps/server/cloudflare/resource-admission/resource-admission-worker.fixture.ts",
         "apps/server/cloudflare/coordinator-test-harness.ts",
         "apps/server/cloudflare/queue/recovery-worker.fixture.ts",
-        "apps/server/cloudflare/ai/openai-conformance-worker.ts",
-        "apps/server/cloudflare/ai/openai-evaluation-worker.ts",
+        "apps/server/src/ai/openai-conformance-worker.ts",
+        "apps/server/src/ai/openai-evaluation-worker.ts",
         "infra/cloudflare/vitest.config.ts",
         "apps/server/cloudflare/vitest.config.ts"
       ],
@@ -790,7 +790,7 @@
         "apps/web/src/main.tsx",
         "apps/site/cloudflare/worker.ts",
         "apps/server/cloudflare/*-worker.ts",
-        "apps/server/cloudflare/ai/*-worker.ts",
+        "apps/server/src/ai/*-worker.ts",
         "apps/server/src/documents/*-worker.ts",
         "apps/server/src/ingestion/email-worker.ts",
         "apps/server/scripts/*.ts",

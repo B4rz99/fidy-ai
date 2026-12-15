@@ -1,7 +1,7 @@
 import {
   HostedInferenceError,
   type HostedInferenceFailureReason,
-} from "../../../src/shell/hosted-inference/contract";
+} from "../../../src/hosted-inference/declarations";
 import { CanonicalOperationId } from "../../../src/core/canonical-operations/contract";
 import { it } from "@effect/vitest";
 import { Data, Effect, Exit, Option } from "effect";

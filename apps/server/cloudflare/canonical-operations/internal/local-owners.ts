@@ -5,11 +5,11 @@ import {
   prepareLocalReminder,
   readLocalDigestReport,
 } from "../../../src/insights/insights";
-import { prepareLocalMemory } from "../../memory/operations";
+import { prepareLocalMemory } from "../../../src/memory/memory";
 import { prepareLocalConnection } from "../../../src/connections/connections";
 import { userOwnedAgentCapability } from "../../../src/shell/canonical-policy/contract";
 import { getBoundOperationCatalog } from "../../../src/shell/canonical-catalog/contract";
-import type { OAuthCanonicalAdmission } from "../../../src/shell/mcp/contract";
+import type { OAuthCanonicalAdmission } from "../../../src/mcp/declarations";
 import {
   readLocalPATActivity,
   readLocalPATMetadata,

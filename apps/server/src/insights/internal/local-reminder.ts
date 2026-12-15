@@ -23,7 +23,7 @@ import {
   InsightTemplateSummary,
   PreparedProactivityTemplate,
   type ProactivityTemplateSender,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 import { protectConsentStatement } from "~/consent/operations";
 import { digestBytes, newId } from "../../../cloudflare/secret-material/operations";
 import {
@@ -34,7 +34,7 @@ import {
   preserveStoreAlarm,
   withStoreCapacity,
 } from "../../../cloudflare/runtime/sqlite/operations";
-import { claimRegisteredSend, recordRegisteredSend } from "../../../cloudflare/whatsapp/operations";
+import { claimRegisteredSend, recordRegisteredSend } from "~/whatsapp/whatsapp";
 import {
   CategoryDeliveryWork,
   InsightUnavailable,

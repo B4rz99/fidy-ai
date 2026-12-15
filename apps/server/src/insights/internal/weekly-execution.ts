@@ -4,7 +4,7 @@ import {
   type WhatsAppProviderMessageId,
   type WhatsAppSendFailed,
   type WhatsAppSentMessage,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 
 type SendEvidence = Readonly<{
   certainty: "accepted" | "ambiguous" | "rejected";

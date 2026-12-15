@@ -23,9 +23,9 @@ import { allowanceConsumptionCount } from "~/quotas/quotas";
 import { DirectoryWriteUnavailable, type UserStoreBindings } from "~/directory/directory-contract";
 import { reserveExternalEventRoute } from "~/directory/directory";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { stageNotice } from "../../../cloudflare/whatsapp/operations";
-import { TranscriptText } from "~/core/agent/contract";
-import { Notice } from "~/core/notices/contract";
+import { stageNotice } from "~/whatsapp/whatsapp";
+import { TranscriptText } from "~/agent/model.pure";
+import { Notice } from "~/notices/model.pure";
 import type { CatalogOperation } from "~/shell/canonical-catalog/contract";
 
 const addressOperations = Schema.Literals([

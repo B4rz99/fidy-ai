@@ -1,29 +1,16 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
-import { Hex } from "effect/encoding";
-import { OAuthConnectionId } from "~/oauth-agents/model.pure";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { UserId } from "~/identity/model.pure";
-import {
-  isReviewedOAuthExpiration,
-  oauthAuthorizationCodeExpiresAt,
-  requestedScopes,
-} from "~/oauth-agents/decisions.pure";
-import { grantOAuthConsent } from "~/consent/operations";
-import { OAuthConnected, oauthIssuer, oauthPaths } from "~/oauth-agents/declarations";
-import { PATScopes } from "~/tokens/model.pure";
+import { requestedScopes } from "~/oauth-agents/decisions.pure";
+import { OAuthConnected, oauthPaths } from "~/oauth-agents/declarations";
 import {
   boundSecuritySessionLookup,
   boundSessionLookup,
   readBoundWebSessionProof,
   resolveBoundCanonicalWebSession,
 } from "~/web-session/web-session";
-import { newId, newSecret, secretDigest } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
-import {
-  BootstrapUnavailable,
-  OAuthApprover,
-  type ProveProviderApproval,
-} from "~/oauth-agents/oauth-agents-contract";
+import { OAuthApprover, type ProveProviderApproval } from "~/oauth-agents/oauth-agents-contract";
 import { projectReview, readReference } from "./review";
 import { approveOAuthReview } from "./approval";
 import { decodePayload, invalidRequest, isResponse } from "./bootstrap";

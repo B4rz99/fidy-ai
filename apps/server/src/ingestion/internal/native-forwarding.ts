@@ -30,7 +30,7 @@ import { newId } from "~/secret-material/secret-material";
 import { TranscriptText } from "~/agent/model.pure";
 import { Notice } from "~/notices/model.pure";
 import type { CatalogOperation } from "~/canonical-catalog/declarations";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 
 const addressOperations = Schema.Literals([
   "ingestion.getEmailForwarding",

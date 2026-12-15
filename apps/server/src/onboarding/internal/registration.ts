@@ -11,7 +11,7 @@ import {
 import { registerUser } from "~/identity/identity";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { RegistrationRefused, type SignupReservation } from "~/onboarding/onboarding-contract";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 
 const requireWrite = (written: boolean): Effect.Effect<void, RegistrationRefused> =>
   written ? Effect.void : Effect.fail(new RegistrationRefused());

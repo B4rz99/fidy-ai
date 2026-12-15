@@ -70,7 +70,7 @@ import {
   prepareLocalWrite,
 } from "~/canonical-admission/canonical-admission";
 import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
-import { markLocalNoticesSeen, readLocalNotices } from "~/notices/operations";
+import { markLocalNoticesSeen, readLocalNotices } from "~/notices/notices";
 import { readLocalOnboarding } from "~/onboarding/onboarding";
 
 type Context = { user: UserId; current: number; storage: DurableObjectStorage } & Partial<{

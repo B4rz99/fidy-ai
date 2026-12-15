@@ -20,7 +20,7 @@ import { PATsGroup } from "~/tokens/declarations";
 import { QuotasGroup } from "~/quotas/declarations";
 import { RecoveryGroup } from "~/recovery/declarations";
 import { TransactionsGroup } from "~/transactions/declarations";
-import { NoticesGroup } from "~/shell/notices/contract";
+import { NoticesGroup } from "~/notices/declarations";
 import { OnboardingGroup } from "~/onboarding/declarations";
 
 const OrdinaryFidyApi = HttpApi.make("fidy")

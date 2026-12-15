@@ -2,7 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import type { UserId } from "~/identity/model.pure";
 import { Notice, NoticeId } from "~/notices/model.pure";
-import { AgentNotice, MarkSeenOutcome } from "~/shell/notices/contract";
+import { AgentNotice, MarkSeenOutcome } from "~/notices/declarations";
 import {
   type SuggestedOperationCaller,
   checkpointSuggestedOperations,

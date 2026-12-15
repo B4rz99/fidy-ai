@@ -16,12 +16,8 @@ import { TransactionId } from "./model.pure";
 import {
   correctLocalTransaction,
   deleteLocalTransaction,
-  deleteLocalTransaction as deleteNative,
   inspectLocalTransaction,
   missingLocalTransaction,
-  prepareLocalDeletion as prepareDeletionInStore,
-  prepareLocalCorrection as prepareNativeCorrection,
-  prepareLocalPair as preparePair,
   reconcileLocalTransactions,
 } from "~/transactions/internal/sqlite-corrections";
 import type { CatalogOperation } from "~/canonical-catalog/declarations";
@@ -30,45 +26,19 @@ import {
   runLocalMutation,
 } from "~/canonical-admission/canonical-admission";
 import { rawPathId } from "~/http/http";
-import {
-  captureLocalTransaction,
-  captureLocalTransaction as captureNative,
-  prepareConnectionMovement as prepareBankCapture,
-  prepareLocalCapture as prepareNativeCapture,
-  prepareSourcedCapture as prepareNativeSourcedCapture,
-} from "~/transactions/internal/sqlite-capture";
-import {
-  readLocalTransactionPage as nativeReadLocalTransactionPage,
-  readUserHistory as readLocalHistory,
-  readLocalTransactionPage,
-  readUserHistory,
-} from "~/transactions/internal/sqlite-history";
-import {
-  readLocalTransactionAggregate as localAggregate,
-  readLocalRequestTotals,
-} from "~/transactions/internal/sqlite-aggregate";
+import { captureLocalTransaction } from "~/transactions/internal/sqlite-capture";
+import { readLocalTransactionPage, readUserHistory } from "~/transactions/internal/sqlite-history";
+import { readLocalRequestTotals } from "~/transactions/internal/sqlite-aggregate";
 import type { UserId } from "~/identity/model.pure";
 import { type Cause, DateTime, Effect, Option, Schema } from "effect";
 import {
   localProjectionRange,
   localProjectionReady,
 } from "~/transactions/internal/dashboard-projection";
-import {
-  correctionInput,
-  correctionInput as ownerCorrectionInput,
-} from "~/transactions/internal/transaction-corrections";
-import {
-  transactionPairInput as ownerTransactionPairInput,
-  transactionPairInput,
-} from "~/transactions/internal/transaction-reconciliation";
-import {
-  transactionInput as ownerTransactionInput,
-  transactionInput,
-} from "~/transactions/internal/transaction-input";
-import { readPrivacyPage } from "~/transactions/internal/sqlite-privacy";
-import * as planningFacts from "~/transactions/internal/planning-read";
+import { correctionInput } from "~/transactions/internal/transaction-corrections";
+import { transactionPairInput } from "~/transactions/internal/transaction-reconciliation";
+import { transactionInput } from "~/transactions/internal/transaction-input";
 import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
-import { localFactPage, localFactSnapshot } from "~/transactions/internal/recurring-query";
 
 export { readPrivacyPage as readScopedPrivacyPage } from "~/transactions/internal/sqlite-privacy";
 

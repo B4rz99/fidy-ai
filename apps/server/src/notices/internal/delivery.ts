@@ -15,7 +15,7 @@ import {
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { HostedDeliveryCorrelationToken } from "~/whatsapp/declarations";
 import { type HostedSender, type TemplateSenders } from "~/whatsapp/operations";
-import type { NoticeChannel, NoticeChannelReach } from "~/notices/contract";
+import type { NoticeChannel, NoticeChannelReach } from "~/notices/notices-contract";
 import { noticeStillWanted } from "./freshness";
 
 const pageSize = 32;

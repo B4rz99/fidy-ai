@@ -44,7 +44,7 @@ import {
   settleConnectionUrl,
 } from "~/onboarding/onboarding-contract";
 import { connectCodeDigest, connectionLifetimeMs, sampleConnectCode } from "./connect-code";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 
 type Directory = ExternalEventNamespace;
 

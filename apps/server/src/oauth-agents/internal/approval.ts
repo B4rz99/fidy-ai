@@ -1,14 +1,11 @@
 import { ConsentSubject } from "./consent-subject";
-import type { OAuthConnectionId, OAuthExpirationReview } from "~/oauth-agents/model.pure";
+import type { OAuthExpirationReview } from "~/oauth-agents/model.pure";
 import {
-  type OAuthAuthorization,
   type OAuthConnected,
-  type OAuthRegistration,
   type OAuthReviewChoice,
   oauthIssuer,
   oauthResource,
 } from "~/oauth-agents/declarations";
-import type { FreshSessionSubject } from "~/web-session/declarations";
 import type { OwnedStatement } from "~/owner-write/declarations";
 import { freshSessionConditions } from "~/web-session/operations";
 import { grantOAuthConsent, protectConsentStatement } from "~/consent/operations";
@@ -22,7 +19,7 @@ import {
 } from "~/oauth-agents/decisions.pure";
 import { PATScopes } from "~/tokens/model.pure";
 import { Notice } from "~/notices/model.pure";
-import { stageNotice } from "~/notices/operations";
+import { stageNotice } from "~/notices/notices";
 import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
 import { newId, newSecret, secretDigest } from "~/secret-material/secret-material";
 import {

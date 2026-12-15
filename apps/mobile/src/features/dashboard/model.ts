@@ -104,7 +104,9 @@ type Deps = Readonly<{ owner: WebSessionOwner["Service"]; client: Client }>;
 
 const nextCursor = (page: TransactionPage): Option.Option<string> =>
   Option.fromUndefinedOr(
-    page.next.find((suggestion) => suggestion.tool === "transactions.listTransactions")
+    page.next.find(
+      (suggestion) => "tool" in suggestion && suggestion.tool === "transactions.listTransactions"
+    )
   ).pipe(
     Option.flatMap((suggestion) => ("args" in suggestion ? suggestion.args : Option.none())),
     Option.flatMap(continuation),

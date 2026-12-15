@@ -1,7 +1,6 @@
 import type { BootstrapUnavailable } from "~/oauth-agents/oauth-agents-contract";
 import { Data, Effect, Option, Schema } from "effect";
 import { OAuthRegistration } from "~/oauth-agents/declarations";
-import { PATScopes } from "~/tokens/model.pure";
 import { RequestBodyPolicy } from "~/http/http-contract";
 import { readBoundedRequestBody } from "~/http/http";
 import { newId } from "~/secret-material/secret-material";

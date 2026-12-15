@@ -41,7 +41,7 @@ Every MCP tool carries a `title` derived from its operation, `readOnlyHint` on q
 `destructiveHint` on mutations (Claude's definition, a superset of OpenAI's) and
 `openWorldHint: false` because canonical tools close over the User's own Fidy data. The derivation
 lives in `canonicalToolAnnotations` and is guarded at the `tools/list` seam by
-`apps/server/cloudflare/oauth-agents/native-discovery.test.ts`, which decodes every listed tool
+`apps/server/src/oauth-agents/native-discovery.adapter.test.ts`, which decodes every listed tool
 and asserts the exact annotation values; a regression fails the Cloudflare adapter tests.
 
 OpenAI's portal additionally asks for a written justification of each annotation value per tool.

@@ -26,7 +26,7 @@ const history = [
   -- Private R2 locator under the stable User prefix with an independently random opaque tail.
   -- Never returned to callers; possession of a staging reference grants no ownership or authority.
   object_key TEXT NOT NULL UNIQUE,
-  -- 5242880 mirrors maximumStatementBytes in src/core/ingestion/model.ts.
+  -- 5242880 mirrors maximumStatementBytes in src/ingestion/model.pure.ts.
   byte_length INTEGER NOT NULL CHECK (byte_length >= 1 AND byte_length <= 5242880),
   sha256 TEXT NOT NULL CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
   status TEXT NOT NULL CHECK (status IN ('pending', 'available', 'published', 'deleting')),

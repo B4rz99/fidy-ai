@@ -10,7 +10,7 @@ import {
   readMutationDiscovery,
 } from "./discovery.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "~/native-grant.test-fixture";
+import { nativeGrantWithScopes, protocolFor } from "~/test-support/native-grant.test-fixture";
 
 const isQuery = (name: string): boolean =>
   readDiscovery.includes(name) && !readMutationDiscovery.includes(name);

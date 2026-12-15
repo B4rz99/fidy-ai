@@ -1,5 +1,5 @@
 import { Clock, Effect } from "effect";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native } from "./user-store.test-fixture";
 
 const dayMs = 86_400_000;
 

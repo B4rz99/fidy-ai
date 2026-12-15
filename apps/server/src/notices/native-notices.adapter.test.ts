@@ -4,7 +4,11 @@ import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { Notice } from "./model.pure";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
-import { additionalGrant, nativeGrant, protocolFor } from "~/native-grant.test-fixture";
+import {
+  additionalGrant,
+  nativeGrant,
+  protocolFor,
+} from "~/test-support/native-grant.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 
 const dayMs = 86_400_000;

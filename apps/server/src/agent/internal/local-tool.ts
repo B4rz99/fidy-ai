@@ -39,7 +39,7 @@ import { appendEntry, entryIdentity, liveTurn } from "./local-turn-store";
 import { AgentUnavailable } from "~/agent/agent-contract";
 import { operationRequiresConfirmation } from "~/canonical-operations/operations";
 import type { StoreAlarm } from "~/runtime/sqlite/sqlite-contract";
-import { unreadNoticesNext } from "~/notices/operations";
+import { unreadNoticesNext } from "~/notices/notices";
 import { OperationAccessCaller } from "~/canonical-policy/declarations";
 
 type Action = ToolRound &

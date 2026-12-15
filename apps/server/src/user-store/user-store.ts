@@ -29,15 +29,12 @@ import {
   externalEventSchema,
   issueForwardingAddress,
 } from "~/user-store/internal/external-event-schema";
-import {
-  registerUserLifetime as registerReservedLifetime,
-  registerUserLifetime,
-} from "~/user-store/internal/registration";
+import { registerUserLifetime } from "~/user-store/internal/registration";
 import { Effect, Exit, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "~/identity/model.pure";
 import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
-import { noticeSchema } from "~/notices/contract";
+import { noticeSchema } from "~/notices/notices-contract";
 
 export { registerUserLifetime };
 

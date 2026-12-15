@@ -1,0 +1,43 @@
+name: Android development client
+description: Restore the debug development client for this native fingerprint, or build and cache it.
+
+runs:
+  using: composite
+  steps:
+    - name: Fingerprint the native project inputs
+      id: fingerprint
+      shell: bash
+      run: bun scripts/android-dev-client.ts key
+    - name: Restore the development client built from the same native inputs
+      id: client
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+        key: ${{ steps.fingerprint.outputs.key }}
+    - name: Restore Gradle downloads
+      if: ${{ steps.client.outputs.cache-hit != 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ runner.os }}-gradle-v2-${{ steps.fingerprint.outputs.key }}
+        restore-keys: |
+          ${{ runner.os }}-gradle-v2-
+    - name: Install the React Native NDK with retries
+      if: ${{ steps.client.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        ndk=$(sed -n 's/^ndkVersion = "\(.*\)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
+        for attempt in 1 2 3; do yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null && break; sleep 15; done
+        test -f "$ANDROID_HOME/ndk/$ndk/source.properties"
+    - name: Build the Android development client
+      if: ${{ steps.client.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: bun scripts/android-dev-client.ts build
+    - name: Cache the development client for its native fingerprint
+      if: ${{ steps.client.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+        key: ${{ steps.fingerprint.outputs.key }}

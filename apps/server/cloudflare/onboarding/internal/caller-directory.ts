@@ -25,7 +25,7 @@ import {
   ExchangePurpose,
 } from "../../../src/core/onboarding/contract";
 import { decideCaller } from "../../../src/core/onboarding/operations";
-import { WhatsAppProviderMessageId } from "../../../src/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "../../../src/provider-evidence/model.pure";
 import {
   ChannelCallerCheck,
   localCallerUrl,

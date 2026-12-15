@@ -14,12 +14,12 @@ import {
   unmappedStatementRow,
 } from "../../../src/core/ingestion/operations";
 import { parseStatementFile } from "../../../src/shell/ingestion/operations";
-import { TransactionExtraction } from "../../../src/core/transactions/contract";
+import { TransactionExtraction } from "../../../src/transactions/model.pure";
 import { protectConsentStatement } from "../../../src/shell/consent/operations";
 import { ConsentSubject } from "../../../src/shell/consent/contract";
 import { commitLocalPlan } from "../../canonical-admission/operations";
 import { CanonicalAdmissionUnavailable } from "../../canonical-admission/contract";
-import { prepareSourcedCapture } from "../../transactions/operations";
+import { prepareSourcedCapture } from "../../../src/transactions/transactions";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { userPrivateObjectPrefix } from "../../private-objects/operations";
 import { newId } from "../../secret-material/operations";

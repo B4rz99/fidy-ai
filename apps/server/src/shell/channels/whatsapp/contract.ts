@@ -21,7 +21,7 @@ import {
   type DisclosureDeliveryCorrelationToken,
   ProviderMessageEvidence,
   WhatsAppProviderMessageId,
-} from "~/core/provider-evidence/contract";
+} from "~/provider-evidence/model.pure";
 import { TranscriptText } from "~/core/agent/contract";
 import { ConsentRecordId, DisclosureSnapshot } from "~/core/consent/contract";
 import type { TemplateNoticeKind } from "~/core/notices/contract";
@@ -317,7 +317,7 @@ export type WhatsAppWebhookReceipt = Readonly<{
   readonly events: EffectArray.NonEmptyReadonlyArray<WhatsAppInboundEvent>;
 }>;
 
-export { DisclosureDeliveryCorrelationToken } from "~/core/provider-evidence/contract";
+export { DisclosureDeliveryCorrelationToken } from "~/provider-evidence/model.pure";
 
 export type WhatsAppDeliveryCertainty = "rejected" | "ambiguous";
 

@@ -1,0 +1,382 @@
+import { BigDecimal, Data, DateTime, Schema, Struct } from "effect";
+import { IanaTimeZone, Locale, ServiceMarket } from "~/core/_shared/context";
+import { Currency, Money, type ReadonlyMoney } from "~/core/_shared/money";
+import { UtcTimestamp } from "~/core/_shared/time";
+import { CategoryId } from "~/categories/model.pure";
+
+export const BudgetId = Schema.String.check(Schema.isUUID())
+  .pipe(Schema.brand("BudgetId"))
+  .annotate({ identifier: "BudgetId" });
+
+export type BudgetId = typeof BudgetId.Type;
+
+const maximumBudgetGroupNameLength = 64;
+
+const maximumBudgetGroupCategories = 128;
+
+export const BudgetMonth = Schema.String.check(Schema.isPattern(/^[2-9]\d{3}-(0[1-9]|1[0-2])$/));
+
+export const BudgetGroupName = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(maximumBudgetGroupNameLength),
+  Schema.isPattern(/\S/)
+);
+
+const zero = BigDecimal.make(0n, 0);
+
+const positiveBudgetCap = Schema.makeFilter<{
+  readonly cap: { readonly amount: Readonly<BigDecimal.BigDecimal> };
+}>((budget) =>
+  BigDecimal.Order(budget.cap.amount, zero) === 1
+    ? undefined
+    : {
+        path: ["cap", "amount"],
+        issue: "Budget cap must be greater than zero",
+      }
+);
+
+export const Budget = Schema.Struct({
+  id: BudgetId,
+  categoryId: CategoryId,
+  cap: Money,
+  createdAt: UtcTimestamp,
+  updatedAt: UtcTimestamp,
+  groupName: Schema.optionalKey(BudgetGroupName),
+})
+  .check(positiveBudgetCap)
+  .annotate({ identifier: "Budget" });
+
+export type Budget = typeof Budget.Type;
+
+export const CreateBudgetInput = Schema.Struct({
+  ...Budget.mapFields(Struct.pick(["categoryId", "cap", "groupName"])).fields,
+  month: Schema.optionalKey(BudgetMonth),
+})
+  .check(positiveBudgetCap)
+  .annotate({ identifier: "CreateBudgetInput" });
+
+export type CreateBudgetInput = typeof CreateBudgetInput.Type;
+
+const UpdateBudgetFields = Schema.Struct({
+  ...Budget.mapFields(Struct.pick(["categoryId", "cap", "groupName"])).fields,
+  month: Schema.optionalKey(BudgetMonth),
+  groupCurrency: Schema.optionalKey(Currency),
+  groupCategoryIds: Schema.optionalKey(
+    Schema.Array(CategoryId).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(maximumBudgetGroupCategories)
+    )
+  ),
+});
+
+type GroupSettings = {
+  readonly [
+    Key in keyof Omit<typeof UpdateBudgetFields.Type, "cap">
+  ]: Key extends "groupCategoryIds" ? ReadonlyArray<string> : string;
+};
+
+export const UpdateBudgetInput = UpdateBudgetFields.check(
+  positiveBudgetCap,
+  Schema.makeFilter<GroupSettings>((input) =>
+    input.groupCurrency === undefined ||
+    (input.groupCategoryIds !== undefined &&
+      input.groupCategoryIds.includes(input.categoryId) &&
+      input.groupName !== undefined &&
+      input.month !== undefined)
+      ? undefined
+      : "Group currency requires a selected collection, name, and month"
+  ),
+  Schema.makeFilter<GroupSettings>((input) =>
+    input.groupCategoryIds === undefined || input.groupName !== undefined
+      ? undefined
+      : "A group rename requires groupName"
+  )
+).annotate({ identifier: "UpdateBudgetInput" });
+
+export type UpdateBudgetInput = typeof UpdateBudgetInput.Type;
+
+const calendarMonth = Schema.makeFilter<{
+  readonly from: UtcTimestamp;
+  readonly to: UtcTimestamp;
+  readonly timeZone: IanaTimeZone;
+}>(({ from, timeZone, to }) => {
+  const zonedFrom = DateTime.setZone(from, DateTime.zoneMakeNamedUnsafe(timeZone));
+  const monthStart = DateTime.startOf(zonedFrom, "month");
+  const expectedFrom = DateTime.toUtc(monthStart);
+  const expectedTo = DateTime.toUtc(DateTime.add(monthStart, { months: 1 }));
+
+  return from.epochMilliseconds === expectedFrom.epochMilliseconds &&
+    to.epochMilliseconds === expectedTo.epochMilliseconds
+    ? undefined
+    : {
+        path: ["to"],
+        issue: "Bounds must be one calendar month in the applied time zone",
+      };
+});
+
+export const AppliedBudgetMonth = Schema.Struct({
+  from: UtcTimestamp,
+  to: UtcTimestamp,
+  timeZone: IanaTimeZone,
+})
+  .check(calendarMonth)
+  .annotate({ identifier: "AppliedBudgetMonth" });
+
+export type AppliedBudgetMonth = typeof AppliedBudgetMonth.Type;
+
+const budgetThreshold80 = 80;
+
+export const BudgetCrossing = Schema.Struct({
+  budgetId: BudgetId,
+  categoryId: CategoryId,
+  cap: Money,
+  spent: Money,
+  period: AppliedBudgetMonth,
+  threshold: Schema.Literals([budgetThreshold80, 100]),
+  detectedAt: UtcTimestamp,
+  serviceMarket: ServiceMarket,
+  locale: Locale,
+})
+  .check(
+    positiveBudgetCap,
+    Schema.makeFilter(
+      (
+        crossing: Readonly<{
+          cap: ReadonlyMoney;
+          spent: ReadonlyMoney;
+          threshold: typeof budgetThreshold80 | 100;
+        }>
+      ) => {
+        if (crossing.cap.currency !== crossing.spent.currency) {
+          return "Crossing Currency must match the Budget";
+        }
+
+        const boundary =
+          crossing.threshold === budgetThreshold80
+            ? BigDecimal.multiply(crossing.cap.amount, BigDecimal.make(8n, 1))
+            : crossing.cap.amount;
+
+        return BigDecimal.Order(crossing.spent.amount, boundary) >= 0
+          ? undefined
+          : "Crossing must reach its threshold";
+      }
+    )
+  )
+  .annotate({ identifier: "BudgetCrossing" });
+
+export type BudgetCrossing = typeof BudgetCrossing.Type;
+
+const BudgetStatusCommon = {
+  budget: Budget,
+  spent: Money,
+  period: AppliedBudgetMonth,
+} as const;
+
+export const UnderBudget = Schema.Struct({
+  ...BudgetStatusCommon,
+  type: Schema.Literal("under"),
+  remaining: Money,
+});
+
+export const ReachedBudget = Schema.Struct({
+  ...BudgetStatusCommon,
+  type: Schema.Literal("reached"),
+});
+
+export const OverBudget = Schema.Struct({
+  ...BudgetStatusCommon,
+  type: Schema.Literal("over"),
+  overBy: Money,
+});
+
+type StatusCurrencyView =
+  | Readonly<{
+      budget: Readonly<{ cap: ReadonlyMoney }>;
+      spent: ReadonlyMoney;
+      type: "under";
+      remaining: ReadonlyMoney;
+    }>
+  | Readonly<{
+      budget: Readonly<{ cap: ReadonlyMoney }>;
+      spent: ReadonlyMoney;
+      type: "reached";
+    }>
+  | Readonly<{
+      budget: Readonly<{ cap: ReadonlyMoney }>;
+      spent: ReadonlyMoney;
+      type: "over";
+      overBy: ReadonlyMoney;
+    }>;
+
+export type BudgetProgressFact = Readonly<{
+  cap: ReadonlyMoney;
+  spent: ReadonlyMoney;
+  status:
+    | Readonly<{ type: "under"; remaining: ReadonlyMoney }>
+    | Readonly<{ type: "reached" }>
+    | Readonly<{ type: "over"; overBy: ReadonlyMoney }>;
+}>;
+
+const hasExactUnderProgress = (
+  cap: ReadonlyMoney,
+  spent: ReadonlyMoney,
+  remaining: ReadonlyMoney
+): boolean =>
+  BigDecimal.Order(spent.amount, cap.amount) < 0 &&
+  BigDecimal.equals(remaining.amount, BigDecimal.subtract(cap.amount, spent.amount));
+
+const hasExactOverProgress = (
+  cap: ReadonlyMoney,
+  spent: ReadonlyMoney,
+  overBy: ReadonlyMoney
+): boolean =>
+  BigDecimal.Order(spent.amount, cap.amount) > 0 &&
+  BigDecimal.equals(overBy.amount, BigDecimal.subtract(spent.amount, cap.amount));
+
+const hasExactBudgetStatus = (
+  cap: ReadonlyMoney,
+  spent: ReadonlyMoney,
+  status: BudgetProgressFact["status"]
+): boolean => {
+  switch (status.type) {
+    case "under":
+      return hasExactUnderProgress(cap, spent, status.remaining);
+    case "reached":
+      return BigDecimal.equals(spent.amount, cap.amount);
+    case "over":
+      return hasExactOverProgress(cap, spent, status.overBy);
+  }
+};
+
+const hasExactBudgetProgress = ({ cap, spent, status }: BudgetProgressFact): boolean => {
+  if (
+    spent.currency !== cap.currency ||
+    (status.type === "under" && status.remaining.currency !== cap.currency) ||
+    (status.type === "over" && status.overBy.currency !== cap.currency)
+  ) {
+    return false;
+  }
+
+  if (BigDecimal.Order(cap.amount, zero) !== 1) return false;
+
+  return hasExactBudgetStatus(cap, spent, status);
+};
+
+export const BudgetProgress = Schema.Struct({
+  cap: Money,
+  spent: Money,
+  status: Schema.Union([
+    UnderBudget.mapFields(Struct.pick(["type", "remaining"])),
+    ReachedBudget.mapFields(Struct.pick(["type"])),
+    OverBudget.mapFields(Struct.pick(["type", "overBy"])),
+  ]),
+}).check(Schema.makeFilter(hasExactBudgetProgress));
+
+const sameStatusCurrency = Schema.makeFilter<StatusCurrencyView>((status) => {
+  const currency = status.budget.cap.currency;
+
+  if (status.spent.currency !== currency) {
+    return {
+      path: ["spent", "currency"],
+      issue: "Spent Currency must match the Budget cap",
+    };
+  }
+
+  if (status.type === "under" && status.remaining.currency !== currency) {
+    return {
+      path: ["remaining", "currency"],
+      issue: "Remaining Currency must match the Budget cap",
+    };
+  }
+
+  if (status.type === "over" && status.overBy.currency !== currency) {
+    return {
+      path: ["overBy", "currency"],
+      issue: "Overage Currency must match the Budget cap",
+    };
+  }
+
+  return undefined;
+});
+
+const hasExactStatusAmounts = (status: StatusCurrencyView): boolean =>
+  hasExactBudgetProgress({
+    cap: status.budget.cap,
+    spent: status.spent,
+    status,
+  });
+
+const exactStatusAmounts = Schema.makeFilter<StatusCurrencyView>((status) =>
+  hasExactStatusAmounts(status)
+    ? undefined
+    : {
+        path: ["type"],
+        issue: "Status must exactly describe cap and spending",
+      }
+);
+
+export const BudgetStatus = Schema.Union([UnderBudget, ReachedBudget, OverBudget])
+  .check(sameStatusCurrency, exactStatusAmounts)
+  .annotate({ identifier: "BudgetStatus" });
+
+export type BudgetStatus = typeof BudgetStatus.Type;
+
+export const BudgetStatusReport = Schema.Struct({
+  period: AppliedBudgetMonth,
+  statuses: Schema.Array(BudgetStatus),
+  unbudgetedExpenses: Schema.Array(Schema.Struct({ categoryId: CategoryId, spent: Money })),
+  cashFlow: Schema.Struct({ income: Schema.Array(Money), expenses: Schema.Array(Money) }),
+  initialized: Schema.optionalKey(Schema.Boolean),
+}).annotate({ identifier: "BudgetStatusReport" });
+
+export type BudgetStatusReport = typeof BudgetStatusReport.Type;
+
+export const BudgetWorkspace = Schema.Struct({
+  ...BudgetStatusReport.fields,
+  budgets: Schema.Array(Budget),
+});
+
+export const BudgetStatusQueryValues = Schema.Struct({
+  categoryId: CategoryId,
+  currency: Money.fields.currency,
+  timeZone: IanaTimeZone,
+});
+
+export const BudgetStatusQueryParameters = Schema.Struct({
+  categoryId: Schema.optionalKey(BudgetStatusQueryValues.fields.categoryId),
+  currency: Schema.optionalKey(BudgetStatusQueryValues.fields.currency),
+  timeZone: BudgetStatusQueryValues.fields.timeZone,
+  month: Schema.optionalKey(BudgetMonth),
+});
+
+export const BudgetStatusQuery = Schema.Struct({
+  categoryId: Schema.Option(BudgetStatusQueryValues.fields.categoryId),
+  currency: Schema.Option(BudgetStatusQueryValues.fields.currency),
+  timeZone: BudgetStatusQueryValues.fields.timeZone,
+}).annotate({ identifier: "BudgetStatusQuery" });
+
+export type BudgetStatusQuery = typeof BudgetStatusQuery.Type;
+
+export const BudgetMonthLatch = Schema.Struct({
+  budgetId: BudgetId,
+  period: AppliedBudgetMonth,
+  highestReached: Schema.Literals([0, budgetThreshold80, 100]),
+}).annotate({ identifier: "BudgetMonthLatch" });
+
+export type BudgetMonthLatch = typeof BudgetMonthLatch.Type;
+
+export class BudgetNotFound extends Data.TaggedError("BudgetNotFound")<{
+  readonly budgetId: BudgetId;
+}> {}
+
+export class BudgetAlreadyExists extends Data.TaggedError("BudgetAlreadyExists")<{
+  readonly categoryId: CategoryId;
+  readonly currency: Currency;
+}> {}
+
+export class BudgetCurrencyImmutable extends Data.TaggedError("BudgetCurrencyImmutable")<{
+  readonly expected: Currency;
+  readonly received: Currency;
+}> {}
+
+export type BudgetFailure = BudgetNotFound | BudgetAlreadyExists | BudgetCurrencyImmutable;

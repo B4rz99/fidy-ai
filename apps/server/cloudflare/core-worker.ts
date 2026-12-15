@@ -35,7 +35,7 @@ export {
   BillingRefundWorkflowV1,
 } from "./subscription/runtime";
 
-export { ProactivityDeliveryWorkflow } from "./insights/runtime";
+export { ProactivityDeliveryWorkflow } from "../src/insights/insights-runtime";
 
 export { StatementExtractionWorkflowV1 } from "./ingestion/runtime";
 

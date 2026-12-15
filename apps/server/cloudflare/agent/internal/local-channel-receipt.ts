@@ -1,4 +1,4 @@
-import { HostedPauseNotice } from "../../insights/contract";
+import { HostedPauseNotice } from "../../../src/insights/insights-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Data, Effect, Schema } from "effect";
 import {

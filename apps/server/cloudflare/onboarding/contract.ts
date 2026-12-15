@@ -8,7 +8,7 @@ import { PhoneSuffix, WhatsAppConnectionSetback } from "../../src/shell/onboardi
 import { PendingConsentExchangeId, Sha256Digest } from "../../src/core/consent/contract";
 import { UserId, WhatsAppAddress } from "../../src/core/identity/contract";
 import { CallerRefusal } from "../../src/core/onboarding/contract";
-import { WhatsAppProviderMessageId } from "../../src/core/provider-evidence/contract";
+import { WhatsAppProviderMessageId } from "../../src/provider-evidence/model.pure";
 
 export class CallerUnavailable extends Data.TaggedError("CallerUnavailable")<{
   readonly cause: unknown;

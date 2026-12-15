@@ -1,14 +1,14 @@
 import {
   readAddressedLocalTransaction,
   readLocalTransactionPage,
-} from "../transactions/operations";
+} from "../../src/transactions/transactions";
 import type { CanonicalAuthorityRoot } from "../../src/shell/canonical-policy/contract";
-import { InsightEventId } from "../../src/core/insights/contract";
+import { InsightEventId } from "../../src/insights/model.pure";
 import {
   readLocalDigestReport,
   readLocalPendingInsights,
   readLocalReminder,
-} from "../insights/operations";
+} from "../../src/insights/insights";
 import { readLocalMemories } from "../memory/operations";
 import type { UserId } from "../../src/core/identity/contract";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
@@ -20,14 +20,9 @@ import {
 } from "../ingestion/operations";
 import { queryLocalConnections } from "../connections/operations";
 import { readLocalProfile } from "../identity/operations";
-import { recurringDiscoveryIntervalMs } from "../recurring/contract";
-import {
-  batchOwnersFor,
-  hostedOwners,
-  localBatchOwners,
-  localReviewBinding,
-} from "./internal/local-owners";
-import { keywordRuleIdFromPath, localKeywordRules } from "../categories/operations";
+import { recurringDiscoveryIntervalMs } from "../../src/recurring/recurring-contract";
+import { batchOwnersFor, hostedOwners, localBatchOwners } from "./internal/local-owners";
+import { keywordRuleIdFromPath, localKeywordRules } from "../../src/categories/categories";
 import {
   canonicalAdmissionUnavailable,
   commitLocalPlan,
@@ -49,6 +44,8 @@ import { atomicBatchOperation } from "../../src/shell/operations/contract";
 import { operationCatalog } from "../../src/shell/api";
 import { isHostedVisible } from "../../src/shell/canonical-policy/operations";
 import { getCanonicalOperationInput } from "../../src/shell/canonical-operations/operations";
+
+export { localReviewBinding as localOAuthReviewBinding } from "./internal/local-owners";
 
 const successfulMutationStatus = 200;
 
@@ -250,9 +247,6 @@ export const dispatchLocalBatchRoute = Effect.fn(
   ),
   Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
 );
-
-export const localOAuthReviewBinding: typeof localReviewBinding = (...args) =>
-  localReviewBinding(...args);
 
 const defaultReviewPageSize = 50;
 

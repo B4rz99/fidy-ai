@@ -4,15 +4,15 @@ import { TokenAuthorization } from "~/shell/authorization/contract";
 
 import { bindOperationCatalog, makeOperationCatalog } from "~/shell/canonical-catalog/contract";
 import { BrowserLoginGroup } from "~/shell/browser-login/contract";
-import { BudgetsGroup } from "~/shell/budgets/contract";
+import { BudgetsGroup } from "~/budgets/declarations";
 import { ConnectionsGroup } from "~/shell/connections/contract";
-import { CategoriesGroup } from "~/shell/categories/contract";
-import { DashboardGroup } from "~/shell/dashboard/contract";
+import { CategoriesGroup } from "~/categories/declarations";
+import { DashboardGroup } from "~/dashboard/declarations";
 import { EmailAuthenticationGroup } from "~/shell/email-authentication/contract";
 import { IdentityGroup } from "~/shell/identity/contract";
-import { RecurringPlansGroup } from "~/shell/recurring-plans/contract";
-import { RecurringGroup } from "~/shell/recurring/contract";
-import { InsightsGroup } from "~/shell/insights/contract";
+import { RecurringPlansGroup } from "~/recurring-plans/declarations";
+import { RecurringGroup } from "~/recurring/declarations";
+import { InsightsGroup } from "~/insights/declarations";
 import { IngestionGroup } from "~/shell/ingestion/contract";
 import { MemoryGroup } from "~/shell/memory/contract";
 import { makeOperationsGroup } from "~/shell/operations/contract";
@@ -20,7 +20,7 @@ import { SubscriptionGroup } from "~/shell/subscription/contract";
 import { PATsGroup } from "~/shell/tokens/contract";
 import { QuotasGroup } from "~/shell/quotas/contract";
 import { RecoveryGroup } from "~/shell/recovery/contract";
-import { TransactionsGroup } from "~/shell/transactions/contract";
+import { TransactionsGroup } from "~/transactions/declarations";
 
 const OrdinaryFidyApi = HttpApi.make("fidy")
   .add(BrowserLoginGroup)

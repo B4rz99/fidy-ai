@@ -1,7 +1,7 @@
 import { Option } from "effect";
-import { InterpretationRevision } from "~/core/interpretation-evidence/contract";
+import { InterpretationRevision } from "~/interpretation-evidence/model.pure";
 import { Currency } from "~/core/_shared/money";
-import { NotificationFormatId } from "~/core/transactions/contract";
+import { NotificationFormatId } from "~/transactions/model.pure";
 import {
   type NotificationEmailFormat,
   readClaimed,

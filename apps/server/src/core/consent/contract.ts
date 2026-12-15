@@ -1,15 +1,12 @@
 import { Data, Schema } from "effect";
 import { Locale, ServiceMarket } from "~/core/_shared/context";
-import {
-  ProviderMessageEvidence,
-  WhatsAppProviderMessageId,
-} from "~/core/provider-evidence/contract";
+import { ProviderMessageEvidence, WhatsAppProviderMessageId } from "~/provider-evidence/model.pure";
 import {
   UserId,
   WhatsAppBusinessPhoneNumberId,
   WhatsAppCallerReference,
 } from "~/core/identity/contract";
-import { InsightKind } from "~/core/insights/contract";
+import { InsightKind } from "~/insights/model.pure";
 import { PATId } from "~/core/tokens/contract";
 import { UtcTimestamp } from "~/core/_shared/time";
 import { WebSessionId } from "~/core/web-session/contract";

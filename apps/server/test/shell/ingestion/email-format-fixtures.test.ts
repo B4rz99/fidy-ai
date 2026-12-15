@@ -2,8 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Effect, FileSystem, Option, Predicate, Schema } from "effect";
 import { encodeMoneyAmount } from "~/core/_shared/money";
-import { CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
-import { AccountHints } from "~/core/transactions/contract";
+import { CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
+import { AccountHints } from "~/transactions/model.pure";
 import { readNotificationEmail } from "~/shell/ingestion/operations";
 
 const formatsRoot = new URL(

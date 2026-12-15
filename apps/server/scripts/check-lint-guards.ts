@@ -118,6 +118,16 @@ const probes: ReadonlyArray<LintProbe> = [
     expectedRule: "eslint(no-restricted-globals)",
     source: `/** Negative probe: core must not read ambient process state. */\nexport const platform = (): string => process.platform;\n`,
   },
+  {
+    name: "service-constructor-import",
+    expectedRule: "anti-slop-effect(no-service-constructor-imports)",
+    source: `import { makeColombianUser } from "./identity/operations";\nexport const user = makeColombianUser;\n`,
+  },
+  {
+    name: "pure-schema-builder-import",
+    clean: true,
+    source: `import { Schema } from "effect";\nimport { makeLayoutNodeSchema } from "../dashboard/model.pure";\n\n/** A pure schema builder is not an Effect service constructor. */\nexport const ProbeSchema = makeLayoutNodeSchema({\n  leaf: () => Schema.String,\n  identifier: "ProbeSchema",\n});\n`,
+  },
 ];
 
 const assertProbeResult = (probe: LintProbe, exitCode: number, report: string): void => {

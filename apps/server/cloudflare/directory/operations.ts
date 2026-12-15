@@ -31,23 +31,7 @@ import type { WebSessionBearer } from "../../src/core/web-session/contract";
 import type { WebSessionCarrier } from "../../src/shell/canonical-policy/contract";
 import { appCarrierHeader } from "../web-session/contract";
 import { patRouteProof } from "../tokens/operations";
-import { chargeBootstrapWindows as chargeWindows } from "./internal/admission";
-import {
-  commitWhatsAppRoute as commitRoute,
-  confirmWhatsAppRoute as confirmRoute,
-  deferPinnedSignup as deferPinned,
-  duePinnedSignups as duePinned,
-  establishCommittedWhatsAppRoutes as establishCommittedRoutes,
-  establishWhatsAppRoute as establishRoute,
-  findWhatsAppRoute as findRoute,
-  findWhatsAppRouteForAttempt as findRouteForAttempt,
-  holdsWhatsAppRoute as holdsRoute,
-  releaseCommittedWhatsAppRoute as releaseCommittedRoute,
-  releaseWhatsAppRoute as releaseRoute,
-  releaseStaleWhatsAppRoute as releaseStaleRoute,
-  releaseUnestablishedWhatsAppRoute as releaseUnestablishedRoute,
-  reserveWhatsAppRoute as reserveRoute,
-} from "./internal/whatsapp-route";
+
 import { Clock, Effect, Option, Schema } from "effect";
 import {
   canonicalAdmissionUnavailable,
@@ -55,40 +39,24 @@ import {
   rateLimited,
 } from "../canonical-admission/operations";
 
-export const chargeBootstrapWindows: typeof chargeWindows = (windows) => chargeWindows(windows);
+export { chargeBootstrapWindows } from "./internal/admission";
 
-export const findWhatsAppRoute: typeof findRoute = (caller) => findRoute(caller);
-
-export const findWhatsAppRouteForAttempt: typeof findRouteForAttempt = (attempt) =>
-  findRouteForAttempt(attempt);
-
-export const holdsWhatsAppRoute: typeof holdsRoute = (user) => holdsRoute(user);
-
-export const reserveWhatsAppRoute: typeof reserveRoute = (route) => reserveRoute(route);
-
-export const commitWhatsAppRoute: typeof commitRoute = (attempt) => commitRoute(attempt);
-
-export const confirmWhatsAppRoute: typeof confirmRoute = (attempt) => confirmRoute(attempt);
-
-export const duePinnedSignups: typeof duePinned = (now, limit) => duePinned(now, limit);
-
-export const deferPinnedSignup: typeof deferPinned = (route) => deferPinned(route);
-
-export const establishWhatsAppRoute: typeof establishRoute = (attempt) => establishRoute(attempt);
-
-export const establishCommittedWhatsAppRoutes: typeof establishCommittedRoutes = () =>
-  establishCommittedRoutes();
-
-export const releaseWhatsAppRoute: typeof releaseRoute = (attempt) => releaseRoute(attempt);
-
-export const releaseCommittedWhatsAppRoute: typeof releaseCommittedRoute = (attempt) =>
-  releaseCommittedRoute(attempt);
-
-export const releaseUnestablishedWhatsAppRoute: typeof releaseUnestablishedRoute = (user) =>
-  releaseUnestablishedRoute(user);
-
-export const releaseStaleWhatsAppRoute: typeof releaseStaleRoute = (route) =>
-  releaseStaleRoute(route);
+export {
+  findWhatsAppRoute,
+  findWhatsAppRouteForAttempt,
+  holdsWhatsAppRoute,
+  reserveWhatsAppRoute,
+  commitWhatsAppRoute,
+  confirmWhatsAppRoute,
+  duePinnedSignups,
+  deferPinnedSignup,
+  establishWhatsAppRoute,
+  establishCommittedWhatsAppRoutes,
+  releaseWhatsAppRoute,
+  releaseCommittedWhatsAppRoute,
+  releaseUnestablishedWhatsAppRoute,
+  releaseStaleWhatsAppRoute,
+} from "./internal/whatsapp-route";
 
 const noContentStatus = 204;
 

@@ -1,7 +1,7 @@
 import { DateTime, Option, Schema } from "effect";
-import { type CapturedInterpretationContext } from "~/core/interpretation-evidence/contract";
+import { type CapturedInterpretationContext } from "~/interpretation-evidence/model.pure";
 import { type ModelSafeText, readModelSafeText, toModelSafeText } from "~/core/ingestion/contract";
-import { TransactionExtraction } from "~/core/transactions/contract";
+import { TransactionExtraction } from "~/transactions/model.pure";
 import { generatedFormats } from "./catalog.generated";
 import {
   type EmailDocument,

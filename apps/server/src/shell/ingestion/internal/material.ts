@@ -3,7 +3,7 @@ import { ServiceMarket } from "~/core/_shared/context";
 import {
   CapturedInterpretationContext,
   InterpretationRevision,
-} from "~/core/interpretation-evidence/contract";
+} from "~/interpretation-evidence/model.pure";
 import { UtcTimestamp } from "~/core/_shared/time";
 import {
   EmailSourceFormat,

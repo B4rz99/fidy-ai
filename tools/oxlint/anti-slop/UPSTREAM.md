@@ -9,6 +9,7 @@
 
 - `xstate/` is not copied.
 - The diff rules (`diff-rules/`) are copied but not registered.
+- The verification-integrity check is removed locally: `integrity/` is not copied, and no root script, pre-push hook, or CI step runs it. Pull-request review covers deleted checks and tests instead (#2595).
 - `jev/`, `martinfowler/jev-rules.ts`, and `martinfowler/jev-plugin.ts` are not copied, and the `oxlint-plugin-jev` fork is not vendored. Their review questions live in `CODING_STANDARDS.md` for adversarial review instead.
 - `anti-slop/no-unknown-parameters` is not enabled.
 - `max-lines-per-function` sets `skipBlankLines`, so the blank lines `anti-slop/require-readable-spacing` adds do not count.

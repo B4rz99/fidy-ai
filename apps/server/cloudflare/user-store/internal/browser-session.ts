@@ -7,16 +7,16 @@ import {
 import { BrowserSessionBinding } from "../../../src/shell/web-session/contract";
 import { CurrentUserMetadata } from "../../../src/shell/identity/contract";
 import { prepareSelectedCurrentUser } from "../../../src/shell/identity/operations";
-import { listCategoriesResponse } from "../../../src/shell/categories/operations";
+import { listCategoriesResponse } from "../../../src/categories/operations";
 import {
   decodeProcessingConsentStatusRead,
   prepareSelectedProcessingConsentRead,
 } from "../../../src/shell/processing-consent/operations";
 import { webSessionIdleRenewalCandidate } from "../../../src/core/web-session/operations";
-import { TransactionListResponse } from "../../../src/shell/transactions/contract";
+import { TransactionListResponse } from "../../../src/transactions/declarations";
 import { UserId } from "../../../src/core/identity/contract";
 import { admitLocalRequest, noAuthority, rateLimited } from "../../canonical-admission/operations";
-import { readLocalTransactionPage } from "../../transactions/operations";
+import { readLocalTransactionPage } from "../../../src/transactions/transactions";
 import { newId } from "../../secret-material/operations";
 import { withStoreCapacity } from "../../runtime/sqlite/operations";
 import { onboardingStanding } from "../../onboarding/operations";

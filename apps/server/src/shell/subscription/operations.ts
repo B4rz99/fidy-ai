@@ -7,7 +7,6 @@ import {
 import {
   projectSubscriptionStatus,
   listSubscriptionOffersResponse as readOffers,
-  readSubscriptionStatus,
 } from "~/shell/subscription/internal/queries";
 import { Effect, Option, Schema } from "effect";
 import { type SqlClient } from "effect/sql";
@@ -16,19 +15,13 @@ import { type SubscriptionOffers, SubscriptionStatus } from "~/core/subscription
 import { type OwnedStatement } from "~/shell/owner-write/contract";
 import { type Unavailable } from "~/shell/public-http/contract";
 
+export { readSubscriptionStatus as getSubscriptionStatus } from "~/shell/subscription/internal/queries";
+
 export const listSubscriptionOffersResponse: Effect.Effect<
   { readonly data: SubscriptionOffers; readonly next: ReadonlyArray<never> },
   Unavailable,
   SqlClient.SqlClient
 > = Effect.suspend(() => readOffers);
-
-export const getSubscriptionStatus = (
-  userId: UserId
-): Effect.Effect<
-  { readonly data: SubscriptionStatus; readonly next: ReadonlyArray<never> },
-  Unavailable,
-  SqlClient.SqlClient
-> => readSubscriptionStatus(userId);
 
 export const activePaidSubscriptionCondition = ({
   userId,

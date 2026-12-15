@@ -1,0 +1,572 @@
+import { UserContext } from "~/core/identity/contract";
+import { Category, CategoryId } from "~/categories/model.pure";
+import { Data, Option, Schema, Struct } from "effect";
+import type { Direction, EffectiveTransactionAggregate } from "~/transactions/model.pure";
+import { Currency, MoneyGroups, type ReadonlyMoney } from "~/core/_shared/money";
+import { DashboardPeriod } from "~/core/_shared/time";
+
+const maximumDashboardLabelLength = 80;
+
+const maximumCatalogTextLength = 160;
+
+const maximumFilteredCategories = 16;
+
+const maximumWidgetsPerDashboard = 24;
+
+const maximumLayoutDepth = 8;
+
+export const WidgetId = Schema.String.check(Schema.isUUID())
+  .pipe(Schema.brand("WidgetId"))
+  .annotate({ identifier: "WidgetId" });
+
+export type WidgetId = typeof WidgetId.Type;
+
+export const DashboardTitle = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
+  Schema.isMaxLength(maximumDashboardLabelLength)
+);
+
+export type DashboardTitle = typeof DashboardTitle.Type;
+
+export const WidgetTitle = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
+  Schema.isMaxLength(maximumDashboardLabelLength)
+);
+
+export type WidgetTitle = typeof WidgetTitle.Type;
+
+export const SpendingGroupBy = Schema.Literals(["category", "day", "month"]);
+
+export type SpendingGroupBy = typeof SpendingGroupBy.Type;
+
+const CategoryFilter = Schema.TupleWithRest(Schema.Tuple([CategoryId]), [CategoryId]).check(
+  Schema.isMaxLength(maximumFilteredCategories),
+  Schema.isUnique()
+);
+
+const MetricLabel = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
+  Schema.isMaxLength(maximumDashboardLabelLength)
+);
+
+export const MoneyAggregation = Schema.Literals(["sum", "average", "maximum"]);
+
+export type MoneyAggregation = typeof MoneyAggregation.Type;
+
+export const DashboardQueryContext = UserContext.annotate({ identifier: "DashboardQueryContext" });
+
+export type DashboardQueryContext = typeof DashboardQueryContext.Type;
+
+const TransactionSearch = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
+  Schema.isMaxLength(100)
+);
+
+export const TransactionListLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
+  .pipe(Schema.brand("TransactionListLimit"))
+  .annotate({ identifier: "TransactionListLimit" });
+
+export type TransactionListLimit = typeof TransactionListLimit.Type;
+
+const WidgetBase = {
+  id: WidgetId,
+  title: Schema.optionalKey(WidgetTitle),
+} as const;
+
+export const SpendingChartWidget = Schema.Struct({
+  ...WidgetBase,
+  type: Schema.tag("spending-chart"),
+  groupBy: SpendingGroupBy,
+  period: DashboardPeriod,
+  categories: Schema.optionalKey(CategoryFilter),
+}).annotate({ identifier: "SpendingChartWidget" });
+
+export type SpendingChartWidget = typeof SpendingChartWidget.Type;
+
+export const BudgetBarWidget = Schema.Struct({
+  ...WidgetBase,
+  type: Schema.tag("budget-bar"),
+  categoryId: CategoryId,
+  currency: Currency,
+}).annotate({ identifier: "BudgetBarWidget" });
+
+export type BudgetBarWidget = typeof BudgetBarWidget.Type;
+
+export const TransactionListWidget = Schema.Struct({
+  ...WidgetBase,
+  type: Schema.tag("transaction-list"),
+  limit: TransactionListLimit,
+  categories: Schema.optionalKey(CategoryFilter),
+  search: Schema.optionalKey(TransactionSearch),
+}).annotate({ identifier: "TransactionListWidget" });
+
+export type TransactionListWidget = typeof TransactionListWidget.Type;
+
+export const CustomMetricWidget = Schema.Struct({
+  ...WidgetBase,
+  type: Schema.tag("custom-metric"),
+  label: MetricLabel,
+  aggregation: MoneyAggregation,
+  period: DashboardPeriod,
+  categories: Schema.optionalKey(CategoryFilter),
+}).annotate({ identifier: "CustomMetricWidget" });
+
+export type CustomMetricWidget = typeof CustomMetricWidget.Type;
+
+export const Widget = Schema.Union([
+  SpendingChartWidget,
+  BudgetBarWidget,
+  TransactionListWidget,
+  CustomMetricWidget,
+])
+  .annotate({ identifier: "Widget" })
+  .pipe(Schema.toTaggedUnion("type"));
+
+export type Widget = typeof Widget.Type;
+
+const SpendingChartTemplate = SpendingChartWidget.mapFields(Struct.omit(["id"])).annotate({
+  identifier: "SpendingChartTemplate",
+});
+
+const BudgetBarTemplate = BudgetBarWidget.mapFields(Struct.omit(["id"])).annotate({
+  identifier: "BudgetBarTemplate",
+});
+
+const TransactionListTemplate = TransactionListWidget.mapFields(Struct.omit(["id"])).annotate({
+  identifier: "TransactionListTemplate",
+});
+
+const CustomMetricTemplate = CustomMetricWidget.mapFields(Struct.omit(["id"])).annotate({
+  identifier: "CustomMetricTemplate",
+});
+
+export const WidgetTemplate = Schema.Union([
+  SpendingChartTemplate,
+  BudgetBarTemplate,
+  TransactionListTemplate,
+  CustomMetricTemplate,
+])
+  .annotate({ identifier: "WidgetTemplate" })
+  .pipe(Schema.toTaggedUnion("type"));
+
+export type WidgetTemplate = typeof WidgetTemplate.Type;
+
+export const Axis = Schema.Literals(["row", "column"]);
+
+export type Axis = typeof Axis.Type;
+
+export const minimumSplitWeight = 0.001;
+
+export const maximumSplitWeight = 1000;
+
+export const SplitWeight = Schema.Finite.check(
+  Schema.isBetween({ minimum: minimumSplitWeight, maximum: maximumSplitWeight })
+)
+  .pipe(Schema.brand("SplitWeight"))
+  .annotate({ identifier: "SplitWeight" });
+
+export type SplitWeight = typeof SplitWeight.Type;
+
+export type LayoutLeaf<Leaf> = Readonly<{
+  readonly kind: "leaf";
+  readonly widget: Leaf;
+}>;
+
+export type WeightedLayoutChild<Leaf, Weight = SplitWeight> = Readonly<{
+  readonly weight: Weight;
+  readonly node: LayoutNodeFor<Leaf, Weight>;
+}>;
+
+export type LayoutSplit<Leaf, Weight = SplitWeight> = Readonly<{
+  readonly kind: "split";
+  readonly axis: Axis;
+  readonly children: readonly [
+    WeightedLayoutChild<Leaf, Weight>,
+    WeightedLayoutChild<Leaf, Weight>,
+    ...Array<WeightedLayoutChild<Leaf, Weight>>,
+  ];
+}>;
+
+export type LayoutNodeFor<Leaf, Weight = SplitWeight> =
+  | LayoutLeaf<Leaf>
+  | LayoutSplit<Leaf, Weight>;
+
+type LayoutSchemaInput<Leaf extends Schema.Top> = Readonly<{
+  leaf: () => Leaf;
+  identifier: string;
+}>;
+
+type LayoutNodeSchema<Leaf extends Schema.Top> = Schema.Codec<
+  LayoutNodeFor<Leaf["Type"]>,
+  LayoutNodeFor<Leaf["Encoded"], number>,
+  Leaf["DecodingServices"],
+  Leaf["EncodingServices"]
+>;
+
+export const makeLayoutNodeSchema = <Leaf extends Schema.Top>(
+  input: LayoutSchemaInput<Leaf>
+): LayoutNodeSchema<Leaf> => {
+  const { identifier } = input;
+  const leaf = input.leaf();
+
+  const node: Schema.Codec<unknown, unknown, unknown, unknown> = Schema.suspend(() => {
+    const child = Schema.Struct({
+      weight: SplitWeight,
+      node: Schema.suspend((): Schema.Codec<unknown, unknown, unknown, unknown> => node),
+    });
+
+    return Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("leaf"), widget: leaf }),
+      Schema.Struct({
+        kind: Schema.Literal("split"),
+        axis: Axis,
+        children: Schema.TupleWithRest(Schema.Tuple([child, child]), [child]).check(
+          Schema.isMaxLength(maximumWidgetsPerDashboard)
+        ),
+      }),
+    ]);
+  }).annotate({ identifier });
+
+  return Schema.make(node.ast);
+};
+
+export const LayoutNode = makeLayoutNodeSchema({ leaf: () => Widget, identifier: "LayoutNode" });
+
+export type LayoutNode = typeof LayoutNode.Type;
+
+export type LeafNode = Extract<LayoutNode, { readonly kind: "leaf" }>;
+
+export type SplitNode = Extract<LayoutNode, { readonly kind: "split" }>;
+
+const UncheckedDashboardDocument = Schema.Struct({
+  title: DashboardTitle,
+  layout: LayoutNode,
+});
+
+type UncheckedDashboardDocument = typeof UncheckedDashboardDocument.Type;
+
+export type DashboardStructureIssue = Readonly<{
+  readonly path: ReadonlyArray<string | number>;
+  readonly issue: string;
+}>;
+
+type VisitContext = Readonly<{
+  readonly depth: number;
+  readonly parentAxis: Option.Option<Axis>;
+  readonly path: ReadonlyArray<string | number>;
+}>;
+
+export const findDashboardStructureIssue = (
+  document: Readonly<UncheckedDashboardDocument>
+): Option.Option<DashboardStructureIssue> => {
+  const widgetIds = new Set<WidgetId>();
+  let widgetCount = 0;
+  let issue: Option.Option<DashboardStructureIssue> = Option.none();
+
+  const visit = (node: Readonly<LayoutNode>, context: Readonly<VisitContext>): void => {
+    if (Option.isSome(issue)) {
+      return;
+    }
+
+    if (node.kind === "leaf") {
+      widgetCount += 1;
+
+      if (widgetCount > maximumWidgetsPerDashboard) {
+        issue = Option.some({
+          path: context.path,
+          issue: "DashboardDocument permits at most 24 widgets",
+        });
+
+        return;
+      }
+
+      if (widgetIds.has(node.widget.id)) {
+        issue = Option.some({
+          path: [...context.path, "widget", "id"],
+          issue: "Expected a unique WidgetId in DashboardDocument",
+        });
+
+        return;
+      }
+
+      widgetIds.add(node.widget.id);
+
+      return;
+    }
+
+    if (context.depth >= maximumLayoutDepth) {
+      issue = Option.some({
+        path: context.path,
+        issue: "DashboardDocument layout depth must not exceed 8",
+      });
+
+      return;
+    }
+
+    if (Option.contains(context.parentAxis, node.axis)) {
+      issue = Option.some({
+        path: [...context.path, "axis"],
+        issue: "Expected canonical layout without nested splits on the same axis",
+      });
+
+      return;
+    }
+
+    for (const [index, child] of node.children.entries()) {
+      visit(child.node, {
+        depth: context.depth + 1,
+        parentAxis: Option.some(node.axis),
+        path: [...context.path, "children", index, "node"],
+      });
+    }
+  };
+
+  visit(document.layout, { depth: 0, parentAxis: Option.none(), path: ["layout"] });
+
+  return issue;
+};
+
+const validDocumentStructure = Schema.makeFilter<UncheckedDashboardDocument>((document) =>
+  Option.toArray(findDashboardStructureIssue(document))
+);
+
+export const DashboardDocument = UncheckedDashboardDocument.check(validDocumentStructure).annotate({
+  identifier: "DashboardDocument",
+});
+
+export type DashboardDocument = typeof DashboardDocument.Type;
+
+export const CatalogPresetId = Schema.Literals([
+  "monthly-spending",
+  "restaurant-budget-cop",
+  "recent-transactions",
+  "monthly-outflows",
+]);
+
+export type CatalogPresetId = typeof CatalogPresetId.Type;
+
+const CatalogText = Schema.NonEmptyString.check(Schema.isTrimmed()).check(
+  Schema.isMaxLength(maximumCatalogTextLength)
+);
+
+export const DashboardCatalogEntry = Schema.Struct({
+  id: CatalogPresetId,
+  name: CatalogText,
+  description: CatalogText,
+  widget: WidgetTemplate,
+}).annotate({ identifier: "DashboardCatalogEntry" });
+
+export type DashboardCatalogEntry = typeof DashboardCatalogEntry.Type;
+
+export const DashboardCatalog = Schema.Tuple([
+  DashboardCatalogEntry,
+  DashboardCatalogEntry,
+  DashboardCatalogEntry,
+  DashboardCatalogEntry,
+]);
+
+export type DashboardCatalog = typeof DashboardCatalog.Type;
+
+export const SetTitle = Schema.Struct({
+  op: Schema.tag("set-title"),
+  title: DashboardTitle,
+}).annotate({ identifier: "SetTitle" });
+
+export type SetTitle = typeof SetTitle.Type;
+
+const BesidePlacement = Schema.Struct({
+  besideWidget: WidgetId,
+  axis: Axis,
+  side: Schema.Literals(["before", "after"]),
+}).annotate({ identifier: "BesidePlacement" });
+
+export type BesidePlacement = typeof BesidePlacement.Type;
+
+export const isBesidePlacement = Schema.is(BesidePlacement);
+
+export const Placement = Schema.Union([Schema.Literals(["top", "bottom"]), BesidePlacement]);
+
+export type Placement = typeof Placement.Type;
+
+export const AddWidget = Schema.Struct({
+  op: Schema.tag("add-widget"),
+  widget: Widget,
+  at: Placement,
+}).annotate({ identifier: "AddWidget" });
+
+export type AddWidget = typeof AddWidget.Type;
+
+export const RemoveWidget = Schema.Struct({
+  op: Schema.tag("remove-widget"),
+  widgetId: WidgetId,
+}).annotate({ identifier: "RemoveWidget" });
+
+export type RemoveWidget = typeof RemoveWidget.Type;
+
+export const MoveWidget = Schema.Struct({
+  op: Schema.tag("move-widget"),
+  widgetId: WidgetId,
+  at: Placement,
+}).annotate({ identifier: "MoveWidget" });
+
+export type MoveWidget = typeof MoveWidget.Type;
+
+export const SwapWidgets = Schema.Struct({
+  op: Schema.tag("swap-widgets"),
+  widgetId: WidgetId,
+  withWidgetId: WidgetId,
+}).annotate({ identifier: "SwapWidgets" });
+
+export type SwapWidgets = typeof SwapWidgets.Type;
+
+export const LayoutRegionSelector = Schema.TupleWithRest(Schema.Tuple([WidgetId]), [WidgetId])
+  .check(Schema.isMaxLength(maximumWidgetsPerDashboard), Schema.isUnique())
+  .annotate({ identifier: "LayoutRegionSelector" });
+
+export type LayoutRegionSelector = typeof LayoutRegionSelector.Type;
+
+export const LayoutRegionRatio = Schema.Literals([
+  "one-quarter",
+  "one-third",
+  "one-half",
+  "two-thirds",
+  "three-quarters",
+]);
+
+export type LayoutRegionRatio = typeof LayoutRegionRatio.Type;
+
+const RegionResizeSize = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("weight"), weight: SplitWeight }),
+  Schema.Struct({ kind: Schema.Literal("ratio"), ratio: LayoutRegionRatio }),
+]);
+
+export const ResizeRegion = Schema.Struct({
+  op: Schema.tag("resize-region"),
+  widgetIds: LayoutRegionSelector,
+  size: RegionResizeSize,
+}).annotate({ identifier: "ResizeRegion" });
+
+export type ResizeRegion = typeof ResizeRegion.Type;
+
+export const UpdateWidget = Schema.Struct({
+  op: Schema.tag("update-widget"),
+  widget: Widget,
+}).annotate({ identifier: "UpdateWidget" });
+
+export type UpdateWidget = typeof UpdateWidget.Type;
+
+export const DashboardEdit = Schema.Union([
+  SetTitle,
+  AddWidget,
+  RemoveWidget,
+  MoveWidget,
+  SwapWidgets,
+  ResizeRegion,
+  UpdateWidget,
+])
+  .annotate({ identifier: "DashboardEdit" })
+  .pipe(Schema.toTaggedUnion("op"));
+
+export type DashboardEdit = typeof DashboardEdit.Type;
+
+export type DashboardCategoryReference = Readonly<{
+  readonly categoryId: CategoryId;
+  readonly widgetId: WidgetId;
+  readonly field: "categoryId" | `categories.${number}`;
+}>;
+
+export type DashboardIssue = Readonly<{
+  readonly path: Option.Option<string>;
+  readonly message: string;
+}>;
+
+export class InvalidDashboardResult extends Data.TaggedError("InvalidDashboardResult")<{
+  readonly issues: readonly [DashboardIssue, ...Array<DashboardIssue>];
+}> {}
+
+export class WidgetNotFound extends Data.TaggedError("WidgetNotFound")<{
+  readonly widgetId: WidgetId;
+  readonly role: "edit-target" | "placement-target";
+}> {}
+
+export class RootRegionResize extends Data.TaggedError("RootRegionResize")<{
+  readonly widgetIds: LayoutRegionSelector;
+}> {}
+
+export class RegionNotFound extends Data.TaggedError("RegionNotFound")<{
+  readonly widgetIds: LayoutRegionSelector;
+}> {}
+
+export class SelfPlacement extends Data.TaggedError("SelfPlacement")<{
+  readonly widgetId: WidgetId;
+}> {}
+
+export class LastWidgetRemoval extends Data.TaggedError("LastWidgetRemoval")<{
+  readonly widgetId: WidgetId;
+}> {}
+
+export class DuplicateWidgetId extends Data.TaggedError("DuplicateWidgetId")<{
+  readonly widgetId: WidgetId;
+}> {}
+
+export type DashboardFailure =
+  | InvalidDashboardResult
+  | WidgetNotFound
+  | RootRegionResize
+  | RegionNotFound
+  | SelfPlacement
+  | LastWidgetRemoval
+  | DuplicateWidgetId;
+
+export type DashboardDirectionalAmountFact = Readonly<{
+  direction: Direction;
+  money: ReadonlyMoney;
+}>;
+
+export type DashboardMetricFact =
+  | Readonly<{
+      aggregation: Exclude<MoneyAggregation, "average">;
+      direction: Direction;
+      money: ReadonlyMoney;
+    }>
+  | Readonly<{
+      aggregation: "average";
+      direction: Direction;
+      sum: ReadonlyMoney;
+      count: bigint;
+    }>;
+
+export type DashboardProjectionRange = Readonly<{
+  key: string;
+  from: number;
+  toExclusive: number;
+}>;
+
+const LocalCalendarDate = Schema.String.check(
+  Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u)
+);
+
+const LocalCalendarMonth = Schema.String.check(Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])$/u));
+
+export const DashboardBucket = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("category"), category: Category }),
+  Schema.Struct({ kind: Schema.Literal("day"), date: LocalCalendarDate }),
+  Schema.Struct({ kind: Schema.Literal("month"), month: LocalCalendarMonth }),
+]);
+
+export type DashboardBucket = typeof DashboardBucket.Type;
+
+export const DashboardChartBucket = Schema.Struct({
+  key: DashboardBucket,
+  moneyGroups: MoneyGroups,
+});
+
+export type DashboardChartBucket = typeof DashboardChartBucket.Type;
+
+export type ProjectedContribution = Readonly<
+  Omit<EffectiveTransactionAggregate, "sum" | "maximum"> & {
+    sum: ReadonlyMoney;
+    maximum: ReadonlyMoney;
+  }
+>;
+
+export type ProjectedRange = Readonly<{
+  key: string;
+  contributions: ReadonlyArray<ProjectedContribution>;
+}>;

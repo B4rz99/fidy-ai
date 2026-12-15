@@ -1,15 +1,15 @@
 const estimatedSeconds = new Map(
   Object.entries({
-    "transactions/transactions.test.ts": 185.03,
-    "dashboard/user-store.test.ts": 74.94,
+    "src/transactions/transactions.adapter.test.ts": 185.03,
+    "src/dashboard/user-store.adapter.test.ts": 74.94,
     "email-authentication/native-replacement.test.ts": 70.62,
-    "categories/keyword-rules.test.ts": 63.02,
+    "src/categories/keyword-rules.adapter.test.ts": 63.02,
     "consent/browser.test.ts": 58.33,
     "email-authentication/native-login.test.ts": 56.22,
-    "budgets/budgets.test.ts": 53.24,
+    "src/budgets/budgets.adapter.test.ts": 53.24,
     "queue/failure-isolation.test.ts": 46.26,
     "oauth-agents/native-grant.test.ts": 42.96,
-    "transactions/user-store.test.ts": 39.23,
+    "src/transactions/user-store.adapter.test.ts": 39.23,
     "provider-authentication/microsoft.test.ts": 38.99,
     "agent/user-store.test.ts": 37.97,
     "core-http/browser-admission.test.ts": 37.83,
@@ -24,24 +24,24 @@ const estimatedSeconds = new Map(
     "provider-authentication/journey.test.ts": 27.73,
     "agent/native-turn-lifecycle.test.ts": 27.01,
     "oauth-agents/native-discovery.test.ts": 26.51,
-    "dashboard/native-batches.test.ts": 26.3,
+    "src/dashboard/native-batches.adapter.test.ts": 26.3,
     "onboarding/consent-ingress.test.ts": 24.03,
     "subscription/native-enrollment.test.ts": 22.07,
     "ingestion/native-sample.test.ts": 21.36,
-    "recurring/recurring.test.ts": 20.14,
-    "budgets/user-store.test.ts": 19.54,
+    "src/recurring/recurring.adapter.test.ts": 20.14,
+    "src/budgets/user-store.adapter.test.ts": 19.54,
     "ingestion/native-statement-retention.test.ts": 19.41,
     "directory/bootstrap.test.ts": 18.96,
     "tokens/native-retention.test.ts": 18.81,
-    "transactions/native-history-channels.test.ts": 17.94,
+    "src/transactions/native-history-channels.adapter.test.ts": 17.94,
     "maintenance/watchdog-traversal.test.ts": 15.79,
     "canonical-operations/user-store.test.ts": 15.54,
     "ingestion/native-media.test.ts": 15.54,
     "provider-authentication/whatsapp-link-signup.test.ts": 14.96,
-    "recurring-plans/user-store.test.ts": 14.92,
+    "src/recurring-plans/user-store.adapter.test.ts": 14.92,
     "erasure/native-admission.test.ts": 14.76,
     "erasure/native-custody.test.ts": 13.85,
-    "insights/native-reminder-consent.test.ts": 12.86,
+    "src/insights/native-reminder-consent.adapter.test.ts": 12.86,
     "subscription/cancellation-recovery.test.ts": 12.47,
     "oauth-agents/native-allowance.test.ts": 12.23,
     "agent/native-whatsapp-provider.test.ts": 12.08,
@@ -52,19 +52,19 @@ const estimatedSeconds = new Map(
     "storage-bootstrap/release.test.ts": 11.15,
     "maintenance/watchdog.test.ts": 11.03,
     "subscription/cancellation-journey.test.ts": 10.95,
-    "insights/native-reminder.test.ts": 10.82,
+    "src/insights/native-reminder.adapter.test.ts": 10.82,
     "tokens/native-pairing.test.ts": 10.67,
     "runtime/sqlite/migrations.test.ts": 10.65,
     "subscription/native-callback.test.ts": 10.4,
     "whatsapp/native-callback.test.ts": 9.92,
-    "categories/taxonomy.test.ts": 9.45,
+    "src/categories/taxonomy.adapter.test.ts": 9.45,
     "oauth-agents/native-ingestion-confirmation.test.ts": 8.72,
-    "insights/native-category-opportunity.test.ts": 8.71,
+    "src/insights/native-category-opportunity.adapter.test.ts": 8.71,
     "subscription/native-refund.test.ts": 8.56,
     "subscription/pricing.test.ts": 7.95,
     "provider-authentication/admission.test.ts": 6.83,
     "recovery/native-support.test.ts": 6.63,
-    "insights/user-store.test.ts": 6.33,
+    "src/insights/user-store.adapter.test.ts": 6.33,
     "core-http/native-listings.test.ts": 6.3,
     "ingestion/native-review.test.ts": 6.16,
     "web-authentication/bound-user.test.ts": 5.96,
@@ -74,10 +74,10 @@ const estimatedSeconds = new Map(
     "recovery/native-retention.test.ts": 5.03,
     "ingestion/native-review-authority.test.ts": 4.63,
     "maintenance/lifetime-registry.test.ts": 4.51,
-    "budgets/native-thresholds.test.ts": 4.36,
+    "src/budgets/native-thresholds.adapter.test.ts": 4.36,
     "identity/whatsapp-replacement.test.ts": 4.34,
     "ingestion/native-ingestion-batch.test.ts": 4.11,
-    "transactions/native-privacy.test.ts": 3.84,
+    "src/transactions/native-privacy.adapter.test.ts": 3.84,
     "storage-bootstrap/transaction.test.ts": 3.72,
     "directory/pairing-isolation.test.ts": 3.57,
     "consent/native-browser.test.ts": 3.56,
@@ -108,7 +108,7 @@ const estimatedSeconds = new Map(
     "documents/document-parsing-worker.test.ts": 0.14,
     "documents/document-extraction-worker.test.ts": 0.12,
     "public-worker-mcp.test.ts": 0.12,
-    "budgets/workspace-encoding.test.ts": 0.08,
+    "src/budgets/workspace-encoding.adapter.test.ts": 0.08,
     "public-worker-hosted-recovery.test.ts": 0.07,
     "bancolombia-sandbox.test.ts": 0.06,
     "outbound-http/runtime.test.ts": 0.06,
@@ -120,7 +120,7 @@ const estimatedSeconds = new Map(
     "public-worker-telemetry.test.ts": 0.05,
     "subscription/daviplata-sandbox.test.ts": 0.05,
     "subscription/wompi-event.test.ts": 0.05,
-    "budgets/budget-row.test.ts": 0.04,
+    "src/budgets/budget-row.adapter.test.ts": 0.04,
     "public-worker-erasure.test.ts": 0.04,
     "agent/internal/exit-on-abort.test.ts": 0.03,
     "bancolombia-authentication/runtime.test.ts": 0.03,
@@ -133,7 +133,7 @@ const estimatedSeconds = new Map(
     "runtime/operational-health/canary.test.ts": 0.02,
     "runtime/operational-health/core-rejection.test.ts": 0.02,
     "secret-material/operations.test.ts": 0.02,
-    "transactions/internal/recovery-alarm.test.ts": 0.02,
+    "src/transactions/internal/recovery-alarm.adapter.test.ts": 0.02,
     "canonical-admission/response-timing.test.ts": 0.01,
     "mcp/native-catalog.test.ts": 0.01,
     "runtime/operational-health/alerts.test.ts": 0.01,
@@ -154,9 +154,26 @@ export const cloudflareTestShards = ({
 }>): ReadonlyArray<ReadonlyArray<string>> => {
   if (!Number.isInteger(count) || count < 1) throw new Error("Shard count must be positive");
   const prefix = `${cloudflareRoot.replaceAll("\\", "/").replace(/\/$/u, "")}/`;
+  const serverPrefix = prefix.replace(/\/cloudflare\/$/u, "/");
 
-  const duration = (file: string): number =>
-    estimatedSeconds.get(file.replaceAll("\\", "/").slice(prefix.length)) ?? 1;
+  const duration = (file: string): number => {
+    const normalized = file.replaceAll("\\", "/");
+
+    const cloudflareKey = normalized.startsWith(prefix)
+      ? normalized.slice(prefix.length)
+      : undefined;
+
+    const serverKey =
+      serverPrefix !== prefix && normalized.startsWith(serverPrefix)
+        ? normalized.slice(serverPrefix.length)
+        : undefined;
+
+    return (
+      (cloudflareKey === undefined ? undefined : estimatedSeconds.get(cloudflareKey)) ??
+      (serverKey === undefined ? undefined : estimatedSeconds.get(serverKey)) ??
+      1
+    );
+  };
 
   const shards = Array.from({ length: count }, () => {
     const shardFiles: string[] = [];

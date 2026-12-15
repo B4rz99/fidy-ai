@@ -11,7 +11,7 @@ import { assert, expect, it } from "@effect/vitest";
 import { DateTime, Option, Predicate } from "effect";
 import { IanaTimeZone } from "../../src/core/_shared/context";
 import { UserId } from "../../src/core/identity/contract";
-import { InsightEventId } from "../../src/core/insights/contract";
+import { InsightEventId } from "../../src/insights/model.pure";
 import { type SessionTranscriptEntry, assembleWorkingContext } from "./internal/working-context";
 
 const userA = UserId.make("f1d1a000-0000-4000-8000-000000000281");

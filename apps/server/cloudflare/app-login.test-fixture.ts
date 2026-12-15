@@ -1,8 +1,8 @@
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schedule, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { StartedBrowserLoginPairing } from "../src/core/browser-login/contract";
-import { categoryIds } from "../src/core/categories/contract";
-import type { Direction } from "../src/core/transactions/contract";
+import { categoryIds } from "../src/categories/model.pure";
+import type { Direction } from "../src/transactions/model.pure";
 import { AuthenticatedAppPairing } from "../src/shell/browser-login/contract";
 import { ownerCheckUrl } from "./maintenance/contract";
 import { productionTopology } from "./runtime/contract";

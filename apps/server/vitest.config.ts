@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { SOURCE_EXCLUDE, SOURCE_SRC } from "./source-scope.mjs";
+import {
+  SERVER_UNIT_TEST_EXCLUDE,
+  SOURCE_COVERAGE_INCLUDE,
+  SOURCE_EXCLUDE,
+} from "./source-scope.mjs";
 
 export default defineConfig({
   resolve: {
@@ -10,7 +14,11 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
-    exclude: ["src/**/*.acceptance.test.ts", "test/**/*.acceptance.test.ts"],
+    exclude: [
+      "src/**/*.acceptance.test.ts",
+      "test/**/*.acceptance.test.ts",
+      ...SERVER_UNIT_TEST_EXCLUDE,
+    ],
     clearMocks: true,
     environment: "node",
     pool: "forks",
@@ -22,7 +30,7 @@ export default defineConfig({
       enabled: true,
       all: true,
       reporter: ["text"],
-      include: SOURCE_SRC.map((sourceDir) => `${sourceDir}/**/*.ts`),
+      include: [...SOURCE_COVERAGE_INCLUDE],
       exclude: [...SOURCE_EXCLUDE],
       thresholds: {
         branches: 80,

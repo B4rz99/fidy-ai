@@ -1,0 +1,39 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "../../.tsbuild/server-portable",
+    "tsBuildInfoFile": "../../.tsbuild/server-portable.tsbuildinfo",
+    "lib": ["ESNext", "WebWorker"],
+    "types": ["bun-types"],
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/core/**/*.ts",
+    "src/core/**/*.json",
+    "src/shell/**/*.ts",
+    "src/shell/**/*.json",
+    "src/**/*.json",
+    "src/dashboard/operations.ts",
+    "src/dashboard/internal/presentation.ts",
+    "src/dashboard/errors.test.ts",
+    "src/dashboard/operations-view.test.ts",
+    "src/dashboard/presentation.test.ts",
+    "src/transactions/operations.ts",
+    "src/transactions/runtime.ts",
+    "src/categories/operations.ts",
+    "src/categories/internal/query.ts",
+    "src/categories/operations.test.ts",
+    "src/**/*.pure.ts",
+    "src/**/*.pure.test.ts",
+    "src/*/declarations.ts",
+    "src/types/**/*.d.ts",
+    "test/**/*.ts"
+  ],
+  "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**"]
+}

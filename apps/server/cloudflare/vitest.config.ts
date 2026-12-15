@@ -9,7 +9,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["cloudflare/**/*.test.ts"],
+    include: ["cloudflare/**/*.test.ts", "src/**/*.adapter.test.ts"],
     sequence: { sequencer: CloudflareTestSequencer },
     pool: "forks",
     fileParallelism: true,

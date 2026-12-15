@@ -6,10 +6,10 @@ import {
   logOperationalSignal,
   observeNativePending,
 } from "../runtime/operational-health/operations";
-import { HostedPauseNotice } from "../insights/contract";
+import { HostedPauseNotice } from "../../src/insights/insights-contract";
 import { linkLocalProvider, ownsProviderLinkPath } from "../provider-authentication/operations";
-import { localProactivityObservations, nativePauseNotice } from "../insights/operations";
-import { BudgetThresholdEvaluation } from "../budgets/contract";
+import { localProactivityObservations, nativePauseNotice } from "../../src/insights/insights";
+import { BudgetThresholdEvaluation } from "../../src/budgets/budgets-contract";
 import {
   cloudflareWorkerTelemetry,
   observeWorkerExecution,
@@ -25,8 +25,8 @@ import {
   nativeReminderActivity,
   recoverLocalReminders,
   repairLocalReminderAlarm,
-} from "../insights/runtime";
-import type { NativeReminderEnvironment } from "../insights/contract";
+} from "../../src/insights/insights-runtime";
+import type { NativeReminderEnvironment } from "../../src/insights/insights-contract";
 import { advanceOnboarding } from "../onboarding/runtime";
 import {
   connectionStanding,
@@ -191,8 +191,11 @@ import {
   dispatchLocalRecurringSeries,
   recoverLocalRecurringSeries,
   repairLocalRecurringAlarm,
-} from "../recurring/operations";
-import { dispatchLocalRecurringPlans, isLocalRecurringPlan } from "../recurring-plans/operations";
+} from "../../src/recurring/recurring";
+import {
+  dispatchLocalRecurringPlans,
+  isLocalRecurringPlan,
+} from "../../src/recurring-plans/recurring-plans";
 import {
   claimDeliveryUrl,
   replyDeliveryUrl,
@@ -235,12 +238,12 @@ import {
   isLocalForwardingOperation,
   isLocalReviewOperation,
 } from "../ingestion/operations";
-import { dispatchLocalDashboard, isLocalDashboardOperation } from "../dashboard/operations";
+import { dispatchLocalDashboard, isLocalDashboardOperation } from "../../src/dashboard/dashboard";
 import {
   dispatchLocalBudget,
   isLocalBudgetOperation,
   retainLocalBudgetThresholds,
-} from "../budgets/operations";
+} from "../../src/budgets/budgets";
 import { browserSessionRequest } from "./internal/browser-session";
 import { localChannelRequest, redeemLocalPairing } from "../browser-login/operations";
 import { completeLocalBootstrap } from "./internal/bootstrap";
@@ -267,7 +270,7 @@ import {
   dispatchLocalTransaction,
   isLocalTransactionOperation,
   readScopedPrivacyPage,
-} from "../transactions/operations";
+} from "../../src/transactions/transactions";
 import {
   canonicalAdmissionUnavailable,
   dispatchNativeExternalRead,

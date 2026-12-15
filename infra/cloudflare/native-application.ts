@@ -172,7 +172,7 @@ export const nativeApplication = Effect.gen(function* () {
   const email = yield* Cloudflare.Worker("ForwardedEmail", {
     ...workerPolicy,
     name: installationNames.ForwardedEmail,
-    main: "../../apps/server/src/ingestion/email-worker.ts",
+    main: "../../apps/server/src/workers/email-worker.ts",
     env: {
       RELEASE_GIT_SHA: release.release.gitRevision,
       DIRECTORY: Cloudflare.DurableObject("Directory", {

@@ -5,20 +5,13 @@ export default {
       name: "native-composition-root-backedge",
       severity: "error",
       comment:
-        "Owner implementations never import Worker entrypoints; roots compose their published interfaces (#615).",
+        "Nothing imports a Worker entrypoint; Worker roots compose published slice interfaces. Only sibling Worker roots, and tests or test fixtures that boot a Worker, may import them (#615, #2581).",
       from: {
         path: "^src/",
-        pathNot: [
-          "\\.test\\.ts$",
-          "^src/(transactions/addressed-read|ingestion/private-email|agent/hosted-alarm|core-http/lost-read|maintenance/native-(monitor|fleet))\\.test-fixture\\.ts$",
-          "^src/test-support/(capacity-worker|connection-worker|erasure-worker|login-email-worker|storage-forward-repair|user-clock)\\.test-fixture\\.ts$",
-          "^src/workers/(core-worker|public-worker|operational-canary-workflow)\\.ts$",
-          "^src/ingestion/email-worker\\.ts$",
-          "\\.d\\.mts$",
-        ],
+        pathNot: ["\\.test\\.ts$", "\\.test-fixture\\.ts$", "^src/workers/"],
       },
       to: {
-        path: "^(?:src/workers/(?:core-worker|public-worker|operational-canary-workflow)\\.ts|src/ingestion/email-worker\\.ts)$",
+        path: "^src/workers/",
       },
     },
     {

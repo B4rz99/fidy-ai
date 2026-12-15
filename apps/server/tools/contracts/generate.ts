@@ -10,9 +10,9 @@ import {
   type SchemaRepresentation,
 } from "effect";
 import { OpenApi } from "effect/http-api";
-import { FidyApi, operationCatalog } from "../../src/shell/api";
-import { PATPairingApi } from "../../src/shell/tokens/contract";
-import { publishOperationAccess } from "../../src/shell/canonical-policy/contract";
+import { FidyApi, operationCatalog } from "../../src/api";
+import { PATPairingApi } from "../../src/tokens/declarations";
+import { publishOperationAccess } from "../../src/canonical-policy/declarations";
 import {
   type ContractArtifacts,
   type JsonValue,
@@ -103,6 +103,7 @@ export const makeContractArtifacts = (): ContractArtifacts => ({
             requiredTier: policy.requiredTier,
             agentConfirmation: policy.agentConfirmation,
             kind: policy.kind,
+            webSessionCarriers: policy.webSessionCarriers,
           },
         }),
       }))

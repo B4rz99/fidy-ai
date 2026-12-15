@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { selectChecks, selectNativeChecks, selectStackPlans } from "./ci-changes";
+import {
+  selectChecks,
+  selectMobileChecks,
+  selectNativeChecks,
+  selectStackPlans,
+} from "./ci-changes";
 
 const root = process.cwd();
 
@@ -39,7 +44,7 @@ describe("PR check selection", () => {
 
     for (const path of [
       "apps/cli/src/main.ts",
-      "apps/server/src/shell/api.ts",
+      "apps/server/src/api.ts",
       "scripts/cli-release/build.sh",
       "scripts/cli-release/BUN-NOTICES.md",
       "scripts/install-bun.sh",
@@ -64,6 +69,31 @@ describe("PR check selection", () => {
       ])
     ).toBe(true);
   });
+  it("runs the Android emulator only for mobile and shared native build inputs", () => {
+    for (const path of [
+      "apps/mobile/src/features/dashboard/screen.tsx",
+      "apps/mobile/maestro/inicio.yaml",
+      "scripts/dev-app-api.ts",
+      "scripts/install-workspace.sh",
+      ".github/actions/bun-install/action.yml",
+      ".github/workflows/ci.yml",
+      "bun.lock",
+      "apps/web/package.json",
+      "patches/runtime.patch",
+    ]) {
+      expect(selectMobileChecks([path]), path).toBe(true);
+    }
+
+    for (const path of [
+      "apps/mobile/src/features/dashboard/FEATURE.md",
+      "apps/web/src/main.tsx",
+      "apps/server/src/api.ts",
+      "docs/guide.md",
+    ]) {
+      expect(selectMobileChecks([path]), path).toBe(false);
+    }
+  });
+
   it("leaves prose and agent guidance to the workspace and secret gates", () => {
     expect(
       selectedJobs([
@@ -83,7 +113,7 @@ describe("PR check selection", () => {
   });
 
   it("checks Worker adapters and infrastructure when server behavior changes", () => {
-    expect(selectedJobs(["apps/server/src/core/money.ts"])).toEqual([
+    expect(selectedJobs(["apps/server/src/kernel/money.pure.ts"])).toEqual([
       "builds",
       "unit",
       "cloudflare-adapters",
@@ -210,6 +240,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("cloudflare-adapters=true\n");
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
+        expect(plan).toContain("mobile-android=false\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });
   });
@@ -220,7 +251,7 @@ describe("PR check selection", () => {
       site: true,
       docs: false,
     });
-    expect(selectStackPlans(["apps/server/src/core/money.ts"])).toEqual({
+    expect(selectStackPlans(["apps/server/src/kernel/money.pure.ts"])).toEqual({
       app: true,
       site: true,
       docs: false,
@@ -246,7 +277,7 @@ describe("PR check selection", () => {
         "docs/operations/production-releases.md",
         "apps/cli/main.ts",
         "apps/site/src/page.test.tsx",
-        "apps/server/cloudflare/user-store.test-fixture.ts",
+        "apps/server/src/test-support/user-store.test-fixture.ts",
         "tools/depcruise/bun.lock",
         "tools/mcp-inspector/package.json",
       ])

@@ -1,0 +1,22 @@
+import { DateTime } from "effect";
+import { IanaTimeZone } from "~/kernel/context.pure";
+import { decideInsightDelivery, deliveryWindowOf } from "~/insights/decisions.pure";
+
+const dayMs = 86400000;
+
+const zone = IanaTimeZone.make("America/Bogota");
+
+export const disclosureWindowAt = (current: number): number => {
+  const now = DateTime.makeUnsafe(current);
+
+  const window = deliveryWindowOf(
+    decideInsightDelivery({
+      now,
+      scheduledAt: now,
+      expiresAt: DateTime.makeUnsafe(current + dayMs),
+      timeZone: zone,
+    })
+  );
+
+  return window.status === "deferred" ? window.until : current;
+};

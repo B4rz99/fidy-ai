@@ -9,8 +9,6 @@ apps/web/test-results/
 apps/server/test-results/
 __pycache__/
 apps/web/playwright-report/
-apps/server/cloudflare/browser-acceptance-core-bundle.mjs
-apps/server/cloudflare/.browser-acceptance-core-*/
 
 *.tsbuildinfo
 .tsbuild/

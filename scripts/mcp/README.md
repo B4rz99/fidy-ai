@@ -4,7 +4,7 @@ Run the local runner regressions and the complete OAuth/MCP integration suite:
 
 ```sh
 bun run test:ci-tools
-bun run --cwd apps/server test:cloudflare cloudflare/oauth-agents
+bun run --cwd apps/server test:cloudflare src/oauth-agents
 ```
 
 Run the pinned-host production journey for the launch matrix of #2539:

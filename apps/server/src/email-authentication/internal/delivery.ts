@@ -1,0 +1,159 @@
+import { type Cause, Effect, Option, Predicate, Result, Schema } from "effect";
+import type { EmailProofPurpose, EmailVerificationCode } from "~/email-authentication/model.pure";
+import { UnknownJsonString, jsonStringSchema } from "~/schema-codecs/declarations";
+import {
+  type OutboundHttpFailure,
+  OutboundHttpRequest,
+  type OutboundHttpResponse,
+} from "~/outbound-http/declarations";
+import type { OutboundHttpService } from "~/outbound-http/operations";
+import {
+  type EmailDeliveryPortService,
+  EmailSendFailed,
+} from "~/email-authentication/declarations";
+
+const replacementSubject = "Verifica tu nuevo correo en Fidy";
+
+const browserPairingSubject = "Tu código para iniciar sesión en Fidy";
+
+const successfulStatusMinimum = 200;
+
+const successfulStatusMaximumExclusive = 300;
+
+const rateLimitedStatus = 429;
+
+const serverErrorStatusMinimum = 500;
+
+type VerificationEmail = Readonly<{ subject: string; text: string; html: string }>;
+
+const replacementVerificationEmail = (combinedCode: EmailVerificationCode): VerificationEmail => ({
+  subject: replacementSubject,
+  text: `Tu código para cambiar el correo de acceso a Fidy es:\n\n${combinedCode}\n\nEscríbelo en https://app.fidyapp.com/settings/account. Este código vence en 10 minutos.\n\nSi no solicitaste este cambio, ignora este correo. Tu correo actual seguirá funcionando.\n\nFidy nunca te pedirá este código por WhatsApp ni por soporte.`,
+  html: `<p>Tu código para cambiar el correo de acceso a Fidy es:</p><p><strong><code>${combinedCode}</code></strong></p><p>Escríbelo en <a href="https://app.fidyapp.com/settings/account">https://app.fidyapp.com/settings/account</a>. Este código vence en 10 minutos.</p><p>Si no solicitaste este cambio, ignora este correo. Tu correo actual seguirá funcionando.</p><p>Fidy nunca te pedirá este código por WhatsApp ni por soporte.</p>`,
+});
+
+const browserPairingVerificationEmail = (
+  combinedCode: EmailVerificationCode
+): VerificationEmail => ({
+  subject: browserPairingSubject,
+  text: `Tu código para iniciar sesión en Fidy es:\n\n${combinedCode}\n\nEscríbelo en https://app.fidyapp.com/login. Este código vence cuando termine la vinculación actual del navegador, como máximo 10 minutos después de iniciarla.\n\nSi no solicitaste este correo, ignóralo.\n\nFidy nunca te pedirá este código por WhatsApp ni por soporte.`,
+  html: `<p>Tu código para iniciar sesión en Fidy es:</p><p><strong><code>${combinedCode}</code></strong></p><p>Escríbelo en <a href="https://app.fidyapp.com/login">https://app.fidyapp.com/login</a>. Este código vence cuando termine la vinculación actual del navegador, como máximo 10 minutos después de iniciarla.</p><p>Si no solicitaste este correo, ignóralo.</p><p>Fidy nunca te pedirá este código por WhatsApp ni por soporte.</p>`,
+});
+
+const verificationEmailByPurpose: Readonly<
+  Record<EmailProofPurpose, (combinedCode: EmailVerificationCode) => VerificationEmail>
+> = {
+  "credential-replacement": replacementVerificationEmail,
+  "browser-pairing-approval": browserPairingVerificationEmail,
+};
+
+const verificationEmailFor = (
+  purpose: EmailProofPurpose,
+  combinedCode: EmailVerificationCode
+): VerificationEmail => verificationEmailByPurpose[purpose](combinedCode);
+
+const maximumResendMessageIdLength = 128;
+
+const ResendSuccess = Schema.Struct({
+  id: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(maximumResendMessageIdLength)),
+});
+
+const decodeResendSuccess = Schema.decodeUnknownResult(ResendSuccess);
+
+const decodeJson = Schema.decodeUnknownResult(UnknownJsonString);
+
+const decodeBoundedResendResponse = Effect.fn(function* (response: OutboundHttpResponse) {
+  const successful =
+    response.status >= successfulStatusMinimum &&
+    response.status < successfulStatusMaximumExclusive;
+
+  const json = decodeJson(new TextDecoder().decode(response.body));
+
+  if (Result.isFailure(json)) {
+    return yield* new EmailSendFailed({
+      certainty: successful ? "ambiguous" : "rejected",
+      retryable: false,
+    });
+  }
+
+  return json.success;
+});
+
+const ResendRequest = Schema.Struct({
+  from: Schema.String,
+  to: Schema.Array(Schema.String),
+  subject: Schema.String,
+  text: Schema.String,
+  html: Schema.String,
+});
+
+const encodeResendRequest = Schema.encodeSync(jsonStringSchema(ResendRequest));
+
+const classifyResendResponse = (
+  response: OutboundHttpResponse
+): Effect.Effect<void, EmailSendFailed> => {
+  if (response.status >= serverErrorStatusMinimum) {
+    return new EmailSendFailed({ certainty: "ambiguous", retryable: false });
+  }
+
+  return Effect.flatMap(decodeBoundedResendResponse(response), (body) => {
+    if (
+      response.status >= successfulStatusMinimum &&
+      response.status < successfulStatusMaximumExclusive
+    ) {
+      return Result.isSuccess(decodeResendSuccess(body))
+        ? Effect.void
+        : new EmailSendFailed({ certainty: "ambiguous", retryable: false });
+    }
+
+    return new EmailSendFailed({
+      certainty: "rejected",
+      retryable: response.status === rateLimitedStatus,
+    });
+  });
+};
+
+const mapResendRequestFailure = (
+  failure: OutboundHttpFailure | Cause.TimeoutError
+): EmailSendFailed => {
+  const certainty = Predicate.isTagged(failure, "OutboundHttpFailure")
+    ? Option.match(failure.responseStatus, {
+        onNone: () => "ambiguous" as const,
+        onSome: (status) =>
+          (status >= successfulStatusMinimum && status < successfulStatusMaximumExclusive) ||
+          status >= serverErrorStatusMinimum
+            ? ("ambiguous" as const)
+            : ("rejected" as const),
+      })
+    : "ambiguous";
+
+  return new EmailSendFailed({ certainty, retryable: false });
+};
+
+export const deliverySender = ({
+  outboundHttp,
+  from,
+}: Readonly<{ outboundHttp: OutboundHttpService; from: string }>): EmailDeliveryPortService => ({
+  send: (input) => {
+    const projection = verificationEmailFor(input.purpose, input.combinedCode);
+
+    return outboundHttp
+      .execute(
+        OutboundHttpRequest.ResendEmailDelivery({
+          idempotencyKey: input.idempotencyKey,
+          body: encodeResendRequest({
+            from,
+            to: [input.to],
+            subject: projection.subject,
+            text: projection.text,
+            html: projection.html,
+          }),
+        })
+      )
+      .pipe(
+        Effect.timeout("14 seconds"),
+        Effect.mapError(mapResendRequestFailure),
+        Effect.flatMap(classifyResendResponse)
+      );
+  },
+});

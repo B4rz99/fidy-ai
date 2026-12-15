@@ -481,8 +481,8 @@ const buildWorker = Effect.fn(function* (name: string) {
         : [],
       entrypoints: [
         durable
-          ? `${root}/apps/server/cloudflare/documents/durable-parser-proof-worker.ts`
-          : `${root}/apps/server/cloudflare/documents/document-parsing-worker.ts`,
+          ? `${root}/apps/server/src/documents/durable-parser-proof-worker.ts`
+          : `${root}/apps/server/src/documents/document-parsing-worker.ts`,
       ],
       target: "browser",
       outdir: directory,

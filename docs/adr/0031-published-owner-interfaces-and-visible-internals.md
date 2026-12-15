@@ -1,6 +1,6 @@
 # Published owner interfaces and visible internals
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0070](0070-one-privacy-rule-and-a-slice-major-server-tree.md)
 - **Date:** 2026-10-02
 - **Refines:** ADR 0003's layer-major core/shell and slice ownership; ADR 0026's native Cloudflare boundaries
 - **Supersedes:** ADR 0003's `reference.ts` publication detail

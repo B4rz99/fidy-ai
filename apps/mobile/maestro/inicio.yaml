@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: Inicio smoke
+---
+- tapOn:
+    id: "android:id/aerr_wait"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "Gastos .*"
+    timeout: 30000
+- takeScreenshot: 01-inicio
+- assertVisible: "Inicio"
+- assertVisible: "Acme S.A."
+- tapOn:
+    text: "Vivienda .*"
+    index: 0
+- takeScreenshot: 02-category-focused
+- tapOn:
+    id: "category-bubble"
+- assertVisible: "Tus transacciones de esta categoría llegarán aquí pronto."
+- takeScreenshot: 03-movimientos-category
+- tapOn: "Inicio"
+- tapOn: "Gastos .*"
+- assertVisible: "Tus transacciones llegarán aquí pronto."
+- takeScreenshot: 04-movimientos
+- tapOn: "Presupuestos"
+- assertVisible: "Presupuestos"
+- tapOn: "Asistente"
+- assertVisible: "Asistente"
+- tapOn: "Inicio"
+- assertVisible:
+    text: "Gastos .*"

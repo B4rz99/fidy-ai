@@ -92,7 +92,7 @@ Source symbols: `ConsumerProps`, `ConsumerSettings`, `ConsumerProviderLive`,
 ## Durable Object, Workflow, and secret bindings
 
 Fidy uses reference-form bindings for native classes exported from
-[`core-worker.ts`](../apps/server/cloudflare/core-worker.ts). Inside Core's `env`:
+[`core-worker.ts`](../apps/server/src/workers/core-worker.ts). Inside Core's `env`:
 
 ```ts
 USER_TRANSACTION_COORDINATOR: Cloudflare.DurableObject("UserTransactionCoordinator", {

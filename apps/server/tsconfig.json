@@ -13,15 +13,35 @@
       "~/*": ["./src/*"]
     }
   },
+  "references": [
+    {
+      "path": "./tsconfig.portable.json"
+    }
+  ],
   "include": [
-    "cloudflare/**/*.ts",
     "scripts/**/*.ts",
     "src/**/*.ts",
     "src/**/*.json",
-    "test/**/*.ts",
     "tools/contracts/**/*.ts",
     "tools/hosted-inference/**/*.ts",
-    "tools/telemetry/**/*.ts"
+    "tools/telemetry/**/*.ts",
+    "tools/cloudflare/**/*.ts"
   ],
-  "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**"]
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "src/**/*.pure.ts",
+    "src/**/*.pure.test.ts",
+    "src/**/declarations.ts",
+    "src/api.ts",
+    "src/client.ts",
+    "src/browser-bootstrap.ts",
+    "src/browser-http.ts",
+    "src/browser-transport.ts",
+    "src/native-http/runtime.ts",
+    "src/authorization/runtime.ts",
+    "src/canonical-policy/operations.ts",
+    "src/browser-transport/operations.ts"
+  ]
 }

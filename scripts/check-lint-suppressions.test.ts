@@ -9,18 +9,18 @@ it("rejects a one-line Effect diagnostic opt-out in application source", () => {
 
   expect(
     suppressionsIn({
-      file: "apps/server/cloudflare/worker.ts",
+      file: "apps/server/src/workers/worker.ts",
       contents: `const ok = true;\n${source}\n`,
     })
-  ).toEqual([{ file: "apps/server/cloudflare/worker.ts", line: 2, source }]);
+  ).toEqual([{ file: "apps/server/src/workers/worker.ts", line: 2, source }]);
 });
 
 it("rejects a file-scoped Effect diagnostic opt-out", () => {
   const source = effectDirective("-diagnostics asyncFunction:off");
 
   expect(
-    suppressionsIn({ file: "apps/server/cloudflare/worker.ts", contents: `${source}\n` })
-  ).toEqual([{ file: "apps/server/cloudflare/worker.ts", line: 1, source }]);
+    suppressionsIn({ file: "apps/server/src/workers/worker.ts", contents: `${source}\n` })
+  ).toEqual([{ file: "apps/server/src/workers/worker.ts", line: 1, source }]);
 });
 
 it("rejects both Oxlint and ESLint directives", () => {

@@ -7,7 +7,7 @@ import {
   ProCommand,
   ProGrantEntry,
   ProGrantFailure,
-} from "../../apps/server/src/shell/pro-grants/contract";
+} from "../../apps/server/src/pro-grants/declarations";
 import { ProClient, runProCommand } from "./runtime";
 
 const usage =

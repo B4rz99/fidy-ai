@@ -1,6 +1,6 @@
 {
   "files": {
-    "src/core/insights/operations.ts": {
+    "src/insights/decisions.pure.ts": {
       "sourceSha256": "25872e1875ddd473a3f9af14d3019a50b19b664a9cd5c44a9d747ebed49a8d4f",
       "mutants": [
         {
@@ -85,7 +85,7 @@
         }
       ]
     },
-    "src/core/recurring-plans/operations.ts": {
+    "src/recurring-plans/decisions.pure.ts": {
       "sourceSha256": "0f973caaab2198636a09c0c2b4041226412a51ca48cc621d930d2d4fbaba0493",
       "mutants": [
         {
@@ -346,8 +346,8 @@
         }
       ]
     },
-    "src/core/agent/operations.ts": {
-      "sourceSha256": "e28c9f333da35d5ec2fcf40eb0de0a7e4b43f8348978e9c505052c58e882d9a5",
+    "src/agent/decisions.pure.ts": {
+      "sourceSha256": "698ab50ac492552fc381e1f721e5e4b88a1e6b0e711fade3d8813e7a94c2bcd3",
       "mutants": [
         {
           "location": {
@@ -367,7 +367,7 @@
         }
       ]
     },
-    "src/core/categories/internal/rules.ts": {
+    "src/categories/internal/rules.pure.ts": {
       "sourceSha256": "7d0667fea58520d7484d29503d526ecc8988d74d4377ae20d29afe55546f2594",
       "mutants": [
         {
@@ -388,7 +388,7 @@
         }
       ]
     },
-    "src/core/categories/operations.ts": {
+    "src/categories/decisions.pure.ts": {
       "sourceSha256": "9e975c7d308f815a88be82bdaf19d9527249772b30e2550a3402aada48745479",
       "mutants": [
         {
@@ -409,7 +409,7 @@
         }
       ]
     },
-    "src/core/dashboard/operations.ts": {
+    "src/dashboard/decisions.pure.ts": {
       "sourceSha256": "e9dfc28b4f1289bc47e197e55437229216b0fb588540a52a601bff6368cd00b3",
       "mutants": [
         {
@@ -430,7 +430,7 @@
         }
       ]
     },
-    "src/core/ingestion/operations.ts": {
+    "src/ingestion/decisions.pure.ts": {
       "sourceSha256": "240d3b5b4fba57354620d0ed6a3f991c1f4a9559209e8c0ba4674c3ac6d6bf01",
       "mutants": [
         {
@@ -611,7 +611,7 @@
         }
       ]
     },
-    "src/core/insights/contract.ts": {
+    "src/insights/model.pure.ts": {
       "sourceSha256": "24bda3fb6d1005f6c95f7d5376e21868d552ce5b110896975c1cfa642dbacea4",
       "mutants": [
         {
@@ -664,7 +664,7 @@
         }
       ]
     },
-    "src/core/insights/weekly-summary/contract.ts": {
+    "src/insights/weekly-summary/model.pure.ts": {
       "sourceSha256": "5a00fc9870bef703c9596e53044894d66fb376199d133c056da1740515775e51",
       "mutants": [
         {
@@ -701,7 +701,7 @@
         }
       ]
     },
-    "src/core/insights/weekly-summary/operations.ts": {
+    "src/insights/weekly-summary/decisions.pure.ts": {
       "sourceSha256": "d9155134d13d2fa1e8614d1d339abb280da819ace605b340e9f7ab964e3b9bba",
       "mutants": [
         {
@@ -722,7 +722,7 @@
         }
       ]
     },
-    "src/core/recurring/operations.ts": {
+    "src/recurring/decisions.pure.ts": {
       "sourceSha256": "aea0a84771131cf8212bea1ab25b3ce96060c5c97fa2e0ee0c38930efeb90d8b",
       "mutants": [
         {
@@ -871,7 +871,7 @@
         }
       ]
     },
-    "src/core/recurring-plans/contract.ts": {
+    "src/recurring-plans/model.pure.ts": {
       "sourceSha256": "c30a96ad6f1be27c61bc0382a1ffc3189488d327f184b2b5dba8e01c1e3b9e29",
       "mutants": [
         {
@@ -892,7 +892,7 @@
         }
       ]
     },
-    "src/core/subscription/contract.ts": {
+    "src/subscription/model.pure.ts": {
       "sourceSha256": "574aef9060eaf53a5dbd040e730a38c9cbd59e54bc3e057a637b6af937f32a8d",
       "mutants": [
         {
@@ -913,7 +913,7 @@
         }
       ]
     },
-    "src/core/tokens/contract.ts": {
+    "src/tokens/model.pure.ts": {
       "sourceSha256": "426f3c13a3ebe3d0ead9714186a3bcedea3c84402f51619f4f261836ac2efb27",
       "mutants": [
         {
@@ -950,7 +950,7 @@
         }
       ]
     },
-    "src/core/transactions/operations.ts": {
+    "src/transactions/decisions.pure.ts": {
       "sourceSha256": "349ddd583b4daf83b27482cf54fa4f3238b0c6b80f6e9bf41b6c2c2393833e18",
       "mutants": [
         {
@@ -987,7 +987,7 @@
         }
       ]
     },
-    "src/core/_shared/time.ts": {
+    "src/kernel/time.pure.ts": {
       "sourceSha256": "e4626fa67316b2bfd7efb238d1e4dcb5d281fdbb99495f453b714c029ed73719",
       "mutants": [
         {

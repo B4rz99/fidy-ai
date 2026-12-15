@@ -18,8 +18,8 @@ may finish within its original lifetime; new protected work requires current Con
 | Reach rights contact and policy without an authorized session                                    | `RightsContact` in `feature.tsx`                                                     | Built-browser refused-session/mobile check; public production routes return 200                    |
 | Refuse foreign, expired, revoked, malformed or bearer-only authority                             | Consent public/Core boundaries                                                       | Local negative and race/rollback tests; anonymous live reads return 401/no-store                   |
 
-The browser derives its contract from `apps/server/src/shell/processing-consent/contract.ts`.
-`apps/server/cloudflare/consent` owns native proof checks, evidence and withdrawal; public Ingress has
+The browser derives its contract from `apps/server/src/processing-consent/declarations.ts`.
+`apps/server/src/consent` owns native proof checks, evidence and withdrawal; public Ingress has
 no D1 binding. Saved disclosure is inert text, not renewed processing authority. Evidence stays in
 the authentication registry rather than browser persistence.
 
@@ -88,7 +88,7 @@ local evidence; no Production erasure was performed.
   account returned active authorization and remained active after reload. Before renewal, Upgrade
   correctly explained withdrawn authorization; afterward it allowed Sandbox enrollment. The approved
   synthetic weekly payment then created a persisted paid period. Cancellation is tracked by
-  the [Subscription feature](../../../../server/src/core/subscription/FEATURE.md).
+  the [Subscription feature](../../../../server/src/subscription/FEATURE.md).
 
 - Live completion of exact pre-withdrawal queued work, independent category opt-outs and provider
   delivery need their native owner fixtures. Category-specific WhatsApp opt-ins are separate from
@@ -101,6 +101,6 @@ local evidence; no Production erasure was performed.
 ## Rerun
 
 ```sh
-bun run --cwd apps/server test:cloudflare cloudflare/consent cloudflare/onboarding/consent-ingress.test.ts
-bun run --cwd apps/server test:core
+bun run --cwd apps/server test:cloudflare src/consent src/onboarding/consent-ingress.adapter.test.ts
+bun run --cwd apps/server test:pure
 ```

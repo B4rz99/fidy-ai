@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { UtcTimestamp } from "~/core/_shared/time";
-import { Notice, NoticeId } from "~/core/notices/contract";
-import { operationPolicy, userOwnedAgentScoped } from "~/shell/canonical-policy/contract";
-import { OperationResponse, Unavailable } from "~/shell/public-http/contract";
+import { UtcTimestamp } from "~/kernel/time.pure";
+import { Notice, NoticeId } from "~/notices/model.pure";
+import { operationPolicy, userOwnedAgentScoped } from "~/canonical-policy/declarations";
+import { OperationResponse, Unavailable } from "~/public-http/declarations";
 
 export const AgentNotice = Schema.Struct({
   id: NoticeId,

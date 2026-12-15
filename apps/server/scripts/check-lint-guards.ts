@@ -8,12 +8,7 @@ const workspaceRoot = Bun.fileURLToPath(new URL("../../../", import.meta.url));
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
-const productionDirectories = [
-  "apps/server/src",
-  "apps/server/cloudflare",
-  "apps/web/src",
-  "infra/cloudflare",
-] as const;
+const productionDirectories = ["apps/server/src", "apps/web/src", "infra/cloudflare"] as const;
 
 const productionPaths = productionDirectories
   .flatMap((directory) =>
@@ -118,6 +113,16 @@ const probes: ReadonlyArray<LintProbe> = [
     expectedRule: "eslint(no-restricted-globals)",
     source: `/** Negative probe: core must not read ambient process state. */\nexport const platform = (): string => process.platform;\n`,
   },
+  {
+    name: "service-constructor-import",
+    expectedRule: "anti-slop-effect(no-service-constructor-imports)",
+    source: `import { makeColombianUser } from "./identity/operations";\nexport const user = makeColombianUser;\n`,
+  },
+  {
+    name: "pure-schema-builder-import",
+    clean: true,
+    source: `import { Schema } from "effect";\nimport { makeLayoutNodeSchema } from "../dashboard/model.pure";\n\n/** A pure schema builder is not an Effect service constructor. */\nexport const ProbeSchema = makeLayoutNodeSchema({\n  leaf: () => Schema.String,\n  identifier: "ProbeSchema",\n});\n`,
+  },
 ];
 
 const assertProbeResult = (probe: LintProbe, exitCode: number, report: string): void => {
@@ -136,9 +141,10 @@ const assertProbeResult = (probe: LintProbe, exitCode: number, report: string): 
 
 const probeFiles = probes.map((probe) => ({
   ...probe,
-  path: `${
-    probe.name === "ingestion-node-crypto" ? "src/shell/ingestion" : "src/core"
-  }/.lint-${probe.name}-probe-${process.pid}.ts`,
+  path:
+    probe.name === "ingestion-node-crypto"
+      ? `src/ingestion/.lint-${probe.name}-probe-${process.pid}.ts`
+      : `src/kernel/.lint-${probe.name}-probe-${process.pid}.pure.ts`,
 }));
 
 try {

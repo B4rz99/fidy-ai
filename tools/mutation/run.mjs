@@ -27,7 +27,7 @@ child.on("exit", (code, signal) => {
     return;
   }
 
-  if (code === 0 && existsSync(resolve("src/core")) && process.argv.length === 2) {
+  if (code === 0 && existsSync(resolve("stryker.config.mjs")) && process.argv.length === 2) {
     const report = loadMutationReport(resolve("reports/mutation/mutation.json"));
     verifyEquivalentReport(loadRegistry(), report);
   }

@@ -393,7 +393,7 @@ blocked on database availability and deployment of the merged follow-up.
   unavailable Accounts are not fabricated from hints.
 - New planning does not enable reminders or change existing discovery delivery. Live WhatsApp
   opt-in/template delivery and populated frozen-report evidence remain with the
-  [historical recurring audit](../../../../server/src/core/recurring/FEATURE.md).
+  [historical recurring audit](../../../../server/src/recurring/FEATURE.md).
 
 ## Rerun
 
@@ -408,8 +408,8 @@ and **15 browser checks**, including direct delivery, interrupted delivery recov
 model-written approval prose.
 
 ```sh
-bun run --cwd apps/server test:core
-bun run --cwd apps/server test:cloudflare cloudflare/recurring-plans/recurring-plans.test.ts cloudflare/recurring/recurring.test.ts cloudflare/insights/recurring-digest.test.ts cloudflare/oauth-agents/oauth-confirmation.test.ts --maxWorkers=1
+bun run --cwd apps/server test:pure
+bun run --cwd apps/server test:cloudflare src/recurring-plans src/recurring/recurring.adapter.test.ts src/insights src/oauth-agents/oauth-confirmation.adapter.test.ts --maxWorkers=1
 ```
 
 The application frame retains a visited recurring workspace within the current authentication
@@ -425,7 +425,7 @@ the approved seven-day Inspector connection read the November workspace and its 
 monthly plan. Exact stop-tracking elicitation appeared, but client decline/acceptance timed out;
 independent reads still showed document revision 1 and the active plan. A later mutation returned
 safe unavailability. Tracking changes, client cancellation and retained history are therefore not
-claimed as live passes. The owning [MCP audit](../../../../server/src/shell/mcp/FEATURE.md) records
+claimed as live passes. The owning [MCP audit](../../../../server/src/mcp/FEATURE.md) records
 the transport observations and pending grant cleanup. No Transaction deletion or external service
 cancellation was performed.
 

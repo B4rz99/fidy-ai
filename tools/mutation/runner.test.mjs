@@ -156,7 +156,7 @@ const assertOtherMutantsStayActive = (registry, selected, source) => {
   );
   assert.equal(
     new ExactEquivalentIgnorer(registry).shouldIgnoreMutant(
-      { ...selected, fileName: "/fixture/src/core/other.ts" },
+      { ...selected, fileName: "/fixture/src/example/other.pure.ts" },
       source
     ),
     undefined
@@ -168,7 +168,7 @@ await test("reviewed equivalents exclude only the exact replacement in unchanged
   const { sourceHash } = await import("./equivalents.mjs");
   const instrumenter = new Instrumenter(logger);
   const source = "export const before = (value: number) => value < 0;\n";
-  const fileName = "/fixture/src/core/example.ts";
+  const fileName = "/fixture/src/example/model.pure.ts";
   const options = { plugins: null, excludedMutations: [], ignorers: [] };
 
   const baseline = await instrumenter.instrument(
@@ -181,7 +181,7 @@ await test("reviewed equivalents exclude only the exact replacement in unchanged
 
   const registry = {
     files: {
-      "src/core/example.ts": {
+      "src/example/model.pure.ts": {
         sourceSha256: sourceHash(source),
         mutants: [
           {
@@ -244,14 +244,14 @@ const equivalentReportFixture = () => {
   };
 
   const registry = {
-    files: { "src/core/example.ts": { sourceSha256: sourceHash(source), mutants: [entry] } },
+    files: { "src/example/model.pure.ts": { sourceSha256: sourceHash(source), mutants: [entry] } },
   };
 
   /** @type {import("mutation-testing-report-schema/api").MutationTestResult} */
   const report = {
     schemaVersion: "3",
     files: {
-      "src/core/example.ts": {
+      "src/example/model.pure.ts": {
         source,
         mutants: [
           {
@@ -272,7 +272,7 @@ await test("full reports reject stale, missing, or extra equivalent exclusions",
   const { verifyEquivalentReport } = await import("./equivalents.mjs");
   const { source, registry, report } = equivalentReportFixture();
   verifyEquivalentReport(registry, report);
-  const file = report.files["src/core/example.ts"];
+  const file = report.files["src/example/model.pure.ts"];
   assert.throws(
     () => verifyEquivalentReport(registry, { ...report, files: {} }),
     /Unexpected reviewed-equivalent count/
@@ -281,7 +281,7 @@ await test("full reports reject stale, missing, or extra equivalent exclusions",
     () =>
       verifyEquivalentReport(registry, {
         ...report,
-        files: { "src/core/example.ts": { ...file, source: source + "\n" } },
+        files: { "src/example/model.pure.ts": { ...file, source: source + "\n" } },
       }),
     /Stale equivalent source/
   );
@@ -289,7 +289,9 @@ await test("full reports reject stale, missing, or extra equivalent exclusions",
     () =>
       verifyEquivalentReport(registry, {
         ...report,
-        files: { "src/core/example.ts": { ...file, mutants: [...file.mutants, ...file.mutants] } },
+        files: {
+          "src/example/model.pure.ts": { ...file, mutants: [...file.mutants, ...file.mutants] },
+        },
       }),
     /Unexpected reviewed-equivalent count/
   );
@@ -298,7 +300,7 @@ await test("full reports reject stale, missing, or extra equivalent exclusions",
       verifyEquivalentReport(registry, {
         ...report,
         files: {
-          "src/core/example.ts": {
+          "src/example/model.pure.ts": {
             ...file,
             mutants: file.mutants.map((mutant) => ({ ...mutant, replacement: "x > 0" })),
           },
@@ -311,7 +313,7 @@ await test("full reports reject stale, missing, or extra equivalent exclusions",
 await test("full reports distinguish nested equivalents sharing a start position", async () => {
   const { verifyEquivalentReport } = await import("./equivalents.mjs");
   const { registry, report } = equivalentReportFixture();
-  const name = "src/core/example.ts";
+  const name = "src/example/model.pure.ts";
   const entry = registry.files[name].mutants[0];
   assert.ok(entry);
 

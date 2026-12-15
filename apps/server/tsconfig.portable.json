@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "../../.tsbuild/server-portable",
+    "tsBuildInfoFile": "../../.tsbuild/server-portable.tsbuildinfo",
+    "lib": ["ESNext", "WebWorker"],
+    "types": ["bun-types"],
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.pure.ts",
+    "src/**/*.pure.test.ts",
+    "src/**/declarations.ts",
+    "src/api.ts",
+    "src/client.ts",
+    "src/browser-bootstrap.ts",
+    "src/browser-http.ts",
+    "src/browser-transport.ts",
+    "src/native-http/runtime.ts",
+    "src/authorization/runtime.ts",
+    "src/canonical-policy/operations.ts",
+    "src/browser-transport/operations.ts",
+    "src/**/*.json",
+    "src/**/*.d.ts"
+  ],
+  "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**"]
+}

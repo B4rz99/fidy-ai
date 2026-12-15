@@ -8,7 +8,7 @@ import type * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { ChildProcess } from "effect/process";
 import { expect } from "vitest";
-import { localCanonicalReadBearer } from "../../apps/server/cloudflare/runtime/contract";
+import { localCanonicalReadBearer } from "../../apps/server/src/runtime/runtime-contract";
 
 const infrastructureRoot = new URL(".", import.meta.url).pathname;
 

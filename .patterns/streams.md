@@ -36,10 +36,10 @@ abort-driven wrapper with `highWaterMark: 0`. Cleanup starts cancellation, handl
 releases the raw lock without awaiting that cancellation; successful end releases too. Keep byte
 bounds and unknown-chunk decoding in the owning boundary, and test pending cancellation plus
 read/decoder failures. See [HTTP lifetime policy](http-client.md) and the
-[Cloudflare owner](../apps/server/cloudflare/outbound-http/runtime.ts).
+[Cloudflare owner](../apps/server/src/outbound-http/outbound-http-runtime.ts).
 
 This policy does not replace a deliberate settlement guarantee. The
-[MCP SDK reader owner](../apps/server/cloudflare/mcp/internal/native-reader.ts) awaits SDK
+[MCP SDK reader owner](../apps/server/src/mcp/internal/native-reader.ts) awaits SDK
 cancellation before releasing its resident lease, so disposal still occupies admission capacity.
 
 `mapEffect` is sequential by default, supports finite `concurrency`, and preserves input order unless

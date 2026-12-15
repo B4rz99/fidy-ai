@@ -14,9 +14,12 @@ import type { PublicProgress } from "../../apps/cli/src/login/contract";
 import { runCommand } from "../../apps/cli/src/command/operations";
 import { runOperationCommand } from "../../apps/cli/src/canonical/operations";
 import { canonicalClientFactory } from "../../apps/cli/src/canonical/runtime";
-import { alice, seed } from "../../apps/server/cloudflare/financial-user-store.test-fixture";
-import { browserOrigins } from "../../apps/server/cloudflare/runtime/contract";
-import { native, nativeUserPlatform } from "../../apps/server/cloudflare/user-store.test-fixture";
+import { alice, seed } from "../../apps/server/src/test-support/financial-user-store.test-fixture";
+import { browserOrigins } from "../../apps/server/src/runtime/runtime-contract";
+import {
+  native,
+  nativeUserPlatform,
+} from "../../apps/server/src/test-support/user-store.test-fixture";
 
 const transport = (runtime: Miniflare): HttpClient.HttpClient =>
   HttpClient.make((request, url) => {

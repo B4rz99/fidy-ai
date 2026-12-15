@@ -202,9 +202,9 @@ Remaining checks:
 
 ```sh
 bun run --cwd apps/web test src/features/agent src/application.test.ts
-bun run --cwd apps/server test:core test/core/agent/hosted-agent-session.test.ts --coverage.enabled=false
+bun run --cwd apps/server test:pure src/agent/hosted-agent-session.pure.test.ts --coverage.enabled=false
 bun run --cwd apps/server test:hosted-inference
-bun run --cwd apps/server test:cloudflare cloudflare/agent/hosted-turn.test.ts --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/agent --maxWorkers=1
 ```
 
 Local deterministic inference and transport fixtures do not prove live Workers AI availability or production model behaviour. Record deployment revision and observed outcomes separately when resuming the production checklist.

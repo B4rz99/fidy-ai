@@ -1,0 +1,29 @@
+import { Data, Schema } from "effect";
+import { CanonicalCapability, CanonicalOperationId } from "~/canonical-operations/model.pure";
+
+import { maximumAtomicBatchCalls } from "~/operations/declarations";
+
+const maximumReviewCharacters = 65536;
+
+export const OAuthNativeReview = Schema.Struct({
+  reference: Schema.String.check(Schema.isUUID()),
+  message: Schema.String.check(Schema.isMaxLength(maximumReviewCharacters)),
+  expiresAtMilliseconds: Schema.Int,
+});
+
+export type OAuthNativeReview = typeof OAuthNativeReview.Type;
+
+export const OAuthReviewBinding = Schema.Array(
+  Schema.Struct({
+    operation: CanonicalOperationId,
+    scope: Schema.NullOr(CanonicalCapability),
+    effect: Schema.String,
+    revision: Schema.String,
+  })
+).check(Schema.isBetweenLength(1, maximumAtomicBatchCalls));
+
+export type OAuthReviewBinding = typeof OAuthReviewBinding.Type;
+
+export class OAuthConfirmationRetentionUnavailable extends Data.TaggedError(
+  "OAuthConfirmationRetentionUnavailable"
+) {}

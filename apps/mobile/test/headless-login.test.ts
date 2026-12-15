@@ -16,6 +16,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
 import { Inicio } from "@/navigation/routes";
+import { choosingLogin } from "@/features/authentication/contract";
 import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
 import { WebSessionOwner, sessionAtom } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
@@ -191,6 +192,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         const loggedOut = succeeded({
           session: signedOut,
+          authentication: choosingLogin,
           route: Inicio.make({}),
           dashboard: DashboardSignedOut.make({}),
           feed: FeedSignedOut.make({}),
@@ -200,6 +202,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           code: 0,
           output: Option.some({
             session: fixtureUser(server.users.bob),
+            authentication: choosingLogin,
             route: Inicio.make({}),
             dashboard: { period: "this-month", summary: { currencies: [] } },
             feed: { rows: [] },

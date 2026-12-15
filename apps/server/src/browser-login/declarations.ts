@@ -1,4 +1,4 @@
-import { logoutWebSessionEndpoint } from "~/web-session/declarations";
+import { logoutEverywhereEndpoint, logoutWebSessionEndpoint } from "~/web-session/declarations";
 import {
   BrowserLoginPairingId,
   StartedBrowserLoginPairing,
@@ -9,6 +9,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 import { WebSessionBearer } from "~/web-session/model.pure";
 import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { UtcTimestamp } from "~/kernel/time.pure";
+import { AppProviderAuthenticationGroup } from "~/provider-authentication/declarations";
 
 import {
   type CanonicalRejectedFailure,
@@ -207,7 +208,8 @@ export const BrowserLoginWebAuthGroup = HttpApiGroup.make("browserLogin")
       "Poll one browser pairing and atomically redeem it after hosted approval."
     )
   )
-  .add(logoutWebSessionEndpoint);
+  .add(logoutWebSessionEndpoint)
+  .add(logoutEverywhereEndpoint);
 
 export const appLoginPaths = {
   start: "/app/pairings",
@@ -261,4 +263,5 @@ export const AppLoginGroup = HttpApiGroup.make("appLogin")
 
 export class AppLoginApi extends HttpApi.make("appLogin")
   .add(AppLoginGroup)
+  .add(AppProviderAuthenticationGroup)
   .annotate(OpenApi.Title, "fidy-ai AppLogin API") {}

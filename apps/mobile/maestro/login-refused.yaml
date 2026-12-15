@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: Login refused
+---
+- extendedWaitUntil:
+    visible:
+      id: "login"
+    timeout: 30000
+- assertVisible: "Inicia sesión"
+- takeScreenshot: 01-login
+- tapOn:
+    id: "continue-google"
+- extendedWaitUntil:
+    visible: "Rechazar"
+    timeout: 30000
+- takeScreenshot: 02-provider
+- tapOn: "Rechazar"
+- extendedWaitUntil:
+    visible:
+      id: "authentication-notice"
+    timeout: 30000
+- assertVisible: "No pudimos iniciar sesión"
+- takeScreenshot: 03-login-refused

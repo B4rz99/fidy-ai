@@ -1,0 +1,45 @@
+# Authentication
+
+Login and signup with Google or Microsoft. `AuthenticationModel` owns `authenticationAtom`
+(Choosing, Waiting or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
+the model. `signedInAtom` decides whether the tabs or the login route show.
+
+- Choosing `login` or `signup` shows the same screen titled "Inicia sesión" or "Crea tu cuenta".
+  Signup loads the server's signup Consent disclosure and keeps both providers disabled until the
+  User accepts it; a disclosure that fails to load shows a retry.
+- Continuing starts a BrowserLoginPairing at `/app/pairings`; its private verifier never leaves the
+  app. `POST /app/providers/{provider}/start` binds the pairing, the intent and, for signup, the
+  accepted Consent revision to a provider attempt and returns a one-use ticket. The system
+  authentication sheet (`expo-web-browser`, ephemeral) opens `/authorize?ticket=`, which sets the
+  PKCE cookie inside the sheet and redirects to the provider. The provider callback verifies the
+  identity, never mints a session and redirects to `fidy://auth/return?proof=`, which closes the
+  sheet. The one-use return proof only reaches the device that signed in, so a ticket relayed to
+  another person's browser cannot be completed by whoever holds the verifier.
+- When the sheet closes, the app reads `/status`, then `/complete` with the pairing proof and the
+  return proof, then
+  redeems the pairing for the bearer WebSession exactly as headless login does. Signup records the
+  Consent server-side and returns the BackupRecoveryCode once; the app shows it with "Copiar código" and
+  "Lo guardé" and keeps it only in memory until acknowledged. Copying goes through the
+  `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy failed.
+- Dismissing the sheet or cancelling shows "Cancelaste el acceso"; an unknown account or a refusal
+  shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup); a completion whose outcome the app cannot learn shows "No
+  pudimos confirmar el acceso" and asks the User to log in to check, because the account may exist
+  and its recovery code is not shown again.
+- A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
+  web, returns the User to login with "Tu sesión terminó".
+- "¿Perdiste el acceso a tu cuenta?" opens web recovery at `app.fidyapp.com/login` through the
+  `ExternalPage` service, as the privacy policy link does.
+- The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
+  system authentication sheet and `external.adapter.ts` opens external pages and copies recovery
+  codes; `src/native/runtime.ts` supplies them to the native runtime.
+- The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
+  `src/commands/` and reaches only the headless runtime and the development bridge; store bundles
+  carry the native `provider-sheet.adapter.ts` alone.
+
+The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
+are known for a verified Universal Link and App Link. The return proof is useless without the
+pairing's private verifier, which never leaves the app.
+
+Commands: `intent <login|signup>`, `consent <accept|decline>`, `continue <google|microsoft> --as
+<alice|bob|new|deny|dismiss>` (the fixture provider's choice) and `saved` (acknowledge the recovery
+code).

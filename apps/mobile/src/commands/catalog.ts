@@ -1,4 +1,10 @@
 import { Effect, Match, Predicate, Schema } from "effect";
+import {
+  AuthenticationCommand,
+  AuthenticationState,
+  Provider,
+} from "@/features/authentication/contract";
+import { AuthenticationModel } from "@/features/authentication/model";
 import { DashboardCommand, DashboardState, FeedState } from "@/features/dashboard/contract";
 import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
@@ -7,6 +13,7 @@ import { type SessionFailure, SessionState } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
+import { ProviderSheets } from "./provider-sheet.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 
@@ -16,12 +23,26 @@ export const State = Schema.TaggedStruct("state", {});
 
 export const Open = Schema.TaggedStruct("open", { route: AppRoute });
 
-export const AppCommand = Schema.Union([Login, Logout, State, Open, ...DashboardCommand.members]);
+export const Continue = Schema.TaggedStruct("continue", { provider: Provider, as: FixtureName });
+
+export const RecoveryCodeSaved = Schema.TaggedStruct("saved", {});
+
+export const AppCommand = Schema.Union([
+  Login,
+  Logout,
+  State,
+  Open,
+  ...AuthenticationCommand.members,
+  Continue,
+  RecoveryCodeSaved,
+  ...DashboardCommand.members,
+]);
 
 export type AppCommand = typeof AppCommand.Type;
 
 export const AppState = Schema.Struct({
   session: SessionState,
+  authentication: AuthenticationState,
   route: AppRoute,
   dashboard: DashboardState,
   feed: FeedState,
@@ -29,7 +50,13 @@ export const AppState = Schema.Struct({
 
 export type AppState = typeof AppState.Type;
 
-export type AppServices = WebSessionOwner | LoginApproval | Navigator | DashboardModel;
+export type AppServices =
+  | WebSessionOwner
+  | LoginApproval
+  | ProviderSheets
+  | Navigator
+  | DashboardModel
+  | AuthenticationModel;
 
 const settle = Effect.gen(function* () {
   const route = yield* (yield* Navigator).current;
@@ -47,15 +74,22 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
   const approval = yield* LoginApproval;
   const navigator = yield* Navigator;
   const dashboard = yield* DashboardModel;
+  const authentication = yield* AuthenticationModel;
+  const sheets = yield* ProviderSheets;
 
   yield* Match.value(command).pipe(
     Match.tagsExhaustive({
       login: ({ as }) =>
         Effect.andThen(
-          owner.login((publicCode) => approval.approve(publicCode, as)),
+          owner.login(({ publicCode }) => approval.approve(publicCode, as)),
           dashboard.reload
         ),
       logout: () => owner.logout,
+      intent: ({ intent }) => authentication.chooseIntent(intent),
+      consent: ({ accepted }) => authentication.acceptConsent(accepted),
+      continue: ({ provider, as }) =>
+        Effect.andThen(authentication.continueWith(provider, sheets.as(as)), dashboard.reload),
+      saved: () => authentication.acknowledgeRecoveryCode,
       state: () => owner.state,
       open: ({ route }) => navigator.open(route),
       period: ({ period }) => dashboard.selectPeriod(period),
@@ -66,6 +100,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
 
   return {
     session: yield* owner.state,
+    authentication: yield* authentication.state,
     ...(yield* settle),
     route: yield* navigator.current,
   };

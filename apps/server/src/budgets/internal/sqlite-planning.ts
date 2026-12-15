@@ -23,7 +23,7 @@ import {
   formatWhatsAppCategory,
   formatWhatsAppDate,
   formatWhatsAppMoney,
-} from "~/shell/channels/whatsapp/operations";
+} from "~/whatsapp/operations";
 import { budgetsFromRows } from "./budget-row";
 
 const maximumBudgets = 128;

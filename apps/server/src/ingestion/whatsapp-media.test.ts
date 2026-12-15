@@ -1,6 +1,6 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
-import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
+import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
 import type { OutboundHttpService } from "~/shell/outbound-http/operations";
 import { TestCrypto } from "~/shell/testing/crypto-harness";
 import { readWhatsAppStatementMedia } from "./operations";

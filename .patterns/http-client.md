@@ -77,7 +77,7 @@ a collector must recognize the bodyless status instead of trying to consume that
 does not change the owner's status/refusal policy.
 
 Cancellation policy belongs to the resource owner. The
-[MCP SDK reader owner](../apps/server/cloudflare/mcp/internal/native-reader.ts) deliberately joins
+[MCP SDK reader owner](../apps/server/src/mcp/internal/native-reader.ts) deliberately joins
 SDK cancellation before releasing its resident lease; releasing that lease early would admit new
 work while the previous SDK disposal is still active. Do not apply the Fetch cleanup policy to that
 settlement guarantee.

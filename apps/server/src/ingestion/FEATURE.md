@@ -26,7 +26,7 @@ provider compatibility.
 bun run --cwd apps/server test:core
 bun run --cwd apps/server test src/ingestion/parser.test.ts src/ingestion/parser-limits.test.ts src/ingestion/parser-amplification.test.ts src/ingestion/xlsx-admission.test.ts src/ingestion/whatsapp-media.test.ts --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/ingestion --maxWorkers=1
-bun run --cwd apps/server test:cloudflare cloudflare/agent/hosted-turn.test.ts -t 'statement|upload|clarification' --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/agent -t 'statement|upload|clarification' --maxWorkers=1
 INFRA_PERFORMANCE_MEASURE=1 bun run --cwd apps/server test:cloudflare src/ingestion -t 'measures complete statement processing' --maxWorkers=1
 ```
 
@@ -57,4 +57,4 @@ was revoked, its API credential was refused, and its local copy was cleared.
 
 Owners: [Core decisions](./decisions.pure.ts), [parser and media operations](./operations.ts),
 [native persistence](./ingestion.ts), and
-[WhatsApp document coordination](../../cloudflare/agent/internal/statement-document.ts).
+[WhatsApp document coordination](./internal/statement-document.ts).

@@ -4,7 +4,7 @@ import {
   type WhatsAppBusinessPhoneNumberId,
   type WhatsAppMediaId,
   type WhatsAppProviderMessageId,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 
 export type OutboundHttpFailureReason =
   | "response-body-failed"

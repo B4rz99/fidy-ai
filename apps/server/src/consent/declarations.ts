@@ -48,14 +48,14 @@ export {
   WhatsAppDeliveryKey,
   maxWhatsAppFutureTimestampMinutes,
   maxWhatsAppWebhookBytes,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 
 export type {
   WhatsAppInboundEvent,
   WhatsAppSendFailed,
   WhatsAppSentMessage,
   WhatsAppWebhookReceipt,
-} from "~/shell/channels/whatsapp/contract";
+} from "~/whatsapp/declarations";
 
 export type OAuthGrantConsentInput = Readonly<{
   id: string;

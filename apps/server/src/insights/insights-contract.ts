@@ -3,8 +3,8 @@ import type { UserStoreBindings } from "~/directory/directory-contract";
 import { Context, Data, Effect, Option, Schema } from "effect";
 import { InsightEventId, ProactivityThresholds, ScheduleId } from "./model.pure";
 import { UserId, type WhatsAppAddress } from "~/identity/model.pure";
-import type { NextDayOffer } from "~/core/onboarding/contract";
-import { type TranscriptText } from "~/core/agent/contract";
+import type { NextDayOffer } from "~/onboarding/model.pure";
+import { type TranscriptText } from "~/agent/model.pure";
 
 export type ProactivityOffer = Readonly<{
   user: UserId;

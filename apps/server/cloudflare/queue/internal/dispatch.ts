@@ -1,6 +1,6 @@
 import { SynchronizationWork } from "../../../src/connections/connections-contract";
-import { WhatsAppLifecycleWork } from "../../whatsapp/contract";
-import { routeWhatsAppStatus } from "../../whatsapp/runtime";
+import { WhatsAppLifecycleWork } from "../../../src/whatsapp/whatsapp-contract";
+import { routeWhatsAppStatus } from "../../../src/whatsapp/whatsapp-runtime";
 import {
   LocalBillingCollection,
   LocalRefundWork,

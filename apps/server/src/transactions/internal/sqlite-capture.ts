@@ -7,7 +7,7 @@ import { encodeMoneyAmount } from "~/core/_shared/money";
 import type { CreateTransactionInput } from "~/transactions/model.pure";
 import { resolveLocalCategory, retainLocalCategory } from "~/categories/categories";
 import { newId } from "../../../cloudflare/secret-material/operations";
-import { recordActivation } from "../../../cloudflare/onboarding/operations";
+import { recordActivation } from "~/onboarding/onboarding";
 import {
   CanonicalAdmissionUnavailable,
   type CanonicalRejection,

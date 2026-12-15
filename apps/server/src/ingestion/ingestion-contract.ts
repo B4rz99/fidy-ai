@@ -1,5 +1,5 @@
 import type { UserStoreBindings } from "~/directory/directory-contract";
-import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/shell/channels/whatsapp/contract";
+import { WhatsAppBusinessPhoneNumberId, WhatsAppMediaId } from "~/whatsapp/declarations";
 
 import { Data, Schema } from "effect";
 import { StatementSubmissionId } from "./declarations";

@@ -34,7 +34,7 @@ bun run --cwd apps/server test:core src/budgets --coverage.enabled=false
 bun run --cwd apps/server test:cloudflare src/budgets --maxWorkers=1
 bun run --cwd apps/web test src/features/dashboard/feature.test.tsx src/features/dashboard/money-presentation.test.ts src/features/dashboard/presentation.test.ts
 bun run --cwd apps/server test:cloudflare src/dashboard --maxWorkers=1
-bun run --cwd apps/server test:cloudflare src/consent cloudflare/agent/proactivity-choice.test.ts src/insights --maxWorkers=1
+bun run --cwd apps/server test:cloudflare src/consent src/agent src/insights --maxWorkers=1
 bun run --cwd apps/server test:core src/insights --coverage.enabled=false
 bun run --cwd apps/server test:whatsapp
 ```

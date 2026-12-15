@@ -16,7 +16,7 @@ import { activeChoiceText, handleChoice } from "~/insights/internal/local-remind
 import { dispatchDisclosure } from "~/insights/internal/local-disclosure";
 import { type ProactivitySenders, offerProactivity } from "~/insights/internal/proactivity-offer";
 import type { ProactivityOffer } from "./insights-contract";
-import type { WhatsAppTurnAdmission } from "../../cloudflare/whatsapp/contract";
+import type { WhatsAppTurnAdmission } from "~/whatsapp/whatsapp-contract";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
   deliverReminder,
@@ -45,8 +45,8 @@ import {
 import {
   InsightTemplateConfiguration,
   WeeklyQuestionTemplateConfiguration,
-} from "~/shell/channels/whatsapp/contract";
-import { TemplateSenders } from "~/shell/channels/whatsapp/runtime";
+} from "~/whatsapp/declarations";
+import { TemplateSenders } from "~/whatsapp/runtime";
 import { OutboundHttp } from "~/shell/outbound-http/operations";
 import {
   captureTraceHeaders,

@@ -12,7 +12,7 @@ import {
   type HostedInferenceError,
   type HostedInferenceService,
   approvedOpenAiModel,
-} from "~/shell/hosted-inference/contract";
+} from "~/hosted-inference/declarations";
 import {
   NotificationEmailCategoryOutput,
   type NotificationEmailModelInput,

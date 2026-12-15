@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { Data, Effect, Schema } from "effect";
-import { makeHostedToolParameters } from "~/shell/hosted-inference/operations";
+import { makeHostedToolParameters } from "~/hosted-inference/operations";
 
 class HostedToolGenerationFailure extends Data.TaggedError("HostedToolGenerationFailure")<{
   readonly message: string;
@@ -17,10 +17,7 @@ const main = Effect.gen(function* () {
   }
 
   const file = Bun.file(
-    new URL(
-      "../../src/shell/hosted-inference/internal/tool-parameters.generated.json",
-      import.meta.url
-    )
+    new URL("../../src/hosted-inference/internal/tool-parameters.generated.json", import.meta.url)
   );
 
   const parameters = yield* Schema.decodeUnknownEffect(Schema.Json)(makeHostedToolParameters());

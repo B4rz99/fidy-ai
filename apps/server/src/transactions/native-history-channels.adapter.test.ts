@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
-import { HostedTurnProcessing, HostedTurnProposal } from "~/shell/agent/contract";
+import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import {

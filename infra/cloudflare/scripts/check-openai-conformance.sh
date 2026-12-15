@@ -35,7 +35,7 @@ worker_pid=""
 cat >"$config_file" <<EOF
 {
   "name": "fidy-openai-conformance",
-  "main": "$(pwd)/../../apps/server/cloudflare/ai/openai-conformance-worker.ts",
+  "main": "$(pwd)/../../apps/server/src/ai/openai-conformance-worker.ts",
   "compatibility_date": "2026-09-22",
   "compatibility_flags": ["nodejs_compat"]
 }

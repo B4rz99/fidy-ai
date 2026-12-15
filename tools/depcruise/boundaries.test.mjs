@@ -59,11 +59,11 @@ await test("a slice's Cloudflare code reaches its own shell and core internals",
   }
 
   assert.deepEqual(
-    inspect("cloudflare/whatsapp/runtime.ts", "src/shell/channels/whatsapp/internal/adapter.ts"),
+    inspect("src/whatsapp/whatsapp-runtime.ts", "src/shell/channels/whatsapp/internal/adapter.ts"),
     []
   );
   assert.deepEqual(
-    inspect("cloudflare/whatsapp/runtime.ts", "src/core/whatsapp/internal/rules.ts"),
+    inspect("src/whatsapp/whatsapp-runtime.ts", "src/core/whatsapp/internal/rules.ts"),
     []
   );
   assert.ok(
@@ -183,7 +183,7 @@ await test("production code cannot import test code or test support", () => {
     true
   );
   assert.equal(
-    inspect("cloudflare/core-worker.ts", "cloudflare/onboarding/consent-ingress.test.ts").some(
+    inspect("cloudflare/core-worker.ts", "src/onboarding/consent-ingress.adapter.test.ts").some(
       (violation) => violation.name === "production-imports-test-code"
     ),
     true
@@ -235,7 +235,7 @@ await test("future portable and native owners share one privacy and direction po
 await test("shared acceptance fixtures remain unavailable to production", () => {
   for (const { source, fixture } of [
     {
-      source: "cloudflare/agent/native-turn-lifecycle.test.ts",
+      source: "src/agent/native-turn-lifecycle.adapter.test.ts",
       fixture: "cloudflare/openai.test-fixture.ts",
     },
   ]) {

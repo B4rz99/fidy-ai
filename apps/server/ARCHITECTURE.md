@@ -53,7 +53,7 @@ mutation boundary. Dedicated browser and proof transports retain separate author
 MCP exposes canonical capabilities through separately identifiable OAuthConnections. It shares
 owner behavior, Consent, accounting and Audit with other clients. OAuth approval and sensitive-action
 confirmation remain distinct from browser-session and PAT authority. Protocol details belong in
-[the MCP feature](src/shell/mcp/FEATURE.md) and [ADR 0033](../../docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md).
+[the MCP feature](./src/mcp/FEATURE.md) and [ADR 0033](../../docs/adr/0033-hosted-mcp-and-oauth-agent-grants.md).
 
 ## 4. Subject, proof, and provider boundaries
 

@@ -1,0 +1,236 @@
+import { buildProactivityTemplateSender } from "~/whatsapp/internal/proactivity-template";
+import type { ProactivityTemplateSender } from "./declarations";
+import { buildWeeklyQuestionSender } from "~/whatsapp/internal/weekly-question";
+import { Context, Effect, Layer, Option, type Redacted } from "effect";
+import type { HttpClient } from "effect/http";
+import {
+  LookupCorrelation,
+  decodeLifecycleStatus,
+  lookupLifecycleStatus,
+  projectHostedStatus,
+} from "~/whatsapp/internal/kapso-webhook";
+import { buildInsightTemplateSender } from "~/whatsapp/internal/insight-template";
+import { buildNoticeTemplateSender } from "~/whatsapp/internal/notice-template";
+import { type E164PhoneNumber, type WhatsAppBusinessScopedUserId } from "~/identity/model.pure";
+import { TranscriptText } from "~/agent/model.pure";
+import { makeWhatsAppDelivery } from "~/whatsapp/internal/kapso-client";
+import { OutboundHttp, makeKapsoOutboundHttp } from "~/shell/outbound-http/operations";
+import {
+  type HostedDeliveryCorrelationToken,
+  type InsightTemplateSender,
+  type InvalidWhatsAppPayload,
+  type InvalidWhatsAppSignature,
+  type NoticeTemplateConfiguration,
+  type NoticeTemplateSender,
+  type WeeklyQuestionSender,
+  type WhatsAppBusinessPhoneNumberId,
+  type WhatsAppDelivery,
+  type WhatsAppDeliveryLookup,
+  type WhatsAppDirectSender,
+  type WhatsAppDisclosureLifecycleEvidence,
+  type WhatsAppHostedLifecycleEvidence,
+  type WhatsAppInboundEvent,
+  type WhatsAppLifecycleAuthentication,
+  type WhatsAppPayloadTooLarge,
+  type WhatsAppStatusLookupAdmission,
+  type WhatsAppStatusUnavailable,
+} from "./declarations";
+
+export { buildInsightTemplateSender as makeInsightTemplateSender } from "~/whatsapp/internal/insight-template";
+
+export { buildProactivityTemplateSender as makeProactivityTemplateSender } from "~/whatsapp/internal/proactivity-template";
+
+export { buildWeeklyQuestionSender as makeWeeklyQuestionSender } from "~/whatsapp/internal/weekly-question";
+
+export { makeWhatsAppDelivery };
+
+export const lifecycleVerifier = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    admitLookup: WhatsAppStatusLookupAdmission;
+  }>
+): ((
+  authentication: WhatsAppLifecycleAuthentication
+) => Effect.Effect<
+  Option.Option<WhatsAppHostedLifecycleEvidence>,
+  | InvalidWhatsAppPayload
+  | InvalidWhatsAppSignature
+  | WhatsAppPayloadTooLarge
+  | WhatsAppStatusUnavailable
+>) => {
+  const lookup = makeKapsoOutboundHttp(input);
+
+  return Effect.fn(function* (authentication: WhatsAppLifecycleAuthentication) {
+    return Option.map(
+      yield* decodeLifecycleStatus(authentication, Option.some(lookup), input.admitLookup),
+      projectHostedStatus
+    );
+  });
+};
+
+export const makeDeliveryVerifier = (
+  input: Readonly<{ apiKey: Redacted.Redacted<string>; httpClient: HttpClient.HttpClient }>
+): ((
+  request: WhatsAppDeliveryLookup
+) => Effect.Effect<
+  Option.Option<WhatsAppDisclosureLifecycleEvidence>,
+  InvalidWhatsAppPayload | WhatsAppStatusUnavailable
+>) => {
+  const outboundHttp = makeKapsoOutboundHttp(input);
+
+  return Effect.fn(function* (request: WhatsAppDeliveryLookup) {
+    const verified = yield* lookupLifecycleStatus({
+      ...request,
+      outboundHttp,
+      status: "delivered",
+    });
+
+    return LookupCorrelation.$is("Correlated")(verified) &&
+      verified.value.evidence.correlationToken === request.correlationToken
+      ? Option.some(verified.value.evidence)
+      : Option.none();
+  });
+};
+
+export const makeHostedSender = ({
+  apiKey,
+  httpClient,
+  sandboxPhoneNumberId,
+}: Readonly<{
+  apiKey: Redacted.Redacted<string>;
+  httpClient: HttpClient.HttpClient;
+  sandboxPhoneNumberId: Option.Option<string>;
+}>) => {
+  const client = makeWhatsAppDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp({ apiKey, httpClient }),
+  });
+
+  return ({
+    recipient,
+    sandboxPhone,
+    businessPhoneNumberId,
+    text,
+    correlationToken,
+    confirmation,
+  }: Readonly<{
+    recipient: WhatsAppBusinessScopedUserId;
+    sandboxPhone: Option.Option<E164PhoneNumber>;
+    businessPhoneNumberId: WhatsAppBusinessPhoneNumberId;
+    text: TranscriptText;
+    confirmation: Parameters<WhatsAppDelivery["sendText"]>[0]["confirmation"];
+    correlationToken: HostedDeliveryCorrelationToken;
+  }>): ReturnType<WhatsAppDelivery["sendText"]> =>
+    client.sendText({
+      businessPhoneNumberId,
+      destination: { recipient, sandboxPhone },
+      text,
+      opaqueCallbackData: Option.some(correlationToken),
+      confirmation,
+    });
+};
+
+export const whatsAppDirectSender = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): WhatsAppDirectSender => {
+  const client = makeWhatsAppDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: Option.filter(input.sandboxPhoneNumberId, (id) => id.length > 0),
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return ({ contact, text, confirmation }) =>
+    client.sendText({
+      businessPhoneNumberId: contact.businessPhoneNumberId,
+      destination: { recipient: contact.recipient, sandboxPhone: contact.sandboxPhone },
+      text,
+      confirmation,
+      opaqueCallbackData: Option.none(),
+    });
+};
+
+export const voiceUnavailableSender = (
+  input: Readonly<{
+    apiKey: Redacted.Redacted<string>;
+    httpClient: HttpClient.HttpClient;
+    sandboxPhoneNumberId: Option.Option<string>;
+  }>
+): ((
+  request: Readonly<{
+    caller: WhatsAppInboundEvent["caller"];
+    phoneNumberId: WhatsAppBusinessPhoneNumberId;
+  }>
+) => ReturnType<WhatsAppDelivery["sendText"]>) => {
+  const client = makeWhatsAppDelivery({
+    deliveryMode: "bsuid",
+    sandboxPhoneNumberId: input.sandboxPhoneNumberId,
+    outboundHttp: makeKapsoOutboundHttp(input),
+  });
+
+  return (
+    request: Readonly<{
+      caller: WhatsAppInboundEvent["caller"];
+      phoneNumberId: WhatsAppBusinessPhoneNumberId;
+    }>
+  ): ReturnType<WhatsAppDelivery["sendText"]> =>
+    client.sendText({
+      confirmation: Option.none(),
+      businessPhoneNumberId: request.phoneNumberId,
+      destination: {
+        recipient: request.caller.businessScopedUserId,
+        sandboxPhone: request.caller.phoneNumber,
+      },
+      text: TranscriptText.make("No pude procesar la nota de voz. Envíala de nuevo o escríbeme."),
+      opaqueCallbackData: Option.none(),
+    });
+};
+
+export class HostedSender extends Context.Service<
+  HostedSender,
+  ReturnType<typeof makeHostedSender>
+>()("@fidy/server/whatsapp/runtime/HostedSender") {
+  static readonly make = (
+    input: Parameters<typeof makeHostedSender>[0]
+  ): Effect.Effect<ReturnType<typeof makeHostedSender>> =>
+    Effect.sync(() => makeHostedSender(input));
+
+  static readonly layer = (
+    input: Parameters<typeof makeHostedSender>[0]
+  ): Layer.Layer<HostedSender> => Layer.effect(HostedSender, HostedSender.make(input));
+}
+
+type TemplateSendersService = Readonly<{
+  insight: (configuration: unknown) => InsightTemplateSender;
+  proactivity: (configuration: unknown) => ProactivityTemplateSender;
+  weeklyQuestion: (configuration: unknown) => WeeklyQuestionSender;
+  notice: (configuration: NoticeTemplateConfiguration) => NoticeTemplateSender;
+}>;
+
+export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
+  "@fidy/server/whatsapp/runtime/TemplateSenders"
+) {
+  static readonly make: Effect.Effect<TemplateSendersService, never, OutboundHttp> = Effect.map(
+    Effect.service(OutboundHttp),
+    (outboundHttp) => ({
+      insight: (configuration: unknown) =>
+        buildInsightTemplateSender({ configuration, outboundHttp }),
+      proactivity: (configuration: unknown) =>
+        buildProactivityTemplateSender({ configuration, outboundHttp }),
+      weeklyQuestion: (configuration: unknown) =>
+        buildWeeklyQuestionSender({ configuration, outboundHttp }),
+      notice: (configuration: NoticeTemplateConfiguration) =>
+        buildNoticeTemplateSender({ configuration, outboundHttp }),
+    })
+  );
+
+  static readonly layer: Layer.Layer<TemplateSenders, never, OutboundHttp> = Layer.effect(
+    this,
+    this.make
+  );
+}

@@ -1,4 +1,4 @@
-import { HostedTurnProcessing, HostedTurnProposal } from "~/shell/agent/contract";
+import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
 import { ownerCheckUrl } from "../../cloudflare/maintenance/contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";

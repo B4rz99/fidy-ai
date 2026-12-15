@@ -1,9 +1,6 @@
 import { Schema } from "effect";
 import { afterEach, beforeEach, vi } from "vitest";
-import {
-  ApprovedOpenAiModel,
-  type OpenAiTransportRun,
-} from "../src/shell/hosted-inference/contract";
+import { ApprovedOpenAiModel, type OpenAiTransportRun } from "../src/hosted-inference/declarations";
 
 const isRequest = Schema.is(Schema.instanceOf(Request));
 

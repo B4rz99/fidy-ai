@@ -9,7 +9,7 @@ Import `McpServer`, `McpSchema` and `McpProtocol` from `effect/ai`; HTTP assembl
 ## Existing assembly recipe
 
 Follow `createOwner`, `residentRegistration` and `executeAdmittedTool` in the
-[MCP runtime](../apps/server/cloudflare/mcp/runtime.ts):
+[MCP runtime](../apps/server/src/mcp/mcp-runtime.ts):
 
 1. Authenticate OAuth at ingress, cap and decode the request, and transfer admitted work into the
    existing User execution boundary. MCP tool annotations are hints, not authorization.
@@ -27,7 +27,7 @@ Follow `createOwner`, `residentRegistration` and `executeAdmittedTool` in the
 
 Read `McpSchema.McpRequestContext` inside the invocation, not when caching tool metadata. It supplies
 negotiated protocol, client capabilities and continuation metadata. Follow
-[readNativeConfirmation/requestNativeConfirmation](../apps/server/cloudflare/mcp/native-confirmation.ts):
+[readNativeConfirmation/requestNativeConfirmation](../apps/server/src/mcp/native-confirmation.ts):
 modern `InputRequired` carries keyed continuation state; the legacy path uses the reverse client's
 `elicit`. Both paths return evidence to the existing confirmation authority. Neither a client's
 claimed capability nor an accepted form grants caller scope or bypasses confirmation expiry/binding.

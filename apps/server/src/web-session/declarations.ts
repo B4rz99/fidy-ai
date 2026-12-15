@@ -1,5 +1,5 @@
 import { browserSessionBindingPath } from "~/shell/browser-transport/contract";
-import { WhatsAppStanding } from "~/shell/onboarding/contract";
+import { WhatsAppStanding } from "~/onboarding/declarations";
 import { UtcTimestamp } from "~/core/_shared/time";
 import { TransactionListResponse } from "~/transactions/declarations";
 import { CurrentUserMetadata } from "~/identity/declarations";

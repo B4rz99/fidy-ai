@@ -1,4 +1,4 @@
-import { Data, Duration, Effect, Option, type Scope } from "effect";
+import { Data, Effect, Option, type Scope } from "effect";
 
 export class ProcessUnavailable extends Data.TaggedError("ProcessUnavailable")<{}> {}
 
@@ -7,22 +7,12 @@ export type TestProcess = Readonly<{
   exited: Effect.Effect<number, ProcessUnavailable>;
 }>;
 
-const releaseMillis = 500;
-
-const terminateMillis = 300;
-
-const killMillis = 1000;
-
 const unavailable = (): ProcessUnavailable => new ProcessUnavailable();
 
 type ProcessReader = ReturnType<Bun.Subprocess<"ignore", "pipe", "ignore">["stdout"]["getReader"]>;
 
 const releaseReader = (reader: ProcessReader): Effect.Effect<void, ProcessUnavailable> =>
   Effect.tryPromise({ try: () => reader.cancel(), catch: unavailable }).pipe(
-    Effect.timeoutOrElse({
-      duration: Duration.millis(releaseMillis),
-      orElse: () => Effect.fail(unavailable()),
-    }),
     Effect.ensuring(Effect.sync(() => reader.releaseLock()))
   );
 
@@ -35,22 +25,8 @@ const stopProcess = (
   child: Bun.Subprocess<"ignore", "pipe", "ignore">
 ): Effect.Effect<void, ProcessUnavailable> =>
   Effect.gen(function* () {
-    yield* Effect.try({ try: () => child.kill("SIGTERM"), catch: unavailable });
-    yield* awaitExit(child).pipe(
-      Effect.timeoutOrElse({
-        duration: Duration.millis(terminateMillis),
-        orElse: () =>
-          Effect.gen(function* () {
-            yield* Effect.try({ try: () => child.kill("SIGKILL"), catch: unavailable });
-            yield* awaitExit(child).pipe(
-              Effect.timeoutOrElse({
-                duration: Duration.millis(killMillis),
-                orElse: () => Effect.fail(unavailable()),
-              })
-            );
-          }),
-      })
-    );
+    yield* Effect.try({ try: () => child.kill("SIGKILL"), catch: unavailable });
+    yield* awaitExit(child);
   });
 
 export const scopedProcess = Effect.fn(function* (

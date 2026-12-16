@@ -1,8 +1,9 @@
 import { type SecureRandom } from "effect/crypto";
 import { BunCrypto, BunFileSystem } from "@effect/platform-bun";
-import { join } from "node:path";
+import { existsSync, watch } from "node:fs";
+import { dirname, join } from "node:path";
 import {
-  Duration,
+  type Cause,
   Effect,
   Fiber,
   FileSystem,
@@ -10,7 +11,6 @@ import {
   Option,
   type PlatformError,
   Result,
-  Schedule,
   Schema,
 } from "effect";
 import { assert, describe, expect, it } from "vitest";
@@ -25,10 +25,6 @@ const processAlive = (pid: number): Effect.Effect<boolean> =>
     },
     catch: () => false,
   }).pipe(Effect.orElseSucceed(() => false));
-
-const readinessAttempts = 20;
-
-const readinessDelay = 100;
 
 const decodePid = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Int));
 
@@ -76,15 +72,22 @@ for(let step=0;step<count;step++){
  content.push({type:'tool_result',tool_use_id:'fixture_'+step,content:mode==='malformed'?'not valid JSON':JSON.stringify(result)});
 }
 await fetch(endpoint,{method:'POST',body:JSON.stringify({model:'fixture-model',tools,messages:[{content}]})});
-await Bun.sleep(1000);
+process.exit(0);
 `;
 
 const fakeCodex = `#!/usr/bin/env bun
 if(process.argv.includes('--version')){console.log('codex-cli 0.160.0');process.exit(0);}
 if(process.argv.includes('login')){
  const mode=await Bun.file(process.cwd()+'/mock-mode.json').json();
- if(mode!=='login-no-authorization')process.stdout.write('https://api.fidyapp.com/oauth/authorize?fixture=synthetic');
- await Bun.sleep(500);
+ if(mode!=='login-no-authorization'){
+  const {existsSync,watch}=await import('node:fs');
+  const published=process.cwd()+'/codex-authorize-url.txt';
+  const watcher=watch(process.cwd());
+  const authorizationPublished=new Promise(resolve=>{const settle=()=>{if(existsSync(published))resolve();};watcher.on('change',settle);settle();});
+  process.stdout.write('https://api.fidyapp.com/oauth/authorize?fixture=synthetic');
+  await authorizationPublished;
+  watcher.close();
+ }
  process.exit(mode==='login-failed'?1:0);
 }
 if(process.argv.includes('app-server')){if(process.argv.includes('version'))console.log(JSON.stringify({managedCodexPath:process.env.CODEX_HOME+'/owned/codex',appServerVersion:'0.160.0'}));process.exit(0);}
@@ -97,7 +100,7 @@ const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({tools,in
 const body=await response.text();
 if(!required||!body.includes('function_call'))process.exit(1);
 await fetch(endpoint,{method:'POST',body:JSON.stringify({tools,input:[{type:'function_call_output',call_id:'fixture_0',output:JSON.stringify({data:[],next:[]})}]})});
-await Bun.sleep(1000);
+process.exit(0);
 `;
 
 const decodeBudget = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
@@ -141,23 +144,29 @@ const run = <A, E>(
     )
   );
 
-const awaitPath = (
-  fs: FileSystem.FileSystem,
-  path: string
-): Effect.Effect<boolean, PlatformError.PlatformError> =>
-  fs.exists(path).pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced(Duration.millis(readinessDelay)),
-      until: (exists) => exists,
-      times: readinessAttempts - 1,
-    })
+const awaitPath = (path: string): Effect.Effect<void, Cause.UnknownError> =>
+  Effect.tryPromise(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const watcher = watch(dirname(path));
+
+        const settle = (): void => {
+          if (!existsSync(path)) return;
+          watcher.close();
+          resolve();
+        };
+
+        watcher.on("change", settle);
+        watcher.on("error", reject);
+        settle();
+      })
   );
 
 const callbackFixture = Effect.fn(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const authorization = join(root, "claude-authorize-url.txt");
 
-  yield* awaitPath(fs, authorization);
+  yield* awaitPath(authorization);
 
   expect(yield* fs.exists(authorization)).toBe(true);
   yield* fs.writeFileString(
@@ -346,7 +355,7 @@ describe("isolated native MCP proof boundary", () => {
 
             const path = join(root, "child-pid.json");
 
-            yield* awaitPath(fs, path);
+            yield* awaitPath(path);
 
             const pid = decodePid(yield* fs.readFileString(path));
             yield* Fiber.interrupt(fiber);

@@ -1,5 +1,4 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
@@ -93,7 +92,7 @@ const historicalPatternJourney = Effect.gen(function* () {
   );
 
   const request = (path: string, method = "GET", payload?: unknown): Effect.Effect<Response> =>
-    TestClock.withLive(Effect.sleep(canonicalRequestProtection.intervalMs)).pipe(
+    fromPromise(() => db.refillRequestBurst(alice.user)).pipe(
       Effect.andThen(
         fromPromise(() =>
           db.send(

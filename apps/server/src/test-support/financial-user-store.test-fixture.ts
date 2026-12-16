@@ -242,6 +242,10 @@ const journeyOn = Effect.fn(function* (runtime: Miniflare, subjects: NativeSubje
     browser,
     directory: first.directory,
     checkWork: (user: string): ReturnType<typeof nativeWorkCheck> => nativeWorkCheck(runtime, user),
+    refillRequestBurst: (user: string): Promise<void> =>
+      owner(user)
+        .exec("DELETE FROM canonical_request_buckets")
+        .then(() => undefined),
   };
 });
 

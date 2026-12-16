@@ -1,3 +1,5 @@
+import { existsSync, watch } from "node:fs";
+import { dirname } from "node:path";
 import { describe } from "vitest";
 import { BunServices } from "@effect/platform-bun";
 import { expect, layer } from "@effect/vitest";
@@ -16,11 +18,19 @@ const conforming = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
 });
 
 const workerReady = (path: string): Promise<void> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      while (!(yield* wait(() => Bun.file(path).exists()))) yield* Effect.sleep("10 millis");
-    }).pipe(Effect.timeout("5 seconds"))
-  );
+  new Promise((resolve, reject) => {
+    const watcher = watch(dirname(path));
+
+    const settle = (): void => {
+      if (!existsSync(path)) return;
+      watcher.close();
+      resolve();
+    };
+
+    watcher.on("change", settle);
+    watcher.on("error", reject);
+    settle();
+  });
 
 type Scenario = "readiness-headers" | "post-headers" | "post-body" | "healthy" | "refused";
 
@@ -259,7 +269,7 @@ const exercise = Effect.fn(function* (
 
   const { child, stdout, stderr } = owned;
 
-  const result = yield* wait(() => child.exited).pipe(Effect.timeout("20 seconds"));
+  const result = yield* wait(() => child.exited);
   const output = yield* wait(() => stdout);
   const diagnostic = yield* wait(() => stderr);
   yield* assertOutcome(
@@ -408,7 +418,7 @@ describe.concurrent("native conformance lifecycle", () => {
           expect(result.stdout).toBe("");
         }),
         { discard: true }
-      ).pipe(Effect.scoped, Effect.timeout("5 seconds"))
+      ).pipe(Effect.scoped)
     );
   });
 });

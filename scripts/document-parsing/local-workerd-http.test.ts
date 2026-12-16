@@ -13,7 +13,7 @@ const drainFirstChunk = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const response = yield* HttpClient.withScope(client).get("https://proof.example/statement");
   yield* Stream.runDrain(response.stream.pipe(Stream.take(1)));
-}).pipe(Effect.scoped, Effect.timeout("1 second"));
+}).pipe(Effect.scoped);
 
 it.live("refuses proof redirects before sending the proof key to another destination", () =>
   Effect.gen(function* () {

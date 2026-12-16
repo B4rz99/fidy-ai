@@ -12,7 +12,6 @@ import { IanaTimeZone } from "~/kernel/context.pure";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
 import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { AtomicBatchRejected } from "~/operations/declarations";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
 const category = "10000000-0000-4000-8000-000000000016";
 
@@ -862,7 +861,7 @@ it("freezes monthly plans, inherits forward without rollover, and isolates owner
       ).toBe("200");
       expect((yield* report("2026-09")).statuses).toEqual([]);
       expect((yield* report("2026-11", 1)).statuses).toEqual([]);
-      yield* Effect.sleep("250 millis");
+      yield* Effect.tryPromise(() => db.refillRequestBurst(db.subjects[0].user));
 
       const renamed = yield* Effect.tryPromise(() =>
         db.send(
@@ -886,9 +885,6 @@ it("freezes monthly plans, inherits forward without rollover, and isolates owner
       ).toBe(400);
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
-
-const canonicalBurstRefill =
-  canonicalRequestProtection.intervalMs * canonicalRequestProtection.burst;
 
 const groupCurrenciesAt = (
   db: Effect.Success<typeof sharedNativeTransactionJourney>,
@@ -983,7 +979,7 @@ it("versions currency for every group member without changing earlier months or 
         error: { code: "validation_failed", fields: [{ path: "cap.currency" }] },
       });
       expect(yield* groupCurrenciesAt(db, "2026-11")).toEqual(["USD", "USD"]);
-      yield* Effect.sleep(canonicalBurstRefill);
+      yield* Effect.tryPromise(() => db.refillRequestBurst(db.subjects[0].user));
 
       yield* Effect.forEach(
         ["2026-10", "2026-11"],

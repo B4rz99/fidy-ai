@@ -10,7 +10,7 @@ import {
 } from "effect";
 import { type Atom, AtomRegistry } from "effect/reactivity";
 import { act } from "react";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
 export const atomReaches: {
   <A>(
@@ -108,6 +108,46 @@ export const rendered = <A>(observe: () => A): Effect.Effect<A> =>
 
     return Effect.sync(() => stopped.abort());
   });
+
+type TimeoutHandle = ReturnType<typeof setTimeout>;
+
+type ScheduleTimeout = (handler: () => void, timeout?: number) => TimeoutHandle;
+
+export const watchTimeouts = (): ((delay: number) => Effect.Effect<void>) => {
+  const schedule: ScheduleTimeout = globalThis.setTimeout;
+  const delays: Array<number> = [];
+  const scheduled = new EventTarget();
+
+  const watched: ScheduleTimeout = (handler, timeout) => {
+    delays.push(timeout ?? 0);
+    scheduled.dispatchEvent(new Event("timeout"));
+
+    return schedule(handler, timeout);
+  };
+
+  vi.stubGlobal("setTimeout", watched);
+
+  return (delay) =>
+    Effect.callback<void>((resume) => {
+      if (delays.includes(delay)) {
+        resume(Effect.void);
+
+        return;
+      }
+
+      const stopped = new AbortController();
+
+      const recheck = (): void => {
+        if (!delays.includes(delay)) return;
+        stopped.abort();
+        resume(Effect.void);
+      };
+
+      scheduled.addEventListener("timeout", recheck, { signal: stopped.signal });
+
+      return Effect.sync(() => stopped.abort());
+    });
+};
 
 export const flushReact: Effect.Effect<void, Cause.UnknownError> = Effect.tryPromise(() =>
   Promise.resolve(act(() => Promise.resolve()))

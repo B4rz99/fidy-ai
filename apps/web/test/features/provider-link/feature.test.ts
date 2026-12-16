@@ -14,11 +14,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
-import { reactRendered } from "../../support/transitions";
+import { reactRendered, watchTimeouts } from "../../support/transitions";
 
 const apiOrigin = "https://api.test.fidyapp.com";
 
 const recoveryCode = "ABCDE-FGHJK-LMNPQ-RSTUV-WXY23";
+
+const providerPollMilliseconds = 1_000;
 
 const prompt = "Protege tu cuenta";
 
@@ -192,6 +194,7 @@ afterEach(() => {
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   Reflect.deleteProperty(navigator, "clipboard");
 });
 
@@ -342,11 +345,18 @@ it("keeps the chosen provider focusable but unavailable while the User completes
 it("links once the provider verifies even when the popup looks closed after leaving Fidy", () =>
   scenario(
     Effect.gen(function* () {
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "Date"],
+        now: Date.UTC(2026, 11, 16, 12, 0, 0, 500),
+      });
+      const pollScheduled = watchTimeouts();
       const container = yield* renderPrompt("missing", linked, ["pending", "verified"]);
       vi.spyOn(window, "open").mockReturnValue(severedPopup());
 
       yield* click(container, "Vincular con Google");
-
+      expect(container.textContent).not.toContain(recoveryCode);
+      yield* pollScheduled(providerPollMilliseconds);
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(providerPollMilliseconds));
       yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
       expect(container.textContent).not.toContain("Cancelaste la vinculación");
     })

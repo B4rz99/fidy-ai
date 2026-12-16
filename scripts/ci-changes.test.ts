@@ -277,8 +277,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("cloudflare-adapters=true\n");
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
-        expect(plan).toContain("cli-native-harness=false
-");
+        expect(plan).toContain("cli-native-harness=false\n");
         expect(plan).toContain("mobile-android=true\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });

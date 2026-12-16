@@ -55,6 +55,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: apps/mobile
           script: |
+            adb shell settings put global hide_error_dialogs 1
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             for port in 8081 4176 4177 4178; do adb reverse tcp:$port tcp:$port; done
             adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true

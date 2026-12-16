@@ -1,10 +1,10 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import {
   type NativeSubject,
-  closeSharedNativeRuntimes,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
+import { closeSharedNativeRuntimes } from "~/test-support/user-store.test-fixture";
 import { type Cause, DateTime, Effect, Array as EffectArray, Option, Schema } from "effect";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Budget, BudgetStatusReport } from "./model.pure";

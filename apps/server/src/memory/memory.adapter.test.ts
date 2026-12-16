@@ -7,11 +7,11 @@ import { ErrorCode } from "~/public-http/declarations";
 import {
   type NativeSubject,
   alice,
-  closeSharedNativeRuntimes,
   seed,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import {
+  closeSharedNativeRuntimes,
   native as fromTestPromise,
   nativeBrowserPlatform,
 } from "~/test-support/user-store.test-fixture";

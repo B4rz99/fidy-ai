@@ -5,12 +5,15 @@ import { afterAll, expect } from "vitest";
 import {
   type NativeSubject,
   category,
-  closeSharedNativeRuntimes,
   makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBillingPlatform,
+} from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 

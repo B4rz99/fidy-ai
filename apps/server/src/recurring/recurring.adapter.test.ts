@@ -1,10 +1,10 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
-import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
-  makeSharedNativeTransactionJourney,
-} from "~/test-support/financial-user-store.test-fixture";
+  nativePurgePlatform,
+} from "~/test-support/user-store.test-fixture";
+import { makeSharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
 import { afterAll, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";

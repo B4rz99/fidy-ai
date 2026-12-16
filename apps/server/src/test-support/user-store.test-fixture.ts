@@ -1,12 +1,14 @@
+import { NodeFileSystem } from "@effect/platform-node";
 import {
   type Cause,
   Clock,
   DateTime,
   Effect,
+  Exit,
   FileSystem,
   Predicate,
   Schema,
-  type Scope,
+  Scope,
 } from "effect";
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
@@ -888,3 +890,94 @@ export const nativeFleetPlatform = createUserPlatform("fleet");
 export const nativeHealthPlatform = createUserPlatform("health");
 
 export const nativeHostedPlatform = createUserPlatform("hosted");
+
+export type NativePlatform = typeof nativeUserPlatform;
+
+type NativeDeployment = Readonly<Record<string, string>>;
+
+type SharedNative = {
+  create: Effect.Success<NativePlatform>;
+  scope: Scope.Closeable;
+  runtime: Miniflare;
+  logs: Array<string>;
+};
+
+const defaultCeiling = "1000000000";
+
+const sharedScope = Scope.makeUnsafe();
+
+const sharedNatives = new Map<NativePlatform, Map<string, SharedNative>>();
+
+const runtimeKey = (deployment: NativeDeployment, ceiling: string): string =>
+  JSON.stringify([
+    ceiling,
+    Object.entries(deployment).toSorted(([left], [right]) => left.localeCompare(right)),
+  ]);
+
+const bootShared = Effect.fnUntraced(function* (
+  entry: Pick<SharedNative, "create" | "logs">,
+  deployment: NativeDeployment,
+  ceiling: string
+) {
+  const scope = yield* Scope.fork(sharedScope, "sequential");
+  const runtime = yield* entry.create(ceiling, entry.logs, deployment).pipe(Scope.provide(scope));
+
+  return { ...entry, scope, runtime };
+});
+
+const sharedEntry = Effect.fnUntraced(function* (
+  platform: NativePlatform,
+  deployment: NativeDeployment,
+  ceiling: string
+) {
+  const byOptions = sharedNatives.get(platform) ?? new Map<string, SharedNative>();
+  sharedNatives.set(platform, byOptions);
+  const key = runtimeKey(deployment, ceiling);
+  const existing = byOptions.get(key);
+
+  if (existing !== undefined) return { byOptions, key, entry: existing };
+
+  const create = yield* platform.pipe(Scope.provide(sharedScope));
+  const entry = yield* bootShared({ create, logs: [] }, deployment, ceiling);
+  byOptions.set(key, entry);
+
+  return { byOptions, key, entry };
+});
+
+export type SharedNativeRuntime = Readonly<{ runtime: Miniflare; logs: ReadonlyArray<string> }>;
+
+export const sharedNativeRuntime = (
+  platform: NativePlatform,
+  deployment: NativeDeployment = {},
+  ceiling: string = defaultCeiling
+): Effect.Effect<SharedNativeRuntime, Effect.Error<NativePlatform>, FileSystem.FileSystem> =>
+  sharedEntry(platform, deployment, ceiling).pipe(
+    Effect.map(({ entry }) => ({ runtime: entry.runtime, logs: entry.logs }))
+  );
+
+export const restartSharedNativeRuntime = Effect.fnUntraced(function* (
+  platform: NativePlatform,
+  deployment: NativeDeployment = {},
+  ceiling: string = defaultCeiling
+) {
+  const { byOptions, key, entry } = yield* sharedEntry(platform, deployment, ceiling);
+  yield* Scope.close(entry.scope, Exit.void);
+  const restarted = yield* bootShared(entry, deployment, ceiling);
+  byOptions.set(key, restarted);
+
+  return restarted.runtime;
+});
+
+export const warmSharedNativeRuntime =
+  (platform: NativePlatform, deployment: NativeDeployment = {}, ceiling: string = defaultCeiling) =>
+  (): Promise<void> =>
+    Effect.runPromise(
+      sharedNativeRuntime(platform, deployment, ceiling).pipe(
+        Effect.flatMap(({ runtime }) => native(() => runtime.ready)),
+        Effect.asVoid,
+        Effect.provide(NodeFileSystem.layer)
+      )
+    );
+
+export const closeSharedNativeRuntimes = (): Promise<void> =>
+  Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedNatives.clear());

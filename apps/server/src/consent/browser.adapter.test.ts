@@ -10,10 +10,9 @@ import {
 } from "~/processing-consent/declarations";
 import {
   type NativeSubject,
-  closeSharedNativeRuntimes,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { closeSharedNativeRuntimes, native } from "~/test-support/user-store.test-fixture";
 
 const path = "/web/consent",
   auth = path + "/authorization",

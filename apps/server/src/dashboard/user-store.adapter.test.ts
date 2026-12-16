@@ -19,9 +19,12 @@ import {
   type Scope,
 } from "effect";
 import { afterAll, expect, it as scenario } from "vitest";
-import { native, nativeCapacityPlatform } from "~/test-support/user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
+  native,
+  nativeCapacityPlatform,
+} from "~/test-support/user-store.test-fixture";
+import {
   makeNativeTransactionJourney,
   seedNativePAT,
   sharedNativeTransactionJourney,

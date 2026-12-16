@@ -21,9 +21,9 @@ runs:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-v2-${{ steps.fingerprint.outputs.key }}
+        key: ${{ runner.os }}-gradle-${{ steps.fingerprint.outputs.key }}
         restore-keys: |
-          ${{ runner.os }}-gradle-v2-
+          ${{ runner.os }}-gradle-
     - name: Install the React Native NDK with retries
       if: ${{ steps.client.outputs.cache-hit != 'true' }}
       shell: bash

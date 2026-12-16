@@ -58,14 +58,17 @@ const run = (command: ReadonlyArray<string>, cwd: string, env: typeof Bun.env): 
   if (result.exitCode !== 0) throw failed(command, result.exitCode);
 };
 
+const fingerprintCli = (): string => {
+  const expoManifest = Bun.pathToFileURL(Bun.resolveSync("expo/package.json", mobileRoot));
+
+  return new URL("bin/fingerprint", expoManifest).pathname;
+};
+
 const nativeFingerprint = (): string =>
   capture(
     [
       process.execPath,
-      new URL(
-        "bin/fingerprint",
-        Bun.pathToFileURL(Bun.resolveSync("expo/package.json", mobileRoot))
-      ).pathname,
+      fingerprintCli(),
       "fingerprint:generate",
       "--platform",
       "android",
@@ -94,18 +97,25 @@ const build = (): void => {
   run(["./gradlew", ...developmentBuild.gradle], `${mobileRoot}android`, env);
 };
 
+const writeKeyOutput = (): Promise<number> => {
+  const output = Bun.env.GITHUB_OUTPUT ?? "";
+
+  if (output.length === 0) throw new Error("GITHUB_OUTPUT is required");
+
+  const key = cacheKey();
+  const file = Bun.file(output);
+  process.stdout.write(`key=${key}\n`);
+
+  return file
+    .exists()
+    .then((exists) => (exists ? file.text() : ""))
+    .then((existing) => Bun.write(output, `${existing}key=${key}\n`));
+};
+
 if (import.meta.main) {
   const command = Bun.argv[2];
-  const output = Bun.env.GITHUB_OUTPUT;
 
   if (command === "build") build();
-  else if (command !== "key") throw new Error("Use key or build");
-  else if (output === undefined || output.length === 0)
-    {throw new Error("GITHUB_OUTPUT is required");}
-  else {
-    const key = cacheKey();
-    const file = Bun.file(output);
-    await Bun.write(output, `${(await file.exists()) ? await file.text() : ""}key=${key}\n`);
-    process.stdout.write(`key=${key}\n`);
-  }
+  else if (command === "key") await writeKeyOutput();
+  else throw new Error("Use key or build");
 }

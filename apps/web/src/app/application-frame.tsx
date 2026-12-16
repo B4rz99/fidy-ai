@@ -1,4 +1,5 @@
 import { useNavigationPreparation } from "./navigation-preparation";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { WhatsAppFirstPrompt } from "@/features/whatsapp-connection/feature";
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
@@ -129,7 +130,7 @@ const ProductApplicationFrame = ({
     >
       {independentControls ? null : (
         <WhatsAppFirstPrompt>
-          <ProviderLinkPrompt />
+          <ProviderLinkPrompt makePoll={makeProviderPoller} />
         </WhatsAppFirstPrompt>
       )}
       <Outlet />

@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
-import { closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
+import { type ProviderPoll, closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
 import type { AuthenticationProvider, WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
@@ -21,6 +21,7 @@ type LinkViewState =
 type LinkCommand = Readonly<{
   provider: AuthenticationProvider;
   popup: Window;
+  poll: ProviderPoll;
   onOutcome: (outcome: LinkOutcome) => void;
 }>;
 
@@ -48,12 +49,14 @@ const useLinkActions = ({
   run,
   setStanding,
   setDismissed,
+  makePoll,
 }: Readonly<{
   state: LinkViewState;
   setState: (value: LinkViewState) => void;
   run: (input: LinkCommand | typeof Atom.Interrupt) => void;
   setStanding: (standing: "established" | "missing") => void;
   setDismissed: (dismissed: boolean) => void;
+  makePoll: () => ProviderPoll;
 }>): LinkActions => {
   const start = (provider: AuthenticationProvider): void => {
     if (state.status === "waiting") return;
@@ -69,6 +72,7 @@ const useLinkActions = ({
     run({
       provider,
       popup: popup.value,
+      poll: makePoll(),
       onOutcome: (outcome) => {
         if (outcome.status === "linked") setStanding("established");
         setState(outcome);
@@ -92,7 +96,9 @@ const useLinkActions = ({
   return { start, cancel, dismiss };
 };
 
-export const ProviderLinkPrompt = (): JSX.Element => {
+export const ProviderLinkPrompt = ({
+  makePoll,
+}: Readonly<{ makePoll: () => ProviderPoll }>): JSX.Element => {
   const router = useRouter();
   const standing = useAtomValue(providerCredentialStanding);
   const setStanding = useAtomSet(providerCredentialStanding);
@@ -108,6 +114,7 @@ export const ProviderLinkPrompt = (): JSX.Element => {
     run,
     setStanding,
     setDismissed,
+    makePoll,
   });
 
   if (state.status === "disclosed") {

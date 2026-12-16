@@ -3,7 +3,7 @@ import { maintenanceStoreHistory } from "~/maintenance/maintenance";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { afterAll, beforeAll, expect } from "vitest";
-import { Config, Effect, Exit, FileSystem, Schema, Scope } from "effect";
+import { Config, Effect, Exit, FileSystem, Predicate, Schema, Scope } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { newId } from "~/secret-material/secret-material";
@@ -13,9 +13,23 @@ import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fi
 const criticalMigration = (message: string): boolean =>
   message.includes("component=sqlite operation=user state=migration-failed severity=critical");
 
+const ReleaseJson = Schema.fromJsonString(
+  Schema.Struct({
+    mode: Schema.String,
+    release: Schema.String,
+    now: Schema.Number,
+  })
+);
+
+const stoppedProbe = "it is not currently running";
+
 const sharedProbe = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
+
+  const directory = yield* fs.makeTempDirectoryScoped({
+    prefix: "fidy-native-migrations-",
+  });
+
   const contents = yield* workerSource(storeWorker("./runtime/store-migrations.test-fixture.ts"));
   const logs: string[] = [];
 
@@ -36,13 +50,24 @@ const sharedProbe = Effect.gen(function* () {
             MigrationRelease: { type: "durable-object", storage: "sqlite" },
           },
           env: {
-            PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
-            RELEASES: { type: "durable-object", worker: "schema", exportName: "MigrationRelease" },
+            PROBE: {
+              type: "durable-object",
+              worker: "schema",
+              exportName: "MigrationProbe",
+            },
+            RELEASES: {
+              type: "durable-object",
+              worker: "schema",
+              exportName: "MigrationRelease",
+            },
           },
           manifest: {
             mainModule: "index.mjs",
             modules: {
-              "index.mjs": { type: "esm", contents: contents + "\nexport default {};" },
+              "index.mjs": {
+                type: "esm",
+                contents: contents + "\nexport default {};",
+              },
             },
           },
         },
@@ -77,23 +102,34 @@ const probe = Effect.gen(function* () {
   const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
   const opened = { previously: false };
 
-  const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
+  const activate = Effect.fnUntraced(function* (mode: string, release: string, now: number = 1000) {
     const offset = logs.length;
+
+    const body: string = yield* Schema.encodeEffect(ReleaseJson)({
+      mode,
+      release,
+      now,
+    });
 
     const published = yield* native(() =>
       releases
         .getByName("release")
-        .fetch("https://release.invalid/", {
-          method: "PUT",
-          body: JSON.stringify({ mode, release, now }),
-        })
+        .fetch("https://release.invalid/", { method: "PUT", body })
         .then((reply) => reply.status)
     );
 
     expect(published).toBe(204);
 
     if (opened.previously) {
-      yield* native(() => mf.unsafeEvictDurableObject("schema", "MigrationProbe", { name }));
+      yield* native(() =>
+        mf
+          .unsafeEvictDurableObject("schema", "MigrationProbe", { name })
+          .catch((error: unknown) =>
+            Predicate.isError(error) && error.message.includes(stoppedProbe)
+              ? undefined
+              : Promise.reject(error)
+          )
+      );
     }
 
     opened.previously = true;
@@ -122,7 +158,12 @@ const probe = Effect.gen(function* () {
         .then((reply) => reply.json())
     );
 
-    return { request, exec, measure, messages: (): ReadonlyArray<string> => logs.slice(offset) };
+    return {
+      request,
+      exec,
+      measure,
+      messages: (): ReadonlyArray<string> => logs.slice(offset),
+    };
   });
 
   return activate;

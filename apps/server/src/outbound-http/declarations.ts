@@ -136,6 +136,10 @@ export type ProviderOidcHttpService = Readonly<{
   ) => Effect.Effect<OutboundHttpResponse, OutboundHttpFailure | Cause.TimeoutError>;
 }>;
 
+export type AppleSigningKeysHttpService = Readonly<{
+  signingKeys: Effect.Effect<OutboundHttpResponse, OutboundHttpFailure | Cause.TimeoutError>;
+}>;
+
 export type CliReleaseHttpService = Readonly<{
   readLatest: Effect.Effect<OutboundHttpResponse, OutboundHttpFailure>;
 }>;

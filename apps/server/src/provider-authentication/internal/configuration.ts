@@ -8,12 +8,15 @@ const bindingNames = {
     id: "GOOGLE_CLIENT_ID",
     secret: "GOOGLE_CLIENT_SECRET",
     redirect: "GOOGLE_REDIRECT_URI",
+    sameSite: "Lax",
   },
   microsoft: {
     id: "MICROSOFT_CLIENT_ID",
     secret: "MICROSOFT_CLIENT_SECRET",
     redirect: "MICROSOFT_REDIRECT_URI",
+    sameSite: "Lax",
   },
+  apple: { id: "APPLE_SERVICES_ID", redirect: "APPLE_REDIRECT_URI", sameSite: "None" },
 } as const;
 
 const apiOrigins = new Map<string, string>([
@@ -27,6 +30,7 @@ type ProviderSettings = Readonly<{
   redirectUri: string;
   configured: boolean;
   cookieName: `__Host-fidy_${AuthenticationProvider}`;
+  cookieSameSite: "Lax" | "None";
 }>;
 
 export const providerConfiguration = ({
@@ -38,18 +42,18 @@ export const providerConfiguration = ({
 }>): ProviderSettings => {
   const names = bindingNames[provider];
   const clientId = environment[names.id] ?? "";
-  const secret = environment[names.secret] ?? "";
+  const secretPresent = !("secret" in names) || (environment[names.secret] ?? "").length > 0;
   const redirectUri = environment[names.redirect] ?? "";
-  const origin = apiOrigins.get(environment.BROWSER_ORIGIN);
+  const origin = apiOrigins.get(environment.BROWSER_ORIGIN) ?? "";
 
   return {
     clientId,
     redirectUri,
     configured:
-      clientId.length > 0 &&
-      secret.length > 0 &&
-      origin !== undefined &&
+      secretPresent &&
+      [clientId, origin].every((value) => value.length > 0) &&
       redirectUri === `${origin}/providers/${provider}/callback`,
     cookieName: `__Host-fidy_${provider}`,
+    cookieSameSite: names.sameSite,
   };
 };

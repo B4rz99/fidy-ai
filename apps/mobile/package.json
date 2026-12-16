@@ -26,6 +26,7 @@
     "@formatjs/intl-segmenter": "12.3.5",
     "effect": "4.2.1",
     "expo": "58.1.2",
+    "expo-apple-authentication": "58.0.3",
     "expo-clipboard": "58.0.4",
     "expo-constants": "58.0.16",
     "expo-dev-client": "58.0.22",

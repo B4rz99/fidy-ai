@@ -141,7 +141,11 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
         );
 
-        yield* runBridge({ host: "127.0.0.1", port: testBridgePort }).pipe(
+        yield* runBridge({
+          host: "127.0.0.1",
+          port: testBridgePort,
+          fixtureOrigin: server.fixtures,
+        }).pipe(
           Effect.provideContext(services),
           Effect.provideService(ProviderSheet, dismissingSheet),
           Effect.forkScoped
@@ -217,7 +221,11 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
         );
 
-        yield* runBridge({ host: "127.0.0.1", port: abandonedBridgePort }).pipe(
+        yield* runBridge({
+          host: "127.0.0.1",
+          port: abandonedBridgePort,
+          fixtureOrigin: server.fixtures,
+        }).pipe(
           Effect.provideContext(services),
           Effect.provideService(ProviderSheet, dismissingSheet),
           Effect.provideService(Tracer.Tracer, recordingTracer),

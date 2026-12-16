@@ -21,10 +21,10 @@ const mascot = new URL("../assets/access/mascot.webp", import.meta.url).href;
 
 const habitat = new URL("../assets/access/habitat-ceiba.webp", import.meta.url).href;
 
-export type AccessMethod = "google" | "microsoft" | "email" | "whatsapp";
+export type AccessMethod = "apple" | "google" | "microsoft" | "email" | "whatsapp";
 
 export const AccessMethodIcon = ({ method }: Readonly<{ method: AccessMethod }>): JSX.Element =>
-  method === "google" || method === "microsoft" ? (
+  method === "apple" || method === "google" || method === "microsoft" ? (
     <ProviderIcon provider={method} />
   ) : (
     <HugeiconsIcon
@@ -94,6 +94,7 @@ export const AccessHeading = (props: AccessHeadingProps): JSX.Element => (
 );
 
 const methodLabels: Readonly<Record<AccessMethod, string>> = {
+  apple: "Apple",
   google: "Google",
   microsoft: "Microsoft",
   email: "correo verificado",
@@ -110,7 +111,7 @@ export const AccessAlternatives = ({
   choose,
 }: Readonly<{ exclude: AccessMethod; choose: (method: AccessMethod) => void }>): JSX.Element => (
   <nav data-access-alternatives="" aria-label="Otros métodos de inicio de sesión">
-    {(["google", "microsoft", exclude === "email" ? "whatsapp" : "email"] as const).map(
+    {(["apple", "google", "microsoft", exclude === "email" ? "whatsapp" : "email"] as const).map(
       (method) => (
         <AccessAction
           key={method}

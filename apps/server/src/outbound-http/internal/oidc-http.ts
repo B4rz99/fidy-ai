@@ -2,6 +2,7 @@ import { Effect, Redacted } from "effect";
 import { FetchHttpClient, HttpBody, type HttpClient, HttpClientRequest } from "effect/http";
 import { providerTransport } from "./transport";
 import {
+  type AppleSigningKeysHttpService,
   ProviderOidcHttpRequest,
   type ProviderOidcHttpService,
 } from "~/outbound-http/declarations";
@@ -58,3 +59,14 @@ export const oidcHttp = (
     },
   };
 };
+
+export const appleSigningKeysHttp = (
+  httpClient: HttpClient.HttpClient
+): AppleSigningKeysHttpService => ({
+  signingKeys: providerTransport("apple")(httpClient)
+    .execute(HttpClientRequest.get("https://appleid.apple.com/auth/keys"), maximumResponseBytes)
+    .pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      Effect.timeout("5 seconds")
+    ),
+});

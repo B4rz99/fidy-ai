@@ -1,12 +1,19 @@
 import { Effect, FiberSet, Match, Option, Queue, Schedule, Schema } from "effect";
 import { type AppCommand, type AppServices, runCommand } from "@/commands/catalog";
+import {
+  AppleSignIns,
+  appleThroughSheet,
+  developmentFixtureOrigin,
+} from "@/commands/apple-sign-in.fixture";
 import { LoginApproval } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { ProviderSheet } from "@/features/authentication/contract";
 import { SessionFailure } from "@/session/contract";
 import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 
-export type BridgeServices = Exclude<AppServices, LoginApproval | ProviderSheets> | ProviderSheet;
+export type BridgeServices =
+  | Exclude<AppServices, LoginApproval | ProviderSheets | AppleSignIns>
+  | ProviderSheet;
 
 const decodeFrame = Schema.decodeUnknownOption(ToAppFrame);
 
@@ -22,11 +29,17 @@ const replyTo = (command: AppCommand): Effect.Effect<FromApp, never, AppServices
 
 const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRefused" });
 
-const connection = Effect.fn("RemoteBridge.connection")(function* (origin: string) {
+type BridgeTarget = Readonly<{ origin: string; fixtureOrigin: string }>;
+
+const connection = Effect.fn("RemoteBridge.connection")(function* ({
+  origin,
+  fixtureOrigin,
+}: BridgeTarget) {
   const run = yield* FiberSet.makeRuntime<BridgeServices>();
   const approvals = yield* Queue.unbounded<boolean>();
   const sheet = yield* ProviderSheet;
   const sheets = ProviderSheets.of({ as: () => sheet });
+  const apples = AppleSignIns.of({ as: () => appleThroughSheet({ sheet, fixtureOrigin }) });
 
   yield* Effect.callback<void>((resume) => {
     const socket = new WebSocket(origin);
@@ -52,6 +65,7 @@ const connection = Effect.fn("RemoteBridge.connection")(function* (origin: strin
                   replyTo(command).pipe(
                     Effect.provideService(LoginApproval, approval),
                     Effect.provideService(ProviderSheets, sheets),
+                    Effect.provideService(AppleSignIns, apples),
                     Effect.map(send)
                   ),
                 Approval: ({ approved }) => Queue.offer(approvals, approved),
@@ -72,11 +86,16 @@ const connection = Effect.fn("RemoteBridge.connection")(function* (origin: strin
 export const runBridge = ({
   host,
   port,
-}: Readonly<{ host: string; port: number }>): Effect.Effect<never, never, BridgeServices> =>
-  connection(`ws://${host}:${port}`).pipe(
+  fixtureOrigin,
+}: Readonly<{ host: string; port: number; fixtureOrigin: string }>): Effect.Effect<
+  never,
+  never,
+  BridgeServices
+> =>
+  connection({ origin: `ws://${host}:${port}`, fixtureOrigin }).pipe(
     Effect.repeat(Schedule.spaced("1 second")),
     Effect.andThen(Effect.never)
   );
 
 export const runDevelopmentBridge = (host: string): Effect.Effect<never, never, BridgeServices> =>
-  runBridge({ host, port: bridgePort });
+  runBridge({ host, port: bridgePort, fixtureOrigin: developmentFixtureOrigin(host) });

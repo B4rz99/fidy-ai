@@ -36,6 +36,21 @@ export const authorizationUrl = ({
 }>): string => {
   const configuration = providerConfiguration({ environment, provider });
 
+  if (provider === "apple") {
+    const apple = new URL("https://appleid.apple.com/auth/authorize");
+    apple.search = new URLSearchParams({
+      client_id: configuration.clientId,
+      redirect_uri: configuration.redirectUri,
+      response_type: "code id_token",
+      response_mode: "form_post",
+      scope: "email",
+      state,
+      nonce,
+    }).toString();
+
+    return apple.href;
+  }
+
   const authorization = new URL(
     provider === "google"
       ? "https://accounts.google.com/o/oauth2/v2/auth"
@@ -120,8 +135,11 @@ export const verifierCookie = ({
   environment: ProviderConfiguration;
   provider: AuthenticationProvider;
   verifier: string;
-}>): string =>
-  `${providerConfiguration({ environment, provider }).cookieName}=${verifier}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
+}>): string => {
+  const { cookieName, cookieSameSite } = providerConfiguration({ environment, provider });
+
+  return `${cookieName}=${verifier}; Path=/; HttpOnly; Secure; SameSite=${cookieSameSite}; Max-Age=600`;
+};
 
 export const appTicketResponse = (ticket: string): Response =>
   providerJson({ body: { ticket }, status: successStatus });

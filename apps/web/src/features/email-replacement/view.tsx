@@ -231,7 +231,7 @@ export const EmailReplacementView = ({
       <p className="settings-section-description">
         Si ya tienes un correo verificado, seguirá activo hasta verificar el nuevo.
         <br />
-        Iniciar sesión con Google o Microsoft no establece este correo.
+        Iniciar sesión con Apple, Google o Microsoft no establece este correo.
       </p>
       <div className="settings-section-actions">{replacementContent(props)}</div>
     </div>

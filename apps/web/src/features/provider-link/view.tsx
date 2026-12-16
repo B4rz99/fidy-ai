@@ -1,10 +1,11 @@
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import type { LinkProvider } from "@/browser/provider-popup";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option, Redacted } from "effect";
 import { type JSX, useId, useState } from "react";
 import { sensitiveClipboardLifetime } from "@/browser/sensitive-clipboard";
 import { SensitiveClipboardBoundary } from "@/browser/use-sensitive-clipboard";
-import type { AuthenticationProvider, BackupRecoveryCode } from "@/transport/client";
+import type { BackupRecoveryCode } from "@/transport/client";
 import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import {
   AlertFeedback,
@@ -67,7 +68,7 @@ const feedback: Readonly<Record<FeedbackStatus, Feedback>> = {
   },
 };
 
-const providers: ReadonlyArray<Readonly<{ provider: AuthenticationProvider; label: string }>> = [
+const providers: ReadonlyArray<Readonly<{ provider: LinkProvider; label: string }>> = [
   { provider: "google", label: "Vincular con Google" },
   { provider: "microsoft", label: "Vincular con Microsoft" },
 ];
@@ -160,7 +161,7 @@ const LinkActions = ({
   onDismiss,
 }: Readonly<{
   waiting: boolean;
-  onStart: (provider: AuthenticationProvider) => void;
+  onStart: (provider: LinkProvider) => void;
   onCancel: () => void;
   onDismiss: (origin: Element) => void;
 }>): JSX.Element => (
@@ -204,7 +205,7 @@ export const LinkOffer = ({
   onDismiss,
 }: Readonly<{
   status: "idle" | FeedbackStatus;
-  onStart: (provider: AuthenticationProvider) => void;
+  onStart: (provider: LinkProvider) => void;
   onCancel: () => void;
   onDismiss: (origin: Element) => void;
 }>): JSX.Element => {
@@ -240,7 +241,7 @@ export const LinkOfferControl = ({
   onDismiss,
 }: Readonly<{
   status: "idle" | FeedbackStatus;
-  onStart: (provider: AuthenticationProvider) => void;
+  onStart: (provider: LinkProvider) => void;
   onCancel: () => void;
   onDismiss: (origin: Element) => void;
 }>): JSX.Element => (

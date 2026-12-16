@@ -80,7 +80,7 @@ const EmailForm = ({ pairing }: Readonly<{ pairing: BrowserLoginPairing }>): JSX
           disabled={busy}
         />
         <p data-access-helper="">
-          Puede ser distinto del correo de Google o Microsoft con el que creaste tu cuenta.
+          Puede ser distinto del correo de Apple, Google o Microsoft con el que creaste tu cuenta.
         </p>
         <AccessAction kind="primary" disabled={busy} type="submit">
           {busy ? <Spinner /> : null}Enviar código

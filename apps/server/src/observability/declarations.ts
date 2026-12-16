@@ -129,6 +129,7 @@ export const TelemetryRegistry = {
     "cloudflare-dns",
     "google",
     "microsoft",
+    "apple",
     "cloudflare-workers",
     "openai",
     "kapso",

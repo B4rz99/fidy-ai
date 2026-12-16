@@ -2,6 +2,7 @@ import { ownNativeFetch } from "@fidy/server/native-http";
 import { Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "./composition";
+import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
 import { LoginApproval } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
@@ -20,6 +21,7 @@ export type HeadlessApp =
   | AppCore
   | LoginApproval
   | ProviderSheets
+  | AppleSignIns
   | ExternalPage
   | RecoveryClipboard
   | Navigator
@@ -34,6 +36,7 @@ export const headlessApp = ({
     Layer.provideMerge(Navigator.memory),
     Layer.provideMerge(LoginApproval.layer(fixtureOrigin)),
     Layer.provideMerge(ProviderSheets.fixture),
+    Layer.provideMerge(AppleSignIns.layer(fixtureOrigin)),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(SecureStorage.memory),

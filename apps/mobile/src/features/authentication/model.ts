@@ -30,7 +30,7 @@ import {
   ExternalPage,
   type Intent,
   type Provider,
-  type ProviderSheet,
+  type ProviderSurfaces,
   RecoveryClipboard,
   RecoveryCode,
   Refused,
@@ -173,12 +173,12 @@ const restartChoosing = (
 type SignIn = Readonly<{
   registry: AtomRegistry.AtomRegistry;
   attempt: Attempt;
-  sheet: ProviderSheet["Service"];
+  surfaces: ProviderSurfaces;
 }>;
 
 const signInWith = (
   { owner, client, apiOrigin }: Dependencies,
-  { registry, attempt, sheet }: SignIn
+  { registry, attempt, surfaces }: SignIn
 ): Effect.Effect<void> => {
   const showRecoveryCode = (code: Redacted.Redacted<BackupRecoveryCode>): Effect.Effect<void> =>
     Effect.andThen(
@@ -189,7 +189,7 @@ const signInWith = (
   const approve = (
     pairing: Parameters<typeof approveWithProvider>[1]
   ): Effect.Effect<void, SessionFailure> =>
-    approveWithProvider({ client, apiOrigin, sheet, ...attempt }, pairing).pipe(
+    approveWithProvider({ client, apiOrigin, surfaces, ...attempt }, pairing).pipe(
       Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: showRecoveryCode }))
     );
 
@@ -245,10 +245,10 @@ const resumedOrFailed = (
 const continueWithProvider = (
   dependencies: Dependencies,
   attempts: FiberHandle.FiberHandle<void, never>
-): ((provider: Provider, sheet: ProviderSheet["Service"]) => Effect.Effect<void>) =>
+): ((provider: Provider, surfaces: ProviderSurfaces) => Effect.Effect<void>) =>
   Effect.fn("AuthenticationModel.continueWith")(function* (
     provider: Provider,
-    sheet: ProviderSheet["Service"]
+    surfaces: ProviderSurfaces
   ) {
     const { owner } = dependencies;
     const chosenIn = yield* owner.registry;
@@ -274,7 +274,7 @@ const continueWithProvider = (
     );
 
     const fiber = yield* FiberHandle.run(attempts)(
-      signInWith(dependencies, { registry, attempt, sheet })
+      signInWith(dependencies, { registry, attempt, surfaces })
     );
 
     yield* Fiber.await(fiber);
@@ -363,10 +363,7 @@ export class AuthenticationModel extends Context.Service<
     readonly chooseIntent: (intent: Intent) => Effect.Effect<void>;
     readonly acceptConsent: (accepted: boolean) => Effect.Effect<void>;
     readonly loadDisclosure: Effect.Effect<void>;
-    readonly continueWith: (
-      provider: Provider,
-      sheet: ProviderSheet["Service"]
-    ) => Effect.Effect<void>;
+    readonly continueWith: (provider: Provider, surfaces: ProviderSurfaces) => Effect.Effect<void>;
     readonly cancel: Effect.Effect<void>;
     readonly acknowledgeRecoveryCode: Effect.Effect<void>;
     readonly openPolicy: Effect.Effect<void>;

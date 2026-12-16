@@ -1,4 +1,8 @@
-const providerReturnPaths = new Set(["/auth/google-return", "/auth/microsoft-return"]);
+const providerReturnPaths = new Set([
+  "/auth/google-return",
+  "/auth/microsoft-return",
+  "/auth/apple-return",
+]);
 
 const closeProviderReturn = (): void => {
   const root = document.querySelector("#root") ?? document.body;

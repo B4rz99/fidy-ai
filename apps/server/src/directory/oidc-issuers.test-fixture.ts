@@ -6,4 +6,7 @@ export const issuerOf = (company: string): string =>
 export const fixtureProviderIssuers = {
   google: "https://accounts.google.com",
   microsoft: issuerOf(fixtureTenant),
+  apple: "https://appleid.apple.com",
 } as const;
+
+export const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-token";

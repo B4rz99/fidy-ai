@@ -1,4 +1,4 @@
-import { Clock, Effect, Predicate } from "effect";
+import { Clock, Effect, Predicate, Schema } from "effect";
 import { userStoreHistory } from "~/user-store/user-store";
 import { maintenanceStoreHistory } from "~/maintenance/maintenance";
 import { erasureStoreHistory } from "~/erasure-store/erasure-store";
@@ -129,10 +129,71 @@ const selectedHistory = (mode: keyof typeof owners | keyof typeof histories): St
   return { owner: "user", steps: histories[mode] };
 };
 
+type ProbeMode = keyof typeof owners | keyof typeof histories;
+
+const ProbeRelease = Schema.Struct({
+  mode: Schema.String,
+  release: Schema.String,
+  now: Schema.Finite,
+}).pipe(Schema.fromJsonString);
+
+type ProbeRelease = typeof ProbeRelease.Type;
+
+const isProbeMode = (mode: string): mode is ProbeMode => mode in owners || mode in histories;
+
 type FixtureEnvironment = {
-  MODE: keyof typeof owners | keyof typeof histories;
-  RELEASE: string;
-  NOW: string;
+  RELEASES: DurableObjectNamespace;
+};
+
+const releaseUrl = "https://release.invalid/";
+
+export class MigrationRelease extends DurableObject<FixtureEnvironment> {
+  override fetch(request: Request): Promise<Response> {
+    if (request.method === "PUT") {
+      return request.text().then((release) => {
+        this.ctx.storage.kv.put("release", release);
+
+        return new Response(null, { status: 204 });
+      });
+    }
+
+    return Promise.resolve(new Response(String(this.ctx.storage.kv.get("release"))));
+  }
+}
+
+const openRelease = (
+  storage: DurableObjectStorage,
+  { mode, release, now }: ProbeRelease,
+  sample: (size: number) => void
+): Promise<void> => {
+  if (!isProbeMode(mode)) return Promise.reject(new Error("Unknown probe mode " + mode));
+
+  if (mode === "inspect") return Promise.resolve();
+
+  const history = selectedHistory(mode);
+
+  const runtime = createStoreRuntime({
+    storage: observeStorage(storage, mode, sample),
+    owner: history.owner,
+    ceilingBytes: "1000000000",
+  });
+
+  return runtime.runPromise(
+    Effect.gen(function* () {
+      const live = yield* Clock.Clock;
+      yield* openSqliteStore(history, release).pipe(
+        Effect.provideService(Clock.Clock, {
+          currentTimeNanos: live.currentTimeNanos,
+          currentTimeNanosUnsafe: () => live.currentTimeNanosUnsafe(),
+          monotonicTimeNanos: live.monotonicTimeNanos,
+          monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+          sleep: (duration) => live.sleep(duration),
+          currentTimeMillis: Effect.succeed(now),
+          currentTimeMillisUnsafe: () => now,
+        })
+      );
+    })
+  );
 };
 
 export class MigrationProbe extends DurableObject<FixtureEnvironment> {
@@ -143,39 +204,17 @@ export class MigrationProbe extends DurableObject<FixtureEnvironment> {
     this.initialBytes = state.storage.sql.databaseSize;
     this.peakBytes = this.initialBytes;
 
-    if (env.MODE === "inspect") return;
-
-    const storage = observeStorage(state.storage, env.MODE, (size) => {
-      this.peakBytes = Math.max(this.peakBytes, size);
-    });
-
-    const history = selectedHistory(env.MODE);
-
-    const runtime = createStoreRuntime({
-      storage,
-      owner: history.owner,
-      ceilingBytes: "1000000000",
-    });
-
     state.waitUntil(
       state.blockConcurrencyWhile(() =>
-        runtime.runPromise(
-          Effect.gen(function* () {
-            const live = yield* Clock.Clock;
-            const now = Number(env.NOW);
-            yield* openSqliteStore(history, env.RELEASE).pipe(
-              Effect.provideService(Clock.Clock, {
-                currentTimeNanos: live.currentTimeNanos,
-                currentTimeNanosUnsafe: () => live.currentTimeNanosUnsafe(),
-                monotonicTimeNanos: live.monotonicTimeNanos,
-                monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
-                sleep: (duration) => live.sleep(duration),
-                currentTimeMillis: Effect.succeed(now),
-                currentTimeMillisUnsafe: () => now,
-              })
-            );
-          })
-        )
+        env.RELEASES.getByName("release")
+          .fetch(releaseUrl)
+          .then((reply) => reply.text())
+          .then(Schema.decodeUnknownPromise(ProbeRelease))
+          .then((release) =>
+            openRelease(state.storage, release, (size) => {
+              this.peakBytes = Math.max(this.peakBytes, size);
+            })
+          )
       )
     );
   }

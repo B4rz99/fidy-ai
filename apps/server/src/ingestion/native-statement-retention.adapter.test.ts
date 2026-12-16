@@ -13,7 +13,7 @@ import {
   warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

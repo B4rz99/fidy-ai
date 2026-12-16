@@ -17,7 +17,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { nativeGrantWithScopes } from "./native-grant.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+beforeAll(nativeOAuthPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

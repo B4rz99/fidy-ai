@@ -13,7 +13,7 @@ import type { ReviewCommand } from "~/ingestion/model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
 
-beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+beforeAll(nativeOAuthPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

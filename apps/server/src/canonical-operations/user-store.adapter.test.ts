@@ -16,7 +16,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

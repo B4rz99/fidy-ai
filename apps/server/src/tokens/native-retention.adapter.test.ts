@@ -15,7 +15,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 
-beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

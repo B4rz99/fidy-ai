@@ -27,7 +27,7 @@ const path = "/web/consent",
 const grantId = "30000000-0000-4000-8000-000000000000",
   remoteGrant = "30000000-0000-4000-8000-000000000001";
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

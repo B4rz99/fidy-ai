@@ -13,7 +13,7 @@ import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
 
-beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

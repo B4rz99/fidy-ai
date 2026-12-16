@@ -440,7 +440,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
 
 afterEach(() => vi.useRealTimers());
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

@@ -14,7 +14,7 @@ const day = 86400000;
 
 const binding = "Fidy-Session-Binding";
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

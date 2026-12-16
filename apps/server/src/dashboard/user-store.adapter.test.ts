@@ -65,7 +65,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 });
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

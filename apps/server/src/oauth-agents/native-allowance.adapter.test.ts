@@ -13,7 +13,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { nativeGrant, tokenPair } from "./native-grant.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+beforeAll(nativeOAuthPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

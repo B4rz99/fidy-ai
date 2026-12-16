@@ -260,7 +260,7 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
 
         if (!certs.has(request.url)) return new Response(null, { status: 404 });
 
-        if (stalledLookup) yield* Effect.sleep("30 seconds");
+        if (stalledLookup) yield* Effect.never;
         const keys = yield* Effect.tryPromise(() => signingKeys(keyId));
         const jwk = yield* Effect.tryPromise(() => exportJWK(keys.publicKey));
 

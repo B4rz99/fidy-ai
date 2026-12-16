@@ -84,6 +84,34 @@ export const settledCount =
           ...params
         );
 
+export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
+
+/** Waits until a Worker isolate with virtual timers scheduled `count` timers in a delay range. */
+export const scheduledTimers = (
+  owner: SettledOwner,
+  range: Readonly<{ count: number; minDelay: number; maxDelay: number }>
+): Effect.Effect<void> =>
+  native(() =>
+    owner.fetch(
+      "https://fixture.invalid/virtual-timers?" +
+        new URLSearchParams({
+          scheduled: String(range.count),
+          minDelay: String(range.minDelay),
+          maxDelay: String(range.maxDelay),
+        }).toString(),
+      { method: "POST", body: "" }
+    )
+  ).pipe(Effect.asVoid);
+
+/** Moves virtual time forward in a Worker isolate with virtual timers, firing due timers. */
+export const advanceTimers = (owner: SettledOwner, milliseconds: number): Effect.Effect<void> =>
+  native(() =>
+    owner.fetch("https://fixture.invalid/virtual-timers?advance=" + String(milliseconds), {
+      method: "POST",
+      body: "",
+    })
+  ).pipe(Effect.asVoid);
+
 type NativeStub = ReturnType<
   Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>["getByName"]
 >;

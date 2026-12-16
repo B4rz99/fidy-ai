@@ -4,8 +4,19 @@ import { Clock, Effect, Predicate, Schema } from "effect";
 import { expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
 import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
-import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
-import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  nativeGrant,
+  nativeGrantWithScopes,
+  protocolFor,
+  tokenPair,
+} from "./native-grant.test-fixture";
+import {
+  advanceTimers,
+  native,
+  nativeOAuthPlatform,
+  scheduledTimers,
+  virtualTimersDeployment,
+} from "~/test-support/user-store.test-fixture";
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());
@@ -136,7 +147,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "releases eight occupied MCP slots at the original credential expiry and accepts a new resident",
     () =>
       Effect.gen(function* () {
-        const { runtime, credential, owner } = yield* nativeGrant;
+        const { runtime, credential, owner } = yield* nativeGrantWithScopes(
+          ["read", "write"],
+          nativeOAuthPlatform,
+          virtualTimersDeployment
+        );
 
         const current = yield* Clock.currentTimeMillis,
           originalExpiry = current + 4000;
@@ -163,9 +178,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "UPDATE oauth_credentials SET expires_at_ms=? WHERE kind='access'",
           current + 60000
         );
-        expect((yield* native(() => first.read()).pipe(Effect.timeout("10 seconds"))).done).toBe(
-          true
-        );
+        yield* scheduledTimers(owner.user, { count: 8, minDelay: 1000, maxDelay: 4000 });
+        yield* advanceTimers(owner.user, 4000);
+        expect((yield* native(() => first.read())).done).toBe(true);
         yield* holdSubscription(subscribe);
       })
   );

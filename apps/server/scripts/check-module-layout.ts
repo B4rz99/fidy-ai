@@ -49,6 +49,7 @@ const sharedTestSupportFiles = new Set([
   "storage-forward-repair.test-fixture.ts",
   "user-clock.test-fixture.ts",
   "user-store.test-fixture.ts",
+  "virtual-timers.test-fixture.ts",
 ]);
 
 const sharedTestSupport = Array.from(

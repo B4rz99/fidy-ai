@@ -99,7 +99,7 @@
     "test:hosted-inference": "bun --bun vitest run src/hosted-inference/conformance.test.ts src/hosted-inference/operations.test.ts src/hosted-inference/openai.test.ts --coverage.enabled=false",
     "test:pure": "bun --bun vitest run --config vitest.pure.config.ts",
     "test:cloudflare": "bun --bun vitest run --config tools/cloudflare/vitest.config.ts",
-    "test:cloudflare:watchdog-measure": "FIDY_MEASURE_WATCHDOG=1 bun --bun vitest run --config tools/cloudflare/vitest.config.ts --testTimeout=65000 --coverage.enabled=false src/maintenance/watchdog-traversal.adapter.test.ts",
+    "test:cloudflare:watchdog-measure": "FIDY_MEASURE_WATCHDOG=1 bun --bun vitest run --config tools/cloudflare/vitest.config.ts --coverage.enabled=false src/maintenance/watchdog-traversal.adapter.test.ts",
     "test:mutation": "node ../../tools/mutation/run.mjs",
     "check:browser-client": "bun scripts/check-browser-client.ts",
     "lint:deps": "bun scripts/check-module-layout.ts && bun ../../tools/depcruise/run.mjs . src scripts tools",

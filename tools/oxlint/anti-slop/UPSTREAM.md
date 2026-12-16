@@ -12,5 +12,6 @@
 - The verification-integrity check is removed locally: `integrity/` is not copied, and no root script, pre-push hook, or CI step runs it. Pull-request review covers deleted checks and tests instead (#2595).
 - `jev/`, `martinfowler/jev-rules.ts`, and `martinfowler/jev-plugin.ts` are not copied, and the `oxlint-plugin-jev` fork is not vendored. Their review questions live in `CODING_STANDARDS.md` for adversarial review instead.
 - `anti-slop/no-unknown-parameters` is not enabled.
+- `plugins/landmines.ts` imports `@interfere/landmines` from its package root: 0.4.0 removed the `/testing` subpath the upstream wrapper still names.
 - `max-lines-per-function` sets `skipBlankLines`, so the blank lines `anti-slop/require-readable-spacing` adds do not count.
 - Overrides at the end of `.oxlintrc.json` turn off rules for code areas that still have findings. Each cleanup PR deletes one of them (#2374).

@@ -17,7 +17,5 @@ export default defineConfig({
     environment: "node",
     pool: "forks",
     fileParallelism: false,
-    testTimeout: 15_000,
-    hookTimeout: 30_000,
   },
 });

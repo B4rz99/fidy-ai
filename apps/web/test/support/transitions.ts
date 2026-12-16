@@ -123,6 +123,7 @@ const installTimeoutWatch = (): TimeoutWatch => {
 
   const faked = globalThis.setTimeout;
   const forwarded = vi.fn(faked);
+  const reinstalled: typeof setTimeout = forwarded;
   const read = new EventTarget();
   let current = faked;
 
@@ -135,7 +136,7 @@ const installTimeoutWatch = (): TimeoutWatch => {
       return forwarded;
     },
     set: (assigned: typeof setTimeout) => {
-      current = assigned === forwarded ? faked : assigned;
+      current = assigned === reinstalled ? faked : assigned;
     },
   });
 

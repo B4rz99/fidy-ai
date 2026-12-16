@@ -1,28 +1,44 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
+import { hostedProviderControl } from "~/agent/turn-journey.test-fixture";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import {
-  alice,
-  bob,
   category,
-  makeNativeTransactionJourney,
+  makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform, settledRows } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  evictRunningObject,
+  native,
+  nativeHostedPlatform,
+  settledRows,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
-const token = "fin_qqqqqqqq_" + "p".repeat(43);
+beforeAll(nativeHostedPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
+const shortIdLength = 8;
 
 const own = "70000000-0000-4000-8000-000000000001",
   foreign = "70000000-0000-4000-8000-000000000002";
 
 const setup = Effect.fn(function* (corrupt: boolean = false) {
-  const db = yield* makeNativeTransactionJourney(undefined, nativeHostedPlatform);
+  const db = yield* makeSharedNativeTransactionJourney(nativeHostedPlatform);
+  const [alice, bob] = db.subjects;
+
+  const token =
+    "fin_" + alice.user.replaceAll("-", "").slice(-shortIdLength) + "_" + "p".repeat(43);
+
   const current = yield* Clock.currentTimeMillis;
+  yield* evictRunningObject(db.runtime, hostedProviderControl);
 
   const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
     whatsappSignupDisclosure()
@@ -61,7 +77,7 @@ const setup = Effect.fn(function* (corrupt: boolean = false) {
       )
     );
 
-  return { db, patRead };
+  return { db, bob, patRead };
 });
 
 const cases = [
@@ -96,6 +112,8 @@ const hosted = Effect.fn(function* (
   calls: ReadonlyArray<{ op: string; args: unknown }>,
   fails: boolean = false
 ) {
+  const [alice] = db.subjects;
+
   const ns = yield* native(() =>
       db.runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
     ),
@@ -165,7 +183,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "returns matching exact filtered history through PAT and hosted tools, isolating foreign rows and attributing each call to its actor",
     Effect.fnUntraced(function* () {
-      const { db, patRead } = yield* setup();
+      const { db, bob, patRead } = yield* setup();
       const rows = yield* hosted(db, cases);
       expect(rows).toHaveLength(cases.length);
 
@@ -225,7 +243,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "preserves the %s history refusal and atomic credential accounting at the native owner",
     (kind) =>
       Effect.gen(function* () {
-        const { db, patRead } = yield* setup(kind === "corrupt");
+        const { db, bob, patRead } = yield* setup(kind === "corrupt");
 
         if (kind === "unavailable") {
           yield* native(() =>

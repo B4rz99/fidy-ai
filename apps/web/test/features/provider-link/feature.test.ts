@@ -14,7 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
-import { reactRendered, watchTimeouts } from "../../support/transitions";
+import { reactRendered, timeoutScheduling } from "../../support/transitions";
 
 const apiOrigin = "https://api.test.fidyapp.com";
 
@@ -349,7 +349,7 @@ it("links once the provider verifies even when the popup looks closed after leav
         toFake: ["setTimeout", "clearTimeout", "Date"],
         now: Date.UTC(2026, 11, 16, 12, 0, 0, 500),
       });
-      const pollScheduled = watchTimeouts();
+      const pollScheduled = yield* timeoutScheduling;
       const container = yield* renderPrompt("missing", linked, ["pending", "verified"]);
       vi.spyOn(window, "open").mockReturnValue(severedPopup());
 

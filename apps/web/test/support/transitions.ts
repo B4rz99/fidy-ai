@@ -5,12 +5,13 @@ import {
   Option,
   type Predicate,
   Result,
+  type Scope,
   Stream,
   SubscriptionRef,
 } from "effect";
 import { type Atom, AtomRegistry } from "effect/reactivity";
 import { act } from "react";
-import { expect, vi } from "vitest";
+import { type Mock, expect, vi } from "vitest";
 
 export const atomReaches: {
   <A>(
@@ -109,45 +110,70 @@ export const rendered = <A>(observe: () => A): Effect.Effect<A> =>
     return Effect.sync(() => stopped.abort());
   });
 
-type TimeoutHandle = ReturnType<typeof setTimeout>;
+type TimeoutWatch = Readonly<{
+  previous: Option.Option<PropertyDescriptor>;
+  forwarded: Mock<typeof setTimeout>;
+  read: EventTarget;
+}>;
 
-type ScheduleTimeout = (handler: () => void, timeout?: number) => TimeoutHandle;
+const installTimeoutWatch = (): TimeoutWatch => {
+  const previous = Option.fromUndefinedOr(
+    Object.getOwnPropertyDescriptor(globalThis, "setTimeout")
+  );
 
-export const watchTimeouts = (): ((delay: number) => Effect.Effect<void>) => {
-  const schedule: ScheduleTimeout = globalThis.setTimeout;
-  const delays: Array<number> = [];
-  const scheduled = new EventTarget();
+  const forwarded = vi.fn(globalThis.setTimeout);
+  const read = new EventTarget();
 
-  const watched: ScheduleTimeout = (handler, timeout) => {
-    delays.push(timeout ?? 0);
-    scheduled.dispatchEvent(new Event("timeout"));
+  Object.defineProperty(globalThis, "setTimeout", {
+    configurable: true,
+    get: () => {
+      read.dispatchEvent(new Event("read"));
 
-    return schedule.call(globalThis, handler, timeout);
-  };
+      return forwarded;
+    },
+  });
 
-  vi.stubGlobal("setTimeout", watched);
+  return { previous, forwarded, read };
+};
 
-  return (delay) =>
+const removeTimeoutWatch = ({ previous }: TimeoutWatch): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (Option.isSome(previous)) {
+      Object.defineProperty(globalThis, "setTimeout", previous.value);
+
+      return;
+    }
+
+    Reflect.deleteProperty(globalThis, "setTimeout");
+  });
+
+const timeoutScheduledWith =
+  ({ forwarded, read }: TimeoutWatch) =>
+  (delay: number): Effect.Effect<void> =>
     Effect.callback<void>((resume) => {
-      if (delays.includes(delay)) {
-        resume(Effect.void);
-
-        return;
-      }
-
       const stopped = new AbortController();
 
       const recheck = (): void => {
-        if (!delays.includes(delay)) return;
+        if (stopped.signal.aborted) return;
+
+        if (!forwarded.mock.calls.some(([, scheduledDelay]) => scheduledDelay === delay)) return;
         stopped.abort();
         resume(Effect.void);
       };
 
-      scheduled.addEventListener("timeout", recheck, { signal: stopped.signal });
+      recheck();
+      read.addEventListener("read", () => queueMicrotask(recheck), { signal: stopped.signal });
 
       return Effect.sync(() => stopped.abort());
     });
-};
+
+export const timeoutScheduling: Effect.Effect<
+  (delay: number) => Effect.Effect<void>,
+  never,
+  Scope.Scope
+> = Effect.acquireRelease(Effect.sync(installTimeoutWatch), removeTimeoutWatch).pipe(
+  Effect.map(timeoutScheduledWith)
+);
 
 export const flushReact: Effect.Effect<void, Cause.UnknownError> = Effect.tryPromise(() =>
   Promise.resolve(act(() => Promise.resolve()))

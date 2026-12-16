@@ -36,7 +36,7 @@ export const readLocalReport = Effect.fn(function* (
 
   const { event, report } = yield* Schema.decodeUnknownEffect(
     Schema.Struct({
-      event: Schema.fromJsonString(Schema.toCodecJson(InsightEvent)),
+      event: InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString),
       report: ReportJson,
     })
   )({ event: row.event_json, report: row.report_json });

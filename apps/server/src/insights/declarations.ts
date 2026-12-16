@@ -44,7 +44,7 @@ export const InsightsGroup = HttpApiGroup.make("insights")
   )
   .add(
     HttpApiEndpoint.get("getReminderSchedule", "/insights/reminder", {
-      success: OperationResponse(Schema.NullOr(ReminderSchedule)),
+      success: ReminderSchedule.pipe(Schema.NullOr, OperationResponse),
     })
       .annotate(
         OpenApi.Description,
@@ -81,7 +81,7 @@ export const InsightsGroup = HttpApiGroup.make("insights")
   .add(
     HttpApiEndpoint.get("listPendingInsights", "/insights/pending", {
       query: Schema.Struct({ cursor: Schema.optional(Schema.String) }),
-      success: OperationResponse(Schema.Array(InsightEvent)),
+      success: InsightEvent.pipe(Schema.Array, OperationResponse),
     })
       .annotate(
         OpenApi.Description,

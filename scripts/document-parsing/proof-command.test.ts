@@ -39,13 +39,14 @@ const childSignals = Effect.gen(function* () {
       Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
-        fetch: (request): Promise<Response> =>
-          Effect.runPromise(
-            Deferred.succeed(
-              new URL(request.url).pathname === "/started" ? started : terminated,
-              undefined
-            ).pipe(Effect.as(new Response(null, { status: 204 })))
-          ),
+        fetch: (request): Response => {
+          Deferred.doneUnsafe(
+            new URL(request.url).pathname === "/started" ? started : terminated,
+            Effect.void
+          );
+
+          return new Response(null, { status: 204 });
+        },
       })
     ),
     (server) => Effect.tryPromise(() => server.stop(true)).pipe(Effect.orDie)

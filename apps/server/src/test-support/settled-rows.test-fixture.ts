@@ -4,7 +4,7 @@ export const settledRowsUrl = "https://fixture.invalid/settled-rows";
 
 export const SettledRowsQuery = Schema.Struct({
   sql: Schema.String,
-  params: Schema.Array(Schema.Union([Schema.String, Schema.Number])),
+  params: Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
 });
 
 const decodeQuery = Schema.decodeUnknownPromise(Schema.fromJsonString(SettledRowsQuery));
@@ -48,14 +48,14 @@ export const makeSettledRows = (sql: SqlStorage): SettledRows => {
           request
             .text()
             .then(decodeQuery)
-            .then(
-              (query) =>
-                new Promise<Rows>((resolve, reject) => {
-                  const waiter = { query, resolve, reject };
-                  waiters.add(waiter);
-                  settle(waiter);
-                })
-            )
+            .then((query) => {
+              const { promise, resolve, reject } = Promise.withResolvers<Rows>();
+              const waiter = { query, resolve, reject };
+              waiters.add(waiter);
+              settle(waiter);
+
+              return promise;
+            })
             .then((rows) => Response.json(rows))
         )
       : Option.none();

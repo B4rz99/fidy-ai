@@ -47,14 +47,16 @@ type SettledOwner = Readonly<{
 
 const SettledRowsReply = Schema.fromJsonString(
   Schema.Array(
-    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Null]))
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Null]))
   )
 );
+
+type SettledParameter = string | number;
 
 export const settledRows = (
   owner: SettledOwner,
   sql: string,
-  ...params: ReadonlyArray<string | number>
+  ...params: ReadonlyArray<SettledParameter>
 ): Effect.Effect<typeof SettledRowsReply.Type> =>
   Schema.encodeEffect(Schema.fromJsonString(SettledRowsQuery))({ sql, params }).pipe(
     Effect.flatMap((body) =>
@@ -65,6 +67,20 @@ export const settledRows = (
     Effect.flatMap(Schema.decodeUnknownEffect(SettledRowsReply)),
     Effect.orDie
   );
+
+export const settledCount =
+  (count: number) =>
+  (
+    owner: SettledOwner,
+    sql: string,
+    ...params: ReadonlyArray<SettledParameter>
+  ): Effect.Effect<typeof SettledRowsReply.Type> =>
+    settledRows(
+      owner,
+      `SELECT * FROM (${sql}) WHERE (SELECT count(*) FROM (${sql}))=${count}`,
+      ...params,
+      ...params
+    );
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);

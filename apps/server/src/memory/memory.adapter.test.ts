@@ -127,9 +127,9 @@ const recalled = (db: Db, session: string): Promise<Response> =>
 const memoryTextRows = (db: Db, user: string): ReturnType<Db["exec"]> =>
   db.owner(user).exec("SELECT text FROM memories WHERE user_id=? ORDER BY created_at_ms,id", user);
 
-const createdAfterward = (db: Db, id: string): ReturnType<Db["exec"]> =>
+const createdAfterward = (db: Db, user: string, id: string): ReturnType<Db["exec"]> =>
   db
-    .owner(users[0])
+    .owner(user)
     .exec(
       "UPDATE memories SET created_at_ms=created_at_ms+1,updated_at_ms=updated_at_ms+1 WHERE id=?",
       id
@@ -163,7 +163,7 @@ it("normalizes formatting, retains current prose, and recalls it in stable creat
         yield* fromTestPromise(() => remembered(db, "segunda memoria", cookie(0)))
       );
 
-      yield* fromTestPromise(() => createdAfterward(db, second.data.id));
+      yield* fromTestPromise(() => createdAfterward(db, users[0], second.data.id));
 
       const list = yield* decode(Listed, yield* fromTestPromise(() => recalled(db, cookie(0))));
       expect(list.data.map(({ text }) => text)).toEqual(["primera\nmemoria", "segunda memoria"]);
@@ -205,7 +205,7 @@ it("replaces stale prose in place and physically removes a forgotten Memory", ()
         yield* fromTestPromise(() => remembered(db, "memoria posterior", cookie(0)))
       );
 
-      yield* fromTestPromise(() => createdAfterward(db, second.data.id));
+      yield* fromTestPromise(() => createdAfterward(db, users[0], second.data.id));
 
       const revised = yield* decode(
         Single,

@@ -110,10 +110,7 @@ const startLocalEmulation = Effect.gen(function* () {
   yield* awaitReadiness(development.all);
 });
 
-const services = Layer.mergeAll(
-  BunServices.layer,
-  SecureRandom.layerWebCrypto
-);
+const services = Layer.mergeAll(BunServices.layer, SecureRandom.layerWebCrypto);
 
 export const setup = (): Promise<() => Promise<void>> => {
   const scope = Scope.makeUnsafe();

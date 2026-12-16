@@ -14,6 +14,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { makeFidyClient } from "@/transport/client";
 import { BudgetScreen } from "@/features/budgets/screen";
+import { reactRendered } from "../../support/transitions";
 
 const category = {
   id: "24000000-0000-4000-8000-000000000102",
@@ -114,7 +115,7 @@ const report = ({
 
 const work = (run: () => void): Promise<void> => Promise.resolve(act(() => Promise.resolve(run())));
 
-const check = (run: () => void): Promise<void> => Promise.resolve(act(() => vi.waitFor(run)));
+const check = (run: () => void): Promise<void> => Effect.runPromise(reactRendered(run));
 
 const button = (container: HTMLElement, label: string): HTMLButtonElement => {
   const found = Array.from(container.querySelectorAll("button")).find(

@@ -12,8 +12,10 @@ import { type ReactElement, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import { WhatsAppFirstPrompt } from "@/features/whatsapp-connection/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
+import { reactRendered } from "../../support/transitions";
 
 const apiOrigin = "https://api.test.fidyapp.com";
 
@@ -86,7 +88,7 @@ const reactWork = (work: () => void): Effect.Effect<void, Cause.UnknownError> =>
   Effect.tryPromise(() => Promise.resolve(act(() => Promise.resolve(work()))));
 
 const reactAssertion = (assertion: () => void): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(() => Promise.resolve(act(() => vi.waitFor(assertion))));
+  reactRendered(assertion);
 
 const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause.UnknownError> =>
   reactWork(() => {
@@ -142,6 +144,7 @@ const renderPrompt = Effect.fn(function* (standing: Standing, replies: Replies =
       AtomRegistry.make({
         initialValues: initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: { binding, initial: entry.initial, receivedAt: DateTime.toEpochMillis(now) },
         }),

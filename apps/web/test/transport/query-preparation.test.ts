@@ -1,8 +1,9 @@
 import { Deferred, Effect, Option } from "effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { prepareQuery } from "@/transport/query-preparation";
+import { makeTally } from "../support/transitions";
 
 it.live("fresh entry rereads a retained result and leaves failures available to the view", () =>
   Effect.gen(function* () {
@@ -49,17 +50,17 @@ it.live("fresh entry rereads a retained result and leaves failures available to 
 
 it.live("cached display remains available while a fresh observation is in flight", () =>
   Effect.gen(function* () {
-    let reads = 0;
+    const reads = yield* makeTally;
     let held = false;
     const gate = yield* Deferred.make<void>();
 
     const source = Atom.make(
       Effect.gen(function* () {
-        reads += 1;
+        const read = yield* reads.add;
 
         if (held) yield* Deferred.await(gate);
 
-        return reads;
+        return read;
       })
     ).pipe(Atom.setIdleTTL("400 millis"));
 
@@ -81,7 +82,7 @@ it.live("cached display remains available while a fresh observation is in flight
           options: { mode: "refresh-display", signal: Option.none() },
         })
       );
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
+      yield* reads.reaches(2);
       expect(registry.get(source).waiting).toBe(true);
       expect(Option.getOrThrow(AsyncResult.value(registry.get(source)))).toBe(1);
       yield* Deferred.succeed(gate, undefined);

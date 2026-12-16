@@ -1,6 +1,7 @@
 import { TransactionListFeature } from "@/features/transactions/feature";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { Option } from "effect";
+import type { ProviderPoll } from "@/browser/provider-popup";
 import type { BrowserSessionObservation } from "@/transport/session-entry";
 import type { FidyClient, ProcessingConsentStatus, WebAuthClient } from "@/transport/client";
 import { workspaceMetadataInitialValue } from "@/transport/workspace-query";
@@ -12,10 +13,12 @@ export const initialApplicationValues = ({
   apiClient,
   webAuthClient,
   initial,
+  makePoll,
 }: Readonly<{
   apiClient: FidyClient;
   webAuthClient: WebAuthClient;
   initial: BrowserSessionObservation;
+  makePoll: () => ProviderPoll;
 }>): ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]> => {
   if (Option.isNone(initial.initial)) return [];
   const context = initial.initial.value;
@@ -29,7 +32,9 @@ export const initialApplicationValues = ({
         timestamp: initial.receivedAt,
       })
     );
-    values.push(ProviderLinkPrompt.initialValue(context.providerCredential));
+    values.push(
+      ...ProviderLinkPrompt.initialValues({ standing: context.providerCredential, makePoll })
+    );
     values.push(WhatsAppConnectionPrompt.initialValue(context.whatsapp));
 
     if (Option.isSome(context.transactions)) {

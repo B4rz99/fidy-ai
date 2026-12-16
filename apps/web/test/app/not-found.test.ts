@@ -10,6 +10,7 @@ import { type BrowserAuthentication, SessionContext } from "@/session/session-co
 import { makeFidyClient, makeWebAuthClient } from "@/transport/client";
 import { makeHostedTurnClient } from "@/transport/hosted-turn-client";
 import { createWebRouter } from "@/app/routes";
+import { rendered } from "../support/transitions";
 
 const reactWork = (work: () => void): Promise<void> => Promise.resolve(act(work));
 
@@ -99,14 +100,12 @@ it("a missing signed-in app page keeps navigation and offers a named return to t
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const recovery = page.container.querySelector("main a");
-            expect(recovery?.textContent).toBe("Volver al tablero");
-            expect(recovery?.getAttribute("href")).toBe("/app/dashboard");
-            expect(page.container.querySelector('nav[aria-label="Aplicación"]')).not.toBeNull();
-          })
-        );
+        yield* rendered(() => {
+          const recovery = page.container.querySelector("main a");
+          expect(recovery?.textContent).toBe("Volver al tablero");
+          expect(recovery?.getAttribute("href")).toBe("/app/dashboard");
+          expect(page.container.querySelector('nav[aria-label="Aplicación"]')).not.toBeNull();
+        });
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }
@@ -127,13 +126,11 @@ it.each([
 
         try {
           yield* Effect.tryPromise(page.render);
-          yield* Effect.tryPromise(() =>
-            vi.waitFor(() => {
-              const recovery = page.container.querySelector<HTMLAnchorElement>("main a");
-              expect(recovery?.textContent).toBe("Ir al sitio web de Fidy");
-              expect(recovery?.getAttribute("href")).toBe("https://fidyapp.com/");
-            })
-          );
+          yield* rendered(() => {
+            const recovery = page.container.querySelector<HTMLAnchorElement>("main a");
+            expect(recovery?.textContent).toBe("Ir al sitio web de Fidy");
+            expect(recovery?.getAttribute("href")).toBe("https://fidyapp.com/");
+          });
         } finally {
           yield* Effect.tryPromise(page.dispose);
         }

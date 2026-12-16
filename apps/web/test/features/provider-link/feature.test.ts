@@ -5,15 +5,17 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { type Cause, DateTime, Effect, Layer, Schema, type Scope } from "effect";
+import { type Cause, DateTime, Deferred, Effect, Latch, Layer, Schema, type Scope } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { type ReactElement, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
+import { type ProviderPoll, makeProviderPoller, pairingProof } from "@/browser/provider-popup";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
+import { reactRendered } from "../../support/transitions";
 
 const apiOrigin = "https://api.test.fidyapp.com";
 
@@ -57,18 +59,49 @@ const linked: Reply = {
 
 type Verification = "pending" | "verified";
 
-const statusReplies = (verification: ReadonlyArray<Verification>): (() => Reply) => {
+type ProviderScript = Readonly<{
+  link: Reply;
+  verification: ReadonlyArray<Verification>;
+  onPending: () => void;
+  makePoll: () => ProviderPoll;
+}>;
+
+const verifiedLink: ProviderScript = {
+  link: linked,
+  verification: ["verified"],
+  onPending: () => undefined,
+  makePoll: makeProviderPoller,
+};
+
+const statusReplies = (
+  verification: ReadonlyArray<Verification>,
+  onPending: ProviderScript["onPending"]
+): (() => Reply) => {
   const pending = [...verification];
 
-  return () => ({
-    status: 200,
-    body: { status: pending.length > 1 ? pending.shift() : pending[0] },
-  });
+  return () => {
+    const status = pending.length > 1 ? pending.shift() : pending[0];
+
+    if (status === "pending") onPending();
+
+    return { status: 200, body: { status } };
+  };
+};
+
+const checksAfterFirstAwait = (next: Latch.Latch) => (): ProviderPoll => {
+  let checked = false;
+
+  return (status, { pairing }) =>
+    Effect.suspend(() => {
+      const wait = checked ? next.await : Effect.void;
+      checked = true;
+
+      return Effect.andThen(wait, status({ payload: pairingProof(pairing) }));
+    });
 };
 
 const providerReplies = (
-  link: Reply,
-  verification: ReadonlyArray<Verification>,
+  { link, verification, onPending }: ProviderScript,
   now: DateTime.Utc
 ): ReadonlyMap<string, () => Reply> =>
   new Map<string, () => Reply>([
@@ -89,7 +122,7 @@ const providerReplies = (
       "/web/providers/google/start",
       (): Reply => ({ status: 200, body: { authorizationUrl: "about:blank#authorize" } }),
     ],
-    ["/web/providers/google/status", statusReplies(verification)],
+    ["/web/providers/google/status", statusReplies(verification, onPending)],
     ["/web/providers/google/link", (): Reply => link],
   ]);
 
@@ -114,7 +147,7 @@ const reactWork = (work: () => void): Effect.Effect<void, Cause.UnknownError> =>
   Effect.tryPromise(() => Promise.resolve(act(() => Promise.resolve(work()))));
 
 const reactAssertion = (assertion: () => void): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(() => Promise.resolve(act(() => vi.waitFor(assertion))));
+  reactRendered(assertion);
 
 const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause.UnknownError> =>
   reactWork(() => {
@@ -196,13 +229,12 @@ afterEach(() => {
 
 const renderPrompt = Effect.fn(function* (
   standing: Standing,
-  link: Reply = linked,
-  verification: ReadonlyArray<Verification> = ["verified"]
+  script: ProviderScript = verifiedLink
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "open").mockReturnValue(popupFrame());
   const now = yield* DateTime.now;
-  const httpClient = fakeTransport(providerReplies(link, verification, now));
+  const httpClient = fakeTransport(providerReplies(script, now));
   const apiClient = makeFidyClient({ apiOrigin, httpClient });
   const webAuthClient = makeWebAuthClient({ apiOrigin, httpClient });
   const entry = sessionEntry(standing);
@@ -216,6 +248,7 @@ const renderPrompt = Effect.fn(function* (
         initialValues: initialApplicationValues({
           apiClient,
           webAuthClient,
+          makePoll: script.makePoll,
           initial: {
             binding,
             initial: entry.initial,
@@ -328,7 +361,10 @@ it("keeps the prompt hidden after Ahora no for the browser session, and offers i
 it("keeps the chosen provider focusable but unavailable while the User completes sign-in", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", linked, ["pending"]);
+      const container = yield* renderPrompt("missing", {
+        ...verifiedLink,
+        verification: ["pending"],
+      });
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() => expect(container.textContent).toContain("Esperando"));
@@ -341,12 +377,22 @@ it("keeps the chosen provider focusable but unavailable while the User completes
 it("links once the provider verifies even when the popup looks closed after leaving Fidy", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", linked, ["pending", "verified"]);
+      const pendingAnswered = yield* Deferred.make<void>();
+      const nextCheck = yield* Latch.make();
+
+      const container = yield* renderPrompt("missing", {
+        ...verifiedLink,
+        verification: ["pending", "verified"],
+        onPending: () => Deferred.doneUnsafe(pendingAnswered, Effect.void),
+        makePoll: checksAfterFirstAwait(nextCheck),
+      });
+
       vi.spyOn(window, "open").mockReturnValue(severedPopup());
 
       yield* click(container, "Vincular con Google");
-
-      yield* Effect.sleep("1500 millis");
+      yield* Deferred.await(pendingAnswered);
+      expect(container.textContent).not.toContain(recoveryCode);
+      yield* nextCheck.open;
       yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
       expect(container.textContent).not.toContain("Cancelaste la vinculación");
     })
@@ -355,7 +401,10 @@ it("links once the provider verifies even when the popup looks closed after leav
 it("reports the User's cancellation after Cancelar", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", linked, ["pending"]);
+      const container = yield* renderPrompt("missing", {
+        ...verifiedLink,
+        verification: ["pending"],
+      });
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() => expect(container.textContent).toContain("Cancelar"));
@@ -420,7 +469,10 @@ it.each([
   (status, refusal, message) =>
     scenario(
       Effect.gen(function* () {
-        const container = yield* renderPrompt("missing", { status, body: { status: refusal } });
+        const container = yield* renderPrompt("missing", {
+          ...verifiedLink,
+          link: { status, body: { status: refusal } },
+        });
 
         yield* click(container, "Vincular con Google");
         yield* reactAssertion(() =>
@@ -436,7 +488,10 @@ it.each([
 it("focuses an already linked explanation, then the page heading once the User acknowledges it", () =>
   scenario(
     Effect.gen(function* () {
-      const container = yield* renderPrompt("missing", { status: 409, body: { status: "linked" } });
+      const container = yield* renderPrompt("missing", {
+        ...verifiedLink,
+        link: { status: 409, body: { status: "linked" } },
+      });
 
       yield* click(container, "Vincular con Google");
       yield* reactAssertion(() =>

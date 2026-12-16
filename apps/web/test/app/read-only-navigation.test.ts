@@ -10,6 +10,7 @@ import { type BrowserAuthentication, SessionContext } from "@/session/session-co
 import { makeFidyClient, makeWebAuthClient } from "@/transport/client";
 import { makeHostedTurnClient } from "@/transport/hosted-turn-client";
 import { createWebRouter } from "@/app/routes";
+import { rendered } from "../support/transitions";
 
 const reactWork = (work: () => void): Promise<void> => Promise.resolve(act(work));
 
@@ -145,24 +146,22 @@ it.each(["Unavailable", "Granted", "Missing"] as const)(
 
         try {
           yield* Effect.tryPromise(page.render);
-          yield* Effect.tryPromise(() =>
-            vi.waitFor(() => {
-              const recovery = page.container.querySelector<HTMLAnchorElement>(
-                'main a[href="/app/transactions"]'
-              );
+          yield* rendered(() => {
+            const recovery = page.container.querySelector<HTMLAnchorElement>(
+              'main a[href="/app/transactions"]'
+            );
 
-              expect(recovery?.textContent).toBe("Ver mis transacciones");
-              expect(
-                page.container.querySelector('main a[href="/settings/privacy"]')?.textContent
-              ).toBe("Revisar privacidad");
-              expect(page.container.querySelector('main a[href="/login"]')?.textContent).toBe(
-                "Iniciar sesión"
-              );
-              expect(page.container.textContent).not.toContain(
-                "Tu autorización de tratamiento está retirada"
-              );
-            })
-          );
+            expect(recovery?.textContent).toBe("Ver mis transacciones");
+            expect(
+              page.container.querySelector('main a[href="/settings/privacy"]')?.textContent
+            ).toBe("Revisar privacidad");
+            expect(page.container.querySelector('main a[href="/login"]')?.textContent).toBe(
+              "Iniciar sesión"
+            );
+            expect(page.container.textContent).not.toContain(
+              "Tu autorización de tratamiento está retirada"
+            );
+          });
         } finally {
           yield* Effect.tryPromise(page.dispose);
         }
@@ -179,21 +178,19 @@ it.each(["signed-in", "expired"] as const)(
 
         try {
           yield* Effect.tryPromise(page.render);
-          yield* Effect.tryPromise(() =>
-            vi.waitFor(() => {
-              const navigation = page.container.querySelector('nav[aria-label="Aplicación"]');
-              expect(navigation).not.toBeNull();
-              expect(navigation?.textContent).toContain("Solo lectura");
-              expect(navigation?.querySelector('a[href="/app/transactions"]')).not.toBeNull();
-              expect(navigation?.querySelector('a[href="/settings/privacy"]')).not.toBeNull();
-              expect(navigation?.querySelector('a[href="/app/recurring"]')).toBeNull();
-              expect(navigation?.querySelector('a[href="/app/dashboard"]')).toBeNull();
-              expect(navigation?.querySelector('a[href="/app/budgets"]')).toBeNull();
-              expect(page.container.textContent).toContain(
-                "Tu autorización de tratamiento está retirada"
-              );
-            })
-          );
+          yield* rendered(() => {
+            const navigation = page.container.querySelector('nav[aria-label="Aplicación"]');
+            expect(navigation).not.toBeNull();
+            expect(navigation?.textContent).toContain("Solo lectura");
+            expect(navigation?.querySelector('a[href="/app/transactions"]')).not.toBeNull();
+            expect(navigation?.querySelector('a[href="/settings/privacy"]')).not.toBeNull();
+            expect(navigation?.querySelector('a[href="/app/recurring"]')).toBeNull();
+            expect(navigation?.querySelector('a[href="/app/dashboard"]')).toBeNull();
+            expect(navigation?.querySelector('a[href="/app/budgets"]')).toBeNull();
+            expect(page.container.textContent).toContain(
+              "Tu autorización de tratamiento está retirada"
+            );
+          });
           yield* Effect.tryPromise(() =>
             reactWork(() =>
               page.container
@@ -201,14 +198,12 @@ it.each(["signed-in", "expired"] as const)(
                 ?.click()
             )
           );
-          yield* Effect.tryPromise(() =>
-            vi.waitFor(() => {
-              expect(page.router.state.location.pathname).toBe("/app/transactions");
-              expect(page.container.querySelector("h1")?.textContent).toBe("Transacciones");
-              expect(page.container.textContent).toContain("Esta consulta es gratuita");
-              expect(page.container.textContent).not.toContain("Nueva transacción");
-            })
-          );
+          yield* rendered(() => {
+            expect(page.router.state.location.pathname).toBe("/app/transactions");
+            expect(page.container.querySelector("h1")?.textContent).toBe("Transacciones");
+            expect(page.container.textContent).toContain("Esta consulta es gratuita");
+            expect(page.container.textContent).not.toContain("Nueva transacción");
+          });
         } finally {
           yield* Effect.tryPromise(page.dispose);
         }

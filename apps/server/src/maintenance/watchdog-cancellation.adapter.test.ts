@@ -2,8 +2,14 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeHostedPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { maintenanceName, registerLifetimeUrl, watchdogUrl } from "./maintenance-contract";
 
 const held = "22610000-0000-4000-8000-000000000001";
@@ -79,12 +85,16 @@ const deliverRound = ({
     expect(observed).toEqual({ admitted: delivery, aborted: delivery, active: 0 });
   });
 
+beforeAll(nativeHostedPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "cancels two hung native UserStore requests, records unknown outcomes and keeps checking peers",
     () =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeHostedPlatform)();
+        const { runtime } = yield* sharedNativeRuntime(nativeHostedPlatform);
         const owners = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
         const namespace = yield* native(() =>

@@ -31,7 +31,7 @@ it.effect(
       );
       const first = yield* newSecret;
       const second = yield* newSecret;
-      const decoded = Base64Url.decode(Redacted.value(first));
+      const decoded = first.pipe(Redacted.value, Base64Url.decode);
       expect(Result.isSuccess(decoded) && decoded.success.length).toBe(32);
       expect(Redacted.value(first)).not.toBe(Redacted.value(second));
       expect(digest).not.toHaveBeenCalled();
@@ -57,8 +57,9 @@ it.effect("preserves interruption while a platform digest is pending", () =>
     const started = yield* Deferred.make<void>();
     const services = yield* Effect.context<never>();
     vi.spyOn(crypto.subtle, "digest").mockImplementation(() =>
-      Effect.runPromiseWith(services)(
-        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
+      Deferred.succeed(started, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.runPromiseWith(services)
       )
     );
     const fiber = yield* Effect.forkChild(digestBytes(new Uint8Array([1])));

@@ -30,6 +30,7 @@ import {
   planToday,
 } from "@/features/recurring/model";
 import { recurringWorkspaceQuery, useRecurringPlanning } from "@/features/recurring/controller";
+import { reactRendered, scheduledAtomWork, signalChange } from "../../support/transitions";
 
 const planId = RecurringPlanId.make("23200000-0000-4000-8000-000000000001");
 
@@ -242,7 +243,7 @@ it.each(["confirmed", "rejected", "uncertain"] as const)(
         vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
         const reply = Deferred.makeUnsafe<Response>();
         const reread = { current: Deferred.makeUnsafe<Response>() };
-        const onSaved = vi.fn();
+        const onSaved = vi.fn().mockImplementation(signalChange);
         const http = planningHttp(reply, reread);
 
         const client = makeFidyClient({
@@ -252,6 +253,7 @@ it.each(["confirmed", "rejected", "uncertain"] as const)(
 
         const registry = AtomRegistry.make();
         const container = window.document.createElement("div");
+        window.document.body.append(container);
         const root = createRoot(container);
 
         try {
@@ -305,6 +307,7 @@ it.each(["confirmed", "rejected", "uncertain"] as const)(
           );
         } finally {
           yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+          container.remove();
           registry.dispose();
           vi.unstubAllGlobals();
         }
@@ -357,6 +360,7 @@ const recordedPlanningHttp = (
   const http = HttpClient.make((request) => {
     if (request.method === "POST" && Predicate.isTagged(request.body, "Uint8Array")) {
       requests.push(new TextDecoder().decode(request.body.body));
+      signalChange();
     }
 
     return base.execute(request);
@@ -389,7 +393,7 @@ const reactWork = (work: () => void): Promise<void> =>
   Promise.resolve(act(() => Promise.resolve(work())));
 
 const reactAssertion = (assertion: () => void): Promise<void> =>
-  Promise.resolve(act(() => vi.waitFor(assertion)));
+  Effect.runPromise(reactRendered(assertion));
 
 const settleSave = (
   reply: Deferred.Deferred<Response>,
@@ -455,7 +459,7 @@ it("retains equivalent mounted Recurring queries through collection and rerender
         yield* AtomRegistry.getResult(registry, view);
         expect(reads).toBe(1);
 
-        yield* Effect.sleep("20 millis").pipe(
+        yield* Effect.yieldNow.pipe(
           Effect.andThen(Effect.sync(() => Bun.gc(true))),
           Effect.repeat({ times: 4 })
         );
@@ -477,7 +481,7 @@ it("retains equivalent mounted Recurring queries through collection and rerender
           }).view
         ).not.toBe(view);
         mounts.push(registry.mount(rerendered.view));
-        yield* Effect.sleep("30 millis");
+        yield* scheduledAtomWork(registry);
         expect(reads).toBe(1);
       } finally {
         vi.restoreAllMocks();
@@ -506,9 +510,11 @@ it("snapshots one exact edit before dispatch and contains a throwing visible cal
 
       const registry = AtomRegistry.make();
       const container = window.document.createElement("div");
+      window.document.body.append(container);
       const root = createRoot(container);
 
       const onSaved = vi.fn(() => {
+        signalChange();
         throw new Error("Broken presentation callback");
       });
 
@@ -555,6 +561,7 @@ it("snapshots one exact edit before dispatch and contains a throwing visible cal
         expect(container.textContent).toContain("idleInternet QA:pause");
       } finally {
         yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+        container.remove();
         registry.dispose();
         vi.unstubAllGlobals();
       }
@@ -577,6 +584,7 @@ it.each(["confirmed", "uncertain"] as const)(
           if (request.method === "POST") {
             submitted = true;
             writes += 1;
+            signalChange();
           }
 
           const response = ((): Effect.Effect<Response> => {
@@ -613,8 +621,9 @@ it.each(["confirmed", "uncertain"] as const)(
 
         const registry = AtomRegistry.make();
         const container = window.document.createElement("div");
+        window.document.body.append(container);
         const root = createRoot(container);
-        const onSaved = vi.fn();
+        const onSaved = vi.fn().mockImplementation(signalChange);
 
         const render = (month: string, profileStale = false): Promise<void> =>
           reactWork(() =>
@@ -682,6 +691,7 @@ it.each(["confirmed", "uncertain"] as const)(
           expect(writes).toBe(1);
         } finally {
           yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+          container.remove();
           registry.dispose();
           vi.unstubAllGlobals();
         }
@@ -732,6 +742,7 @@ it("rejects obsolete save actions and fences acknowledged completion after dispo
       const http = HttpClient.make((request) => {
         if (request.method === "POST") {
           writes += 1;
+          signalChange();
         }
 
         return base.execute(request);
@@ -748,6 +759,7 @@ it("rejects obsolete save actions and fences acknowledged completion after dispo
 
       const retain = (current: ReturnType<typeof useRecurringPlanning>): void => {
         planning = Option.some(current);
+        signalChange();
       };
 
       const render = (month: string, stale: boolean): Promise<void> =>
@@ -763,7 +775,7 @@ it("rejects obsolete save actions and fences acknowledged completion after dispo
 
       const current = (): ReturnType<typeof useRecurringPlanning> => Option.getOrThrow(planning);
       const edit = { kind: "lifecycle", planId, date: "2026-10-29", action: "pause" } as const;
-      const onSaved = vi.fn();
+      const onSaved = vi.fn().mockImplementation(signalChange);
 
       try {
         yield* Effect.tryPromise(() => render("2026-10", false));
@@ -822,6 +834,7 @@ it("saves a Money-bearing edit with its exact reviewed facts and confirms its vi
 
       const retain = (current: ReturnType<typeof useRecurringPlanning>): void => {
         planning = Option.some(current);
+        signalChange();
       };
 
       const current = (): ReturnType<typeof useRecurringPlanning> => Option.getOrThrow(planning);
@@ -838,7 +851,7 @@ it("saves a Money-bearing edit with its exact reviewed facts and confirms its vi
         },
       });
 
-      const onSaved = vi.fn();
+      const onSaved = vi.fn().mockImplementation(signalChange);
 
       try {
         yield* Effect.tryPromise(() =>
@@ -1046,8 +1059,9 @@ it.each(["scheduled", "paused"] as const)(
 
         const registry = AtomRegistry.make();
         const container = window.document.createElement("div");
+        window.document.body.append(container);
         const root = createRoot(container);
-        const onSaved = vi.fn();
+        const onSaved = vi.fn().mockImplementation(signalChange);
 
         try {
           yield* Effect.tryPromise(() =>
@@ -1109,6 +1123,7 @@ it.each(["scheduled", "paused"] as const)(
           expect(onSaved).not.toHaveBeenCalled();
         } finally {
           yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+          container.remove();
           registry.dispose();
           vi.restoreAllMocks();
           vi.unstubAllGlobals();

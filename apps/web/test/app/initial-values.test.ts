@@ -12,6 +12,7 @@ import {
   initialTransactionConsent,
   transactionEntryConsent,
 } from "@/session/transaction-entry";
+import { scheduledAtomWork } from "../support/transitions";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -91,7 +92,7 @@ it.live(
         }),
       });
 
-      yield* Effect.sleep("5 millis");
+      yield* scheduledAtomWork(registry);
 
       try {
         const query = workspaceProfileQuery(apiClient);
@@ -167,7 +168,7 @@ it.live(
         }),
       });
 
-      yield* Effect.sleep("5 millis");
+      yield* scheduledAtomWork(registry);
 
       try {
         const query = transactionEntryConsent(webAuthClient);

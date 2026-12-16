@@ -2,21 +2,26 @@ import { readFreshQuery } from "@/transport/fresh-query";
 import { Clock, DateTime, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { afterEach, expect, vi } from "vitest";
 import { it } from "@effect/vitest";
-import { AtomRegistry } from "effect/reactivity";
+import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { HttpClient, HttpClientResponse, UrlParams } from "effect/http";
 import { makeFidyClient } from "@/transport/client";
 import { transactionRouteHistory } from "@/features/transactions/route-history";
 import { TransactionSearch } from "@/features/transactions/period";
 import { transactionHistory } from "@/features/transactions/history";
 import { transactionFirstPage, transactionPageInitialValue } from "@/features/transactions/query";
+import { atomReaches, makeTally, scheduledAtomWork } from "../../support/transitions";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it.live(
   "uses the handed-off page across asynchronous mount and equivalent period objects; another month and refresh read HTTP",
   () =>
     Effect.gen(function* () {
       const observedAt = yield* Clock.currentTimeMillis;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       vi.stubGlobal("window", Object.assign(new EventTarget(), { Uint8Array }));
       let reads = 0;
 
@@ -51,7 +56,7 @@ it.live(
       });
 
       try {
-        yield* Effect.sleep("5 millis");
+        yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(5));
 
         const period = {
           from: DateTime.makeUnsafe(DateTime.formatIso(from)),
@@ -77,7 +82,7 @@ it.live(
         ).not.toBe(query);
         yield* AtomRegistry.getResult(registry, query, { suspendOnWaiting: true });
         expect(reads).toBe(0);
-        yield* Effect.sleep("450 millis");
+        yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(450));
         yield* AtomRegistry.getResult(registry, query, { suspendOnWaiting: true });
         expect(reads).toBe(0);
         registry.refresh(query);
@@ -184,39 +189,42 @@ it.live(
       const unmount = registry.mount(history.state);
 
       try {
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const state = registry.get(history.state);
-            expect(state.continuation).toBe("available");
-
-            if (!Predicate.isTagged(state.query, "Ready")) throw new Error("History is not ready");
-            expect(state.query.value.data).toHaveLength(20);
-          })
+        const located = yield* atomReaches(
+          registry,
+          history.state,
+          (state) =>
+            state.continuation === "available" &&
+            Predicate.isTagged(state.query, "Ready") &&
+            state.query.value.data.length === 20
         );
+
+        if (!Predicate.isTagged(located.query, "Ready")) throw new Error("History is not ready");
+        expect(located.query.value.data).toHaveLength(20);
         expect(reads).toHaveLength(20);
         registry.set(history.action, registry.get(history.state).more);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const state = registry.get(history.state);
 
-            if (!Predicate.isTagged(state.query, "Ready")) throw new Error("History is not ready");
-            expect(state.query.value.data.at(-1)?.id).toBe(target);
-            expect(state.continuation).toBe("available");
-          })
+        const extended = yield* atomReaches(
+          registry,
+          history.state,
+          (state) =>
+            state.continuation === "available" &&
+            Predicate.isTagged(state.query, "Ready") &&
+            state.query.value.data.at(-1)?.id === target
         );
+
+        if (!Predicate.isTagged(extended.query, "Ready")) throw new Error("History is not ready");
+        expect(extended.query.value.data.at(-1)?.id).toBe(target);
         expect(reads).toHaveLength(21);
         const captured = registry.get(history.state).more;
         registry.set(history.action, captured);
         yield* Effect.tryPromise(() => twentySecondRead.promise);
         expect(reads).toHaveLength(22);
         registry.set(history.action, captured);
-        yield* Effect.sleep("10 millis");
+        yield* scheduledAtomWork(registry);
         expect(reads).toHaveLength(22);
         failPage = true;
         registry.set(history.action, registry.get(history.state).more);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(history.state).continuation).toBe("failure"))
-        );
+        yield* atomReaches(registry, history.state, (state) => state.continuation === "failure");
         expect(registry.get(history.state).location).toBe("Located");
       } finally {
         unmount();
@@ -309,16 +317,12 @@ it.live(
       const unmount = registry.mount(history.state);
 
       try {
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(history.state).location).toBe("Located"))
-        );
+        yield* atomReaches(registry, history.state, (state) => state.location === "Located");
         expect(requests).toEqual(["lookup", "2026-09-01T05:00:00.000Z"]);
         current = { id: replacement, occurredAt: "2026-10-02T12:00:00Z" };
         registry.set(history.action, "reset");
         expect(registry.get(history.state).location).not.toBe("Located");
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(history.state).location).toBe("Located"))
-        );
+        yield* atomReaches(registry, history.state, (state) => state.location === "Located");
         const state = registry.get(history.state);
         expect(Option.getOrThrow(state.locate)).toBe(replacement);
         expect(DateTime.formatIso(state.period.from)).toBe("2026-10-01T05:00:00.000Z");
@@ -330,9 +334,7 @@ it.live(
         ]);
         failLookup = true;
         registry.set(history.action, "reset");
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(history.firstPage)._tag).toBe("Failure"))
-        );
+        yield* atomReaches(registry, history.firstPage, AsyncResult.isFailure);
         expect(registry.get(history.state).location).toBe("LookupFailed");
         const retained = registry.get(history.state).query;
 
@@ -342,9 +344,7 @@ it.live(
         expect(requests).toHaveLength(5);
         failLookup = false;
         registry.set(history.action, registry.get(history.state).retry);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(history.state).location).toBe("Located"))
-        );
+        yield* atomReaches(registry, history.state, (state) => state.location === "Located");
         expect(requests).toHaveLength(7);
       } finally {
         unmount();
@@ -358,19 +358,17 @@ it.live("reset history preserves the five-second mounted focus revalidation poli
     const window = Object.assign(new EventTarget(), { Uint8Array });
     vi.stubGlobal("window", window);
     vi.stubGlobal("document", { visibilityState: "visible" });
-    let reads = 0;
+    const reads = yield* makeTally;
 
     const client = makeFidyClient({
       apiOrigin: "https://api.test.fidyapp.com",
       httpClient: Layer.succeed(
         HttpClient.HttpClient,
-        HttpClient.make((request) => {
-          reads += 1;
-
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(request, Response.json({ data: [], next: [] }))
-          );
-        })
+        HttpClient.make((request) =>
+          reads.add.pipe(
+            Effect.as(HttpClientResponse.fromWeb(request, Response.json({ data: [], next: [] })))
+          )
+        )
       ),
     });
 
@@ -386,30 +384,28 @@ it.live("reset history preserves the five-second mounted focus revalidation poli
     const unmount = registry.mount(history.state);
 
     try {
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => expect(registry.get(history.state).query._tag).toBe("Ready"))
+      yield* atomReaches(registry, history.state, (state) =>
+        Predicate.isTagged(state.query, "Ready")
       );
       registry.set(history.action, "reset");
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => expect(registry.get(history.state).query._tag).toBe("Ready"))
+      yield* reads.reaches(2);
+      yield* atomReaches(registry, history.state, (state) =>
+        Predicate.isTagged(state.query, "Ready")
       );
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => {
-          const current = registry.get(history.firstPage);
-          expect(current._tag).toBe("Success");
-          expect(current.waiting).toBe(false);
-        })
+      yield* atomReaches(
+        registry,
+        history.firstPage,
+        (current) => AsyncResult.isSuccess(current) && !current.waiting
       );
       const timestamp = yield* Clock.currentTimeMillis;
       const clock = vi.spyOn(Date, "now");
       clock.mockReturnValue(timestamp + 4000);
       window.dispatchEvent(new Event("visibilitychange"));
-      yield* Effect.sleep("10 millis");
-      expect(reads).toBe(2);
+      yield* scheduledAtomWork(registry);
+      expect(reads.current()).toBe(2);
       clock.mockReturnValue(timestamp + 6000);
       window.dispatchEvent(new Event("visibilitychange"));
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(3)));
+      yield* reads.reaches(3);
     } finally {
       unmount();
       registry.dispose();
@@ -495,12 +491,10 @@ it.live(
       const registry = AtomRegistry.make();
       const unmount = registry.mount(history.state);
 
-      const ready = Effect.tryPromise(() =>
-        vi.waitFor(() => {
-          const result = registry.get(history.firstPage);
-          expect(result._tag).toBe("Success");
-          expect(result.waiting).toBe(false);
-        })
+      const ready = atomReaches(
+        registry,
+        history.firstPage,
+        (result) => AsyncResult.isSuccess(result) && !result.waiting
       );
 
       try {

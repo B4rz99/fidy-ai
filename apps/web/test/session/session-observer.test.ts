@@ -120,10 +120,13 @@ it("coalesces wake bursts and retains the original lifetime and receipt after sa
       expect(checking.checking).toBe(true);
       expect(checking.session).toBe(entry.session);
       expect(checking.initial).toBe(entry.initial);
+      const checked = Promise.withResolvers<void>();
+      view.update.mockImplementation((state) => {
+        if (!state.checking) checked.resolve();
+      });
       reply.resolve(Response.json({ binding }));
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => expect(lastUpdate(view).checking).toBe(false))
-      );
+      yield* Effect.tryPromise(() => checked.promise);
+      expect(lastUpdate(view).checking).toBe(false);
       const retained = lastUpdate(view);
       expect(retained.session).toBe(entry.session);
       expect(retained.initial).toBe(entry.initial);

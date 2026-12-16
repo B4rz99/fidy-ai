@@ -15,6 +15,7 @@ import { transactionEntryConsent } from "@/session/transaction-entry";
 import { initialApplicationValues } from "@/app/initial-values";
 import { createWebRouter } from "@/app/routes";
 import { preloadDashboardView } from "@/features/dashboard/code";
+import { rendered } from "../support/transitions";
 
 const observedAt = Date.parse("2026-11-08T12:00:00Z");
 
@@ -83,6 +84,7 @@ type EntryFixture = Readonly<{
   webAuthClient: ReturnType<typeof makeWebAuthClient>;
   requests: Array<Readonly<{ method: string; path: string; search: string }>>;
   control: EntryControl;
+  transactionsRead: Effect.Effect<void>;
   finishPreparation: () => Effect.Effect<void, Cause.UnknownError>;
 }>;
 
@@ -185,6 +187,8 @@ const entryFixture = (age: Option.Option<number>, entry = "/app/transactions"): 
     history: [],
   };
 
+  const transactionsRead = Deferred.makeUnsafe<void>();
+
   const http = HttpClient.make((request) => {
     const url = new URL(request.url);
     requests.push({
@@ -192,6 +196,8 @@ const entryFixture = (age: Option.Option<number>, entry = "/app/transactions"): 
       path: url.pathname,
       search: UrlParams.toString(request.urlParams),
     });
+
+    if (url.pathname === "/transactions") Deferred.doneUnsafe(transactionsRead, Effect.void);
     const consent = url.pathname === "/web/consent";
 
     return Effect.gen(function* () {
@@ -252,7 +258,15 @@ const entryFixture = (age: Option.Option<number>, entry = "/app/transactions"): 
       expect(router.state.matches.at(-1)?.status).toBe("success");
     });
 
-  return { router, registry, webAuthClient, requests, control, finishPreparation };
+  return {
+    router,
+    registry,
+    webAuthClient,
+    requests,
+    control,
+    transactionsRead: Deferred.await(transactionsRead),
+    finishPreparation,
+  };
 };
 
 it.live.each([0, 399])(
@@ -387,7 +401,10 @@ it.live(
   "entry authority resolves before ordinary data and departure retires the returned preparation",
   () =>
     Effect.gen(function* () {
-      const { router, registry, control, requests } = entryFixture(Option.some(0));
+      const { router, registry, control, requests, transactionsRead } = entryFixture(
+        Option.some(0)
+      );
+
       const release = Deferred.makeUnsafe<void>();
       control.transactions = Option.some(release);
 
@@ -401,7 +418,8 @@ it.live(
           expect(requests.map((request) => request.path)).toEqual(["/transactions"]);
         };
 
-        yield* Effect.tryPromise(() => vi.waitFor(expectOrdinaryRequest));
+        yield* transactionsRead;
+        expectOrdinaryRequest();
         yield* Effect.tryPromise(() => router.navigate({ to: "/settings/privacy" }));
         yield* Effect.tryPromise(() => Promise.resolve(preparation));
         expect(router.state.location.pathname).toBe("/settings/privacy");
@@ -520,14 +538,12 @@ it.live(
         yield* finishPreparation();
         yield* render();
 
-        const trigger = yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const sort = container.querySelector<HTMLElement>("#transaction-sort");
-            expect(ledgerOrder(container)).toHaveLength(6);
+        const trigger = yield* rendered(() => {
+          const sort = container.querySelector<HTMLElement>("#transaction-sort");
+          expect(ledgerOrder(container)).toHaveLength(6);
 
-            return sort;
-          })
-        );
+          return sort;
+        });
 
         expect(trigger?.textContent).toBe("Más recientes");
         yield* work(() => trigger?.click());
@@ -577,14 +593,12 @@ it.live("each empty dashboard card offers to register a transaction in its own w
       yield* Effect.tryPromise(() => router.load());
       yield* render();
 
-      const actions = yield* Effect.tryPromise(() =>
-        vi.waitFor(() => {
-          const found = emptyCardActions(container);
-          expect(found).toHaveLength(3);
+      const actions = yield* rendered(() => {
+        const found = emptyCardActions(container);
+        expect(found).toHaveLength(3);
 
-          return found;
-        })
-      );
+        return found;
+      });
 
       expect(actions.map((action) => action.getAttribute("aria-label"))).toEqual([
         "Registrar una transacción para Gastos por categoría",
@@ -597,12 +611,10 @@ it.live("each empty dashboard card offers to register a transaction in its own w
       expect(container.textContent).toContain("No hay presupuesto para este mes");
 
       yield* work(() => actions[1]?.click());
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => {
-          expect(router.state.location.pathname).toBe("/app/transactions");
-          expect(panelHeadings(container)).toContain("Registrar transacción");
-        })
-      );
+      yield* rendered(() => {
+        expect(router.state.location.pathname).toBe("/app/transactions");
+        expect(panelHeadings(container)).toContain("Registrar transacción");
+      });
     } finally {
       yield* dispose();
     }

@@ -6,6 +6,7 @@ import { it } from "@effect/vitest";
 import { afterEach, expect, vi } from "vitest";
 import { type FidyClient, makeFidyClient } from "@/transport/client";
 import { reviewWorkspaceQueries } from "@/features/needs-review/query";
+import { atomReaches, makeTally, scheduledAtomWork } from "../../support/transitions";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -26,12 +27,12 @@ it.live.each(["workspace", "count"] as const)(
       vi.stubGlobal("window", window);
       vi.stubGlobal("document", { visibilityState: "visible" });
       const gate = yield* Deferred.make<void>();
-      let reads = 0;
+      const reads = yield* makeTally;
       let held = false;
 
       const http = HttpClient.make((request) =>
         Effect.gen(function* () {
-          reads += 1;
+          yield* reads.add;
 
           if (held) {
             yield* Deferred.await(gate);
@@ -72,25 +73,23 @@ it.live.each(["workspace", "count"] as const)(
       expect(panel.source).toBe(badge.source);
       expect(panel.active).toBe(badge.active);
       registry.get(badge.active);
-      yield* Effect.sleep("20 millis");
+      yield* scheduledAtomWork(registry);
       const unmount = [registry.mount(badge.active), registry.mount(panel.active)];
 
       try {
         yield* AtomRegistry.getResult(registry, panel.active);
-        expect(reads).toBe(1);
+        expect(reads.current()).toBe(1);
         held = true;
         window.dispatchEvent(new Event("focus"));
-        yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
+        yield* reads.reaches(2);
         window.dispatchEvent(new Event("visibilitychange"));
-        yield* Effect.sleep("20 millis");
-        expect(reads).toBe(2);
+        yield* scheduledAtomWork(registry);
+        expect(reads.current()).toBe(2);
         held = false;
         yield* Deferred.succeed(gate, undefined);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => expect(registry.get(panel.active).waiting).toBe(false))
-        );
+        yield* atomReaches(registry, panel.active, (current) => !current.waiting);
         window.dispatchEvent(new Event("focus"));
-        yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(3)));
+        yield* reads.reaches(3);
       } finally {
         for (const dispose of unmount) {
           dispose();

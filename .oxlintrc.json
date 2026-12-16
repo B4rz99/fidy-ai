@@ -771,6 +771,24 @@
       }
     },
     {
+      "files": ["apps/web/test/**/*.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "vi",
+            "property": "waitFor",
+            "message": "Polling races a hidden deadline. Await the transition itself with the helpers in apps/web/test/support/transitions.ts."
+          },
+          {
+            "object": "expect",
+            "property": "poll",
+            "message": "Polling races a hidden deadline. Await the transition itself with the helpers in apps/web/test/support/transitions.ts."
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "apps/server/vitest.config.ts",
         "apps/server/vitest.coverage.config.ts",

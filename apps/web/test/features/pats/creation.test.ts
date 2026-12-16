@@ -11,6 +11,7 @@ import { type SensitiveClipboard, createSensitiveClipboard } from "@/browser/sen
 import { makeFidyClient } from "@/transport/client";
 import type { IssuedPAT } from "@fidy/server/client";
 import { ManualPATCreation } from "@/features/pats/creation";
+import { reactRendered } from "../../support/transitions";
 
 const bearer = "fin_abcdefgh_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
@@ -18,7 +19,7 @@ const reactWork = (work: () => void): Promise<void> =>
   Promise.resolve(act(() => Promise.resolve(work())));
 
 const reactAssertion = (assertion: () => void): Promise<void> =>
-  Promise.resolve(act(() => vi.waitFor(assertion)));
+  Effect.runPromise(reactRendered(assertion));
 
 const button = (container: HTMLElement, label: string): HTMLButtonElement => {
   const found = Array.from(container.querySelectorAll("button")).find(

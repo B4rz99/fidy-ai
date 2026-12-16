@@ -85,10 +85,9 @@ export const captureFingerprint = (extraction: TransactionExtraction): string =>
     extraction.money.currency,
     encodeMoneyAmount(extraction.money.amount),
     Math.floor(DateTime.toEpochMillis(extraction.occurredAt) / minuteMs),
-    Option.getOrNull(
-      Option.map(extraction.counterparty, (name) =>
-        name.toLowerCase().replaceAll(/\s+/gu, " ").trim()
-      )
+    extraction.counterparty.pipe(
+      Option.map((name) => name.toLowerCase().replaceAll(/\s+/gu, " ").trim()),
+      Option.getOrNull
     ),
   ]);
 

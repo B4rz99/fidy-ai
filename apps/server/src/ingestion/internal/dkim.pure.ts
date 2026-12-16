@@ -215,14 +215,14 @@ const verificationFor = (
 
     const [headerMethod, bodyMethod] = yield* canonicalizations(tags.get("c"));
 
-    const bodyHash = yield* Option.filter(
-      Option.flatMap(tags.get("bh"), base64),
-      (hash: Sized) => hash.length === sha256Bytes
+    const bodyHash = yield* tags.get("bh").pipe(
+      Option.flatMap(base64),
+      Option.filter((hash: Sized) => hash.length === sha256Bytes)
     );
 
-    const signature = yield* Option.filter(
-      Option.flatMap(tags.get("b"), base64),
-      (bytes: Sized) => bytes.length > 0
+    const signature = yield* tags.get("b").pipe(
+      Option.flatMap(base64),
+      Option.filter((bytes: Sized) => bytes.length > 0)
     );
 
     const names = yield* Option.map(tags.get("h"), (value) =>
@@ -297,6 +297,9 @@ export const parseDkimPublicKey = (record: string): Option.Option<Uint8Array> =>
       !Option.exists(flags, (value) => value.split(":").some((flag) => flag.trim() === "y"));
 
     return usable
-      ? Option.filter(Option.flatMap(tags.get("p"), base64), (key: Sized) => key.length > 0)
+      ? tags.get("p").pipe(
+          Option.flatMap(base64),
+          Option.filter((key: Sized) => key.length > 0)
+        )
       : Option.none();
   });

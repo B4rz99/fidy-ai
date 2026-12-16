@@ -82,8 +82,8 @@ const registerAddress = Effect.fn(function* (
   user: Option.Option<UserId>,
   directory: UserStoreBindings["DIRECTORY"]
 ) {
-  return yield* Effect.transposeOption(
-    Option.map(user, (userId) =>
+  return yield* user.pipe(
+    Option.map((userId) =>
       Effect.gen(function* () {
         const address = yield* addressFor(userId);
         yield* reserveExternalEventRoute(directory, {
@@ -94,13 +94,13 @@ const registerAddress = Effect.fn(function* (
           operationId: address.id,
           family: "forwarding",
         });
-
         const sql = yield* SqliteClient;
         yield* sql`UPDATE forwarding_addresses SET route_registered=1 WHERE id=${address.id} AND user_id=${userId} AND local_part=${address.local_part}`;
 
         return address;
       })
-    )
+    ),
+    Effect.transposeOption
   );
 });
 

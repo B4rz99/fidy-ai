@@ -97,9 +97,9 @@ const fail = Effect.fn(function* (
   return finished();
 });
 
-const rowCodec = Schema.fromJsonString(Schema.toCodecJson(ParsedStatementRow));
+const rowCodec = ParsedStatementRow.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
-const headerCodec = Schema.fromJsonString(Schema.Array(Schema.String));
+const headerCodec = Schema.String.pipe(Schema.Array, Schema.fromJsonString);
 
 const readStatementObject = Effect.fn(function* (row: typeof Stored.Type, bucket: R2Bucket) {
   if (
@@ -215,7 +215,7 @@ const retainRejected = Effect.fn(function* (
 
   const retain = Number(quota?.n) < maximumRetainedReviewEvidence;
   yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,statement_submission_id,record_number,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,source_format,parser_revision,extractor_revision,original_evidence,issues_json,evidence_state,suggestions_json)
-        VALUES(${newId()},${row.user},'statement',${row.id},${value.recordNumber},${rejected.reason},${current},${row.expires},${row.serviceMarket},${row.locale},${row.timeZone},${row.format},${row.revision},${extractorRevision},${retain ? yield* Schema.encodeEffect(Schema.fromJsonString(Schema.toCodecJson(StatementRowEvidence)))(value.evidence) : null},${yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(rejected.issues)},${retain ? "retained" : "expired"},${Option.isSome(rejected.suggestions) ? yield* Schema.encodeEffect(Schema.fromJsonString(Schema.toCodecJson(ReviewDraft)))(rejected.suggestions.value) : null})`;
+        VALUES(${newId()},${row.user},'statement',${row.id},${value.recordNumber},${rejected.reason},${current},${row.expires},${row.serviceMarket},${row.locale},${row.timeZone},${row.format},${row.revision},${extractorRevision},${retain ? yield* Schema.encodeEffect(StatementRowEvidence.pipe(Schema.toCodecJson, Schema.fromJsonString))(value.evidence) : null},${yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(rejected.issues)},${retain ? "retained" : "expired"},${Option.isSome(rejected.suggestions) ? yield* Schema.encodeEffect(ReviewDraft.pipe(Schema.toCodecJson, Schema.fromJsonString))(rejected.suggestions.value) : null})`;
 });
 
 const settleRow = Effect.fn(function* (row: typeof Stored.Type, current: number, value: Outcome) {

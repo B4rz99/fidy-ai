@@ -59,13 +59,13 @@ export const parseReadableEmail = (
     Effect.tapError(Effect.logDebug),
     Effect.option,
     Effect.map((parsed) =>
-      Option.filter(
-        Option.map(parsed, (mime) => ({
+      parsed.pipe(
+        Option.map((mime) => ({
           subject: Option.fromUndefinedOr(mime.subject),
           text: Option.fromUndefinedOr(mime.text),
           html: Option.fromUndefinedOr(mime.html),
         })),
-        readable
+        Option.filter(readable)
       )
     )
   );

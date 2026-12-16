@@ -175,8 +175,9 @@ export const localClarificationReview = Effect.fn(function* (
     versions
   );
 
-  const category = yield* Effect.transposeOption(
-    Option.map(input.extraction, (value) => categoryFor(input.userId, value, Option.none()))
+  const category = yield* input.extraction.pipe(
+    Option.map((value) => categoryFor(input.userId, value, Option.none())),
+    Effect.transposeOption
   );
 
   const revision = Hex.encode(
@@ -209,7 +210,7 @@ export const localReviewEditConfirmation = Effect.fn(function* (
     : Option.none();
 
   const encoded = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(ReviewCommand))
+    ReviewCommand.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(command);
 
   return {

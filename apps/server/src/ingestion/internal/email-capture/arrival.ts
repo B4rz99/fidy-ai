@@ -248,9 +248,9 @@ const arrivalRoute = (
   owns: (user: string) => boolean
 ): Option.Option<Readonly<{ userId: UserId; id: string; part: string }>> =>
   Option.all({
-    userId: Option.filter(
-      Option.flatMap(header(request, "fidy-user-id"), Schema.decodeUnknownOption(UserId)),
-      owns
+    userId: header(request, "fidy-user-id").pipe(
+      Option.flatMap(Schema.decodeUnknownOption(UserId)),
+      Option.filter(owns)
     ),
     id: header(request, "fidy-email-route"),
     part: header(request, "fidy-email-recipient"),

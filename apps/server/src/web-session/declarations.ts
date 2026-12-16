@@ -27,6 +27,17 @@ export const logoutWebSessionEndpoint = HttpApiEndpoint.post("logout", "/web/ses
   success: HttpApiSchema.NoContent,
 }).annotate(OpenApi.Description, "Revoke the current browser WebSession and expire its cookie.");
 
+export const logoutEverywherePath = "/web/session/logout-everywhere";
+
+export const logoutEverywhereEndpoint = HttpApiEndpoint.post(
+  "logoutEverywhere",
+  logoutEverywherePath,
+  { success: HttpApiSchema.NoContent }
+).annotate(
+  OpenApi.Description,
+  "Revoke every WebSession of the signed-in User, browser and app alike, and expire this cookie."
+);
+
 export const InitialTransactionPage = Schema.Struct({
   from: UtcTimestamp,
   to: UtcTimestamp,

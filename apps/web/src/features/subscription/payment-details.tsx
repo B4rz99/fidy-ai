@@ -401,7 +401,7 @@ const useCardAuthorizationLifetime = (clear: () => void): CardAuthorizationLifet
 
   return {
     formLifetimeRef,
-    admit: () => {
+    admit: (): Option.Option<AbortSignal> => {
       if (!mounted.current || Option.isSome(authorization.current)) {
         return Option.none();
       }
@@ -429,12 +429,12 @@ const useBillingEmailDraft = (initial: string): BillingEmailDraft => {
     binding: {
       email,
       invalid: attempted && !valid,
-      setEmail: (value) => {
+      setEmail: (value): void => {
         setEmail(value);
         setAttempted(false);
       },
     },
-    validate: () => {
+    validate: (): Option.Option<string> => {
       setAttempted(true);
 
       return valid ? Option.some(normalized) : Option.none();

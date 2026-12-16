@@ -51,7 +51,7 @@ const reply = ({
       return Promise.resolve(
         new Response(
           new ReadableStream({
-            cancel() {
+            cancel(): Promise<void> {
               ledger.cancelled++;
 
               return Promise.withResolvers<void>().promise;

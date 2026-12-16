@@ -109,7 +109,7 @@ const nextCursor = (page: TransactionPage): Option.Option<string> =>
 const retire =
   ({ owner }: Deps, registry: AtomRegistry.AtomRegistry) =>
   (): Effect.Effect<void> =>
-    Effect.asVoid(owner.retireIfCurrent(registry));
+    Effect.asVoid(owner.endIfCurrent(registry));
 
 const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =>
   Effect.gen(function* () {

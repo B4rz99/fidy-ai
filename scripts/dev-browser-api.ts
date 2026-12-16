@@ -96,6 +96,8 @@ export class BrowserRuntime extends Context.Service<BrowserRuntime, Miniflare>()
 
     return yield* create(undefined, [], {
       BROWSER_ORIGIN: browserOrigins.acceptance,
+      GOOGLE_REDIRECT_URI: `${origin}/providers/google/callback`,
+      MICROSOFT_REDIRECT_URI: `${origin}/providers/microsoft/callback`,
       RELEASE_GIT_SHA: revision.stdout.toString().trim(),
       CONTRACT_DIGEST: digest.stdout.toString().trim(),
     });

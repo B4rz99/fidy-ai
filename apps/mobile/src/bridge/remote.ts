@@ -1,10 +1,12 @@
 import { Effect, FiberSet, Match, Option, Queue, Schedule, Schema } from "effect";
 import { type AppCommand, type AppServices, runCommand } from "@/commands/catalog";
 import { LoginApproval } from "@/commands/login-approval.fixture";
+import { ProviderSheets } from "@/commands/provider-sheet.fixture";
+import { ProviderSheet } from "@/features/authentication/contract";
 import { SessionFailure } from "@/session/contract";
 import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 
-export type BridgeServices = Exclude<AppServices, LoginApproval>;
+export type BridgeServices = Exclude<AppServices, LoginApproval | ProviderSheets> | ProviderSheet;
 
 const decodeFrame = Schema.decodeUnknownOption(ToAppFrame);
 
@@ -23,6 +25,8 @@ const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRef
 const connection = Effect.fn("RemoteBridge.connection")(function* (origin: string) {
   const run = yield* FiberSet.makeRuntime<BridgeServices>();
   const approvals = yield* Queue.unbounded<boolean>();
+  const sheet = yield* ProviderSheet;
+  const sheets = ProviderSheets.of({ as: () => sheet });
 
   yield* Effect.callback<void>((resume) => {
     const socket = new WebSocket(origin);
@@ -47,6 +51,7 @@ const connection = Effect.fn("RemoteBridge.connection")(function* (origin: strin
                 Run: ({ command }) =>
                   replyTo(command).pipe(
                     Effect.provideService(LoginApproval, approval),
+                    Effect.provideService(ProviderSheets, sheets),
                     Effect.map(send)
                   ),
                 Approval: ({ approved }) => Queue.offer(approvals, approved),

@@ -164,7 +164,7 @@ const workspaceViews = Atom.family((key: WorkspaceKey) =>
 );
 
 const makeQueries = (apiClient: FidyClient): Queries => ({
-  workspace: (query) => {
+  workspace: (query): ReturnType<Queries["workspace"]> => {
     const key = new WorkspaceKey({ ...query, apiClient });
 
     return { source: workspaceSources(key), view: workspaceViews(key) };
@@ -419,7 +419,7 @@ type Actions = Readonly<{
 }>;
 
 const planningActions = (options: Actions): Pick<PlanningState, "save" | "retry"> => ({
-  save: (edit, onSaved = () => undefined) => saveEdit(options, edit, onSaved),
+  save: (edit, onSaved = (): void => undefined) => saveEdit(options, edit, onSaved),
   retry: () => retryReads(options),
 });
 

@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Result, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { DisclosureSnapshot } from "./model.pure";
 import { webSignupDisclosure, whatsappSignupDisclosure } from "./operations";
 import {
@@ -9,9 +9,9 @@ import {
   ProcessingConsentStatus,
 } from "~/processing-consent/declarations";
 import {
-  alice,
-  bob,
-  nativeTransactionJourney,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 
@@ -23,9 +23,11 @@ const path = "/web/consent",
 const grantId = "30000000-0000-4000-8000-000000000000",
   remoteGrant = "30000000-0000-4000-8000-000000000001";
 
-type Journey = Effect.Success<typeof nativeTransactionJourney>;
+afterAll(closeSharedNativeRuntimes);
 
-type Call = { user: typeof alice; path: string } & Partial<
+type Journey = Effect.Success<typeof sharedNativeTransactionJourney>;
+
+type Call = { user: NativeSubject; path: string } & Partial<
   Readonly<{ method: string; body: unknown; headers: Readonly<Record<string, string>> }>
 >;
 
@@ -67,6 +69,8 @@ const expectStatus = Effect.fn(function* (db: Journey, input: Call, status: numb
 });
 
 const refusedConsentRead = Effect.fn(function* (db: Journey, testPath: string) {
+  const [alice] = db.subjects;
+
   const reply = yield* send(
     db,
     testPath === withdrawal
@@ -95,7 +99,7 @@ const refusedHistoryMutation = Effect.fn(function* (
 
 const granted = Effect.fn(function* (
   db: Journey,
-  subject: typeof alice,
+  subject: NativeSubject,
   { reference, disclosure }: { reference: string; disclosure: DisclosureSnapshot }
 ) {
   const saved = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(disclosure);
@@ -116,7 +120,8 @@ const granted = Effect.fn(function* (
 });
 
 const setup = Effect.fn(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice, bob] = db.subjects;
 
   const first = yield* granted(db, alice, {
     reference: grantId,
@@ -128,11 +133,11 @@ const setup = Effect.fn(function* () {
     disclosure: whatsappSignupDisclosure(),
   });
 
-  return { db, first, second };
+  return { db, alice, bob, first, second };
 });
 
 const withdraw = (db: Journey): ReturnType<typeof send> =>
-  send(db, { user: alice, path: withdrawal, method: "POST", body: { confirm: true } });
+  send(db, { user: db.subjects[0], path: withdrawal, method: "POST", body: { confirm: true } });
 
 const decision = Effect.fn(function* (db: Journey) {
   const reply = yield* json(yield* withdraw(db), ProcessingConsentStatus);
@@ -148,10 +153,13 @@ const decision = Effect.fn(function* (db: Journey) {
 });
 
 const original = Effect.fn(function* (db: Journey) {
-  return yield* json(yield* send(db, { user: alice, path: auth }), ProcessingAuthorization);
+  return yield* json(
+    yield* send(db, { user: db.subjects[0], path: auth }),
+    ProcessingAuthorization
+  );
 });
 
-const counts = Effect.fn(function* (db: Journey, user: typeof alice) {
+const counts = Effect.fn(function* (db: Journey, user: NativeSubject) {
   return yield* native(() =>
     db
       .owner(user.user)
@@ -162,6 +170,7 @@ const counts = Effect.fn(function* (db: Journey, user: typeof alice) {
 });
 
 const cancelledDelivery = Effect.fn(function* (db: Journey, target: string) {
+  const [alice] = db.subjects;
   const body = target === withdrawal ? { confirm: true } : yield* decision(db);
   const before = yield* counts(db, alice);
   const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(body);
@@ -191,7 +200,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "returns each original signup disclosure before and after withdrawal, renews its exact reference once and allows a new withdrawal",
     () =>
       Effect.gen(function* () {
-        const { db, first, second } = yield* setup();
+        const { db, alice, bob, first, second } = yield* setup();
         expect(yield* original(db)).toEqual({ authorization: first });
         const body = yield* decision(db);
         expect(yield* original(db)).toEqual({ authorization: first });
@@ -228,7 +237,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps pressure retryable and refuses hostile, mixed, oversized and mismatched browser decisions before legal or accounting effects",
     () =>
       Effect.gen(function* () {
-        const { db } = yield* setup();
+        const { db, alice, bob } = yield* setup();
 
         const attempts: ReadonlyArray<Partial<Call> & { status: number }> = [
           { headers: { origin: "https://other.example" }, status: 403 },
@@ -278,7 +287,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back withdrawal and renewal with their Audit when SQLite rejects publication by %s and preserves replay",
     (failure) =>
       Effect.gen(function* () {
-        const { db } = yield* setup();
+        const { db, alice } = yield* setup();
 
         const interrupt = (action: string): Effect.Effect<unknown> =>
           native(() =>
@@ -317,7 +326,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "revalidates %s proof inside the original User before any disclosure or new decision",
     (mode) =>
       Effect.gen(function* () {
-        const { db } = yield* setup();
+        const { db, alice, bob } = yield* setup();
 
         if (mode === "foreign-route") {
           yield* native(() =>
@@ -357,7 +366,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "revalidates original clock and credential after admitted pressure or receipt work for %s",
     (mode) =>
       Effect.gen(function* () {
-        const { db } = yield* setup(),
+        const { db, alice, bob } = yield* setup(),
           body = mode === "renew" ? yield* decision(db) : { confirm: true };
 
         const before = yield* counts(db, alice);
@@ -408,7 +417,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "withholds malformed saved authorization (%s) without returning any legal copy",
     (mode) =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
 
         const saved = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
           webSignupDisclosure()
@@ -442,7 +452,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "requires fresh proof for renewal and retains immutable legal evidence through a lost response",
     () =>
       Effect.gen(function* () {
-        const { db } = yield* setup(),
+        const { db, alice } = yield* setup(),
           body = yield* decision(db);
 
         yield* native(() =>
@@ -477,7 +487,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
 it("rejects receipt/status combinations that cannot represent a processing authorization", () => {
   const decode = Schema.decodeUnknownOption(ProcessingConsentStatus);
-  const receipt = { reference: alice.user, occurredAtMs: 1000 };
+  const receipt = { reference: "10000000-0000-4000-8000-000000000051", occurredAtMs: 1000 };
 
   for (const value of [
     { status: "Revoked", withdrawal: null },

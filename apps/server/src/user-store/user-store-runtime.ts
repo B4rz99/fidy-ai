@@ -2,6 +2,7 @@ import { appLoginPaths } from "~/browser-login/declarations";
 import { pairingRedemptionPaths } from "~/browser-login/browser-login-contract";
 import { betaUserUrl } from "~/beta-pro/beta-pro-contract";
 import { runBetaUserCommand } from "~/beta-pro/beta-pro";
+import { logoutEverywherePath } from "~/web-session/declarations";
 import {
   logOperationalSignal,
   observeNativePending,
@@ -347,9 +348,12 @@ type UserStoreEnvironment = {
   }>;
 
 const isSessionObservation = (command: string, request: Request): boolean =>
-  ["GET /web/session/binding", "POST /web/session/logout", "POST " + appLoginPaths.logout].includes(
-    command
-  ) ||
+  [
+    "GET /web/session/binding",
+    "POST /web/session/logout",
+    "POST " + logoutEverywherePath,
+    "POST " + appLoginPaths.logout,
+  ].includes(command) ||
   (command === "GET /user" && !request.headers.has("authorization"));
 
 const alarmObservation = {
@@ -363,6 +367,8 @@ const completedAlarm = (summary: { failedFamilies: number }): Effect.Effect<void
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
 const StoreUser = Schema.Array(Schema.Struct({ id: UserId }));
+
+type LocalDispatch = ReturnType<typeof dispatchLocalBudget>;
 
 const unavailableOnFailure = <A, E, R>(
   work: Effect.Effect<A, E, R>
@@ -702,7 +708,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     request: Request,
     owns: (user: string) => boolean,
     operation: CatalogOperation
-  ): Option.Option<ReturnType<typeof dispatchLocalBudget>> {
+  ): Option.Option<LocalDispatch> {
     const unit = { request, owns, operation, storage: this.ctx.storage };
 
     const environment = this.env,
@@ -743,11 +749,14 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
         (id: string): boolean => id === "recurring.listRecurringSeries",
         dispatchLocalRecurringSeries,
       ],
-      [isLocalForwardingOperation, () => dispatchLocalForwarding({ ...unit, directory })],
-      [isLocalSubscriptionRead, () => observeLocalSubscription(unit, environment)],
+      [
+        isLocalForwardingOperation,
+        (): LocalDispatch => dispatchLocalForwarding({ ...unit, directory }),
+      ],
+      [isLocalSubscriptionRead, (): LocalDispatch => observeLocalSubscription(unit, environment)],
       [
         isLocalReviewOperation,
-        () => dispatchLocalReview({ ...unit, bucket: this.env.EMAIL_BUCKET }),
+        (): LocalDispatch => dispatchLocalReview({ ...unit, bucket: this.env.EMAIL_BUCKET }),
       ],
       [isLocalRecurringPlan, dispatchLocalRecurringPlans],
       [isLocalDashboardOperation, dispatchLocalDashboard],

@@ -506,7 +506,7 @@ const makeHostedStructuredRuntime = <Requirements>(
 ): HostedStructuredRuntime<Requirements> => ({
   prepareStructured: <Output, Encoded extends Readonly<Record<string, unknown>>>(
     request: HostedStructuredRequest<Output, Encoded>
-  ) => {
+  ): Effect.Effect<PreparedHostedStructured<Output, Requirements>, HostedInferenceError> => {
     const outputSchema = request.outputSchema;
 
     return adapter

@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Login
+---
+- extendedWaitUntil:
+    visible:
+      id: "login"
+    timeout: 30000
+- tapOn:
+    id: "continue-google"
+- extendedWaitUntil:
+    visible: "Continuar como alice"
+    timeout: 30000
+- tapOn: "Continuar como alice"
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000

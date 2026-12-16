@@ -9,6 +9,7 @@ import { productionTopology } from "~/runtime/runtime-contract";
 import { storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+import { fixtureProviderIssuers } from "~/directory/oidc-issuers.test-fixture";
 
 const secondMs = 1000;
 
@@ -16,11 +17,17 @@ const trialLengthMs = 604800000;
 
 export type FixtureUser = Readonly<{ userId: string; caller: string }>;
 
+export type AppFixtureUser = FixtureUser & Readonly<{ subject: string }>;
+
 export const appFixtureNames = ["alice", "bob"] as const;
 
-export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], FixtureUser>> = {
-  alice: { userId: "24000000-0000-4000-8000-000000000501", caller: "CO.Alice" },
-  bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob" },
+export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], AppFixtureUser>> = {
+  alice: {
+    userId: "24000000-0000-4000-8000-000000000501",
+    caller: "CO.Alice",
+    subject: "fixture-alice",
+  },
+  bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob", subject: "fixture-bob" },
 };
 
 export const prepareFixtureUser = Effect.fn(function* (
@@ -68,6 +75,53 @@ export const prepareFixtureUser = Effect.fn(function* (
       userId
     )
   );
+});
+
+export const linkFixtureProviders = Effect.fn(function* (
+  runtime: Miniflare,
+  { userId, subject }: AppFixtureUser
+) {
+  const user = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
+
+  const owner = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: userId })
+  );
+
+  const routes = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const now = yield* Clock.currentTimeMillis;
+  yield* Effect.forEach(
+    Object.values(fixtureProviderIssuers),
+    (issuer) =>
+      Effect.andThen(
+        native(() =>
+          owner.exec(
+            "INSERT INTO provider_credentials(issuer,subject,user_id,established_at_ms) VALUES(?,?,?,?)",
+            issuer,
+            subject,
+            userId,
+            now
+          )
+        ),
+        native(() =>
+          routes.exec(
+            "INSERT INTO provider_routes(issuer,subject,user_id,creation_attempt,established) VALUES(?,?,?,'dev-fixture',1)",
+            issuer,
+            subject,
+            userId
+          )
+        )
+      ),
+    { discard: true }
+  );
+
+  const registered = yield* native(() =>
+    user.getByName(userId).fetch(ownerCheckUrl, { method: "POST" })
+  );
+
+  if (!registered.ok) return yield* Effect.die("The fixture User lifetime was not registered");
 });
 
 export const approvePairingAs = Effect.fn(function* (

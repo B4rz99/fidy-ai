@@ -370,13 +370,13 @@ const creationActions = (
   const live = (): boolean => lifetime.active && current.value === state;
 
   return {
-    update: (draft) => {
+    update: (draft): void => {
       if (live() && Predicate.isTagged(state, "Editing")) change(draft);
     },
-    review: () => {
+    review: (): void => {
       if (live()) reviewDraft(binding);
     },
-    edit: () => {
+    edit: (): void => {
       if (!live()) return;
 
       if (Predicate.isTagged(state, "Reviewing")) {
@@ -385,13 +385,13 @@ const creationActions = (
         change(editingDraft(state.draft));
       }
     },
-    confirm: () => {
+    confirm: (): void => {
       if (live()) confirmPAT(binding, issue, clipboard);
     },
-    prepareReview: () => {
+    prepareReview: (): void => {
       if (live()) prepareReview(binding);
     },
-    confirmIdentity: () => {
+    confirmIdentity: (): void => {
       if (!live()) return;
 
       if (!Predicate.isTagged(state, "IdentityConfirmation")) return;
@@ -400,10 +400,10 @@ const creationActions = (
         window.location.assign("/login?resume=pat");
       } else change({ ...state, preservationFailed: true });
     },
-    reset: () => {
+    reset: (): void => {
       if (live()) clear();
     },
-    copy: (onCopied) => {
+    copy: (onCopied): void => {
       if (!live()) return;
 
       if (Predicate.isTagged(state, "Issued")) {

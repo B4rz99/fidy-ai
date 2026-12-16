@@ -67,16 +67,16 @@ export const oneShotPreparation = (): OneShotPreparation => {
   let available = true;
 
   return {
-    begin: () => {
+    begin: (): boolean => {
       if (!available) return false;
       available = false;
 
       return true;
     },
-    restore: () => {
+    restore: (): void => {
       available = true;
     },
-    consume: () => {
+    consume: (): void => {
       available = false;
     },
   };

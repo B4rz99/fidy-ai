@@ -129,7 +129,7 @@ const useSubscriptionSelection = ({ offers, gateway }: ReadyOffersProps): Subscr
     prepare: (replacing) => act(() => interaction.prepare(replacing)),
     presented,
     selectedOffer,
-    changeSelection: () => {
+    changeSelection: (): boolean => {
       const changed = interaction.changeSelection();
 
       if (changed) {

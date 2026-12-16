@@ -1,12 +1,18 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, nativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, expect } from "vitest";
+import {
+  closeSharedNativeRuntimes,
+  sharedNativeTransactionJourney,
+} from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 
+afterAll(closeSharedNativeRuntimes);
+
 const issuedFixture = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice] = db.subjects;
   const current = yield* Clock.currentTimeMillis;
 
   const init = {

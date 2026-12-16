@@ -5,7 +5,7 @@ import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { Config, Effect, Exit, FileSystem, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { native } from "~/test-support/user-store.test-fixture";
 
 const criticalMigration = (message: string): boolean =>
@@ -34,7 +34,7 @@ const probe = Effect.gen(function* () {
   const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
     const messages: string[] = [];
 
-    const mf = new Miniflare({
+    const mf = localMiniflare({
       handleStructuredLogs: (log): void => {
         messages.push(log.message);
       },

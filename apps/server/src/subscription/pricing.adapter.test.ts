@@ -2,7 +2,8 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, FileSystem, Schedule, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
 import { expect } from "vitest";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Price } from "./model.pure";
 
@@ -70,7 +71,7 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
     : {};
 
   const create = (): Miniflare =>
-    new Miniflare({
+    localMiniflare({
       resourcePersistencePath: directory,
       workers: [
         {

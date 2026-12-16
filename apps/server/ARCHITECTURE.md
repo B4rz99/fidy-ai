@@ -20,6 +20,10 @@ and mobile apps render amounts with, so an exact amount reads the same on every 
 
 Public ingress owns edge HTTP policy. Private Core composes each transport and routes User data to its named SQLite Durable Object. Directory, Pricing, Maintenance and Erasure hold their own shared state. Infrastructure supplies bindings and resources. Domain policy stays with its server owner.
 
+Cloudflare adapter and infrastructure tests construct Miniflare through
+`src/test-support/local-runtime.ts`. A request that would leave the local runtime, whether from the
+test process, a followed redirect or a Worker without a fixture outbound service, fails the test.
+
 ## 2. Ownership and privacy
 
 A slice owns its data and invariants; a process coordinates slices through their interfaces. Pure

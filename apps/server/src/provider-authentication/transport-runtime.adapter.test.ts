@@ -1,6 +1,7 @@
 import { Array as Arr, Context, Effect, Layer, Predicate, Redacted } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect, it } from "vitest";
 import {
   makeAccessSigningKeysOutboundHttp,
@@ -20,7 +21,7 @@ const providerWorker = `export default { async fetch(request) {
 }}`;
 
 const createRuntime = (): Miniflare =>
-  new Miniflare({
+  localMiniflare({
     workers: [
       {
         config: {

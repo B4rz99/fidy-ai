@@ -2,7 +2,8 @@ import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { Clock, Effect, FileSystem, Option, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { compatibleCategoryReleases, currentCategoryRelease } from "./decisions.pure";
 import { CategoryReference, CategoryTaxonomyRelease, categoryIds } from "./model.pure";
 import { native, workerManifest } from "~/test-support/user-store.test-fixture";
@@ -117,48 +118,47 @@ const start = Effect.fn(function* (
   } as const;
 
   const runtime = yield* Effect.acquireRelease(
-    Effect.sync(
-      () =>
-        new Miniflare({
-          unsafeInspectDurableObjects: true,
-          resourcePersistencePath: input.path,
-          workers: [
-            {
-              config: {
-                type: "worker",
-                name: "core",
-                compatibilityDate: "2026-09-08",
-                manifest: owner,
-                exports: { CategoryProbe: { type: "durable-object", storage: "sqlite" } },
-                env: bindings,
-              },
+    Effect.sync(() =>
+      localMiniflare({
+        unsafeInspectDurableObjects: true,
+        resourcePersistencePath: input.path,
+        workers: [
+          {
+            config: {
+              type: "worker",
+              name: "core",
+              compatibilityDate: "2026-09-08",
+              manifest: owner,
+              exports: { CategoryProbe: { type: "durable-object", storage: "sqlite" } },
+              env: bindings,
             },
-            {
-              config: {
-                type: "worker",
-                name: "registry",
-                compatibilityDate: "2026-09-08",
-                compatibilityFlags: ["nodejs_compat"],
-                manifest: registry,
-                exports: {
-                  Directory: { type: "durable-object", storage: "sqlite" },
-                  Pricing: { type: "durable-object", storage: "sqlite" },
-                  Erasure: { type: "durable-object", storage: "sqlite" },
-                  Maintenance: { type: "durable-object", storage: "sqlite" },
-                },
-                env: bindings,
+          },
+          {
+            config: {
+              type: "worker",
+              name: "registry",
+              compatibilityDate: "2026-09-08",
+              compatibilityFlags: ["nodejs_compat"],
+              manifest: registry,
+              exports: {
+                Directory: { type: "durable-object", storage: "sqlite" },
+                Pricing: { type: "durable-object", storage: "sqlite" },
+                Erasure: { type: "durable-object", storage: "sqlite" },
+                Maintenance: { type: "durable-object", storage: "sqlite" },
               },
+              env: bindings,
             },
-            {
-              config: {
-                type: "worker",
-                name: "overlap-reader",
-                compatibilityDate: "2026-09-08",
-                manifest: reader,
-              },
+          },
+          {
+            config: {
+              type: "worker",
+              name: "overlap-reader",
+              compatibilityDate: "2026-09-08",
+              manifest: reader,
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (runtime) => native(() => runtime.dispose())
   );

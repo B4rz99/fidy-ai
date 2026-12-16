@@ -2,7 +2,7 @@ import { BunFileSystem } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
 import { layer } from "@effect/vitest";
 import { expect } from "vitest";
-import { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 
 const exerciseDownloads = Effect.fn(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -19,7 +19,7 @@ const exerciseDownloads = Effect.fn(function* () {
     Bun.write(`${directory}/index.html`, "<!doctype html>application shell")
   );
 
-  const instance = new Miniflare({
+  const instance = localMiniflare({
     workers: [
       {
         config: {

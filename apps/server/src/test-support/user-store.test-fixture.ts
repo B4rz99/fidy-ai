@@ -9,8 +9,9 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { Miniflare, type MiniflareWorkerConfig } from "miniflare";
+import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
+import { localMiniflare } from "./local-runtime";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
   Predicate.isError(error.cause) &&
@@ -652,7 +653,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
     logs: Array<string>,
     deployment: Readonly<Record<string, string>>
   ): Miniflare =>
-    new Miniflare({
+    localMiniflare({
       ...ingressOptions,
       ...captureLogs(capture, logs),
       unsafeInspectDurableObjects: true,

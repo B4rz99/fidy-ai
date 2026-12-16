@@ -1,22 +1,28 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Predicate, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
-import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
 import {
   nativeGrant,
   nativeGrantWithScopes,
-  protocolFor,
+  type protocolFor,
   tokenPair,
 } from "./native-grant.test-fixture";
 import {
   advanceTimers,
+  closeSharedNativeRuntimes,
   native,
   nativeOAuthPlatform,
   scheduledTimers,
+  sharedNativeRuntime,
   virtualTimersDeployment,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());
@@ -36,14 +42,14 @@ const callTool = Effect.fn(function* (
 });
 
 const subscription = (
-  runtime: Parameters<typeof protocolFor>[0],
+  { runtime, source }: Readonly<{ runtime: Parameters<typeof protocolFor>[0]; source: string }>,
   token: string
 ): ReturnType<ReturnType<typeof protocolFor>> =>
   native(() =>
     runtime.dispatchFetch(oauthResource, {
       method: "POST",
       headers: {
-        "cf-connecting-ip": "192.0.2.75",
+        "cf-connecting-ip": source,
         authorization: "Bearer " + token,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
@@ -90,10 +96,48 @@ const holdSubscription = Effect.fn(function* (subscribe: () => ReturnType<typeof
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
+    "publishes OAuth discovery and the MCP challenge before any client or User exists",
+    () =>
+      Effect.gen(function* () {
+        const { runtime } = yield* sharedNativeRuntime(nativeOAuthPlatform);
+
+        const request = (
+          path: string
+        ): Effect.Effect<Awaited<ReturnType<typeof runtime.dispatchFetch>>> =>
+          native(() =>
+            runtime.dispatchFetch(oauthIssuer + path, {
+              headers: { "cf-connecting-ip": "192.0.2.1" },
+            })
+          );
+
+        const resource = yield* request(oauthPaths.resource),
+          issuer = yield* request(oauthPaths.issuer);
+
+        expect(resource.status).toBe(200);
+        expect(issuer.status).toBe(200);
+        expect(yield* native(() => resource.json())).toMatchObject({
+          resource: oauthResource,
+          authorization_servers: [oauthIssuer],
+        });
+        expect(yield* native(() => issuer.json())).toMatchObject({
+          issuer: oauthIssuer,
+          authorization_endpoint: oauthIssuer + oauthPaths.authorize,
+          token_endpoint: oauthIssuer + oauthPaths.token,
+          registration_endpoint: oauthIssuer + oauthPaths.register,
+          code_challenge_methods_supported: ["S256"],
+        });
+        const challenge = yield* request(oauthPaths.mcp);
+        expect(challenge.status).toBe(401);
+        expect(challenge.headers.get("www-authenticate")).toContain(
+          oauthIssuer + oauthPaths.resource
+        );
+      })
+  );
+  test.effect(
     "refuses substituted token purpose, credential scope, client and resource without spending a refresh generation",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, client_id, credential, exchange, connectionId, session } =
+        const { protocol, owner, client_id, credential, exchange, connectionId, session, alice } =
           yield* nativeGrant;
 
         const input = {
@@ -118,7 +162,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           { discard: true }
         );
 
-        const wrong = yield* protocolFor(runtime)(credential.refresh_token, "tools/list");
+        const wrong = yield* protocol(credential.refresh_token, "tools/list");
         expect(wrong.status).toBe(401);
         expect(
           yield* owner.exec(
@@ -135,7 +179,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           '["read"]',
           connectionId
         );
-        const obsolete = yield* protocolFor(runtime)(credential.access_token, "tools/list");
+        const obsolete = yield* protocol(credential.access_token, "tools/list");
         expect(obsolete.status).toBe(401);
         yield* native(() => obsolete.text());
         expect((yield* exchange({ ...input, scope: "write" })).status).toBe(400);
@@ -147,11 +191,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "releases eight occupied MCP slots at the original credential expiry and accepts a new resident",
     () =>
       Effect.gen(function* () {
-        const { runtime, credential, owner } = yield* nativeGrantWithScopes(
+        const grant = yield* nativeGrantWithScopes(
           ["read", "write"],
           nativeOAuthPlatform,
           virtualTimersDeployment({ minDelay: 1000 })
         );
+
+        const { credential, owner } = grant;
 
         const current = yield* Clock.currentTimeMillis,
           originalExpiry = current + 4000;
@@ -162,7 +208,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         const subscribe = (): ReturnType<typeof subscription> =>
-          subscription(runtime, credential.access_token);
+          subscription(grant, credential.access_token);
 
         const leases = yield* Effect.forEach(Array.from({ length: 8 }), () =>
           holdSubscription(subscribe)
@@ -188,7 +234,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back local OAuth revocation when its immutable Consent evidence cannot be retained",
     () =>
       Effect.gen(function* () {
-        const { owner, credential, connectionId, runtime, session } = yield* nativeGrant;
+        const { owner, credential, connectionId, protocol, session, alice } = yield* nativeGrant;
 
         const facts = (): ReturnType<typeof owner.exec> =>
           owner.exec(
@@ -201,15 +247,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
         expect((yield* session(oauthPaths.revoke, alice, { connectionId })).status).toBe(503);
         expect(yield* facts()).toEqual([{ revoked: 0, decisions: 0 }]);
-        expect((yield* protocolFor(runtime)(credential.access_token, "tools/list")).status).toBe(
-          200
-        );
+        expect((yield* protocol(credential.access_token, "tools/list")).status).toBe(200);
         yield* owner.exec("DROP TRIGGER withhold_decision");
         expect((yield* session(oauthPaths.revoke, alice, { connectionId })).status).toBe(200);
         expect(yield* facts()).toEqual([{ revoked: 1, decisions: 1 }]);
-        expect((yield* protocolFor(runtime)(credential.access_token, "tools/list")).status).toBe(
-          401
-        );
+        expect((yield* protocol(credential.access_token, "tools/list")).status).toBe(401);
       })
   );
 
@@ -217,10 +259,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "closes a mounted MCP subscription after %s",
     (reason) =>
       Effect.gen(function* () {
-        const { runtime, credential, connectionId, client_id, exchange, session } =
-          yield* nativeGrant;
-
-        const response = yield* subscription(runtime, credential.access_token);
+        const grant = yield* nativeGrant;
+        const { credential, connectionId, client_id, exchange, session, alice } = grant;
+        const response = yield* subscription(grant, credential.access_token);
         expect(response.status).toBe(200);
         const reader = response.body?.getReader();
 
@@ -267,52 +308,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
-    "publishes OAuth discovery and the MCP challenge before any client or User exists",
-    () =>
-      Effect.gen(function* () {
-        const create = yield* nativeOAuthPlatform,
-          runtime = yield* create();
-
-        const request = (
-          path: string
-        ): Effect.Effect<Awaited<ReturnType<typeof runtime.dispatchFetch>>> =>
-          native(() =>
-            runtime.dispatchFetch(oauthIssuer + path, {
-              headers: { "cf-connecting-ip": "192.0.2.1" },
-            })
-          );
-
-        const resource = yield* request(oauthPaths.resource),
-          issuer = yield* request(oauthPaths.issuer);
-
-        expect(resource.status).toBe(200);
-        expect(issuer.status).toBe(200);
-        expect(yield* native(() => resource.json())).toMatchObject({
-          resource: oauthResource,
-          authorization_servers: [oauthIssuer],
-        });
-        expect(yield* native(() => issuer.json())).toMatchObject({
-          issuer: oauthIssuer,
-          authorization_endpoint: oauthIssuer + oauthPaths.authorize,
-          token_endpoint: oauthIssuer + oauthPaths.token,
-          registration_endpoint: oauthIssuer + oauthPaths.register,
-          code_challenge_methods_supported: ["S256"],
-        });
-        const challenge = yield* request(oauthPaths.mcp);
-        expect(challenge.status).toBe(401);
-        expect(challenge.headers.get("www-authenticate")).toContain(
-          oauthIssuer + oauthPaths.resource
-        );
-      })
-  );
-  test.effect(
     "binds discovery and one-time confirmations to the current OAuth connection and owner facts",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, session, exchange, client_id, credential, connectionId } =
-          yield* nativeGrant;
-
-        const protocol = protocolFor(runtime);
+        const {
+          protocol,
+          owner,
+          session,
+          exchange,
+          client_id,
+          credential,
+          connectionId,
+          alice,
+          bob,
+        } = yield* nativeGrant;
 
         const rotation = {
           client_id,
@@ -481,7 +490,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "revokes the winning generation when concurrent refreshes present the same predecessor",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, exchange, client_id, credential } = yield* nativeGrant;
+        const { protocol, owner, exchange, client_id, credential } = yield* nativeGrant;
 
         const input = {
           client_id,
@@ -502,7 +511,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           yield* native(() => success.json())
         );
 
-        const list = yield* protocolFor(runtime)(pair.access_token, "tools/list");
+        const list = yield* protocol(pair.access_token, "tools/list");
         expect(list.status).toBe(401);
         yield* native(() => list.text());
         expect(
@@ -516,8 +525,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps a refresh retryable across Directory failure and rejects a foreign destination",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, exchange, session, connectionId, client_id, credential } =
-          yield* nativeGrant;
+        const {
+          protocol,
+          owner,
+          exchange,
+          session,
+          connectionId,
+          client_id,
+          credential,
+          alice,
+          bob,
+        } = yield* nativeGrant;
 
         const input = {
           client_id,
@@ -548,12 +566,19 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         yield* native(() =>
-          owner.directory.exec("UPDATE oauth_routes SET user_id=? WHERE kind='access'", bob.user)
+          owner.directory.exec(
+            "UPDATE oauth_routes SET user_id=? WHERE kind='access' AND user_id=?",
+            bob.user,
+            alice.user
+          )
         );
-        const protocol = protocolFor(runtime);
         expect((yield* protocol(pair.access_token, "tools/list")).status).toBe(401);
         yield* native(() =>
-          owner.directory.exec("UPDATE oauth_routes SET user_id=? WHERE kind='access'", alice.user)
+          owner.directory.exec(
+            "UPDATE oauth_routes SET user_id=? WHERE kind='access' AND user_id=?",
+            alice.user,
+            bob.user
+          )
         );
         expect((yield* protocol(pair.access_token, "tools/list")).status).toBe(200);
         const refused = yield* session(oauthPaths.revoke, bob, { connectionId });

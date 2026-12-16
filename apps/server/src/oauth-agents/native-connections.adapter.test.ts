@@ -1,19 +1,27 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { expect } from "vitest";
-import { native, nativeConnectionPlatform } from "~/test-support/user-store.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeConnectionPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import { nativeGrantFor } from "./native-grant.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativeConnectionPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("uses the live OAuth grant for Connection discovery, start and exact retry", () =>
     Effect.gen(function* () {
-      const { runtime, owner, credential, connectionId } = yield* nativeGrantWithScopes(
+      const { protocol, owner, credential, connectionId } = yield* nativeGrantFor(
         ["read", "write"],
-        nativeConnectionPlatform
+        { platform: nativeConnectionPlatform, deployment: {}, subjects: { alice, bob } }
       );
-
-      const protocol = protocolFor(runtime);
 
       const start = {
         name: "connections.connectInstitution",

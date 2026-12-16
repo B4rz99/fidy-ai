@@ -1,16 +1,25 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { allowancePeriod } from "~/quotas/decisions.pure";
 import { oauthIssuer, oauthResource } from "./declarations";
-import { alice, category } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
-import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
+import { category } from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeOAuthPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import { nativeGrant, tokenPair } from "./native-grant.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
 
 const mixedClients = Effect.gen(function* () {
   const fixture = yield* nativeGrant;
-  const { session, owner, runtime, credential, exchange, client_id } = fixture;
+  const { session, owner, runtime, credential, exchange, client_id, protocol, alice } = fixture;
 
   const issued = yield* session("/pats", alice, {
     requestId: "816551ab-a25e-4167-b87c-f7cc68890071",
@@ -29,8 +38,6 @@ const mixedClients = Effect.gen(function* () {
   } = yield* Schema.decodeUnknownEffect(
     Schema.Struct({ data: Schema.Struct({ bearer: Schema.String }) })
   )(yield* native(() => issued.json()));
-
-  const protocol = protocolFor(runtime);
 
   const rotated = yield* exchange({
     client_id,
@@ -60,10 +67,13 @@ const mixedClients = Effect.gen(function* () {
   const invoke = (token: string, retryKey: string): ReturnType<typeof session> =>
     protocol(token, "tools/call", { name: "budgets.createBudget", args: { payload }, retryKey });
 
-  return { owner, credential, pair, post, invoke, protocol, runtime, bearer };
+  return { owner, credential, pair, post, invoke, protocol, runtime, bearer, alice };
 });
 
-const seedLastUnit = Effect.fn(function* (owner: Effect.Success<typeof nativeGrant>["owner"]) {
+const seedLastUnit = Effect.fn(function* ({
+  owner,
+  alice,
+}: Pick<Effect.Success<typeof nativeGrant>, "owner" | "alice">) {
   const current = yield* Clock.currentTimeMillis;
   const starts = DateTime.toEpochMillis(allowancePeriod(DateTime.makeUnsafe(current)).startsAt);
   yield* owner.exec(
@@ -79,8 +89,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "shares one retry across concurrent PAT and MCP mutations and a rotated credential",
     () =>
       Effect.gen(function* () {
-        const { owner, credential, pair, post, invoke } = yield* mixedClients;
-        yield* seedLastUnit(owner);
+        const { owner, credential, pair, post, invoke, alice } = yield* mixedClients;
+        yield* seedLastUnit({ owner, alice });
 
         const [direct, agent] = yield* Effect.all(
           [post("one-budget"), invoke(credential.access_token, "one-budget")],
@@ -169,8 +179,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "linearizes PAT and OAuth at the last Free canonical unit without a partial second effect",
     () =>
       Effect.gen(function* () {
-        const { owner, pair, post, invoke, protocol } = yield* mixedClients;
-        yield* seedLastUnit(owner);
+        const { owner, pair, post, invoke, protocol, alice } = yield* mixedClients;
+        yield* seedLastUnit({ owner, alice });
 
         const [direct, agent] = yield* Effect.all(
           [post("direct-budget"), invoke(pair.access_token, "oauth-budget")],

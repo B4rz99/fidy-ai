@@ -6,6 +6,7 @@ import {
   Effect,
   Exit,
   FileSystem,
+  Function,
   Predicate,
   Schema,
   Scope,
@@ -902,82 +903,80 @@ type SharedNative = {
   logs: Array<string>;
 };
 
-const defaultCeiling = "1000000000";
-
 const sharedScope = Scope.makeUnsafe();
 
 const sharedNatives = new Map<NativePlatform, Map<string, SharedNative>>();
 
-const runtimeKey = (deployment: NativeDeployment, ceiling: string): string =>
-  JSON.stringify([
-    ceiling,
-    Object.entries(deployment).toSorted(([left], [right]) => left.localeCompare(right)),
-  ]);
+const runtimeKey = (deployment: NativeDeployment): string =>
+  JSON.stringify(
+    Object.entries(deployment).toSorted(([left], [right]) => left.localeCompare(right))
+  );
 
 const bootShared = Effect.fnUntraced(function* (
   entry: Pick<SharedNative, "create" | "logs">,
-  deployment: NativeDeployment,
-  ceiling: string
+  deployment: NativeDeployment
 ) {
   const scope = yield* Scope.fork(sharedScope, "sequential");
-  const runtime = yield* entry.create(ceiling, entry.logs, deployment).pipe(Scope.provide(scope));
+
+  const runtime = yield* entry.create(undefined, entry.logs, deployment).pipe(Scope.provide(scope));
 
   return { ...entry, scope, runtime };
 });
 
 const sharedEntry = Effect.fnUntraced(function* (
   platform: NativePlatform,
-  deployment: NativeDeployment,
-  ceiling: string
+  deployment: NativeDeployment
 ) {
-  const byOptions = sharedNatives.get(platform) ?? new Map<string, SharedNative>();
-  sharedNatives.set(platform, byOptions);
-  const key = runtimeKey(deployment, ceiling);
-  const existing = byOptions.get(key);
+  const byDeployment = sharedNatives.get(platform) ?? new Map<string, SharedNative>();
+  sharedNatives.set(platform, byDeployment);
+  const key = runtimeKey(deployment);
+  const existing = byDeployment.get(key);
 
-  if (existing !== undefined) return { byOptions, key, entry: existing };
+  if (existing !== undefined) return { byDeployment, key, entry: existing };
 
   const create = yield* platform.pipe(Scope.provide(sharedScope));
-  const entry = yield* bootShared({ create, logs: [] }, deployment, ceiling);
-  byOptions.set(key, entry);
+  const entry = yield* bootShared({ create, logs: [] }, deployment);
+  byDeployment.set(key, entry);
 
-  return { byOptions, key, entry };
+  return { byDeployment, key, entry };
 });
 
-export type SharedNativeRuntime = Readonly<{ runtime: Miniflare; logs: ReadonlyArray<string> }>;
-
-export const sharedNativeRuntime = (
+export const sharedNativeRuntime = Effect.fnUntraced(function* (
   platform: NativePlatform,
-  deployment: NativeDeployment = {},
-  ceiling: string = defaultCeiling
-): Effect.Effect<SharedNativeRuntime, Effect.Error<NativePlatform>, FileSystem.FileSystem> =>
-  sharedEntry(platform, deployment, ceiling).pipe(
-    Effect.map(({ entry }) => ({ runtime: entry.runtime, logs: entry.logs }))
-  );
+  deployment: NativeDeployment = {}
+) {
+  const { entry } = yield* sharedEntry(platform, deployment);
+  const shared: Readonly<{ runtime: Miniflare; logs: ReadonlyArray<string> }> = entry;
+
+  return shared;
+});
 
 export const restartSharedNativeRuntime = Effect.fnUntraced(function* (
   platform: NativePlatform,
-  deployment: NativeDeployment = {},
-  ceiling: string = defaultCeiling
+  deployment: NativeDeployment = {}
 ) {
-  const { byOptions, key, entry } = yield* sharedEntry(platform, deployment, ceiling);
+  const { byDeployment, key, entry } = yield* sharedEntry(platform, deployment);
   yield* Scope.close(entry.scope, Exit.void);
-  const restarted = yield* bootShared(entry, deployment, ceiling);
-  byOptions.set(key, restarted);
+  const restarted = yield* bootShared(entry, deployment);
+  byDeployment.set(key, restarted);
 
   return restarted.runtime;
 });
 
-export const warmSharedNativeRuntime =
-  (platform: NativePlatform, deployment: NativeDeployment = {}, ceiling: string = defaultCeiling) =>
-  (): Promise<void> =>
+export const warmSharedNativeRuntime: {
+  (deployment: NativeDeployment): (platform: NativePlatform) => () => Promise<void>;
+  (platform: NativePlatform, deployment: NativeDeployment): () => Promise<void>;
+} = Function.dual(
+  2,
+  (platform: NativePlatform, deployment: NativeDeployment) => (): Promise<void> =>
     Effect.runPromise(
-      sharedNativeRuntime(platform, deployment, ceiling).pipe(
+      sharedNativeRuntime(platform, deployment).pipe(
         Effect.flatMap(({ runtime }) => native(() => runtime.ready)),
         Effect.asVoid,
         Effect.provide(NodeFileSystem.layer)
       )
-    );
+    )
+);
 
 export const closeSharedNativeRuntimes = (): Promise<void> =>
   Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedNatives.clear());

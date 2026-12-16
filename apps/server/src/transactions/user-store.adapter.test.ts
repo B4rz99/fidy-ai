@@ -1,19 +1,24 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { it } from "@effect/vitest";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
+import { patBearerPrefix, patShortIdLength } from "~/tokens/model.pure";
 import {
+  closeSharedNativeRuntimes,
   native,
   nativeCapacityPlatform,
   nativeUserPlatform,
+  restartSharedNativeRuntime,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
+  freshSubject,
   history,
   instant,
   nativeIngress,
@@ -62,12 +67,18 @@ const patCapture = (
     })
   );
 
+const userDigits = 6;
+
+const shortIdOf = (subject: NativeSubject, label: string): string =>
+  subject.user.slice(-userDigits) + label.slice(0, patShortIdLength - userDigits);
+
 const provisionPAT = Effect.fn(function* (
   owner: Effect.Success<ReturnType<typeof seed>>,
-  subject: typeof alice,
-  { id, shortId }: Readonly<{ id: string; shortId: string }>
+  subject: NativeSubject,
+  { id, label }: Readonly<{ id: string; label: string }>
 ) {
-  const bearer = "fin_" + shortId + "_" + "x".repeat(43);
+  const shortId = shortIdOf(subject, label);
+  const bearer = patBearerPrefix + shortId + "_" + "x".repeat(43);
 
   const digest = yield* native(() =>
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(bearer))
@@ -99,18 +110,27 @@ const provisionPAT = Effect.fn(function* (
   return bearer;
 });
 
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
+
+const userJourney = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
+  const { runtime } = yield* sharedNativeRuntime(nativeUserPlatform, deployment);
+
+  return { runtime, alice: freshSubject(), bob: freshSubject() };
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "requires observable lifetime registration and recovery admission before local work",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice, bob } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
         yield* owner.exec(
           "CREATE TRIGGER lose_ack BEFORE UPDATE OF lifetime_registered ON users BEGIN SELECT RAISE(ABORT,'lost'); END"
         );
-        expect(yield* receivedStatus(history(runtime))).toBe(503);
+        expect(yield* receivedStatus(history(runtime, alice))).toBe(503);
         expect(yield* owner.exec("SELECT count(*) AS calls FROM audit_entries")).toEqual([
           { calls: 0 },
         ]);
@@ -122,22 +142,28 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         const entries = native(() =>
-          registry.exec("SELECT user_id FROM lifetime_registry ORDER BY user_id")
+          registry.exec(
+            "SELECT user_id FROM lifetime_registry WHERE user_id IN (?,?) ORDER BY user_id",
+            alice.user,
+            bob.user
+          )
         );
 
         expect(yield* entries).toEqual([{ user_id: alice.user }]);
         yield* owner.exec("DROP TRIGGER lose_ack");
-        expect(yield* receivedStatus(history(runtime))).toBe(200);
+        expect(yield* receivedStatus(history(runtime, alice))).toBe(200);
         const waiting = yield* seed(runtime, bob);
         yield* native(() => registry.exec("ALTER TABLE lifetime_registry RENAME TO offline"));
-        expect(yield* receivedStatus(history(runtime))).toBe(503);
+        expect(yield* receivedStatus(history(runtime, alice))).toBe(503);
         expect(yield* receivedStatus(history(runtime, bob))).toBe(503);
         expect(yield* waiting.exec("SELECT count(*) AS calls FROM audit_entries")).toEqual([
           { calls: 0 },
         ]);
         yield* native(() => registry.exec("ALTER TABLE offline RENAME TO lifetime_registry"));
         expect(yield* receivedStatus(history(runtime, bob))).toBe(200);
-        expect(yield* entries).toEqual([{ user_id: alice.user }, { user_id: bob.user }]);
+        expect(yield* entries).toEqual(
+          [alice.user, bob.user].toSorted().map((user) => ({ user_id: user }))
+        );
       })
   );
 
@@ -145,13 +171,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back a refused link commit, then replays completed changes under the same PAT without charging twice",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
 
         const token = yield* provisionPAT(owner, alice, {
           id: "10000000-0000-4000-8000-000000000091",
-          shortId: "abcd1234",
+          label: "abcd1234",
         });
 
         yield* owner.exec(
@@ -213,7 +238,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* jsonBody(yield* send("unlink", "lost-unlink", pair))).toEqual(
           yield* jsonBody(restored)
         );
-        expect(yield* jsonBody(yield* history(runtime))).toMatchObject({
+        expect(yield* jsonBody(yield* history(runtime, alice))).toMatchObject({
           data: [
             { id: second, money: { amount: "9007199254740993.15", currency: "USD" } },
             { id: transaction, revision: 1, money: correction.changes.money },
@@ -228,8 +253,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("corrects, links, inspects and unlinks retained User transactions", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform;
-      const runtime = yield* create();
+      const { runtime, alice, bob } = yield* userJourney();
       const owner = yield* seed(runtime, alice);
       yield* seed(runtime, bob);
 
@@ -298,7 +322,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* jsonBody(linked)).toMatchObject({
         data: { id: transaction, money, presentation: { kind: "visible-member" } },
       });
-      expect(yield* jsonBody(yield* history(runtime))).toMatchObject({
+      expect(yield* jsonBody(yield* history(runtime, alice))).toMatchObject({
         data: [{ id: transaction, counterparty: "corrected", money }],
       });
       expect(yield* jsonBody(yield* call(second, "GET"))).toMatchObject({
@@ -313,7 +337,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         },
       });
       expect((yield* call("unlink", "POST", pair)).status).toBe(200);
-      expect(yield* jsonBody(yield* history(runtime))).toMatchObject({
+      expect(yield* jsonBody(yield* history(runtime, alice))).toMatchObject({
         data: [
           { id: second, money },
           { id: transaction, money },
@@ -333,13 +357,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "serializes overlapping exact retries to a single retained capture, source and charge",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
 
         const bearer = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000001",
-          shortId: "abcdefgh",
+          label: "abcdefgh",
         });
 
         const [first, second] = yield* Effect.all(
@@ -362,13 +385,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const ceiling = 4 * 1024 * 1024;
-        const create = yield* nativeCapacityPlatform;
-        const runtime = yield* create(String(ceiling));
+
+        const { runtime } = yield* sharedNativeRuntime(nativeCapacityPlatform, {
+          SQLITE_STORE_CAPACITY_BYTES: String(ceiling),
+        });
+
+        const alice = freshSubject();
         const owner = yield* seed(runtime, alice);
 
         const bearer = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000001",
-          shortId: "abcdefgh",
+          label: "abcdefgh",
         });
 
         const initialBytes = yield* userStoreBytes(runtime, alice.user);
@@ -416,13 +443,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "preserves browser credential precedence and throttles unresolved opaque proofs",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice, bob } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
 
         const bearer = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000001",
-          shortId: "abcdefgh",
+          label: "abcdefgh",
         });
 
         const mixed = (binding: string): ReturnType<typeof history> =>
@@ -465,8 +491,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps an accountable read available under User storage pressure and isolates an uncommittable Audit",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create("500000");
+        const { runtime, alice, bob } = yield* userJourney({
+          SQLITE_STORE_CAPACITY_BYTES: "500000",
+        });
+
         const pressured = yield* seed(runtime, alice);
         const independent = yield* seed(runtime, bob);
         yield* pressured.exec(
@@ -497,11 +525,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "retains metadata alone for one-time operations, and a completion never authorizes disclosure",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
         const pat = "20000000-0000-4000-8000-000000000001";
-        const bearer = yield* provisionPAT(owner, alice, { id: pat, shortId: "abcdefgh" });
+        const bearer = yield* provisionPAT(owner, alice, { id: pat, label: "abcdefgh" });
         expect((yield* patCapture(runtime, bearer, "safe-result")).status).toBe(201);
 
         const storage = yield* native(() =>
@@ -544,13 +571,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rejects invalid input before charging, checks live Free exhaustion and records zero-unit Pro work",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
 
         const bearer = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000001",
-          shortId: "abcdefgh",
+          label: "abcdefgh",
         });
 
         expect((yield* patCapture(runtime, bearer, "bad key")).status).toBe(400);
@@ -596,13 +622,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back capture, source, projection, accounting and Audit when completion fails before commit",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
 
         const bearer = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000001",
-          shortId: "abcdefgh",
+          label: "abcdefgh",
         });
 
         yield* Effect.forEach(
@@ -644,15 +669,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "charges admitted refusals once, revalidates capability and Consent, and replaces only an expired receipt",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const owner = yield* seed(runtime, alice);
         const pat = "20000000-0000-4000-8000-000000000001";
-        const bearer = yield* provisionPAT(owner, alice, { id: pat, shortId: "abcdefgh" });
+        const bearer = yield* provisionPAT(owner, alice, { id: pat, label: "abcdefgh" });
 
         const other = yield* provisionPAT(owner, alice, {
           id: "20000000-0000-4000-8000-000000000002",
-          shortId: "ijklmno1",
+          label: "ijklmno1",
         });
 
         const future = { ...capturePayload, occurredAt: "2099-12-31T00:00:00.000Z" };
@@ -704,16 +728,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rejects stale PAT routes and foreign credentials, and isolates identical retry keys across Users",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice, bob } = yield* userJourney();
         const first = yield* seed(runtime, alice);
         const second = yield* seed(runtime, bob);
 
         const patId = "20000000-0000-4000-8000-000000000001",
           otherId = "20000000-0000-4000-8000-000000000002";
 
-        const credential = yield* provisionPAT(first, alice, { id: patId, shortId: "abcdefgh" });
-        const foreign = yield* provisionPAT(second, bob, { id: otherId, shortId: "bcdefghi" });
+        const credential = yield* provisionPAT(first, alice, { id: patId, label: "abcdefgh" });
+        const foreign = yield* provisionPAT(second, bob, { id: otherId, label: "bcdefghi" });
         const key = "shared-key";
         const original = yield* patCapture(runtime, credential, key);
         const separate = yield* patCapture(runtime, foreign, key);
@@ -725,7 +748,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             "UPDATE pat_routes SET user_id=?,pat_id=? WHERE short_id=?",
             bob.user,
             otherId,
-            "abcdefgh"
+            shortIdOf(alice, "abcdefgh")
           )
         );
         const stale = yield* patCapture(runtime, credential, key);
@@ -752,15 +775,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "retries a lost PAT capture response exactly once across shutdown under current local authority",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
         const pat = "20000000-0000-4000-8000-000000000001";
         const key = "capture-lost";
+        const alice = freshSubject();
 
         const retained = yield* Effect.scoped(
           Effect.gen(function* () {
-            const runtime = yield* create();
+            const { runtime } = yield* userJourney();
             const owner = yield* seed(runtime, alice);
-            const bearer = yield* provisionPAT(owner, alice, { id: pat, shortId: "abcdefgh" });
+            const bearer = yield* provisionPAT(owner, alice, { id: pat, label: "abcdefgh" });
             const capture = yield* patCapture(runtime, bearer, key);
             expect(capture.status).toBe(201);
             const standing = capture.headers.get("fidy-canonical-remaining");
@@ -775,7 +798,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         );
 
-        const runtime = yield* create();
+        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
         const replay = yield* patCapture(runtime, retained.bearer, key);
         expect(replay.status).toBe(201);
         expect(replay.headers.get("fidy-canonical-remaining")).toBe(retained.standing);
@@ -815,8 +838,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "publishes a browser capture and its manual source atomically in the fresh User history",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const { exec } = yield* seed(runtime, alice);
 
         const capture = yield* native(() =>
@@ -842,7 +864,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           data: { money: { amount: "31.77", currency: "USD" } },
           next: [],
         });
-        const page = yield* history(runtime);
+        const page = yield* history(runtime, alice);
         expect(yield* native(() => page.json())).toMatchObject({
           data: [{ money: { amount: "31.77", currency: "USD" } }, { id: transaction }],
         });
@@ -858,8 +880,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "commits a complete, ordered browser history page with current standing and Audit",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const { exec } = yield* seed(runtime, alice);
         yield* exec(
           "INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms) VALUES (?,?,'25','COP','inflow',?,?,?)",
@@ -906,8 +927,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "refuses stale routes, foreign mounted sessions and revoked local authority without partial accountability",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice, bob } = yield* userJourney();
         const aliceStore = yield* seed(runtime, alice);
         const bobStore = yield* seed(runtime, bob);
         expect((yield* history(runtime, { ...alice, session: bob.session })).status).toBe(401);
@@ -958,10 +978,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back a failed Audit and reopens the retained User store after process reconstruction",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
+        const alice = freshSubject();
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const runtime = yield* create();
+            const { runtime } = yield* userJourney();
             const { exec } = yield* seed(runtime, alice);
             yield* exec(
               "CREATE TRIGGER fail_read_audit BEFORE INSERT ON audit_entries BEGIN SELECT RAISE(ABORT,'fixture'); END"
@@ -981,7 +1001,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             yield* exec("DROP TRIGGER fail_read_audit");
           })
         );
-        const runtime = yield* create();
+        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
         const fresh = yield* history(runtime, alice);
         expect(fresh.status).toBe(200);
         expect(yield* native(() => fresh.json())).toMatchObject({
@@ -994,26 +1014,33 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "reports an unavailable directory without disclosing records or treating the credential as invalid",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const { directory, exec } = yield* seed(runtime, alice);
         yield* native(() =>
           directory.exec("ALTER TABLE session_routes RENAME TO unavailable_routes")
         );
-        const response = yield* history(runtime);
-        expect(response.status).toBe(503);
-        expect(yield* jsonBody(response)).toMatchObject({
-          error: { code: "unavailable" },
-          next: [],
-        });
-        expect(yield* exec("SELECT count(*) AS count FROM audit_entries")).toEqual([{ count: 0 }]);
+
+        yield* Effect.gen(function* () {
+          const response = yield* history(runtime, alice);
+          expect(response.status).toBe(503);
+          expect(yield* jsonBody(response)).toMatchObject({
+            error: { code: "unavailable" },
+            next: [],
+          });
+          expect(yield* exec("SELECT count(*) AS count FROM audit_entries")).toEqual([
+            { count: 0 },
+          ]);
+        }).pipe(
+          Effect.ensuring(
+            native(() => directory.exec("ALTER TABLE unavailable_routes RENAME TO session_routes"))
+          )
+        );
       })
   );
 
   test.effect("isolates billing standing and enforces both native pressure limits", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform;
-      const runtime = yield* create();
+      const { runtime, alice, bob } = yield* userJourney();
       const active = yield* seed(runtime, bob);
       const ordinary = yield* seed(runtime, alice);
       yield* active.exec(
@@ -1055,8 +1082,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   const testProjectionReadiness = (readiness: (typeof projectionReadiness)[number]): void => {
     test.effect(`reads complete effective facts with a ${readiness} projection`, () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const { runtime, alice } = yield* userJourney();
         const { exec, now } = yield* seed(runtime, alice);
         yield* exec(
           "INSERT INTO transaction_corrections(id,user_id,transaction_id,previous_revision,changed_fields,before_facts,after_facts,corrected_at_ms) VALUES ('fixture',?,?,0,'[]','{}','{}',?)",
@@ -1124,7 +1150,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         yield* Effect.gen(function* () {
           yield* exec("UPDATE transaction_projection_leaf SET amount='invalid-money'");
-          const malformed = yield* history(runtime);
+          const malformed = yield* history(runtime, alice);
           expect(malformed.status).toBe(503);
           expect(yield* exec("SELECT count(*) AS total FROM audit_entries")).toEqual([
             { total: 3 },

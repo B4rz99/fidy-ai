@@ -473,7 +473,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   const verifyHostedOrigin = Effect.fnUntraced(function* (batched: boolean) {
-    const { owner, runtime, deliver, user, alice, bsuid } = yield* documentJourney();
+    const { owner, runtime, deliver, user, alice, bsuid, message } = yield* documentJourney();
     expect((yield* deliver()).status).toBe(202);
 
     const [item] = yield* settledCount(2)(
@@ -716,8 +716,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "refuses unsupported file signatures without holding the Free backfill or staging bytes",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, user, alice } =
-          yield* documentJourney("media_statement_pdf");
+        const { runtime, owner, deliver, alice } = yield* documentJourney("media_statement_pdf");
 
         expect((yield* deliver()).status).toBe(422);
         expect((yield* deliver()).status).toBe(422);

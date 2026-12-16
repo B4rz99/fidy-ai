@@ -54,6 +54,13 @@ const paletteTokens: ReadonlyArray<readonly [keyof Omit<Palette, "chart">, strin
   ["secondaryPressed", "button-secondary-pressed-background"],
   ["errorForeground", "semantic-error-foreground"],
   ["errorSubtle", "semantic-error-subtle-background"],
+  ["warningForeground", "semantic-warning-foreground"],
+  ["warningSubtle", "semantic-warning-subtle-background"],
+  ["informationForeground", "semantic-info-foreground"],
+  ["informationSubtle", "semantic-info-subtle-background"],
+  ["disabledFill", "button-disabled-background"],
+  ["disabledForeground", "button-disabled-foreground"],
+  ["disabledBorder", "button-disabled-border"],
 ];
 
 const frontMatterColors: ReadonlyArray<readonly [keyof Omit<Palette, "chart">, string, string]> = [

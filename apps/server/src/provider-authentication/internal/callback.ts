@@ -1,8 +1,13 @@
 import { Cause, Option, Schema } from "effect";
+import type { WebSessionCarrier } from "~/canonical-policy/declarations";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 import { providerConfiguration } from "./configuration";
 import { ProviderVerificationFailure } from "./token-contract";
-import type { AuthenticationProvider } from "~/provider-authentication/declarations";
+import {
+  type AuthenticationProvider,
+  appProviderReturn,
+  appProviderReturnParameter,
+} from "~/provider-authentication/declarations";
 
 const redirectStatus = 303;
 
@@ -47,17 +52,23 @@ export const rejectionReason = (
 
 const isProviderVerificationFailure = Schema.is(Schema.instanceOf(ProviderVerificationFailure));
 
-const redirectHeaders = ({
-  environment,
-  provider,
-  clearCookie,
-}: Readonly<{
+export type ProviderReturn = Readonly<{
   environment: ProviderConfiguration;
   provider: AuthenticationProvider;
-  clearCookie: boolean;
-}>): Record<string, string> => {
+  carrier: WebSessionCarrier;
+}>;
+
+const returnLocation = ({ environment, provider, carrier }: ProviderReturn): string =>
+  carrier === "app" ? appProviderReturn : `${environment.BROWSER_ORIGIN}/auth/${provider}-return`;
+
+const redirectHeaders = ({
+  clearCookie,
+  ...destination
+}: ProviderReturn & Readonly<{ clearCookie: boolean }>): Record<string, string> => {
+  const { environment, provider } = destination;
+
   const headers = {
-    location: `${environment.BROWSER_ORIGIN}/auth/${provider}-return`,
+    location: returnLocation(destination),
     "cache-control": "no-store",
     "referrer-policy": "no-referrer",
   };
@@ -70,16 +81,21 @@ const redirectHeaders = ({
     : headers;
 };
 
-export const callbackRedirect = ({
-  environment,
-  provider,
-  clearCookie,
-}: Readonly<{
-  environment: ProviderConfiguration;
-  provider: AuthenticationProvider;
-  clearCookie: boolean;
-}>): Response =>
-  new Response(null, {
+export const callbackRedirect = (
+  destination: ProviderReturn & Readonly<{ clearCookie: boolean }>
+): Response =>
+  new Response(null, { status: redirectStatus, headers: redirectHeaders(destination) });
+
+export const appReturnRedirect = ({
+  returnProof,
+  ...destination
+}: Omit<ProviderReturn, "carrier"> & Readonly<{ returnProof: string }>): Response => {
+  const location = new URL(appProviderReturn);
+  location.searchParams.set(appProviderReturnParameter, returnProof);
+  const headers = redirectHeaders({ ...destination, carrier: "app", clearCookie: true });
+
+  return new Response(null, {
     status: redirectStatus,
-    headers: redirectHeaders({ environment, provider, clearCookie }),
+    headers: { ...headers, location: location.href },
   });
+};

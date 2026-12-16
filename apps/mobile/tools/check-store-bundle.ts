@@ -4,7 +4,12 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-const bridgeMarkers = ["RemoteBridge.connection", "AppCommand.run", "LoginApproval.approve"];
+const bridgeMarkers = [
+  "RemoteBridge.connection",
+  "AppCommand.run",
+  "LoginApproval.approve",
+  "The fixture provider sheet failed",
+];
 
 const containsBridge = (line: string): boolean =>
   bridgeMarkers.some((marker) => line.includes(marker));

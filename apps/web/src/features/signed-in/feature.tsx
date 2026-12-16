@@ -1,13 +1,10 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Cause, Effect } from "effect";
-import { AsyncResult } from "effect/reactivity";
-import { type ComponentProps, type JSX, type ReactNode, useState } from "react";
+import { type ComponentProps, type JSX, type ReactNode } from "react";
+import { useLogoutAction } from "@/session/logout";
 import { useSession } from "@/session/session-context";
 import { ApplicationSurface } from "@/ui/components/application";
 import { Button } from "@/ui/components/button";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
-import { completeLogoutNavigation, createLogoutOperation } from "./logout";
 import { SignedInBrand, SignedInNavigation } from "./navigation";
 import { LogoutFailure } from "./logout-failure";
 import { CompactNavigation } from "./compact-navigation";
@@ -74,30 +71,12 @@ export const ApplicationShell = ({
 }: ApplicationShellProps): JSX.Element => {
   const desktop = useDesktopViewport();
   const router = useRouter();
-  const { completeLogout } = useSession();
 
-  const logoutRequest = router.options.context.webAuthClient.pipe(
-    Effect.flatMap((client) => client.browserLogin.logout())
-  );
-
-  const [logout] = useState(() =>
-    router.options.context.webAuthClient.runtime.fn<{ onLoggedOut: () => void }>()(
-      logoutRequest.pipe(createLogoutOperation)
-    )
-  );
-
-  const status = useAtomValue(logout);
-  const failed = AsyncResult.isFailure(status) && !Cause.hasInterruptsOnly(status.cause);
-  const runLogout = useAtomSet(logout);
-
-  const onLogout = (): void => {
-    if (status.waiting) return;
-    completeLogoutNavigation({
-      completeLogout,
-      navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
-      runLogout,
-    });
-  };
+  const logout = useLogoutAction({
+    request: "logout",
+    webAuthClient: router.options.context.webAuthClient,
+    navigate: () => router.navigate({ to: "/login", reloadDocument: true }),
+  });
 
   return (
     <ApplicationSurface>
@@ -107,8 +86,8 @@ export const ApplicationShell = ({
           <div className="application-desktop-navigation">
             <SignedInNavigation
               readOnly={readOnly}
-              loggingOut={status.waiting}
-              onLogout={onLogout}
+              loggingOut={logout.waiting}
+              onLogout={logout.onLogout}
               reviewPendingCount={reviewPendingCount}
               prepareNavigation={prepareNavigation}
             />
@@ -116,13 +95,13 @@ export const ApplicationShell = ({
         ) : (
           <CompactNavigation
             readOnly={readOnly}
-            loggingOut={status.waiting}
-            onLogout={onLogout}
+            loggingOut={logout.waiting}
+            onLogout={logout.onLogout}
             reviewPendingCount={reviewPendingCount}
             prepareNavigation={prepareNavigation}
           />
         )}
-        {failed ? <LogoutFailure /> : null}
+        {logout.failed ? <LogoutFailure /> : null}
       </aside>
       <div className="application-workspace">{children}</div>
     </ApplicationSurface>

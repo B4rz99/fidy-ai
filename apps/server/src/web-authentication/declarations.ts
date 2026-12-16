@@ -75,6 +75,7 @@ export const webAuthenticationEndpoints = {
   startPairing: BrowserLoginWebAuthGroup.endpoints.startPairing,
   redeemPairing: BrowserLoginWebAuthGroup.endpoints.redeemPairing,
   logout: BrowserLoginWebAuthGroup.endpoints.logout,
+  logoutEverywhere: BrowserLoginWebAuthGroup.endpoints.logoutEverywhere,
   startEmail: BrowserPairingEmailAuthenticationWebAuthGroup.endpoints.start,
   completeEmail: BrowserPairingEmailAuthenticationWebAuthGroup.endpoints.complete,
   requestReplacement: EmailAuthenticationGroup.endpoints.requestEmailReplacement,

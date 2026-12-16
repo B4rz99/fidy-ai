@@ -30,6 +30,11 @@ const accepted = (): Response =>
 
 type Handoff = typeof FrozenBrowserHandoff.Type;
 
+const consentOrigin: Readonly<Record<Handoff["carrier"], string>> = {
+  browser: "web:",
+  app: "app:",
+};
+
 const importHandoff = Effect.fn(function* (handoff: Handoff) {
   const sql = yield* SqliteClient;
 
@@ -118,7 +123,7 @@ const establishUser = Effect.fn(function* (
     yield* sql`INSERT INTO provider_credentials(issuer,subject,user_id,contact_email,established_at_ms) VALUES(${handoff.issuer},${handoff.subject},${handoff.user_id},${handoff.contact_email},${now}) RETURNING 1`
   );
   yield* requireWrite(
-    yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${handoff.id},${handoff.user_id},'processing_grant',${handoff.accepted_at_ms},${handoff.disclosure},${"web:" + handoff.id},${"web:" + handoff.id},${handoff.accepted_at_ms}) RETURNING 1`
+    yield* sql`INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json,disclosure_message_id,decision_message_id,decision_received_at_ms) VALUES(${handoff.id},${handoff.user_id},'processing_grant',${handoff.accepted_at_ms},${handoff.disclosure},${consentOrigin[handoff.carrier] + handoff.id},${consentOrigin[handoff.carrier] + handoff.id},${handoff.accepted_at_ms}) RETURNING 1`
   );
   yield* requireWrite(
     yield* sql`INSERT INTO backup_recovery_credentials(user_id,code_digest,created_at_ms,revision) VALUES(${handoff.user_id},${recoveryDigest},${now},1) RETURNING 1`

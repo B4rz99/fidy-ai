@@ -3,20 +3,37 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "@/composition";
+import type {
+  ExternalPage,
+  ProviderSheet,
+  RecoveryClipboard,
+} from "@/features/authentication/contract";
+import {
+  nativeExternalPage,
+  nativeRecoveryClipboard,
+} from "@/features/authentication/external.adapter";
+import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
 import { ApiOrigin } from "@/session/owner";
 import type { SecureStorage } from "@/session/secure-storage";
+import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
 import { developmentHost } from "./development-host";
-import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 
 const AppExtra = Schema.Struct({ apiOrigin: Schema.String });
 
 const developmentApiPort = 4176;
 
-export type NativeApp = AppCore | Navigator | SecureStorage | HttpClient.HttpClient;
+export type NativeApp =
+  | AppCore
+  | Navigator
+  | ProviderSheet
+  | ExternalPage
+  | RecoveryClipboard
+  | SecureStorage
+  | HttpClient.HttpClient;
 
 const apiOrigin = __DEV__
   ? `http://${developmentHost}:${developmentApiPort}`
@@ -32,6 +49,9 @@ export const nativeApp: Layer.Layer<NativeApp> = Layer.effectDiscard(
   Effect.forkScoped(developmentBridge)
 ).pipe(
   Layer.provideMerge(appCore),
+  Layer.provideMerge(nativeProviderSheet),
+  Layer.provideMerge(nativeExternalPage),
+  Layer.provideMerge(nativeRecoveryClipboard),
   Layer.provideMerge(routerNavigator),
   Layer.provideMerge(nativeSecureStorage),
   Layer.provideMerge(httpClient),

@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
+import { issuerOf, fixtureTenant as tenant } from "./oidc-issuers.test-fixture";
 
 const millisecondsPerSecond = 1000;
 
@@ -21,8 +22,6 @@ const certs = new Set([
   "https://www.googleapis.com/oauth2/v3/certs",
   "https://login.microsoftonline.com/common/discovery/v2.0/keys",
 ]);
-
-const tenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 const enterpriseTenant = "aabbccdd-eeff-4567-8123-1234567890ab";
 
@@ -45,8 +44,6 @@ const signingKeys = (id: string): ReturnType<typeof generateKeyPair> => {
 
   return generated;
 };
-
-const issuerOf = (company: string): string => `https://login.microsoftonline.com/${company}/v2.0`;
 
 const futureIssuedAt = 4102444800;
 

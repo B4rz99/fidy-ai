@@ -2,10 +2,26 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  type NativeSubject,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
 import { browserOrigins } from "~/runtime/runtime-contract";
-import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
+const shared = Effect.map(sharedNativeRuntime(nativeUserPlatform), ({ runtime }) => runtime);
 
 type TransportResult = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
 
@@ -14,15 +30,15 @@ type Post = (path: string, payload: unknown) => TransportResult;
 type DirectoryStorage = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;
 
 const seedRoute = Effect.fnUntraced(function* (
-  storage: DirectoryStorage,
+  { storage, owner }: Readonly<{ storage: DirectoryStorage; owner: NativeSubject }>,
   now: number,
   index: number
 ) {
   yield* native(() =>
     storage.exec(
       "INSERT INTO pat_routes(short_id,user_id,pat_id,reservation_id,expires_at_ms) VALUES(?,?,?,?,?)",
-      String(index).padStart(8, "0"),
-      alice.user,
+      owner.user.slice(-4) + String(index).padStart(4, "0"),
+      owner.user,
       "816551ab-a25e-4167-b87c-f7cc6889" + String(index).padStart(4, "0"),
       "bound:" + index,
       now + 86400000
@@ -46,8 +62,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "admits an anonymous CLI pairing and polls its private proof before User handoff",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const runtime = yield* shared;
 
         const post: Post = (path, payload) =>
           native(() =>
@@ -83,8 +98,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("revokes an unclaimed pairing after five wrong device proofs", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform;
-      const runtime = yield* create();
+      const runtime = yield* shared;
 
       const post: Post = (path, payload) =>
         native(() =>
@@ -121,15 +135,19 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
       );
 
-      expect(yield* native(() => directory.exec("SELECT id FROM pat_bootstrap"))).toEqual([]);
+      expect(
+        yield* native(() =>
+          directory.exec("SELECT id FROM pat_bootstrap WHERE id=?", proof.pairingId)
+        )
+      ).toEqual([]);
     })
   );
   test.effect(
     "runs both eligible PAT pairing batch children under the live browser and issues the bearer only to its device",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const alice = freshSubject();
+        const runtime = yield* shared;
         const owner = yield* seed(runtime, alice);
 
         const send = (path: string, payload: unknown, browser = false): TransportResult => {
@@ -240,14 +258,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "manual issuance survives a lost reply without redisclosure and refuses a revoked or foreign PAT",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeUserPlatform;
-        const runtime = yield* create();
+        const alice = freshSubject(),
+          bob = freshSubject();
+
+        const runtime = yield* shared;
         const owner = yield* seed(runtime, alice);
         yield* seed(runtime, bob);
 
         const browser = (
           path: string,
-          subject: typeof alice,
+          subject: NativeSubject,
           options: { method: "GET" | "DELETE" } | { method: "POST"; body: unknown }
         ): TransportResult =>
           native(() =>
@@ -389,8 +409,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("rolls back a manual PAT batch when a later child is refused", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform,
-        runtime = yield* create(),
+      const alice = freshSubject();
+
+      const runtime = yield* shared,
         owner = yield* seed(runtime, alice);
 
       const payload = {
@@ -469,8 +490,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("does not write the pairing row when a refused poll cannot change the interval", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform;
-      const runtime = yield* create();
+      const runtime = yield* shared;
 
       const post: Post = (path, payload) =>
         native(() =>
@@ -526,18 +546,21 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         )
       ).toEqual([{ minimum_poll_seconds: 60, last_poll_at_ms: now }]);
+      yield* native(() => directory.exec("DROP TRIGGER poll_write"));
     })
   );
 
   test.effect("does not reserve PAT routes before admitting the batch caller", () =>
     Effect.gen(function* () {
-      const runtime = yield* (yield* nativeUserPlatform)();
+      const runtime = yield* shared;
 
       const storage = yield* native(() =>
         runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
       );
 
       const now = yield* Clock.currentTimeMillis;
+      const routes = native(() => storage.exec("SELECT count(*) AS n FROM pat_routes"));
+      const before = yield* routes;
 
       const response = yield* native(() =>
         runtime.dispatchFetch("https://api.fidyapp.com/operations/atomic-batch", {
@@ -570,15 +593,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(response.status).toBe(401);
-      expect(yield* native(() => storage.exec("SELECT count(*) AS n FROM pat_routes"))).toEqual([
-        { n: 0 },
-      ]);
+      expect(yield* routes).toEqual(before);
     })
   );
 
   test.effect("bounds PAT pairing admission and skips a no-op slowdown write", () =>
     Effect.gen(function* () {
-      const runtime = yield* (yield* nativeUserPlatform)();
+      const runtime = yield* shared;
 
       const storage = yield* native(() =>
         runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
@@ -636,11 +657,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect((yield* post("/pat-pairings/claim", claim)).status).toBe(429);
+      yield* native(() => storage.exec("DROP TRIGGER no_op_poll"));
     })
   );
   test.effect("refuses a manual PAT reservation beyond the per-user outstanding bound", () =>
     Effect.gen(function* () {
-      const runtime = yield* (yield* nativeUserPlatform)();
+      const alice = freshSubject();
+      const runtime = yield* shared;
       const owner = yield* seed(runtime, alice);
 
       const storage = yield* native(() =>
@@ -649,7 +672,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       yield* Effect.forEach(
         Array.from({ length: 12 }, (_, index) => index),
-        (index) => seedRoute(storage, owner.now, index),
+        (index) => seedRoute({ storage, owner: alice }, owner.now, index),
         { discard: true }
       );
 
@@ -688,9 +711,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
 
       expect(response.status).toBe(400);
-      expect(yield* native(() => storage.exec("SELECT count(*) AS n FROM pat_routes"))).toEqual([
-        { n: 12 },
-      ]);
+      expect(
+        yield* native(() =>
+          storage.exec("SELECT count(*) AS n FROM pat_routes WHERE user_id=?", alice.user)
+        )
+      ).toEqual([{ n: 12 }]);
     })
   );
 });

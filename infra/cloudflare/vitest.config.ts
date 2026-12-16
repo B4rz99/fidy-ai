@@ -32,8 +32,7 @@ export default defineConfig({
   test: {
     maxConcurrency: 2,
     setupFiles: [
-      new URL("../../apps/server/src/test-support/local-runtime.setup.ts", import.meta.url)
-        .pathname,
+      new URL("../../apps/server/src/test-support/egress-guard.setup.ts", import.meta.url).pathname,
     ],
     sequence: { sequencer: InfrastructureTestSequencer },
     projects: [

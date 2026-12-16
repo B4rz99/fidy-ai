@@ -7,5 +7,12 @@ export default defineConfig({
       "~": new URL("../server/src", import.meta.url).pathname,
     },
   },
-  test: { include: ["test/**/*.test.ts"], testTimeout: 60_000, hookTimeout: 60_000 },
+  test: {
+    include: ["test/**/*.test.ts"],
+    setupFiles: [
+      new URL("../server/src/test-support/egress-guard.setup.ts", import.meta.url).pathname,
+    ],
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
+  },
 });

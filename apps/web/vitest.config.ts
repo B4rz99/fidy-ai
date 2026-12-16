@@ -17,6 +17,11 @@ export default defineConfig({
   },
   test: {
     clearMocks: true,
+    setupFiles: [
+      Bun.fileURLToPath(
+        new URL("../server/src/test-support/egress-guard.setup.ts", import.meta.url)
+      ),
+    ],
     maxWorkers: 4,
     projects: [
       {

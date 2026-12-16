@@ -1,7 +1,7 @@
 import { afterAll, afterEach } from "vitest";
-import { confineTestEgress, requireLocalRuntime } from "./local-runtime";
+import { confineTestEgress, requireLocalRuntime } from "./egress-guard";
 
-confineTestEgress();
+await confineTestEgress();
 
 afterEach(requireLocalRuntime);
 

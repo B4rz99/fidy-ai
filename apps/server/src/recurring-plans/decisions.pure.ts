@@ -113,7 +113,7 @@ export const projectDates = ({
   for (
     let date = firstWeeklyDate(plan.firstDate, from, step);
     date <= end;
-    date = DateTime.formatIsoDateUtc(DateTime.add(DateTime.makeUnsafe(date), { days: step }))
+    date = DateTime.makeUnsafe(date).pipe(DateTime.add({ days: step }), DateTime.formatIsoDateUtc)
   ) {
     dates.push(date);
   }
@@ -128,8 +128,9 @@ const firstWeeklyDate = (anchor: string, from: string, step: number): string => 
     (DateTime.toEpochMillis(DateTime.makeUnsafe(from)) - DateTime.toEpochMillis(first)) /
     millisecondsPerDay;
 
-  return DateTime.formatIsoDateUtc(
-    DateTime.add(first, { days: Math.max(0, Math.ceil(elapsed / step) * step) })
+  return first.pipe(
+    DateTime.add({ days: Math.max(0, Math.ceil(elapsed / step) * step) }),
+    DateTime.formatIsoDateUtc
   );
 };
 

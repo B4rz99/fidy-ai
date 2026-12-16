@@ -77,12 +77,14 @@ const currentPlanName = (document: RecurringDocument, id: string): string =>
 const seriesText = Effect.fnUntraced(function* (user: UserId, id: string) {
   const page = yield* Effect.option(readLocalRecurringSeries(Option.none(), user));
 
-  const observed = Option.flatMap(
+  const observed = page.pipe(
+    Option.map((result) => result.body),
     Option.flatMap(
-      Option.map(page, (result) => result.body),
       Schema.decodeUnknownOption(Schema.Struct({ data: Schema.toCodecJson(RecurringSeriesPage) }))
     ),
-    ({ data }) => Option.fromUndefinedOr(data.series.find((series) => series.id === id))
+    Option.flatMap(({ data }) =>
+      Option.fromUndefinedOr(data.series.find((series) => series.id === id))
+    )
   );
 
   return Option.match(observed, {

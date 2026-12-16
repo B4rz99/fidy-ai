@@ -18,7 +18,7 @@ const Root = Schema.Struct({
   suggestions: RecurringDocument.fields.suggestions,
 });
 
-const RootJson = Schema.fromJsonString(Schema.toCodecJson(Root));
+const RootJson = Root.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 const maximumChunkBytes = 900_000;
 
@@ -52,7 +52,7 @@ const selections = [
 
 const ExceptionRow = Schema.Struct({
   ...RecurringDocument.fields.exceptions.value.fields,
-  replacement: Schema.OptionFromNullOr(Schema.toEncoded(RecurringPlanInput)),
+  replacement: RecurringPlanInput.pipe(Schema.toEncoded, Schema.OptionFromNullOr),
 });
 
 const FulfillmentRow = Schema.Struct({

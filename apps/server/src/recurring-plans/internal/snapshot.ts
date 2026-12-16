@@ -62,7 +62,10 @@ export const retainCompletions = <E, R>({
 }>): Effect.Effect<RecurringDocument, E | RecurringPlanningUnavailable, R> =>
   Effect.gen(function* () {
     if (document.plans.length === 0 || command.edit.kind === "reverse") return document;
-    const through = DateTime.formatIsoDateUtc(DateTime.add(now, { days: 4 })).slice(0, monthWidth);
+
+    const through = now
+      .pipe(DateTime.add({ days: 4 }), DateTime.formatIsoDateUtc)
+      .slice(0, monthWidth);
 
     const first = document.plans.reduce(
       (date, plan) => (plan.revisions[0].from < date ? plan.revisions[0].from : date),
@@ -70,8 +73,8 @@ export const retainCompletions = <E, R>({
     );
 
     const months = yield* selectMonths(
-      DateTime.formatIso(DateTime.subtract(DateTime.makeUnsafe(first), { days: 4 })),
-      DateTime.formatIso(DateTime.add(DateTime.makeUnsafe(`${through}-01`), { months: 1 }))
+      DateTime.makeUnsafe(first).pipe(DateTime.subtract({ days: 4 }), DateTime.formatIso),
+      DateTime.makeUnsafe(`${through}-01`).pipe(DateTime.add({ months: 1 }), DateTime.formatIso)
     );
 
     if (Option.isNone(months)) {
@@ -96,9 +99,9 @@ const completionMonths = (months: ReadonlyArray<string>): ReadonlyArray<string> 
     ...new Set(
       months.flatMap((month) =>
         [-1, 0, 1].map((offset) =>
-          DateTime.formatIsoDateUtc(
-            DateTime.add(DateTime.makeUnsafe(`${month}-01`), { months: offset })
-          ).slice(0, monthWidth)
+          DateTime.makeUnsafe(`${month}-01`)
+            .pipe(DateTime.add({ months: offset }), DateTime.formatIsoDateUtc)
+            .slice(0, monthWidth)
         )
       )
     ),

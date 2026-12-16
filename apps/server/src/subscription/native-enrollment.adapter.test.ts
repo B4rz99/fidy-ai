@@ -550,8 +550,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  const runtimeFixture = perTestFixture(
-    Effect.flatMap(nativeBillingPlatform, (create) => create())
+  const runtimeFixture = nativeBillingPlatform.pipe(
+    Effect.flatMap((create) => create()),
+    perTestFixture
   );
 
   test.effect(

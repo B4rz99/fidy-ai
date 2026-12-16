@@ -107,7 +107,10 @@ const paidOwner = Effect.fn(function* (runtime: Miniflare) {
   return owner;
 });
 
-const runtimeFixture = perTestFixture(Effect.flatMap(nativeBillingPlatform, (create) => create()));
+const runtimeFixture = nativeBillingPlatform.pipe(
+  Effect.flatMap((create) => create()),
+  perTestFixture
+);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

@@ -53,7 +53,7 @@ export class UserStore extends NativeUserStore {
 
     return Option.some(held.promise);
   }
-  private readonly settledRows = settledRowsOf(this.ctx.storage.sql);
+  private readonly settledRows = settledRowsOf(this.ctx.storage);
   private readonly missed = Promise.withResolvers<void>();
   private pausePath = "";
   private readonly arrived = Promise.withResolvers<void>();
@@ -135,7 +135,7 @@ export class UserStore extends NativeUserStore {
 
     if (Option.isSome(settled)) return settled.value;
 
-    return this.route(request).finally(() => this.settledRows.recheck());
+    return this.route(request);
   }
   private route(request: Request): Promise<Response> {
     const held = this.heldCheck(request);
@@ -182,8 +182,7 @@ export class UserStore extends NativeUserStore {
         held === true
           ? this.ctx.storage.put("fixture-missed-alarm", true).then(() => this.missed.resolve())
           : super.alarm()
-      )
-      .finally(() => this.settledRows.recheck());
+      );
   }
 }
 

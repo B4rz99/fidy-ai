@@ -1,10 +1,16 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Clock, Effect, Schedule } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  providerStateOf,
+  settledCount,
+  settledRows,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 import { generateDkimKey, signDkim, signDkimWithTags } from "./dkim-signing.test-fixture";
 import {
   forwardingJourney,
@@ -101,14 +107,15 @@ const lastMessageAgo = Effect.fn(function* (
 });
 
 const outboundAfter = Effect.fn(function* (runtime: Miniflare, count: number) {
-  return yield* providerRequests(runtime).pipe(
-    Effect.map((requests) => requests.filter((request) => request.kind !== "dns")),
-    Effect.filterOrFail(
-      (requests) => requests.length >= count,
-      () => "pending" as const
-    ),
-    Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+  const rows = yield* settledRows(
+    yield* providerStateOf(runtime),
+    "SELECT kind,detail FROM email_provider_requests WHERE kind<>'dns' AND (SELECT count(*) FROM email_provider_requests WHERE kind<>'dns')>=? ORDER BY id",
+    count
   );
+
+  return yield* Schema.decodeUnknownEffect(
+    Schema.Array(Schema.Struct({ kind: Schema.String, detail: Schema.String }))
+  )(rows);
 });
 
 const googleSigner = Effect.fn(function* (runtime: Miniflare) {
@@ -143,12 +150,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(signed)).toBe(204);
 
-        const captured = yield* owner.exec("SELECT amount FROM transactions").pipe(
-          Effect.filterOrFail(
-            (rows) => rows.length === 1,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        const captured = yield* settledCount(1)(
+          yield* userStoreOf(runtime, alice.user),
+          "SELECT amount FROM transactions"
         );
 
         expect(captured).toEqual([{ amount: "12500" }]);
@@ -427,12 +431,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(signed)).toBe(204);
 
-        const captured = yield* owner.exec("SELECT amount FROM transactions").pipe(
-          Effect.filterOrFail(
-            (rows) => rows.length === 1,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        const captured = yield* settledCount(1)(
+          yield* userStoreOf(runtime, alice.user),
+          "SELECT amount FROM transactions"
         );
 
         expect(captured).toEqual([{ amount: "12500" }]);
@@ -458,15 +459,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       expect(yield* send(signed)).toBe(204);
 
-      const review = yield* owner
-        .exec("SELECT source_kind,reason FROM ingestion_review_items")
-        .pipe(
-          Effect.filterOrFail(
-            (rows) => rows.length === 1,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-        );
+      const review = yield* settledCount(1)(
+        yield* userStoreOf(runtime, alice.user),
+        "SELECT source_kind,reason FROM ingestion_review_items"
+      );
 
       expect(review).toEqual([{ source_kind: "email", reason: "unsupported-content" }]);
       expect(yield* owner.exec("SELECT count(*) AS n FROM transactions")).toEqual([{ n: 0 }]);

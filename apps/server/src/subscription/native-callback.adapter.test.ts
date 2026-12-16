@@ -3,10 +3,18 @@ import type { Miniflare } from "miniflare";
 import { type LocalBillingCollection, settleUserBillingUrl } from "./subscription-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Data, Effect, Schedule } from "effect";
+import { Data, Effect } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  providerStateOf,
+  releaseProvider,
+  settledCount,
+  settledRows,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import { Hex } from "effect/encoding";
 
@@ -17,12 +25,6 @@ const attemptId = "22430000-0000-4000-8000-000000000001";
 const reference = "fidy-" + attemptId;
 
 const work = BillingWire.CollectUserBillingAttempt({ userId: alice.user, attemptId });
-
-const until = (check: Effect.Effect<boolean>): Effect.Effect<void, "pending"> =>
-  check.pipe(
-    Effect.flatMap((done) => (done ? Effect.void : Effect.fail("pending" as const))),
-    Effect.retry({ times: 180, schedule: Schedule.spaced("50 millis") })
-  );
 
 const callbackFixture = Effect.fn(function* () {
   const create = yield* nativeBillingPlatform;
@@ -106,11 +108,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         yield* native(() => queue.send(work));
-        yield* until(
-          native(() => db.exec("SELECT count(*) AS n FROM charge_posts")).pipe(
-            Effect.map((rows) => rows[0]?.n === 1)
-          )
-        );
+        yield* settledCount(1)(yield* providerStateOf(runtime), "SELECT 1 FROM charge_posts");
         expect(
           yield* native(() =>
             owner.directory.exec(
@@ -186,13 +184,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect((yield* notify("prod", checksum)).status).toBe(400);
         expect((yield* notify("test", "0".repeat(64))).status).toBe(400);
         expect((yield* notify("test", checksum)).status).toBe(200);
-        yield* until(
-          owner
-            .exec("SELECT status FROM billing_attempts WHERE id=?", attemptId)
-            .pipe(Effect.map((rows) => rows[0]?.status === "succeeded"))
+        yield* settledRows(
+          yield* userStoreOf(runtime, alice.user),
+          "SELECT 1 FROM billing_attempts WHERE id=? AND status='succeeded'",
+          attemptId
         );
         expect((yield* notify("test", checksum)).status).toBe(200);
-        yield* native(() => db.exec("UPDATE charge_control SET released=1"));
+        yield* releaseProvider(runtime, "charge_control");
         yield* native(() => queue.send(work));
         expect(
           yield* owner.exec("SELECT attempt_id,transition FROM billing_transition_audit")

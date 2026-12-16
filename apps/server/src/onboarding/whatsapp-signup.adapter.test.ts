@@ -492,6 +492,26 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(yield* send(text("Hola de nuevo"), { occurredMs: now + 3000 })).toBe(202);
 
+        const [welcome] = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ due_ms: Schema.Int }))
+        )(
+          yield* native(() =>
+            store.exec(
+              "SELECT due_ms FROM whatsapp_notices WHERE kind='Welcome' AND outcome IS NULL AND started_ms IS NULL"
+            )
+          )
+        );
+
+        const user = (yield* native(() =>
+          runtime.getDurableObjectNamespace("USER_STORE", "core")
+        )).getByName(reserved.user_id);
+
+        const instant = Math.max(welcome?.due_ms ?? 0, yield* Clock.currentTimeMillis);
+        expect(
+          (yield* native(() => user.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)))
+            .status
+        ).toBe(204);
+
         const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
         expect(
           messages.filter(({ body }) => body === whatsappSignupDisclosure().text)

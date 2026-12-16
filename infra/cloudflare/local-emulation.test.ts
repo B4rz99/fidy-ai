@@ -1,7 +1,7 @@
 import { SecureRandom } from "effect/crypto";
 import { BunServices } from "@effect/platform-bun";
 import { layer } from "@effect/vitest";
-import { Data, Effect, Layer, Schedule } from "effect";
+import { Data, Deferred, Effect, Layer, Schedule, type Scope, Stream } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -18,7 +18,9 @@ const webOrigin = "http://127.0.0.1:5173";
 
 const HTTP_OK = 200;
 
-const HTTP_SERVICE_UNAVAILABLE = 503;
+const ansiStyle = new RegExp(String.fromCodePoint(27) + "\\[[0-9;]*m", "gu");
+
+class DevelopmentPlanFailed extends Data.TaggedError("DevelopmentPlanFailed") {}
 
 class UnexpectedHttpStatus extends Data.TaggedError("UnexpectedHttpStatus")<{
   readonly actual: number;
@@ -39,6 +41,38 @@ const fetchWhenReady = (
     ),
     Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 80 })
   );
+
+const reportPlanLine = (
+  planApplied: Deferred.Deferred<void, DevelopmentPlanFailed>,
+  line: string
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    yield* Effect.sync(() => process.stdout.write(line + "\n"));
+    const plain = line.replaceAll(ansiStyle, "");
+
+    if (/\bDone: \d+ succeeded/u.test(plain)) yield* Deferred.succeed(planApplied, undefined);
+
+    if (/\bFailed: /u.test(plain)) {
+      yield* Deferred.fail(planApplied, new DevelopmentPlanFailed());
+    }
+  });
+
+const awaitAppliedPlan = <E>(
+  output: Stream.Stream<Uint8Array, E>
+): Effect.Effect<void, DevelopmentPlanFailed, Scope.Scope> =>
+  Effect.gen(function* () {
+    const planApplied = yield* Deferred.make<void, DevelopmentPlanFailed>();
+
+    yield* output.pipe(
+      Stream.decodeText(),
+      Stream.splitLines,
+      Stream.runForEach((line) => reportPlanLine(planApplied, line)),
+      Effect.ensuring(Deferred.fail(planApplied, new DevelopmentPlanFailed())),
+      Effect.forkScoped
+    );
+
+    yield* Deferred.await(planApplied);
+  });
 
 const LocalEmulationServices = Layer.mergeAll(
   Layer.mergeAll(BunServices.layer, SecureRandom.layerWebCrypto),
@@ -63,14 +97,16 @@ layer(LocalEmulationServices, {
           CLOUDFLARE_API_TOKEN: "local-development-placeholder",
         },
         forceKillAfter: "1 second",
-        stderr: "inherit",
+        stderr: "pipe",
         stdin: "ignore",
-        stdout: "inherit",
+        stdout: "pipe",
       });
 
       yield* Effect.addFinalizer(() =>
         developmentProcess.kill({ killSignal: "SIGINT" }).pipe(Effect.ignore)
       );
+
+      yield* awaitAppliedPlan(developmentProcess.all);
 
       const healthResponse = yield* fetchWhenReady(`${ingressOrigin}/health`);
       expect(yield* healthResponse.json).toEqual({
@@ -83,13 +119,7 @@ layer(LocalEmulationServices, {
 
       const categoriesResponse = yield* HttpClient.get(categoriesUrl, {
         headers: { authorization: `Bearer ${localCanonicalReadBearer}` },
-      }).pipe(
-        Effect.filterOrFail(
-          (response) => response.status !== HTTP_SERVICE_UNAVAILABLE,
-          (response) => new UnexpectedHttpStatus({ actual: response.status, url: categoriesUrl })
-        ),
-        Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 40 })
-      );
+      });
 
       expect(categoriesResponse.status).toBe(401);
       expect(yield* categoriesResponse.json).toEqual({

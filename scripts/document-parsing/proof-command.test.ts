@@ -73,8 +73,10 @@ it.effect(
       yield* Deferred.await(started);
       const interrupted = yield* Deferred.make<void>();
 
-      const interruption = yield* Effect.forkScoped(
-        Fiber.interrupt(child).pipe(Effect.andThen(Deferred.succeed(interrupted, undefined)))
+      const interruption = yield* child.pipe(
+        Fiber.interrupt,
+        Effect.andThen(Deferred.succeed(interrupted, undefined)),
+        Effect.forkScoped
       );
 
       yield* Deferred.await(terminated);

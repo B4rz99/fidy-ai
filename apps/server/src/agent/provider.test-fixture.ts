@@ -426,15 +426,16 @@ export class HostedProviderControl extends DurableObject<Environment> {
   }
   private controlRequest(request: Request): Option.Option<Promise<Response>> {
     if (request.url === "https://fixture.invalid/compaction") {
-      return Option.some(Effect.runPromise(this.configureCompaction(request)));
+      return this.configureCompaction(request).pipe(Effect.runPromise, Option.some);
     }
 
     if (request.url !== "https://fixture.invalid/inference-held") return Option.none();
 
-    return Option.some(
-      Effect.runPromise(
-        Deferred.await(this.held).pipe(Effect.as(new Response(null, { status: 204 })))
-      )
+    return this.held.pipe(
+      Deferred.await,
+      Effect.as(new Response(null, { status: 204 })),
+      Effect.runPromise,
+      Option.some
     );
   }
   override fetch(request: Request): Promise<Response> {

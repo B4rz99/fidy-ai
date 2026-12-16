@@ -45,11 +45,10 @@ export type SettledOwner = Readonly<{
   ) => Promise<{ text: () => Promise<string> }>;
 }>;
 
-const SettledRowsReply = Schema.fromJsonString(
-  Schema.Array(
-    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Null]))
-  )
-);
+const SettledRowsReply = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.String, Schema.Finite, Schema.Null])
+).pipe(Schema.Array, Schema.fromJsonString);
 
 type SettledParameter = string | number;
 

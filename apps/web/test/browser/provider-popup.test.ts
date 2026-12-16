@@ -12,7 +12,7 @@ import {
 } from "@/browser/provider-popup";
 import { browserClientLayer } from "@/transport/browser-client-layer";
 
-const pairing = Schema.decodeUnknownSync(StartedBrowserLoginPairing)({
+const pairing = Schema.decodeSync(StartedBrowserLoginPairing)({
   pairingId: "30000000-0000-4000-8000-000000000001",
   privateVerifier: "v".repeat(43),
   publicCode: "BCDF-GHJK",

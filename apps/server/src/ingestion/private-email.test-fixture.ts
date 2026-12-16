@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
 import deliveryWorker from "~/workers/email-worker";
-import { recording } from "~/test-support/recording.test-fixture";
+import { answerEntries, recordEntry } from "~/test-support/fixture-ledger.test-fixture";
 import { StatementWork } from "./ingestion-contract";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
 
@@ -44,17 +44,28 @@ export class PrivateEmailFixture extends WorkerEntrypoint<NativeEmailEnvironment
   }
 }
 
-const deadLettered = recording<string>();
+export { FixtureLedger } from "~/test-support/fixture-ledger.test-fixture";
+
+type DeadLetterEnvironment = Readonly<{
+  QUEUE_DIAGNOSTICS: R2Bucket;
+  LEDGER: DurableObjectNamespace;
+}>;
+
+const deadLetterLedger = (id: string): string => "dead-lettered:" + id;
 
 export default {
-  fetch(request: Request): Promise<Response> {
-    const id = new URL(request.url).searchParams.get("dead-lettered") ?? "";
+  fetch(request: Request, env: DeadLetterEnvironment): Promise<Response> {
+    const url = new URL(request.url);
+    url.searchParams.set("atLeast", "1");
 
-    return deadLettered
-      .until((ids) => ids.includes(id))
+    return answerEntries(env.LEDGER, {
+      name: deadLetterLedger(url.searchParams.get("dead-lettered") ?? ""),
+      url,
+    })
+      .then((response) => response.arrayBuffer())
       .then(() => new Response(null, { status: acceptedStatus }));
   },
-  queue(batch: MessageBatch<unknown>, env: { QUEUE_DIAGNOSTICS: R2Bucket }): Promise<void> {
+  queue(batch: MessageBatch<unknown>, env: DeadLetterEnvironment): Promise<void> {
     return Effect.runPromise(
       Effect.forEach(
         batch.messages,
@@ -64,7 +75,12 @@ export default {
             yield* Effect.tryPromise(() =>
               env.QUEUE_DIAGNOSTICS.put(work.submissionId, "dead-lettered")
             );
-            deadLettered.push(work.submissionId);
+            yield* Effect.tryPromise(() =>
+              recordEntry(env.LEDGER, {
+                name: deadLetterLedger(work.submissionId),
+                value: work.submissionId,
+              })
+            );
             message.ack();
           }),
         { discard: true }

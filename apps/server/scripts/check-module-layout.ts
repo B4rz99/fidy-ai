@@ -39,6 +39,7 @@ const sharedTestSupportFiles = new Set([
   "erasure-worker.test-fixture.ts",
   "financial-client.test-fixture.ts",
   "financial-user-store.test-fixture.ts",
+  "fixture-ledger.test-fixture.ts",
   "local-runtime.ts",
   "login-email-worker.test-fixture.ts",
   "outbound-http.ts",

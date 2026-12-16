@@ -43,7 +43,7 @@ if(mode==='login-tools'){
  process.stdout.write('Allow the fidy MCP server');
  await new Promise(resolve=>process.stdin.once('data',resolve));
 }
-if(mode==='hang'){await Bun.write(process.cwd()+'/child-pid.json',String(process.pid)); await new Promise(()=>{}); }
+if(mode==='hang'){await Bun.write(process.cwd()+'/child-pid.json.partial',String(process.pid)); (await import('node:fs')).renameSync(process.cwd()+'/child-pid.json.partial',process.cwd()+'/child-pid.json'); await new Promise(()=>{}); }
 const endpoint=process.env.ANTHROPIC_BASE_URL+'/v1/messages';
 const tools=['listCategories','createBudget','executeAtomicBatch','deleteBudget'].map(name=>({name:'mcp__fidy__'+name}));
 const probe=await fetch(endpoint.replace('/v1/messages','/api/hello'),{method:'POST'});

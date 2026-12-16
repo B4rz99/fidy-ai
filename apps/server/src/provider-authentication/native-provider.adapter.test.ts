@@ -248,8 +248,8 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
   const [stalled] = yield* Effect.all(
     [
       context.login("stalled-subject", { provider, scenario: "timeout" }),
-      scheduledTimers(directory, { count: 1, minDelay: 10_000, maxDelay: 10_000 }).pipe(
-        Effect.andThen(advanceTimers(directory, 10_000))
+      scheduledTimers(directory)({ count: 1, minDelay: 10_000, maxDelay: 10_000 }).pipe(
+        Effect.andThen(advanceTimers(directory)(10_000))
       ),
     ],
     { concurrency: 2 }

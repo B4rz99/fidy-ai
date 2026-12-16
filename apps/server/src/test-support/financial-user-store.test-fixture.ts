@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
+  type SettledOwner,
   native,
   nativeHostedPlatform,
   nativeUserPlatform,
@@ -162,7 +163,7 @@ export const seed = Effect.fn(function* (
     );
   }
 
-  const user = yield* userStoreOf(runtime)(subject.user);
+  const user: SettledOwner = yield* userStoreOf(runtime)(subject.user);
 
   return { exec, digest, directory, now, local, user };
 });

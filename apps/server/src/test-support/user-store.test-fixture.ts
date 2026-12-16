@@ -38,7 +38,7 @@ const workerBuilds = Effect.runSync(
   })
 );
 
-type SettledOwner = Readonly<{
+export type SettledOwner = Readonly<{
   fetch: (
     input: string,
     init: { method: "POST"; body: string }
@@ -87,30 +87,31 @@ export const settledCount =
 export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
 
 /** Waits until a Worker isolate with virtual timers scheduled `count` timers in a delay range. */
-export const scheduledTimers = (
-  owner: SettledOwner,
-  range: Readonly<{ count: number; minDelay: number; maxDelay: number }>
-): Effect.Effect<void> =>
-  native(() =>
-    owner.fetch(
-      "https://fixture.invalid/virtual-timers?" +
-        new URLSearchParams({
-          scheduled: String(range.count),
-          minDelay: String(range.minDelay),
-          maxDelay: String(range.maxDelay),
-        }).toString(),
-      { method: "POST", body: "" }
-    )
-  ).pipe(Effect.asVoid);
+export const scheduledTimers =
+  (owner: SettledOwner) =>
+  (range: Readonly<{ count: number; minDelay: number; maxDelay: number }>): Effect.Effect<void> =>
+    native(() =>
+      owner.fetch(
+        "https://fixture.invalid/virtual-timers?" +
+          new URLSearchParams({
+            scheduled: String(range.count),
+            minDelay: String(range.minDelay),
+            maxDelay: String(range.maxDelay),
+          }).toString(),
+        { method: "POST", body: "" }
+      )
+    ).pipe(Effect.asVoid);
 
 /** Moves virtual time forward in a Worker isolate with virtual timers, firing due timers. */
-export const advanceTimers = (owner: SettledOwner, milliseconds: number): Effect.Effect<void> =>
-  native(() =>
-    owner.fetch("https://fixture.invalid/virtual-timers?advance=" + String(milliseconds), {
-      method: "POST",
-      body: "",
-    })
-  ).pipe(Effect.asVoid);
+export const advanceTimers =
+  (owner: SettledOwner) =>
+  (milliseconds: number): Effect.Effect<void> =>
+    native(() =>
+      owner.fetch("https://fixture.invalid/virtual-timers?advance=" + String(milliseconds), {
+        method: "POST",
+        body: "",
+      })
+    ).pipe(Effect.asVoid);
 
 type NativeStub = ReturnType<
   Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>["getByName"]
@@ -416,7 +417,17 @@ const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
             type: "worker" as const,
             name: "browser-oidc-fixture",
             compatibilityDate: "2026-09-08",
-            exports: { BrowserOidcFixture: { type: "worker" as const } },
+            exports: {
+              BrowserOidcFixture: { type: "worker" as const },
+              FixtureLedger: { type: "durable-object" as const, storage: "sqlite" as const },
+            },
+            env: {
+              LEDGER: {
+                type: "durable-object" as const,
+                worker: "browser-oidc-fixture",
+                exportName: "FixtureLedger",
+              },
+            },
             manifest: yield* workerManifest("./directory/oidc.test-fixture.ts"),
           },
         },
@@ -731,7 +742,7 @@ const textBindings = (
 
 type LogCapture = { handleStructuredLogs: (log: { message: string }) => void };
 
-type LogSink = Readonly<{ push: (line: string) => number | void }>;
+type LogSink = Readonly<{ push(line: string): number | void }>;
 
 const captureLogs = (enabled: boolean, logs: LogSink): Partial<LogCapture> =>
   enabled ? capturedLogs(logs) : {};
@@ -749,11 +760,19 @@ const privateEmailWorker = Effect.fnUntraced(function* (withBilling: boolean) {
           config: {
             type: "worker" as const,
             name: "private-email-fixture",
-            exports: { PrivateEmailFixture: { type: "worker" as const } },
+            exports: {
+              PrivateEmailFixture: { type: "worker" as const },
+              FixtureLedger: { type: "durable-object" as const, storage: "sqlite" as const },
+            },
             compatibilityDate: "2026-09-08",
             compatibilityFlags: ["nodejs_compat"],
             env: {
               ...nativeOwnerBindings,
+              LEDGER: {
+                type: "durable-object" as const,
+                worker: "private-email-fixture",
+                exportName: "FixtureLedger",
+              },
               QUEUE_DIAGNOSTICS: { type: "r2" as const, name: "ingestion-dead-letters" },
             },
             triggers: [

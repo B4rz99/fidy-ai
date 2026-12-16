@@ -178,8 +178,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "UPDATE oauth_credentials SET expires_at_ms=? WHERE kind='access'",
           current + 60000
         );
-        yield* scheduledTimers(owner.user, { count: 8, minDelay: 1000, maxDelay: 4000 });
-        yield* advanceTimers(owner.user, 4000);
+        yield* scheduledTimers(owner.user)({ count: 8, minDelay: 1000, maxDelay: 4000 });
+        yield* advanceTimers(owner.user)(4000);
         expect((yield* native(() => first.read())).done).toBe(true);
         yield* holdSubscription(subscribe);
       })

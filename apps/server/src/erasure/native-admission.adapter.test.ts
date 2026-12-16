@@ -20,6 +20,8 @@ import {
   seed,
 } from "~/test-support/financial-user-store.test-fixture";
 import {
+  directoryOf,
+  erasureRegistryOf,
   native,
   nativeUserPlatform,
   settledCount,

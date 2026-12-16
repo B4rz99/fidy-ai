@@ -5,6 +5,7 @@ import { recording } from "./recording.test-fixture";
  * Fake timers for a Worker isolate. Once installed, every timer of at least `thresholdMs` is
  * held in a virtual queue instead of the runtime's clock and fires only when a test advances
  * virtual time. Shorter timers, such as scheduler yields, still run on the runtime clock.
+ * Tests wait on pending timers, never on timers that already fired or were cleared.
  */
 const thresholdMs = 1000;
 
@@ -12,15 +13,20 @@ const virtualTimersUrl = "https://fixture.invalid/virtual-timers";
 
 type VirtualTimer = Readonly<{ due: number; delay: number; run: () => void }>;
 
+type TimerHandle = Parameters<typeof globalThis.clearTimeout>[0];
+
 type TimerHandler = (...args: ReadonlyArray<unknown>) => void;
 
 const runtimeSetTimeout = globalThis.setTimeout.bind(globalThis);
 
 const runtimeClearTimeout = globalThis.clearTimeout.bind(globalThis);
 
-const timers = new Map<number, VirtualTimer>();
+const timers = new Map<TimerHandle, VirtualTimer>();
 
 const scheduled = recording<number>();
+
+const pendingDelays = (): ReadonlyArray<number> =>
+  Array.from(timers.values(), (timer) => timer.delay);
 
 const state = { installed: false, elapsed: 0, nextId: -1 };
 
@@ -34,7 +40,11 @@ export const installVirtualTimers = (): void => {
   state.installed = true;
 
   Object.assign(globalThis, {
-    setTimeout: (handler: TimerHandler, delay = 0, ...args: ReadonlyArray<unknown>): number => {
+    setTimeout: (
+      handler: TimerHandler,
+      delay = 0,
+      ...args: ReadonlyArray<unknown>
+    ): TimerHandle => {
       if (delay < thresholdMs) return runtimeSetTimeout(handler, delay, ...args);
       const id = state.nextId;
       state.nextId -= 1;
@@ -43,8 +53,8 @@ export const installVirtualTimers = (): void => {
 
       return id;
     },
-    clearTimeout: (id?: number): void => {
-      if (id !== undefined && timers.delete(id)) return;
+    clearTimeout: (id: TimerHandle): void => {
+      if (timers.delete(id)) return;
       runtimeClearTimeout(id);
     },
   });
@@ -64,8 +74,8 @@ const advance = (milliseconds: number): void => {
 };
 
 /**
- * `?scheduled=N&minDelay=A&maxDelay=B` waits until N virtual timers with a delay in [A, B] were
- * scheduled; `?advance=MS` moves virtual time forward and fires every timer that became due.
+ * `?scheduled=N&minDelay=A&maxDelay=B` waits until N pending virtual timers have a delay in
+ * [A, B]; `?advance=MS` moves virtual time forward and fires every timer that became due.
  */
 export const answerVirtualTimers = (request: Request): Option.Option<Promise<Response>> => {
   const url = new URL(request.url);
@@ -88,7 +98,7 @@ export const answerVirtualTimers = (request: Request): Option.Option<Promise<Res
 
   return Option.some(
     scheduled
-      .until((delays) => matching(delays).length >= count)
-      .then((delays) => Response.json(matching(delays)))
+      .until(() => matching(pendingDelays()).length >= count)
+      .then(() => Response.json(matching(pendingDelays())))
   );
 };

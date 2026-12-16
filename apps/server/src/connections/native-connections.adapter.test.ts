@@ -2,7 +2,7 @@ import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixtur
 import { ErasureCustodian } from "~/erasure/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import {
@@ -12,7 +12,13 @@ import {
   nativeTransactionJourney,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeConnectionPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeConnectionPlatform,
+  settledRows,
+  userStoreOf,
+  workflowReaches,
+} from "~/test-support/user-store.test-fixture";
 
 const inspectActiveConnection = Effect.fn(function* (
   journey: Effect.Success<typeof nativeTransactionJourney>

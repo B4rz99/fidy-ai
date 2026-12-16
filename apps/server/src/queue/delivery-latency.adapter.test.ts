@@ -26,7 +26,13 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
                 env: {
                   RESULT: { type: "kv", id: "sparse-queue-timing" },
                   WORK: { type: "queue", name: "sparse-work" },
+                  DELIVERED: {
+                    type: "durable-object",
+                    worker: "sparse-queue-proof",
+                    exportName: "Delivered",
+                  },
                 },
+                exports: { Delivered: { type: "durable-object", storage: "sqlite" } },
                 triggers: [
                   {
                     type: "queue",
@@ -41,16 +47,23 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
                   modules: {
                     "index.mjs": {
                       type: "esm",
-                      contents: `const delivered = Promise.withResolvers();
+                      contents: `import { DurableObject } from "cloudflare:workers";
+  export class Delivered extends DurableObject {
+    delivered = Promise.withResolvers();
+    async fetch(request) {
+      if (request.method === "PUT") { this.delivered.resolve(); return new Response(null,{status:204}); }
+      await this.delivered.promise; return new Response(null,{status:200});
+    }
+  }
   export default {
     async fetch(request, env) {
-      if (new URL(request.url).pathname === "/delivered") { await delivered.promise; return new Response(null,{status:200}); }
+      if (new URL(request.url).pathname === "/delivered") return env.DELIVERED.getByName("proof").fetch("https://proof/delivered");
       await env.WORK.send({version:1}); return new Response(null,{status:202});
     },
     async queue(batch, env) {
       await Promise.all(batch.messages.map(message => env.RESULT.put(message.id,'delivered')));
       batch.ackAll();
-      delivered.resolve();
+      await env.DELIVERED.getByName("proof").fetch("https://proof/delivered", { method: "PUT" });
     }
   };`,
                     },

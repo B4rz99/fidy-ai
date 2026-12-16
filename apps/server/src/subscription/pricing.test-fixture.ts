@@ -46,10 +46,8 @@ export class PricingFixture extends Pricing {
       case "/fixture/last-probe":
         return this.storage
           .get<string>("last-probe")
-          .then((body) =>
-            body === undefined
-              ? this.probed.promise.then(() => this.storage.get<string>("last-probe"))
-              : body
+          .then(
+            (body) => body ?? this.probed.promise.then(() => this.storage.get<string>("last-probe"))
           )
           .then((body) => new Response(body ?? "null"));
 

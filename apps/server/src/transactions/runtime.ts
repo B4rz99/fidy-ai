@@ -40,5 +40,5 @@ export const ownsTransactionPath = (path: string): boolean =>
 
 export const transactionMethods = (path: string): ReadonlyArray<string> =>
   routes.flatMap(({ method }) =>
-    Option.toArray(Option.as(transactionRoute({ path, method }), method))
+    transactionRoute({ path, method }).pipe(Option.as(method), Option.toArray)
   );

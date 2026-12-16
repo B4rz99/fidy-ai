@@ -770,7 +770,7 @@ const postTransaction = (index: number, body: unknown): Request =>
   });
 
 const Listed = Schema.Struct({
-  data: Schema.Array(Schema.toCodecJson(Transaction)),
+  data: Transaction.pipe(Schema.toCodecJson, Schema.Array),
   next: Schema.Array(Schema.Unknown),
 });
 
@@ -2752,7 +2752,7 @@ it("continues the canonical history beyond its first bounded page without losing
       expect(first.status).toBe(200);
 
       const Page = Schema.Struct({
-        data: Schema.Array(Schema.toCodecJson(Transaction)),
+        data: Transaction.pipe(Schema.toCodecJson, Schema.Array),
         next: Schema.Array(
           Schema.Struct({
             tool: Schema.String,
@@ -2814,7 +2814,7 @@ it("continues the canonical history beyond its first bounded page without losing
       expect(search.status).toBe(200);
 
       const SearchPage = Schema.Struct({
-        data: Schema.Array(Schema.toCodecJson(Transaction)),
+        data: Transaction.pipe(Schema.toCodecJson, Schema.Array),
         next: Schema.Array(
           Schema.Struct({
             tool: Schema.String,
@@ -6217,7 +6217,10 @@ it("sums the applied period per Currency, direction and Category with shares for
             userId: owner,
             id: "30000000-0000-4000-8000-000000000605",
             categoryId: category,
-            occurredAt: DateTime.formatIso(DateTime.subtract(period.from, { milliseconds: 1 })),
+            occurredAt: period.from.pipe(
+              DateTime.subtract({ milliseconds: 1 }),
+              DateTime.formatIso
+            ),
           }),
           seedNativeTransaction({
             db,

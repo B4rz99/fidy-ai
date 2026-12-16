@@ -89,7 +89,7 @@ export const UpdateTransactionsResult = Schema.Struct({
 
 export const CreateTransactionResponse = OperationResponse(Transaction);
 
-export const TransactionListResponse = OperationResponse(Schema.Array(Transaction));
+export const TransactionListResponse = Transaction.pipe(Schema.Array, OperationResponse);
 
 export const TransactionTotalsQuery = Schema.Struct({ period: DashboardPeriod }).annotate({
   identifier: "TransactionTotalsQuery",
@@ -229,7 +229,7 @@ export const TransactionsGroup = HttpApiGroup.make("transactions")
   .add(
     HttpApiEndpoint.get("listSourceAttestations", "/transactions/:id/source-attestations", {
       params: Schema.Struct({ id: TransactionId }),
-      success: OperationResponse(Schema.Array(SourceAttestation)),
+      success: SourceAttestation.pipe(Schema.Array, OperationResponse),
       error: NotFound,
     })
       .annotate(

@@ -5,10 +5,9 @@ import * as Config from "effect/Config";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 
-const state = Layer.unwrap(
-  Effect.map(Alchemy.Stage, (stage) =>
-    stage === "production" ? Cloudflare.state() : Alchemy.inMemoryState()
-  )
+const state = Alchemy.Stage.pipe(
+  Effect.map((stage) => (stage === "production" ? Cloudflare.state() : Alchemy.inMemoryState())),
+  Layer.unwrap
 );
 
 export default Alchemy.Stack(

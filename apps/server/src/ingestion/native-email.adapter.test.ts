@@ -760,9 +760,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
         expect((yield* send(material + "new")).status).toBe(422);
         yield* owner.exec(
-          "UPDATE forwarded_email_receipts SET received_at_ms=0,expires_at_ms=7776000000"
+          "UPDATE ingest_sample_candidates SET expires_at_ms=7776000000; UPDATE forwarded_email_receipts SET received_at_ms=0,expires_at_ms=7776000000"
         );
-        yield* owner.exec("UPDATE ingest_sample_candidates SET expires_at_ms=7776000000");
         const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
         const check = yield* native(() =>

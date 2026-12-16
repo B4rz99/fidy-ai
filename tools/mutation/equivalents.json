@@ -474,17 +474,17 @@
       ]
     },
     "src/ingestion/decisions.pure.ts": {
-      "sourceSha256": "240d3b5b4fba57354620d0ed6a3f991c1f4a9559209e8c0ba4674c3ac6d6bf01",
+      "sourceSha256": "7af06aad3a375958745ed2886a86adf5b1165cf38c0ba127868573b94f7ad73f",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -496,11 +496,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -512,11 +512,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -528,11 +528,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 41
+              "line": 72
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -544,11 +544,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 42
+              "line": 73
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -560,11 +560,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 43
+              "line": 74
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -576,11 +576,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 44
+              "line": 75
             },
             "start": {
               "column": 3,
-              "line": 44
+              "line": 75
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -592,11 +592,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 45
+              "line": 76
             },
             "start": {
               "column": 3,
-              "line": 45
+              "line": 76
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -608,11 +608,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 46
+              "line": 77
             },
             "start": {
               "column": 3,
-              "line": 46
+              "line": 77
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -623,28 +623,12 @@
         {
           "location": {
             "end": {
-              "column": 25,
-              "line": 58
-            },
-            "start": {
-              "column": 11,
-              "line": 58
-            }
-          },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "false",
-          "original": "parts.year < 1",
-          "reason": "Year 0000 either fails zoned construction or fails the calendar-parts round trip: the pinned named-zone formatter exposes a positive BCE year-of-era. GMT-style aliases that cannot be parsed also return None. Both paths retain the invalid-occurrence refusal without the early guard."
-        },
-        {
-          "location": {
-            "end": {
               "column": 92,
-              "line": 632
+              "line": 796
             },
             "start": {
               "column": 84,
-              "line": 632
+              "line": 796
             }
           },
           "mutatorName": "ArrowFunction",
@@ -1409,6 +1393,277 @@
           "replacement": "true",
           "original": "false",
           "reason": "This policy always carries a Text message, which decideNotice sends through sendText without reading daytime. The daytime flag is only consulted for Template notices, so changing it cannot alter a decision."
+        }
+      ]
+    },
+    "src/ingestion/model.pure.ts": {
+      "sourceSha256": "3c5d7df6b3c94a9c2fcff81d965bc808d95b777520b5729de850f319578147eb",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 858
+            },
+            "start": {
+              "column": 21,
+              "line": 858
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[$\\p{Nd}](?:.*[\\p{Nd}])/su",
+          "original": "/[$\\p{Nd}](?:.*[\\p{Nd}])?/su",
+          "reason": "The enclosing span has at least ten decimal digits, so the earliest currency symbol or digit is always followed by another digit. The optional greedy group and the mandatory greedy group therefore consume through the same last digit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Removing the optional grouped alternative still leaves the plain-digit alternative, which already matches every one-to-three digit integer. The union of accepted integer shapes is unchanged."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3}))?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "The maximum exempt amount has nine integer digits, which is three groups. Removing the repetition after the first group still accepts up to three groups; any grouped amount it rejects has at least ten integer digits and was already rejected by the digit-count limit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Every inspected core contains at least ten decimal digits. Any integer-only core is therefore at least ten digits, which the integer bound rejects just as the failed match does; cores with an exempt integer keep their fraction and still match."
+        }
+      ]
+    },
+    "src/ingestion/internal/email-admission.pure.ts": {
+      "sourceSha256": "ae83a26b4ff1760d9ccd4e16688c2584da6837acf4852a76c4170112584773db",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 11
+            },
+            "start": {
+              "column": 21,
+              "line": 11
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^(?:from|de)\\s*:\\s*(.+)/iu",
+          "original": "/^(?:from|de)\\s*:\\s*(.+)$/iu",
+          "reason": "contentLines splits on newlines and trims every line before senderField runs, so the field value has no trailing newline. A greedy dot-plus already consumes the rest of the line, making the end anchor observationally identical."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 62,
+              "line": 40
+            },
+            "start": {
+              "column": 42,
+              "line": 40
+            }
+          },
+          "mutatorName": "MethodExpression",
+          "replacement": "word.endsWith('\"')",
+          "original": "word.startsWith('\"')",
+          "reason": "The mailbox tokenizer emits quoted tokens only as complete opening-to-closing pairs and emits no quote characters in any other token. Every possible word therefore starts with a quote exactly when it ends with one."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 63,
+              "line": 46
+            },
+            "start": {
+              "column": 53,
+              "line": 46
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "angles > 1",
+          "reason": "When two or more words start with an angle bracket, angleAddress rejects either because the last word does not start with one or because another angle word remains in the earlier words and fails the excludes-angle-or-at check. Removing this guard therefore cannot change any result."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 33,
+              "line": 69
+            },
+            "start": {
+              "column": 31,
+              "line": 69
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The sentinel string does not begin with a from or de sender field, so searching this placeholder header finds no sender exactly as searching an empty header does."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 98,
+              "line": 20
+            },
+            "start": {
+              "column": 22,
+              "line": 20
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s/gu",
+          "original": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s+/gu",
+          "reason": "Whitespace runs are tokenized only to reconstruct the original value and are then discarded as non-meaningful tokens. Splitting a run into single-character whitespace tokens preserves the joined value and filters out every one of those tokens identically."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[,;:]$/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^[,;:]/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        }
+      ]
+    },
+    "src/ingestion/internal/dkim.pure.ts": {
+      "sourceSha256": "4100eac2aaa62cc8a7799ce615f1b4f77d44b8eefcd0e4fb84d6cfb38fd124a6",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 26,
+              "line": 60
+            },
+            "start": {
+              "column": 17,
+              "line": 60
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero the original empty header block fails parseField for its single empty segment. The mutant header block starts with the same empty CRLF-delimited segment, so parseField fails identically and both paths return None. Negative and positive split values behave the same under either comparison."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 20,
+              "line": 65
+            },
+            "start": {
+              "column": 11,
+              "line": 65
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero parseMessage has already rejected the empty header block before this body expression runs. For negative splits both comparisons select the empty body, and for positive splits both select the sliced body, so no parsed message can observe a difference."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 48,
+              "line": 36
+            },
+            "start": {
+              "column": 24,
+              "line": 36
+            }
+          },
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "bytes.length * byteChunk",
+          "original": "bytes.length / byteChunk",
+          "reason": "Extra chunks created past the byte length receive empty subarrays from Uint8Array.subarray, so String.fromCharCode produces an empty string for each and join returns the identical binary text. Every chunk index before the real end uses the same offsets."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 51,
+              "line": 269
+            },
+            "start": {
+              "column": 30,
+              "line": 269
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "from[0] !== undefined",
+          "reason": "from is a dense filter result, so from[0] is always defined whenever from.length equals one. For every other length the first conjunct short-circuits before this test, leaving the original and mutated conditions equivalent."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 45,
+              "line": 125
+            },
+            "start": {
+              "column": 23,
+              "line": 125
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[]",
+          "original": "[\"relaxed\", \"relaxed\"]",
+          "reason": "Destructuring an empty canonicalization pair yields undefined for both methods. canonicalHeader only tests for the literal simple, so undefined and relaxed both select relaxedHeader; canonicalBody likewise selects the relaxed body for both. The implementation therefore behaves identically."
         }
       ]
     }

@@ -24,9 +24,10 @@ export const comparableMoney = ({
 }: Readonly<{ candidate: ReadonlyMoney; reference: ReadonlyMoney }>): boolean =>
   candidate.currency === reference.currency &&
   BigDecimal.Order(
-    BigDecimal.multiply(
-      BigDecimal.abs(BigDecimal.subtract(candidate.amount, reference.amount)),
-      percentScale
+    candidate.amount.pipe(
+      BigDecimal.subtract(reference.amount),
+      BigDecimal.abs,
+      BigDecimal.multiply(percentScale)
     ),
     BigDecimal.multiply(reference.amount, tolerancePercent)
   ) <= 0;

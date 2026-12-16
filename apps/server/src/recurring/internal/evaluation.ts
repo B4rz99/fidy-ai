@@ -59,7 +59,7 @@ type Work = EvaluationStore;
 const jsonCodec = <Model extends Schema.Top>(
   schema: Model
 ): Schema.fromJsonString<Schema.toCodecJson<Model>> =>
-  Schema.fromJsonString(Schema.toCodecJson(schema));
+  schema.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 export const decode = <Model extends Schema.Top>({
   schema,

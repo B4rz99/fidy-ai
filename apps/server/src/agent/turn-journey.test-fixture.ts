@@ -8,6 +8,7 @@ import {
   bob,
   nativeBrowserWrite,
   nativeHostedTransactionJourney,
+  type soleNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native, settledRows } from "~/test-support/user-store.test-fixture";
 
@@ -44,8 +45,12 @@ type Journey = {
   now: number;
 };
 
-export const journey = Effect.fn(function* () {
-  const db = yield* nativeHostedTransactionJourney;
+export const journey = Effect.fn(function* (
+  transactions:
+    | typeof nativeHostedTransactionJourney
+    | ReturnType<typeof soleNativeTransactionJourney> = nativeHostedTransactionJourney
+) {
+  const db = yield* transactions;
 
   const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
     whatsappSignupDisclosure()

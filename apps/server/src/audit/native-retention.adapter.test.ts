@@ -1,23 +1,25 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { auditRetentionDays, utcDayMilliseconds } from "./declarations";
 import {
   alice,
   bob,
-  makeNativeTransactionJourney,
   seedNativePAT,
+  soleNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import {
+  closeSharedNativeRuntimes,
   native,
   nativePurgePlatform,
   settledRows,
   userStoreOf,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
 const retention = Effect.gen(function* () {
-  const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);
+  const db = yield* soleNativeTransactionJourney(nativePurgePlatform);
   const now = (yield* Clock.currentTimeMillis) + 450 * utcDayMilliseconds;
 
   const count =
@@ -132,6 +134,10 @@ const retention = Effect.gen(function* () {
   ).toEqual([{ id: "admission-new" }, { id: "ordinary-boundary" }]);
   expect(yield* native(() => db.owner(bob.user).exec(count))).toEqual([{ n: 65 }]);
 });
+
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

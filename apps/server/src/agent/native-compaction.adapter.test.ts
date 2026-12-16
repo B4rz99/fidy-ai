@@ -1,14 +1,23 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Fiber, Schema } from "effect";
-import { expect } from "vitest";
-import { native } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { soleNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeHostedPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const dayMs = 86400000;
 
 const compactionJourney = Effect.fn(function* () {
-  const { db, post, provider, user, start, proposal, now } = yield* journey();
+  const { db, post, provider, user, start, proposal, now } = yield* journey(
+    nativeHostedPlatform.pipe(soleNativeTransactionJourney)
+  );
+
   const midnight = (Math.floor(now / dayMs) + 1) * dayMs;
 
   const providerCalls = (mode?: string): Effect.Effect<{ readonly calls: number }> =>
@@ -155,6 +164,10 @@ const compaction = Effect.gen(function* () {
   expect(yield* history(first)).toEqual(firstPrefix);
   expect(yield* summary(first)).toEqual(firstSummary);
 });
+
+beforeAll(nativeHostedPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

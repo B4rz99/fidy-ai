@@ -1,12 +1,18 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { browser } from "~/test-support/browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
 const isolation = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { runtime } = yield* sharedNativeRuntime(nativeBrowserPlatform);
   const { post, pair, verified } = browser(runtime);
   const independent = yield* verified("pairing-isolation-peer");
   expect((yield* post("/web/providers/google/complete", independent.proof)).status).toBe(200);
@@ -55,6 +61,10 @@ const isolation = Effect.gen(function* () {
   expect(redeemed.status).toBe(200);
   expect(redeemed.headers.get("set-cookie")).toContain("__Host-fidy_session");
 });
+
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

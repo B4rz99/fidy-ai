@@ -26,6 +26,7 @@
     "nanoid": "6.0.2",
     "postcss": "8.5.33",
     "qs": "6.17.1",
+    "vite": "8.3.8",
     "zod": "4.6.7"
   },
   "patchedDependencies": {

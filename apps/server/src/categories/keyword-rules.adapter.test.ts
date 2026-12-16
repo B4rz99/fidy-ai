@@ -88,7 +88,7 @@ type Send = Readonly<{ path: string; method: "GET" | "POST" | "PUT" | "DELETE" }
     }>
   >;
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

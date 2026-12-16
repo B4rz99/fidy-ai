@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

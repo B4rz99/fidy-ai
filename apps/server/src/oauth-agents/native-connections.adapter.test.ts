@@ -11,7 +11,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { nativeGrantFor } from "./native-grant.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeConnectionPlatform, {}));
+beforeAll(nativeConnectionPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

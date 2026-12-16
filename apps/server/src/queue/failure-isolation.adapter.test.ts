@@ -91,7 +91,7 @@ const body = (owner: Owner, index: number, user: string = userId): QueueBody => 
   }
 };
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

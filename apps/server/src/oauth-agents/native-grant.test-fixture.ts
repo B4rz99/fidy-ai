@@ -173,7 +173,7 @@ type ContinuedToolCall = ToolCall & Readonly<{ continuation: string }>;
 
 type RetriedToolCall = ToolCall & Readonly<{ retryKey: string }>;
 
-export const protocolFor =
+const protocolFor =
   (
     runtime: Miniflare,
     source: string
@@ -293,15 +293,18 @@ export const nativeGrantFor = Effect.fn(function* (
   };
 });
 
-export const nativeGrantWithScopes = (
+export type GrantProtocol = ReturnType<typeof protocolFor>;
+
+export const nativeGrantWithScopes = Effect.fn(function* (
   scopes: ReadonlyArray<string>,
   platform: typeof nativeOAuthPlatform = nativeOAuthPlatform,
   deployment: Readonly<Record<string, string>> = {}
-): ReturnType<typeof nativeGrantFor> =>
-  nativeGrantFor(scopes, {
+) {
+  return yield* nativeGrantFor(scopes, {
     platform,
     deployment,
     subjects: { alice: freshSubject(), bob: freshSubject() },
   });
+});
 
 export const nativeGrant = Effect.suspend(() => nativeGrantWithScopes(["read", "write"]));

@@ -3,10 +3,11 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Predicate, Schema } from "effect";
 import { afterAll, beforeAll, expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
+import type { Miniflare } from "miniflare";
 import {
+  type GrantProtocol,
   nativeGrant,
   nativeGrantWithScopes,
-  type protocolFor,
   tokenPair,
 } from "./native-grant.test-fixture";
 import {
@@ -20,18 +21,14 @@ import {
   warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+beforeAll(nativeOAuthPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());
 
-const callTool = Effect.fn(function* (
-  protocol: ReturnType<typeof protocolFor>,
-  token: string,
-  name: string
-) {
+const callTool = Effect.fn(function* (protocol: GrantProtocol, token: string, name: string) {
   const next = yield* protocol(token, "tools/call", {
     name,
     args: name === "categories.listCategories" ? {} : { query: {} },
@@ -42,9 +39,9 @@ const callTool = Effect.fn(function* (
 });
 
 const subscription = (
-  { runtime, source }: Readonly<{ runtime: Parameters<typeof protocolFor>[0]; source: string }>,
+  { runtime, source }: Readonly<{ runtime: Miniflare; source: string }>,
   token: string
-): ReturnType<ReturnType<typeof protocolFor>> =>
+): ReturnType<GrantProtocol> =>
   native(() =>
     runtime.dispatchFetch(oauthResource, {
       method: "POST",

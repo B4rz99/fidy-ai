@@ -35,7 +35,7 @@ const child = (operation: string, input: Schema.Json = {}, index = 1): BatchChil
 
 const title = (name: string): TitleEdit => ({ op: "set-title", title: name });
 
-beforeAll(warmSharedNativeRuntime(nativeBillingPlatform, {}));
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

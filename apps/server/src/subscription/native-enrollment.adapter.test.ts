@@ -215,7 +215,7 @@ const recoverEnrollment = Effect.fn(function* (
   return exec;
 });
 
-beforeAll(warmSharedNativeRuntime(nativeBillingPlatform, {}));
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

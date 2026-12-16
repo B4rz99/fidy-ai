@@ -2,8 +2,8 @@ import { erasureStoreHistory } from "~/erasure-store/erasure-store";
 import { maintenanceStoreHistory } from "~/maintenance/maintenance";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { expect } from "vitest";
-import { Config, Effect, Exit, FileSystem, Schema } from "effect";
+import { afterAll, beforeAll, expect } from "vitest";
+import { Config, Effect, Exit, FileSystem, Schema, Scope } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { native } from "~/test-support/user-store.test-fixture";
@@ -12,56 +12,92 @@ import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fi
 const criticalMigration = (message: string): boolean =>
   message.includes("component=sqlite operation=user state=migration-failed severity=critical");
 
-const probe = Effect.gen(function* () {
+const sharedProbe = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
-
   const contents = yield* workerSource(storeWorker("./runtime/store-migrations.test-fixture.ts"));
+  const logs: string[] = [];
 
-  const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
-    const messages: string[] = [];
-
-    const mf = localMiniflare({
-      handleStructuredLogs: (log): void => {
-        messages.push(log.message);
-      },
-      unsafeInspectDurableObjects: true,
-      resourcePersistencePath: directory,
-      workers: [
-        {
-          config: {
-            type: "worker",
-            name: "schema",
-            compatibilityDate: "2026-09-08",
-            exports: { MigrationProbe: { type: "durable-object", storage: "sqlite" } },
-            env: {
-              NOW: { type: "text", value: String(now) },
-              MODE: { type: "text", value: mode },
-              RELEASE: { type: "text", value: release },
-              PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
-            },
-            manifest: {
-              mainModule: "index.mjs",
-              modules: {
-                "index.mjs": { type: "esm", contents: contents + "\nexport default {};" },
-              },
+  const mf = localMiniflare({
+    handleStructuredLogs: (log): void => {
+      logs.push(log.message);
+    },
+    unsafeInspectDurableObjects: true,
+    resourcePersistencePath: directory,
+    workers: [
+      {
+        config: {
+          type: "worker",
+          name: "schema",
+          compatibilityDate: "2026-09-08",
+          exports: {
+            MigrationProbe: { type: "durable-object", storage: "sqlite" },
+            MigrationRelease: { type: "durable-object", storage: "sqlite" },
+          },
+          env: {
+            PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
+            RELEASES: { type: "durable-object", worker: "schema", exportName: "MigrationRelease" },
+          },
+          manifest: {
+            mainModule: "index.mjs",
+            modules: {
+              "index.mjs": { type: "esm", contents: contents + "\nexport default {};" },
             },
           },
         },
-      ],
-    });
+      },
+    ],
+  });
 
-    yield* Effect.addFinalizer(() => native(() => mf.dispose()));
+  yield* Effect.addFinalizer(() => native(() => mf.dispose()));
 
-    const storage = yield* native(() =>
-      mf.unsafeGetDurableObjectStorage("schema", "MigrationProbe", { name: "retained" })
+  return { mf, logs };
+});
+
+const probeScope = Scope.makeUnsafe();
+
+const probeRuntime = Effect.runSync(
+  Effect.cached(sharedProbe.pipe(Scope.provide(probeScope), Effect.provide(NodeFileSystem.layer)))
+);
+
+beforeAll(() =>
+  Effect.runPromise(probeRuntime.pipe(Effect.flatMap(({ mf }) => native(() => mf.ready))))
+);
+
+afterAll(() => Effect.runPromise(Scope.close(probeScope, Exit.void)));
+
+const probe = Effect.gen(function* () {
+  const { mf, logs } = yield* probeRuntime;
+  const name = crypto.randomUUID();
+  const releases = yield* native(() => mf.getDurableObjectNamespace("RELEASES"));
+  const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
+  const opened = { previously: false };
+
+  const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
+    const offset = logs.length;
+
+    const published = yield* native(() =>
+      releases.getByName("release").fetch("https://release.invalid/", {
+        method: "PUT",
+        body: JSON.stringify({ mode, release, now }),
+      })
     );
 
-    const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
+    expect(published.status).toBe(204);
+
+    if (opened.previously) {
+      yield* native(() => mf.unsafeEvictDurableObject("schema", "MigrationProbe", { name }));
+    }
+
+    opened.previously = true;
+
+    const storage = yield* native(() =>
+      mf.unsafeGetDurableObjectStorage("schema", "MigrationProbe", { name })
+    );
 
     const request = native(() =>
       namespace
-        .getByName("retained")
+        .getByName(name)
         .fetch("https://schema.test/read")
         .then(
           (reply) => reply.status,
@@ -74,12 +110,12 @@ const probe = Effect.gen(function* () {
 
     const measure = native(() =>
       namespace
-        .getByName("retained")
+        .getByName(name)
         .fetch("https://schema.test/metrics")
         .then((reply) => reply.json())
     );
 
-    return { request, exec, measure, messages };
+    return { request, exec, measure, messages: (): ReadonlyArray<string> => logs.slice(offset) };
   });
 
   return activate;
@@ -261,7 +297,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const startBrokenRelease = Effect.fnUntraced(function* (startup: string) {
         const broken = yield* activate("invalid", "broken");
         expect(yield* broken.request, startup).toBe(503);
-        expect(broken.messages.some(criticalMigration)).toBe(true);
+        expect(broken.messages().some(criticalMigration)).toBe(true);
       }, Effect.scoped);
 
       const inspectBrokenRelease = Effect.fnUntraced(function* () {

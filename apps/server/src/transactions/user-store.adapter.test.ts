@@ -49,6 +49,18 @@ const capturePayload = {
   occurredAt: "2023-11-16T00:00:00.000Z",
 };
 
+const hashBase = 31;
+
+const sourceWidth = 0x1_0000_0000;
+
+const hexRadix = 16;
+
+const sourceOf = (bearer: string): string =>
+  "2001:db8::" +
+  Array.from(bearer)
+    .reduce((hash, character) => (hash * hashBase + character.charCodeAt(0)) % sourceWidth, 0)
+    .toString(hexRadix);
+
 const patCapture = (
   runtime: Miniflare,
   bearer: string,
@@ -61,7 +73,7 @@ const patCapture = (
         "content-type": "application/json",
         authorization: "Bearer " + bearer,
         "Fidy-Retry-Key": Predicate.isString(call) ? call : call.key,
-        "CF-Connecting-IP": "192.0.2.1",
+        "CF-Connecting-IP": sourceOf(bearer),
       },
       body: JSON.stringify(Predicate.isString(call) ? capturePayload : call.payload),
     })
@@ -110,7 +122,7 @@ const provisionPAT = Effect.fn(function* (
   return bearer;
 });
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -121,6 +133,105 @@ const userJourney = Effect.fn(function* (deployment: Readonly<Record<string, str
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "retries a lost PAT capture response exactly once across shutdown under current local authority",
+    () =>
+      Effect.gen(function* () {
+        const pat = "20000000-0000-4000-8000-000000000001";
+        const key = "capture-lost";
+        const alice = freshSubject();
+
+        const retained = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const { runtime } = yield* userJourney();
+            const owner = yield* seed(runtime, alice);
+            const bearer = yield* provisionPAT(owner, alice, { id: pat, label: "abcdefgh" });
+            const capture = yield* patCapture(runtime, bearer, key);
+            expect(capture.status).toBe(201);
+            const standing = capture.headers.get("fidy-canonical-remaining");
+
+            const receipt = yield* owner.exec(
+              "SELECT body,accepted_at_ms FROM canonical_request_receipts"
+            );
+
+            expect(receipt).toHaveLength(1);
+
+            return { bearer, standing, receipt };
+          })
+        );
+
+        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
+        const replay = yield* patCapture(runtime, retained.bearer, key);
+        expect(replay.status).toBe(201);
+        expect(replay.headers.get("fidy-canonical-remaining")).toBe(retained.standing);
+        expect(yield* native(() => replay.text())).toBe(retained.receipt[0]?.body);
+
+        const local = yield* native(() =>
+          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.user })
+        );
+
+        expect(
+          yield* native(() =>
+            local.exec("SELECT body,accepted_at_ms FROM canonical_request_receipts")
+          )
+        ).toEqual(retained.receipt);
+        expect(
+          yield* native(() => local.exec("SELECT count(*) AS movements FROM source_attestations"))
+        ).toEqual([{ movements: 1 }]);
+        expect(
+          yield* native(() =>
+            local.exec("SELECT sum(units) AS spent FROM commercial_allowance_consumptions")
+          )
+        ).toEqual([{ spent: 1 }]);
+        expect(
+          yield* native(() =>
+            local.exec(
+              "SELECT count(*) AS calls FROM audit_entries WHERE record_type='credential_call' AND outcome='accepted'"
+            )
+          )
+        ).toEqual([{ calls: 2 }]);
+        yield* native(() =>
+          local.exec("UPDATE pats SET revoked_at_ms=created_at_ms WHERE id=?", pat)
+        );
+        expect((yield* patCapture(runtime, retained.bearer, key)).status).toBe(401);
+      })
+  );
+  test.effect(
+    "rolls back a failed Audit and reopens the retained User store after process reconstruction",
+    () =>
+      Effect.gen(function* () {
+        const alice = freshSubject();
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const { runtime } = yield* userJourney();
+            const { exec } = yield* seed(runtime, alice);
+            yield* exec(
+              "CREATE TRIGGER fail_read_audit BEFORE INSERT ON audit_entries BEGIN SELECT RAISE(ABORT,'fixture'); END"
+            );
+            const failure = yield* history(runtime, alice);
+            expect(failure.status).toBe(503);
+            expect(yield* jsonBody(failure)).toMatchObject({
+              error: { code: "unavailable" },
+              next: [],
+            });
+            expect(yield* exec("SELECT COUNT(*) AS count FROM audit_entries")).toEqual([
+              { count: 0 },
+            ]);
+            expect(yield* exec("SELECT COUNT(*) AS count FROM canonical_request_buckets")).toEqual([
+              { count: 0 },
+            ]);
+            yield* exec("DROP TRIGGER fail_read_audit");
+          })
+        );
+        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
+        const fresh = yield* history(runtime, alice);
+        expect(fresh.status).toBe(200);
+        expect(yield* native(() => fresh.json())).toMatchObject({
+          data: [{ id: transaction }],
+        });
+      })
+  );
+
   test.effect(
     "requires observable lifetime registration and recovery admission before local work",
     () =>
@@ -195,7 +306,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
                 headers: {
                   "content-type": "application/json",
                   authorization: "Bearer " + token,
-                  "CF-Connecting-IP": "192.0.2.1",
+                  "CF-Connecting-IP": sourceOf(token),
                   "Fidy-Retry-Key": key,
                 },
                 body: JSON.stringify(body),
@@ -461,7 +572,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
                 origin: browserOrigins.production,
                 "Fidy-Session-Binding": binding,
                 cookie: `__Host-fidy_session=${alice.bearer}`,
-                "CF-Connecting-IP": "192.0.2.1",
+                "CF-Connecting-IP": sourceOf(bearer),
               },
               body: JSON.stringify(capturePayload),
             })
@@ -772,69 +883,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "retries a lost PAT capture response exactly once across shutdown under current local authority",
-    () =>
-      Effect.gen(function* () {
-        const pat = "20000000-0000-4000-8000-000000000001";
-        const key = "capture-lost";
-        const alice = freshSubject();
-
-        const retained = yield* Effect.scoped(
-          Effect.gen(function* () {
-            const { runtime } = yield* userJourney();
-            const owner = yield* seed(runtime, alice);
-            const bearer = yield* provisionPAT(owner, alice, { id: pat, label: "abcdefgh" });
-            const capture = yield* patCapture(runtime, bearer, key);
-            expect(capture.status).toBe(201);
-            const standing = capture.headers.get("fidy-canonical-remaining");
-
-            const receipt = yield* owner.exec(
-              "SELECT body,accepted_at_ms FROM canonical_request_receipts"
-            );
-
-            expect(receipt).toHaveLength(1);
-
-            return { bearer, standing, receipt };
-          })
-        );
-
-        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
-        const replay = yield* patCapture(runtime, retained.bearer, key);
-        expect(replay.status).toBe(201);
-        expect(replay.headers.get("fidy-canonical-remaining")).toBe(retained.standing);
-        expect(yield* native(() => replay.text())).toBe(retained.receipt[0]?.body);
-
-        const local = yield* native(() =>
-          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.user })
-        );
-
-        expect(
-          yield* native(() =>
-            local.exec("SELECT body,accepted_at_ms FROM canonical_request_receipts")
-          )
-        ).toEqual(retained.receipt);
-        expect(
-          yield* native(() => local.exec("SELECT count(*) AS movements FROM source_attestations"))
-        ).toEqual([{ movements: 1 }]);
-        expect(
-          yield* native(() =>
-            local.exec("SELECT sum(units) AS spent FROM commercial_allowance_consumptions")
-          )
-        ).toEqual([{ spent: 1 }]);
-        expect(
-          yield* native(() =>
-            local.exec(
-              "SELECT count(*) AS calls FROM audit_entries WHERE record_type='credential_call' AND outcome='accepted'"
-            )
-          )
-        ).toEqual([{ calls: 2 }]);
-        yield* native(() =>
-          local.exec("UPDATE pats SET revoked_at_ms=created_at_ms WHERE id=?", pat)
-        );
-        expect((yield* patCapture(runtime, retained.bearer, key)).status).toBe(401);
-      })
-  );
-  test.effect(
     "publishes a browser capture and its manual source atomically in the fresh User history",
     () =>
       Effect.gen(function* () {
@@ -971,42 +1019,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           }),
           { discard: true }
         );
-      })
-  );
-
-  test.effect(
-    "rolls back a failed Audit and reopens the retained User store after process reconstruction",
-    () =>
-      Effect.gen(function* () {
-        const alice = freshSubject();
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const { runtime } = yield* userJourney();
-            const { exec } = yield* seed(runtime, alice);
-            yield* exec(
-              "CREATE TRIGGER fail_read_audit BEFORE INSERT ON audit_entries BEGIN SELECT RAISE(ABORT,'fixture'); END"
-            );
-            const failure = yield* history(runtime, alice);
-            expect(failure.status).toBe(503);
-            expect(yield* jsonBody(failure)).toMatchObject({
-              error: { code: "unavailable" },
-              next: [],
-            });
-            expect(yield* exec("SELECT COUNT(*) AS count FROM audit_entries")).toEqual([
-              { count: 0 },
-            ]);
-            expect(yield* exec("SELECT COUNT(*) AS count FROM canonical_request_buckets")).toEqual([
-              { count: 0 },
-            ]);
-            yield* exec("DROP TRIGGER fail_read_audit");
-          })
-        );
-        const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
-        const fresh = yield* history(runtime, alice);
-        expect(fresh.status).toBe(200);
-        expect(yield* native(() => fresh.json())).toMatchObject({
-          data: [{ id: transaction }],
-        });
       })
   );
 

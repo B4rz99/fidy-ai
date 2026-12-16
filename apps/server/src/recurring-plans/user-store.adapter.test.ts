@@ -19,7 +19,7 @@ import {
   warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

@@ -16,7 +16,7 @@ import {
 } from "~/test-support/user-store.test-fixture";
 import { makeSharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
 
-beforeAll(warmSharedNativeRuntime(nativeLostReadPlatform, {}));
+beforeAll(nativeLostReadPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

@@ -3,6 +3,7 @@ import { completeHostedClarification } from "./clarification.test-fixture";
 import { type ReviewCommand, statementStagingLifetimeMilliseconds } from "./model.pure";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
+import { newId } from "~/secret-material/secret-material";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, Effect, Option, Schema } from "effect";
@@ -29,7 +30,7 @@ const storedText = Schema.decodeUnknownSync(Schema.String);
 
 const hostedModel = { OPENAI_API_KEY: "fixture-openai", HOSTED_AI_MODEL: "gpt-6-luna" };
 
-beforeAll(warmSharedNativeRuntime(nativeBillingPlatform, hostedModel));
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime(hostedModel)));
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -98,7 +99,7 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
     );
 
   const holdUnboundStage = Effect.fnUntraced(function* () {
-    const id = "22460000-0000-4000-8000-000000000017",
+    const id = newId(),
       at = Math.floor(owner.now / 1000) * 1000;
 
     yield* owner.exec(

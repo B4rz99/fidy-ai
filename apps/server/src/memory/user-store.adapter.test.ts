@@ -1,23 +1,26 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
   nativeBrowserWrite,
-  nativeTransactionJourney,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds an ordinary retry to its inputs and original 24-hour lifetime under live PAT authority",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney,
-          current = yield* Clock.currentTimeMillis;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
+        const current = yield* Clock.currentTimeMillis;
 
         const token = "fin_memwrit1_" + "w".repeat(43);
         yield* seedNativePAT({ db, userId: alice.user, token, scopes: ["write"], current });
@@ -87,8 +90,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rechecks PAT scope, expiry, revocation and processing Consent for every Memory call",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney,
-          current = yield* Clock.currentTimeMillis;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = db.subjects;
+        const current = yield* Clock.currentTimeMillis;
 
         const reader = "fin_memread1_" + "r".repeat(43),
           writer = "fin_memwrit1_" + "w".repeat(43);
@@ -176,10 +180,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "retains normalized Memory from a mixed batch, scopes recall, and revises and forgets through ingress",
     () =>
       Effect.gen(function* () {
-        const journey = yield* nativeTransactionJourney;
+        const journey = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = journey.subjects;
 
         const send = (
-          user: typeof alice,
+          user: NativeSubject,
           path: string,
           options: { method: string } | { method: string; body: unknown }
         ): Effect.Effect<Response> => nativeBrowserWrite(journey)(user, { path, ...options });

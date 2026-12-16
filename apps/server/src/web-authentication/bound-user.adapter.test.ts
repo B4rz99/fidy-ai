@@ -1,11 +1,10 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 
@@ -13,10 +12,12 @@ const day = 86400000;
 
 const binding = "Fidy-Session-Binding";
 
-const cookie = "__Host-fidy_session=" + alice.bearer;
+afterAll(closeSharedNativeRuntimes);
 
 const scenario = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice, bob] = db.subjects;
+  const cookie = "__Host-fidy_session=" + alice.bearer;
   yield* native(() =>
     db.exec(
       "UPDATE users SET trial_started_at_ms=created_at_ms,trial_ends_at_ms=created_at_ms+604800000"
@@ -138,7 +139,8 @@ const scenario = Effect.gen(function* () {
 });
 
 const revokedDuringRenewal = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice] = db.subjects;
   yield* native(() =>
     db.exec(
       "UPDATE users SET trial_started_at_ms=created_at_ms,trial_ends_at_ms=created_at_ms+604800000"

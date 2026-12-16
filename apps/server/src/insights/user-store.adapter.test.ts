@@ -1,22 +1,25 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
   nativeBrowserWrite,
-  nativeTransactionJourney,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "pages the oldest 64 pending Insights and withholds unaccountable refusal and query results",
     () =>
       Effect.gen(function* () {
-        const journey = yield* nativeTransactionJourney;
+        const journey = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = journey.subjects;
         const now = yield* Clock.currentTimeMillis;
         yield* native(() =>
           journey.exec(
@@ -67,9 +70,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "moves an owned Insight forward, retaining the exact delivery evidence and original reminder revision",
     () =>
       Effect.gen(function* () {
-        const journey = yield* nativeTransactionJourney;
+        const journey = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = journey.subjects;
 
-        const send = (user: typeof alice, path: string, body?: unknown): Effect.Effect<Response> =>
+        const send = (user: NativeSubject, path: string, body?: unknown): Effect.Effect<Response> =>
           nativeBrowserWrite(journey)(user, { path, method: "POST", body });
 
         const initially = yield* native(() => journey.browser(0, "/insights/reminder"));

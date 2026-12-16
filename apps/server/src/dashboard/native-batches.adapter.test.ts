@@ -1,12 +1,12 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
-  makeNativeTransactionJourney,
+  closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
@@ -32,17 +32,20 @@ const child = (operation: string, input: Schema.Json = {}, index = 1): BatchChil
 
 const title = (name: string): TitleEdit => ({ op: "set-title", title: name });
 
+afterAll(closeSharedNativeRuntimes);
+
 const setup = Effect.fn(function* () {
-  const db = yield* makeNativeTransactionJourney(undefined, nativeBillingPlatform);
+  const db = yield* makeSharedNativeTransactionJourney(nativeBillingPlatform);
+  const [alice, bob] = db.subjects;
   const individual = nativeBrowserWrite(db);
 
-  const post = Effect.fn(function* (who: typeof alice, path: string, body: Schema.Json) {
+  const post = Effect.fn(function* (who: NativeSubject, path: string, body: Schema.Json) {
     yield* Effect.sleep(canonicalRequestProtection.intervalMs);
 
     return yield* individual(who, { method: "POST", path, body });
   });
 
-  const batch = Effect.fn(function* (who: typeof alice, ...calls: ReadonlyArray<BatchChild>) {
+  const batch = Effect.fn(function* (who: NativeSubject, ...calls: ReadonlyArray<BatchChild>) {
     return yield* post(who, "/operations/atomic-batch", { calls });
   });
 
@@ -72,14 +75,14 @@ const setup = Effect.fn(function* () {
   });
 
   const exec = Effect.fn(function* (
-    user: typeof alice,
+    user: NativeSubject,
     sql: string,
     ...params: Array<string | number>
   ) {
     return yield* native(() => db.owner(user.user).exec(sql, ...params));
   });
 
-  return { db, post, batch, proof, exec };
+  return { db, alice, bob, post, batch, proof, exec };
 });
 
 type Harness = Effect.Success<ReturnType<typeof setup>>;
@@ -91,7 +94,7 @@ const browserRead = Effect.fn(function* (db: Harness["db"], path: string) {
 });
 
 const refusedDashboardChange = Effect.fn(function* (
-  { batch, exec }: Harness,
+  { alice, batch, exec }: Harness,
   [change, code]: readonly [Schema.Json, string]
 ) {
   const refused = yield* batch(alice, child(init), child(edit, { payload: change }, 2));
@@ -103,7 +106,7 @@ const refusedDashboardChange = Effect.fn(function* (
 });
 
 const deniedScopeBatch = Effect.fn(function* (
-  exec: Harness["exec"],
+  { alice, exec }: Pick<Harness, "alice" | "exec">,
   [call, calls]: readonly [ScopedBatch, ReadonlyArray<BatchChild>]
 ) {
   const denied = yield* call("/operations/atomic-batch", { calls });
@@ -127,7 +130,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "publishes one first edit, returns retained revisions through single and batch initialization and keeps both Users' documents independent",
     () =>
       Effect.gen(function* () {
-        const { db, post, batch, exec } = yield* setup();
+        const { db, alice, bob, post, batch, exec } = yield* setup();
         expect(
           (yield* post(alice, "/recurring-plans/edits", {
             expectedRevision: 0,
@@ -198,7 +201,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const harness = yield* setup();
-        const { post, batch, exec } = harness;
+        const { alice, post, batch, exec } = harness;
 
         yield* Effect.forEach(
           [
@@ -231,7 +234,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "attributes Dashboard PAT initialization and rejects read-only or write-only batch children without publishing any sibling",
     () =>
       Effect.gen(function* () {
-        const { proof, exec } = yield* setup();
+        const { alice, proof, exec } = yield* setup();
 
         const read = yield* proof("read", "r"),
           write = yield* proof("write", "w"),
@@ -257,7 +260,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             [write, [capture, first]],
             [dashboard, [first, capture]],
           ] as const,
-          (denial) => deniedScopeBatch(exec, denial),
+          (denial) => deniedScopeBatch({ alice, exec }, denial),
           { discard: true }
         );
 
@@ -282,7 +285,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "withdrawn Consent bars Dashboard initialization and batch siblings through both credentials",
     () =>
       Effect.gen(function* () {
-        const { proof, post, batch, exec } = yield* setup();
+        const { alice, proof, post, batch, exec } = yield* setup();
         const dashboard = yield* proof("dashboard", "d");
 
         const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
@@ -328,7 +331,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rechecks the PAT at publication and rolls back a raced revocation in a batch=%s",
     (batched) =>
       Effect.gen(function* () {
-        const { proof, exec } = yield* setup();
+        const { alice, proof, exec } = yield* setup();
         const dashboard = yield* proof("dashboard", "d");
         yield* exec(
           alice,

@@ -107,7 +107,7 @@ const authorize = Effect.fn(function* (request: Request, source: string, browser
 
   if (
     Option.isNone(decoded) ||
-    Option.isNone(requestedScopes(Option.fromUndefinedOr(decoded.value.scope)))
+    Option.fromUndefinedOr(decoded.value.scope).pipe(requestedScopes, Option.isNone)
   ) {
     return invalidRequest();
   }
@@ -254,10 +254,12 @@ export const nativePublicOAuth = Effect.fn(
           return discoveryResponse(path);
         }),
       (lease) =>
-        Effect.forEach(
-          Option.toArray(lease),
-          (id) => sql`DELETE FROM oauth_leases WHERE id=${id}`
-        ).pipe(Effect.tapError(Effect.logDebug), Effect.ignore)
+        lease.pipe(
+          Option.toArray,
+          Effect.forEach((id) => sql`DELETE FROM oauth_leases WHERE id=${id}`),
+          Effect.tapError(Effect.logDebug),
+          Effect.ignore
+        )
     );
   },
   Effect.tapCause(Effect.logDebug),

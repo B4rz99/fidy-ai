@@ -45,9 +45,9 @@ const routerNavigator = Navigator.layer((route) =>
   Effect.sync(() => router.navigate(routeHref(route)))
 );
 
-export const nativeApp: Layer.Layer<NativeApp> = Layer.effectDiscard(
-  Effect.forkScoped(developmentBridge)
-).pipe(
+export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(
+  Effect.forkScoped,
+  Layer.effectDiscard,
   Layer.provideMerge(appCore),
   Layer.provideMerge(nativeProviderSheet),
   Layer.provideMerge(nativeExternalPage),

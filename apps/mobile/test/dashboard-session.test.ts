@@ -61,9 +61,8 @@ const faultyClient = ({
   unavailable,
   historyUnavailable,
 }: Faults): Layer.Layer<HttpClient.HttpClient> =>
-  Layer.effect(
-    HttpClient.HttpClient,
-    Effect.map(HttpClient.HttpClient, (base) => {
+  HttpClient.HttpClient.pipe(
+    Effect.map((base) => {
       const outages = new Map([
         ["/transactions/totals", unavailable],
         ["/transactions", historyUnavailable],
@@ -105,8 +104,10 @@ const faultyClient = ({
           return yield* response;
         })
       );
-    })
-  ).pipe(Layer.provide(nativeHttpClient));
+    }),
+    Layer.effect(HttpClient.HttpClient),
+    Layer.provide(nativeHttpClient)
+  );
 
 const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> =>
   appCore.pipe(

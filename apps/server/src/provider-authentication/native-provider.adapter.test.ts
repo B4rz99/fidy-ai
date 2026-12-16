@@ -207,7 +207,7 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
   const runtime = yield* (yield* nativeBrowserPlatform)(
     "1000000000",
     logs,
-    virtualTimersDeployment
+    virtualTimersDeployment({ minDelay: 1000 })
   );
 
   const context = browser(runtime);

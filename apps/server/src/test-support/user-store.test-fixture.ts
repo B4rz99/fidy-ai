@@ -67,11 +67,20 @@ export const settledCount =
           ...params
         );
 
-export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
+export type VirtualTimersDeployment = Readonly<{ FIXTURE_VIRTUAL_TIMERS: string }>;
 
-export const scheduledTimers =
+export const virtualTimersDeployment = ({
+  minDelay,
+}: Readonly<{ minDelay: number }>): VirtualTimersDeployment => ({
+  FIXTURE_VIRTUAL_TIMERS: String(minDelay),
+});
+
+type TimerRange = Readonly<{ count: number; minDelay: number; maxDelay: number }>;
+
+const pendingTimers =
+  (exactly: boolean) =>
   (owner: SettledOwner) =>
-  (range: Readonly<{ count: number; minDelay: number; maxDelay: number }>): Effect.Effect<void> =>
+  (range: TimerRange): Effect.Effect<void> =>
     native(() =>
       owner.fetch(
         "https://fixture.invalid/virtual-timers?" +
@@ -79,10 +88,15 @@ export const scheduledTimers =
             scheduled: String(range.count),
             minDelay: String(range.minDelay),
             maxDelay: String(range.maxDelay),
+            exactly: exactly ? "1" : "0",
           }).toString(),
         { method: "POST", body: "" }
       )
     ).pipe(Effect.asVoid);
+
+export const scheduledTimers = pendingTimers(false);
+
+export const remainingTimers = pendingTimers(true);
 
 export const advanceTimers =
   (owner: SettledOwner) =>

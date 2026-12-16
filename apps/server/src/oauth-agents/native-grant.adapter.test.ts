@@ -150,7 +150,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const { runtime, credential, owner } = yield* nativeGrantWithScopes(
           ["read", "write"],
           nativeOAuthPlatform,
-          virtualTimersDeployment
+          virtualTimersDeployment({ minDelay: 1000 })
         );
 
         const current = yield* Clock.currentTimeMillis,

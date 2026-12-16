@@ -304,9 +304,10 @@ ends the wait, and drive code that waits by time with `TestClock` or fake timers
   stateless Worker request cannot await a promise another request resolves, because the runtime
   cancels it as hung, so stateless fixtures record into the `FixtureLedger` Durable Object.
 - **Workflows:** `workflowReaches` awaits a Workflow instance status.
-- **Timers inside Workers:** a platform created with `virtualTimersDeployment` holds every timer
-  of a second or more until the test advances it with `advanceTimers`, after `scheduledTimers`
-  confirms the timers are pending.
+- **Timers inside Workers:** a platform created with `virtualTimersDeployment({ minDelay })` holds
+  every timer of `minDelay` milliseconds or more until the test advances it with `advanceTimers`,
+  after `scheduledTimers` confirms the timers are pending. `remainingTimers` waits until exactly
+  the expected timers remain, so an advance cannot expire work still in flight.
 - **Child processes:** a child signals readiness on stdout, through the test server, or by
   renaming a finished file. A child that only idles until the test kills it may keep an interval
   or a long sleep.

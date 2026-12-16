@@ -584,7 +584,7 @@ export const createEnrollmentGateway = (
       ),
     startDaviplata: makeStartDaviplata(clientService, paymentRequests),
     continue: makeContinue(clientService, paymentRequests),
-    resume: (enrollmentId, signal) => {
+    resume: (enrollmentId, signal): ReturnType<EnrollmentGateway["resume"]> => {
       const enrollment = { enrollmentId };
 
       const paymentRequest = Schema.decodeUnknownOption(PaymentRequestId)(

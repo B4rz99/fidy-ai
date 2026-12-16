@@ -202,20 +202,20 @@ const present = (owner: Owner, generation = owner.generation): ReviewDecisions =
   undoCount: eligibleUndo(owner).length,
   completed: owner.completed,
   editor: (detail) => editorState(owner, detail, generation),
-  decide: (detail, kind) => {
+  decide: (detail, kind): void => {
     if (liveGeneration(owner, generation)) decide(owner, detail, kind);
   },
-  bulk: (restore, items) => {
+  bulk: (restore, items): void => {
     if (liveGeneration(owner, generation)) bulk(owner, items, restore ? "Restore" : "Skip");
   },
-  undoSkip: () => {
+  undoSkip: (): void => {
     if (!liveGeneration(owner, generation) || owner.phase !== "idle") return;
     const items = eligibleUndo(owner);
     owner.undo = [];
     bulk(owner, items, "Undo");
     notify(owner);
   },
-  recover: () => {
+  recover: (): void => {
     if (liveGeneration(owner, generation)) recoverWorkspace(owner);
   },
   mount: () => {
@@ -264,14 +264,14 @@ const editorState = (
       now() >= DateTime.toEpochMillis(entry.detail.item.expiresAt),
     canCreate: Option.isSome(creation({ detail: entry.detail, draft: entry.draft })),
     recovering: entry.recovering,
-    change: (draft) => {
+    change: (draft): void => {
       if (editorState(owner, detail).locked || !bindEntry(owner, entry, binding)) {
         return;
       }
 
       changeDraft(owner, entry.detail, draft);
     },
-    recover: () => {
+    recover: (): void => {
       if (owner.phase === "idle" && bindEntry(owner, entry, binding)) {
         recoverItem(owner, entry.detail);
       }

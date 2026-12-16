@@ -149,7 +149,7 @@ const makePairingOwner = (
   return {
     current,
     lifetime: { active: false },
-    change: (next) => {
+    change: (next): void => {
       current.value = next;
       setState(next);
     },
@@ -198,14 +198,14 @@ export const usePATPairing = ({
     state,
     lifecycleRef,
     actions: {
-      update: (value) => {
+      update: (value): void => {
         if (owner.lifetime.active && Predicate.isTagged(owner.current.value, "Entering")) {
           owner.change(PairingState.Entering({ publicCode: value }));
         }
       },
       inspect: () => inspectPairing(owner, inspect),
       approve: () => approvePairing(owner, approve),
-      reset: () => {
+      reset: (): void => {
         if (owner.lifetime.active) owner.change(entering);
       },
     },

@@ -471,12 +471,12 @@ const useDraftingPanel = (
       Option.match(draft.kept, { onNone: blank, onSome: (initial) => creation(initial, true) }),
     control: {
       track: draft.track,
-      discard: () => {
+      discard: (): void => {
         blank();
         draft.clear();
       },
     },
-    cancel: () => {
+    cancel: (): void => {
       setPanel(Option.none());
 
       if (isCreation(workspace.panel)) draft.clear();

@@ -14,6 +14,7 @@ import {
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
+import { type Recording, recording } from "./recording.test-fixture";
 import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
 import { fixtureManifest, fixtureWorker, workerSource } from "./worker-bundles.test-fixture";
 
@@ -900,7 +901,7 @@ type SharedNative = {
   create: Effect.Success<NativePlatform>;
   scope: Scope.Closeable;
   runtime: Miniflare;
-  logs: Array<string>;
+  logs: Recording<string>;
 };
 
 const sharedScope = Scope.makeUnsafe();
@@ -935,7 +936,7 @@ const sharedEntry = Effect.fnUntraced(function* (
   if (existing !== undefined) return { byDeployment, key, entry: existing };
 
   const create = yield* platform.pipe(Scope.provide(sharedScope));
-  const entry = yield* bootShared({ create, logs: [] }, deployment);
+  const entry = yield* bootShared({ create, logs: recording<string>() }, deployment);
   byDeployment.set(key, entry);
 
   return { byDeployment, key, entry };
@@ -946,9 +947,8 @@ export const sharedNativeRuntime = Effect.fnUntraced(function* (
   deployment: NativeDeployment = {}
 ) {
   const { entry } = yield* sharedEntry(platform, deployment);
-  const shared: Readonly<{ runtime: Miniflare; logs: ReadonlyArray<string> }> = entry;
 
-  return shared;
+  return { runtime: entry.runtime, logs: entry.logs.items, recorded: entry.logs };
 });
 
 export const restartSharedNativeRuntime = Effect.fnUntraced(function* (

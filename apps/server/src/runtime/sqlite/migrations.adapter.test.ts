@@ -17,7 +17,7 @@ const ReleaseJson = Schema.fromJsonString(
   Schema.Struct({
     mode: Schema.String,
     release: Schema.String,
-    now: Schema.Number,
+    now: Schema.Finite,
   })
 );
 

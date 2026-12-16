@@ -11,6 +11,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.adapter.test.ts", "tools/cloudflare/test-shards.test.ts"],
     sequence: { sequencer: CloudflareTestSequencer },
+    setupFiles: [
+      new URL("../../src/test-support/local-runtime.setup.ts", import.meta.url).pathname,
+    ],
     pool: "forks",
     fileParallelism: true,
     maxWorkers: 4,

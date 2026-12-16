@@ -1,4 +1,4 @@
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
@@ -38,23 +38,27 @@ const providerMailbox = Effect.fn(function* (runtime: Miniflare, address: string
     runtime.getBindings<{ FIXTURE_PROVIDER: Fetcher }>("core")
   );
 
-  const inbox = (recipient = address): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
+  const mailAtLeast = (
+    count: number,
+    recipient = address
+  ): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
     native(() =>
-      FIXTURE_PROVIDER.fetch("https://mailbox.fixture.invalid/?to=" + encodeURIComponent(recipient))
+      FIXTURE_PROVIDER.fetch(
+        "https://mailbox.fixture.invalid/?to=" +
+          encodeURIComponent(recipient) +
+          "&atLeast=" +
+          String(count)
+      )
     ).pipe(
       Effect.tap((reply) => Effect.sync(() => expect(reply.ok).toBe(true))),
       Effect.flatMap((reply) => native(() => reply.json())),
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.String)))
     );
 
-  const awaitMail = (recipient = address): ReturnType<typeof inbox> =>
-    inbox(recipient).pipe(
-      Effect.repeat({
-        until: (letters) => letters.length > 0,
-        times: 36,
-        schedule: Schedule.spaced("100 millis"),
-      })
-    );
+  const inbox = (recipient = address): ReturnType<typeof mailAtLeast> => mailAtLeast(0, recipient);
+
+  const awaitMail = (recipient = address): ReturnType<typeof mailAtLeast> =>
+    mailAtLeast(1, recipient);
 
   return { inbox, awaitMail, delivered: awaitMail() };
 });

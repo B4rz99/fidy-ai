@@ -5,7 +5,7 @@ import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Data, Effect, Option, Schedule, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
 import {
@@ -327,13 +327,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         runtime.getR2Bucket("QUEUE_DIAGNOSTICS", "private-email-fixture")
       );
 
-      yield* native(() => dead.head(id)).pipe(
-        Effect.filterOrFail(
-          (object) => object !== null,
-          () => "handoff not exhausted" as const
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-      );
+      const fixture = yield* native(() => runtime.getWorker("private-email-fixture"));
+      expect(
+        (yield* native(() =>
+          fixture.fetch("https://fixture.invalid/?dead-lettered=" + encodeURIComponent(id))
+        )).status
+      ).toBe(204);
+      expect(yield* native(() => dead.head(id))).not.toBeNull();
       expect(
         yield* owner.exec(
           "SELECT status,work_published_at_ms IS NOT NULL AS pending FROM statement_submissions"

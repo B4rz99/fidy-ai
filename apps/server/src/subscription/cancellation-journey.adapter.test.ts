@@ -1,9 +1,15 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schedule } from "effect";
+import { Clock, DateTime, Effect } from "effect";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  settledRows,
+  userStoreOf,
+  workflowReaches,
+} from "~/test-support/user-store.test-fixture";
 
 const user = "22370000-0000-4000-8000-000000000001";
 
@@ -61,27 +67,14 @@ const paidUser = Effect.fnUntraced(function* (runtime: Miniflare) {
     subscription
   );
 
-  return { exec, check, provider, now };
+  return { exec, check, provider, now, owner };
 });
 
 const verified = Effect.fnUntraced(function* (paid: Effect.Success<ReturnType<typeof paidUser>>) {
-  const { exec } = paid;
-
-  const settled = Effect.gen(function* () {
-    const state = yield* exec(
-      "SELECT source_cancellation_state FROM subscription_cancellations WHERE paid_attempt_id=?",
-      attempt
-    );
-
-    return state[0]?.["source_cancellation_state"] === "voided";
-  });
-
-  yield* settled.pipe(
-    Effect.repeat({
-      until: (confirmed) => confirmed,
-      schedule: Schedule.spaced("50 millis"),
-    }),
-    Effect.timeout("12 seconds")
+  yield* settledRows(
+    paid.owner,
+    "SELECT 1 FROM subscription_cancellations WHERE paid_attempt_id=? AND source_cancellation_state='voided'",
+    attempt
   );
 });
 
@@ -279,17 +272,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const workflowId = "source-cancel-v3-" + user + "-" + attempt;
 
-        const instance = yield* Effect.tryPromise(() =>
-          bindings.BILLING_COLLECTION_WORKFLOW.get(workflowId)
-        ).pipe(Effect.retry(Schedule.spaced("50 millis")), Effect.timeout("5 seconds"));
+        const reaches = workflowReaches(runtime);
+        yield* reaches({
+          binding: "BILLING_COLLECTION_WORKFLOW",
+          id: workflowId,
+          status: "errored",
+        });
 
-        yield* native(() => instance.status()).pipe(
-          Effect.repeat({
-            until: (state) => state.status === "errored",
-            schedule: Schedule.spaced("50 millis"),
-          }),
-          Effect.timeout("8 seconds")
-        );
+        const instance = yield* native(() => bindings.BILLING_COLLECTION_WORKFLOW.get(workflowId));
+        expect((yield* native(() => instance.status())).status).toBe("errored");
         expect(
           yield* exec(
             "SELECT verification_count,void_started_at_ms FROM subscription_cancellations"
@@ -308,13 +299,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           bindings.BILLING_COLLECTION_QUEUE.sendBatch([{ body: offer }, { body: offer }])
         );
         yield* verified(paid);
-        yield* native(() => instance.status()).pipe(
-          Effect.repeat({
-            until: (state) => state.status === "complete",
-            schedule: Schedule.spaced("50 millis"),
-          }),
-          Effect.timeout("3 seconds")
-        );
+        yield* reaches({
+          binding: "BILLING_COLLECTION_WORKFLOW",
+          id: workflowId,
+          status: "complete",
+        });
 
         const [evidence] = yield* exec(
           "SELECT void_started_at_ms,void_verified_at_ms,verification_count,next_offer_at_ms FROM subscription_cancellations"

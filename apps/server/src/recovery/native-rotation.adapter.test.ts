@@ -1,13 +1,13 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import {
   alice,
   bob,
   nativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, settledCount, userStoreOf } from "~/test-support/user-store.test-fixture";
 import { BackupRecoveryCode } from "./model.pure";
 
 const setup = Effect.gen(function* () {
@@ -86,14 +86,9 @@ const scenario = Effect.gen(function* () {
   ).toEqual([{ revision: 2 }, { revision: 3 }]);
   yield* native(() => db.directory.exec("DROP TRIGGER hold_retirement"));
   yield* native(() => db.checkWork(alice.user));
-  yield* Effect.forEach(Array.from({ length: 15 }), () =>
-    Effect.gen(function* () {
-      const rows = yield* native(() =>
-        db.directory.exec("SELECT revision FROM recovery_routes WHERE user_id=?", alice.user)
-      );
-
-      if (rows.length > 1) yield* Effect.sleep("30 millis");
-    })
+  yield* settledCount(0)(
+    yield* userStoreOf(db.runtime)(alice.user),
+    "SELECT id FROM recovery_rotations"
   );
   expect(yield* native(() => db.exec("SELECT fresh_until_ms FROM web_sessions"))).toEqual(
     freshness
@@ -153,12 +148,9 @@ const lostAcknowledgement = Effect.gen(function* () {
   yield* native(() => db.exec("DROP TRIGGER hold_ack"));
   yield* native(() => db.checkWork(alice.user));
 
-  const outstanding = yield* native(() => db.exec("SELECT id FROM recovery_rotations")).pipe(
-    Effect.repeat({
-      until: (rows) => rows.length === 0,
-      schedule: Schedule.spaced("50 millis"),
-      times: 20,
-    })
+  const outstanding = yield* settledCount(0)(
+    yield* userStoreOf(db.runtime)(alice.user),
+    "SELECT id FROM recovery_rotations"
   );
 
   expect(outstanding).toEqual([]);

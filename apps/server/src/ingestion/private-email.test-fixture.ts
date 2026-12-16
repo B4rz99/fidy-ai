@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
 import deliveryWorker from "~/workers/email-worker";
+import { recording } from "~/test-support/recording.test-fixture";
 import { StatementWork } from "./ingestion-contract";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
 
@@ -43,7 +44,16 @@ export class PrivateEmailFixture extends WorkerEntrypoint<NativeEmailEnvironment
   }
 }
 
+const deadLettered = recording<string>();
+
 export default {
+  fetch(request: Request): Promise<Response> {
+    const id = new URL(request.url).searchParams.get("dead-lettered") ?? "";
+
+    return deadLettered
+      .until((ids) => ids.includes(id))
+      .then(() => new Response(null, { status: acceptedStatus }));
+  },
   queue(batch: MessageBatch<unknown>, env: { QUEUE_DIAGNOSTICS: R2Bucket }): Promise<void> {
     return Effect.runPromise(
       Effect.forEach(
@@ -54,6 +64,7 @@ export default {
             yield* Effect.tryPromise(() =>
               env.QUEUE_DIAGNOSTICS.put(work.submissionId, "dead-lettered")
             );
+            deadLettered.push(work.submissionId);
             message.ack();
           }),
         { discard: true }

@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
-import { recording } from "~/test-support/recording.test-fixture";
+import { type Recording, recording } from "~/test-support/recording.test-fixture";
 import { issuerOf, fixtureTenant as tenant } from "./oidc-issuers.test-fixture";
 
 const millisecondsPerSecond = 1000;
@@ -32,7 +32,17 @@ let redirectedKeys = 0;
 
 let jwksTenant = "{tenantid}";
 
-const messages = new Map<string, Array<string>>();
+const messages = new Map<string, Recording<string>>();
+
+const mailbox = (address: string): Recording<string> => {
+  const existing = messages.get(address);
+
+  if (existing !== undefined) return existing;
+  const created = recording<string>();
+  messages.set(address, created);
+
+  return created;
+};
 
 const keyCache = new Map<string, ReturnType<typeof generateKeyPair>>();
 
@@ -130,8 +140,7 @@ const acceptMail = Effect.fn(function* (request: Request) {
   )(yield* Effect.tryPromise(() => request.json()));
 
   for (const address of body.to) {
-    const delivered = messages.get(address) ?? [];
-    messages.set(address, [...delivered, body.text]);
+    mailbox(address).push(body.text);
   }
 
   if (body.to.includes("lost@example.test")) throw new Error("Lost provider reply");
@@ -153,13 +162,14 @@ const operatorApplications = new Map([
 const supportAndMailbox = Effect.fn(function* (request: Request) {
   if (request.url === "https://api.resend.com/emails") return yield* acceptMail(request);
 
-  if (new URL(request.url).hostname === "mailbox.fixture.invalid") {
+  const url = new URL(request.url);
+
+  if (url.hostname === "mailbox.fixture.invalid") {
     return Option.some(
-      Response.json(messages.get(new URL(request.url).searchParams.get("to") ?? "") ?? [])
+      yield* Effect.tryPromise(() => mailbox(url.searchParams.get("to") ?? "").answer(url))
     );
   }
 
-  const url = new URL(request.url);
   const application = operatorApplications.get(url.pathname);
   const scenario = url.searchParams.get("scenario");
 

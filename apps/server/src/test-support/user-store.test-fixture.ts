@@ -115,6 +115,32 @@ export const maintenanceOf =
   (name: string): Effect.Effect<NativeStub> =>
     durableObjectOf(runtime)({ binding: "MAINTENANCE", worker: "core", name });
 
+type WorkflowIntrospection = Readonly<{
+  unsafeWaitForStatus: (id: string, status: InstanceStatus["status"]) => Promise<void>;
+}>;
+
+/** Resolves once a Workflow instance reaches `status`, through Miniflare's Workflow binding. */
+export const workflowReaches =
+  (runtime: Miniflare) =>
+  ({
+    binding,
+    id,
+    status,
+  }: Readonly<{
+    binding: string;
+    id: string;
+    status: InstanceStatus["status"];
+  }>): Effect.Effect<void> =>
+    native(() => runtime.getBindings<Record<string, WorkflowIntrospection>>("core")).pipe(
+      Effect.flatMap((bindings) => {
+        const workflow = bindings[binding];
+
+        return workflow === undefined
+          ? Effect.die("Missing Workflow binding " + binding)
+          : native(() => workflow.unsafeWaitForStatus(id, status));
+      })
+    );
+
 export const providerStateOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
   durableObjectOf(runtime)({
     binding: "PROVIDER_STATE",

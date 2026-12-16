@@ -257,7 +257,7 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
 
 export const nativeTransactionJourney = makeNativeTransactionJourney();
 
-const sharedScope = Effect.runSync(Scope.make());
+const sharedScope = Scope.makeUnsafe();
 
 const sharedRuntimes = new Map<typeof nativeUserPlatform, Map<string, Miniflare>>();
 

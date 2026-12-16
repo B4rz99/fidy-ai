@@ -56,7 +56,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("recovers a committed receipt after an abort before its alarm was armed", () =>
     Effect.gen(function* () {
       const start = yield* nativeFleetPlatform;
-      yield* Effect.scoped(Effect.flatMap(start(), prepareCrash));
+      yield* start().pipe(Effect.flatMap(prepareCrash), Effect.scoped);
 
       const runtime = yield* start();
 

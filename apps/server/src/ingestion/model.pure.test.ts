@@ -4,15 +4,21 @@ import {
   CaptureInterpretation,
   type CsvRowEvidence,
   EmailForwardingLocalPart,
+  EmailInterpretationReviewReason,
+  EmailModelReviewReason,
   EmailNeedsReviewItem,
+  EmailReviewReason,
   MediaNeedsReviewItem,
   NeedsReviewItem,
   NeedsReviewReason,
   NeedsReviewStatus,
   ParsedStatementRow,
   ReviewCommand,
+  ReviewStatus,
   ReviewSummary,
   ReviewWorkspaceQuery,
+  SampleReviewCommand,
+  SampleReviewResult,
   StagedStatementReference,
   StatementAccounting,
   StatementFailureReason,
@@ -476,4 +482,132 @@ it("counts skipped and abandoned statement rows as accounted-for outcomes", () =
   expect(
     Result.isFailure(Schema.decodeResult(StatementAccounting)({ ...value, inputRows: 9 }))
   ).toBe(true);
+});
+
+it("accepts every closed email review reason and review status value", () => {
+  for (const value of ["model-uncertain", "category-uncertain"]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(EmailModelReviewReason)(value))).toBe(true);
+  }
+
+  for (const value of ["unsupported-content", "ambiguous-format", "invalid-format"]) {
+    expect(
+      Result.isSuccess(Schema.decodeUnknownResult(EmailInterpretationReviewReason)(value))
+    ).toBe(true);
+  }
+
+  expect(
+    Result.isFailure(Schema.decodeUnknownResult(EmailInterpretationReviewReason)("unknown-format"))
+  ).toBe(true);
+
+  for (const value of [
+    "unsupported-content",
+    "ambiguous-format",
+    "invalid-format",
+    "model-uncertain",
+    "category-uncertain",
+    "canonical-validation-failed",
+    "processing-interrupted",
+  ]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(EmailReviewReason)(value))).toBe(true);
+  }
+
+  for (const value of ["pending", "created", "skipped", "expired"]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(ReviewStatus)(value))).toBe(true);
+  }
+});
+
+const sampleId = "40000000-0000-4000-8000-000000000401";
+
+const sampleDigest = "a".repeat(64);
+
+const sampleArtifact = {
+  serviceMarket: "CO" as const,
+  sourceFormat: "notification-email" as const,
+  sourceProvider: "cloudflare-email" as const,
+  parserRevision: "cloudflare-mime-v1" as const,
+  anonymizationRevision: "structural-tags-v1" as const,
+  structure: { table: 1, tr: 2, td: 3, p: 4, span: 5, div: 6 },
+};
+
+it("decodes every sample review command and result variant", () => {
+  const decodeCommand = Schema.decodeUnknownResult(SampleReviewCommand);
+  const decodeResult = Schema.decodeUnknownResult(SampleReviewResult);
+
+  for (const command of [
+    { action: "preview", userId: sampleId },
+    {
+      action: "approve",
+      userId: sampleId,
+      candidateId: sampleId,
+      revision: 1,
+      digest: sampleDigest,
+    },
+    {
+      action: "reject",
+      userId: sampleId,
+      candidateId: sampleId,
+      revision: 1,
+      digest: sampleDigest,
+    },
+    { action: "withdraw", sampleId },
+  ]) {
+    expect(Result.isSuccess(decodeCommand(command))).toBe(true);
+  }
+
+  expect(Result.isFailure(decodeCommand({ action: "other", sampleId }))).toBe(true);
+
+  for (const result of [
+    {
+      status: "preview",
+      candidateId: sampleId,
+      revision: 1,
+      digest: sampleDigest,
+      artifact: sampleArtifact,
+    },
+    { status: "approved", sampleId },
+    { status: "published", sampleId },
+    { status: "rejected" },
+    { status: "withdrawn" },
+    { status: "empty" },
+  ]) {
+    expect(Result.isSuccess(decodeResult(result))).toBe(true);
+  }
+});
+
+it("requires a full lowercase SHA-256 digest on sample review versions", () => {
+  const decode = Schema.decodeUnknownResult(SampleReviewCommand);
+
+  expect(
+    Result.isSuccess(
+      decode({
+        action: "approve",
+        userId: sampleId,
+        candidateId: sampleId,
+        revision: 1,
+        digest: sampleDigest,
+      })
+    )
+  ).toBe(true);
+
+  for (const digest of [
+    "a".repeat(63),
+    "a".repeat(65),
+    "a",
+    "g".repeat(64),
+    "A".repeat(64),
+    `x${sampleDigest}`,
+    `${sampleDigest}x`,
+  ]) {
+    expect(
+      Result.isFailure(
+        decode({
+          action: "approve",
+          userId: sampleId,
+          candidateId: sampleId,
+          revision: 1,
+          digest,
+        })
+      )
+    ).toBe(true);
+  }
 });

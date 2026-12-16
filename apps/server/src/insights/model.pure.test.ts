@@ -5,6 +5,7 @@ import {
   InsightDeliveryDecision,
   InsightEvent,
   InsightGenerationInput,
+  ProactivityMessageRole,
   ReminderCadence,
   ReminderStanding,
 } from "./model.pure";
@@ -40,6 +41,24 @@ const occurrence = (overrides: Partial<InsightOccurrenceInput> = {}): InsightOcc
   ],
   lifecycleState: "pending",
   ...overrides,
+});
+
+it("accepts every proactive message role and rejects an unknown role", () => {
+  for (const role of [
+    "budget-threshold",
+    "manual-entry-reminder",
+    "budget-offer",
+    "recurring-offer",
+    "reminder-offer",
+    "reminder-question",
+    "new-recurring-series",
+  ]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(ProactivityMessageRole)(role))).toBe(true);
+  }
+
+  expect(
+    Result.isFailure(Schema.decodeUnknownResult(ProactivityMessageRole)("weekly-summary"))
+  ).toBe(true);
 });
 
 it("decodes a generated occurrence with deterministic Currency groups", () => {

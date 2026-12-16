@@ -19,20 +19,20 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { expect, it as scenario } from "vitest";
+import { afterAll, expect, it as scenario } from "vitest";
 import { native, nativeCapacityPlatform } from "~/test-support/user-store.test-fixture";
 import {
-  alice,
-  bob,
+  closeSharedNativeRuntimes,
   makeNativeTransactionJourney,
-  nativeTransactionJourney,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("withholds the absent Dashboard and initializes it in the owning User store", () =>
     Effect.gen(function* () {
-      const owner = yield* nativeTransactionJourney;
+      const owner = yield* sharedNativeTransactionJourney;
+      const [alice] = owner.subjects;
       const absent = yield* native(() => owner.browser(0, "/dashboard/view"));
       expect(absent.status).toBe(404);
       expect(yield* native(() => absent.json())).toMatchObject({
@@ -61,13 +61,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 });
 
-type Journey = Effect.Success<typeof nativeTransactionJourney>;
+afterAll(closeSharedNativeRuntimes);
+
+type Journey = Effect.Success<typeof sharedNativeTransactionJourney>;
 
 const runNative = <A, E>(
   work: Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope>
 ): Promise<A> => Effect.runPromise(work.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)));
 
-const setup = (): typeof nativeTransactionJourney => nativeTransactionJourney;
+const setup = (): typeof sharedNativeTransactionJourney => sharedNativeTransactionJourney;
 
 type DashboardCall =
   | string
@@ -77,7 +79,7 @@ type DashboardCall =
 const send = (store: Journey, index: number, call: DashboardCall): Promise<Response> =>
   Bun.sleep(canonicalRequestProtection.intervalMs).then(() => {
     if (Predicate.isString(call)) return store.browser(index, call);
-    const subject = index === 0 ? alice : bob;
+    const subject = index === 0 ? store.subjects[0] : store.subjects[1];
 
     const init = {
       method: call.method,
@@ -174,7 +176,7 @@ const verifyDashboardScope = Effect.fn(function* (
   const token = "fin_dbscope" + index + "_" + "x".repeat(43);
   yield* seedNativePAT({
     db: owner,
-    userId: alice.user,
+    userId: owner.subjects[0].user,
     token,
     scopes: [scope],
     current: DateTime.nowUnsafe().epochMilliseconds,
@@ -194,7 +196,7 @@ const expectReplay = Effect.fn(function* ([retry, response]: readonly [
 const initialize = (store: Journey, index = 0): Promise<Response> =>
   send(store, index, { path: "/dashboard/initialize", method: "POST", body: {} });
 
-const initializedSetup = (): typeof nativeTransactionJourney =>
+const initializedSetup = (): typeof sharedNativeTransactionJourney =>
   Effect.gen(function* () {
     const owner = yield* setup();
     expect((yield* native(() => initialize(owner))).status).toBe(200);
@@ -509,7 +511,7 @@ scenario(
         ): Effect.Effect<ReadonlyArray<string>, Cause.UnknownError | Schema.SchemaError> =>
           Effect.gen(function* () {
             yield* Effect.tryPromise(() =>
-              db.exec("UPDATE users SET time_zone = ? WHERE id = ?", zone, alice.user)
+              db.exec("UPDATE users SET time_zone = ? WHERE id = ?", zone, db.subjects[0].user)
             );
 
             return yield* metricTotals(
@@ -734,7 +736,7 @@ scenario(
         yield* native(() =>
           store.exec(
             "INSERT INTO user_documents VALUES (?,'dashboard',?,1)",
-            alice.user,
+            store.subjects[0].user,
             JSON.stringify(doc)
           )
         );
@@ -750,7 +752,7 @@ scenario(
     CASE WHEN i IN(122,123) THEN 'USD' ELSE 'COP' END,
     CASE WHEN i=124 THEN 'inflow' ELSE 'outflow' END,
     CASE WHEN i IN(122,123) THEN ? ELSE ? END,CASE WHEN i=125 THEN ?-1 ELSE ? END,? FROM n`,
-            alice.user,
+            store.subjects[0].user,
             groceries,
             restaurants,
             from,
@@ -858,7 +860,7 @@ scenario(
         const token = "fin_dbwrites_" + "x".repeat(43);
         yield* seedNativePAT({
           db: store,
-          userId: alice.user,
+          userId: store.subjects[0].user,
           token,
           scopes: ["dashboard"],
           current: DateTime.nowUnsafe().epochMilliseconds,
@@ -891,7 +893,9 @@ scenario(
 
         const readBytes = Effect.fn(function* () {
           const response = yield* native(() =>
-            namespace.getByName(alice.user).fetch("https://fixture.invalid/database-size")
+            namespace
+              .getByName(store.subjects[0].user)
+              .fetch("https://fixture.invalid/database-size")
           );
 
           expect(response.status).toBe(200);
@@ -1006,7 +1010,7 @@ scenario.each(["/dashboard/view", "/dashboard/view?"])(
         yield* native(() =>
           store.exec(
             "INSERT INTO user_documents VALUES (?,'dashboard',?,1)",
-            alice.user,
+            store.subjects[0].user,
             JSON.stringify(doc)
           )
         );
@@ -1102,7 +1106,7 @@ scenario.each(["/dashboard/view", "/dashboard/view?"])(
         yield* native(() =>
           store.exec(
             "INSERT INTO source_attestations(id,user_id,transaction_id,kind,service_market,locale,time_zone,interpretation_revision,created_at_ms) VALUES('later-statement',?,?,'statement-line','CO','es-CO','America/Bogota','statement-v1',?)",
-            alice.user,
+            store.subjects[0].user,
             hidden,
             DateTime.nowUnsafe().epochMilliseconds
           )
@@ -1204,7 +1208,11 @@ scenario(
         )(document);
 
         yield* native(() =>
-          store.exec("INSERT INTO user_documents VALUES (?,'dashboard',?,1)", alice.user, encoded)
+          store.exec(
+            "INSERT INTO user_documents VALUES (?,'dashboard',?,1)",
+            store.subjects[0].user,
+            encoded
+          )
         );
         yield* native(() =>
           store.exec(
@@ -1217,7 +1225,7 @@ scenario(
             `INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms)
       WITH RECURSIVE sequence(number) AS (SELECT 0 UNION ALL SELECT number+1 FROM sequence WHERE number<249)
       SELECT printf('77700000-0000-4000-8000-%012d',number),?,'0.01','COP','outflow',?,?,? FROM sequence`,
-            alice.user,
+            store.subjects[0].user,
             "10000000-0000-4000-8000-000000000001",
             1,
             1

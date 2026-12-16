@@ -1,4 +1,4 @@
-import { AllowanceMeter, CanonicalRetryKey } from "./model.pure";
+import { AllowanceKind, AllowanceMeter, CanonicalRetryKey } from "./model.pure";
 import { DateTime, Result, Schema } from "effect";
 import { expect, it } from "vitest";
 
@@ -27,6 +27,19 @@ it("accepts bounded opaque retry references without whitespace or interpreter pu
   ]) {
     expect(Result.isFailure(decode(value)), value).toBe(true);
   }
+});
+
+it("accepts every allowance kind and rejects an unknown kind", () => {
+  for (const kind of [
+    "forwarded_email",
+    "media_submission",
+    "hosted_history_turn",
+    "canonical_call",
+  ]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(AllowanceKind)(kind))).toBe(true);
+  }
+
+  expect(Result.isFailure(Schema.decodeUnknownResult(AllowanceKind)("storage"))).toBe(true);
 });
 
 it("preserves limited and uncapped entitlement states on the wire", () => {

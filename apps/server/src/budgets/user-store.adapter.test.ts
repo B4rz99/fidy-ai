@@ -1,17 +1,19 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { Currency } from "~/kernel/money.pure";
 import { Budget } from "./model.pure";
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+
+afterAll(closeSharedNativeRuntimes);
 
 const readJson = (response: Response): Effect.Effect<unknown> => native(() => response.json());
 
@@ -20,10 +22,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "reads a freshly committed monthly Budget from its User store and isolates foreign edits",
     () =>
       Effect.gen(function* () {
-        const journey = yield* nativeTransactionJourney;
+        const journey = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = journey.subjects;
 
         const call = (
-          subject: typeof alice,
+          subject: NativeSubject,
           path: string,
           ...args: [method: string, payload?: unknown]
         ): Effect.Effect<Response> =>
@@ -73,7 +76,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "commits one concurrent PAT Budget, replays its original result after edits and rolls back an incomplete Audit",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
         const token = "fin_abcdefgh_" + "x".repeat(43);
         yield* seedNativePAT({
           db,
@@ -175,7 +179,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "uses corrected movement facts exactly once for linked Transactions and rejects a foreign link",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = db.subjects;
 
         const request = (
           path: string,
@@ -306,7 +311,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "independent Currency caps share a Category and a capacity failure rolls back the batch",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = db.subjects;
 
         const calls = ["USD", "XAF"].map((currency, index) => ({
           callId: index === 0 ? alice.session : bob.session,
@@ -372,7 +378,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "materializes all 128 supported Budgets and refuses a concurrent create at capacity",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
         const currencies = Currency.literals.slice(0, 127);
         yield* native(() =>
           db.exec(

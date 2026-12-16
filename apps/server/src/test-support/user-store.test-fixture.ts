@@ -1,6 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { beforeEach } from "@effect/vitest";
 import {
+  Cache,
   type Cause,
   Clock,
   Context,
@@ -51,28 +52,26 @@ export const perTestFixture = <A, E>(
   );
 };
 
-const builds = new Map<string, ReturnType<typeof Bun.build>>();
+const workerBuildCapacity = 64;
 
-const buildOnce = (entrypoint: string): ReturnType<typeof Bun.build> => {
-  const cached = builds.get(entrypoint);
-
-  if (cached !== undefined) return cached;
-
-  const build = Bun.build({
-    entrypoints: [entrypoint],
-    target: "browser",
-    external: ["cloudflare:workers", "node:*"],
-  });
-
-  builds.set(entrypoint, build);
-
-  return build;
-};
+const workerBuilds = Effect.runSync(
+  Cache.make({
+    capacity: workerBuildCapacity,
+    lookup: (entrypoint: string) =>
+      native(() =>
+        Bun.build({
+          entrypoints: [entrypoint],
+          target: "browser",
+          external: ["cloudflare:workers", "node:*"],
+        })
+      ),
+  })
+);
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
 
-  const result = yield* native(() => buildOnce(new URL(module, manifestRoot).pathname));
+  const result = yield* Cache.get(workerBuilds, new URL(module, manifestRoot).pathname);
 
   const output = result.outputs[0];
 

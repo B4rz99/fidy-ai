@@ -1,17 +1,17 @@
 {
   "files": {
     "src/insights/decisions.pure.ts": {
-      "sourceSha256": "2bb7161ec187c1337cf38fafe849c355c059e52fc0ae938c2c430901ec878f38",
+      "sourceSha256": "725d083ebfbe811771b726b88120c4b33f6316be026e53a78b4971dec8f87d45",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 80,
-              "line": 105
+              "line": 101
             },
             "start": {
               "column": 3,
-              "line": 105
+              "line": 101
             }
           },
           "mutatorName": "CallExpression",
@@ -23,11 +23,11 @@
           "location": {
             "end": {
               "column": 60,
-              "line": 90
+              "line": 88
             },
             "start": {
               "column": 25,
-              "line": 90
+              "line": 88
             }
           },
           "mutatorName": "EqualityOperator",
@@ -39,11 +39,11 @@
           "location": {
             "end": {
               "column": 74,
-              "line": 90
+              "line": 88
             },
             "start": {
               "column": 62,
-              "line": 90
+              "line": 88
             }
           },
           "mutatorName": "AssignmentOperator",
@@ -55,15 +55,15 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 221
+              "line": 217
             },
             "start": {
               "column": 7,
-              "line": 221
+              "line": 217
             }
           },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "false",
+          "mutatorName": "EqualityOperator",
+          "replacement": "input.now.epochMilliseconds > input.expiresAt.epochMilliseconds",
           "original": "input.now.epochMilliseconds >= input.expiresAt.epochMilliseconds",
           "reason": "The later eligible-at expiry check also rejects these instants: eligible is at least max(now, scheduledAt), and delivery-window adjustments only advance it. Removing the early check or changing its equality boundary preserves the decision."
         },
@@ -71,22 +71,22 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 221
+              "line": 217
             },
             "start": {
               "column": 7,
-              "line": 221
+              "line": 217
             }
           },
-          "mutatorName": "EqualityOperator",
-          "replacement": "input.now.epochMilliseconds > input.expiresAt.epochMilliseconds",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
           "original": "input.now.epochMilliseconds >= input.expiresAt.epochMilliseconds",
           "reason": "The later eligible-at expiry check also rejects these instants: eligible is at least max(now, scheduledAt), and delivery-window adjustments only advance it. Removing the early check or changing its equality boundary preserves the decision."
         }
       ]
     },
     "src/recurring-plans/decisions.pure.ts": {
-      "sourceSha256": "b4f21bf30c465aa10ad8a96bf6f27277913eba5ad224acff417efe717dcdc7ca",
+      "sourceSha256": "29f63ca6b44e44e580138dc2b58e066c57606e2b178d096dd55e34d59bdf1e86",
       "mutants": [
         {
           "location": {
@@ -108,11 +108,11 @@
           "location": {
             "end": {
               "column": 45,
-              "line": 489
+              "line": 488
             },
             "start": {
               "column": 43,
-              "line": 489
+              "line": 488
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -124,11 +124,11 @@
           "location": {
             "end": {
               "column": 18,
-              "line": 547
+              "line": 546
             },
             "start": {
               "column": 14,
-              "line": 547
+              "line": 546
             }
           },
           "mutatorName": "BooleanLiteral",
@@ -151,6 +151,22 @@
           "replacement": "(end.year - first.year) * monthsPerYear + end.month + first.month",
           "original": "(end.year - first.year) * monthsPerYear + end.month - first.month",
           "reason": "Adding the initial month rather than subtracting it only extends the last loop offset. The final date <= through filter removes every additional future date, leaving the same ordered projection."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 78
+            },
+            "start": {
+              "column": 27,
+              "line": 78
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The injected string sentinel starts with \"S\", which sorts after every four-digit year date prefix, so the final date <= through filter removes it and leaves the same ordered projection."
         },
         {
           "location": {
@@ -219,12 +235,28 @@
         {
           "location": {
             "end": {
+              "column": 37,
+              "line": 173
+            },
+            "start": {
+              "column": 9,
+              "line": 173
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "plan.stoppedOn !== undefined",
+          "reason": "A valid local calendar date compared with undefined stoppedOn is false, so removing the undefined guard selects the identical status branch."
+        },
+        {
+          "location": {
+            "end": {
               "column": 29,
-              "line": 258
+              "line": 257
             },
             "start": {
               "column": 5,
-              "line": 258
+              "line": 257
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -236,11 +268,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 313
+              "line": 312
             },
             "start": {
               "column": 13,
-              "line": 313
+              "line": 312
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -252,11 +284,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 313
+              "line": 312
             },
             "start": {
               "column": 13,
-              "line": 313
+              "line": 312
             }
           },
           "mutatorName": "EqualityOperator",
@@ -267,12 +299,60 @@
         {
           "location": {
             "end": {
+              "column": 83,
+              "line": 360
+            },
+            "start": {
+              "column": 81,
+              "line": 360
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The fallback array is only used when no exception matches the occurrence key. The injected string has no matching planId or date, so occurrenceAt ignores it and returns the same occurrence."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 87,
+              "line": 361
+            },
+            "start": {
+              "column": 85,
+              "line": 361
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The fallback array is only used when no fulfillment matches the occurrence key. The injected string has no matching planId or date and is filtered out before totals are summed, so the occurrence is unchanged."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 40,
+              "line": 376
+            },
+            "start": {
+              "column": 38,
+              "line": 376
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The extra sentinel only adds an undefined date to the candidate Set. expectedInMonth compares that undefined date with the month bounds and drops it, leaving the same projected occurrences."
+        },
+        {
+          "location": {
+            "end": {
               "column": 34,
-              "line": 442
+              "line": 441
             },
             "start": {
               "column": 10,
-              "line": 442
+              "line": 441
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -284,11 +364,11 @@
           "location": {
             "end": {
               "column": 40,
-              "line": 489
+              "line": 488
             },
             "start": {
               "column": 7,
-              "line": 489
+              "line": 488
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -300,11 +380,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 545
+              "line": 544
             },
             "start": {
               "column": 11,
-              "line": 545
+              "line": 544
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -316,11 +396,11 @@
           "location": {
             "end": {
               "column": 26,
-              "line": 895
+              "line": 894
             },
             "start": {
               "column": 7,
-              "line": 895
+              "line": 894
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -337,11 +417,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 64
+              "line": 70
             },
             "start": {
               "column": 39,
-              "line": 64
+              "line": 70
             }
           },
           "mutatorName": "EqualityOperator",
@@ -352,17 +432,17 @@
       ]
     },
     "src/categories/decisions.pure.ts": {
-      "sourceSha256": "9e975c7d308f815a88be82bdaf19d9527249772b30e2550a3402aada48745479",
+      "sourceSha256": "9a2fcc0e4614e3ef7fccf0b81b2572762daa73b38280bcfe1eacb831d66b4e16",
       "mutants": [
         {
           "location": {
-            "end": {
-              "column": 62,
-              "line": 79
-            },
             "start": {
-              "column": 11,
-              "line": 79
+              "line": 87,
+              "column": 11
+            },
+            "end": {
+              "line": 87,
+              "column": 62
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -373,17 +453,17 @@
       ]
     },
     "src/dashboard/decisions.pure.ts": {
-      "sourceSha256": "e9dfc28b4f1289bc47e197e55437229216b0fb588540a52a601bff6368cd00b3",
+      "sourceSha256": "7e8e73e3ffcdec3c339b35f86d77fbfc2bf70ecb5350ebc8c5f410384507bc0c",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 63,
-              "line": 353
+              "line": 289
             },
             "start": {
               "column": 36,
-              "line": 353
+              "line": 289
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -394,7 +474,7 @@
       ]
     },
     "src/ingestion/decisions.pure.ts": {
-      "sourceSha256": "c0525b437d9a6251e6effaacc80e30b9c0a4484193c23d3bee91c79d6ddf53f5",
+      "sourceSha256": "7af06aad3a375958745ed2886a86adf5b1165cf38c0ba127868573b94f7ad73f",
       "mutants": [
         {
           "location": {
@@ -543,12 +623,12 @@
         {
           "location": {
             "end": {
-              "column": 40,
-              "line": 797
+              "column": 92,
+              "line": 796
             },
             "start": {
-              "column": 32,
-              "line": 797
+              "column": 84,
+              "line": 796
             }
           },
           "mutatorName": "ArrowFunction",
@@ -559,17 +639,17 @@
       ]
     },
     "src/insights/model.pure.ts": {
-      "sourceSha256": "92b53159132ff0964cf15f6166acfb7d78a30826ae7859e0a6dfbf241dc6dbe5",
+      "sourceSha256": "16fc03a476829206eeaafa7cf737b4cc55a1183f5aaedee84fbff0c51bbe593e",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 57,
-              "line": 215
+              "line": 212
             },
             "start": {
               "column": 12,
-              "line": 215
+              "line": 212
             }
           },
           "mutatorName": "EqualityOperator",
@@ -581,11 +661,11 @@
           "location": {
             "end": {
               "column": 100,
-              "line": 218
+              "line": 215
             },
             "start": {
               "column": 59,
-              "line": 218
+              "line": 215
             }
           },
           "mutatorName": "EqualityOperator",
@@ -597,11 +677,11 @@
           "location": {
             "end": {
               "column": 55,
-              "line": 220
+              "line": 217
             },
             "start": {
               "column": 10,
-              "line": 220
+              "line": 217
             }
           },
           "mutatorName": "EqualityOperator",
@@ -612,7 +692,7 @@
       ]
     },
     "src/insights/weekly-summary/model.pure.ts": {
-      "sourceSha256": "4b920a018e0633f57545034b342eb566f1a972d29fff17907c90dbc1c01c837c",
+      "sourceSha256": "a2a0bc358554b6fb5c8d8f68fdc34084e41e5d470a3b72a27de9e50ac82a53ff",
       "mutants": [
         {
           "location": {
@@ -649,7 +729,7 @@
       ]
     },
     "src/insights/weekly-summary/decisions.pure.ts": {
-      "sourceSha256": "9d506d2a68bd5108d28bdbf85f9b1ed8d88de8999f5c49f6349bbbda679cd05e",
+      "sourceSha256": "72139ff038e933150b24e927026cceac206beab26e7a6dcb5bd6518eca05ddf1",
       "mutants": [
         {
           "location": {
@@ -670,17 +750,17 @@
       ]
     },
     "src/recurring/decisions.pure.ts": {
-      "sourceSha256": "643f03dca87d50adac9bf6ef05b564393ae292a15e1445b8208b5159bf91626a",
+      "sourceSha256": "4bafd23e558afaf49de4bc17d63e58937a0716bd8b75386220a90264b00aa2d6",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 32,
-              "line": 91
+              "line": 90
             },
             "start": {
               "column": 18,
-              "line": 91
+              "line": 90
             }
           },
           "mutatorName": "OptionalChaining",
@@ -692,11 +772,11 @@
           "location": {
             "end": {
               "column": 31,
-              "line": 92
+              "line": 91
             },
             "start": {
               "column": 17,
-              "line": 92
+              "line": 91
             }
           },
           "mutatorName": "OptionalChaining",
@@ -708,11 +788,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 94
+              "line": 93
             },
             "start": {
               "column": 7,
-              "line": 94
+              "line": 93
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -724,11 +804,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 94
+              "line": 93
             },
             "start": {
               "column": 7,
-              "line": 94
+              "line": 93
             }
           },
           "mutatorName": "LogicalOperator",
@@ -740,11 +820,11 @@
           "location": {
             "end": {
               "column": 27,
-              "line": 94
+              "line": 93
             },
             "start": {
               "column": 7,
-              "line": 94
+              "line": 93
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -756,11 +836,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 94
+              "line": 93
             },
             "start": {
               "column": 31,
-              "line": 94
+              "line": 93
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -772,11 +852,11 @@
           "location": {
             "end": {
               "column": 76,
-              "line": 115
+              "line": 114
             },
             "start": {
               "column": 74,
-              "line": 115
+              "line": 114
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -788,11 +868,11 @@
           "location": {
             "end": {
               "column": 49,
-              "line": 121
+              "line": 120
             },
             "start": {
               "column": 25,
-              "line": 121
+              "line": 120
             }
           },
           "mutatorName": "MethodExpression",
@@ -804,11 +884,11 @@
           "location": {
             "end": {
               "column": 88,
-              "line": 256
+              "line": 255
             },
             "start": {
               "column": 5,
-              "line": 256
+              "line": 255
             }
           },
           "mutatorName": "EqualityOperator",
@@ -819,17 +899,17 @@
       ]
     },
     "src/recurring-plans/model.pure.ts": {
-      "sourceSha256": "c30a96ad6f1be27c61bc0382a1ffc3189488d327f184b2b5dba8e01c1e3b9e29",
+      "sourceSha256": "38a4886ea67c35cbedf45f150035c95176d09e1d7ded091db6aa337b07e3138f",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 35,
-              "line": 69
+              "line": 82
             },
             "start": {
               "column": 9,
-              "line": 69
+              "line": 82
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -840,17 +920,17 @@
       ]
     },
     "src/subscription/model.pure.ts": {
-      "sourceSha256": "574aef9060eaf53a5dbd040e730a38c9cbd59e54bc3e057a637b6af937f32a8d",
+      "sourceSha256": "fb331c94cf1121e37e593060b93ac333ae6869fa5f95bf3617fe832585520e48",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 37,
-              "line": 90
+              "line": 98
             },
             "start": {
               "column": 9,
-              "line": 90
+              "line": 98
             }
           },
           "mutatorName": "OptionalChaining",
@@ -861,21 +941,21 @@
       ]
     },
     "src/tokens/model.pure.ts": {
-      "sourceSha256": "426f3c13a3ebe3d0ead9714186a3bcedea3c84402f51619f4f261836ac2efb27",
+      "sourceSha256": "5d884e5d82a928718c91e70bf17dc51c97445725b6d565b824c74f04996df57c",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 64,
-              "line": 298
+              "line": 287
             },
             "start": {
               "column": 34,
-              "line": 298
+              "line": 287
             }
           },
           "mutatorName": "Regex",
-          "replacement": "/[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
+          "replacement": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}/u",
           "original": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "reason": "Loosening an anchor can only change normalization for an input longer than eight symbols. The transformation preserves every input character and inserts a hyphen, so the canonical four-plus-four target still rejects that longer result. Valid eight-symbol input normalizes identically."
         },
@@ -883,22 +963,22 @@
           "location": {
             "end": {
               "column": 64,
-              "line": 298
+              "line": 287
             },
             "start": {
               "column": 34,
-              "line": 298
+              "line": 287
             }
           },
           "mutatorName": "Regex",
-          "replacement": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}/u",
+          "replacement": "/[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "original": "/^[BCDFGHJKLMNPQRSTVWXZ]{8}$/u",
           "reason": "Loosening an anchor can only change normalization for an input longer than eight symbols. The transformation preserves every input character and inserts a hyphen, so the canonical four-plus-four target still rejects that longer result. Valid eight-symbol input normalizes identically."
         }
       ]
     },
     "src/transactions/decisions.pure.ts": {
-      "sourceSha256": "78b2ac6dd572bc32f625c67acca850467bb1e0a8f5eac1ad36e3a08cd577f110",
+      "sourceSha256": "f1906ff5b5de01294dd27148595909977685b49f0082edafec2f38a102ded9f9",
       "mutants": [
         {
           "location": {
@@ -931,11 +1011,27 @@
           "replacement": "compareVisibleMembers(visible, candidate) <= 0",
           "original": "compareVisibleMembers(visible, candidate) < 0",
           "reason": "Distinct Transaction identities are checked before this comparison. UUID locale ordering is nonzero for distinct accepted identities, and the visible-member comparator falls back to that identity order for equal creation instants. Including equality therefore cannot change either result."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 62,
+              "line": 127
+            },
+            "start": {
+              "column": 3,
+              "line": 127
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "BigDecimal.isPositive(whole) || BigDecimal.isPositive(part)",
+          "original": "BigDecimal.isPositive(whole) && BigDecimal.isPositive(part)",
+          "reason": "Effective Transaction sums are non-negative Money and shareOf receives one aggregated part of the same non-negative total. Replacing conjunction with disjunction differs only for a zero part (ratio is still 0) or a positive part with zero total, which the sum relation forbids."
         }
       ]
     },
     "src/kernel/time.pure.ts": {
-      "sourceSha256": "e3af5d623c8ecf7b2e1804dd5650aa3ef5b12bd052333d1993cd8aba4b47eb6d",
+      "sourceSha256": "202ba5fd8329cea4658c79a61679ca70145aba25008c346c618ea0c409ace9af",
       "mutants": [
         {
           "location": {
@@ -952,6 +1048,622 @@
           "replacement": "false",
           "original": "true",
           "reason": "The pinned Effect JSON Schema compiler recognizes approximate check output solely with Array.isArray and reads only element zero. It never reads the tuple marker, so replacing true with false preserves the generated constraints and approximation metadata."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 188,
+              "column": 7
+            },
+            "end": {
+              "line": 188,
+              "column": 26
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "zones === undefined",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 195,
+              "column": 7
+            },
+            "end": {
+              "line": 195,
+              "column": 28
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "periods === undefined",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 202,
+              "column": 7
+            },
+            "end": {
+              "line": 202,
+              "column": 27
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "period === undefined",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 190,
+              "column": 5
+            },
+            "end": {
+              "line": 190,
+              "column": 39
+            }
+          },
+          "mutatorName": "CallExpression",
+          "replacement": ";",
+          "original": "periodCache.set(input.now, zones);",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 197,
+              "column": 5
+            },
+            "end": {
+              "line": 197,
+              "column": 40
+            }
+          },
+          "mutatorName": "CallExpression",
+          "replacement": ";",
+          "original": "zones.set(input.timeZone, periods);",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 204,
+              "column": 5
+            },
+            "end": {
+              "line": 204,
+              "column": 39
+            }
+          },
+          "mutatorName": "CallExpression",
+          "replacement": ";",
+          "original": "periods.set(input.period, period);",
+          "reason": "The cache only avoids recalculating a deterministic period whose result is copied before return. Skipping a lookup or write recomputes the identical period from the same now, period and timeZone, so no caller can observe the mutation."
+        }
+      ]
+    },
+    "src/kernel/money.pure.ts": {
+      "sourceSha256": "cdd3fd098134da680149c558d84143cfd841c80e3a04b31ae5073a1aa61e046d",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 33,
+              "line": 520
+            },
+            "start": {
+              "column": 19,
+              "line": 520
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "remainder <= 0n",
+          "original": "remainder < 0n",
+          "reason": "BigInt has no negative zero: when remainder is 0n both branches produce 0n, and every nonzero remainder already takes the same branch, so the formatted fraction text is identical."
+        }
+      ]
+    },
+    "src/dashboard/internal/rules.pure.ts": {
+      "sourceSha256": "7e8d36af803d1c69f909829641036732eab245006a4f9588a77861ac6dc8b2a9",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 66,
+              "line": 130
+            },
+            "start": {
+              "column": 7,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "firstExpanded === undefined || secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the undefined guards always evaluate false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 34,
+              "line": 130
+            },
+            "start": {
+              "column": 7,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "firstExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the undefined guards always evaluate false."
+        },
+        {
+          "location": {
+            "start": {
+              "line": 130,
+              "column": 7
+            },
+            "end": {
+              "line": 130,
+              "column": 66
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "firstExpanded === undefined && secondExpanded === undefined",
+          "original": "firstExpanded === undefined || secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and both undefined guards are always false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 66,
+              "line": 130
+            },
+            "start": {
+              "column": 38,
+              "line": 130
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "secondExpanded === undefined",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and the second guard always evaluates false."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 4,
+              "line": 132
+            },
+            "start": {
+              "column": 68,
+              "line": 130
+            }
+          },
+          "mutatorName": "BlockStatement",
+          "replacement": "{}",
+          "original": "{\n    return { ...node, children };\n  }",
+          "reason": "Dashboard SplitNode children are a validated tuple of at least two entries, and each expanded child contributes at least one entry, so expanded always has two entries and this fallback block is unreachable."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 26,
+              "line": 303
+            },
+            "start": {
+              "column": 7,
+              "line": 303
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "first === undefined",
+          "reason": "removeSplitWidget only calls this collapse after removing one child from a validated SplitNode whose children tuple has at least two entries, so the remaining children array always has at least one entry."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "resized === undefined || adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "LogicalOperator",
+          "replacement": "resized === undefined && adjacent === undefined",
+          "original": "resized === undefined || adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 30,
+              "line": 484
+            },
+            "start": {
+              "column": 9,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "resized === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 56,
+              "line": 484
+            },
+            "start": {
+              "column": 34,
+              "line": 484
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "adjacent === undefined",
+          "reason": "resizeChildren is called with an index from a validated SplitNode children tuple of at least two entries, so both the selected child and its computed adjacent sibling always exist."
+        }
+      ]
+    },
+    "src/categories/internal/taxonomy.pure.ts": {
+      "sourceSha256": "bb9b736578a38929b36b69d61bfd811a32d62eee139d92c0ec9887b80eb8369c",
+      "mutants": [
+        {
+          "location": {
+            "start": {
+              "line": 38,
+              "column": 25
+            },
+            "end": {
+              "line": 38,
+              "column": 55
+            }
+          },
+          "mutatorName": "OptionalChaining",
+          "replacement": "revision.categories[index].id",
+          "original": "revision.categories[index]?.id",
+          "reason": "The preceding definition.categories.length === revision.categories.length check guarantees every index visited by definition.categories.every exists in revision.categories, so the optional access never receives undefined."
+        }
+      ]
+    },
+    "src/budgets/decisions.pure.ts": {
+      "sourceSha256": "f9e488120dc7133af733c14f7f8ca66258fd50dfa94fd0d7ebbbeec0a75f3a9e",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 59,
+              "line": 78
+            },
+            "start": {
+              "column": 28,
+              "line": 78
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "measured >= latch.highestReached",
+          "original": "measured > latch.highestReached",
+          "reason": "When measured equals highestReached both sides of the comparison produce the same threshold value, and newlyReached filters on the same old and new bounds, so the returned latch is identical."
+        }
+      ]
+    },
+    "src/notices/decisions.pure.ts": {
+      "sourceSha256": "79f8eabed5d3eebe83a1b7e31960c9710b1c1934eaa777b339603922c0a84d54",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 17,
+              "line": 64
+            },
+            "start": {
+              "column": 12,
+              "line": 64
+            }
+          },
+          "mutatorName": "BooleanLiteral",
+          "replacement": "true",
+          "original": "false",
+          "reason": "This policy always carries a Text message, which decideNotice sends through sendText without reading daytime. The daytime flag is only consulted for Template notices, so changing it cannot alter a decision."
+        }
+      ]
+    },
+    "src/ingestion/model.pure.ts": {
+      "sourceSha256": "3c5d7df6b3c94a9c2fcff81d965bc808d95b777520b5729de850f319578147eb",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 858
+            },
+            "start": {
+              "column": 21,
+              "line": 858
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[$\\p{Nd}](?:.*[\\p{Nd}])/su",
+          "original": "/[$\\p{Nd}](?:.*[\\p{Nd}])?/su",
+          "reason": "The enclosing span has at least ten decimal digits, so the earliest currency symbol or digit is always followed by another digit. The optional greedy group and the mandatory greedy group therefore consume through the same last digit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Removing the optional grouped alternative still leaves the plain-digit alternative, which already matches every one-to-three digit integer. The union of accepted integer shapes is unchanged."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3}))?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "The maximum exempt amount has nine integer digits, which is three groups. Removing the repetition after the first group still accepts up to three groups; any grouped amount it rejects has at least ten integer digits and was already rejected by the digit-count limit."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 82,
+              "line": 866
+            },
+            "start": {
+              "column": 16,
+              "line": 866
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})$/u",
+          "original": "/^\\$ ?(\\d{1,3}(?:([.,])\\d{3}(?:\\2\\d{3})*)?|\\d+)(?:[.,]\\d{1,2})?$/u",
+          "reason": "Every inspected core contains at least ten decimal digits. Any integer-only core is therefore at least ten digits, which the integer bound rejects just as the failed match does; cores with an exempt integer keep their fraction and still match."
+        }
+      ]
+    },
+    "src/ingestion/internal/email-admission.pure.ts": {
+      "sourceSha256": "ae83a26b4ff1760d9ccd4e16688c2584da6837acf4852a76c4170112584773db",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 49,
+              "line": 11
+            },
+            "start": {
+              "column": 21,
+              "line": 11
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^(?:from|de)\\s*:\\s*(.+)/iu",
+          "original": "/^(?:from|de)\\s*:\\s*(.+)$/iu",
+          "reason": "contentLines splits on newlines and trims every line before senderField runs, so the field value has no trailing newline. A greedy dot-plus already consumes the rest of the line, making the end anchor observationally identical."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 62,
+              "line": 40
+            },
+            "start": {
+              "column": 42,
+              "line": 40
+            }
+          },
+          "mutatorName": "MethodExpression",
+          "replacement": "word.endsWith('\"')",
+          "original": "word.startsWith('\"')",
+          "reason": "The mailbox tokenizer emits quoted tokens only as complete opening-to-closing pairs and emits no quote characters in any other token. Every possible word therefore starts with a quote exactly when it ends with one."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 63,
+              "line": 46
+            },
+            "start": {
+              "column": 53,
+              "line": 46
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "false",
+          "original": "angles > 1",
+          "reason": "When two or more words start with an angle bracket, angleAddress rejects either because the last word does not start with one or because another angle word remains in the earlier words and fails the excludes-angle-or-at check. Removing this guard therefore cannot change any result."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 33,
+              "line": 69
+            },
+            "start": {
+              "column": 31,
+              "line": 69
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "original": "[]",
+          "reason": "The sentinel string does not begin with a from or de sender field, so searching this placeholder header finds no sender exactly as searching an empty header does."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 98,
+              "line": 20
+            },
+            "start": {
+              "column": 22,
+              "line": 20
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s/gu",
+          "original": "/\"(?:[^\"\\\\]|\\\\.)*\"|\\((?:[^()\\\\]|\\\\.)*\\)|<[^<>]*>|[,;:]|[^\\s\"()<>,;:]+|\\s+/gu",
+          "reason": "Whitespace runs are tokenized only to reconstruct the original value and are then discarded as non-meaningful tokens. Splitting a run into single-character whitespace tokens preserves the joined value and filters out every one of those tokens identically."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/[,;:]$/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 29,
+              "line": 27
+            },
+            "start": {
+              "column": 19,
+              "line": 27
+            }
+          },
+          "mutatorName": "Regex",
+          "replacement": "/^[,;:]/u",
+          "original": "/^[,;:]$/u",
+          "reason": "No token other than a one-character separator token can start or end with a comma, semicolon or colon: quoted, comment and angle tokens close with their delimiter, and unquoted tokens exclude those characters. Both loosened anchors therefore match the same separator tokens as the anchored pattern."
+        }
+      ]
+    },
+    "src/ingestion/internal/dkim.pure.ts": {
+      "sourceSha256": "4100eac2aaa62cc8a7799ce615f1b4f77d44b8eefcd0e4fb84d6cfb38fd124a6",
+      "mutants": [
+        {
+          "location": {
+            "end": {
+              "column": 26,
+              "line": 60
+            },
+            "start": {
+              "column": 17,
+              "line": 60
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero the original empty header block fails parseField for its single empty segment. The mutant header block starts with the same empty CRLF-delimited segment, so parseField fails identically and both paths return None. Negative and positive split values behave the same under either comparison."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 20,
+              "line": 65
+            },
+            "start": {
+              "column": 11,
+              "line": 65
+            }
+          },
+          "mutatorName": "EqualityOperator",
+          "replacement": "split <= 0",
+          "original": "split < 0",
+          "reason": "At split zero parseMessage has already rejected the empty header block before this body expression runs. For negative splits both comparisons select the empty body, and for positive splits both select the sliced body, so no parsed message can observe a difference."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 48,
+              "line": 36
+            },
+            "start": {
+              "column": 24,
+              "line": 36
+            }
+          },
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "bytes.length * byteChunk",
+          "original": "bytes.length / byteChunk",
+          "reason": "Extra chunks created past the byte length receive empty subarrays from Uint8Array.subarray, so String.fromCharCode produces an empty string for each and join returns the identical binary text. Every chunk index before the real end uses the same offsets."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 51,
+              "line": 269
+            },
+            "start": {
+              "column": 30,
+              "line": 269
+            }
+          },
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "original": "from[0] !== undefined",
+          "reason": "from is a dense filter result, so from[0] is always defined whenever from.length equals one. For every other length the first conjunct short-circuits before this test, leaving the original and mutated conditions equivalent."
+        },
+        {
+          "location": {
+            "end": {
+              "column": 45,
+              "line": 125
+            },
+            "start": {
+              "column": 23,
+              "line": 125
+            }
+          },
+          "mutatorName": "ArrayDeclaration",
+          "replacement": "[]",
+          "original": "[\"relaxed\", \"relaxed\"]",
+          "reason": "Destructuring an empty canonicalization pair yields undefined for both methods. canonicalHeader only tests for the literal simple, so undefined and relaxed both select relaxedHeader; canonicalBody likewise selects the relaxed body for both. The implementation therefore behaves identically."
         }
       ]
     }

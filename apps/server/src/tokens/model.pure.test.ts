@@ -224,6 +224,11 @@ it("keeps fixed PAT expiration independent from successful use", () => {
     revokedAt: Option.some(createdAt),
   });
 
+  const invalidRevocationBeforeUnusedCreation = decodeToken({
+    ...validToken,
+    revokedAt: Option.some(DateTime.subtractDuration(createdAt, "1 millis")),
+  });
+
   expect(Result.isSuccess(decodeToken(validToken))).toBe(true);
   expect(Result.isSuccess(validUseWithoutRenewal)).toBe(true);
   expect(Result.isSuccess(validReviewedExpiry)).toBe(true);
@@ -250,6 +255,10 @@ it("keeps fixed PAT expiration independent from successful use", () => {
   expect(String(Option.getOrThrow(Result.getFailure(invalidRevocationBeforeUse)))).toContain(
     'at ["revokedAt"]'
   );
+  expect(Result.isFailure(invalidRevocationBeforeUnusedCreation)).toBe(true);
+  expect(
+    String(Option.getOrThrow(Result.getFailure(invalidRevocationBeforeUnusedCreation)))
+  ).toContain('at ["revokedAt"]');
 });
 
 it("bounds recipient labels by Unicode characters and publishes the same limit to clients", () => {

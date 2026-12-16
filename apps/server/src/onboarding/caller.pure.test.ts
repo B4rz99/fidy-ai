@@ -280,3 +280,44 @@ it("absorbs a known caller's «Acepto» without routing it to the agent", () => 
     decide(CallerState.Member({ user }), message({ content: CallerContent.Accept() }), context)
   ).toEqual(CallerStep.Ignore());
 });
+
+it.each([
+  [
+    "unverified",
+    ConnectCodeLookup.Unverified({ user: other, code }),
+    Option.some({ user: other, code }),
+  ],
+  ["unusable", ConnectCodeLookup.Unusable(), Option.none()],
+] as const)(
+  "refuses a known caller's %s connection code while retaining only an existing connection reference",
+  (_kind, lookup, connection) => {
+    expect(
+      decide(
+        CallerState.Member({ user }),
+        message({ content: CallerContent.Connect({ lookup }) }),
+        context
+      )
+    ).toEqual(
+      CallerStep.Refuse({
+        reply: "already_connected",
+        connection,
+        close: Option.none(),
+      })
+    );
+  }
+);
+
+it.each([CallerContent.Decline(), CallerContent.Other()])(
+  "routes a known caller's refusal and non-text content to their User",
+  (content) => {
+    expect(decide(CallerState.Member({ user }), message({ content }), context)).toEqual(
+      CallerStep.Route({ user })
+    );
+  }
+);
+
+it("resends a live invitation when the caller sends unrelated non-text content", () => {
+  expect(decide(invited(), message({ content: CallerContent.Other() }), context)).toEqual(
+    CallerStep.Invite({ purpose: ExchangePurpose.Signup(), reuse: Option.some(exchange) })
+  );
+});

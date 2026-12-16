@@ -1,16 +1,19 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
-  makeNativeTransactionJourney,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 
+afterAll(closeSharedNativeRuntimes);
+
 const setup = Effect.fn(function* () {
-  const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);
+  const db = yield* makeSharedNativeTransactionJourney(nativePurgePlatform);
+  const [alice, bob] = db.subjects;
 
   const users = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core")),
     bucket = yield* native(() => db.runtime.getR2Bucket("STATEMENT_STAGING_BUCKET", "core")),
@@ -26,7 +29,7 @@ const setup = Effect.fn(function* () {
   });
 
   const retain = Effect.fn(function* (
-    who: typeof alice,
+    who: NativeSubject,
     state: "queued" | "processing",
     expires: number
   ) {
@@ -82,11 +85,11 @@ const setup = Effect.fn(function* () {
     return key;
   });
 
-  return { db, bucket, now, alarm, retain };
+  return { db, alice, bob, bucket, now, alarm, retain };
 });
 
 const retention = Effect.fn(function* (status: "queued" | "processing") {
-  const { db, bucket, now, alarm, retain } = yield* setup(),
+  const { db, alice, bob, bucket, now, alarm, retain } = yield* setup(),
     expires = now + 10000;
 
   const key = yield* retain(alice, status, expires),
@@ -118,7 +121,7 @@ const retention = Effect.fn(function* (status: "queued" | "processing") {
 });
 
 const dispatch = Effect.fn(function* (interrupted: boolean) {
-  const { db, now, alarm, retain } = yield* setup(),
+  const { db, alice, now, alarm, retain } = yield* setup(),
     expires = now + 86400000;
 
   yield* retain(alice, "queued", expires);
@@ -142,10 +145,10 @@ const dispatch = Effect.fn(function* (interrupted: boolean) {
 });
 
 const expiredTurn = Effect.gen(function* () {
-  const { db, now, alarm } = yield* setup(),
+  const { db, alice, bob, now, alarm } = yield* setup(),
     old = now - 31 * 86400000;
 
-  const add = Effect.fn(function* (who: typeof alice, suffix: string, time: number) {
+  const add = Effect.fn(function* (who: NativeSubject, suffix: string, time: number) {
     const local = db.owner(who.user),
       session = "session-" + suffix,
       turn = "turn-" + suffix;

@@ -2,10 +2,12 @@ import {
   CreateTransactionInput,
   Direction,
   InstrumentLabel,
+  NotificationCurrencyBasis,
   NotificationFormatId,
   RestoredTransactionPair,
   Transaction,
   TransactionExtraction,
+  TransactionInspection,
   TransactionPresentation,
   TransactionQueryValues,
 } from "./model.pure";
@@ -49,6 +51,44 @@ it("preserves agent-facing timestamp meanings through calendar refinement JSON S
 
 it("rejects a third kind of movement, which is a domain decision and not a spelling", () => {
   expect(Result.isFailure(decodeDirection("transfer"))).toBe(true);
+});
+
+it("accepts only the explicit and legacy format COP currency bases", () => {
+  for (const basis of ["explicit", "format-cop-default-v1"]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(NotificationCurrencyBasis)(basis))).toBe(
+      true
+    );
+  }
+
+  expect(Result.isFailure(Schema.decodeUnknownResult(NotificationCurrencyBasis)("inferred"))).toBe(
+    true
+  );
+});
+
+it("accepts independent and linked reconciliation inspections and rejects another shape", () => {
+  const decode = Schema.decodeUnknownResult(TransactionInspection);
+
+  const inspection = {
+    ...apiTransaction(),
+    presentation: { kind: "independent" as const },
+  };
+
+  const independent = { ...inspection, reconciliation: { kind: "independent" } };
+
+  const linked = {
+    ...inspection,
+    reconciliation: {
+      kind: "linked",
+      firstTransaction: apiTransaction(),
+      secondTransaction: apiTransaction(),
+    },
+  };
+
+  expect(Result.isSuccess(decode(independent))).toBe(true);
+  expect(Result.isSuccess(decode(linked))).toBe(true);
+  expect(Result.isFailure(decode({ ...independent, reconciliation: { kind: "unrelated" } }))).toBe(
+    true
+  );
 });
 
 it("accepts a positive Transaction with nested Money and both instants", () => {

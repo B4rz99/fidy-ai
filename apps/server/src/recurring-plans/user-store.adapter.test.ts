@@ -1,17 +1,19 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { BigDecimal, Clock, Effect, Schedule, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import type { RecurringEdit, RecurringFulfillment, RecurringPlanInput } from "./model.pure";
 import { RecurringWorkspace } from "./declarations";
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+
+afterAll(closeSharedNativeRuntimes);
 
 const planId = "40000000-0000-4000-8000-000000000123";
 
@@ -51,8 +53,8 @@ const read = Effect.fn(function* (response: Response) {
 });
 
 const browserWrite = (
-  db: Effect.Success<typeof nativeTransactionJourney>,
-  subject: typeof alice,
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  subject: NativeSubject,
   request: { path: string; method: string; body: unknown }
 ): Effect.Effect<Response> =>
   native(() =>
@@ -71,8 +73,8 @@ const browserWrite = (
   );
 
 const capture = Effect.fn(function* (
-  db: Effect.Success<typeof nativeTransactionJourney>,
-  subject: typeof alice
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  subject: NativeSubject
 ) {
   const result = yield* browserWrite(db, subject, {
     path: "/transactions",
@@ -93,7 +95,8 @@ const capture = Effect.fn(function* (
 });
 
 const fullWorkspace = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice] = db.subjects;
   const token = "fin_abcdefgh_" + "2".repeat(43);
   yield* seedNativePAT({
     db,
@@ -123,7 +126,7 @@ const fullWorkspace = Effect.gen(function* () {
     )
   );
 
-  return { db, token };
+  return { db, alice, token };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -131,7 +134,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "fulfills a long-lived plan exactly once after a lost response under current User authority",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
         const token = "fin_abcdefgh_" + "5".repeat(43);
         yield* seedNativePAT({
           db,
@@ -222,10 +226,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rechecks an associated Effective Transaction and refuses an occurrence from another User",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = db.subjects;
 
         const subjectEdit = (
-          subject: typeof alice,
+          subject: NativeSubject,
           expectedRevision: number,
           edit: typeof RecurringEdit.Encoded
         ): Effect.Effect<Response> =>
@@ -299,7 +304,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("replays a full-size fulfillment receipt and cleans up its parts", () =>
     Effect.gen(function* () {
-      const { db, token } = yield* fullWorkspace;
+      const { db, alice, token } = yield* fullWorkspace;
       const mark = { ...fulfillment, planId: "40000000-0000-4000-8000-000000000099" };
 
       const fulfill = (): Effect.Effect<Response> =>

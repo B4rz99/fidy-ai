@@ -1,5 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import { readModelSafeText, toModelSafeText } from "./model.pure";
+import {
+  readModelSafeText,
+  redactionMarker,
+  toModelSafeText,
+  withoutRedactions,
+} from "./model.pure";
 
 const modelSafe = (text: string): string => readModelSafeText(toModelSafeText(text));
 
@@ -75,4 +80,19 @@ it("returns its own output unchanged when applied twice", () => {
   const once = modelSafe("Compra 4111 1111 1111 1111 por $36,900.00 el 2026-01-19 18:45");
 
   expect(modelSafe(once)).toBe(once);
+});
+
+it("trims surrounding whitespace and collapses internal whitespace runs", () => {
+  expect(modelSafe("  Compra \t\n  aprobada  ")).toBe("Compra aprobada");
+});
+
+it("does not treat an anchored small amount as exempting adjacent long digits", () => {
+  expect(modelSafe("4111111111111111 $5")).toBe("[número retirado]");
+  expect(modelSafe("$5 4111111111111111")).toBe("[número retirado]");
+});
+
+it("removes the redaction marker without leaving it in the model-visible text", () => {
+  expect(withoutRedactions(`a${redactionMarker}b`)).toBe("a b");
+  expect(withoutRedactions(`a${redactionMarker}${redactionMarker}b`)).toBe("a  b");
+  expect(withoutRedactions("texto")).toBe("texto");
 });

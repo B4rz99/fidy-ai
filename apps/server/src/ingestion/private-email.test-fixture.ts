@@ -58,7 +58,7 @@ export default {
     const url = new URL(request.url);
     url.searchParams.set("atLeast", "1");
 
-    return answerEntries(env.LEDGER, {
+    return answerEntries(env.LEDGER)({
       name: deadLetterLedger(url.searchParams.get("dead-lettered") ?? ""),
       url,
     })
@@ -76,7 +76,7 @@ export default {
               env.QUEUE_DIAGNOSTICS.put(work.submissionId, "dead-lettered")
             );
             yield* Effect.tryPromise(() =>
-              recordEntry(env.LEDGER, {
+              recordEntry(env.LEDGER)({
                 name: deadLetterLedger(work.submissionId),
                 value: work.submissionId,
               })

@@ -140,7 +140,7 @@ const acceptMail = Effect.fn(function* (request: Request, ledger: DurableObjectN
   yield* Effect.forEach(
     body.to,
     (address) =>
-      Effect.tryPromise(() => recordEntry(ledger, { name: mailbox(address), value: body.text })),
+      Effect.tryPromise(() => recordEntry(ledger)({ name: mailbox(address), value: body.text })),
     { discard: true }
   );
 
@@ -168,7 +168,7 @@ const supportAndMailbox = Effect.fn(function* (request: Request, ledger: Durable
   if (url.hostname === "mailbox.fixture.invalid") {
     return Option.some(
       yield* Effect.tryPromise(() =>
-        answerEntries(ledger, { name: mailbox(url.searchParams.get("to") ?? ""), url })
+        answerEntries(ledger)({ name: mailbox(url.searchParams.get("to") ?? ""), url })
       )
     );
   }
@@ -218,13 +218,13 @@ const kapsoRequest = Effect.fn(function* (request: Request, ledger: DurableObjec
 
   if (url.origin + url.pathname === "https://kapso.fixture.invalid/sent") {
     return Option.some(
-      yield* Effect.tryPromise(() => answerEntries(ledger, { name: kapsoLedger, url }))
+      yield* Effect.tryPromise(() => answerEntries(ledger)({ name: kapsoLedger, url }))
     );
   }
 
   if (url.hostname !== "api.kapso.ai") return Option.none<Response>();
   const sent = yield* Effect.tryPromise(() => request.text());
-  yield* Effect.tryPromise(() => recordEntry(ledger, { name: kapsoLedger, value: sent }));
+  yield* Effect.tryPromise(() => recordEntry(ledger)({ name: kapsoLedger, value: sent }));
 
   return Option.some(kapsoReply());
 });
@@ -268,7 +268,7 @@ export class BrowserOidcFixture extends WorkerEntrypoint<OidcEnvironment> {
 
         if (stalledLookup) {
           yield* Effect.tryPromise(() =>
-            answerEntries(ledger, {
+            answerEntries(ledger)({
               name: stalledLedger,
               url: new URL("https://fixture.invalid/?atLeast=1"),
             })
@@ -285,3 +285,5 @@ export class BrowserOidcFixture extends WorkerEntrypoint<OidcEnvironment> {
     );
   }
 }
+
+export default BrowserOidcFixture;

@@ -8,11 +8,13 @@ const recordedStatus = 204,
  * Durable record for stateless fixture Workers. A stateless request cannot wait on a promise
  * another request resolves, so the fixture appends to and waits on a named ledger instead.
  */
-export class FixtureLedger extends DurableObject {
+type LedgerEnvironment = Readonly<Record<string, never>>;
+
+export class FixtureLedger extends DurableObject<LedgerEnvironment> {
   private readonly entries: Recording<string> = recording<string>();
 
-  constructor(...args: ConstructorParameters<typeof DurableObject>) {
-    super(...args);
+  constructor(state: DurableObjectState, env: LedgerEnvironment) {
+    super(state, env);
     this.ctx.waitUntil(
       this.ctx.blockConcurrencyWhile(() =>
         this.ctx.storage.list<string>().then((stored) => {
@@ -39,18 +41,16 @@ export class FixtureLedger extends DurableObject {
 const ledgerUrl = "https://fixture.invalid/ledger";
 
 /** Appends one entry to the named ledger. */
-export const recordEntry = (
-  ledger: DurableObjectNamespace,
-  entry: Readonly<{ name: string; value: string }>
-): Promise<void> =>
-  ledger
-    .getByName(entry.name)
-    .fetch(ledgerUrl, { method: "PUT", body: entry.value })
-    .then((response) => response.body?.cancel());
+export const recordEntry =
+  (ledger: DurableObjectNamespace) =>
+  (entry: Readonly<{ name: string; value: string }>): Promise<void> =>
+    ledger
+      .getByName(entry.name)
+      .fetch(ledgerUrl, { method: "PUT", body: entry.value })
+      .then((response) => response.body?.cancel());
 
 /** Answers with the named ledger's entries once it holds `?atLeast=N` of them. */
-export const answerEntries = (
-  ledger: DurableObjectNamespace,
-  query: Readonly<{ name: string; url: URL }>
-): Promise<Response> =>
-  ledger.getByName(query.name).fetch(ledgerUrl + query.url.search, { method: "GET" });
+export const answerEntries =
+  (ledger: DurableObjectNamespace) =>
+  (query: Readonly<{ name: string; url: URL }>): Promise<Response> =>
+    ledger.getByName(query.name).fetch(ledgerUrl + query.url.search, { method: "GET" });

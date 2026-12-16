@@ -3,7 +3,11 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schedule } from "effect";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 
 const user = "22370000-0000-4000-8000-000000000001";
 
@@ -139,13 +143,14 @@ const routePAT = Effect.fnUntraced(function* (
     );
 });
 
+const runtimeFixture = perTestFixture(Effect.flatMap(nativeBillingPlatform, (create) => create()));
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "canonical cancellation seals a replayable receipt with its Audit and the User's recoverable intent",
     () =>
       Effect.gen(function* () {
-        const start = yield* nativeBillingPlatform;
-        const runtime = yield* start();
+        const runtime = yield* runtimeFixture;
         const paid = yield* paidUser(runtime);
         const cancel = yield* routePAT(runtime, paid);
         const key = "22370000-0000-4000-8000-000000000006";
@@ -184,8 +189,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a browser cancellation detaches the card and preserves the paid-through instant",
     () =>
       Effect.gen(function* () {
-        const start = yield* nativeBillingPlatform;
-        const runtime = yield* start();
+        const runtime = yield* runtimeFixture;
         const paid = yield* paidUser(runtime);
         yield* paid.exec("UPDATE payment_sources SET method='card' WHERE id=?", source);
         const bearer = "1".repeat(43);
@@ -250,8 +254,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "duplicate Queue delivery restarts the failed cancellation Workflow and the User verifies one source void",
     () =>
       Effect.gen(function* () {
-        const start = yield* nativeBillingPlatform;
-        const runtime = yield* start();
+        const runtime = yield* runtimeFixture;
         const paid = yield* paidUser(runtime);
         const { exec, check, provider, now } = paid;
         yield* exec(

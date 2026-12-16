@@ -2,12 +2,13 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Array as Arr, Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
+import { describe, expect } from "vitest";
 import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import {
   native,
   nativeBrowserPlatform,
   nativeLoginPlatform,
+  perTestFixture,
 } from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { UserId } from "~/identity/model.pure";
@@ -197,7 +198,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 });
 
-const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "microsoft") {
+const probeProviderDiagnostics = Effect.fn(function* (provider: "google" | "microsoft") {
   const logs: Array<string> = [];
   const runtime = yield* (yield* nativeBrowserPlatform)("1000000000", logs);
   const context = browser(runtime);
@@ -207,19 +208,39 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
     scenario: "signature",
   });
 
-  expect(refused.review).toEqual({ status: "rejected" });
-
-  yield* Effect.sync(() => expect(logs.join("\n")).toContain("signature_invalid")).pipe(
-    Effect.when(Effect.succeed(provider === "google"))
-  );
-
   const verified = yield* context.login("private-verified-subject", {
     provider,
     scenario: "valid",
   });
 
-  expect(verified.review).toEqual({ status: "verified" });
   const diagnostics = logs.join("\n");
+
+  const stalled = yield* context.login("stalled-subject", {
+    provider,
+    scenario: "timeout",
+  });
+
+  const denied = yield* context.post(`/web/providers/${provider}/complete`, stalled.proof);
+  const deniedStatus = denied.status;
+  yield* native(() => denied.arrayBuffer());
+
+  return { refused, verified, diagnostics, stalled, deniedStatus };
+});
+
+const assertProviderDiagnostics = (
+  provider: "google" | "microsoft",
+  {
+    refused,
+    verified,
+    diagnostics,
+    stalled,
+    deniedStatus,
+  }: Effect.Success<ReturnType<typeof probeProviderDiagnostics>>
+): void => {
+  expect(refused.review).toEqual({ status: "rejected" });
+  expect(provider !== "google" || diagnostics.includes("signature_invalid")).toBe(true);
+
+  expect(verified.review).toEqual({ status: "verified" });
   expect(diagnostics).toContain("worker.public.fetch");
 
   for (const secret of [
@@ -234,26 +255,28 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
     expect(diagnostics).not.toContain(secret);
   }
 
-  const stalled = yield* context.login("stalled-subject", {
-    provider,
-    scenario: "timeout",
-  });
-
   expect(stalled.review).toEqual({ status: "rejected" });
-  const denied = yield* context.post(`/web/providers/${provider}/complete`, stalled.proof);
-  expect(denied.status).toBe(400);
-  yield* native(() => denied.arrayBuffer());
-});
+  expect(deniedStatus).toBe(400);
+};
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect(
-    "keeps configured Microsoft credentials and protocol proofs out of exported diagnostics",
-    () => verifyProviderDiagnostics("microsoft")
-  );
-  test.effect(
-    "keeps configured Google credentials and protocol proofs out of exported diagnostics",
-    () => verifyProviderDiagnostics("google")
-  );
+  describe("microsoft credential diagnostics", () => {
+    const diagnostics = perTestFixture(probeProviderDiagnostics("microsoft"));
+
+    test.effect(
+      "keeps configured Microsoft credentials and protocol proofs out of exported diagnostics",
+      () => Effect.map(diagnostics, (probe) => assertProviderDiagnostics("microsoft", probe))
+    );
+  });
+
+  describe("google credential diagnostics", () => {
+    const diagnostics = perTestFixture(probeProviderDiagnostics("google"));
+
+    test.effect(
+      "keeps configured Google credentials and protocol proofs out of exported diagnostics",
+      () => Effect.map(diagnostics, (probe) => assertProviderDiagnostics("google", probe))
+    );
+  });
 
   test.effect.each(["google", "microsoft"] as const)(
     "%s rejects foreign or absent Origin on state-changing browser work",

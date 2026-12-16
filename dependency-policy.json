@@ -39,12 +39,6 @@
       "until": "2027-01-15T00:00:00Z"
     },
     {
-      "name": "@interfere/landmines",
-      "manifest": "package.json",
-      "reason": "0.4.0 moves the plugin to the package root (the /testing subpath is gone), and its no-flake-masking rule reports every testTimeout and hookTimeout inside a Vitest `test` object: 7 project deadlines in apps/mobile, apps/server, apps/server/tools/cloudflare, infra/cloudflare and scripts vitest configs (rule source read on 2026-12-15). The rule's only exemption is its per-file `allow` count, which the install-anti-slop skill forbids. Decide on issue #2618 whether to move workerd startup into owned fixtures and drop those deadlines or to admit them, then update the plugin import, rerun lint and the Cloudflare suites, and take the update.",
-      "until": "2027-01-15T00:00:00Z"
-    },
-    {
       "name": "typescript",
       "manifest": "tools/astro/package.json",
       "reason": "AstroCheck from @astrojs/language-server 2.17.2 rejects TypeScript 7.0.2 before checking any files because findConfigFile and sys are absent. Reproduced with the installed workspace compiler on 2026-10-16 UTC; the isolated TypeScript 6.0.3 checker remains operational. TypeScript 7.0 intentionally ships no programmatic API (https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/); revisit when Astro supports its replacement API, then rerun the site checker and repository typecheck before updating. Rechecked on 2026-12-15: the latest stable TypeScript is still 7.0.2 and 7.1 has only reached 7.1.1-rc (2026-12-04). @astrojs/check 0.9.12 still declares typescript ^5.0.0 || ^6.0.0.",

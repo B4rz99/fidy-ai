@@ -4,7 +4,11 @@ import { it } from "@effect/vitest";
 import { Data, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import {
   type LocalRefundWork,
   type RefundRead,
@@ -103,11 +107,13 @@ const paidOwner = Effect.fn(function* (runtime: Miniflare) {
   return owner;
 });
 
+const runtimeFixture = perTestFixture(Effect.flatMap(nativeBillingPlatform, (create) => create()));
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds sandbox refund acceptance, exact replay and bounded reservations to the original paid User",
     Effect.fnUntraced(function* () {
-      const runtime = yield* (yield* nativeBillingPlatform)();
+      const runtime = yield* runtimeFixture;
 
       const provider = yield* native(() =>
         runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", {
@@ -227,7 +233,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a lost sandbox card-void response stays pending until exact read-only confirmation and never repeats the charge mutation",
     () =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBillingPlatform)(),
+        const runtime = yield* runtimeFixture,
           owner = yield* paidOwner(runtime);
 
         const provider = yield* native(() =>

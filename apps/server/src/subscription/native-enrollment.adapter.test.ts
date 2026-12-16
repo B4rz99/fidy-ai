@@ -8,7 +8,11 @@ import { it } from "@effect/vitest";
 import { Data, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const BillingWire = Data.taggedEnum<typeof LocalBillingCollection.Encoded>();
@@ -186,12 +190,19 @@ const recoverEnrollment = Effect.fn(function* (
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  const runtimeFixture = perTestFixture(
+    Effect.gen(function* () {
+      const create = yield* nativeBillingPlatform;
+
+      return { create, runtime: yield* create() };
+    })
+  );
+
   test.effect(
     "enrolls and renews against registered terms after lost replies, atomic rollback and an uncertain charge",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeBillingPlatform;
-        const runtime = yield* create();
+        const { create, runtime } = yield* runtimeFixture;
         const owner = yield* seed(runtime, alice);
         yield* owner.exec(
           "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES ('grant',?,'processing_grant',?)",
@@ -539,11 +550,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  const runtimeFixture = perTestFixture(
+    Effect.flatMap(nativeBillingPlatform, (create) => create())
+  );
+
   test.effect(
     "keeps enrollment browser-only, requires verified wallet approval, and fences cancelled and expired work",
     Effect.fnUntraced(function* () {
-      const create = yield* nativeBillingPlatform;
-      const runtime = yield* create();
+      const runtime = yield* runtimeFixture;
       const owner = yield* seed(runtime, alice);
       const stores = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 

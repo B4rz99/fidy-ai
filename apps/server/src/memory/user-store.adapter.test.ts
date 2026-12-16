@@ -9,14 +9,16 @@ import {
   nativeTransactionJourney,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, perTestFixture } from "~/test-support/user-store.test-fixture";
+
+const journeyFixture = perTestFixture(nativeTransactionJourney);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds an ordinary retry to its inputs and original 24-hour lifetime under live PAT authority",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney,
+        const db = yield* journeyFixture,
           current = yield* Clock.currentTimeMillis;
 
         const token = "fin_memwrit1_" + "w".repeat(43);
@@ -87,7 +89,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rechecks PAT scope, expiry, revocation and processing Consent for every Memory call",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney,
+        const db = yield* journeyFixture,
           current = yield* Clock.currentTimeMillis;
 
         const reader = "fin_memread1_" + "r".repeat(43),
@@ -176,7 +178,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "retains normalized Memory from a mixed batch, scopes recall, and revises and forgets through ingress",
     () =>
       Effect.gen(function* () {
-        const journey = yield* nativeTransactionJourney;
+        const journey = yield* journeyFixture;
 
         const send = (
           user: typeof alice,

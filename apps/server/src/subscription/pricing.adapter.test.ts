@@ -1,8 +1,9 @@
 import { it } from "@effect/vitest";
 import { Clock, Effect, FileSystem, Schedule, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { expect } from "vitest";
+import { describe, expect } from "vitest";
 import { Miniflare } from "miniflare";
+import { perTestFixture } from "~/test-support/user-store.test-fixture";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Price } from "./model.pure";
 
@@ -154,92 +155,95 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect(
-    "repairs the registered deadline and retains the exact receipt after its User is unavailable",
-    () =>
-      Effect.gen(function* () {
-        const { request, restart, check } = yield* platform(true);
-        expect(yield* check).toEqual({ status: 204, repaired: "0" });
-        const deadline = (yield* Clock.currentTimeMillis) + 3000;
+  describe("repairs with a User-backed store", () => {
+    const platformFixture = perTestFixture(platform(true));
+    test.effect(
+      "repairs the registered deadline and retains the exact receipt after its User is unavailable",
+      () =>
+        Effect.gen(function* () {
+          const { request, restart, check } = yield* platformFixture;
+          expect(yield* check).toEqual({ status: 204, repaired: "0" });
+          const deadline = (yield* Clock.currentTimeMillis) + 3000;
 
-        const registration = {
-          userId: "12700000-0000-4000-8000-000000000001",
-          operationId: "22700000-0000-4000-8000-000000000014",
-          admission: {
-            kind: "renewal",
-            previousPaidAttemptId: "22700000-0000-4000-8000-000000000008",
-          },
-          billingPeriod: "weekly",
-          inputsDigest: "a".repeat(64),
-          deadlineMs: deadline,
-        };
+          const registration = {
+            userId: "12700000-0000-4000-8000-000000000001",
+            operationId: "22700000-0000-4000-8000-000000000014",
+            admission: {
+              kind: "renewal",
+              previousPaidAttemptId: "22700000-0000-4000-8000-000000000008",
+            },
+            billingPeriod: "weekly",
+            inputsDigest: "a".repeat(64),
+            deadlineMs: deadline,
+          };
 
-        const priceId = "22700000-0000-4000-8000-000000000001";
-        expect((yield* request("register", registration)).body).toMatchObject({
-          ...registration,
-          price: { id: priceId },
-        });
-        expect(yield* check).toEqual({ status: 204, repaired: "0" });
-        yield* request("fixture/drop-alarm");
-        expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({ alarm: null });
-        expect(yield* check).toEqual({ status: 204, repaired: "1" });
-        expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
-          alarm: deadline,
-        });
-        expect(yield* check).toEqual({ status: 204, repaired: "0" });
-        yield* request("fixture/forget-registration-wake");
-        expect(yield* check).toEqual({ status: 204, repaired: "1" });
-        expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
-          alarm: deadline,
-          rows: [{ next_check_ms: deadline, outcome: null }],
-        });
+          const priceId = "22700000-0000-4000-8000-000000000001";
+          expect((yield* request("register", registration)).body).toMatchObject({
+            ...registration,
+            price: { id: priceId },
+          });
+          expect(yield* check).toEqual({ status: 204, repaired: "0" });
+          yield* request("fixture/drop-alarm");
+          expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({ alarm: null });
+          expect(yield* check).toEqual({ status: 204, repaired: "1" });
+          expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
+            alarm: deadline,
+          });
+          expect(yield* check).toEqual({ status: 204, repaired: "0" });
+          yield* request("fixture/forget-registration-wake");
+          expect(yield* check).toEqual({ status: 204, repaired: "1" });
+          expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
+            alarm: deadline,
+            rows: [{ next_check_ms: deadline, outcome: null }],
+          });
 
-        const probe = yield* request("fixture/last-probe", undefined, registration.userId).pipe(
-          Effect.repeat({
-            until: (reply) => reply.body !== null,
-            schedule: Schedule.spaced("50 millis"),
-          }),
-          Effect.timeout("10 seconds")
-        );
+          const probe = yield* request("fixture/last-probe", undefined, registration.userId).pipe(
+            Effect.repeat({
+              until: (reply) => reply.body !== null,
+              schedule: Schedule.spaced("50 millis"),
+            }),
+            Effect.timeout("10 seconds")
+          );
 
-        expect(probe.body).toEqual(registration);
-        yield* restart;
+          expect(probe.body).toEqual(registration);
+          yield* restart;
 
-        const retained = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({
-            alarm: Schema.Int,
-            rows: Schema.Array(
-              Schema.Struct({
-                outcome: Schema.Null,
-                request: Schema.String,
-                price_id: Schema.String,
-                next_check_ms: Schema.Int,
-              })
-            ),
-          })
-        )((yield* request("fixture/inspect-recovery")).body);
+          const retained = yield* Schema.decodeUnknownEffect(
+            Schema.Struct({
+              alarm: Schema.Int,
+              rows: Schema.Array(
+                Schema.Struct({
+                  outcome: Schema.Null,
+                  request: Schema.String,
+                  price_id: Schema.String,
+                  next_check_ms: Schema.Int,
+                })
+              ),
+            })
+          )((yield* request("fixture/inspect-recovery")).body);
 
-        expect(retained.rows).toHaveLength(1);
-        expect(retained.rows[0]).toMatchObject({
-          outcome: null,
-          price_id: priceId,
-          next_check_ms: retained.alarm,
-        });
-        expect(
-          yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
-            String(retained.rows[0]?.request)
-          )
-        ).toEqual(registration);
-        expect(retained.alarm).toBeGreaterThan(deadline);
-        expect(yield* check).toEqual({ status: 204, repaired: "0" });
-        expect(
-          (yield* request("ack", { request: registration, outcome: "committed" })).status
-        ).toBe(204);
-        expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
-          rows: [{ outcome: "committed", next_check_ms: null }],
-        });
-      })
-  );
+          expect(retained.rows).toHaveLength(1);
+          expect(retained.rows[0]).toMatchObject({
+            outcome: null,
+            price_id: priceId,
+            next_check_ms: retained.alarm,
+          });
+          expect(
+            yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+              String(retained.rows[0]?.request)
+            )
+          ).toEqual(registration);
+          expect(retained.alarm).toBeGreaterThan(deadline);
+          expect(yield* check).toEqual({ status: 204, repaired: "0" });
+          expect(
+            (yield* request("ack", { request: registration, outcome: "committed" })).status
+          ).toBe(204);
+          expect((yield* request("fixture/inspect-recovery")).body).toMatchObject({
+            rows: [{ outcome: "committed", next_check_ms: null }],
+          });
+        })
+    );
+  });
   test.effect(
     "keeps exact accepted Price work available when pricing reaches its growth restriction",
     () =>

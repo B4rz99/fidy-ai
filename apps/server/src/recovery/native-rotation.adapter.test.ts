@@ -7,46 +7,48 @@ import {
   bob,
   nativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, perTestFixture } from "~/test-support/user-store.test-fixture";
 import { BackupRecoveryCode } from "./model.pure";
 
-const setup = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
-  const now = yield* Clock.currentTimeMillis;
-  const digest = new Uint8Array(32);
-  yield* native(() =>
-    db.exec(
-      "INSERT INTO backup_recovery_credentials(user_id,code_digest,revision,created_at_ms) VALUES(?,?,1,?)",
-      alice.user,
-      digest.buffer,
-      now
-    )
-  );
-  yield* native(() =>
-    db.directory.exec(
-      "INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(?,?,?,1,1)",
-      digest.buffer,
-      alice.user,
-      "original"
-    )
-  );
-
-  const rotate = (binding: string): Effect.Effect<Response> =>
-    native(() =>
-      db.send(
-        new Request("https://api.fidyapp.com/recovery/backup-code/rotate", {
-          method: "POST",
-          headers: {
-            origin: "https://app.fidyapp.com",
-            cookie: "__Host-fidy_session=" + alice.bearer,
-            "Fidy-Session-Binding": binding,
-          },
-        })
+const setup = perTestFixture(
+  Effect.gen(function* () {
+    const db = yield* nativeTransactionJourney;
+    const now = yield* Clock.currentTimeMillis;
+    const digest = new Uint8Array(32);
+    yield* native(() =>
+      db.exec(
+        "INSERT INTO backup_recovery_credentials(user_id,code_digest,revision,created_at_ms) VALUES(?,?,1,?)",
+        alice.user,
+        digest.buffer,
+        now
+      )
+    );
+    yield* native(() =>
+      db.directory.exec(
+        "INSERT INTO recovery_routes(code_digest,user_id,attempt_id,revision,generation) VALUES(?,?,?,1,1)",
+        digest.buffer,
+        alice.user,
+        "original"
       )
     );
 
-  return { db, rotate };
-});
+    const rotate = (binding: string): Effect.Effect<Response> =>
+      native(() =>
+        db.send(
+          new Request("https://api.fidyapp.com/recovery/backup-code/rotate", {
+            method: "POST",
+            headers: {
+              origin: "https://app.fidyapp.com",
+              cookie: "__Host-fidy_session=" + alice.bearer,
+              "Fidy-Session-Binding": binding,
+            },
+          })
+        )
+      );
+
+    return { db, rotate };
+  })
+);
 
 const scenario = Effect.gen(function* () {
   const { db, rotate } = yield* setup;

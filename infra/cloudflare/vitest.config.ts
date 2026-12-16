@@ -42,7 +42,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: "native-process", include: nativeProcessTests, testTimeout: 30_000 },
+        test: { name: "native-process", include: nativeProcessTests },
       },
     ],
   },

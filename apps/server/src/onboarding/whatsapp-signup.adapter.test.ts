@@ -4,7 +4,11 @@ import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 
@@ -41,52 +45,54 @@ type SendOptions = Partial<Omit<Parameters<typeof inboundWith>[1], "content">>;
 
 type ShownMessage = Readonly<{ body: string; buttons: ReadonlyArray<string> }>;
 
-const setup = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeHostedPlatform)();
+const setup = perTestFixture(
+  Effect.gen(function* () {
+    const runtime = yield* (yield* nativeHostedPlatform)();
 
-  const provider = (yield* native(() =>
-    runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
-  )).getByName("provider");
+    const provider = (yield* native(() =>
+      runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
+    )).getByName("provider");
 
-  const directory = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
-  );
-
-  const outbound = Effect.fn(function* (recipient: string) {
-    const recorded = yield* Schema.decodeUnknownEffect(Schema.Array(RecordedSend))(
-      yield* native(() =>
-        provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
-      )
+    const directory = yield* native(() =>
+      runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
     );
 
-    const messages = yield* Effect.forEach(recorded, (sent) =>
-      Schema.decodeUnknownEffect(SentMessage)({ ...sent.body, id: sent.id })
-    );
+    const outbound = Effect.fn(function* (recipient: string) {
+      const recorded = yield* Schema.decodeUnknownEffect(Schema.Array(RecordedSend))(
+        yield* native(() =>
+          provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
+        )
+      );
 
-    return messages.filter((message) => message.recipient === recipient);
-  });
+      const messages = yield* Effect.forEach(recorded, (sent) =>
+        Schema.decodeUnknownEffect(SentMessage)({ ...sent.body, id: sent.id })
+      );
 
-  const send = Effect.fn(function* (content: InboundContent, options: SendOptions = {}) {
-    const response = yield* inboundWith(runtime, { caller, secret, ...options, content });
-    yield* native(() => response.arrayBuffer());
+      return messages.filter((message) => message.recipient === recipient);
+    });
 
-    return response.status;
-  });
+    const send = Effect.fn(function* (content: InboundContent, options: SendOptions = {}) {
+      const response = yield* inboundWith(runtime, { caller, secret, ...options, content });
+      yield* native(() => response.arrayBuffer());
 
-  const outboundAfter = Effect.fn(function* (recipient: string, count: number) {
-    return yield* outbound(recipient).pipe(
-      Effect.filterOrFail(
-        (messages) => messages.length >= count,
-        () => "pending" as const
-      ),
-      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
-    );
-  });
+      return response.status;
+    });
 
-  const routes = native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"));
+    const outboundAfter = Effect.fn(function* (recipient: string, count: number) {
+      return yield* outbound(recipient).pipe(
+        Effect.filterOrFail(
+          (messages) => messages.length >= count,
+          () => "pending" as const
+        ),
+        Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+      );
+    });
 
-  return { runtime, provider, directory, outbound, outboundAfter, send, routes };
-});
+    const routes = native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"));
+
+    return { runtime, provider, directory, outbound, outboundAfter, send, routes };
+  })
+);
 
 const text = (body: string): InboundContent => ({ type: "text", text: { body } });
 

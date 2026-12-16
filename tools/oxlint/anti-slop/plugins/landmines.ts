@@ -1,4 +1,4 @@
-import plugin from "@interfere/landmines/testing";
+import plugin from "@interfere/landmines";
 
 import { withModes } from "../modes/wrap.ts";
 

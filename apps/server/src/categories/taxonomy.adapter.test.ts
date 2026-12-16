@@ -5,7 +5,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Miniflare } from "miniflare";
 import { compatibleCategoryReleases, currentCategoryRelease } from "./decisions.pure";
 import { CategoryReference, CategoryTaxonomyRelease, categoryIds } from "./model.pure";
-import { native, workerManifest } from "~/test-support/user-store.test-fixture";
+import { native, perTestFixture, workerManifest } from "~/test-support/user-store.test-fixture";
 
 const alice = "10000000-0000-4000-8000-000000000051";
 
@@ -285,13 +285,21 @@ const categorizeUnderOriginalRelease = Effect.fn(function* (path: string) {
   );
 });
 
+const originalReleasePath = perTestFixture(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-taxonomy-" });
+    yield* Effect.scoped(categorizeUnderOriginalRelease(path));
+
+    return path;
+  })
+);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "categorizes locally and preserves retained choices across overlapping reader-first releases",
     Effect.fnUntraced(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-taxonomy-" });
-      yield* Effect.scoped(categorizeUnderOriginalRelease(path));
+      const path = yield* originalReleasePath;
       const runtime = yield* start({ path, owner: writing, reader: prepared });
 
       const published = yield* native(() =>

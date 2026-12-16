@@ -5,7 +5,11 @@ import { Clock, Effect, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import { claimDeliveryUrl, replyDeliveryUrl, reserveDeliveryUrl } from "./whatsapp-contract";
 
@@ -68,13 +72,14 @@ const notifier = (
     );
   });
 
+const runtimeFixture = perTestFixture(Effect.flatMap(nativeBillingPlatform, (create) => create()));
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect.each([false, true])(
     "retains exact signed delivery evidence across a lost send reply with erasure requested=%s",
     (erase) =>
       Effect.gen(function* () {
-        const create = yield* nativeBillingPlatform;
-        const runtime = yield* create();
+        const runtime = yield* runtimeFixture;
         const owner = yield* seed(runtime, alice);
         const other = yield* seed(runtime, bob);
         yield* owner.exec(

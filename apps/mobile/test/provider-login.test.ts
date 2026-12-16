@@ -19,28 +19,39 @@ import { signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, headlessApp, nativeHttpClient } from "@/runtime";
-import { localServer } from "./local-server";
+import { type LocalServer, localServer, perTestFixture, useLocalServer } from "./local-server";
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
 
-const app = Effect.gen(function* () {
-  const server = yield* localServer;
+type AppFixture = Readonly<{
+  server: LocalServer;
+  inApp: <A, E>(effect: Effect.Effect<A, E, HeadlessApp>) => Effect.Effect<A, E>;
+}>;
 
-  const services = yield* Layer.build(
-    headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+const useApp = (): Effect.Effect<AppFixture> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
+
+      const services = yield* Layer.build(
+        headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+      );
+
+      const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
+        Effect.provideContext(effect, services);
+
+      return { server, inApp };
+    })
   );
-
-  const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
-    Effect.provideContext(effect, services);
-
-  return { server, inApp };
-});
 
 const storedBearer = Effect.flatMap(Effect.service(SecureStorage), (storage) => storage.read);
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "provider login against the local server",
   (it) => {
+    useLocalServer();
+    const app = useApp();
+
     it.effect("signup records Consent, shows the recovery code once and signs in", () =>
       Effect.gen(function* () {
         const { inApp } = yield* app;

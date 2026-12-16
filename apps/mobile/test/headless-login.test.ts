@@ -1,6 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import {
+  type Context,
   Effect,
   FileSystem,
   Layer,
@@ -21,7 +22,7 @@ import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
 import { WebSessionOwner, sessionAtom } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, type HeadlessConfig, headlessApp, nativeHttpClient } from "@/runtime";
-import { type LocalServer, localServer } from "./local-server";
+import { type LocalServer, localServer, perTestFixture, useLocalServer } from "./local-server";
 import { CommandReply } from "../cli/host";
 
 const CommandOutput = Schema.fromJsonString(CommandReply);
@@ -92,15 +93,34 @@ const fidyApp = Effect.fn(function* (
 
 const succeeded = (state: AppState): CommandResult => ({ code: 0, output: Option.some(state) });
 
+type HeadlessFixture = Readonly<{
+  server: LocalServer;
+  services: Context.Context<HeadlessApp>;
+}>;
+
+const useHeadlessApp = (): Effect.Effect<HeadlessFixture> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
+
+      return {
+        server,
+        services: yield* Layer.build(headlessApp(configOf(server))),
+      };
+    })
+  );
+
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "headless fidy-app against the local server",
   (it) => {
+    useLocalServer();
+    const app = useHeadlessApp();
+
     it.effect(
       "login --as alice holds the bearer only in secure storage and logout retires it",
       () =>
         Effect.gen(function* () {
-          const server = yield* localServer;
-          const services = yield* Layer.build(headlessApp(configOf(server)));
+          const { server, services } = yield* app;
 
           const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
             Effect.provideContext(effect, services);
@@ -142,8 +162,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
     it.effect("state retires a session the server already ended", () =>
       Effect.gen(function* () {
-        const server = yield* localServer;
-        const services = yield* Layer.build(headlessApp(configOf(server)));
+        const { server, services } = yield* app;
 
         const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
           Effect.provideContext(effect, services);

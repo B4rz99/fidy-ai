@@ -3,68 +3,74 @@ import { it } from "@effect/vitest";
 import { DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, category, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 
-const setup = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeHostedPlatform)(),
-    owner = yield* seed(runtime, alice),
-    foreign = yield* seed(runtime, bob);
+const setup = perTestFixture(
+  Effect.gen(function* () {
+    const runtime = yield* (yield* nativeHostedPlatform)(),
+      owner = yield* seed(runtime, alice),
+      foreign = yield* seed(runtime, bob);
 
-  const ns = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-  const target = ns.getByName(alice.user);
+    const ns = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
+    const target = ns.getByName(alice.user);
 
-  const controls = yield* native(() =>
-    runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
-  );
-
-  yield* native(() => controls.getByName("provider").fetch("https://fixture.invalid/release"));
-  yield* native(() => target.fetch("https://fixture.invalid/hold-alarm"));
-
-  const portfolio = "123456789012345",
-    bsuid = "CO.13491208655302741918",
-    endpoint = "8444555566667";
-
-  yield* owner.exec(
-    "UPDATE users SET whatsapp_portfolio_id=?,whatsapp_bsuid=?,whatsapp_verified_at_ms=? WHERE id=?",
-    portfolio,
-    bsuid,
-    owner.now - 2000,
-    alice.user
-  );
-  yield* native(() =>
-    owner.directory.exec(
-      "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES(?,?,?,'setup',1)",
-      portfolio,
-      bsuid,
-      alice.user
-    )
-  );
-
-  const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
-    whatsappSignupDisclosure()
-  );
-
-  yield* owner.exec(
-    "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES(?,?,'processing_grant',?,?)",
-    alice.user,
-    alice.user,
-    owner.now - 1000,
-    disclosure
-  );
-
-  const alarm = Effect.fn(function* (instant: number) {
-    const response = yield* native(() =>
-      target.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
+    const controls = yield* native(() =>
+      runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
     );
 
-    expect(response.status).toBe(204);
-  });
+    yield* native(() => controls.getByName("provider").fetch("https://fixture.invalid/release"));
+    yield* native(() => target.fetch("https://fixture.invalid/hold-alarm"));
 
-  return { runtime, owner, foreign, target, portfolio, bsuid, endpoint, alarm };
-});
+    const portfolio = "123456789012345",
+      bsuid = "CO.13491208655302741918",
+      endpoint = "8444555566667";
+
+    yield* owner.exec(
+      "UPDATE users SET whatsapp_portfolio_id=?,whatsapp_bsuid=?,whatsapp_verified_at_ms=? WHERE id=?",
+      portfolio,
+      bsuid,
+      owner.now - 2000,
+      alice.user
+    );
+    yield* native(() =>
+      owner.directory.exec(
+        "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES(?,?,?,'setup',1)",
+        portfolio,
+        bsuid,
+        alice.user
+      )
+    );
+
+    const disclosure = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
+      whatsappSignupDisclosure()
+    );
+
+    yield* owner.exec(
+      "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES(?,?,'processing_grant',?,?)",
+      alice.user,
+      alice.user,
+      owner.now - 1000,
+      disclosure
+    );
+
+    const alarm = Effect.fn(function* (instant: number) {
+      const response = yield* native(() =>
+        target.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
+      );
+
+      expect(response.status).toBe(204);
+    });
+
+    return { runtime, owner, foreign, target, portfolio, bsuid, endpoint, alarm };
+  })
+);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

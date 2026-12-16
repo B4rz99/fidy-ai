@@ -8,11 +8,15 @@ import {
   makeNativeTransactionJourney,
   nativeBrowserWrite,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativePurgePlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 
-const setup = Effect.fn(function* () {
+const setupEffect = Effect.fn(function* () {
   const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);
   const users = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
@@ -59,8 +63,10 @@ const setup = Effect.fn(function* () {
   return { db, post, alarm, issue };
 });
 
+const setupFixture = perTestFixture(setupEffect());
+
 const expiry = Effect.gen(function* () {
-  const { db, alarm, issue } = yield* setup();
+  const { db, alarm, issue } = yield* setupFixture;
   const { bearer, pat } = yield* issue("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeed");
   const at = DateTime.makeUnsafe(pat.expiresAt).epochMilliseconds + 1;
   yield* native(() =>
@@ -99,7 +105,7 @@ const expiry = Effect.gen(function* () {
 });
 
 const rolling = Effect.gen(function* () {
-  const { db, post } = yield* setup();
+  const { db, post } = yield* setupFixture;
 
   const review = Effect.fn(function* (who: typeof alice) {
     yield* Effect.sleep(canonicalRequestProtection.intervalMs);
@@ -139,7 +145,7 @@ const rolling = Effect.gen(function* () {
 });
 
 const cleanup = Effect.gen(function* () {
-  const { db, alarm, issue } = yield* setup();
+  const { db, alarm, issue } = yield* setupFixture;
   const { pat, bearer } = yield* issue("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
 
   const current = yield* Clock.currentTimeMillis,
@@ -220,7 +226,7 @@ const cleanup = Effect.gen(function* () {
 });
 
 const anonymous = Effect.gen(function* () {
-  const { db, post, alarm } = yield* setup();
+  const { db, post, alarm } = yield* setupFixture;
 
   const start = Effect.fn(function* () {
     const request = new Request("https://api.fidyapp.com/pat-pairings", {

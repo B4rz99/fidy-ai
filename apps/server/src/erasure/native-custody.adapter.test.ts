@@ -19,7 +19,11 @@ import {
   seed,
 } from "~/test-support/financial-user-store.test-fixture";
 import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
-import { native, nativeCustodyPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeCustodyPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { erasureRegistryName } from "./erasure-contract";
 
 const readWompiScope = Effect.fn(function* (runtime: Miniflare, reference: string) {
@@ -325,134 +329,158 @@ type Submission =
   | Readonly<{ custodian: string; after: number }>
   | Readonly<{ custodian: string; after: number; deadlineMs: number }>;
 
-it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect("an unresolved custodian remains pending beyond the platform recovery horizon", () =>
-    Effect.gen(function* () {
-      const { submit, reference, tick, runtime } = yield* custodyJourney();
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
+  "unresolved custodian horizon",
+  (test) => {
+    const custody = perTestFixture(custodyJourney());
 
-      yield* Effect.forEach(
-        [
-          ["Receipt", 200],
-          ["Continue", 202],
-          ["Receipt", 200],
-        ] as const,
-        (expected) => caseActionStatus(runtime, reference, expected),
-        { discard: true }
-      );
+    test.effect(
+      "an unresolved custodian remains pending beyond the platform recovery horizon",
+      () =>
+        Effect.gen(function* () {
+          const { submit, reference, tick, runtime } = yield* custody;
 
-      const unresolved = {
-        reference,
-        custodian: "Resend",
-        evidenceRef: "22520000-0000-4000-8000-000000000023",
-        outcome: { status: "Unresolved", reason: "retention-conflict" },
-      };
+          yield* Effect.forEach(
+            [
+              ["Receipt", 200],
+              ["Continue", 202],
+              ["Receipt", 200],
+            ] as const,
+            (expected) => caseActionStatus(runtime, reference, expected),
+            { discard: true }
+          );
 
-      expect((yield* submit("custody-evidence", { evidence: unresolved })).status).toBe(202);
-      const later = (yield* Clock.currentTimeMillis) + 2_592_000_001;
-      yield* tick(later);
-      const pending = yield* submit("receipt", {}, later);
+          const unresolved = {
+            reference,
+            custodian: "Resend",
+            evidenceRef: "22520000-0000-4000-8000-000000000023",
+            outcome: { status: "Unresolved", reason: "retention-conflict" },
+          };
 
-      const receipt = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
-        yield* native(() => pending.json())
-      );
+          expect((yield* submit("custody-evidence", { evidence: unresolved })).status).toBe(202);
+          const later = (yield* Clock.currentTimeMillis) + 2_592_000_001;
+          yield* tick(later);
+          const pending = yield* submit("receipt", {}, later);
 
-      expect(receipt.state).toBe("ExternalPending");
-      expect(receipt.custodians).toContainEqual({
-        custodian: "Resend",
-        status: "Unresolved",
-        reason: "retention-conflict",
-      });
-    })
-  );
-  test.effect("requires a dedicated erasure audience for custody scope at public ingress", () =>
-    Effect.gen(function* () {
-      const runtime = yield* (yield* nativeCustodyPlatform)(undefined, [], {
-        ERASURE_SUPPORT_AUDIENCE: "fixture-erasure",
-        SAMPLE_REVIEW_AUDIENCE: "fixture-erasure",
-      });
+          const receipt = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
+            yield* native(() => pending.json())
+          );
 
-      const response = yield* readWompiScope(runtime, "22520000-0000-4000-8000-000000000001");
-      expect(response.status).toBe(401);
-    })
-  );
-  test.effect("the independent operator records exact custody after the User store is gone", () =>
-    Effect.gen(function* () {
-      const journey = yield* custodyJourney();
-      const { old, browserClient, testSubject, oldRoute, reference, submit, tick, proof } = journey;
-      const denied = yield* submit("receipt", { userId: bob.user });
-      expect(denied.status).toBe(409);
-      expect(
-        (yield* submit("custody-scope", { custodian: "Wompi", after: 0, deadlineMs: 1 })).status
-      ).toBe(409);
+          expect(receipt.state).toBe("ExternalPending");
+          expect(receipt.custodians).toContainEqual({
+            custodian: "Resend",
+            status: "Unresolved",
+            reason: "retention-conflict",
+          });
+        })
+    );
+  }
+);
 
-      const evidence = {
-        reference,
-        custodian: "Kapso",
-        evidenceRef: "22520000-0000-4000-8000-000000000001",
-        outcome: { status: "Accepted" },
-      };
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
+  "dedicated erasure audience",
+  (test) => {
+    test.effect("requires a dedicated erasure audience for custody scope at public ingress", () =>
+      Effect.gen(function* () {
+        const runtime = yield* (yield* nativeCustodyPlatform)(undefined, [], {
+          ERASURE_SUPPORT_AUDIENCE: "fixture-erasure",
+          SAMPLE_REVIEW_AUDIENCE: "fixture-erasure",
+        });
 
-      expect((yield* submit("custody-evidence", { evidence })).status).toBe(202);
-      expect((yield* submit("custody-evidence", { evidence })).status).toBe(202);
-      expect(
-        (yield* submit("custody-evidence", {
-          evidence: { ...evidence, outcome: { status: "Verified" } },
-        })).status
-      ).toBe(409);
-      const receipt = yield* submit("receipt", {});
+        const response = yield* readWompiScope(runtime, "22520000-0000-4000-8000-000000000001");
+        expect(response.status).toBe(401);
+      })
+    );
+  }
+);
 
-      const current = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
-        yield* native(() => receipt.json())
-      );
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
+  "operator custody after User store loss",
+  (test) => {
+    const custody = perTestFixture(custodyJourney());
 
-      expect(current.custodians).toContainEqual({ custodian: "Kapso", status: "Accepted" });
-      expect(current.state).toBe("ExternalPending");
-      const firstSignup = yield* browserClient.verified(testSubject);
-      expect(
-        (yield* browserClient.post("/web/providers/google/complete", firstSignup.proof)).ok
-      ).toBe(false);
-      const selector = yield* readWompiScope(journey.runtime, journey.reference);
-      expect(selector.status).toBe(200);
-      expect(yield* native(() => selector.json())).toEqual({
-        entries: [{ endpoint: "sandbox", lookup: oldRoute.lookup }],
-        next: null,
-      });
-      const before = yield* Clock.currentTimeMillis;
-      expect(yield* proof("Cloudflare", ["NotApplicable", 2], before)).toBe(409);
-      expect(yield* proof("Kapso", ["Verified", 3], before)).toBe(202);
-      expect(yield* proof("Meta", ["NotApplicable", 4], before)).toBe(202);
-      expect(yield* proof("Resend", ["NotApplicable", 5], before)).toBe(409);
-      const scope = yield* submit("custody-scope", { custodian: "Resend", after: 0 });
-      expect(yield* native(() => scope.json())).toEqual({
-        entries: [{ workId: "22520000-0000-4000-8000-000000000022", requestedAtMs: old.now }],
-        next: null,
-      });
-      expect(yield* proof("Resend", ["Verified", 6], before)).toBe(202);
-      expect(yield* proof("Wompi", ["Verified", 7], before)).toBe(202);
-      expect((yield* submit("custody-scope", { custodian: "Wompi", after: 0 })).ok).toBe(false);
+    test.effect("the independent operator records exact custody after the User store is gone", () =>
+      Effect.gen(function* () {
+        const journey = yield* custody;
 
-      yield* tick(before).pipe(Effect.repeat({ times: 7 }));
-      const updated = yield* submit("receipt", {}, before);
+        const { old, browserClient, testSubject, oldRoute, reference, submit, tick, proof } =
+          journey;
 
-      const cleaned = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
-        yield* native(() => updated.json())
-      );
+        const denied = yield* submit("receipt", { userId: bob.user });
+        expect(denied.status).toBe(409);
+        expect(
+          (yield* submit("custody-scope", { custodian: "Wompi", after: 0, deadlineMs: 1 })).status
+        ).toBe(409);
 
-      expect(cleaned.completed).toContain("billing");
-      expect(cleaned.completed).not.toContain("identity");
-      expect(cleaned.recoveryUntilMs).toBeGreaterThan(current.recoveryUntilMs ?? 0);
-      const boundary = cleaned.recoveryUntilMs ?? 0;
-      expect(yield* proof("Cloudflare", ["Verified", 8], boundary - 1)).toBe(409);
-      yield* tick(boundary);
-      expect(yield* proof("Cloudflare", ["Verified", 8], boundary)).toBe(202);
-      yield* tick(boundary);
-      const complete = yield* submit("receipt", {}, boundary);
-      expect(yield* native(() => complete.json())).toMatchObject({
-        state: "Complete",
-        next: "none",
-      });
+        const evidence = {
+          reference,
+          custodian: "Kapso",
+          evidenceRef: "22520000-0000-4000-8000-000000000001",
+          outcome: { status: "Accepted" },
+        };
 
-      yield* verifyRelease(journey, boundary);
-    })
-  );
-});
+        expect((yield* submit("custody-evidence", { evidence })).status).toBe(202);
+        expect((yield* submit("custody-evidence", { evidence })).status).toBe(202);
+        expect(
+          (yield* submit("custody-evidence", {
+            evidence: { ...evidence, outcome: { status: "Verified" } },
+          })).status
+        ).toBe(409);
+        const receipt = yield* submit("receipt", {});
+
+        const current = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
+          yield* native(() => receipt.json())
+        );
+
+        expect(current.custodians).toContainEqual({ custodian: "Kapso", status: "Accepted" });
+        expect(current.state).toBe("ExternalPending");
+        const firstSignup = yield* browserClient.verified(testSubject);
+        expect(
+          (yield* browserClient.post("/web/providers/google/complete", firstSignup.proof)).ok
+        ).toBe(false);
+        const selector = yield* readWompiScope(journey.runtime, journey.reference);
+        expect(selector.status).toBe(200);
+        expect(yield* native(() => selector.json())).toEqual({
+          entries: [{ endpoint: "sandbox", lookup: oldRoute.lookup }],
+          next: null,
+        });
+        const before = yield* Clock.currentTimeMillis;
+        expect(yield* proof("Cloudflare", ["NotApplicable", 2], before)).toBe(409);
+        expect(yield* proof("Kapso", ["Verified", 3], before)).toBe(202);
+        expect(yield* proof("Meta", ["NotApplicable", 4], before)).toBe(202);
+        expect(yield* proof("Resend", ["NotApplicable", 5], before)).toBe(409);
+        const scope = yield* submit("custody-scope", { custodian: "Resend", after: 0 });
+        expect(yield* native(() => scope.json())).toEqual({
+          entries: [{ workId: "22520000-0000-4000-8000-000000000022", requestedAtMs: old.now }],
+          next: null,
+        });
+        expect(yield* proof("Resend", ["Verified", 6], before)).toBe(202);
+        expect(yield* proof("Wompi", ["Verified", 7], before)).toBe(202);
+        expect((yield* submit("custody-scope", { custodian: "Wompi", after: 0 })).ok).toBe(false);
+
+        yield* tick(before).pipe(Effect.repeat({ times: 7 }));
+        const updated = yield* submit("receipt", {}, before);
+
+        const cleaned = yield* Schema.decodeUnknownEffect(ErasureOperatorReceipt)(
+          yield* native(() => updated.json())
+        );
+
+        expect(cleaned.completed).toContain("billing");
+        expect(cleaned.completed).not.toContain("identity");
+        expect(cleaned.recoveryUntilMs).toBeGreaterThan(current.recoveryUntilMs ?? 0);
+        const boundary = cleaned.recoveryUntilMs ?? 0;
+        expect(yield* proof("Cloudflare", ["Verified", 8], boundary - 1)).toBe(409);
+        yield* tick(boundary);
+        expect(yield* proof("Cloudflare", ["Verified", 8], boundary)).toBe(202);
+        yield* tick(boundary);
+        const complete = yield* submit("receipt", {}, boundary);
+        expect(yield* native(() => complete.json())).toMatchObject({
+          state: "Complete",
+          next: "none",
+        });
+
+        yield* verifyRelease(journey, boundary);
+      })
+    );
+  }
+);

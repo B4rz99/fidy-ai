@@ -6,7 +6,11 @@ import {
   alice,
   makeNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeClockPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeClockPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 
 const now = 946684800000;
 
@@ -42,12 +46,14 @@ const malformedHostedRequest = Effect.fn(function* (journey: Journey, path: stri
   expect(yield* native(() => response.json())).toEqual({ status: "validation_failed" });
 });
 
+const journeyFixture = perTestFixture(makeNativeTransactionJourney(undefined, nativeClockPlatform));
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "validates malformed hosted requests against the live invocation clock without extending the Session or admitting work",
     () =>
       Effect.gen(function* () {
-        const journey = yield* makeNativeTransactionJourney(undefined, nativeClockPlatform);
+        const journey = yield* journeyFixture;
 
         const sql = (
           ...args: Parameters<typeof journey.exec>

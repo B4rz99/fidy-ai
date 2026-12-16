@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { expect } from "vitest";
 import { operationCatalog } from "~/api";
 import { alice, nativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, perTestFixture } from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const observedListings = [
@@ -57,12 +57,14 @@ const listingAccountability = Effect.fn(function* (
   yield* Effect.sleep("120 millis");
 });
 
+const journey = perTestFixture(nativeTransactionJourney);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "serves each authorized listing through its native owner and refuses mixed credentials before accountability",
     () =>
       Effect.gen(function* () {
-        const store = yield* nativeTransactionJourney;
+        const store = yield* journey;
         yield* native(() =>
           store.exec(
             "UPDATE users SET trial_started_at_ms=created_at_ms,trial_ends_at_ms=created_at_ms+604800000 WHERE id=?",

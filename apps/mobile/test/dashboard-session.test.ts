@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
+import { type Context, Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
@@ -16,10 +16,10 @@ import {
 import { feedPageSize } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { signedOut } from "@/session/contract";
-import { ApiOrigin } from "@/session/owner";
+import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient } from "@/runtime";
-import { type LocalServer, localServer } from "./local-server";
+import { type LocalServer, localServer, perTestFixture, useLocalServer } from "./local-server";
 
 type Hold = Readonly<{
   path: string;
@@ -146,27 +146,55 @@ const loaded = (feed: FeedState): LoadedHistory =>
     })
   );
 
-const faultyApp = Effect.gen(function* () {
-  const server = yield* localServer;
+const loginAs = (
+  owner: WebSessionOwner["Service"],
+  approval: LoginApproval["Service"],
+  as: "alice" | "bob"
+): ReturnType<WebSessionOwner["Service"]["login"]> =>
+  owner.login(({ publicCode }) => approval.approve(publicCode, as));
 
-  const faults: Faults = {
-    hold: yield* Ref.make(Option.none<Hold>()),
-    rejected: yield* Ref.make(false),
-    unavailable: yield* Ref.make(false),
-    historyUnavailable: yield* Ref.make(false),
-  };
+type FaultyApp = Readonly<{
+  faults: Faults;
+  server: LocalServer;
+  users: LocalServer["users"];
+  services: Context.Context<HeadlessApp>;
+}>;
 
-  return {
-    faults,
-    server,
-    users: server.users,
-    services: yield* Layer.build(appWith(server, faults)),
-  };
-});
+const useFaultyApp = (withHistory: boolean = false): Effect.Effect<FaultyApp> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
 
-it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
-  "the Dashboard across WebSession changes",
+      const faults: Faults = {
+        hold: yield* Ref.make(Option.none<Hold>()),
+        rejected: yield* Ref.make(false),
+        unavailable: yield* Ref.make(false),
+        historyUnavailable: yield* Ref.make(false),
+      };
+
+      const services = yield* Layer.build(appWith(server, faults));
+
+      if (withHistory) {
+        yield* seedHistory(server).pipe(Effect.provideContext(services));
+      }
+
+      return {
+        faults,
+        server,
+        users: server.users,
+        services,
+      };
+    })
+  );
+
+const dashboardLayer = Layer.merge(BunServices.layer, nativeHttpClient);
+
+it.layer(dashboardLayer, { excludeTestServices: true })(
+  "the Dashboard across WebSession changes with an empty ledger",
   (it) => {
+    useLocalServer();
+    const faultyApp = useFaultyApp();
+
     it.effect(
       "writes a Dashboard read that outlives its WebSession only to the retired session",
       () =>
@@ -189,8 +217,12 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
             );
 
             yield* Deferred.await(hold.entered);
-            yield* runCommand(Logout.make({}));
-            yield* runCommand(Login.make({ as: "bob" }));
+
+            const owner = yield* WebSessionOwner;
+            const approval = yield* LoginApproval;
+
+            yield* owner.logout;
+            yield* loginAs(owner, approval, "bob");
             yield* Deferred.succeed(hold.release, undefined);
             yield* Fiber.join(late);
 
@@ -272,12 +304,18 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         }).pipe(Effect.provideContext(services));
       })
     );
+  }
+);
+
+it.layer(dashboardLayer, { excludeTestServices: true })(
+  "the Dashboard across WebSession changes with seeded history",
+  (it) => {
+    useLocalServer();
+    const faultyApp = useFaultyApp(true);
 
     it.effect("keeps the loaded history and retries an older page that failed", () =>
       Effect.gen(function* () {
-        const { faults, server, services } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
+        const { faults, services } = yield* faultyApp;
 
         yield* Effect.gen(function* () {
           const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -297,9 +335,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
     it.effect("pages older transactions until the history ends", () =>
       Effect.gen(function* () {
-        const { server, services } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
+        const { services } = yield* faultyApp;
 
         yield* Effect.gen(function* () {
           const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -319,9 +355,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
     it.effect("drops an older page that outlives its WebSession", () =>
       Effect.gen(function* () {
-        const { faults, server, services, users } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
+        const { faults, services, users } = yield* faultyApp;
 
         yield* Effect.gen(function* () {
           yield* runCommand(Login.make({ as: "alice" }));
@@ -337,8 +371,12 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           const late = yield* Effect.forkChild(runCommand(MoreTransactions.make({})));
 
           yield* Deferred.await(hold.entered);
-          yield* runCommand(Logout.make({}));
-          yield* runCommand(Login.make({ as: "bob" }));
+
+          const owner = yield* WebSessionOwner;
+          const approval = yield* LoginApproval;
+
+          yield* owner.logout;
+          yield* loginAs(owner, approval, "bob");
           yield* Deferred.succeed(hold.release, undefined);
           yield* Fiber.join(late);
 

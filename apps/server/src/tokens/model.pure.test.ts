@@ -226,7 +226,7 @@ it("keeps fixed PAT expiration independent from successful use", () => {
 
   const invalidRevocationBeforeUnusedCreation = decodeToken({
     ...validToken,
-    revokedAt: Option.some(DateTime.subtractDuration(createdAt, "1 millis")),
+    revokedAt: createdAt.pipe(DateTime.subtractDuration("1 millis"), Option.some),
   });
 
   expect(Result.isSuccess(decodeToken(validToken))).toBe(true);

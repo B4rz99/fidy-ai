@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { Effect, Exit, Fiber, Layer, Option, Predicate, Schedule, Schema, Tracer } from "effect";
+import { Effect, Exit, Fiber, Layer, Option, Predicate, Schema, Tracer } from "effect";
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
@@ -43,7 +43,7 @@ const fixturePublicCode = Schema.decodeSync(Approve.fields.publicCode)("BCDF-GHJ
 
 const abandonedBridgePort = 4197;
 
-const endedSpans: Array<Readonly<{ name: string; exit: Exit.Exit<unknown, unknown> }>> = [];
+const loginEnded = Promise.withResolvers<Exit.Exit<unknown, unknown>>();
 
 const recordingTracer = Tracer.make({
   span: (options) => {
@@ -51,7 +51,7 @@ const recordingTracer = Tracer.make({
     const end = span.end.bind(span);
 
     span.end = (endTime, exit): void => {
-      endedSpans.push({ name: span.name, exit });
+      if (span.name === "WebSessionOwner.login") loginEnded.resolve(exit);
       end(endTime, exit);
     };
 
@@ -59,10 +59,7 @@ const recordingTracer = Tracer.make({
   },
 });
 
-const isLoginSpan = (span: (typeof endedSpans)[number]): boolean =>
-  span.name === "WebSessionOwner.login";
-
-const endedLogin = Effect.sync(() => endedSpans.find(isLoginSpan));
+const endedLogin = Effect.tryPromise(() => loginEnded.promise).pipe(Effect.orDie);
 
 const abandonLoginAtApproval = Effect.acquireRelease(
   Effect.sync(() => {
@@ -224,11 +221,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           Effect.forkScoped
         );
 
-        yield* endedLogin.pipe(
-          Effect.filterOrFail(Predicate.isNotUndefined),
-          Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") }),
-          Effect.map(({ exit }) => expect(Exit.hasInterrupts(exit)).toBe(true))
-        );
+        expect(Exit.hasInterrupts(yield* endedLogin)).toBe(true);
       })
     );
 
@@ -239,12 +232,13 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         const pending = yield* sendRemoteCommand(State.make({}), {
           fixtureOrigin: server.fixtures,
           port: guardedBridgePort,
-        }).pipe(Effect.scoped, Effect.forkChild);
+        }).pipe(Effect.scoped, Effect.forkChild({ startImmediately: true }));
 
-        yield* (yield* HttpClient.HttpClient).get(`http://127.0.0.1:${guardedBridgePort}`).pipe(
-          Effect.filterOrFail((response) => response.status === upgradeRequired),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        const page = yield* (yield* HttpClient.HttpClient).get(
+          `http://127.0.0.1:${guardedBridgePort}`
         );
+
+        expect(page.status).toBe(upgradeRequired);
 
         expect(yield* firstEvent({ origin: "https://attacker.example" })).toBe("close");
         expect(yield* firstEvent({ origin: `http://attacker.example:${guardedBridgePort}` })).toBe(

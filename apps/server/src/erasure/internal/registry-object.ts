@@ -31,7 +31,7 @@ export const registryBody = (
     storageClass: object.storageClass,
     writeHttpMetadata: (headers) => object.writeHttpMetadata(headers),
     body: response.body ?? new ReadableStream(),
-    get bodyUsed() {
+    get bodyUsed(): boolean {
       return response.bodyUsed;
     },
     text: () => response.text(),

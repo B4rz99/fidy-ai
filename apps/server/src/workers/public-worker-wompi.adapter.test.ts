@@ -14,7 +14,7 @@ const workerEnvironment = (
   PAT_ADMISSION_KEY: "test-only-admission-key-with-32-bytes",
   RELEASE_GIT_SHA: "e".repeat(40),
   CORE: {
-    fetch: (input) => {
+    fetch: (input): Promise<Response> => {
       receive(new Request(input).headers);
 
       return Promise.resolve(new Response(null, { status: 204 }));

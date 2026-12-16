@@ -74,7 +74,7 @@ const providerReplies = (
   new Map<string, () => Reply>([
     [
       "/web/pairings",
-      () => ({
+      (): Reply => ({
         status: 200,
         body: {
           pairingId: "30000000-0000-4000-8000-000000000001",
@@ -87,10 +87,10 @@ const providerReplies = (
     ],
     [
       "/web/providers/google/start",
-      () => ({ status: 200, body: { authorizationUrl: "about:blank#authorize" } }),
+      (): Reply => ({ status: 200, body: { authorizationUrl: "about:blank#authorize" } }),
     ],
     ["/web/providers/google/status", statusReplies(verification)],
-    ["/web/providers/google/link", () => link],
+    ["/web/providers/google/link", (): Reply => link],
   ]);
 
 const fakeTransport = (

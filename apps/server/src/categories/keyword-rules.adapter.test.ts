@@ -1,19 +1,16 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import {
-  alice,
-  bob,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
   category as retainedCategory,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 import { KeywordRuleResponse, ListKeywordRulesResponse } from "./declarations";
 import { CreateTransactionResponse } from "~/transactions/declarations";
-
-const userA = alice.user;
 
 const domicilios = "10000000-0000-4000-8000-000000000002";
 
@@ -87,10 +84,13 @@ type Send = Readonly<{ path: string; method: "GET" | "POST" | "PUT" | "DELETE" }
     }>
   >;
 
-type Journey = Effect.Success<typeof nativeTransactionJourney>;
+afterAll(closeSharedNativeRuntimes);
+
+type Journey = Effect.Success<typeof sharedNativeTransactionJourney>;
 
 const setup = Effect.gen(function* () {
-  const db = yield* nativeTransactionJourney;
+  const db = yield* sharedNativeTransactionJourney;
+  const [alice, bob] = db.subjects;
   const sessions = [alice.bearer, bob.bearer] as const;
 
   const send = ({
@@ -124,7 +124,7 @@ const setup = Effect.gen(function* () {
     );
   };
 
-  return { db, send, sessions };
+  return { db, send, sessions, userA: alice.user };
 });
 
 type SendFn = (input: Send) => Promise<Response>;
@@ -190,7 +190,7 @@ const issuePAT = Effect.fn(function* ({
   const bearer = "fin_" + String(index).repeat(8) + "_" + "p".repeat(43);
   yield* seedNativePAT({
     db,
-    userId: alice.user,
+    userId: db.subjects[0].user,
     token: bearer,
     scopes,
     current: yield* Clock.currentTimeMillis,
@@ -382,7 +382,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("rejects a case- and accent-folded duplicate keyword without a partial effect", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
       expect(
         (yield* awaitPromise(createRule({ send, session: sessions[0], keyword: "Rappi" }))).status
       ).toBe(201);
@@ -403,7 +403,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rejects an unknown Category, an oversized keyword, and a malformed body without storing a rule",
     () =>
       Effect.gen(function* () {
-        const { db, send, sessions } = yield* setup;
+        const { db, send, sessions, userA } = yield* setup;
         expect(
           (yield* awaitPromise(
             createRule({
@@ -448,7 +448,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "refuses excess rules but allows replacement at capacity and reuses a deleted slot",
     () =>
       Effect.gen(function* () {
-        const { db, send, sessions } = yield* setup;
+        const { db, send, sessions, userA } = yield* setup;
         const current = clock();
         yield* native(() =>
           db.exec("INSERT INTO categories VALUES (?,'Domicilios',22)", domicilios)
@@ -536,7 +536,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("rolls back a retained Category when the keyword limit rejects the create", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
       const current = clock();
 
       expect(
@@ -605,7 +605,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("updates and deletes only the caller's own rule", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
 
       const created = (yield* decodeJson(
         RuleEnvelope,
@@ -706,7 +706,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "applies an explicit Category, then the most specific caller rule, then the direction fallback",
     () =>
       Effect.gen(function* () {
-        const { db, send, sessions } = yield* setup;
+        const { db, send, sessions, userA } = yield* setup;
         yield* awaitPromise(createRule({ send, session: sessions[0], keyword: "Rappi" }));
         yield* awaitPromise(
           createRule({ send, session: sessions[0], keyword: "Rappi Turbo", categoryId: mercado })
@@ -760,7 +760,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps a prior Transaction Category when its rule is replaced and when it is deleted",
     () =>
       Effect.gen(function* () {
-        const { db, send, sessions } = yield* setup;
+        const { db, send, sessions, userA } = yield* setup;
 
         const created = (yield* decodeJson(
           RuleEnvelope,
@@ -830,7 +830,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("stores no rule when its guarded audit evidence cannot commit", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
       yield* awaitPromise(
         db.exec(`CREATE TRIGGER refuse_keyword_rule_audit BEFORE INSERT ON audit_entries WHEN NEW.record_type='session_call' AND NEW.operation = 'categories.createKeywordRule' AND NEW.outcome = 'success'
     BEGIN SELECT RAISE(IGNORE); END`)
@@ -853,7 +853,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("lets a write-scoped PAT manage rules while a read-scoped PAT cannot", () =>
     Effect.gen(function* () {
-      const { db, send } = yield* setup;
+      const { db, send, userA } = yield* setup;
 
       const writer = (yield* issuePAT({ db, scopes: ["write"], index: 1 })).bearer;
       const reader = (yield* issuePAT({ db, scopes: ["read"], index: 2 })).bearer;
@@ -912,7 +912,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("refuses a rule change from a revoked WebSession without storing anything", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
       yield* awaitPromise(
         db
           .exec("UPDATE web_sessions SET revoked_at_ms = ? WHERE user_id = ?", clock(), userA)
@@ -930,7 +930,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("refuses cookie-admitted keyword-rule work without the matching browser Origin", () =>
     Effect.gen(function* () {
-      const { db, send, sessions } = yield* setup;
+      const { db, send, sessions, userA } = yield* setup;
 
       const created = (yield* decodeJson(
         RuleEnvelope,
@@ -1018,7 +1018,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       yield* native(() =>
         db.exec(
           "UPDATE web_sessions SET idle_expires_at_ms=created_at_ms+1 WHERE id=?",
-          alice.session
+          db.subjects[0].session
         )
       );
       expect(

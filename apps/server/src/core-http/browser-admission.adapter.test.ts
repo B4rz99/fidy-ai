@@ -2,7 +2,7 @@ import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { oauthPaths } from "~/oauth-agents/declarations";
 import { operationCatalog } from "~/api";
 import { canonicalAllowanceHeaders } from "~/quotas/declarations";
@@ -10,10 +10,11 @@ import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { native, nativeLostReadPlatform } from "~/test-support/user-store.test-fixture";
 import {
-  alice,
-  bob,
-  makeNativeTransactionJourney,
+  closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
+
+afterAll(closeSharedNativeRuntimes);
 
 const listings = [
   ["pats.listPATs", ""],
@@ -36,7 +37,8 @@ const endpoints = listings.map(([id, query]) => {
 });
 
 const fixture = Effect.gen(function* () {
-  const store = yield* makeNativeTransactionJourney(undefined, nativeLostReadPlatform);
+  const store = yield* makeSharedNativeTransactionJourney(nativeLostReadPlatform);
+  const [alice, bob] = store.subjects;
 
   const sql = (
     ...args: Parameters<typeof store.exec>
@@ -75,17 +77,17 @@ const fixture = Effect.gen(function* () {
       "SELECT (SELECT count(*) FROM audit_entries) AS audit,(SELECT count(*) FROM canonical_request_buckets) AS buckets,(SELECT count(*) FROM canonical_request_leases) AS leases,(SELECT count(*) FROM commercial_allowance_consumptions) AS charges"
     );
 
-  return { store, sql, request, counts, now };
+  return { store, alice, bob, sql, request, counts, now };
 });
 
-const refusedHeaders: ReadonlyArray<Record<string, string>> = [
+type Subject = Effect.Success<typeof fixture>;
+
+const refusedHeaders = (subject: Subject): ReadonlyArray<Record<string, string>> => [
   { authorization: "Bearer invalid" },
   { "Fidy-Session-Binding": "" },
-  { "Fidy-Session-Binding": bob.session },
+  { "Fidy-Session-Binding": subject.bob.session },
   { cookie: "" },
 ];
-
-type Subject = Effect.Success<typeof fixture>;
 
 type Endpoint = (typeof endpoints)[number];
 
@@ -104,9 +106,13 @@ const wrongCredentials = Effect.fnUntraced(function* (subject: Subject) {
   yield* Effect.forEach(
     endpoints,
     (target) =>
-      Effect.forEach(refusedHeaders, (headers) => refusedCredential(subject, target, headers), {
-        discard: true,
-      }),
+      Effect.forEach(
+        refusedHeaders(subject),
+        (headers) => refusedCredential(subject, target, headers),
+        {
+          discard: true,
+        }
+      ),
     { discard: true }
   );
 
@@ -123,6 +129,7 @@ const refusedListing = Effect.fnUntraced(function* (
 });
 
 const mismatchedCookie = Effect.fnUntraced(function* (
+  { alice, bob }: Pick<Subject, "alice" | "bob">,
   core: Awaited<ReturnType<Miniflare["getWorker"]>>,
   [method, path]: readonly [string, string]
 ) {
@@ -179,6 +186,7 @@ const lostReplyListing = Effect.fnUntraced(function* (subject: Subject, target: 
 
 const refusedStanding = Effect.fnUntraced(function* (mode: "revoked" | "expired" | "withdrawn") {
   const subject = yield* fixture;
+  const { alice } = subject;
 
   if (mode === "revoked") {
     yield* subject.sql(
@@ -251,7 +259,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const before = yield* subject.counts();
 
-        yield* Effect.forEach(routes, (route) => mismatchedCookie(core, route), { discard: true });
+        yield* Effect.forEach(routes, (route) => mismatchedCookie(subject, core, route), {
+          discard: true,
+        });
 
         expect(yield* subject.counts()).toEqual(before);
       })
@@ -267,6 +277,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("preserves each User's quota, active leases and complete listing response", () =>
     Effect.gen(function* () {
       const subject = yield* fixture;
+      const { alice, bob } = subject;
       yield* subject.sql(
         "INSERT INTO canonical_request_leases VALUES('own',?,?)",
         alice.user,
@@ -310,6 +321,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     (pressure) =>
       Effect.gen(function* () {
         const subject = yield* fixture;
+        const { alice } = subject;
 
         if (pressure === "rate") {
           yield* subject.sql(

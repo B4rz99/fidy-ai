@@ -60,7 +60,7 @@ export const useLogoutAction = ({
   return {
     waiting: status.waiting,
     failed: AsyncResult.isFailure(status) && !Cause.hasInterruptsOnly(status.cause),
-    onLogout: () => {
+    onLogout: (): void => {
       if (status.waiting) return;
       completeLogoutNavigation({
         completeLogout,

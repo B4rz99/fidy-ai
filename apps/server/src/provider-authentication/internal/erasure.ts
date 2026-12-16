@@ -1,6 +1,7 @@
 import { Data } from "effect";
 import { browserPairingsForErasureQuery } from "~/browser-login/browser-login";
 import type { ErasureProjection } from "~/erasure-store/erasure-store-contract";
+import type { OwnedStatement } from "~/owner-write/declarations";
 
 const Quiescence = Data.taggedEnum<ErasureProjection["quiescence"]>();
 
@@ -53,7 +54,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
     dependencies: ["provider_authentication_attempts"],
     quiescence: Quiescence.Synchronous(),
 
-    candidates: (userId) => {
+    candidates: (userId): OwnedStatement => {
       const pairings = browserPairingsForErasureQuery(userId);
 
       return {
@@ -61,7 +62,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
         params: pairings.params,
       };
     },
-    remaining: (userId) => {
+    remaining: (userId): OwnedStatement => {
       const pairings = browserPairingsForErasureQuery(userId);
 
       return {
@@ -69,7 +70,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
         params: pairings.params,
       };
     },
-    remove: (scope) => {
+    remove: (scope): ReadonlyArray<OwnedStatement> => {
       const pairings = browserPairingsForErasureQuery(scope.userId);
 
       return [
@@ -86,7 +87,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
     dependencies: ["provider_authentication_attempts"],
     quiescence: Quiescence.Synchronous(),
 
-    candidates: (userId) => {
+    candidates: (userId): OwnedStatement => {
       const pairings = browserPairingsForErasureQuery(userId);
 
       return {
@@ -94,7 +95,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
         params: pairings.params,
       };
     },
-    remaining: (userId) => {
+    remaining: (userId): OwnedStatement => {
       const pairings = browserPairingsForErasureQuery(userId);
 
       return {
@@ -102,7 +103,7 @@ export const projections: ReadonlyArray<ErasureProjection> = [
         params: pairings.params,
       };
     },
-    remove: (scope) => {
+    remove: (scope): ReadonlyArray<OwnedStatement> => {
       const pairings = browserPairingsForErasureQuery(scope.userId);
 
       return [

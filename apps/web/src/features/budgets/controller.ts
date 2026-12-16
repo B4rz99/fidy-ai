@@ -263,7 +263,7 @@ const useBudgetSubmission = (apiClient: FidyClient): BudgetSubmission => {
   return {
     refreshProjections,
     pending: () => admission.current,
-    reset: () => {
+    reset: (): void => {
       admission.current = false;
     },
     submit: (write: OwnedWrite, complete: (outcome: WriteOutcome) => void): void => {
@@ -305,10 +305,10 @@ const makeMonthNavigation = (): MonthNavigation => {
   };
 
   return {
-    defer: (navigate) => {
+    defer: (navigate): void => {
       destination = Option.some(navigate);
     },
-    finish: () => {
+    finish: (): void => {
       const next = destination;
       reset();
       Option.match(next, { onNone: () => undefined, onSome: (navigate) => navigate() });
@@ -348,7 +348,7 @@ const budgetMonthNavigation = ({
   pending: () => boolean;
   navigation: MonthNavigation;
 }>): Pick<BudgetEditing, "moveMonth"> => ({
-  moveMonth: (navigate) => {
+  moveMonth: (navigate): void => {
     const context = lifetime.current();
 
     if (Option.isNone(context) || context.value.saveState === "uncertain") return;
@@ -704,12 +704,12 @@ const budgetEditActions = (
     write: budgetEditWrite(input),
     remove,
     changeRow: budgetInlineChange(input),
-    discardInline: () => {
+    discardInline: (): void => {
       if (Option.isNone(current()) || pending()) return;
       retire();
       update({ inlineDraft: Option.none(), saveState: "idle" });
     },
-    openEditor: (value) => {
+    openEditor: (value): void => {
       const context = current();
 
       if (
@@ -898,7 +898,7 @@ const budgetEditing = (data: MonthData, writes: BudgetWrites): BudgetEditing => 
     }),
   configureCategory: (status: BudgetStatus) =>
     Option.map(rowDraft({ status, categories: data.categories }), writes.openEditor),
-  configureGroup: (group: string) => {
+  configureGroup: (group: string): void => {
     const statuses = data.report.statuses.filter(
       (status) => groupFor({ status, categories: data.categories }) === group
     );
@@ -913,7 +913,7 @@ const budgetEditing = (data: MonthData, writes: BudgetWrites): BudgetEditing => 
       )
     );
   },
-  freezePlan: () => {
+  freezePlan: (): void => {
     const first = data.report.statuses[0];
 
     Option.fromUndefinedOr(first).pipe(

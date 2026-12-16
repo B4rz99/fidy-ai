@@ -180,35 +180,35 @@ const makePairingSecretClosure = (): PairingSecretClosure => {
 
   return {
     active: () => activePairing,
-    setActive: (pairing) => {
+    setActive: (pairing): void => {
       activePairing = Option.some(pairing);
     },
-    stageEmail: (email) => {
+    stageEmail: (email): void => {
       requestedEmail = Option.some(email);
       rememberedEmail = Option.some(email);
     },
-    stageCombinedCode: (combinedCode) => {
+    stageCombinedCode: (combinedCode): void => {
       submittedCombinedCode = Option.some(combinedCode);
     },
-    takeEmail: () => {
+    takeEmail: (): Option.Option<EmailAddress> => {
       const value = requestedEmail;
       requestedEmail = Option.none();
 
       return value;
     },
-    stageResend: () => {
+    stageResend: (): boolean => {
       if (Option.isNone(rememberedEmail)) return false;
       requestedEmail = rememberedEmail;
 
       return true;
     },
-    takeCombinedCode: () => {
+    takeCombinedCode: (): Option.Option<EmailVerificationCode> => {
       const value = submittedCombinedCode;
       submittedCombinedCode = Option.none();
 
       return value;
     },
-    clear: () => {
+    clear: (): void => {
       activePairing = Option.none();
       requestedEmail = Option.none();
       rememberedEmail = Option.none();
@@ -218,7 +218,7 @@ const makePairingSecretClosure = (): PairingSecretClosure => {
     },
     generation: () => generation,
     emailRetryAt: () => emailRetryAt,
-    setEmailRetryAt: (deadline) => {
+    setEmailRetryAt: (deadline): void => {
       emailRetryAt = deadline;
     },
   };
@@ -642,7 +642,7 @@ export const useBrowserLoginPairing = (): BrowserLoginPairing => {
     state,
     start,
     restart,
-    cancel: () => {
+    cancel: (): void => {
       clear();
       changeState(BrowserLoginPairingViewState.Idle());
     },

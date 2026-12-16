@@ -1,15 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import { Effect, Option, Redacted } from "effect";
-import { recording } from "~/test-support/recording.test-fixture";
-import { UserStore as NativeUser } from "~/test-support/settled-worker.test-fixture";
+import { recording } from "./recording.test-fixture";
+import { UserStore as NativeUser } from "./settled-worker.test-fixture";
 import {
   type ConnectionAdapters,
   ConnectionAuthorizationUnavailable,
 } from "~/connections/connections-contract";
 
-export { default } from "~/test-support/settled-worker.test-fixture";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/test-support/settled-worker.test-fixture";
+export * from "./settled-worker.test-fixture";
 
 export { Erasure } from "~/erasure-store/case-alarm.test-fixture";
 

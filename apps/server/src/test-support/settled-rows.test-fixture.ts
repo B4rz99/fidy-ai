@@ -24,7 +24,6 @@ export type SettledRows = Readonly<{
 
 const observed = new WeakMap<SqlStorage, SettledRows>();
 
-/** Resolves once `sql` returns rows in a Durable Object whose storage has a settled-rows observer. */
 export const untilRows = (
   db: SqlStorage,
   sql: string,
@@ -81,14 +80,6 @@ const observeWrites = (storage: DurableObjectStorage, notified: Notified): void 
   });
 };
 
-/**
- * Answers a settled-rows query once it returns rows. Every SQL statement and storage transaction
- * the Durable Object runs schedules a recheck, so writes made after a response, in an alarm, or in
- * `waitUntil` work wake waiters as well. Rechecks wait until open storage transactions finish so
- * waiters never observe uncommitted rows. Writes a test makes through Miniflare's
- * `unsafeGetDurableObjectStorage` run outside the Durable Object's JavaScript and cannot wake
- * waiters: a test makes those writes before it waits, or releases held work through a fetch.
- */
 export const settledRowsOf = (storage: DurableObjectStorage): SettledRows => {
   const waiters = new Set<Waiter>();
   const query = storage.sql.exec.bind(storage.sql);

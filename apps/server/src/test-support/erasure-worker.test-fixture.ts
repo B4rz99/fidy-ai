@@ -4,9 +4,9 @@ import {
 } from "./settled-worker.test-fixture";
 import { Erasure as NativeErasure } from "~/erasure-store/case-alarm.test-fixture";
 
-export { default } from "~/test-support/settled-worker.test-fixture";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/test-support/settled-worker.test-fixture";
+export * from "./settled-worker.test-fixture";
 
 type UserEnvironment = ConstructorParameters<typeof NativeUser>[1];
 

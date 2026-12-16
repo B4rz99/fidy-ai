@@ -8,9 +8,9 @@ import {
   loginVerifyUrl,
 } from "~/email-authentication/email-authentication-contract";
 
-export { default } from "~/test-support/settled-worker.test-fixture";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/test-support/settled-worker.test-fixture";
+export * from "./settled-worker.test-fixture";
 
 const revokeUrl = "https://fixture.invalid/revoke-mailbox";
 

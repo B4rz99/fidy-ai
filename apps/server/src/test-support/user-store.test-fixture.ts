@@ -86,7 +86,6 @@ export const settledCount =
 
 export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
 
-/** Waits until a Worker isolate with virtual timers scheduled `count` timers in a delay range. */
 export const scheduledTimers =
   (owner: SettledOwner) =>
   (range: Readonly<{ count: number; minDelay: number; maxDelay: number }>): Effect.Effect<void> =>
@@ -102,7 +101,6 @@ export const scheduledTimers =
       )
     ).pipe(Effect.asVoid);
 
-/** Moves virtual time forward in a Worker isolate with virtual timers, firing due timers. */
 export const advanceTimers =
   (owner: SettledOwner) =>
   (milliseconds: number): Effect.Effect<void> =>
@@ -148,7 +146,6 @@ type WorkflowIntrospection = Readonly<{
   unsafeWaitForStatus: (id: string, status: InstanceStatus["status"]) => Promise<void>;
 }>;
 
-/** Resolves once a Workflow instance reaches `status`, through Miniflare's Workflow binding. */
 export const workflowReaches =
   (runtime: Miniflare) =>
   ({

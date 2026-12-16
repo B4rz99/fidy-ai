@@ -290,6 +290,27 @@ What review looks for:
   error class is part of the contract, compare the whole `Exit` with `assert.deepStrictEqual` so a
   structurally identical instance of the wrong class cannot pass.
 
+### Waiting in tests
+
+Tests never wait on the wall clock: no sleeps, timeouts or interval polls. Await the signal that
+ends the wait, and drive code that waits by time with `TestClock` or fake timers.
+
+- **Durable Object rows:** `settledRows` and `settledCount` in `src/test-support/user-store.test-fixture.ts`
+  answer once a query returns rows. Every statement the object runs, including after a response, in
+  an alarm or in `waitUntil`, rechecks waiters after its transaction commits. Writes a test makes
+  through `unsafeGetDurableObjectStorage` run outside the object and wake no waiter, so make them
+  before waiting.
+- **Fixture events:** a fixture records what it saw with `recording` and answers `?atLeast=N`. A
+  stateless Worker request cannot await a promise another request resolves, because the runtime
+  cancels it as hung, so stateless fixtures record into the `FixtureLedger` Durable Object.
+- **Workflows:** `workflowReaches` awaits a Workflow instance status.
+- **Timers inside Workers:** a platform created with `virtualTimersDeployment` holds every timer
+  of a second or more until the test advances it with `advanceTimers`, after `scheduledTimers`
+  confirms the timers are pending.
+- **Child processes:** a child signals readiness on stdout, through the test server, or by
+  renaming a finished file. A child that only idles until the test kills it may keep an interval
+  or a long sleep.
+
 ### Worked example: contract, not plumbing
 
 For `Money`, test the exported schema against the Currency's declared precision:

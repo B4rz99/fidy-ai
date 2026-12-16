@@ -11,7 +11,6 @@ export type Recording<Item> = Readonly<{
   answer: (url: URL) => Promise<Response>;
 }>;
 
-/** An in-memory record a fixture appends to; readers can wait until it holds at least N items. */
 export const recording = <Item>(): Recording<Item> => {
   const items: Item[] = [];
   const waiters = new Set<Waiter<Item>>();

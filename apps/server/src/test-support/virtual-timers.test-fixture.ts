@@ -1,12 +1,6 @@
 import { Option, Schema } from "effect";
 import { recording } from "./recording.test-fixture";
 
-/**
- * Fake timers for a Worker isolate. Once installed, every timer of at least `thresholdMs` is
- * held in a virtual queue instead of the runtime's clock and fires only when a test advances
- * virtual time. Shorter timers, such as scheduler yields, still run on the runtime clock.
- * Tests wait on pending timers, never on timers that already fired or were cleared.
- */
 const thresholdMs = 1000;
 
 const virtualTimersUrl = "https://fixture.invalid/virtual-timers";
@@ -73,10 +67,6 @@ const advance = (milliseconds: number): void => {
   }
 };
 
-/**
- * `?scheduled=N&minDelay=A&maxDelay=B` waits until N pending virtual timers have a delay in
- * [A, B]; `?advance=MS` moves virtual time forward and fires every timer that became due.
- */
 export const answerVirtualTimers = (request: Request): Option.Option<Promise<Response>> => {
   const url = new URL(request.url);
 

@@ -1,17 +1,17 @@
 {
   "files": {
     "src/insights/decisions.pure.ts": {
-      "sourceSha256": "25872e1875ddd473a3f9af14d3019a50b19b664a9cd5c44a9d747ebed49a8d4f",
+      "sourceSha256": "2bb7161ec187c1337cf38fafe849c355c059e52fc0ae938c2c430901ec878f38",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 80,
-              "line": 91
+              "line": 105
             },
             "start": {
               "column": 3,
-              "line": 91
+              "line": 105
             }
           },
           "mutatorName": "CallExpression",
@@ -23,11 +23,11 @@
           "location": {
             "end": {
               "column": 60,
-              "line": 81
+              "line": 90
             },
             "start": {
               "column": 25,
-              "line": 81
+              "line": 90
             }
           },
           "mutatorName": "EqualityOperator",
@@ -39,11 +39,11 @@
           "location": {
             "end": {
               "column": 74,
-              "line": 81
+              "line": 90
             },
             "start": {
               "column": 62,
-              "line": 81
+              "line": 90
             }
           },
           "mutatorName": "AssignmentOperator",
@@ -55,11 +55,11 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 204
+              "line": 221
             },
             "start": {
               "column": 7,
-              "line": 204
+              "line": 221
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -71,11 +71,11 @@
           "location": {
             "end": {
               "column": 71,
-              "line": 204
+              "line": 221
             },
             "start": {
               "column": 7,
-              "line": 204
+              "line": 221
             }
           },
           "mutatorName": "EqualityOperator",
@@ -86,17 +86,17 @@
       ]
     },
     "src/recurring-plans/decisions.pure.ts": {
-      "sourceSha256": "0f973caaab2198636a09c0c2b4041226412a51ca48cc621d930d2d4fbaba0493",
+      "sourceSha256": "b4f21bf30c465aa10ad8a96bf6f27277913eba5ad224acff417efe717dcdc7ca",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 81,
-              "line": 41
+              "line": 53
             },
             "start": {
               "column": 61,
-              "line": 41
+              "line": 53
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -108,11 +108,11 @@
           "location": {
             "end": {
               "column": 45,
-              "line": 361
+              "line": 489
             },
             "start": {
               "column": 43,
-              "line": 361
+              "line": 489
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -124,11 +124,11 @@
           "location": {
             "end": {
               "column": 18,
-              "line": 402
+              "line": 547
             },
             "start": {
               "column": 14,
-              "line": 402
+              "line": 547
             }
           },
           "mutatorName": "BooleanLiteral",
@@ -140,11 +140,11 @@
           "location": {
             "end": {
               "column": 83,
-              "line": 63
+              "line": 77
             },
             "start": {
               "column": 18,
-              "line": 63
+              "line": 77
             }
           },
           "mutatorName": "ArithmeticOperator",
@@ -155,28 +155,12 @@
         {
           "location": {
             "end": {
-              "column": 29,
-              "line": 64
-            },
-            "start": {
-              "column": 27,
-              "line": 64
-            }
-          },
-          "mutatorName": "ArrayDeclaration",
-          "replacement": "[\"Stryker was here\"]",
-          "original": "[]",
-          "reason": "The extra allocated string sentinel is not a UUID and cannot equal any validated RecurringMatchFact identity. It therefore excludes no additional candidate."
-        },
-        {
-          "location": {
-            "end": {
               "column": 74,
-              "line": 66
+              "line": 80
             },
             "start": {
               "column": 19,
-              "line": 66
+              "line": 80
             }
           },
           "mutatorName": "ArithmeticOperator",
@@ -188,11 +172,11 @@
           "location": {
             "end": {
               "column": 70,
-              "line": 67
+              "line": 81
             },
             "start": {
               "column": 25,
-              "line": 67
+              "line": 81
             }
           },
           "mutatorName": "MethodExpression",
@@ -204,11 +188,11 @@
           "location": {
             "end": {
               "column": 41,
-              "line": 83
+              "line": 99
             },
             "start": {
               "column": 15,
-              "line": 83
+              "line": 99
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -220,11 +204,11 @@
           "location": {
             "end": {
               "column": 67,
-              "line": 83
+              "line": 99
             },
             "start": {
               "column": 45,
-              "line": 83
+              "line": 99
             }
           },
           "mutatorName": "EqualityOperator",
@@ -236,11 +220,11 @@
           "location": {
             "end": {
               "column": 29,
-              "line": 181
+              "line": 258
             },
             "start": {
               "column": 5,
-              "line": 181
+              "line": 258
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -252,11 +236,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 229
+              "line": 313
             },
             "start": {
               "column": 13,
-              "line": 229
+              "line": 313
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -268,11 +252,11 @@
           "location": {
             "end": {
               "column": 33,
-              "line": 229
+              "line": 313
             },
             "start": {
               "column": 13,
-              "line": 229
+              "line": 313
             }
           },
           "mutatorName": "EqualityOperator",
@@ -284,11 +268,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 318
+              "line": 442
             },
             "start": {
               "column": 10,
-              "line": 318
+              "line": 442
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -300,11 +284,11 @@
           "location": {
             "end": {
               "column": 40,
-              "line": 361
+              "line": 489
             },
             "start": {
               "column": 7,
-              "line": 361
+              "line": 489
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -316,11 +300,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 401
+              "line": 545
             },
             "start": {
               "column": 11,
-              "line": 401
+              "line": 545
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -332,11 +316,11 @@
           "location": {
             "end": {
               "column": 26,
-              "line": 671
+              "line": 895
             },
             "start": {
               "column": 7,
-              "line": 671
+              "line": 895
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -364,27 +348,6 @@
           "replacement": "pending <= 0",
           "original": "pending < 0",
           "reason": "The outer pending === 0 branch has already returned None. In the remaining branch pending can only be negative or positive, so pending < 0 and pending <= 0 choose the same terminal entry."
-        }
-      ]
-    },
-    "src/categories/internal/rules.pure.ts": {
-      "sourceSha256": "7d0667fea58520d7484d29503d526ecc8988d74d4377ae20d29afe55546f2594",
-      "mutants": [
-        {
-          "location": {
-            "end": {
-              "column": 36,
-              "line": 57
-            },
-            "start": {
-              "column": 11,
-              "line": 57
-            }
-          },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "true",
-          "original": "excluding._tag === \"Some\"",
-          "reason": "None has no value, and every KeywordRule identity is a defined UUID. Reading its absent value cannot exclude a real rule; Some still compares the same identity."
         }
       ]
     },
@@ -431,17 +394,17 @@
       ]
     },
     "src/ingestion/decisions.pure.ts": {
-      "sourceSha256": "240d3b5b4fba57354620d0ed6a3f991c1f4a9559209e8c0ba4674c3ac6d6bf01",
+      "sourceSha256": "c0525b437d9a6251e6effaacc80e30b9c0a4484193c23d3bee91c79d6ddf53f5",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -453,11 +416,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "LogicalOperator",
@@ -469,11 +432,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -485,11 +448,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 41
+              "line": 72
             },
             "start": {
               "column": 3,
-              "line": 41
+              "line": 72
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -501,11 +464,11 @@
           "location": {
             "end": {
               "column": 34,
-              "line": 42
+              "line": 73
             },
             "start": {
               "column": 3,
-              "line": 42
+              "line": 73
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -517,11 +480,11 @@
           "location": {
             "end": {
               "column": 30,
-              "line": 43
+              "line": 74
             },
             "start": {
               "column": 3,
-              "line": 43
+              "line": 74
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -533,11 +496,11 @@
           "location": {
             "end": {
               "column": 32,
-              "line": 44
+              "line": 75
             },
             "start": {
               "column": 3,
-              "line": 44
+              "line": 75
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -549,11 +512,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 45
+              "line": 76
             },
             "start": {
               "column": 3,
-              "line": 45
+              "line": 76
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -565,11 +528,11 @@
           "location": {
             "end": {
               "column": 36,
-              "line": 46
+              "line": 77
             },
             "start": {
               "column": 3,
-              "line": 46
+              "line": 77
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -580,28 +543,12 @@
         {
           "location": {
             "end": {
-              "column": 25,
-              "line": 58
+              "column": 40,
+              "line": 797
             },
             "start": {
-              "column": 11,
-              "line": 58
-            }
-          },
-          "mutatorName": "ConditionalExpression",
-          "replacement": "false",
-          "original": "parts.year < 1",
-          "reason": "Year 0000 either fails zoned construction or fails the calendar-parts round trip: the pinned named-zone formatter exposes a positive BCE year-of-era. GMT-style aliases that cannot be parsed also return None. Both paths retain the invalid-occurrence refusal without the early guard."
-        },
-        {
-          "location": {
-            "end": {
-              "column": 92,
-              "line": 632
-            },
-            "start": {
-              "column": 84,
-              "line": 632
+              "column": 32,
+              "line": 797
             }
           },
           "mutatorName": "ArrowFunction",
@@ -612,17 +559,17 @@
       ]
     },
     "src/insights/model.pure.ts": {
-      "sourceSha256": "24bda3fb6d1005f6c95f7d5376e21868d552ce5b110896975c1cfa642dbacea4",
+      "sourceSha256": "92b53159132ff0964cf15f6166acfb7d78a30826ae7859e0a6dfbf241dc6dbe5",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 57,
-              "line": 212
+              "line": 215
             },
             "start": {
               "column": 12,
-              "line": 212
+              "line": 215
             }
           },
           "mutatorName": "EqualityOperator",
@@ -634,11 +581,11 @@
           "location": {
             "end": {
               "column": 100,
-              "line": 214
+              "line": 218
             },
             "start": {
               "column": 59,
-              "line": 214
+              "line": 218
             }
           },
           "mutatorName": "EqualityOperator",
@@ -650,11 +597,11 @@
           "location": {
             "end": {
               "column": 55,
-              "line": 215
+              "line": 220
             },
             "start": {
               "column": 10,
-              "line": 215
+              "line": 220
             }
           },
           "mutatorName": "EqualityOperator",
@@ -665,17 +612,17 @@
       ]
     },
     "src/insights/weekly-summary/model.pure.ts": {
-      "sourceSha256": "5a00fc9870bef703c9596e53044894d66fb376199d133c056da1740515775e51",
+      "sourceSha256": "4b920a018e0633f57545034b342eb566f1a972d29fff17907c90dbc1c01c837c",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 73,
-              "line": 49
+              "line": 55
             },
             "start": {
               "column": 39,
-              "line": 49
+              "line": 55
             }
           },
           "mutatorName": "EqualityOperator",
@@ -687,11 +634,11 @@
           "location": {
             "end": {
               "column": 68,
-              "line": 69
+              "line": 78
             },
             "start": {
               "column": 7,
-              "line": 69
+              "line": 78
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -702,17 +649,17 @@
       ]
     },
     "src/insights/weekly-summary/decisions.pure.ts": {
-      "sourceSha256": "d9155134d13d2fa1e8614d1d339abb280da819ace605b340e9f7ab964e3b9bba",
+      "sourceSha256": "9d506d2a68bd5108d28bdbf85f9b1ed8d88de8999f5c49f6349bbbda679cd05e",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 45,
-              "line": 109
+              "line": 122
             },
             "start": {
               "column": 7,
-              "line": 109
+              "line": 122
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -723,17 +670,17 @@
       ]
     },
     "src/recurring/decisions.pure.ts": {
-      "sourceSha256": "aea0a84771131cf8212bea1ab25b3ce96060c5c97fa2e0ee0c38930efeb90d8b",
+      "sourceSha256": "643f03dca87d50adac9bf6ef05b564393ae292a15e1445b8208b5159bf91626a",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 32,
-              "line": 70
+              "line": 91
             },
             "start": {
               "column": 18,
-              "line": 70
+              "line": 91
             }
           },
           "mutatorName": "OptionalChaining",
@@ -745,11 +692,11 @@
           "location": {
             "end": {
               "column": 31,
-              "line": 71
+              "line": 92
             },
             "start": {
               "column": 17,
-              "line": 71
+              "line": 92
             }
           },
           "mutatorName": "OptionalChaining",
@@ -761,11 +708,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 72
+              "line": 94
             },
             "start": {
               "column": 7,
-              "line": 72
+              "line": 94
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -777,11 +724,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 72
+              "line": 94
             },
             "start": {
               "column": 7,
-              "line": 72
+              "line": 94
             }
           },
           "mutatorName": "LogicalOperator",
@@ -793,11 +740,11 @@
           "location": {
             "end": {
               "column": 27,
-              "line": 72
+              "line": 94
             },
             "start": {
               "column": 7,
-              "line": 72
+              "line": 94
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -809,11 +756,11 @@
           "location": {
             "end": {
               "column": 50,
-              "line": 72
+              "line": 94
             },
             "start": {
               "column": 31,
-              "line": 72
+              "line": 94
             }
           },
           "mutatorName": "ConditionalExpression",
@@ -825,11 +772,11 @@
           "location": {
             "end": {
               "column": 76,
-              "line": 87
+              "line": 115
             },
             "start": {
               "column": 74,
-              "line": 87
+              "line": 115
             }
           },
           "mutatorName": "ArrayDeclaration",
@@ -841,11 +788,11 @@
           "location": {
             "end": {
               "column": 49,
-              "line": 91
+              "line": 121
             },
             "start": {
               "column": 25,
-              "line": 91
+              "line": 121
             }
           },
           "mutatorName": "MethodExpression",
@@ -857,11 +804,11 @@
           "location": {
             "end": {
               "column": 88,
-              "line": 201
+              "line": 256
             },
             "start": {
               "column": 5,
-              "line": 201
+              "line": 256
             }
           },
           "mutatorName": "EqualityOperator",
@@ -951,17 +898,17 @@
       ]
     },
     "src/transactions/decisions.pure.ts": {
-      "sourceSha256": "349ddd583b4daf83b27482cf54fa4f3238b0c6b80f6e9bf41b6c2c2393833e18",
+      "sourceSha256": "78b2ac6dd572bc32f625c67acca850467bb1e0a8f5eac1ad36e3a08cd577f110",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 74,
-              "line": 56
+              "line": 62
             },
             "start": {
               "column": 5,
-              "line": 56
+              "line": 62
             }
           },
           "mutatorName": "EqualityOperator",
@@ -973,11 +920,11 @@
           "location": {
             "end": {
               "column": 75,
-              "line": 73
+              "line": 79
             },
             "start": {
               "column": 30,
-              "line": 73
+              "line": 79
             }
           },
           "mutatorName": "EqualityOperator",
@@ -988,17 +935,17 @@
       ]
     },
     "src/kernel/time.pure.ts": {
-      "sourceSha256": "e4626fa67316b2bfd7efb238d1e4dcb5d281fdbb99495f453b714c029ed73719",
+      "sourceSha256": "e3af5d623c8ecf7b2e1804dd5650aa3ef5b12bd052333d1993cd8aba4b47eb6d",
       "mutants": [
         {
           "location": {
             "end": {
               "column": 34,
-              "line": 41
+              "line": 56
             },
             "start": {
               "column": 30,
-              "line": 41
+              "line": 56
             }
           },
           "mutatorName": "BooleanLiteral",

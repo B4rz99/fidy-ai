@@ -31,6 +31,7 @@ const sharedTestSupportFiles = new Set([
   "connection-worker.test-fixture.ts",
   "credential-evidence-harness.ts",
   "crypto-harness.ts",
+  "egress-guard.global-setup.ts",
   "egress-guard.setup.ts",
   "egress-guard.ts",
   "egress-proxy-report.ts",
@@ -49,8 +50,10 @@ const sharedTestSupportFiles = new Set([
   "signed-whatsapp.test-fixture.ts",
   "storage-forward-repair.test-fixture.ts",
   "user-clock.test-fixture.ts",
+  "user-store-image.test-fixture.ts",
   "user-store.test-fixture.ts",
   "virtual-timers.test-fixture.ts",
+  "worker-bundles.test-fixture.ts",
 ]);
 
 const sharedTestSupport = Array.from(

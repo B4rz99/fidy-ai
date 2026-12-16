@@ -7,6 +7,7 @@ import { Config, Effect, Exit, FileSystem, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { native } from "~/test-support/user-store.test-fixture";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const criticalMigration = (message: string): boolean =>
   message.includes("component=sqlite operation=user state=migration-failed severity=critical");
@@ -15,21 +16,7 @@ const probe = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
 
-  const build = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL("../store-migrations.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
-
-  const output = build.outputs[0];
-
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Native migration probe failed to build"));
-  }
-
-  const contents = yield* native(() => output.text());
+  const contents = yield* workerSource(storeWorker("./runtime/store-migrations.test-fixture.ts"));
 
   const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
     const messages: string[] = [];

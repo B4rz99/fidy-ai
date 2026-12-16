@@ -223,7 +223,7 @@ export const processRenewal = Effect.fn(function* (id: string, context: RenewalC
 
       if (count === 0) {
         const report = yield* Schema.encodeEffect(
-          Schema.fromJsonString(Schema.toCodecJson(BillingAttempt))
+          BillingAttempt.pipe(Schema.toCodecJson, Schema.fromJsonString)
         )(attempt);
 
         yield* finishAdmission({ reg, price, report, now: at, session: Option.none() });

@@ -197,7 +197,7 @@ const observationFor = (
 ): Omit<typeof Observation.Type, "userId" | "attemptId" | "environment"> => ({
   ...found,
   sourceId: Option.getOrNull(found.sourceId),
-  finalizedAt: Option.getOrNull(Option.map(found.finalizedAt, DateTime.toEpochMillis)),
+  finalizedAt: found.finalizedAt.pipe(Option.map(DateTime.toEpochMillis), Option.getOrNull),
 });
 
 const claim = Effect.fn(function* (work: Work, captured: typeof Snapshot.Type, now: number) {

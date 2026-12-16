@@ -33,7 +33,7 @@ import { type WompiTransportFactory, workerDigest } from "./wompi-runtime";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
-export const formCodec = Schema.fromJsonString(Schema.toCodecJson(PreparedPaymentEnrollment));
+export const formCodec = PreparedPaymentEnrollment.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 export const enrollmentWompi = Effect.fn(function* (
   env: NativeEnrollmentEnv,
@@ -374,9 +374,9 @@ const presentPrepared = Effect.fn(function* ({
     recurringDisclosure,
     wompiPublicKey: env.WOMPI_PUBLIC_KEY,
     expiresAt: DateTime.makeUnsafe(deadline),
-    ...Option.match(
-      Option.filter(wallet, () => method === "daviplata"),
-      { onNone: () => ({}), onSome: (daviplataOtpPolicy) => ({ daviplataOtpPolicy }) }
+    ...wallet.pipe(
+      Option.filter(() => method === "daviplata"),
+      Option.match({ onNone: () => ({}), onSome: (daviplataOtpPolicy) => ({ daviplataOtpPolicy }) })
     ),
   });
 

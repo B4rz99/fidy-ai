@@ -189,7 +189,7 @@ const commit = Effect.fn(function* (work: LocalWork, verified?: WompiSourceId) {
       });
 
       const report = yield* Schema.encodeEffect(
-        Schema.fromJsonString(Schema.toCodecJson(PaymentSubmission))
+        PaymentSubmission.pipe(Schema.toCodecJson, Schema.fromJsonString)
       )({ status: "payment-pending", enrollmentId: form.enrollmentId, billingAttempt: attempt });
 
       yield* finishAdmission({ reg, price, report, now, session: Option.some(session) });

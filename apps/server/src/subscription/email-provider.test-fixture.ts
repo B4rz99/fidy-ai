@@ -67,22 +67,22 @@ const control = Effect.fn(function* (request: Request, db: SqlStorage) {
 const kapsoText = Effect.fn(function* (request: Request, db: SqlStorage) {
   const payload = yield* Effect.option(Effect.tryPromise(() => request.clone().json()));
 
-  const text = Option.map(
-    Option.flatMap(payload, Schema.decodeUnknownOption(KapsoText)),
-    (decoded) => decoded.text.body
+  const text = payload.pipe(
+    Option.flatMap(Schema.decodeUnknownOption(KapsoText)),
+    Option.map((decoded) => decoded.text.body)
   );
 
-  const template = Option.map(
-    Option.flatMap(payload, Schema.decodeUnknownOption(KapsoTemplate)),
-    (decoded) => "template:" + decoded.template.name
+  const template = payload.pipe(
+    Option.flatMap(Schema.decodeUnknownOption(KapsoTemplate)),
+    Option.map((decoded) => "template:" + decoded.template.name)
   );
 
   record(
     db,
     "whatsapp",
-    Option.getOrElse(
-      Option.orElse(text, () => template),
-      () => "<non-text>"
+    text.pipe(
+      Option.orElse(() => template),
+      Option.getOrElse(() => "<non-text>")
     )
   );
 

@@ -66,7 +66,7 @@ const reserve = Effect.fn(function* (
   const { input, authority } = call;
 
   const intent = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toEncoded(StartRefundInput))
+    StartRefundInput.pipe(Schema.toEncoded, Schema.fromJsonString)
   )(input);
 
   const [previous] =

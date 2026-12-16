@@ -121,15 +121,21 @@ const installTimeoutWatch = (): TimeoutWatch => {
     Object.getOwnPropertyDescriptor(globalThis, "setTimeout")
   );
 
-  const forwarded = vi.fn(globalThis.setTimeout);
+  const faked = globalThis.setTimeout;
+  const forwarded = vi.fn(faked);
   const read = new EventTarget();
+  let current = faked;
 
   Object.defineProperty(globalThis, "setTimeout", {
     configurable: true,
     get: () => {
+      if (current !== faked) return current;
       read.dispatchEvent(new Event("read"));
 
       return forwarded;
+    },
+    set: (assigned: typeof setTimeout) => {
+      current = assigned === forwarded ? faked : assigned;
     },
   });
 

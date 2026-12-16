@@ -136,6 +136,18 @@ export const selectNativeChecks = (paths: ReadonlyArray<string>): boolean =>
     );
   });
 
+const nativeHarnessInputs = [
+  "apps/cli/test/",
+  "scripts/cli-release/test-",
+  ".github/actions/",
+  ".github/workflows/ci.yml",
+] as const;
+
+export const selectNativeHarness = (paths: ReadonlyArray<string>): boolean =>
+  paths.some(
+    (path) => !path.endsWith(".md") && nativeHarnessInputs.some((prefix) => path.startsWith(prefix))
+  );
+
 const mobileInputs = [
   "apps/mobile/",
   "scripts/dev-app-api.ts",
@@ -179,7 +191,11 @@ if (import.meta.main) {
   const plan = selectChecks(paths);
   const lines = Object.entries(plan).map(([job, selected]) => `${job}=${selected}`);
   const native = selectNativeChecks(paths);
-  lines.push(`cli-native=${native}`, `mobile-android=${selectMobileChecks(paths)}`);
+  lines.push(
+    `cli-native=${native}`,
+    `cli-native-harness=${selectNativeHarness(paths)}`,
+    `mobile-android=${selectMobileChecks(paths)}`
+  );
 
   const stacks = Object.entries(selectStackPlans(paths)).flatMap(([stack, planned]) =>
     planned ? [stack] : []

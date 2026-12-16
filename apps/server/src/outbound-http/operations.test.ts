@@ -432,7 +432,7 @@ it.effect("rejects a destination outside the service authority before transport"
       .pipe(Effect.exit);
 
     const unannotatedExit = Exit.isFailure(exit)
-      ? Exit.fail(Option.getOrThrow(Cause.findErrorOption(exit.cause)))
+      ? exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow, Exit.fail)
       : exit;
 
     assert.deepStrictEqual(
@@ -539,11 +539,10 @@ it.effect("releases the owned response body when streaming is interrupted", () =
       HttpClient.make((request) => {
         const response = HttpClientResponse.fromWeb(request, new Response());
         Object.defineProperty(response, "stream", {
-          value: Stream.fromEffect(
-            Deferred.succeed(started, undefined).pipe(
-              Effect.andThen(Effect.never),
-              Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined))
-            )
+          value: Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined)),
+            Stream.fromEffect
           ),
         });
 
@@ -633,7 +632,7 @@ it.effect.each(redirectCases)(
       );
 
       const context = yield* Layer.build(fetchLayer);
-      const outbound = yield* makeTestOutbound(Context.get(context, HttpClient.HttpClient));
+      const outbound = yield* context.pipe(Context.get(HttpClient.HttpClient), makeTestOutbound);
 
       const response = yield* outbound.execute(provider.request);
 
@@ -675,7 +674,7 @@ it.effect("does not propagate trace coordinates or provider details to Kapso", (
     );
 
     const context = yield* Layer.build(fetchLayer);
-    const outbound = yield* makeTestOutbound(Context.get(context, HttpClient.HttpClient));
+    const outbound = yield* context.pipe(Context.get(HttpClient.HttpClient), makeTestOutbound);
 
     yield* outbound
       .execute(kapsoRequest)

@@ -1,14 +1,22 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { browser } from "~/test-support/browser-bootstrap.test-fixture";
-import { loginMailbox } from "./native-login.test-fixture";
-import { alice } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { browserFrom, freshBrowserSource } from "~/test-support/browser-bootstrap.test-fixture";
+import { sharedLoginMailbox } from "./native-login.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeLoginPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+
+beforeAll(nativeLoginPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 const deliveredProof = Effect.fn(function* () {
-  const setup = yield* loginMailbox("person@example.test");
+  const setup = yield* sharedLoginMailbox("person@example.test");
   const proof = yield* setup.pairing();
   expect((yield* setup.start(proof)).status).toBe(202);
 
@@ -49,7 +57,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       Effect.gen(function* () {
         const { runtime, owner, directory, proof, code, verify, post } = yield* deliveredProof();
         expect((yield* verify(code)).status).toBe(200);
-        const unbound = yield* browser(runtime).pair;
+        const unbound = yield* browserFrom(runtime, freshBrowserSource()).pair;
 
         yield* Effect.forEach([unbound, proof], refuseIncorrectVerifiers(post), { discard: true });
 
@@ -75,9 +83,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "one redemption issues a fresh bearer after a refused session insert using %s",
     (refusal) =>
       Effect.gen(function* () {
-        const { runtime, owner, directory, proof, code, verify } = yield* deliveredProof();
+        const { runtime, alice, owner, directory, proof, code, verify } = yield* deliveredProof();
         expect((yield* verify(code)).status).toBe(200);
-        const { api, headers } = browser(runtime);
+        const { api, headers } = browserFrom(runtime, freshBrowserSource());
 
         const redeem = (): Effect.Effect<Awaited<ReturnType<typeof runtime.dispatchFetch>>> =>
           native(() =>
@@ -111,7 +119,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* issued).toEqual([]);
         expect(
           yield* directory(
-            "SELECT session_id FROM session_routes WHERE session_id<>?",
+            "SELECT session_id FROM session_routes WHERE user_id=? AND session_id<>?",
+            alice.user,
             alice.session
           )
         ).toEqual([]);
@@ -184,7 +193,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "cancels only the provisional claim after the Directory loses its registration reply",
     () =>
       Effect.gen(function* () {
-        const { owner, directory, proof, code, verify, post } = yield* deliveredProof();
+        const { alice, owner, directory, proof, code, verify, post } = yield* deliveredProof();
         expect((yield* verify(code)).status).toBe(200);
         yield* directory("CREATE TABLE lose_registration_ack(marker INTEGER)");
         const lost = yield* post("/web/pairings/redeem", proof);
@@ -196,9 +205,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             proof.pairingId
           )
         ).toEqual([{ state: "ready", claim_id: null }]);
-        expect(yield* directory("SELECT session_id FROM session_routes")).toEqual([
-          { session_id: alice.session },
-        ]);
+        expect(
+          yield* directory("SELECT session_id FROM session_routes WHERE user_id=?", alice.user)
+        ).toEqual([{ session_id: alice.session }]);
         const retry = yield* post("/web/pairings/redeem", proof);
         expect(retry.status).toBe(200);
         expect(retry.headers.get("set-cookie")).toContain("__Host-fidy_session=");

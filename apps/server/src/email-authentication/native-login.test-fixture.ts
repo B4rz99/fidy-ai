@@ -2,10 +2,23 @@ import { Effect, Schema } from "effect";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browser } from "~/test-support/browser-bootstrap.test-fixture";
-import { native, nativeLoginPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  browser,
+  browserFrom,
+  freshBrowserSource,
+} from "~/test-support/browser-bootstrap.test-fixture";
+import {
+  native,
+  nativeLoginPlatform,
+  sharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { NativeLoginEmailWork, loginDeliverUrl } from "./email-authentication-contract";
-import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
+import {
+  type NativeSubject,
+  alice,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
 
 type Owner = Effect.Success<ReturnType<typeof seed>>;
 
@@ -16,11 +29,12 @@ type Mail = Effect.Effect<ReadonlyArray<string>, Schema.SchemaError>;
 type Post = ReturnType<typeof browser>["post"];
 
 type Mailbox = Readonly<{
+  alice: NativeSubject;
   owner: Owner;
   start: (proof: Proof, email?: string) => ReturnType<Post>;
   pairing: () => Effect.Effect<Proof, Schema.SchemaError>;
   post: Post;
-  logs: Array<string>;
+  logs: ReadonlyArray<string>;
   runtime: Miniflare;
   address: string;
   inbox: (recipient?: string) => Mail;
@@ -63,11 +77,15 @@ const providerMailbox = Effect.fn(function* (runtime: Miniflare, address: string
   return { inbox, awaitMail, delivered: awaitMail() };
 });
 
-const establishedMailbox = Effect.fn(function* (runtime: Miniflare, address: string) {
-  const owner = yield* seed(runtime, alice, false);
+const establishedMailbox = Effect.fn(function* (
+  runtime: Miniflare,
+  subject: NativeSubject,
+  address: string
+) {
+  const owner = yield* seed(runtime, subject, false);
   yield* owner.exec(
     "INSERT INTO verified_email_credentials VALUES(?,?,1,?)",
-    alice.user,
+    subject.user,
     address,
     owner.now
   );
@@ -75,19 +93,27 @@ const establishedMailbox = Effect.fn(function* (runtime: Miniflare, address: str
     owner.directory.exec(
       "INSERT INTO verified_email_routes VALUES(?,?,?,1)",
       address,
-      alice.user,
-      alice.session
+      subject.user,
+      subject.session
     )
   );
 
   return owner;
 });
 
-export const loginMailbox = Effect.fn(function* (address: string) {
-  const logs: string[] = [];
-  const runtime = yield* (yield* nativeLoginPlatform)("1000000000", logs);
-  const owner = yield* establishedMailbox(runtime, address);
-  const { post, pair } = browser(runtime);
+type MailboxHost = Readonly<{
+  runtime: Miniflare;
+  logs: ReadonlyArray<string>;
+  subject: NativeSubject;
+  client: ReturnType<typeof browser>;
+}>;
+
+const mailboxOn = Effect.fn(function* (
+  { runtime, logs, subject, client }: MailboxHost,
+  address: string
+) {
+  const owner = yield* establishedMailbox(runtime, subject, address);
+  const { post, pair } = client;
   const pairing = (): ReturnType<Mailbox["pairing"]> => pair;
 
   const start = (
@@ -96,7 +122,7 @@ export const loginMailbox = Effect.fn(function* (address: string) {
   ): ReturnType<typeof post> => post("/web/email/authentication/start", { ...proof, email });
 
   const namespace = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-  const user = namespace.getByName(alice.user);
+  const user = namespace.getByName(subject.user);
 
   const deliver = (work: typeof NativeLoginEmailWork.Type): Effect.Effect<number> =>
     native(() =>
@@ -111,7 +137,7 @@ export const loginMailbox = Effect.fn(function* (address: string) {
         Schema.decodeUnknownEffect(NativeLoginEmailWork)({
           kind: "browser-pairing-email",
           version: 2,
-          userId: alice.user,
+          userId: subject.user,
           id: rows[0]?.id,
         })
       )
@@ -127,6 +153,7 @@ export const loginMailbox = Effect.fn(function* (address: string) {
 
   const mailbox: Mailbox = {
     ...(yield* providerMailbox(runtime, address)),
+    alice: subject,
     owner,
     start,
     pairing,
@@ -144,4 +171,19 @@ export const loginMailbox = Effect.fn(function* (address: string) {
   };
 
   return mailbox;
+});
+
+export const loginMailbox = Effect.fn(function* (address: string) {
+  const logs: string[] = [];
+  const runtime = yield* (yield* nativeLoginPlatform)("1000000000", logs);
+
+  return yield* mailboxOn({ runtime, logs, subject: alice, client: browser(runtime) }, address);
+});
+
+export const sharedLoginMailbox = Effect.fn(function* (address: string) {
+  const { runtime, logs } = yield* sharedNativeRuntime(nativeLoginPlatform);
+  const subject = freshSubject();
+  const client = browserFrom(runtime, freshBrowserSource());
+
+  return yield* mailboxOn({ runtime, logs, subject, client }, subject.user + "." + address);
 });

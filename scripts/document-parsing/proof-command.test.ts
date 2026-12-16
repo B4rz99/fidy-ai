@@ -1,7 +1,5 @@
 import { it } from "@effect/vitest";
-import { existsSync, watch } from "node:fs";
-import { dirname } from "node:path";
-import { type Cause, Deferred, Effect, Fiber, Predicate } from "effect";
+import { Deferred, Effect, Fiber, Predicate } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 import { runProofCommand } from "./proof-command";
@@ -32,66 +30,56 @@ it.live("refuses oversized proof output without retaining foreign diagnostic tex
   })
 );
 
-const created = (path: string): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const watcher = watch(dirname(path));
+const childSignals = Effect.gen(function* () {
+  const started = yield* Deferred.make<void>();
+  const terminated = yield* Deferred.make<void>();
 
-        const settle = (): void => {
-          if (!existsSync(path)) return;
-          watcher.close();
-          resolve();
-        };
-
-        watcher.on("change", settle);
-        watcher.on("error", reject);
-        settle();
+  const server = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: (request): Promise<Response> =>
+          Effect.runPromise(
+            Deferred.succeed(
+              new URL(request.url).pathname === "/started" ? started : terminated,
+              undefined
+            ).pipe(Effect.as(new Response(null, { status: 204 })))
+          ),
       })
+    ),
+    (server) => Effect.tryPromise(() => server.stop(true)).pipe(Effect.orDie)
   );
+
+  return { origin: server.url.origin, started, terminated };
+});
 
 it.effect(
   "finishes interruption after the grace period when the proof subprocess ignores SIGTERM",
   () =>
     Effect.gen(function* () {
-      const directory = yield* Effect.tryPromise(() =>
-        import("node:fs/promises").then((fs) => fs.mkdtemp("/var/tmp/fidy-proof-command-"))
+      const { origin, started, terminated } = yield* childSignals;
+
+      const child = yield* Effect.forkScoped(
+        runProofCommand([
+          process.execPath,
+          "-e",
+          'process.on("SIGTERM", () => fetch(process.argv[1] + "/terminated")); await fetch(process.argv[1] + "/started"); await Bun.sleep(60000)',
+          origin,
+        ])
       );
 
-      const started = `${directory}/started`;
-      const terminated = `${directory}/terminated`;
-      yield* Effect.gen(function* () {
-        const child = yield* Effect.forkScoped(
-          runProofCommand([
-            process.execPath,
-            "-e",
-            'process.on("SIGTERM", () => Bun.write(process.argv[2], "terminated")); await Bun.write(process.argv[1], "ready"); await Bun.sleep(60000)',
-            started,
-            terminated,
-          ])
-        );
+      yield* Deferred.await(started);
+      const interrupted = yield* Deferred.make<void>();
 
-        yield* created(started);
-        const interrupted = yield* Deferred.make<void>();
-
-        const interruption = yield* Effect.forkScoped(
-          Fiber.interrupt(child).pipe(Effect.andThen(Deferred.succeed(interrupted, undefined)))
-        );
-
-        yield* created(terminated);
-        expect(yield* Deferred.isDone(interrupted)).toBe(false);
-        yield* TestClock.adjust("2 seconds");
-        yield* Fiber.join(interruption);
-        expect(yield* Deferred.isDone(interrupted)).toBe(true);
-      }).pipe(
-        Effect.scoped,
-        Effect.ensuring(
-          Effect.tryPromise(() =>
-            import("node:fs/promises").then((fs) =>
-              fs.rm(directory, { recursive: true, force: true })
-            )
-          ).pipe(Effect.orDie)
-        )
+      const interruption = yield* Effect.forkScoped(
+        Fiber.interrupt(child).pipe(Effect.andThen(Deferred.succeed(interrupted, undefined)))
       );
+
+      yield* Deferred.await(terminated);
+      expect(yield* Deferred.isDone(interrupted)).toBe(false);
+      yield* TestClock.adjust("2 seconds");
+      yield* Fiber.join(interruption);
+      expect(yield* Deferred.isDone(interrupted)).toBe(true);
     })
 );

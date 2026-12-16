@@ -3,7 +3,6 @@ import { BunCrypto, BunFileSystem } from "@effect/platform-bun";
 import { existsSync, watch } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  type Cause,
   Effect,
   Fiber,
   FileSystem,
@@ -144,23 +143,21 @@ const run = <A, E>(
     )
   );
 
-const awaitPath = (path: string): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const watcher = watch(dirname(path));
+const awaitPath = (path: string): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const watcher = watch(dirname(path));
 
-        const settle = (): void => {
-          if (!existsSync(path)) return;
-          watcher.close();
-          resolve();
-        };
+    const settle = (): void => {
+      if (!existsSync(path)) return;
+      watcher.close();
+      resume(Effect.void);
+    };
 
-        watcher.on("change", settle);
-        watcher.on("error", reject);
-        settle();
-      })
-  );
+    watcher.on("change", settle);
+    settle();
+
+    return Effect.sync(() => watcher.close());
+  });
 
 const callbackFixture = Effect.fn(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;

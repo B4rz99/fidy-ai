@@ -1,5 +1,3 @@
-import { existsSync, watch } from "node:fs";
-import { dirname } from "node:path";
 import { describe } from "vitest";
 import { BunServices } from "@effect/platform-bun";
 import { expect, layer } from "@effect/vitest";
@@ -16,21 +14,6 @@ const conforming = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
   modelApprovalRevision: "openai-gpt-6-luna-v1",
   outcome: "conforming",
 });
-
-const workerReady = (path: string): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const watcher = watch(dirname(path));
-
-    const settle = (): void => {
-      if (!existsSync(path)) return;
-      watcher.close();
-      resolve();
-    };
-
-    watcher.on("change", settle);
-    watcher.on("error", reject);
-    settle();
-  });
 
 type Scenario = "readiness-headers" | "post-headers" | "post-body" | "healthy" | "refused";
 
@@ -165,7 +148,7 @@ const exercise = Effect.fn(function* (
         await Bun.write(${marker}, "settled");
         process.exit(0);
       });
-      await Bun.write(${marker} + ".ready", "ready");
+      await fetch("http://127.0.0.1:" + process.env.OPENAI_CONFORMANCE_PORT + "/fixture-worker-ready", { method: "PUT" });
       setInterval(() => {}, 1000);
     `
   );
@@ -174,6 +157,7 @@ const exercise = Effect.fn(function* (
   let gets = 0;
   let posts = 0;
   const held = Promise.withResolvers<Response>();
+  const workerReady = Promise.withResolvers<void>();
 
   const body = new ReadableStream<Uint8Array>({
     start: (controller): void => controller.enqueue(new TextEncoder().encode(conforming)),
@@ -186,10 +170,16 @@ const exercise = Effect.fn(function* (
         port: 0,
         idleTimeout: 0,
         fetch: (request): Response | Promise<Response> => {
+          if (request.method === "PUT") {
+            workerReady.resolve();
+
+            return new Response(null, { status: 204 });
+          }
+
           if (request.method === "GET") {
             gets += 1;
 
-            return workerReady(`${directory}/worker.settled.ready`).then(() =>
+            return workerReady.promise.then(() =>
               scenario === "readiness-headers" ? held.promise : new Response(null, { status: 404 })
             );
           }

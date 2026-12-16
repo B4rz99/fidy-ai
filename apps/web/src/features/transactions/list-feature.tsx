@@ -342,7 +342,7 @@ const useTransactionQueries = (
     history,
     corrections,
     mount: () => mountTransactionView({ router, scope, corrections, restore: dispatch }),
-    onMore: () => {
+    onMore: (): void => {
       if (history.continuation !== "available") return;
 
       if (
@@ -354,13 +354,13 @@ const useTransactionQueries = (
       rememberTransactionPages({ router, scope, pages: history.loadedPages + 1 });
       dispatch(history.more);
     },
-    onRefresh: () => {
+    onRefresh: (): void => {
       if (corrections.locked) return corrections.recover();
       corrections.resetWorkspace();
       dispatch("refresh");
       router.options.context.registry.refresh(categories);
     },
-    onRetryMore: () => {
+    onRetryMore: (): void => {
       if (
         router.options.context.registry.get(historyResource.state).retry.retry !==
         history.retry.retry

@@ -166,7 +166,7 @@ export const bancolombiaSandboxHttp = (
   const http = providerTransport("bancolombia")(client);
 
   return {
-    execute: (request) => {
+    execute: (request): ReturnType<BancolombiaSandboxHttpService["execute"]> => {
       const prepared = prepareRequest(request);
 
       return http

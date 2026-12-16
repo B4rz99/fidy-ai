@@ -95,7 +95,7 @@ export const beginInitialBrowserSession = ({
     apiOrigin,
     ready,
     cancel,
-    take: (next) => {
+    take: (next): Option.Option<InitialSessionWork> => {
       request.release();
 
       if (!request.isCurrent() || (Option.isSome(owner) && owner.value !== next)) {

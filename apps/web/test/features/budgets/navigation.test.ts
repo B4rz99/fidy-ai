@@ -287,7 +287,7 @@ const setup = (secondCategory = false): Effect.Effect<TestView, Cause.UnknownErr
     return {
       container,
       writes,
-      changeTarget: (change) => {
+      changeTarget: (change): void => {
         targetChange = change;
       },
       settle: (outcome = "saved", committed = outcome === "saved"): Promise<void> => {

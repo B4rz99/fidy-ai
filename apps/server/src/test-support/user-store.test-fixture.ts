@@ -576,7 +576,7 @@ const captureLogs = (enabled: boolean, logs: Array<string>): Partial<LogCapture>
   enabled ? capturedLogs(logs) : {};
 
 const capturedLogs = (logs: Array<string>): LogCapture => ({
-  handleStructuredLogs: (log) => {
+  handleStructuredLogs: (log): void => {
     logs.push(log.message);
   },
 });

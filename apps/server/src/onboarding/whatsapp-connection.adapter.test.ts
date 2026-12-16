@@ -274,12 +274,12 @@ const staleConnections: ReadonlyArray<
 > = [
   [
     "its code expired",
-    (directory) =>
+    (directory): Effect.Effect<unknown> =>
       native(() => directory.exec("UPDATE whatsapp_consent_exchanges SET connect_expires_at_ms=1")),
   ],
   [
     "its disclosure revision changed",
-    (directory) =>
+    (directory): Effect.Effect<unknown> =>
       native(() =>
         directory.exec(
           "UPDATE whatsapp_consent_exchanges SET disclosure_json=json_set(disclosure_json,'$.revision','whatsapp-connect-2026-01-01')"

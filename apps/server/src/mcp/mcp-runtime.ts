@@ -524,7 +524,7 @@ const leasedResponse = (
 
   return new Response(
     new ReadableStream<Uint8Array>({
-      pull(controller) {
+      pull(controller): Promise<void> {
         if (isReleased()) {
           controller.close();
 

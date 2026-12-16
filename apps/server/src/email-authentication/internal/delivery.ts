@@ -134,7 +134,7 @@ export const deliverySender = ({
   outboundHttp,
   from,
 }: Readonly<{ outboundHttp: OutboundHttpService; from: string }>): EmailDeliveryPortService => ({
-  send: (input) => {
+  send: (input): Effect.Effect<void, EmailSendFailed> => {
     const projection = verificationEmailFor(input.purpose, input.combinedCode);
 
     return outboundHttp

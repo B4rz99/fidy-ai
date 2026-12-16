@@ -368,6 +368,8 @@ const isResponse = Schema.is(Schema.instanceOf(Response));
 
 const StoreUser = Schema.Array(Schema.Struct({ id: UserId }));
 
+type LocalDispatch = ReturnType<typeof dispatchLocalBudget>;
+
 const unavailableOnFailure = <A, E, R>(
   work: Effect.Effect<A, E, R>
 ): Effect.Effect<A | Response, never, R> =>
@@ -706,7 +708,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
     request: Request,
     owns: (user: string) => boolean,
     operation: CatalogOperation
-  ): Option.Option<ReturnType<typeof dispatchLocalBudget>> {
+  ): Option.Option<LocalDispatch> {
     const unit = { request, owns, operation, storage: this.ctx.storage };
 
     const environment = this.env,
@@ -747,11 +749,14 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
         (id: string): boolean => id === "recurring.listRecurringSeries",
         dispatchLocalRecurringSeries,
       ],
-      [isLocalForwardingOperation, () => dispatchLocalForwarding({ ...unit, directory })],
-      [isLocalSubscriptionRead, () => observeLocalSubscription(unit, environment)],
+      [
+        isLocalForwardingOperation,
+        (): LocalDispatch => dispatchLocalForwarding({ ...unit, directory }),
+      ],
+      [isLocalSubscriptionRead, (): LocalDispatch => observeLocalSubscription(unit, environment)],
       [
         isLocalReviewOperation,
-        () => dispatchLocalReview({ ...unit, bucket: this.env.EMAIL_BUCKET }),
+        (): LocalDispatch => dispatchLocalReview({ ...unit, bucket: this.env.EMAIL_BUCKET }),
       ],
       [isLocalRecurringPlan, dispatchLocalRecurringPlans],
       [isLocalDashboardOperation, dispatchLocalDashboard],

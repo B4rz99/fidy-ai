@@ -77,13 +77,13 @@ const queueBatch = (body: unknown): MessageBatch<unknown> => ({
       timestamp: DateTime.toDate(DateTime.makeUnsafe(0)),
       body,
       attempts: 1,
-      retry: () => {},
-      ack: () => {},
+      retry: (): void => {},
+      ack: (): void => {},
     },
   ],
   metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
-  retryAll: () => {},
-  ackAll: () => {},
+  retryAll: (): void => {},
+  ackAll: (): void => {},
 });
 
 const scheduledController: ScheduledController = {

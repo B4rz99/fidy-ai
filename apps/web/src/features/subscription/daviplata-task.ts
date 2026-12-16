@@ -201,18 +201,18 @@ export const mountDaviplata = (input: TaskInput): MountedDaviplata => {
       };
     },
     begin: (fields) => begin(task, fields),
-    confirm: (otp) => {
+    confirm: (otp): void => {
       if (!run(task, "otp", (current) => current.confirm(otp))) {
         Redacted.wipeUnsafe(otp);
       }
     },
-    resend: () => {
+    resend: (): void => {
       run(task, "otp", (current) => current.resend());
     },
-    retry: () => {
+    retry: (): void => {
       run(task, "submission-retry", (current) => current.retrySubmission());
     },
-    cancel: () => {
+    cancel: (): boolean => {
       if (
         !active(task) ||
         task.state.phase === "fields" ||

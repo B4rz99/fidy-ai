@@ -33,7 +33,7 @@ export const oidcHttp = (
   const destinations = oidcDestinations[input.provider];
 
   return {
-    execute: (request) => {
+    execute: (request): ReturnType<ProviderOidcHttpService["execute"]> => {
       const prepared = ProviderOidcHttpRequest.$is("SigningKeys")(request)
         ? HttpClientRequest.get(destinations.keys)
         : HttpClientRequest.post(destinations.token, {

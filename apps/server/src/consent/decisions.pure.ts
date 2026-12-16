@@ -73,7 +73,7 @@ export const hasPendingConsentExpired = (
     readonly now: DateTime.Utc;
   }>
 ): Effect.Effect<boolean> =>
-  Effect.succeed(DateTime.isGreaterThanOrEqualTo(input.now, input.pending.expiresAt));
+  input.now.pipe(DateTime.isGreaterThanOrEqualTo(input.pending.expiresAt), Effect.succeed);
 
 export const canRecordConsentIngressDecision = ({
   exchange,

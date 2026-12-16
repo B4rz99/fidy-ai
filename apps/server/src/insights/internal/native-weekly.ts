@@ -17,7 +17,7 @@ const retryMs = 60000,
   dayMs = 86400000,
   timestampSlopMs = 999;
 
-const scheduleCodec = Schema.fromJsonString(Schema.toCodecJson(WeeklySchedule));
+const scheduleCodec = WeeklySchedule.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 export const activateWeekly = Effect.fn(function* (user: string, grant: string, now: number) {
   const sql = yield* SqliteClient;

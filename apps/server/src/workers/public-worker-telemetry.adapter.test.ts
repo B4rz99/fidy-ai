@@ -76,7 +76,7 @@ it.effect("replaces public trace claims with a server receipt and private contin
     expect(events.some((event) => event.event === "span" && event.traceId === receipt)).toBe(true);
 
     const exported = yield* Schema.encodeEffect(
-      Schema.fromJsonString(Schema.Array(WorkerTelemetryEvent))
+      WorkerTelemetryEvent.pipe(Schema.Array, Schema.fromJsonString)
     )(events);
 
     for (const sentinel of [

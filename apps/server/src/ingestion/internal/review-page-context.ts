@@ -51,9 +51,9 @@ export const projectContext = ({
     onNone: () => ({}),
     onSome: (receivedAt) => ({ receivedAt: DateTime.formatIso(receivedAt) }),
   }),
-  ...Option.match(
-    Option.filter(row.excerpt, () => row.expires_at_ms > transactionNow()),
-    {
+  ...row.excerpt.pipe(
+    Option.filter(() => row.expires_at_ms > transactionNow()),
+    Option.match({
       onNone: () => ({}),
       onSome: (text) => ({
         excerpt: text
@@ -62,6 +62,6 @@ export const projectContext = ({
           .trim()
           .slice(0, maximumReviewExcerptCharacters),
       }),
-    }
+    })
   ),
 });

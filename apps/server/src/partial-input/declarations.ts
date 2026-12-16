@@ -231,7 +231,7 @@ const partialArraysAst = (ast: SchemaAST.Arrays): SchemaAST.AST => {
     ast.isMutable,
     ast.elements.map(partialInputAst),
     ast.rest.map(partialInputAst),
-    Option.getOrUndefined(partialAnnotations(Option.fromUndefinedOr(ast.annotations))),
+    Option.fromUndefinedOr(ast.annotations).pipe(partialAnnotations, Option.getOrUndefined),
     Option.getOrUndefined(conditionalChecks(Option.fromUndefinedOr(ast.checks), isComplete)),
     ast.encoding,
     ast.context,
@@ -245,7 +245,7 @@ const partialUnionAst = (ast: SchemaAST.Union): SchemaAST.AST => {
   return new SchemaAST.Union(
     ast.types.map(partialInputAst),
     ast.options,
-    Option.getOrUndefined(partialAnnotations(Option.fromUndefinedOr(ast.annotations))),
+    Option.fromUndefinedOr(ast.annotations).pipe(partialAnnotations, Option.getOrUndefined),
     Option.getOrUndefined(conditionalChecks(Option.fromUndefinedOr(ast.checks), isComplete)),
     ast.encoding,
     ast.context,
@@ -256,7 +256,7 @@ const partialUnionAst = (ast: SchemaAST.Union): SchemaAST.AST => {
 const partialSuspendAst = (ast: SchemaAST.Suspend): SchemaAST.AST =>
   new SchemaAST.Suspend(
     () => partialInputAst(ast.thunk()),
-    Option.getOrUndefined(partialAnnotations(Option.fromUndefinedOr(ast.annotations))),
+    Option.fromUndefinedOr(ast.annotations).pipe(partialAnnotations, Option.getOrUndefined),
     undefined,
     ast.encoding,
     ast.context
@@ -277,7 +277,7 @@ const partialObjectsAst = (ast: SchemaAST.Objects): SchemaAST.AST => {
       (signature) =>
         new SchemaAST.IndexSignature(signature.parameter, partialInputAst(signature.type))
     ),
-    Option.getOrUndefined(partialAnnotations(Option.fromUndefinedOr(ast.annotations))),
+    Option.fromUndefinedOr(ast.annotations).pipe(partialAnnotations, Option.getOrUndefined),
     Option.getOrUndefined(conditionalChecks(Option.fromUndefinedOr(ast.checks), isComplete)),
     ast.encoding,
     ast.context,

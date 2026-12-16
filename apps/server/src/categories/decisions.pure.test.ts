@@ -97,7 +97,7 @@ it.effect("rejects equivalent keywords while excluding exactly the updated rule"
           change: { operation: "categories.createKeywordRule", ruleId: second, keyword },
         })
       ),
-      Exit.succeed(Option.some(new KeywordRuleAlreadyExists({ keyword })))
+      new KeywordRuleAlreadyExists({ keyword }).pipe(Option.some, Exit.succeed)
     );
     expect(
       yield* validateKeywordRuleChange({
@@ -112,7 +112,7 @@ it.effect("rejects equivalent keywords while excluding exactly the updated rule"
           change: { operation: "categories.updateKeywordRule", ruleId: second, keyword },
         })
       ),
-      Exit.succeed(Option.some(new KeywordRuleAlreadyExists({ keyword })))
+      new KeywordRuleAlreadyExists({ keyword }).pipe(Option.some, Exit.succeed)
     );
     deepStrictEqual(
       yield* Effect.exit(
@@ -121,7 +121,7 @@ it.effect("rejects equivalent keywords while excluding exactly the updated rule"
           change: { operation: "categories.deleteKeywordRule", ruleId: first },
         })
       ),
-      Exit.succeed(Option.some(new KeywordRuleNotFound({ keywordRuleId: first })))
+      new KeywordRuleNotFound({ keywordRuleId: first }).pipe(Option.some, Exit.succeed)
     );
   })
 );
@@ -146,7 +146,7 @@ it.effect("allows the hundredth keyword instruction and refuses the hundred-and-
     );
     deepStrictEqual(
       yield* Effect.exit(validateKeywordRuleChange({ rules, change })),
-      Exit.succeed(Option.some(new KeywordRuleLimitReached({ maximum: 100 })))
+      new KeywordRuleLimitReached({ maximum: 100 }).pipe(Option.some, Exit.succeed)
     );
   })
 );
@@ -193,7 +193,7 @@ it("keeps existing keyword rules editable and removable when creation capacity i
         },
       })
     ),
-    Exit.succeed(Option.some(new KeywordRuleNotFound({ keywordRuleId: second })))
+    new KeywordRuleNotFound({ keywordRuleId: second }).pipe(Option.some, Exit.succeed)
   );
 });
 

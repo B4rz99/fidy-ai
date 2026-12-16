@@ -43,7 +43,7 @@ const dashboardOperations = Schema.Literals([
 
 export const isLocalDashboardOperation = Schema.is(dashboardOperations);
 
-const documentJson = Schema.fromJsonString(Schema.toCodecJson(DashboardDocument));
+const documentJson = DashboardDocument.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 const success = (data: Schema.Json): LocalMutationResult => ({
   status: 200,

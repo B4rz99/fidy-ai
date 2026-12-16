@@ -35,7 +35,12 @@ export const settleRecovery = Effect.fnUntraced(function* (
 
   if (userId === directoryName) {
     const now = yield* Clock.currentTimeMillis;
-    const due = Option.getOrNull(Option.map(next, (wake) => Math.max(wake, now) + recoveryGraceMs));
+
+    const due = next.pipe(
+      Option.map((wake) => Math.max(wake, now) + recoveryGraceMs),
+      Option.getOrNull
+    );
+
     yield* sql`UPDATE directory_recovery SET generation=${SecureRandom.uuidV4Unsafe()},due_ms=${due},uncertain=0
       WHERE singleton=1 AND generation IS ${Option.getOrNull(generation)}`;
 

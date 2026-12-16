@@ -245,16 +245,12 @@ export class Directory extends DurableObject<DirectoryEnvironment> {
 
   private cleanUp(): Promise<void> {
     return this.runtime.runPromise(
-      Effect.andThen(
-        Effect.andThen(
-          Effect.andThen(
-            reconcileErasedHandoffs(this.env.USER_STORE),
-            reconcileIdentityReplacements(this.env.USER_STORE)
-          ),
-          retryPinnedSignups(this.env.USER_STORE)
-        ),
-        inspectPressure(this.ctx.storage, true)
-      ).pipe(Effect.asVoid)
+      reconcileErasedHandoffs(this.env.USER_STORE).pipe(
+        Effect.andThen(reconcileIdentityReplacements(this.env.USER_STORE)),
+        Effect.andThen(retryPinnedSignups(this.env.USER_STORE)),
+        Effect.andThen(inspectPressure(this.ctx.storage, true)),
+        Effect.asVoid
+      )
     );
   }
   private erasure(request: Request): Promise<Response> {
@@ -450,13 +446,16 @@ const nativeProvider = Effect.fn(function* (request: Request, environment: Direc
 
   if (Option.isSome(refusal)) return refusal.value;
 
-  return yield* Effect.scoped(
-    Effect.flatMap(Layer.build(OutboundHttpLive), (clients) =>
+  return yield* OutboundHttpLive.pipe(
+    Layer.build,
+    Effect.flatMap((clients) =>
       providerRequest(request, environment).pipe(
         Effect.provideService(HttpClient.HttpClient, Context.get(clients, HttpClient.HttpClient))
       )
-    )
-  ).pipe(Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch));
+    ),
+    Effect.scoped,
+    Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch)
+  );
 });
 
 const evidenceResponse = Effect.fn(function* (request: Request) {

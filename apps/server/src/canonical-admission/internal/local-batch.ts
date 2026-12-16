@@ -192,8 +192,9 @@ export const selectChildren = <Owner>({
   for (const [index, raw] of calls.entries()) {
     const named = Schema.decodeUnknownOption(Schema.Struct({ operation: Schema.String }))(raw);
 
-    const operation = Option.getOrUndefined(
-      Option.flatMap(named, ({ operation: id }) => Option.fromUndefinedOr(catalog.byId.get(id)))
+    const operation = named.pipe(
+      Option.flatMap(({ operation: id }) => Option.fromUndefinedOr(catalog.byId.get(id))),
+      Option.getOrUndefined
     );
 
     if (operation === undefined) return { invalid: true } as const;
@@ -449,16 +450,18 @@ const prepareBatch = Effect.fn(function* <E, R>(
     schema: envelope,
   });
 
-  const input = Option.map(
-    Option.filter(decoded, ({ value, byteLength }) => withinEnvelopeLimit(value, byteLength)),
-    ({ value }) => value
+  const input = decoded.pipe(
+    Option.filter(({ value, byteLength }) => withinEnvelopeLimit(value, byteLength)),
+    Option.map(({ value }) => value)
   );
 
   const rawKey = yield* localRetryKey(unit.request);
   const key = Schema.decodeUnknownOption(CanonicalRetryKey)(rawKey);
   const validInput = Option.filter(input, () => rawKey === null || Option.isSome(key));
 
-  const digest = yield* Effect.forEach(Option.toArray(key), cryptoHash).pipe(
+  const digest = yield* key.pipe(
+    Option.toArray,
+    Effect.forEach(cryptoHash),
     Effect.map((values) => Option.fromUndefinedOr(values[0]))
   );
 

@@ -215,11 +215,9 @@ export const protocolFor =
           ["accept", "application/json, text/event-stream"],
           ["mcp-protocol-version", "2026-07-28"],
           ["mcp-method", method],
-          ...Option.toArray(
-            Option.map(Option.fromUndefinedOr(name), (value): [string, string] => [
-              "mcp-name",
-              value,
-            ])
+          ...Option.fromUndefinedOr(name).pipe(
+            Option.map((value): [string, string] => ["mcp-name", value]),
+            Option.toArray
           ),
         ],
         body: JSON.stringify({

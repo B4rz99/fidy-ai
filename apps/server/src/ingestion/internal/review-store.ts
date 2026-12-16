@@ -26,7 +26,7 @@ export const reviewProjection = `id, source, reason, time_zone AS timeZone,
   CASE WHEN status != 'created' AND expires_at_ms <= ? THEN 'expired' ELSE status END AS status,
   created_at_ms AS createdAt, expires_at_ms AS expiresAt, transaction_id AS transactionId,revision,draft_json,suggestions_json`;
 
-export const reviewDraftJson = Schema.fromJsonString(Schema.toCodecJson(ReviewDraft));
+export const reviewDraftJson = ReviewDraft.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 export const projectReviewDetailFromSnapshot = <E, R = never>({
   row,
@@ -42,16 +42,20 @@ export const projectReviewDetailFromSnapshot = <E, R = never>({
   Effect.gen(function* () {
     const draft =
       DateTime.toEpochMillis(row.expiresAt) > current
-        ? yield* Effect.forEach(Option.toArray(row.draft_json), (json) =>
-            Schema.decodeEffect(reviewDraftJson)(json)
-          ).pipe(Effect.map((values) => Option.fromUndefinedOr(values[0])))
+        ? yield* row.draft_json.pipe(
+            Option.toArray,
+            Effect.forEach((json) => Schema.decodeEffect(reviewDraftJson)(json)),
+            Effect.map((values) => Option.fromUndefinedOr(values[0]))
+          )
         : Option.none();
 
     const retainedSuggestions =
       DateTime.toEpochMillis(row.expiresAt) > current
-        ? yield* Effect.forEach(Option.toArray(row.suggestions_json), (json) =>
-            Schema.decodeEffect(reviewDraftJson)(json)
-          ).pipe(Effect.map((values) => Option.fromUndefinedOr(values[0])))
+        ? yield* row.suggestions_json.pipe(
+            Option.toArray,
+            Effect.forEach((json) => Schema.decodeEffect(reviewDraftJson)(json)),
+            Effect.map((values) => Option.fromUndefinedOr(values[0]))
+          )
         : Option.none();
 
     const suggestions = yield* suggestReviewCategory({ categorize, draft: retainedSuggestions });
@@ -76,8 +80,9 @@ export const projectReviewSummary = ({
         ? Option.orElse(row.draft_json, () => row.suggestions_json)
         : Option.none();
 
-    const preview = yield* Effect.forEach(Option.toArray(retained), (json) =>
-      Schema.decodeEffect(reviewDraftJson)(json)
+    const preview = yield* retained.pipe(
+      Option.toArray,
+      Effect.forEach((json) => Schema.decodeEffect(reviewDraftJson)(json))
     );
 
     return yield* Schema.decodeEffect(Schema.toCodecJson(ReviewSummary))({

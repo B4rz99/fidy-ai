@@ -133,7 +133,7 @@ const SigningKeys = Schema.Struct({
       kid: Schema.optionalKey(Schema.String),
       alg: Schema.optionalKey(Schema.String),
       use: Schema.optionalKey(Schema.String),
-      key_ops: Schema.optionalKey(Schema.Array(Schema.String)),
+      key_ops: Schema.String.pipe(Schema.Array, Schema.optionalKey),
     })
   ),
 });

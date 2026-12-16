@@ -414,7 +414,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(list.status).toBe(200);
 
         const caps = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ data: Schema.Array(Schema.toCodecJson(Budget)) })
+          Schema.Struct({ data: Budget.pipe(Schema.toCodecJson, Schema.Array) })
         )(yield* readJson(list));
 
         expect(caps.data).toHaveLength(128);

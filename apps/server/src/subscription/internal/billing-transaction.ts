@@ -42,7 +42,7 @@ const decode = <A, E>(
   value: unknown
 ): Effect.Effect<A, BillingCollectionFailure> =>
   Schema.decodeUnknownEffect(schema)(value).pipe(
-    Effect.mapError((cause) => failure(Option.some(cause)))
+    Effect.mapError((cause) => cause.pipe(Option.some, failure))
   );
 
 export const matchesSnapshot = (

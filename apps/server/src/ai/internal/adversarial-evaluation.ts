@@ -113,10 +113,13 @@ const manifest = (metadata: Metadata): Promise<Response> =>
   );
 
 const failureCategory = (cause: Cause.Cause<HostedInferenceError>): string =>
-  Option.match(Cause.findErrorOption(cause), {
-    onNone: () => "ExecutionInterrupted",
-    onSome: (failure) => failure.reason._tag,
-  });
+  cause.pipe(
+    Cause.findErrorOption,
+    Option.match({
+      onNone: () => "ExecutionInterrupted",
+      onSome: (failure) => failure.reason._tag,
+    })
+  );
 
 const visibleResult = ({
   text,

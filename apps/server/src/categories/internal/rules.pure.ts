@@ -74,4 +74,7 @@ type KnownCategories<Category extends string> = Readonly<{
 export const findKnownCaptureCategory = <Category extends string>(
   choices: KnownCategories<Category>
 ): Effect.Effect<Option.Option<Category>> =>
-  Effect.succeed(Option.orElse(choices.caller, () => choices.keywordRule));
+  choices.caller.pipe(
+    Option.orElse(() => choices.keywordRule),
+    Effect.succeed
+  );

@@ -198,17 +198,15 @@ const startSafely = (
   descriptor: SpanDescriptor,
   parent: Option.Option<DurableTraceContext>
 ): Effect.Effect<Option.Option<TelemetrySpan>> =>
-  Effect.catchCause(
-    Effect.flatMap(
-      Effect.suspend(() => adapter.startSpan(descriptor, parent)),
-      (started) =>
-        Effect.sync(() =>
-          Option.flatMap(started, (span) =>
-            Schema.decodeOption(TelemetrySpan, TelemetryStrictDecoding)(span)
-          )
+  Effect.suspend(() => adapter.startSpan(descriptor, parent)).pipe(
+    Effect.flatMap((started) =>
+      Effect.sync(() =>
+        Option.flatMap(started, (span) =>
+          Schema.decodeOption(TelemetrySpan, TelemetryStrictDecoding)(span)
         )
+      )
     ),
-    () => Effect.succeedNone
+    Effect.catchCause(() => Effect.succeedNone)
   );
 
 const activeSpanKey = (traceId: string, spanId: string): string => `${traceId}:${spanId}`;

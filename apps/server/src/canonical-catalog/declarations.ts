@@ -82,7 +82,7 @@ const requestInput = (endpoint: HttpApiEndpoint.Top): Option.Option<PartialInput
     fields.push(
       new SchemaAST.PropertySignature(
         name,
-        Schema.optionalKey(makePartialInputSchema(schema.value)).ast
+        schema.value.pipe(makePartialInputSchema, Schema.optionalKey).ast
       )
     );
   };

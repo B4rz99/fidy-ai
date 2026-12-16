@@ -116,7 +116,7 @@ it.effect("disabled telemetry preserves every application outcome without observ
     expect(success).toBe("completed");
     expect(continued).toBe("continued");
     expect(
-      Exit.isFailure(failure) && Option.getOrNull(Exit.findErrorOption(failure)) === "declined"
+      Exit.isFailure(failure) && failure.pipe(Exit.findErrorOption, Option.getOrNull) === "declined"
     ).toBe(true);
     expect(Exit.isFailure(defect) && Cause.hasDies(defect.cause)).toBe(true);
     expect(yield* telemetry.captureDurableContext).toEqual(Option.none());
@@ -311,7 +311,7 @@ it.effect("synchronous adapter defects never alter work or escape observation me
 
     expect(
       Exit.isFailure(failure) &&
-        Option.getOrNull(Exit.findErrorOption(failure)) === "application-failure"
+        failure.pipe(Exit.findErrorOption, Option.getOrNull) === "application-failure"
     ).toBe(true);
   })
 );

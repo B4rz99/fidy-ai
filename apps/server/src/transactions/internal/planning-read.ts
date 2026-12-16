@@ -30,7 +30,10 @@ const idsPage = (
     userSelection: { sql: "SELECT ? AS userId", params: [userId] },
     taxonomyRevision,
     where: "user_id = ? AND id IN (SELECT value FROM json_each(?))",
-    bindings: [userId, Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)))(ids)],
+    bindings: [
+      userId,
+      Schema.encodeSync(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(ids),
+    ],
     limit: maximumSelection + 1,
   });
 

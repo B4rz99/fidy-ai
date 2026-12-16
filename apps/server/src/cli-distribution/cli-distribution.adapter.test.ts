@@ -76,7 +76,7 @@ it.effect("cancels the upstream manifest read when the public request is cancell
       upstreamSignal = Option.fromNullishOr(init.signal);
       Deferred.doneUnsafe(ready, Effect.void);
 
-      return holdManifest(Option.getOrThrow(upstreamSignal));
+      return upstreamSignal.pipe(Option.getOrThrow, holdManifest);
     });
 
     const request = new Request("https://api.fidyapp.com/cli/latest.txt", {

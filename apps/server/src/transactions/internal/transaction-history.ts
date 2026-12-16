@@ -207,12 +207,13 @@ const listFilters = ({
   authority: Option.Option<AuthorityCondition>;
 }>): Omit<Parameters<typeof effectiveHistoryPage>[0], "userId"> => {
   const conditions = [
-    ...Option.toArray(Option.map(userId, () => "user_id = ?")),
-    ...Option.toArray(
-      Option.map(
-        authority,
-        (live) => `EXISTS (SELECT 1 FROM ${live.table} WHERE ${live.predicate})`
-      )
+    ...userId.pipe(
+      Option.map(() => "user_id = ?"),
+      Option.toArray
+    ),
+    ...authority.pipe(
+      Option.map((live) => `EXISTS (SELECT 1 FROM ${live.table} WHERE ${live.predicate})`),
+      Option.toArray
     ),
   ];
 
@@ -436,8 +437,8 @@ const InspectionOriginal = Schema.Struct({
 
 const InspectionRow = Schema.Struct({
   ...PresentationRow.fields,
-  first_original: Schema.NullOr(Schema.fromJsonString(InspectionOriginal)),
-  second_original: Schema.NullOr(Schema.fromJsonString(InspectionOriginal)),
+  first_original: InspectionOriginal.pipe(Schema.fromJsonString, Schema.NullOr),
+  second_original: InspectionOriginal.pipe(Schema.fromJsonString, Schema.NullOr),
 });
 
 export const decodeInspectionRow = (raw: unknown): Option.Option<TransactionInspection> => {

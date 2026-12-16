@@ -23,11 +23,10 @@ const RefundResponse = Schema.fromJsonString(
   Schema.Struct({
     data: Schema.Struct({
       id: Schema.Int.check(Schema.isGreaterThan(0)),
-      v2_refund_id: Schema.optionalKey(
-        Schema.NullOr(
-          Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(maximumReferenceLength))
-        )
-      ),
+      v2_refund_id: Schema.String.check(
+        Schema.isNonEmpty(),
+        Schema.isMaxLength(maximumReferenceLength)
+      ).pipe(Schema.NullOr, Schema.optionalKey),
       status: Schema.Literals(["APPROVED", "DECLINED", "CANCELLED", "ERROR", "PENDING"]),
       transaction_id: WompiTransactionId,
       amount_in_cents: Schema.Int,

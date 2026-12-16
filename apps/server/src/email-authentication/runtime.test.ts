@@ -35,7 +35,7 @@ const assertFailure = (
   input: Readonly<{ exit: Exit.Exit<void, EmailSendFailed>; expected: EmailSendFailed }>
 ): void => {
   const unannotatedExit = Exit.isFailure(input.exit)
-    ? Exit.fail(Option.getOrThrow(Cause.findErrorOption(input.exit.cause)))
+    ? input.exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow, Exit.fail)
     : input.exit;
 
   assert.deepStrictEqual(unannotatedExit, Exit.fail(input.expected));

@@ -71,7 +71,7 @@ const request = OutboundHttpRequest.KapsoMediaMetadata({
       const raw = new ReadableStream<Uint8Array>(
         {
           pull: (): Promise<void> => {
-            runPromise(Deferred.succeed(started, undefined)).catch(() => undefined);
+            started.pipe(Deferred.succeed<void>(undefined), runPromise).catch(() => undefined);
 
             return pendingCancellation();
           },

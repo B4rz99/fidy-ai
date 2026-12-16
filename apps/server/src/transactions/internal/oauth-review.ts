@@ -104,7 +104,7 @@ const decodeFacts = (
 export const discloseTransactions = (
   transactions: ReadonlyArray<typeof TransactionOutput.Type>
 ): string =>
-  Schema.encodeSync(Schema.fromJsonString(Schema.Array(TransactionOutput)))(transactions);
+  Schema.encodeSync(TransactionOutput.pipe(Schema.Array, Schema.fromJsonString))(transactions);
 
 export const localCorrectionReview = Effect.fn(function* (
   user: string,

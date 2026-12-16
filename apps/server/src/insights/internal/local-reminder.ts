@@ -58,7 +58,7 @@ const snapshotRow = Schema.Struct({
   ...Contact.fields,
   user_id: UserId,
   grant_id: Schema.String,
-  snapshot_json: Schema.fromJsonString(Schema.toCodecJson(ReminderSchedule)),
+  snapshot_json: ReminderSchedule.pipe(Schema.toCodecJson, Schema.fromJsonString),
 });
 
 const dueRow = Effect.fn(function* (now: number) {
@@ -109,7 +109,7 @@ const materialize = Effect.fn(function* (
   });
 
   const instructions = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(ReminderSchedule))
+    ReminderSchedule.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )({ ...schedule, nextScheduledAt: next });
 
   yield* sql`UPDATE reminder_schedules SET next_at_ms=${next.epochMilliseconds},snapshot_json=${instructions} WHERE user_id=${held.user_id} AND revision=${schedule.version}`;
@@ -125,20 +125,20 @@ const materialize = Effect.fn(function* (
   if (!charged) return;
   const id = InsightEventId.make(newId());
 
-  const event = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.toCodecJson(InsightEvent)))(
-    {
-      id,
-      kind: "manual-entry-reminder",
-      scheduleId: schedule.id,
-      scheduleVersion: schedule.version,
-      serviceMarket: schedule.serviceMarket,
-      locale: schedule.locale,
-      timeZone: schedule.timeZone,
-      scheduledAt: at,
-      moneyGroups: [],
-      lifecycleState: "pending",
-    }
-  );
+  const event = yield* Schema.encodeEffect(
+    InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString)
+  )({
+    id,
+    kind: "manual-entry-reminder",
+    scheduleId: schedule.id,
+    scheduleVersion: schedule.version,
+    serviceMarket: schedule.serviceMarket,
+    locale: schedule.locale,
+    timeZone: schedule.timeZone,
+    scheduledAt: at,
+    moneyGroups: [],
+    lifecycleState: "pending",
+  });
 
   const template = yield* sender.prepare("Recuerda registrar tus movimientos manuales en Fidy.");
 
@@ -290,7 +290,7 @@ const deliveryRow = Schema.Struct({
   correlation: HostedDeliveryCorrelationToken,
   deadline_ms: Schema.Int,
   body: Schema.String,
-  event_json: Schema.fromJsonString(Schema.toCodecJson(InsightEvent)),
+  event_json: InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString),
 });
 
 const sendBinding = (held: typeof deliveryRow.Type): Parameters<typeof claimRegisteredSend>[1] => ({

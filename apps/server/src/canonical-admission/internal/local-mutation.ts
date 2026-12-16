@@ -715,20 +715,23 @@ const prepareMutation = Effect.fnUntraced(function* <A>(
 
   if (evaluated.kind === "refused") return evaluated;
 
-  return Option.match(Option.product(evaluated.value, identity), {
-    onNone: () =>
-      ({
-        kind: "refused",
-        rejection: validationRejection("Invalid canonical operation input."),
-      }) as const,
-    onSome: ([value, invocation]) =>
-      keyValid
-        ? ({ kind: "ready", value, invocation } as const)
-        : ({
-            kind: "refused",
-            rejection: validationRejection("Invalid canonical retry key."),
-          } as const),
-  });
+  return evaluated.value.pipe(
+    Option.product(identity),
+    Option.match({
+      onNone: () =>
+        ({
+          kind: "refused",
+          rejection: validationRejection("Invalid canonical operation input."),
+        }) as const,
+      onSome: ([value, invocation]) =>
+        keyValid
+          ? ({ kind: "ready", value, invocation } as const)
+          : ({
+              kind: "refused",
+              rejection: validationRejection("Invalid canonical retry key."),
+            } as const),
+    })
+  );
 });
 
 export const runLocalMutation = Effect.fn(function* <A, E>({

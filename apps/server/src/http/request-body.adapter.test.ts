@@ -83,7 +83,7 @@ it.each(["held", "throws", "rejects"])(
         if (Exit.isFailure(exit)) {
           deepStrictEqual(
             exit,
-            Exit.failCause(Cause.annotate(Cause.interrupt(), Cause.annotations(exit.cause)))
+            Cause.interrupt().pipe(Cause.annotate(Cause.annotations(exit.cause)), Exit.failCause)
           );
         }
 

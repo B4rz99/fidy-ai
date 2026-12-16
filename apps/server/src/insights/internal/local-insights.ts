@@ -57,7 +57,7 @@ export const prepareTransition = Effect.fn(function* (edit: Transition, user: Us
   const held = yield* Schema.decodeUnknownEffect(
     Schema.Struct({
       event_json: Schema.fromJsonString(eventCodec),
-      receipt_json: Schema.NullOr(Schema.fromJsonString(receiptCodec)),
+      receipt_json: receiptCodec.pipe(Schema.fromJsonString, Schema.NullOr),
     })
   )(raw);
 
@@ -77,7 +77,7 @@ export const prepareTransition = Effect.fn(function* (edit: Transition, user: Us
   const evidence =
     edit.target === "delivered"
       ? yield* Schema.encodeEffect(
-          Schema.fromJsonString(Schema.toCodecJson(DeliveryEvidenceInput))
+          DeliveryEvidenceInput.pipe(Schema.toCodecJson, Schema.fromJsonString)
         )(edit.evidence)
       : "";
 

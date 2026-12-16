@@ -103,7 +103,7 @@ const calendarMonth = Schema.makeFilter<{
   const zonedFrom = DateTime.setZone(from, DateTime.zoneMakeNamedUnsafe(timeZone));
   const monthStart = DateTime.startOf(zonedFrom, "month");
   const expectedFrom = DateTime.toUtc(monthStart);
-  const expectedTo = DateTime.toUtc(DateTime.add(monthStart, { months: 1 }));
+  const expectedTo = monthStart.pipe(DateTime.add({ months: 1 }), DateTime.toUtc);
 
   return from.epochMilliseconds === expectedFrom.epochMilliseconds &&
     to.epochMilliseconds === expectedTo.epochMilliseconds

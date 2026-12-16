@@ -28,7 +28,7 @@ export const claimPurpose = Effect.fn(function* (
   if (held === undefined || work.deadline === null) return false;
 
   const event = yield* Schema.decodeUnknownEffect(
-    Schema.fromJsonString(Schema.toCodecJson(InsightEvent))
+    InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(held.event_json);
 
   if (
@@ -78,7 +78,7 @@ const retainReceipts = Effect.fn(function* (
     ids,
     Effect.fnUntraced(function* (id) {
       const receipt = yield* Schema.encodeEffect(
-        Schema.fromJsonString(Schema.toCodecJson(InsightDeliveryAttempt))
+        InsightDeliveryAttempt.pipe(Schema.toCodecJson, Schema.fromJsonString)
       )({
         id: DeliveryAttemptId.make(newId()),
         insightEventId: id,
@@ -97,7 +97,7 @@ const retainReceipts = Effect.fn(function* (
 const receiptAgrees = Effect.fn(function* (receipt: unknown, provider: string) {
   if (receipt !== null) {
     const prior = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Schema.toCodecJson(InsightDeliveryAttempt))
+      InsightDeliveryAttempt.pipe(Schema.toCodecJson, Schema.fromJsonString)
     )(receipt);
 
     if (
@@ -125,7 +125,7 @@ export const reconcileReceipt = Effect.fn(function* (
   if (row === undefined) return;
 
   const event = yield* Schema.decodeUnknownEffect(
-    Schema.fromJsonString(Schema.toCodecJson(InsightEvent))
+    InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(row.event_json);
 
   const seen = yield* Schema.decodeUnknownEffect(
@@ -141,7 +141,7 @@ export const reconcileReceipt = Effect.fn(function* (
   yield* retainReceipts(user, event, seen);
 
   const retained = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(ProactiveInsightTranscriptEntry))
+    ProactiveInsightTranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(
     ProactiveInsightTranscriptEntry.make({
       id: TranscriptEntryId.make(newId()),

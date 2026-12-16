@@ -157,7 +157,7 @@ const walletApprovalRequest = (
   ];
 
   return HttpClientRequest.get(
-    `${origin}/v1/tokens/${method}/${encodeURIComponent(Redacted.value(token))}`,
+    `${origin}/v1/tokens/${method}/${token.pipe(Redacted.value, encodeURIComponent)}`,
     {
       headers: { authorization: `Bearer ${config.publicKey}` },
     }
@@ -454,7 +454,7 @@ const prepareNonProviderGroup = (
       KapsoMediaDownload: (value) =>
         kapso(() => ({
           request: HttpClientRequest.get(
-            `https://api.kapso.ai/meta/whatsapp/media_download?token=${encodeURIComponent(Redacted.value(value.token))}`
+            `https://api.kapso.ai/meta/whatsapp/media_download?token=${value.token.pipe(Redacted.value, encodeURIComponent)}`
           ),
           maximumResponseBytes: maximumKapsoMediaResponseBytes,
         })),

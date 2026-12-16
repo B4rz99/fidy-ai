@@ -45,7 +45,7 @@ import {
 } from "./prompt";
 
 const copyInstant = (value: DateTime.Utc): DateTime.Utc =>
-  DateTime.makeUnsafe(DateTime.toEpochMillis(value));
+  value.pipe(DateTime.toEpochMillis, DateTime.makeUnsafe);
 
 const copyTimestampedEntry = <A extends Readonly<{ occurredAt: DateTime.Utc }>>(entry: A): A => ({
   ...structuredClone(entry),

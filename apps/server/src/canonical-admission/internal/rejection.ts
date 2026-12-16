@@ -92,7 +92,7 @@ export const catchRejection = <A, E, R>(
   self.pipe(
     Effect.catchIf(
       (error): error is CanonicalRejection => isCanonicalRejection(error),
-      (error) => Effect.succeed(encodeRejection(error))
+      (error) => error.pipe(encodeRejection, Effect.succeed)
     )
   );
 

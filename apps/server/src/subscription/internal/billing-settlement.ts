@@ -106,11 +106,23 @@ const standingAndIntent = <Statement>(
       .prepare(`UPDATE billing_attempts SET paid_starts_at_ms=?,paid_ends_at_ms=?,paid_renewal_anchor_ms=?
       WHERE id=? AND status='succeeded' AND paid_starts_at_ms IS NULL AND ? IS NOT NULL`)
       .bind(
-        Option.getOrNull(Option.map(period, (paid) => paid.startsAtMs)),
-        Option.getOrNull(Option.map(period, (paid) => paid.endsAtMs)),
-        Option.getOrNull(Option.map(period, (paid) => paid.renewalAnchorMs)),
+        period.pipe(
+          Option.map((paid) => paid.startsAtMs),
+          Option.getOrNull
+        ),
+        period.pipe(
+          Option.map((paid) => paid.endsAtMs),
+          Option.getOrNull
+        ),
+        period.pipe(
+          Option.map((paid) => paid.renewalAnchorMs),
+          Option.getOrNull
+        ),
         attemptId,
-        Option.getOrNull(Option.map(period, (paid) => paid.startsAtMs))
+        period.pipe(
+          Option.map((paid) => paid.startsAtMs),
+          Option.getOrNull
+        )
       ),
     db
       .prepare(`UPDATE subscriptions SET current_paid_attempt_id=?1

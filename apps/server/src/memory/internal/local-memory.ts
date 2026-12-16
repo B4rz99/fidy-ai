@@ -58,9 +58,9 @@ export const prepareMemory = Effect.fn(function* (edit: Edit, user: UserId, curr
   if (edit.kind !== "remember" && previous === undefined) return yield* absent();
 
   const review = Effect.gen(function* () {
-    const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(MemoryJson)))(
-      before
-    );
+    const snapshot = yield* Schema.encodeEffect(
+      MemoryJson.pipe(Schema.Array, Schema.fromJsonString)
+    )(before);
 
     const original = previous === undefined ? "ausente" : quote(previous.text);
 

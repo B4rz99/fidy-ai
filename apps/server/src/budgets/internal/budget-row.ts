@@ -8,7 +8,7 @@ const Row = Schema.Struct({
   cap: Budget.fields.cap.fields.amount,
   created_at_ms: Schema.DateTimeUtcFromMillis,
   updated_at_ms: Schema.DateTimeUtcFromMillis,
-  group_name: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  group_name: Schema.String.pipe(Schema.NullOr, Schema.optionalKey),
 });
 
 const decodeRow = Schema.decodeUnknownEffect(Row);

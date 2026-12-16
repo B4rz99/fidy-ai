@@ -123,8 +123,9 @@ export const workspace = Effect.fn(function* (
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(ReviewRow))(raw);
   const items = yield* Effect.forEach(rows, (row) => projectReviewSummary({ row, current }));
 
-  const selectedDetail = yield* Effect.transposeOption(
-    Option.map(Option.fromUndefinedOr(rows[0]), (row) => localDetail({ row, user, current }))
+  const selectedDetail = yield* Option.fromUndefinedOr(rows[0]).pipe(
+    Option.map((row) => localDetail({ row, user, current })),
+    Effect.transposeOption
   );
 
   const totals = yield* Schema.decodeUnknownEffect(

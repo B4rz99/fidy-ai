@@ -116,7 +116,7 @@ const bindActions = (
           : execute(input.provider.confirm(owned)),
       control.pendingOtp
     ),
-  retrySubmission: () => {
+  retrySubmission: (): Promise<DaviplataConfirmation> => {
     if (control.busy()) return Promise.resolve({ status: "busy" });
 
     return control.retryAllowed()

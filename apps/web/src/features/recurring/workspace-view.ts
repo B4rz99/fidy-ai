@@ -60,7 +60,7 @@ export const useRecurringWorkspaceView = (): RecurringWorkspaceViewControl => {
   };
 
   return {
-    selectMonth: (month) => {
+    selectMonth: (month): void => {
       router
         .navigate({
           to: "/app/recurring",

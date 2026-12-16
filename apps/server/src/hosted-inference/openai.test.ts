@@ -84,7 +84,7 @@ const captureRun = (
 
   return {
     calls,
-    run: (model, request, options) => {
+    run: (model, request, options): ReturnType<OpenAiTransportRun> => {
       calls.push({ model, request, options });
 
       return reply(request, options.signal);

@@ -87,13 +87,13 @@ const present = (owner: Owner): TransactionCaptureTask => ({
   locked: locked(owner),
   created: owner.created,
   attempt: owner.attempt,
-  change: (draft) => {
+  change: (draft): void => {
     if (!owner.active || locked(owner)) return;
     owner.draft = draft;
     notify(owner);
   },
   submit: (submission) => submit(owner, submission),
-  restart: ({ draft, timeZone }) => {
+  restart: ({ draft, timeZone }): void => {
     if (!owner.active || owner.status === "saving") return;
     owner.generation += 1;
     owner.status = "editing";
@@ -103,7 +103,7 @@ const present = (owner: Owner): TransactionCaptureTask => ({
     owner.attempt = Option.none();
     notify(owner);
   },
-  resume: () => {
+  resume: (): void => {
     if (!owner.active || owner.status !== "unknown") return;
     owner.status = "editing";
     owner.generation += 1;

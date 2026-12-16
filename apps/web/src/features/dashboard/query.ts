@@ -32,7 +32,7 @@ const makeReadRequest = (active: () => boolean): DashboardReadRequest => {
 
   return {
     attempt,
-    claim: () => {
+    claim: (): Option.Option<() => void> => {
       if (started) return Option.none();
       started = true;
 
@@ -157,7 +157,7 @@ export const dashboardQuery = (input: DashboardQueryContext): DashboardLoad => {
   return {
     phase: dashboardPhase(input.apiClient),
     result: revalidateWorkspaceQuery(query),
-    refresh: (registry) => {
+    refresh: (registry): DashboardReadAttempt => {
       const lifetime = queryLifetime(registry);
       const request = makeReadRequest(lifetime.active);
 

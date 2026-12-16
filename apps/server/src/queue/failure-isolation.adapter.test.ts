@@ -130,7 +130,7 @@ const seed = Effect.fn(function* () {
 
   const users: NonNullable<CoreQueueEnvironment["USER_STORE"]> = {
     getByName: (name) => ({
-      fetch: (input, init) => {
+      fetch: (input, init): Promise<Response> => {
         const request = new Request(input, init);
 
         return request
@@ -150,7 +150,7 @@ const environment = (workflow: Workflow, coordinatorCalls: () => void): CoreQueu
   RELEASE_GIT_SHA: "test",
   USER_STORE: {
     getByName: () => ({
-      fetch: () => {
+      fetch: (): Promise<never> => {
         coordinatorCalls();
 
         return unused();
@@ -176,7 +176,7 @@ const batch = (
       oldestMessageTimestamp: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
     },
   },
-  ackAll: () => {
+  ackAll: (): void => {
     for (const message of messages) acknowledged.add(message.index);
   },
   retryAll: () => undefined,
@@ -185,7 +185,7 @@ const batch = (
     timestamp: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
     attempts: attempt,
     body: message.body,
-    ack: () => {
+    ack: (): void => {
       acknowledged.add(message.index);
     },
     retry: () => undefined,

@@ -225,7 +225,7 @@ const useMountedDaviplata = (props: FormProps): Draft & Commands => {
     ...draft,
     stage,
     lifetimeRef,
-    submit: (event) => {
+    submit: (event): void => {
       event.preventDefault();
 
       if (stage === "fields") {
@@ -246,12 +246,12 @@ const useMountedDaviplata = (props: FormProps): Draft & Commands => {
         task.confirm(otp);
       }
     },
-    resend: () => {
+    resend: (): void => {
       draft.setOtp("");
       task.resend();
     },
     retry: task.retry,
-    cancel: () => {
+    cancel: (): void => {
       task.cancel();
     },
   };

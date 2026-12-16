@@ -655,17 +655,17 @@ const bulkSelection = ({
     active: Predicate.isTagged(panel, "Bulk"),
     ids,
     allSelected: visible.every((record) => selected.has(record.id)),
-    onSelectAll: () => {
+    onSelectAll: (): void => {
       Option.map(bulkSelecting(panel), (current) =>
         onPanel(selectingPanel([...new Set([...current, ...visible.map((record) => record.id)])]))
       );
     },
-    onClear: () => {
+    onClear: (): void => {
       if (Option.isNone(bulkSelecting(panel))) return;
       document.getElementById("transaction-type-filter")?.focus();
       onPanel(selectingPanel([]));
     },
-    onContinue: () => {
+    onContinue: (): void => {
       if (Option.isSome(bulkSelecting(panel))) {
         beginBulkEditing(
           transactions.filter((record) => selected.has(record.id)),
@@ -673,7 +673,7 @@ const bulkSelection = ({
         );
       }
     },
-    onToggle: (id) => {
+    onToggle: (id): void => {
       const current = bulkSelecting(panel);
 
       if (Option.isNone(current)) return;

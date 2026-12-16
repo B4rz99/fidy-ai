@@ -71,7 +71,7 @@
     "@babel/types": "8.1.6",
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
-    "@effect/tsgo": "0.73.2",
+    "@effect/tsgo": "0.76.0",
     "@effect/vitest": "4.2.1",
     "@enfect/oxlint": "0.10.1",
     "@interfere/landmines": "0.0.0",

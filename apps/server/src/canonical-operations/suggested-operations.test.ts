@@ -47,7 +47,7 @@ it("publishes one partial-input OpenAPI member per PAT-callable canonical operat
     Schema.Struct({
       properties: Schema.Struct({
         payload: Schema.Struct({
-          required: Schema.optionalKey(Schema.Array(Schema.String)),
+          required: Schema.String.pipe(Schema.Array, Schema.optionalKey),
         }),
       }),
     })

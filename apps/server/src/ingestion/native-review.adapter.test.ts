@@ -1,20 +1,23 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Data, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  makeNativeTransactionJourney,
+  closeSharedNativeRuntimes,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 import { type ReviewCommand } from "./model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
 
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("reads fresh Needs Review counts and bounded pages from the authenticated User", () =>
     Effect.gen(function* () {
-      const journey = yield* makeNativeTransactionJourney();
+      const journey = yield* sharedNativeTransactionJourney;
+      const [alice] = journey.subjects;
       const page = yield* native(() => journey.browser(0, "/ingestion/review-workspace?limit=0"));
       expect(page.status).toBe(200);
       expect(yield* native(() => page.json())).toMatchObject({
@@ -32,7 +35,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("settles a revision-bound review once and keeps foreign material private", () =>
     Effect.gen(function* () {
-      const journey = yield* makeNativeTransactionJourney();
+      const journey = yield* sharedNativeTransactionJourney;
+      const [alice] = journey.subjects;
       const id = "20000000-0000-4000-8000-000000000001";
       const now = yield* Clock.currentTimeMillis;
       yield* native(() =>

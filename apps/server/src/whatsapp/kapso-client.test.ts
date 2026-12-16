@@ -203,7 +203,7 @@ const sendInput = (
 });
 
 const fakeOutboundHttp = (response: () => Response): OutboundHttpService => ({
-  execute: () => {
+  execute: (): ReturnType<OutboundHttpService["execute"]> => {
     const providerResponse = response();
 
     return Effect.tryPromise({

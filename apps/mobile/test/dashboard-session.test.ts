@@ -4,6 +4,8 @@ import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
+import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
+import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
@@ -110,6 +112,9 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
   appCore.pipe(
     Layer.provideMerge(Navigator.memory),
     Layer.provideMerge(LoginApproval.layer(server.fixtures)),
+    Layer.provideMerge(ProviderSheets.fixture),
+    Layer.provideMerge(ExternalPage.memory),
+    Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(SecureStorage.memory),
     Layer.provideMerge(faultyClient(faults)),
     Layer.provide(Layer.succeed(ApiOrigin, server.api))

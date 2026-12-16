@@ -83,7 +83,7 @@ const observeStorage = (
     Predicate.hasProperty(storage, property);
 
   return new Proxy(storage, {
-    get: (target, property) => {
+    get: (target, property): ReturnType<NonNullable<ProxyHandler<DurableObjectStorage>["get"]>> => {
       if (property === "sql") return sql;
 
       if (!isStorageMember(property)) return undefined;

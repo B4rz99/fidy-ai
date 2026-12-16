@@ -8,18 +8,18 @@ to the server through the same public client declarations as the web and CLI. Re
 
 ## Ownership
 
-| Area             | Responsibility                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `src/app`        | Expo Router routes; composes features only                                                  |
-| `src/features/*` | One vertical slice each: model, Atom state, screen and `FEATURE.md`                         |
-| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                  |
-| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer     |
-| `src/commands`   | The command catalog and fixture login approval shared by tests, the CLI and remote mode     |
-| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service |
-| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`   |
-| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills        |
-| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                          |
-| `cli`            | The `fidy-app` host process and its command-line client                                     |
+| Area             | Responsibility                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                                      |
+| `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                            |
+| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                                      |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                         |
+| `src/commands`   | The command catalog, fixture login approval and fixture provider sheet shared by tests, the CLI and remote mode |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                     |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`                       |
+| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills                            |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                                              |
+| `cli`            | The `fidy-app` host process and its command-line client                                                         |
 
 Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
 for headless behavior. Session, transport and UI never import features, commands, the bridge or
@@ -56,12 +56,19 @@ bun run fidy-app open movimientos
 bun run fidy-app period last-month
 bun run fidy-app more
 bun run fidy-app seed --as alice --ledger full
+bun run fidy-app intent signup
+bun run fidy-app consent accept
+bun run fidy-app continue google --as new
+bun run fidy-app saved
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
 script. The same seam seeds a fixture User's ledger for screens that need data:
 `bun run fidy-app seed --as alice --ledger full` (`full`, `worst-case` or `history`, once per
 server run; `history` has more transactions than one page).
+`continue <provider> --as` runs the real provider login: the local server's fixture provider
+plays Google or Microsoft and approves as the named User (`new` signs up, `deny` refuses,
+`dismiss` closes the sheet). See the [authentication feature](src/features/authentication/FEATURE.md).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.
@@ -78,6 +85,9 @@ bun run fidy-app --remote login --as alice
 bun run fidy-app --remote open inicio
 bun run fidy-app --remote state
 ```
+
+`bun run smoke ios` (or `android`) drives login, a refused login, Inicio and signup through the
+real screens with Maestro; on a simulator the system sheet opens the local fixture provider.
 
 The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
 with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which

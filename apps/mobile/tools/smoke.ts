@@ -40,7 +40,7 @@ const step = Effect.fn("smokeStep")(function* (
   if ((yield* child.exitCode) !== 0) return yield* SmokeFailure.make({ step: name });
 }, Effect.scoped);
 
-const smoke = Effect.fn("smokeInicio")(function* (platform: Platform) {
+const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   const { appId, devServer } = devices[platform];
 
   const maestro = (flow: string): ReadonlyArray<string> => [
@@ -60,11 +60,13 @@ const smoke = Effect.fn("smokeInicio")(function* (platform: Platform) {
 
   yield* step("launch", "maestro", maestro("maestro/launch.yaml"));
   yield* step("logout", process.execPath, app(["--remote", "logout"]));
+  yield* step("refused login", "maestro", maestro("maestro/login-refused.yaml"));
   yield* step("seed", process.execPath, app(["seed", "--as", "alice", "--ledger", "full"]));
-  yield* step("login", process.execPath, app(["--remote", "login", "--as", "alice"]));
-  yield* step("open inicio", process.execPath, app(["--remote", "open", "inicio"]));
+  yield* step("login", "maestro", maestro("maestro/login.yaml"));
   yield* step("state", process.execPath, app(["--remote", "state"]));
   yield* step("inicio", "maestro", maestro("maestro/inicio.yaml"));
+  yield* step("logout again", process.execPath, app(["--remote", "logout"]));
+  yield* step("signup", "maestro", maestro("maestro/signup.yaml"));
 });
 
 Schema.decodeUnknownEffect(Platform)(Bun.argv[2] ?? "ios").pipe(

@@ -122,12 +122,12 @@ const present = (owner: Owner): TransactionCorrections => {
     reviewingDeletion: owner.deletion,
     reviewDeletion: (id) => reviewDeletion(owner, id),
     cancelDeletion: owner.cancelDeletion,
-    confirmDeletion: (id, onDeleted) => {
+    confirmDeletion: (id, onDeleted): void => {
       if (reviewGeneration === owner.reviewGeneration) confirmDeletion(owner, id, onDeleted);
     },
     inlineTransaction: owner.inlineTransaction,
     workspaceGeneration: owner.workspaceGeneration,
-    submit: (correction) => {
+    submit: (correction): void => {
       if (owner.workspaceGeneration === generation) submit(owner, correction);
     },
     recover: () => recover(owner, "recovery"),

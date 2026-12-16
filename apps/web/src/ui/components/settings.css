@@ -141,6 +141,7 @@
   gap: 34px;
   padding-bottom: 56px;
 }
+.settings-account .settings-main > * + .settings-section,
 .settings-account .settings-main > * + * .settings-section {
   padding-top: 54px;
 }
@@ -242,6 +243,7 @@
     max-width: 100%;
     white-space: normal;
   }
+  .settings-account .settings-main > * + .settings-section,
   .settings-account .settings-main > * + * .settings-section {
     padding-top: 30px;
   }

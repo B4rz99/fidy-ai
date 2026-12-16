@@ -1,4 +1,4 @@
-import { microsoftProviderPaths, providerPaths } from "./declarations";
+import { appProviderPaths, microsoftProviderPaths, providerPaths } from "./declarations";
 
 export {
   ownsProviderLinkPath,
@@ -8,19 +8,33 @@ export {
 export { providerConfiguration } from "~/provider-authentication/internal/configuration";
 
 export {
+  appReturnRedirect,
   callbackRedirect,
   cookieVerifier,
   validCode,
   rejectionReason as providerRejectionReason,
 } from "~/provider-authentication/internal/callback";
 
-export { prepareAttempt, startedResponse } from "~/provider-authentication/internal/start";
+export {
+  appTicketResponse,
+  authorizationUrl,
+  prepareAttempt,
+  redirectTo,
+  startedResponse,
+  verifierCookie,
+} from "~/provider-authentication/internal/start";
 
 export { validateGoogleToken } from "~/provider-authentication/internal/google-token";
 
 export { validateMicrosoftToken } from "~/provider-authentication/internal/microsoft-token";
 
+export const appProviderPathList: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
+  (paths) => Object.values(paths)
+);
+
 export const ownsProviderAuthenticationPath = (path: string): boolean =>
-  [...Object.values(providerPaths), ...Object.values(microsoftProviderPaths)].some(
-    (owned) => owned === path
-  );
+  [
+    ...Object.values(providerPaths),
+    ...Object.values(microsoftProviderPaths),
+    ...appProviderPathList,
+  ].some((owned) => owned === path);

@@ -121,7 +121,7 @@ const useEarlierDisclosure = ({ month, filters, previous, earlier }: Props): Ear
   return {
     key,
     reveal,
-    request: (next) => {
+    request: (next): void => {
       requested.current = Option.some(scope + next);
       earlier(next);
     },

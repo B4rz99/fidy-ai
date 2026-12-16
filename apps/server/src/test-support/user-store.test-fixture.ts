@@ -1,4 +1,5 @@
 import {
+  Cache,
   type Cause,
   Clock,
   DateTime,
@@ -19,16 +20,26 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
+const workerBuildCapacity = 64;
+
+const workerBuilds = Effect.runSync(
+  Cache.make({
+    capacity: workerBuildCapacity,
+    lookup: (entrypoint: string) =>
+      native(() =>
+        Bun.build({
+          entrypoints: [entrypoint],
+          target: "browser",
+          external: ["cloudflare:workers", "node:*"],
+        })
+      ),
+  })
+);
+
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
 
-  const result = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL(module, manifestRoot).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-    })
-  );
+  const result = yield* Cache.get(workerBuilds, new URL(module, manifestRoot).pathname);
 
   const output = result.outputs[0];
 
@@ -571,7 +582,7 @@ const captureLogs = (enabled: boolean, logs: Array<string>): Partial<LogCapture>
   enabled ? capturedLogs(logs) : {};
 
 const capturedLogs = (logs: Array<string>): LogCapture => ({
-  handleStructuredLogs: (log) => {
+  handleStructuredLogs: (log): void => {
     logs.push(log.message);
   },
 });

@@ -107,7 +107,7 @@ const useExpiry = (expiresAt: DateTime.Utc): Expiry => {
 
   return {
     expired: useAtomValue(expiry),
-    check: () => {
+    check: (): boolean => {
       if (expiresAt.epochMilliseconds > browserRuntime.runSync(Clock.currentTimeMillis)) {
         return true;
       }

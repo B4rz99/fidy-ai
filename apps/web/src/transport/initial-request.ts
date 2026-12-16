@@ -37,7 +37,7 @@ const requestLifetime = (): Pick<
   let current = true;
 
   return {
-    cancel: () => {
+    cancel: (): void => {
       current = false;
       controller.abort();
     },

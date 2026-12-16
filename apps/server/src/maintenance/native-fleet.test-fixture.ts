@@ -25,7 +25,7 @@ export class Maintenance extends NativeMaintenance {
     const observe = (peer: Peer): Peer =>
       peer && {
         getByName: (name) => ({
-          fetch: (input, init) => {
+          fetch: (input, init): Promise<Response> => {
             const probe: Probe = {
               name,
               at: clock.currentTimeMillisUnsafe(),

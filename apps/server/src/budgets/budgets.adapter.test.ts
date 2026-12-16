@@ -1,10 +1,12 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import {
-  nativeTransactionJourney,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { type Cause, DateTime, Effect, Array as EffectArray, Option, Schema } from "effect";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Budget, BudgetStatusReport } from "./model.pure";
 import { IanaTimeZone } from "~/kernel/context.pure";
 import { deriveCurrentBudgetMonth } from "./decisions.pure";
@@ -12,19 +14,7 @@ import { encodeMoneyAmount } from "~/kernel/money.pure";
 import { AtomicBatchRejected } from "~/operations/declarations";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
-const users = [
-  "10000000-0000-4000-8000-000000000051",
-  "10000000-0000-4000-8000-000000000052",
-] as const;
-
 const category = "10000000-0000-4000-8000-000000000016";
-
-const sessions = [
-  "10000000-0000-4000-8000-000000000061",
-  "10000000-0000-4000-8000-000000000062",
-] as const;
-
-const bearer = (index: number): string => String(index + 1).repeat(43);
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
 
@@ -33,34 +23,78 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const request = (
-  index: number,
-  path: string,
-  ...args: [method?: string, body?: object]
-): Request => {
-  const [method = "GET", body] = args;
+afterAll(closeSharedNativeRuntimes);
 
-  const headers = {
-    origin: "https://app.fidyapp.com",
-    "Fidy-Session-Binding": sessions[index] ?? "invalid",
-    cookie: `__Host-fidy_session=${bearer(index)}`,
+type Callers = Readonly<{
+  users: readonly [string, string];
+  request: (index: number, path: string, ...args: [method?: string, body?: object]) => Request;
+  patRequest: (token: string, path: string, ...args: [method?: string, body?: object]) => Request;
+  budgetBatch: (calls: ReadonlyArray<object>) => Request;
+}>;
+
+const callers = (subjects: readonly [NativeSubject, NativeSubject]): Callers => {
+  const users = [subjects[0].user, subjects[1].user] as const;
+
+  const request = (
+    index: number,
+    path: string,
+    ...args: [method?: string, body?: object]
+  ): Request => {
+    const [method = "GET", body] = args;
+
+    const headers = {
+      origin: "https://app.fidyapp.com",
+      "Fidy-Session-Binding": subjects[index]?.session ?? "invalid",
+      cookie: `__Host-fidy_session=${subjects[index]?.bearer ?? "invalid"}`,
+    };
+
+    return new Request(
+      `https://api.fidyapp.com${path}`,
+      body === undefined
+        ? { method, headers }
+        : {
+            method,
+            headers: { ...headers, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }
+    );
   };
 
-  return new Request(
-    `https://api.fidyapp.com${path}`,
-    body === undefined
-      ? { method, headers }
-      : {
-          method,
-          headers: { ...headers, "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }
-  );
+  const patRequest = (
+    token: string,
+    path: string,
+    ...args: [method?: string, body?: object]
+  ): Request => {
+    const [method = "GET", body] = args;
+
+    const headers = {
+      origin: "https://app.fidyapp.com",
+      authorization: `Bearer ${token}`,
+      "x-provider-id": users[0],
+    };
+
+    return new Request(
+      `https://api.fidyapp.com${path}`,
+      body === undefined
+        ? { method, headers }
+        : {
+            method,
+            headers: { ...headers, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }
+    );
+  };
+
+  const budgetBatch = (calls: ReadonlyArray<object>): Request =>
+    request(0, "/operations/atomic-batch", "POST", { calls });
+
+  return { users, request, patRequest, budgetBatch };
 };
 
 const seedMonthlyMovements = <Rows>(
   execute: (query: string, ...bindings: Array<string | number>) => Promise<Rows>,
   input: Readonly<{
+    userId: string;
     categoryId: string;
     currency: string;
     occurredAt: string;
@@ -79,38 +113,13 @@ const seedMonthlyMovements = <Rows>(
     FROM seq`,
         input.offset,
         input.offset + input.count,
-        users[0],
+        input.userId,
         input.currency,
         input.categoryId,
         input.occurredAt
       )
     )
   );
-
-const patRequest = (
-  token: string,
-  path: string,
-  ...args: [method?: string, body?: object]
-): Request => {
-  const [method = "GET", body] = args;
-
-  const headers = {
-    origin: "https://app.fidyapp.com",
-    authorization: `Bearer ${token}`,
-    "x-provider-id": users[0],
-  };
-
-  return new Request(
-    `https://api.fidyapp.com${path}`,
-    body === undefined
-      ? { method, headers }
-      : {
-          method,
-          headers: { ...headers, "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }
-  );
-};
 
 type BudgetPayload = Readonly<{
   categoryId: string;
@@ -123,9 +132,6 @@ const payload = (cap = "100"): BudgetPayload => ({
   categoryId: category,
   cap: { amount: cap, currency: "COP" },
 });
-
-const budgetBatch = (calls: ReadonlyArray<object>): Request =>
-  request(0, "/operations/atomic-batch", "POST", { calls });
 
 const budgetCall = (index: number, operation: string, input: unknown): BudgetCall => ({
   callId: `20000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
@@ -146,7 +152,8 @@ const Report = Schema.Struct({
 it("classifies a skipped Budget update after an earlier deletion as not_found without partial state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request, budgetBatch } = callers(db.subjects);
 
       const createResponse5 = yield* Effect.tryPromise(() =>
         db.send(request(0, "/budgets", "POST", payload()))
@@ -198,7 +205,8 @@ it("classifies a skipped Budget update after an earlier deletion as not_found wi
 it("creates a positive User-owned Budget and never reveals it to another User", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
 
       const created = yield* Effect.tryPromise(() =>
         db.send(request(0, "/budgets", "POST", payload()))
@@ -225,7 +233,8 @@ it("creates a positive User-owned Budget and never reveals it to another User", 
 it("combines Category and Currency filters without including other Budgets or Users", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
       const otherCategory = "10000000-0000-4000-8000-000000000001";
 
       yield* Effect.forEach(
@@ -294,7 +303,8 @@ it("combines Category and Currency filters without including other Budgets or Us
 it("revises a Budget without changing Currency and deletes only its owner's Budget", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, request } = callers(db.subjects);
 
       const createResponse7 = yield* Effect.tryPromise(() =>
         db.send(request(0, "/budgets", "POST", payload()))
@@ -404,7 +414,8 @@ it("revises a Budget without changing Currency and deletes only its owner's Budg
 it("reads back Budget creation, replacement and removal through the atomic batch without leaking a foreign Budget", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
 
       const call = (operation: string, input: unknown, index: number): BudgetCall => ({
         callId: `30000000-0000-4000-8000-00000000000${index}`,
@@ -487,7 +498,8 @@ it("reads back Budget creation, replacement and removal through the atomic batch
 it("reports only this User's exact same-Currency outflows in the applied half-open month", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, request } = callers(db.subjects);
       expect(
         (yield* Effect.tryPromise(() => db.send(request(0, "/budgets", "POST", payload())))).status
       ).toBe(201);
@@ -593,7 +605,8 @@ it("reports only this User's exact same-Currency outflows in the applied half-op
 it("returns complete exact spending for multiple Budgets in the first request", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
       const otherCategory = "10000000-0000-4000-8000-000000000001";
       expect(
         (yield* Effect.tryPromise(() => db.send(request(0, "/budgets", "POST", payload())))).status
@@ -610,6 +623,7 @@ it("returns complete exact spending for multiple Budgets in the first request", 
       ).toBe(201);
       const occurredAt = DateTime.formatIso(DateTime.nowUnsafe());
       yield* seedMonthlyMovements(db.exec, {
+        userId: db.subjects[0].user,
         categoryId: category,
         currency: "COP",
         count: 2500,
@@ -617,6 +631,7 @@ it("returns complete exact spending for multiple Budgets in the first request", 
         occurredAt,
       });
       yield* seedMonthlyMovements(db.exec, {
+        userId: db.subjects[0].user,
         categoryId: otherCategory,
         currency: "COP",
         count: 2500,
@@ -644,7 +659,8 @@ it("returns complete exact spending for multiple Budgets in the first request", 
 it("denies read-scoped PAT writes and write-scoped PAT reads without disclosure or mutation", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, request, patRequest } = callers(db.subjects);
       const readToken = `fin_${"r".repeat(8)}_${"a".repeat(43)}`;
       const writeToken = `fin_${"w".repeat(8)}_${"b".repeat(43)}`;
       yield* seedNativePAT({
@@ -708,7 +724,8 @@ it("denies read-scoped PAT writes and write-scoped PAT reads without disclosure 
 it("exposes spending without a matching Category and Currency cap in the monthly report", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
       expect(
         (yield* Effect.tryPromise(() => db.send(request(0, "/budgets", "POST", payload("10000")))))
           .status
@@ -769,7 +786,8 @@ it("exposes spending without a matching Category and Currency cap in the monthly
 it("freezes monthly plans, inherits forward without rollover, and isolates owners", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
 
       const response = yield* Effect.tryPromise(() =>
         db.send(
@@ -873,13 +891,18 @@ const canonicalBurstRefill =
   canonicalRequestProtection.intervalMs * canonicalRequestProtection.burst;
 
 const groupCurrenciesAt = (
-  db: Effect.Success<typeof nativeTransactionJourney>,
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
   month: string,
   owner = 0
 ): Effect.Effect<ReadonlyArray<string>, Cause.UnknownError | Schema.SchemaError> =>
   Effect.gen(function* () {
     const response = yield* Effect.tryPromise(() =>
-      db.send(request(owner, `/budget-status?timeZone=America%2FBogota&month=${month}`))
+      db.send(
+        callers(db.subjects).request(
+          owner,
+          `/budget-status?timeZone=America%2FBogota&month=${month}`
+        )
+      )
     );
 
     const report = yield* Schema.decodeUnknownEffect(Schema.Struct({ data: BudgetStatusReport }))(
@@ -892,7 +915,8 @@ const groupCurrenciesAt = (
 it("versions currency for every group member without changing earlier months or another owner", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { request } = callers(db.subjects);
 
       const response = yield* Effect.tryPromise(() =>
         db.send(
@@ -1000,7 +1024,8 @@ it.each(["2026-09", "2026-12"])(
   (capMonth) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const { users, request } = callers(db.subjects);
 
         const response = yield* Effect.tryPromise(() =>
           db.send(

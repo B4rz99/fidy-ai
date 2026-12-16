@@ -144,7 +144,7 @@ export const useContinuation = (attempt: Attempt): Continuation => {
     uncertain: AsyncResult.isFailure(execution),
     submitted: useAtomValue(submitted),
     mounted,
-    begin: () => {
+    begin: (): void => {
       const fresh = registry.get(query).pipe(presentCanonicalQuery, freshReview);
 
       if (!lifetime.active() || registry.get(submitted)) return;
@@ -159,7 +159,7 @@ export const useContinuation = (attempt: Attempt): Continuation => {
         deadline: fresh.value.expiresAt.epochMilliseconds,
       });
     },
-    refresh: () => {
+    refresh: (): void => {
       if (
         lifetime.active() &&
         !registry.get(command).waiting &&

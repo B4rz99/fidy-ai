@@ -307,7 +307,7 @@ const useEditor = ({
     group,
     onGroup,
     submit,
-    setAmount: (value) => {
+    setAmount: (value): void => {
       setAmount(value);
 
       if (invalid === "amount") setInvalid("none");

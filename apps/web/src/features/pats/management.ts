@@ -298,7 +298,7 @@ const refresh = (binding: Binding): void => {
 };
 
 const actions = (binding: Binding): PATManagementActions => ({
-  reviewOne: (shortId) => {
+  reviewOne: (shortId): void => {
     const current = presentCanonicalQuery(binding.registry.get(binding.query));
 
     if (!Predicate.isTagged(current, "Ready")) return;
@@ -307,7 +307,7 @@ const actions = (binding: Binding): PATManagementActions => ({
     if (pat !== undefined) review(binding, Target.One({ pat }));
   },
   reviewAll: () => review(binding, Target.All()),
-  cancel: () => {
+  cancel: (): void => {
     if (live(binding) && Predicate.isTagged(binding.task, "Reviewing")) {
       binding.owner.change(PATManagementTask.Ready({ outcome: binding.task.outcome }));
     }

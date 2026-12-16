@@ -23,6 +23,8 @@ export const SessionFailureReason = Schema.Literals([
   "PairingExpired",
   "PairingRefused",
   "ApprovalRefused",
+  "ApprovalCancelled",
+  "ApprovalUncertain",
   "Unavailable",
 ]);
 

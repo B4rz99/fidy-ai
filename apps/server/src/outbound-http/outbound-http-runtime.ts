@@ -86,8 +86,8 @@ const ownedNativeFetch = (native: typeof fetch): typeof fetch =>
     { preconnect: native.preconnect }
   );
 
-export const OutboundHttpLive = HttpClient.layerMergedContext(
-  Effect.map(HttpClient.HttpClient, (client) =>
+export const OutboundHttpLive = HttpClient.HttpClient.pipe(
+  Effect.map((client) =>
     HttpClient.transformResponse(client, (response) =>
       Effect.gen(function* () {
         const native = yield* FetchHttpClient.Fetch;
@@ -97,8 +97,10 @@ export const OutboundHttpLive = HttpClient.layerMergedContext(
         );
       })
     )
-  )
-).pipe(Layer.provide(FetchHttpClient.layer));
+  ),
+  HttpClient.layerMergedContext,
+  Layer.provide(FetchHttpClient.layer)
+);
 
 export const installedProviderFetch = (
   observation: Parameters<typeof captureObservedProviderFetch>[1]

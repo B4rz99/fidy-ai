@@ -6,7 +6,10 @@ import { checkAlreadyOccurred, checkTransactionPeriod } from "./decisions.pure";
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso);
 
 const decide = (occurredAt: string, now: string): Result.Result<void, TransactionNotYetOccurred> =>
-  Effect.runSync(Effect.result(checkAlreadyOccurred({ occurredAt: at(occurredAt), now: at(now) })));
+  checkAlreadyOccurred({ occurredAt: at(occurredAt), now: at(now) }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
 it("accepts a movement that happened before it was recorded", () => {
   expect(Result.isSuccess(decide("2026-07-20T12:30:00Z", "2026-07-25T09:00:00Z"))).toBe(true);

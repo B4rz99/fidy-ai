@@ -199,7 +199,7 @@ const activation = Effect.fn(function* (
   const [old] =
     yield* sql`SELECT snapshot_json FROM reminder_schedules WHERE user_id=${event.userId}`;
 
-  const codec = Schema.fromJsonString(Schema.toCodecJson(ReminderSchedule));
+  const codec = ReminderSchedule.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
   const oldSchedule = Option.flatMap(
     Option.fromUndefinedOr(old?.snapshot_json),
@@ -334,7 +334,7 @@ const legalDecision = Effect.fn(function* (
   });
 
   const jsonRecord = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(ConsentRecord))
+    ConsentRecord.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(record);
 
   return {

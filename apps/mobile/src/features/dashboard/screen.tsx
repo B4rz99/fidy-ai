@@ -325,9 +325,9 @@ const FocusedBubble = ({
 }>): JSX.Element => {
   const left = index * (column + spacing.sm);
 
-  return Option.match(
-    Option.filter(Arr.get(shown, index), () => width > 0),
-    {
+  return Arr.get(shown, index).pipe(
+    Option.filter(() => width > 0),
+    Option.match({
       onNone: () => <></>,
       onSome: (bar) => (
         <CategoryBubble
@@ -342,7 +342,7 @@ const FocusedBubble = ({
           onOpenCategory={onOpenCategory}
         />
       ),
-    }
+    })
   );
 };
 

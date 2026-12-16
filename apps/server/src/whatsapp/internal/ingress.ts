@@ -137,7 +137,9 @@ const refuseVoice = Effect.fn(function* (
 
   if (users === undefined) return answer(HTTP_UNAVAILABLE);
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.toCodecJson(VoiceRefusal)))({
+  const body = yield* Schema.encodeEffect(
+    VoiceRefusal.pipe(Schema.toCodecJson, Schema.fromJsonString)
+  )({
     userId,
     caller: input.event.caller,
     message: input.event.messageEvidence.providerMessageId,
@@ -199,7 +201,10 @@ const routeKnownInbound = (
       routeAttachment(environment, input, {
         userId,
         mediaId: image.mediaId,
-        caption: Option.some(Option.getOrElse(image.caption, () => "")),
+        caption: image.caption.pipe(
+          Option.getOrElse(() => ""),
+          Option.some
+        ),
       })
     ),
     Match.tag("UnusableVoiceTranscript", () => refuseVoice(environment, input, userId)),
@@ -239,12 +244,14 @@ const routeAttachment = Effect.fn(function* (
     receivedAt: input.receivedAtMs,
   };
 
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
-    Option.match(caption, {
+  const body = yield* caption.pipe(
+    Option.match({
       onNone: () => ({ userId, ...attachment }),
       onSome: (text) => ({ userId, caption: text, ...attachment }),
-    })
-  ).pipe(Effect.mapError(() => undefined));
+    }),
+    Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown)),
+    Effect.mapError(() => undefined)
+  );
 
   return yield* attempt(() =>
     users
@@ -277,7 +284,7 @@ const routeIdentityChange = Effect.fn(function* (base: WebhookBase, environment:
   const scope = change.previousCaller.businessPortfolioId;
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
-    id: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))([
+    id: yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))([
       "whatsapp",
       scope,
       change.messageEvidence.providerMessageId,
@@ -479,9 +486,11 @@ export const receiveIngress =
           telemetry: cloudflareWorkerTelemetry,
         });
 
-        const clients = yield* Layer.build(
-          Layer.merge(OutboundHttpLive, Digest.layerWebCrypto)
-        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetcher));
+        const clients = yield* OutboundHttpLive.pipe(
+          Layer.merge(Digest.layerWebCrypto),
+          Layer.build,
+          Effect.provideService(FetchHttpClient.Fetch, fetcher)
+        );
 
         return yield* handleWebhook(request, environment).pipe(
           Effect.provideService(HttpClient.HttpClient, Context.get(clients, HttpClient.HttpClient)),

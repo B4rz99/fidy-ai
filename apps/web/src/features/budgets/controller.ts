@@ -643,14 +643,12 @@ const budgetEditWrite = ({
       return;
     }
 
-    Option.match(
-      Option.flatMap(target, (value) =>
-        validatedWrite({ edit: { ...edit, target: value }, month })
-      ),
-      {
+    target.pipe(
+      Option.flatMap((value) => validatedWrite({ edit: { ...edit, target: value }, month })),
+      Option.match({
         onNone: () => update({ saveState: "failed", writeAction: "save" }),
         onSome: execute,
-      }
+      })
     );
   };
 
@@ -688,16 +686,17 @@ const budgetEditActions = (
   const { current, pending, execute, update, retire } = input;
 
   const remove = (): void =>
-    Option.match(
-      Option.flatMap(current(), (context) =>
+    current().pipe(
+      Option.flatMap((context) =>
         Option.flatMap(context.data, (value) =>
           Option.flatMap(context.draft, (draft) => currentTarget(draft, value))
         )
-      ).pipe(deletionWrite),
-      {
+      ),
+      deletionWrite,
+      Option.match({
         onNone: () => undefined,
         onSome: execute,
-      }
+      })
     );
 
   return {

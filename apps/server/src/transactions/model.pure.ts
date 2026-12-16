@@ -263,14 +263,10 @@ export const UpdateTransactionInput = Schema.Struct({
     money: Schema.optionalKey(Money),
     direction: Schema.optionalKey(Direction),
     categoryId: Schema.optionalKey(CategoryId),
-    counterparty: Schema.optionalKey(Schema.NullOr(Counterparty)),
-    notes: Schema.optionalKey(
-      Schema.NullOr(
-        Schema.NonEmptyString.check(Schema.isTrimmed()).check(
-          Schema.isMaxLength(maximumTransactionNotesLength)
-        )
-      )
-    ),
+    counterparty: Counterparty.pipe(Schema.NullOr, Schema.optionalKey),
+    notes: Schema.NonEmptyString.check(Schema.isTrimmed())
+      .check(Schema.isMaxLength(maximumTransactionNotesLength))
+      .pipe(Schema.NullOr, Schema.optionalKey),
     occurredAt: Schema.optionalKey(OccurredAt),
   }),
 }).annotate({ identifier: "UpdateTransactionInput" });

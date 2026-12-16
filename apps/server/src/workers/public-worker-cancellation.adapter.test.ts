@@ -52,7 +52,7 @@ it.effect("connects pending Core forwarding to the original public request's can
       forwardingSignal = Option.fromNullishOr(init?.signal);
       Deferred.doneUnsafe(ready, Effect.void);
 
-      return holdForwarding(Option.getOrThrow(forwardingSignal));
+      return forwardingSignal.pipe(Option.getOrThrow, holdForwarding);
     });
 
     const fiber = yield* Effect.tryPromise(() =>

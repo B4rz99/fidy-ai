@@ -113,7 +113,7 @@ export const localReviewPage = Effect.fn(function* (
   );
 
   return result(
-    yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(NeedsReviewItem)))(items)
+    yield* Schema.encodeEffect(NeedsReviewItem.pipe(Schema.Array, Schema.toCodecJson))(items)
   );
 });
 

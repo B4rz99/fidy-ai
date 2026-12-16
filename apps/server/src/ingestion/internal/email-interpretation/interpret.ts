@@ -214,13 +214,13 @@ export const readNotificationEmail = (
 ): NotificationEmailInterpretation => {
   const html = Option.orElse(input.email.html, () => Option.map(input.email.text, plainTextHtml));
 
-  const document = Option.map(Option.flatMap(html, parseEmailDocument), modelSafeDocument);
+  const document = html.pipe(Option.flatMap(parseEmailDocument), Option.map(modelSafeDocument));
 
-  return Option.match(
-    Option.filter(document, ({ text }) => text.normalized !== ""),
-    {
+  return document.pipe(
+    Option.filter(({ text }) => text.normalized !== ""),
+    Option.match({
       onNone: () => needsReview("unsupported-content"),
       onSome: (readable) => interpretDocument(input, readable),
-    }
+    })
   );
 };

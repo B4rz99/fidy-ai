@@ -141,8 +141,9 @@ it("reports schema failures when an edit revalidates malformed document data", (
     title: "Flujo de caja",
   });
 
-  const outcome = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: malformedDocument, edit }))
+  const outcome = applyDashboardEdit({ document: malformedDocument, edit }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   expect(Result.isFailure(outcome) ? outcome.failure : undefined).toBeInstanceOf(
@@ -177,8 +178,9 @@ it("reports every malformed field when revalidating a moved root Widget", () => 
     at: "bottom",
   });
 
-  const outcome = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: malformedDocument, edit }))
+  const outcome = applyDashboardEdit({ document: malformedDocument, edit }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   assert(Result.isFailure(outcome));
@@ -211,8 +213,9 @@ it("preserves string and numeric segments in a nested validation path", () => {
     title: "Flujo de caja",
   });
 
-  const outcome = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: malformedDocument, edit }))
+  const outcome = applyDashboardEdit({ document: malformedDocument, edit }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   assert(Result.isFailure(outcome));
@@ -232,8 +235,9 @@ it("reports a root schema failure without inventing a field path", () => {
     at: "bottom",
   });
 
-  const outcome = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: malformedDocument, edit }))
+  const outcome = applyDashboardEdit({ document: malformedDocument, edit }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   assert(Result.isFailure(outcome));
@@ -272,7 +276,7 @@ it("rejects adding a duplicate WidgetId without changing the document", () => {
     at: "bottom",
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document, edit })));
+  const outcome = applyDashboardEdit({ document, edit }).pipe(Effect.result, Effect.runSync);
 
   expect(Result.isFailure(outcome) ? outcome.failure._tag : undefined).toBe("DuplicateWidgetId");
   expect(document.layout.kind).toBe("leaf");
@@ -296,11 +300,15 @@ it("distinguishes a missing placement target from a missing edit target", () => 
     widgetId: missingId,
   });
 
-  const placement = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document, edit: placementEdit }))
+  const placement = applyDashboardEdit({ document, edit: placementEdit }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
-  const target = Effect.runSync(Effect.result(applyDashboardEdit({ document, edit: targetEdit })));
+  const target = applyDashboardEdit({ document, edit: targetEdit }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
   expect(Result.isFailure(placement) ? placement.failure : undefined).toBeInstanceOf(
     WidgetNotFound
@@ -358,7 +366,10 @@ it("returns a typed failure when exact normalized ratios exceed the weight bound
     at: { besideWidget: targetId, axis: "row", side: "after" },
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document: source, edit })));
+  const outcome = applyDashboardEdit({ document: source, edit }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
   assert(Result.isFailure(outcome));
   assert(Predicate.isTagged(outcome.failure, "InvalidDashboardResult"));
@@ -575,7 +586,10 @@ it("returns an actionable path when an edit exceeds a complete-document limit", 
     at: "bottom",
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document: source, edit })));
+  const outcome = applyDashboardEdit({ document: source, edit }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
   assert(Result.isFailure(outcome));
   assert(Predicate.isTagged(outcome.failure, "InvalidDashboardResult"));
@@ -588,7 +602,7 @@ it("refuses to remove the dashboard's last widget", () => {
     widgetId: "f1d1a000-0000-4000-8000-000000000401",
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document, edit })));
+  const outcome = applyDashboardEdit({ document, edit }).pipe(Effect.result, Effect.runSync);
 
   expect(Result.isFailure(outcome) ? outcome.failure._tag : undefined).toBe("LastWidgetRemoval");
 });
@@ -648,7 +662,7 @@ it("rejects moving a widget beside itself without changing the input document", 
     at: { besideWidget: widgetId, axis: "row", side: "after" },
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document, edit })));
+  const outcome = applyDashboardEdit({ document, edit }).pipe(Effect.result, Effect.runSync);
 
   expect(Result.isFailure(outcome) ? outcome.failure._tag : undefined).toBe("SelfPlacement");
   expect(document.layout.kind).toBe("leaf");
@@ -833,7 +847,7 @@ it("rejects resizing the root region because it has no sibling-relative weight",
     size: { kind: "weight", weight: 2 },
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document, edit })));
+  const outcome = applyDashboardEdit({ document, edit }).pipe(Effect.result, Effect.runSync);
 
   expect(outcome).toEqual(Result.fail(new RootRegionResize({ widgetIds })));
 });
@@ -940,7 +954,10 @@ it("finds a duplicate nested in only one branch before a root insertion", () => 
     at: "bottom",
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document: source, edit })));
+  const outcome = applyDashboardEdit({ document: source, edit }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
   expect(Result.isFailure(outcome) ? outcome.failure._tag : undefined).toBe("DuplicateWidgetId");
 });
@@ -958,7 +975,10 @@ it("reports a missing beside target after searching every split branch", () => {
     },
   });
 
-  const outcome = Effect.runSync(Effect.result(applyDashboardEdit({ document: source, edit })));
+  const outcome = applyDashboardEdit({ document: source, edit }).pipe(
+    Effect.result,
+    Effect.runSync
+  );
 
   expect(Result.isFailure(outcome) ? outcome.failure : undefined).toBeInstanceOf(WidgetNotFound);
   expect(Result.isFailure(outcome) ? outcome.failure : undefined).toMatchObject({
@@ -991,8 +1011,9 @@ it("inserts before a later sibling and still checks the complete document for du
 
   const updated = Effect.runSync(applyDashboardEdit({ document: source, edit: insert }));
 
-  const rejected = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: source, edit: duplicate }))
+  const rejected = applyDashboardEdit({ document: source, edit: duplicate }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   expect(collectLayoutWidgets(updated.layout).map(({ id }) => id)).toEqual([
@@ -1124,8 +1145,9 @@ it("updates a later nested Widget and rejects an absent update target", () => {
 
   const updated = Effect.runSync(applyDashboardEdit({ document: source, edit: update }));
 
-  const rejected = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: source, edit: missing }))
+  const rejected = applyDashboardEdit({ document: source, edit: missing }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   expect(collectLayoutWidgets(updated.layout).find(({ id }) => id === targetId)?.type).toBe(
@@ -1148,8 +1170,9 @@ it("rejects stale region selectors without resizing a different region", () => {
     size: { kind: "weight", weight: 4 },
   });
 
-  const outcome = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: source, edit: stale }))
+  const outcome = applyDashboardEdit({ document: source, edit: stale }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   expect(outcome).toEqual(Result.fail(new RegionNotFound({ widgetIds })));
@@ -1219,12 +1242,14 @@ it("moves a later Widget in one traversal and reports both missing move targets"
 
   const updated = Effect.runSync(applyDashboardEdit({ document: source, edit: move }));
 
-  const placementFailure = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: source, edit: missingPlacement }))
+  const placementFailure = applyDashboardEdit({ document: source, edit: missingPlacement }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
-  const targetFailure = Effect.runSync(
-    Effect.result(applyDashboardEdit({ document: source, edit: missingTarget }))
+  const targetFailure = applyDashboardEdit({ document: source, edit: missingTarget }).pipe(
+    Effect.result,
+    Effect.runSync
   );
 
   expect(collectLayoutWidgets(updated.layout).map(({ id }) => id)).toEqual([

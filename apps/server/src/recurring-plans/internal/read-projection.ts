@@ -20,9 +20,9 @@ export const workspaceMonths = (
 const monthLength = 7;
 
 const monthOffset = (month: string, offset: number): string =>
-  DateTime.formatIsoDateUtc(
-    DateTime.add(DateTime.makeUnsafe(`${month}-01`), { months: offset })
-  ).slice(0, monthLength);
+  DateTime.makeUnsafe(`${month}-01`)
+    .pipe(DateTime.add({ months: offset }), DateTime.formatIsoDateUtc)
+    .slice(0, monthLength);
 
 const revisionSelection = (
   users: OwnedStatement,
@@ -35,8 +35,8 @@ const revisionSelection = (
   }));
 
   windows.push({
-    from: DateTime.formatIsoDateUtc(DateTime.subtract(now, { days: 1 })),
-    through: DateTime.formatIsoDateUtc(DateTime.add(now, { days: 2 })),
+    from: now.pipe(DateTime.subtract({ days: 1 }), DateTime.formatIsoDateUtc),
+    through: now.pipe(DateTime.add({ days: 2 }), DateTime.formatIsoDateUtc),
   });
 
   const point = (kind: "MIN" | "MAX", condition: string): string =>
@@ -61,8 +61,9 @@ const revisionSelection = (
     params: [
       ...users.params,
       Schema.encodeSync(
-        Schema.fromJsonString(
-          Schema.Array(Schema.Struct({ from: Schema.String, through: Schema.String }))
+        Schema.Struct({ from: Schema.String, through: Schema.String }).pipe(
+          Schema.Array,
+          Schema.fromJsonString
         )
       )(windows),
     ],

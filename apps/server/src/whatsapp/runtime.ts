@@ -215,19 +215,20 @@ type TemplateSendersService = Readonly<{
 export class TemplateSenders extends Context.Service<TemplateSenders, TemplateSendersService>()(
   "@fidy/server/whatsapp/runtime/TemplateSenders"
 ) {
-  static readonly make: Effect.Effect<TemplateSendersService, never, OutboundHttp> = Effect.map(
-    Effect.service(OutboundHttp),
-    (outboundHttp) => ({
-      insight: (configuration: unknown) =>
-        buildInsightTemplateSender({ configuration, outboundHttp }),
-      proactivity: (configuration: unknown) =>
-        buildProactivityTemplateSender({ configuration, outboundHttp }),
-      weeklyQuestion: (configuration: unknown) =>
-        buildWeeklyQuestionSender({ configuration, outboundHttp }),
-      notice: (configuration: NoticeTemplateConfiguration) =>
-        buildNoticeTemplateSender({ configuration, outboundHttp }),
-    })
-  );
+  static readonly make: Effect.Effect<TemplateSendersService, never, OutboundHttp> =
+    OutboundHttp.pipe(
+      Effect.service,
+      Effect.map((outboundHttp) => ({
+        insight: (configuration: unknown) =>
+          buildInsightTemplateSender({ configuration, outboundHttp }),
+        proactivity: (configuration: unknown) =>
+          buildProactivityTemplateSender({ configuration, outboundHttp }),
+        weeklyQuestion: (configuration: unknown) =>
+          buildWeeklyQuestionSender({ configuration, outboundHttp }),
+        notice: (configuration: NoticeTemplateConfiguration) =>
+          buildNoticeTemplateSender({ configuration, outboundHttp }),
+      }))
+    );
 
   static readonly layer: Layer.Layer<TemplateSenders, never, OutboundHttp> = Layer.effect(
     this,

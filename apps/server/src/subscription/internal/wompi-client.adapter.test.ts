@@ -424,7 +424,7 @@ const describeRedirect = (status: (typeof redirectStatuses)[number]): void => {
         const exit = yield* createPaymentSource.pipe(Effect.exit);
 
         const unannotatedExit = Exit.isFailure(exit)
-          ? Exit.fail(Option.getOrThrow(Cause.findErrorOption(exit.cause)))
+          ? exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow, Exit.fail)
           : exit;
 
         assert.deepStrictEqual(
@@ -618,7 +618,7 @@ const describeInvalidKeyConfig = ([
   candidate,
 ]: (typeof invalidKeyConfigs)[number]): void => {
   it.effect(`rejects an invalid ${name} without echoing the candidate`, () => {
-    const runtime = ManagedRuntime.make(layerWithConfig(configLayer));
+    const runtime = configLayer.pipe(layerWithConfig, ManagedRuntime.make);
 
     return Effect.acquireUseRelease(
       Effect.succeed(runtime),

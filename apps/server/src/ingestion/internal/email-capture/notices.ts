@@ -50,11 +50,11 @@ const manualForwardText = (outcome: EmailOutcome): TranscriptText =>
     Uncategorized: () => reviewReply,
     Duplicate: ({ extraction }) =>
       TranscriptText.make(
-        `El gasto de ${formatWhatsAppMoney(extraction.money)}${echoed(Option.flatMap(extraction.counterparty, toEchoSafeName))} ya estaba registrado, así que no lo registré otra vez.`
+        `El gasto de ${formatWhatsAppMoney(extraction.money)}${extraction.counterparty.pipe(Option.flatMap(toEchoSafeName), echoed)} ya estaba registrado, así que no lo registré otra vez.`
       ),
     Captured: ({ extraction, categoryId }) =>
       TranscriptText.make(
-        `Registré ${formatWhatsAppMoney(extraction.money)}${echoed(Option.flatMap(extraction.counterparty, toEchoSafeName))}` +
+        `Registré ${formatWhatsAppMoney(extraction.money)}${extraction.counterparty.pipe(Option.flatMap(toEchoSafeName), echoed)}` +
           Option.match(formatWhatsAppCategory(categoryId), {
             onNone: () => "",
             onSome: (label) => ` (${label})`,

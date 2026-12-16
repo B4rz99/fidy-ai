@@ -137,42 +137,48 @@ const calculatePeriod = ({ now, period, timeZone }: PeriodInput): AppliedDashboa
         requested: period,
         timeZone,
         from: DateTime.toUtc(periodStart),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { weeks: 1 })),
+        toExclusive: periodStart.pipe(DateTime.add({ weeks: 1 }), DateTime.toUtc),
       };
     case "this-month":
       return {
         requested: period,
         timeZone,
         from: DateTime.toUtc(periodStart),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { months: 1 })),
+        toExclusive: periodStart.pipe(DateTime.add({ months: 1 }), DateTime.toUtc),
       };
     case "last-week":
       return {
         requested: period,
         timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { weeks: 1 })),
+        from: periodStart.pipe(DateTime.subtract({ weeks: 1 }), DateTime.toUtc),
         toExclusive: DateTime.toUtc(periodStart),
       };
     case "last-month":
       return {
         requested: period,
         timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { months: 1 })),
+        from: periodStart.pipe(DateTime.subtract({ months: 1 }), DateTime.toUtc),
         toExclusive: DateTime.toUtc(periodStart),
       };
     case "last-7-days":
       return {
         requested: period,
         timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { days: rollingWeekPreviousDays })),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { days: 1 })),
+        from: periodStart.pipe(
+          DateTime.subtract({ days: rollingWeekPreviousDays }),
+          DateTime.toUtc
+        ),
+        toExclusive: periodStart.pipe(DateTime.add({ days: 1 }), DateTime.toUtc),
       };
     case "last-30-days":
       return {
         requested: period,
         timeZone,
-        from: DateTime.toUtc(DateTime.subtract(periodStart, { days: rollingMonthPreviousDays })),
-        toExclusive: DateTime.toUtc(DateTime.add(periodStart, { days: 1 })),
+        from: periodStart.pipe(
+          DateTime.subtract({ days: rollingMonthPreviousDays }),
+          DateTime.toUtc
+        ),
+        toExclusive: periodStart.pipe(DateTime.add({ days: 1 }), DateTime.toUtc),
       };
   }
 };

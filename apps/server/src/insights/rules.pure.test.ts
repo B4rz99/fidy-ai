@@ -7,7 +7,7 @@ const decide = (
   current: "pending" | "delivered" | "read" | "dismissed",
   target: typeof current
 ): Result.Result<InsightLifecycleState, InvalidInsightTransition> =>
-  Effect.runSync(Effect.result(transitionInsight({ current, target })));
+  transitionInsight({ current, target }).pipe(Effect.result, Effect.runSync);
 
 it("moves a pending InsightEvent to delivered", () => {
   const outcome = decide("pending", "delivered");

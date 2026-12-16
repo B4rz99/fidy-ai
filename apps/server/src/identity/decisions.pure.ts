@@ -5,7 +5,7 @@ import { TrialPeriod, User, type UserId } from "./model.pure";
 export const trialPeriodStartingAt = (createdAt: DateTime.Utc): TrialPeriod =>
   Schema.decodeSync(TrialPeriod)({
     startedAt: DateTime.formatIso(createdAt),
-    endsAt: DateTime.formatIso(DateTime.addDuration(createdAt, "168 hours")),
+    endsAt: createdAt.pipe(DateTime.addDuration("168 hours"), DateTime.formatIso),
   });
 
 export const isTrialPeriodActive = Effect.fn("isTrialPeriodActive")(function* (

@@ -133,7 +133,7 @@ it("returns typed CurrencyMismatch before constructing an invalid cross-Currency
   ]) {
     expect(() => addMoney(operands)).not.toThrow();
     assert.deepStrictEqual(
-      Effect.runSync(Effect.exit(addMoney(operands))),
+      addMoney(operands).pipe(Effect.exit, Effect.runSync),
       Exit.fail(
         new CurrencyMismatch({ left: operands.left.currency, right: operands.right.currency })
       )
@@ -147,11 +147,11 @@ it("fails same-Currency operations with the exact CurrencyMismatch class", () =>
   const expected = Exit.fail(new CurrencyMismatch({ left: "USD", right: "COP" }));
 
   assert.deepStrictEqual(
-    Effect.runSync(Effect.exit(addMoney({ left: usd, right: cop }))),
+    addMoney({ left: usd, right: cop }).pipe(Effect.exit, Effect.runSync),
     expected
   );
   assert.deepStrictEqual(
-    Effect.runSync(Effect.exit(compareMoney({ left: usd, right: cop }))),
+    compareMoney({ left: usd, right: cop }).pipe(Effect.exit, Effect.runSync),
     expected
   );
 });

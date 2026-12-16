@@ -89,7 +89,7 @@ export const browserHosted = Effect.fn(
       withStoreCapacity(Option.isSome(command) && "text" in command.value ? "growth" : "required")
     );
   },
-  Effect.catchTag("HostedInferenceError", (err) => Effect.succeed(preflightRefusal(err))),
+  Effect.catchTag("HostedInferenceError", (err) => err.pipe(preflightRefusal, Effect.succeed)),
   Effect.tapCause(() =>
     Effect.logWarning({ component: "agent", operation: "browserHosted", outcome: "unavailable" })
   ),

@@ -268,7 +268,7 @@ describe("Wompi browser tokenization", () => {
         signal = Option.fromNullishOr(init?.signal);
         Deferred.doneUnsafe(ready, Effect.void);
 
-        return holdFetch(Option.getOrThrow(signal));
+        return signal.pipe(Option.getOrThrow, holdFetch);
       };
 
       const fiber = yield* tokenizeCardWithWompi("pub_test_12345678", card, fetchStub).pipe(

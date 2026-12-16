@@ -32,7 +32,7 @@ const TransactionResponse = Schema.Struct({
     status: WompiBillingStatus,
     amount_in_cents: Schema.Int,
     currency: Schema.String,
-    payment_source_id: Schema.optionalKey(Schema.NullOr(WompiSourceId)),
+    payment_source_id: WompiSourceId.pipe(Schema.NullOr, Schema.optionalKey),
     finalized_at: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
   }),
 });

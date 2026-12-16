@@ -598,9 +598,9 @@ const present = (owner: Owner): EnrollmentInteraction => {
 
   return {
     selectedId: owner.selectedId,
-    checkoutPrice: Option.orElse(
-      Option.flatMap(owner.flow, reviewedPrice),
-      () => owner.admittedPrice
+    checkoutPrice: owner.flow.pipe(
+      Option.flatMap(reviewedPrice),
+      Option.orElse(() => owner.admittedPrice)
     ),
     method: owner.method,
     checkout: owner.checkout,

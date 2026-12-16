@@ -234,10 +234,9 @@ export const admitLocalMedia = Effect.fn(function* ({
 
   if (!owns(input.userId)) return failure("user_action_required", denied);
 
-  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))([
-    input.mediaId,
-    input.caption,
-  ]);
+  const encoded = yield* Schema.encodeEffect(
+    Schema.String.pipe(Schema.Array, Schema.fromJsonString)
+  )([input.mediaId, input.caption]);
 
   const digest = Hex.encode(
     new Uint8Array(

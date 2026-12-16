@@ -125,7 +125,7 @@ const shareOf = (
   whole: Readonly<BigDecimal.BigDecimal>
 ): number =>
   BigDecimal.isPositive(whole) && BigDecimal.isPositive(part)
-    ? Math.min(1, BigDecimal.toNumberUnsafe(BigDecimal.divideUnsafe(part, whole)))
+    ? Math.min(1, part.pipe(BigDecimal.divideUnsafe(whole), BigDecimal.toNumberUnsafe))
     : 0;
 
 const totalDirection = (

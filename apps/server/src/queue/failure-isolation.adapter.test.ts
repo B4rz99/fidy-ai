@@ -443,7 +443,7 @@ it("contains a defective acknowledgement and an ordinary handoff failure in one 
       ]);
 
       const exported = yield* Schema.encodeEffect(
-        Schema.fromJsonString(Schema.Array(TelemetryWorkRecord))
+        TelemetryWorkRecord.pipe(Schema.Array, Schema.fromJsonString)
       )(records);
 
       expect(exported).not.toContain(privateFailure);
@@ -530,7 +530,7 @@ it.each(independentHandoffs)(
 
             if (active === limit) Deferred.doneUnsafe(ready, Effect.void);
 
-            return run(Deferred.await(release)).then(() => {
+            return release.pipe(Deferred.await, run).then(() => {
               active -= 1;
 
               return instance(id);
@@ -605,7 +605,7 @@ it("retains input-order failure selection when independent handoffs fail in reve
           if (id === undefined) return unused();
 
           if (id === identity(0)) {
-            return run(Deferred.await(release)).then(() => Promise.reject(first));
+            return release.pipe(Deferred.await, run).then(() => Promise.reject(first));
           }
 
           return id === identity(1) ? Promise.reject(second) : Promise.resolve(instance(id));
@@ -657,7 +657,7 @@ it.each(independentHandoffs)(
 
             if (creates === limit) Deferred.doneUnsafe(started, Effect.void);
 
-            return run(Deferred.await(release)).then(() => instance(id));
+            return release.pipe(Deferred.await, run).then(() => instance(id));
           },
           get: unused,
           createBatch: unused,

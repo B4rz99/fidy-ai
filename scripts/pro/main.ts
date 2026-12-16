@@ -52,9 +52,9 @@ const program = Effect.fn(function* (command: ProCommand) {
   const { submit } = yield* ProClient;
   const result = yield* runProCommand(command, submit);
 
-  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(ProGrantEntry)))(
-    result
-  ).pipe(Effect.mapError(unavailable));
+  const encoded = yield* Schema.encodeEffect(
+    ProGrantEntry.pipe(Schema.Array, Schema.fromJsonString)
+  )(result).pipe(Effect.mapError(unavailable));
 
   process.stdout.write(encoded + "\n");
 });

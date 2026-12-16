@@ -28,14 +28,17 @@ export const transactionReceipt = ({
   const inflow = transaction.direction === "inflow";
   const category = categoryText(transaction.categoryId);
 
-  const destination = Option.match(Option.flatMap(transaction.counterparty, counterpartyText), {
-    onNone: () => ` en ${Option.getOrElse(category, () => "la categoría elegida")}`,
-    onSome: (counterparty) =>
-      `${inflow ? " de" : " en"} ${counterparty}${Option.match(category, {
-        onNone: () => "",
-        onSome: (label) => ` (${label})`,
-      })}`,
-  });
+  const destination = transaction.counterparty.pipe(
+    Option.flatMap(counterpartyText),
+    Option.match({
+      onNone: () => ` en ${Option.getOrElse(category, () => "la categoría elegida")}`,
+      onSome: (counterparty) =>
+        `${inflow ? " de" : " en"} ${counterparty}${Option.match(category, {
+          onNone: () => "",
+          onSome: (label) => ` (${label})`,
+        })}`,
+    })
+  );
 
   return Option.map(localDateText({ date: transaction.occurredAt, timeZone }), (date) =>
     TranscriptText.make(

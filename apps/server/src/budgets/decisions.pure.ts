@@ -22,7 +22,7 @@ export const deriveCurrentBudgetMonth = ({
 
   return {
     from: DateTime.toUtc(zonedFrom),
-    to: DateTime.toUtc(DateTime.add(zonedFrom, { months: 1 })),
+    to: zonedFrom.pipe(DateTime.add({ months: 1 }), DateTime.toUtc),
     timeZone,
   };
 };

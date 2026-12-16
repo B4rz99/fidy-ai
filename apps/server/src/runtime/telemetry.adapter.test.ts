@@ -120,14 +120,15 @@ it.effect("preserves an interrupted Effect exit and projects one interrupted rec
     const records: TelemetryWorkRecord[] = [];
 
     const exit = yield* Effect.tryPromise(() =>
-      runExit(
-        observeWorkerExecution(Effect.interrupt, {
+      Effect.interrupt.pipe(
+        observeWorkerExecution({
           environment: { RELEASE_GIT_SHA: "invalid" },
           telemetry: makeWorkerTelemetry((record) => {
             records.push(record);
           }),
           operation: "worker.email.receive",
-        })
+        }),
+        runExit
       )
     );
 
@@ -294,7 +295,9 @@ it.effect("connects root, child and Work exports using server-generated metadata
     expect(child.release).toBe("a".repeat(40));
     expect(records[0]).toMatchObject({ traceId: root.traceId, spanId: root.spanId });
     expect(
-      yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(WorkerTelemetryEvent)))(events)
+      yield* Schema.encodeEffect(WorkerTelemetryEvent.pipe(Schema.Array, Schema.fromJsonString))(
+        events
+      )
     ).not.toContain("environment-canary");
   })
 );

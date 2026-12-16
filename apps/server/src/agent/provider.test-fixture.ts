@@ -140,8 +140,9 @@ export class HostedProviderControl extends DurableObject<Environment> {
       Schema.Struct({
         response_format: Schema.optionalKey(Schema.Unknown),
         messages: Schema.Array(Schema.Struct({ role: Schema.String, content: Schema.Unknown })),
-        tools: Schema.optionalKey(
-          Schema.Array(Schema.Struct({ function: Schema.Struct({ name: Schema.String }) }))
+        tools: Schema.Struct({ function: Schema.Struct({ name: Schema.String }) }).pipe(
+          Schema.Array,
+          Schema.optionalKey
         ),
       })
     )(yield* Effect.tryPromise(() => request.json()));

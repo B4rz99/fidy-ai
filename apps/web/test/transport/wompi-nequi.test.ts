@@ -25,7 +25,7 @@ it("refuses rejected authorization without waiting for provider cancellation", (
           clearPhone: () => undefined,
           onAwaiting: () => undefined,
         },
-        (token) => Effect.succeed(Redacted.value(token))
+        (token) => token.pipe(Redacted.value, Effect.succeed)
       )
     )
   )
@@ -83,7 +83,7 @@ it("rejects mismatched, malformed and overflowing provider responses without ref
               clearPhone: () => undefined,
               onAwaiting: () => undefined,
             },
-            (token) => Effect.succeed(Redacted.value(token))
+            (token) => token.pipe(Redacted.value, Effect.succeed)
           )
         );
 

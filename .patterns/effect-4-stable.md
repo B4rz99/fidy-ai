@@ -77,7 +77,7 @@ available at `https://unpkg.com/effect@4.2.1/src/<module>.ts` and
 - The Cloudflare provider validates stored `output.versionId` with `workers.getScriptVersion`
   and carries the verified upload receipt forward.
 
-The compiler uses @effect/tsgo 0.73.2. Its
+The compiler uses @effect/tsgo 0.76.2. Its
 [`unstableApiUsage`](https://github.com/Effect-TS/tsgo/blob/main/docs/rules/unstable-api-usage.md)
 notice is disabled because the deliberately adopted, integrity-locked Effect 4 platform modules
 still carry upstream unstable annotations. Existing error/suggestion/warning exit policies stay

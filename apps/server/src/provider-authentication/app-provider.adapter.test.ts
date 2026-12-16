@@ -51,7 +51,10 @@ const send = (
     runtime.dispatchFetch(api + path, {
       method,
       headers: { ...appHeaders, ...headers },
-      body: Option.getOrUndefined(Option.map(body, (value) => JSON.stringify(value))),
+      body: body.pipe(
+        Option.map((value) => JSON.stringify(value)),
+        Option.getOrUndefined
+      ),
       redirect: "manual",
     })
   );

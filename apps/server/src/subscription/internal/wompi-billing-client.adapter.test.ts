@@ -379,12 +379,10 @@ const describeInvalidSecret = ([
   it.effect(`rejects invalid Wompi ${name} without echoing the candidate`, () =>
     Effect.gen(function* () {
       const failure = yield* exitFailure(
-        yield* Effect.exit(
-          Effect.scoped(
-            Layer.build(
-              clientLayer(successResponse, invalidConfiguration(privateKey, integritySecret))
-            )
-          )
+        yield* clientLayer(successResponse, invalidConfiguration(privateKey, integritySecret)).pipe(
+          Layer.build,
+          Effect.scoped,
+          Effect.exit
         )
       );
 
@@ -404,23 +402,17 @@ invalidSecretCases.forEach(describeInvalidSecret);
 it.effect("rejects missing Wompi credentials with value-safe diagnostics", () =>
   Effect.gen(function* () {
     const failure = yield* exitFailure(
-      yield* Effect.exit(
-        Effect.scoped(
-          Layer.build(
-            clientLayer(
-              successResponse,
-              ConfigProvider.layer(
-                ConfigProvider.fromUnknown({
-                  ...sharedProviderConfig,
-                  WOMPI_ENVIRONMENT: "sandbox",
-                  WOMPI_PUBLIC_KEY: `pub_test_${"f1d7c0de".repeat(3)}`,
-                  WOMPI_INTEGRITY_SECRET: integritySecretFixture,
-                })
-              )
-            )
-          )
+      yield* clientLayer(
+        successResponse,
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            ...sharedProviderConfig,
+            WOMPI_ENVIRONMENT: "sandbox",
+            WOMPI_PUBLIC_KEY: `pub_test_${"f1d7c0de".repeat(3)}`,
+            WOMPI_INTEGRITY_SECRET: integritySecretFixture,
+          })
         )
-      )
+      ).pipe(Layer.build, Effect.scoped, Effect.exit)
     );
 
     expect(String(failure)).toContain("WOMPI_PRIVATE_KEY");

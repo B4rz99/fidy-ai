@@ -161,9 +161,9 @@ export const localDashboardFacts = Effect.fn(function* (
     ranges: [...plan.unique.values()],
   });
 
-  const month = DateTime.formatIsoDate(
-    DateTime.setZone(now, DateTime.zoneMakeNamedUnsafe(context.timeZone))
-  ).slice(0, monthLabelLength);
+  const month = now
+    .pipe(DateTime.setZone(DateTime.zoneMakeNamedUnsafe(context.timeZone)), DateTime.formatIsoDate)
+    .slice(0, monthLabelLength);
 
   const snapshot = yield* readLocalBudgetCaps(user, month);
 

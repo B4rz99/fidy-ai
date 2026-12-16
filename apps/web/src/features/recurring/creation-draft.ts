@@ -47,13 +47,13 @@ export const useCreationDraft = (timeZone: PlanInput["timeZone"]): CreationDraft
   }, []);
 
   const keep = (): void =>
-    Option.match(
-      Option.filter(form.current, (found) => snapshot(found) !== baseline.current),
-      {
+    form.current.pipe(
+      Option.filter((found) => snapshot(found) !== baseline.current),
+      Option.match({
         onNone: () => undefined,
         onSome: (found) =>
           setKept(Option.some(restoredPlan({ form: new FormData(found), timeZone }))),
-      }
+      })
     );
 
   return { kept, track, keep, clear: () => setKept(Option.none()) };

@@ -82,10 +82,9 @@ const dispatch = Effect.fn(function* (unit: Unit) {
     default:
       return yield* runLocalMutation({
         ...unit,
-        input: Effect.succeed(
-          Option.flatMap(Schema.decodeUnknownOption(queryOperation)(operation.id), (operation) =>
-            budgetParameters({ operation, url })
-          )
+        input: Schema.decodeUnknownOption(queryOperation)(operation.id).pipe(
+          Option.flatMap((operation) => budgetParameters({ operation, url })),
+          Effect.succeed
         ),
         work: queryLocalBudget,
       });

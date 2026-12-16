@@ -23,7 +23,7 @@ effectIt.effect("reports clipboard rejection through the typed failure channel",
   Effect.gen(function* () {
     const writeText = vi.fn(() => Promise.reject(new Error("permission denied")));
 
-    const exit = yield* Effect.exit(writeClipboardText(Option.some({ writeText }), "texto"));
+    const exit = yield* Option.some({ writeText }).pipe(writeClipboardText("texto"), Effect.exit);
 
     expect(exit).toEqual(Exit.fail(new ClipboardAccessFailed()));
   })
@@ -31,7 +31,7 @@ effectIt.effect("reports clipboard rejection through the typed failure channel",
 
 effectIt.effect("reports an unavailable clipboard through the typed failure channel", () =>
   Effect.gen(function* () {
-    const exit = yield* Effect.exit(writeClipboardText(Option.none(), "texto"));
+    const exit = yield* Option.none().pipe(writeClipboardText("texto"), Effect.exit);
 
     expect(exit).toEqual(Exit.fail(new ClipboardAccessFailed()));
   })
@@ -70,7 +70,7 @@ effectIt.effect("expiry clears the matching sensitive clipboard value", () =>
     const command = yield* createSensitiveClipboard(Option.some(stub.clipboard), "10 minutes");
 
     command.copy("sensitive-value", () =>
-      Effect.runSyncWith(context)(Deferred.succeed(copied, undefined))
+      copied.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context))
     );
     yield* Deferred.await(copied);
     yield* TestClock.adjust("10 minutes");
@@ -88,12 +88,12 @@ effectIt.effect("a replacement copy owns expiry without clearing newer clipboard
     const command = yield* createSensitiveClipboard(Option.some(stub.clipboard), "10 minutes");
 
     command.copy("first-secret", () =>
-      Effect.runSyncWith(context)(Deferred.succeed(firstCopied, undefined))
+      firstCopied.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context))
     );
     yield* Deferred.await(firstCopied);
     yield* TestClock.adjust("5 minutes");
     command.copy("second-secret", () =>
-      Effect.runSyncWith(context)(Deferred.succeed(secondCopied, undefined))
+      secondCopied.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context))
     );
     yield* Deferred.await(secondCopied);
     yield* TestClock.adjust("5 minutes");
@@ -126,7 +126,7 @@ effectIt.effect("closing its owner interrupts pending sensitive callbacks immedi
       expired += 1;
     });
     command.copy("recovery-secret", () =>
-      Effect.runSyncWith(context)(Deferred.succeed(copied, undefined))
+      copied.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context))
     );
     yield* Deferred.await(copied);
     yield* Scope.close(owner, Exit.void);
@@ -178,7 +178,7 @@ effectIt.effect("late clipboard completion after disposal preserves unrelated ne
           return Promise.resolve();
         }
 
-        Effect.runSyncWith(context)(Deferred.succeed(started, undefined));
+        started.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context));
 
         return pending.promise;
       },
@@ -230,7 +230,7 @@ effectIt.effect("a released copy's delayed read cannot clear a newer identical c
       Option.some({
         writeText: stub.clipboard.writeText,
         readText: () => {
-          Effect.runSyncWith(context)(Deferred.succeed(reading, undefined));
+          reading.pipe(Deferred.succeed<void>(undefined), Effect.runSyncWith(context));
 
           return read.promise;
         },

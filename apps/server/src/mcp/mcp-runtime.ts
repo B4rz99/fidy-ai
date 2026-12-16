@@ -246,6 +246,14 @@ const decodeToolResponse = (
     });
   });
 
+const withAttempt =
+  (admission: OAuthCanonicalAdmission) =>
+  (attempt: Option.Option<OAuthConfirmationAttempt>): OAuthCanonicalAdmission =>
+    Option.match(attempt, {
+      onNone: () => admission,
+      onSome: (confirmation) => ({ ...admission, confirmation }),
+    });
+
 const executeAdmittedTool = (
   input: ToolAdmission,
   work: Readonly<{
@@ -287,11 +295,9 @@ const executeAdmittedTool = (
 
     const retried = retryKey === undefined ? required : { ...required, retryKey };
 
-    const admission = yield* Schema.encodeEffect(Schema.fromJsonString(OAuthCanonicalAdmission))(
-      Option.match(confirmation.attempt, {
-        onNone: () => retried,
-        onSome: (attempt) => ({ ...retried, confirmation: attempt }),
-      })
+    const admission = yield* confirmation.attempt.pipe(
+      withAttempt(retried),
+      Schema.encodeEffect(Schema.fromJsonString(OAuthCanonicalAdmission))
     );
 
     const response = yield* dispatchCanonicalTool(input, admission).pipe(
@@ -368,9 +374,9 @@ const catalogTools = (scopes: PATScopes): Effect.Effect<CatalogProjection, Schem
 
     const projection = {
       tools,
-      fingerprint: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(McpSchema.Tool)))(
-        tools.map(({ tool }) => tool)
-      ),
+      fingerprint: yield* Schema.encodeEffect(
+        McpSchema.Tool.pipe(Schema.Array, Schema.fromJsonString)
+      )(tools.map(({ tool }) => tool)),
     };
 
     catalogProjections.set(projectionKey, projection);

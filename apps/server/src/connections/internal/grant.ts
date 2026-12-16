@@ -22,7 +22,7 @@ export const decodeGrantKey = (
   key: Redacted.Redacted<string>
 ): Effect.Effect<Uint8Array, ConnectionAuthorizationUnavailable> =>
   Effect.gen(function* () {
-    const encoded = yield* Schema.decodeEffect(EncodedKey)(Redacted.value(key));
+    const encoded = yield* key.pipe(Redacted.value, Schema.decodeEffect(EncodedKey));
     const bytes = Base64Url.decode(encoded);
 
     if (
@@ -133,7 +133,7 @@ export const grantPurpose = (
     intentJson: string;
   }>
 ): Effect.Effect<string> =>
-  Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))([
+  Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))([
     "fidy-bank-grant-v1",
     input.userId,
     input.connectionId,

@@ -98,8 +98,8 @@ const reviewedLineCapture = Effect.fn(function* (
   { user, current }: DecisionOwner,
   extraction: Option.Option<TransactionExtraction>
 ) {
-  return yield* Effect.transposeOption(
-    Option.map(extraction, (value) =>
+  return yield* extraction.pipe(
+    Option.map((value) =>
       prepareSourcedCapture(
         { ...value, categoryId: Option.none(), notes: Option.none() },
         { userId: user, current },
@@ -114,7 +114,8 @@ const reviewedLineCapture = Effect.fn(function* (
           format: row.format,
         }
       )
-    )
+    ),
+    Effect.transposeOption
   );
 });
 

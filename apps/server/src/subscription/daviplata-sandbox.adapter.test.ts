@@ -160,8 +160,9 @@ it.each<ProtocolPremise>([
         const outbound = outboundFor((request) => {
           requests += 1;
 
-          return Effect.succeed(
-            testOutboundTransportResponse(request, new Response(syntheticBody(requests, premise)))
+          return request.pipe(
+            testOutboundTransportResponse(new Response(syntheticBody(requests, premise))),
+            Effect.succeed
           );
         });
 
@@ -184,8 +185,9 @@ it("rotates the synthetic one-use service bearer and confirms the same reusable 
         requests += 1;
         authorization.push(new Headers(request.headers).get("authorization") ?? "");
 
-        return Effect.succeed(
-          testOutboundTransportResponse(request, new Response(syntheticBody(requests, ordinary)))
+        return request.pipe(
+          testOutboundTransportResponse(new Response(syntheticBody(requests, ordinary))),
+          Effect.succeed
         );
       });
 
@@ -208,15 +210,15 @@ it("identifies a failed OTP-send response without retaining provider content or 
       const outbound = outboundFor((request) => {
         requests += 1;
 
-        return Effect.succeed(
+        return request.pipe(
           testOutboundTransportResponse(
-            request,
             new Response(
               requests === 2
                 ? JSON.stringify({ private: "synthetic-provider-secret" })
                 : syntheticBody(requests, ordinary)
             )
-          )
+          ),
+          Effect.succeed
         );
       });
 

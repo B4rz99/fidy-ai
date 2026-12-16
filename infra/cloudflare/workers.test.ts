@@ -476,7 +476,7 @@ describe("Cloudflare Worker topology", () => {
         });
 
         const exported = yield* Schema.encodeEffect(
-          Schema.fromJsonString(Schema.Array(Schema.Unknown))
+          Schema.Unknown.pipe(Schema.Array, Schema.fromJsonString)
         )(records);
 
         expect(exported).not.toContain(payload);
@@ -576,7 +576,7 @@ describe("Cloudflare Worker topology (scheduled)", () => {
       });
 
       const exported = yield* Schema.encodeEffect(
-        Schema.fromJsonString(Schema.Array(Schema.Unknown))
+        Schema.Unknown.pipe(Schema.Array, Schema.fromJsonString)
       )(records);
 
       expect(exported).not.toContain(privateFailureDetail);

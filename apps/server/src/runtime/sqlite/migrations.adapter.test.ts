@@ -43,7 +43,6 @@ const probe = Effect.gen(function* () {
       workers: [
         {
           config: {
-            type: "worker",
             name: "schema",
             compatibilityDate: "2026-09-08",
             exports: { MigrationProbe: { type: "durable-object", storage: "sqlite" } },

@@ -110,7 +110,6 @@ const start = Effect.fn(function* (
           workers: [
             {
               config: {
-                type: "worker",
                 name: "core",
                 compatibilityDate: "2026-09-08",
                 manifest: owner,
@@ -120,7 +119,6 @@ const start = Effect.fn(function* (
             },
             {
               config: {
-                type: "worker",
                 name: "registry",
                 compatibilityDate: "2026-09-08",
                 compatibilityFlags: ["nodejs_compat"],
@@ -136,7 +134,6 @@ const start = Effect.fn(function* (
             },
             {
               config: {
-                type: "worker",
                 name: "overlap-reader",
                 compatibilityDate: "2026-09-08",
                 manifest: reader,

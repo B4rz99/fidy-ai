@@ -46,7 +46,6 @@ const billingProvider = Effect.fnUntraced(function* (withBilling: boolean) {
     ? [
         {
           config: {
-            type: "worker" as const,
             name: "wompi-fixture",
             compatibilityDate: "2026-09-08",
             exports: {
@@ -250,7 +249,6 @@ const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
     ? [
         {
           config: {
-            type: "worker" as const,
             name: "browser-oidc-fixture",
             compatibilityDate: "2026-09-08",
             exports: { BrowserOidcFixture: { type: "worker" as const } },
@@ -275,7 +273,6 @@ const ingressWorker = ({
   deployment: Readonly<Record<string, string>>;
 }): WorkerDefinition => ({
   config: {
-    type: "worker" as const,
     name: "ingress",
     compatibilityDate: "2026-09-08",
     compatibilityFlags: apiFlags,
@@ -453,7 +450,6 @@ const hostedFixture = Effect.fnUntraced(function* (mode: NativeFixture) {
     ? [
         {
           config: {
-            type: "worker" as const,
             name: "hosted-provider",
             compatibilityFlags: ["enable_request_signal", "request_signal_passthrough"],
             compatibilityDate: "2026-09-08",
@@ -546,7 +542,7 @@ const fixtureProviders = Effect.fnUntraced(function* (mode: NativeFixture) {
 const hostedOptions = (
   mode: NativeFixture
 ): {
-  outbound: Pick<MiniflareWorkerConfig, "type"> | {};
+  outbound: { readonly dev: (typeof hostedOpenAi)["dev"] } | {};
   env: MiniflareWorkerConfig["env"];
   triggers: Pick<MiniflareWorkerConfig, "triggers"> | {};
 } =>
@@ -581,7 +577,6 @@ const privateEmailWorker = Effect.fnUntraced(function* (withBilling: boolean) {
     ? [
         {
           config: {
-            type: "worker" as const,
             name: "private-email-fixture",
             exports: { PrivateEmailFixture: { type: "worker" as const } },
             compatibilityDate: "2026-09-08",
@@ -613,7 +608,6 @@ const fixtureFeatures = Effect.fnUntraced(function* (mode: NativeFixture) {
     providers: [
       {
         config: {
-          type: "worker" as const,
           name: "financial-client",
           compatibilityDate: "2026-09-08",
           manifest: yield* workerManifest("./test-support/financial-client.test-fixture.ts"),
@@ -652,7 +646,6 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
           ...billing.outbound,
           ...oidc.outbound,
           config: {
-            type: "worker",
             name: "core",
             ...hostedPlatform.triggers,
             ...connection.configuration,

@@ -38,7 +38,6 @@ const fleet = Effect.fn(function* () {
               {
                 config: {
                   name: "watchdog",
-                  type: "worker",
                   compatibilityDate: "2026-09-08",
                   compatibilityFlags: ["nodejs_compat"],
                   manifest: {

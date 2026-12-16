@@ -414,7 +414,7 @@ const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "addressed-read": "./transactions/addressed-read.test-fixture.ts",
   clock: "./test-support/user-clock.test-fixture.ts",
   capacity: "./test-support/capacity-worker.test-fixture.ts",
-  billing: "./test-support/erasure-alarm.test-fixture.ts",
+  billing: "./erasure-store/case-alarm.test-fixture.ts",
   erasure: "./test-support/erasure-worker.test-fixture.ts",
   custody: "./test-support/erasure-worker.test-fixture.ts",
   login: "./test-support/login-email-worker.test-fixture.ts",

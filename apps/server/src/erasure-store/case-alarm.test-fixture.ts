@@ -1,5 +1,5 @@
 import { Erasure as NativeErasure } from "~/workers/core-worker";
-import { caseAlarmTable } from "./erasure-alarm-marker.test-fixture";
+import { caseAlarmTable } from "./case-alarm-marker.test-fixture";
 
 export { default } from "~/workers/core-worker";
 

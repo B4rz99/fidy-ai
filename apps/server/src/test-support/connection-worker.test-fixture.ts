@@ -10,7 +10,7 @@ export { default } from "~/workers/core-worker";
 
 export * from "~/workers/core-worker";
 
-export { Erasure } from "./erasure-alarm.test-fixture";
+export { Erasure } from "~/erasure-store/case-alarm.test-fixture";
 
 const keyCharacters = 43;
 

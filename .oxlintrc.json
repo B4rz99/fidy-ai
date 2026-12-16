@@ -507,7 +507,7 @@
         "apps/server/src/subscription/wompi-cancellation.test-fixture.ts",
         "apps/server/src/core-http/lost-read.test-fixture.ts",
         "apps/server/src/test-support/erasure-worker.test-fixture.ts",
-        "apps/server/src/test-support/erasure-alarm.test-fixture.ts",
+        "apps/server/src/erasure-store/case-alarm.test-fixture.ts",
         "apps/server/src/test-support/storage-forward-repair.test-fixture.ts",
         "apps/server/src/workers/email-worker.ts",
         "apps/server/src/ingestion/private-email.test-fixture.ts",

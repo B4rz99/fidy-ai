@@ -160,6 +160,13 @@ export const browserFrom: {
 export const loginOnlyBrowser = (runtime: Miniflare): Browser =>
   browserWithIntent(runtime, "login", sharedSource);
 
+export const loginOnlyBrowserFrom: {
+  (source: string): (runtime: Miniflare) => Browser;
+  (runtime: Miniflare, source: string): Browser;
+} = Function.dual(2, (runtime: Miniflare, source: string): Browser =>
+  browserWithIntent(runtime, "login", source)
+);
+
 export const linkingBrowser = (runtime: Miniflare): Browser =>
   browserWithIntent(runtime, "link", sharedSource);
 

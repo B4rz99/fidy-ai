@@ -171,12 +171,17 @@ const migratedUserStore = Effect.fnUntraced(function* (directory: string) {
               type: "worker",
               name: "schema",
               compatibilityDate: "2026-09-08",
-              exports: { MigrationProbe: { type: "durable-object", storage: "sqlite" } },
+              exports: {
+                MigrationProbe: { type: "durable-object", storage: "sqlite" },
+                MigrationRelease: { type: "durable-object", storage: "sqlite" },
+              },
               env: {
-                NOW: { type: "text", value: "1000" },
-                MODE: { type: "text", value: "userCurrent" },
-                RELEASE: { type: "text", value: "user-store-image" },
                 PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
+                RELEASES: {
+                  type: "durable-object",
+                  worker: "schema",
+                  exportName: "MigrationRelease",
+                },
               },
               manifest: {
                 mainModule: "index.mjs",
@@ -192,6 +197,13 @@ const migratedUserStore = Effect.fnUntraced(function* (directory: string) {
     (instance) => promised(() => instance.dispose())
   );
 
+  const releases = yield* promised(() => runtime.getDurableObjectNamespace("RELEASES"));
+  yield* promised(() =>
+    releases.getByName("release").fetch("https://release.invalid/", {
+      method: "PUT",
+      body: JSON.stringify({ mode: "userCurrent", release: "user-store-image", now: 1000 }),
+    })
+  );
   const namespace = yield* promised(() => runtime.getDurableObjectNamespace("PROBE"));
 
   const opened = yield* promised(() =>

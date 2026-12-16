@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect } from "vitest";
 import { Config, Effect, Exit, FileSystem, Schema, Scope } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
+import { newId } from "~/secret-material/secret-material";
 import { native } from "~/test-support/user-store.test-fixture";
 import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
@@ -56,19 +57,22 @@ const sharedProbe = Effect.gen(function* () {
 
 const probeScope = Scope.makeUnsafe();
 
-const probeRuntime = Effect.runSync(
-  Effect.cached(sharedProbe.pipe(Scope.provide(probeScope), Effect.provide(NodeFileSystem.layer)))
-);
+const probeRuntime = sharedProbe.pipe(Scope.provide(probeScope), Effect.cached, Effect.runSync);
 
 beforeAll(() =>
-  Effect.runPromise(probeRuntime.pipe(Effect.flatMap(({ mf }) => native(() => mf.ready))))
+  Effect.runPromise(
+    probeRuntime.pipe(
+      Effect.flatMap(({ mf }) => native(() => mf.ready)),
+      Effect.provide(NodeFileSystem.layer)
+    )
+  )
 );
 
 afterAll(() => Effect.runPromise(Scope.close(probeScope, Exit.void)));
 
 const probe = Effect.gen(function* () {
   const { mf, logs } = yield* probeRuntime;
-  const name = crypto.randomUUID();
+  const name = newId();
   const releases = yield* native(() => mf.getDurableObjectNamespace("RELEASES"));
   const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
   const opened = { previously: false };
@@ -77,13 +81,16 @@ const probe = Effect.gen(function* () {
     const offset = logs.length;
 
     const published = yield* native(() =>
-      releases.getByName("release").fetch("https://release.invalid/", {
-        method: "PUT",
-        body: JSON.stringify({ mode, release, now }),
-      })
+      releases
+        .getByName("release")
+        .fetch("https://release.invalid/", {
+          method: "PUT",
+          body: JSON.stringify({ mode, release, now }),
+        })
+        .then((reply) => reply.status)
     );
 
-    expect(published.status).toBe(204);
+    expect(published).toBe(204);
 
     if (opened.previously) {
       yield* native(() => mf.unsafeEvictDurableObject("schema", "MigrationProbe", { name }));

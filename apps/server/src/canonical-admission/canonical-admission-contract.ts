@@ -83,7 +83,7 @@ const rejectionGuard = Schema.TaggedStruct("CanonicalRejection", {
   audit: rejectionAuditGuard,
   code: ErrorCode,
   wireMessage: Schema.Option(Schema.String),
-  fields: Schema.Option(Schema.Array(FieldIssue)),
+  fields: FieldIssue.pipe(Schema.Array, Schema.Option),
   detail: Schema.Option(rejectionDetailGuard),
   next: nextGuard,
   batchChild: Schema.Option(Schema.Struct({ index: Schema.Int, operation: Schema.String })),

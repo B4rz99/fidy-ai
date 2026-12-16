@@ -77,9 +77,9 @@ const startBankAttempt = Effect.fn(function* (
     journey.runtime.getDurableObjectNamespace("CONNECTION_FIXTURE", "core")
   )).getByName("provider");
 
-  const stats = (): Promise<{ state: string; calls: number }> =>
+  const stats = (calls = 0): Promise<{ state: string; calls: number }> =>
     provider
-      .fetch("https://fixture.invalid/status")
+      .fetch("https://fixture.invalid/status?calls=" + String(calls))
       .then((reply) => reply.json())
       .then(Schema.decodeUnknownSync(Schema.Struct({ state: Schema.String, calls: Schema.Int })));
 
@@ -115,9 +115,7 @@ const runningSynchronization = Effect.fn(function* () {
   expect(yield* native(() => journey.exec("SELECT state FROM connections"))).toEqual([
     { state: "Active" },
   ]);
-  yield* native(() =>
-    expect.poll(() => stats().then((value) => value.calls), { timeout: 15000 }).toBe(1)
-  );
+  expect((yield* native(() => stats(1))).calls).toBe(1);
   yield* inspectActiveConnection(journey);
   expect((yield* native(() => journey.browser(0))).status).toBe(200);
 
@@ -143,12 +141,25 @@ const runningSynchronization = Effect.fn(function* () {
       })
     );
 
-  const facts = (): ReturnType<typeof journey.exec> =>
-    journey.exec(
-      "SELECT (SELECT count(*) FROM transactions) AS movements,(SELECT count(*) FROM audit_entries WHERE record_type='connection_synchronization') AS audits,(SELECT count(*) FROM connection_synchronizations WHERE state='complete') AS completed"
+  const factsSql =
+    "SELECT (SELECT count(*) FROM transactions) AS movements,(SELECT count(*) FROM audit_entries WHERE record_type='connection_synchronization') AS audits,(SELECT count(*) FROM connection_synchronizations WHERE state='complete') AS completed";
+
+  const facts = (): ReturnType<typeof journey.exec> => journey.exec(factsSql);
+
+  const user = yield* userStoreOf(journey.runtime)(alice.user);
+
+  const settledFacts = (
+    expected: Readonly<{ movements: number; audits: number; completed: number }>
+  ): ReturnType<typeof settledRows> =>
+    settledRows(
+      user,
+      `SELECT * FROM (${factsSql}) WHERE movements=? AND audits=? AND completed=?`,
+      expected.movements,
+      expected.audits,
+      expected.completed
     );
 
-  return { journey, stats, provider, resume, facts, packet };
+  return { journey, stats, provider, resume, facts, settledFacts, user, packet };
 });
 
 const rejectedGrantJourney = Effect.gen(function* () {
@@ -181,18 +192,13 @@ const rejectedGrantJourney = Effect.gen(function* () {
     { state: "active", held: 1, cleaned: 0 },
   ]);
   yield* native(() => newer.provider.fetch("https://fixture.invalid/release"));
-  yield* native(() =>
-    expect
-      .poll(
-        () =>
-          journey.exec(
-            "SELECT cleanup_claim IS NULL AS released,cleanup_access_seen AS observed,cleanup_after_ms>0 AS deferred FROM connection_grants WHERE attempt_id=?",
-            failed.attempt_id
-          ),
-        { timeout: 5000 }
-      )
-      .toEqual([{ released: 1, observed: 1, deferred: 1 }])
-  );
+  expect(
+    yield* settledRows(
+      yield* userStoreOf(journey.runtime)(alice.user),
+      "SELECT * FROM (SELECT cleanup_claim IS NULL AS released,cleanup_access_seen AS observed,cleanup_after_ms>0 AS deferred FROM connection_grants WHERE attempt_id=?) WHERE released=1 AND observed=1 AND deferred=1",
+      String(failed.attempt_id)
+    )
+  ).toEqual([{ released: 1, observed: 1, deferred: 1 }]);
   yield* native(() => newer.provider.fetch("https://fixture.invalid/allow-cleanup"));
   yield* native(() =>
     journey.exec(
@@ -363,7 +369,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "continues an exact admitted page after withdrawal, fences a foreign User, and recovers a lost reply once",
     () =>
       Effect.gen(function* () {
-        const { journey, stats, provider, resume, facts, packet } = yield* runningSynchronization();
+        const { journey, stats, provider, resume, settledFacts, packet } =
+          yield* runningSynchronization();
+
         expect((yield* resume(bob.user)).status).toBe(404);
         const now = yield* Clock.currentTimeMillis;
         yield* native(() =>
@@ -374,11 +382,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
         yield* native(() => provider.fetch("https://fixture.invalid/release"));
-        yield* native(() =>
-          expect
-            .poll(facts, { timeout: 15000 })
-            .toEqual([{ movements: 1, audits: 1, completed: 1 }])
-        );
+        expect(yield* settledFacts({ movements: 1, audits: 1, completed: 1 })).toEqual([
+          { movements: 1, audits: 1, completed: 1 },
+        ]);
         expect((yield* resume(alice.user)).status).toBe(204);
 
         const transport = yield* native(() =>
@@ -396,13 +402,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           transport.CONNECTION_SYNCHRONIZATION_WORKFLOW.get(packet.jobId)
         );
 
-        yield* native(() => instance.status()).pipe(
-          Effect.repeat({
-            until: (state) => state.status === "complete",
-            schedule: Schedule.spaced("25 millis"),
-          }),
-          Effect.timeout("10 seconds")
-        );
+        yield* workflowReaches(journey.runtime)({
+          binding: "CONNECTION_SYNCHRONIZATION_WORKFLOW",
+          id: packet.jobId,
+          status: "complete",
+        });
+        expect((yield* native(() => instance.status())).status).toBe("complete");
         expect((yield* native(stats)).calls).toBe(1);
         yield* native(() => journey.exec("UPDATE connection_refresh SET next_refresh_ms=?", now));
         yield* native(() => journey.checkWork(alice.user));
@@ -418,11 +423,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
         yield* native(() => journey.exec("UPDATE connection_refresh SET next_refresh_ms=?", now));
         yield* native(() => journey.checkWork(alice.user));
-        yield* native(() =>
-          expect
-            .poll(facts, { timeout: 15000 })
-            .toEqual([{ movements: 1, audits: 2, completed: 2 }])
-        );
+        expect(yield* settledFacts({ movements: 1, audits: 2, completed: 2 })).toEqual([
+          { movements: 1, audits: 2, completed: 2 },
+        ]);
         expect(
           yield* native(() =>
             journey.exec(
@@ -441,20 +444,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("refuses a stale Connection result after the provider has begun reading", () =>
     Effect.gen(function* () {
-      const { journey, provider, facts } = yield* runningSynchronization();
+      const { journey, provider, facts, user } = yield* runningSynchronization();
       yield* native(() => journey.exec("UPDATE connections SET state='Ended'"));
       yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
-      const state = (): ReturnType<typeof journey.exec> =>
-        journey.exec("SELECT state FROM connection_synchronizations");
-
-      yield* native(() =>
-        expect
-          .poll(state, {
-            timeout: 15000,
-          })
-          .toEqual([{ state: "cancelled" }])
-      );
+      expect(
+        yield* settledRows(
+          user,
+          "SELECT state FROM connection_synchronizations WHERE (SELECT count(*) FROM connection_synchronizations)=1 AND state='cancelled'"
+        )
+      ).toEqual([{ state: "cancelled" }]);
       expect(yield* native(facts)).toEqual([{ movements: 0, audits: 0, completed: 0 }]);
     })
   );
@@ -462,7 +461,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "recovers a failed financial-page Audit on the same job and never commits a partial page",
     () =>
       Effect.gen(function* () {
-        const { journey, provider, resume, facts } = yield* runningSynchronization();
+        const { journey, provider, resume, facts, user } = yield* runningSynchronization();
         yield* native(() =>
           journey.exec(
             "CREATE TRIGGER interrupt_page BEFORE INSERT ON audit_entries WHEN NEW.record_type='connection_synchronization' BEGIN SELECT RAISE(ABORT,'interrupted'); END"
@@ -479,10 +478,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([{ cursor: null, last_success_ms: null, attestations: 0, references_count: 0 }]);
 
-        const pending = (): ReturnType<typeof journey.exec> =>
-          journey.exec("SELECT state FROM connection_synchronizations");
-
-        yield* native(() => expect.poll(pending).toEqual([{ state: "pending" }]));
+        expect(
+          yield* settledRows(
+            user,
+            "SELECT state FROM connection_synchronizations WHERE (SELECT count(*) FROM connection_synchronizations)=1 AND state='pending'"
+          )
+        ).toEqual([{ state: "pending" }]);
         yield* native(() => journey.exec("DROP TRIGGER interrupt_page"));
         expect((yield* resume(alice.user)).status).toBe(204);
         expect((yield* resume(alice.user)).status).toBe(204);
@@ -564,16 +565,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* native(() => provider.fetch("https://fixture.invalid/release"));
         yield* native(() => journey.checkWork(alice.user));
 
-        const cleanup = (): ReturnType<typeof journey.exec> =>
-          journey.exec(
-            "SELECT cleaned_at_ms IS NOT NULL AS cleaned,envelope IS NULL AS cleared,cleanup_access_seen AS observed FROM connection_grants"
-          );
-
-        yield* native(() =>
-          expect
-            .poll(cleanup, { timeout: 15000 })
-            .toEqual([{ cleaned: 1, cleared: 1, observed: 1 }])
-        );
+        expect(
+          yield* settledRows(
+            yield* userStoreOf(journey.runtime)(alice.user),
+            "SELECT * FROM (SELECT cleaned_at_ms IS NOT NULL AS cleaned,envelope IS NULL AS cleared,cleanup_access_seen AS observed FROM connection_grants) WHERE (SELECT count(*) FROM connection_grants)=1 AND cleaned=1 AND cleared=1 AND observed=1"
+          )
+        ).toEqual([{ cleaned: 1, cleared: 1, observed: 1 }]);
         yield* native(() => journey.checkWork(alice.user));
         const reply = yield* native(() => provider.fetch("https://fixture.invalid/status"));
         expect(yield* native(() => reply.json())).toMatchObject({ revocations: 1 });

@@ -100,6 +100,16 @@ const textModes = [
   "/email-offer",
 ];
 
+const KapsoSend = Schema.Struct({ body: Schema.Struct({ recipient: Schema.String }) });
+
+const addressedTo =
+  (recipient: string) =>
+  (item: unknown): boolean =>
+    Option.exists(
+      Schema.decodeUnknownOption(KapsoSend)(item),
+      (send) => send.body.recipient === recipient
+    );
+
 export class HostedProviderControl extends DurableObject<Environment> {
   private readonly browserClient = new AbortController();
   private readonly released = Deferred.makeUnsafe<void>();
@@ -284,7 +294,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return { kind: "other" };
   }
-  private readonly kapsoMessages: Array<unknown> = [];
+  private readonly kapsoMessages = recording<unknown>();
   private readonly templateSend = Effect.fn({ self: this }, function* (request: Request) {
     const raw: unknown = yield* Effect.tryPromise(() => request.json());
 
@@ -312,14 +322,17 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return Response.json({ error: "invalid recipient" }, { status: 403 });
     }
 
-    this.kapsoMessages.push({ id: "wamid.outbound-" + (this.kapsoMessages.length + 1), body: raw });
+    this.kapsoMessages.push({
+      id: "wamid.outbound-" + (this.kapsoMessages.items.length + 1),
+      body: raw,
+    });
 
     if (this.kapsoAccepts > 0) {
       this.kapsoAccepts -= 1;
 
       return Response.json({
         messaging_product: "whatsapp",
-        messages: [{ id: "wamid.outbound-" + this.kapsoMessages.length }],
+        messages: [{ id: "wamid.outbound-" + this.kapsoMessages.items.length }],
       });
     }
 
@@ -329,7 +342,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     return new Response(null, { status: 503 });
   });
   private recordedSends(url: string): Option.Option<Promise<Response>> {
-    if (url.startsWith("https://fixture.invalid/templates")) {
+    if (url.split("?")[0] === "https://fixture.invalid/templates") {
       return Option.some(this.templates.answer(new URL(url)));
     }
 
@@ -337,9 +350,22 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return Option.some(Promise.resolve(Response.json(this.system)));
     }
 
-    return url === "https://fixture.invalid/kapso"
-      ? Option.some(Promise.resolve(Response.json(this.kapsoMessages)))
+    const parsed = new URL(url);
+
+    return parsed.origin + parsed.pathname === "https://fixture.invalid/kapso"
+      ? Option.some(this.kapsoSends(parsed))
       : Option.none();
+  }
+  private kapsoSends(url: URL): Promise<Response> {
+    const recipient = url.searchParams.get("recipient");
+    const count = Number(url.searchParams.get("atLeast") ?? "0");
+
+    const addressed = (items: ReadonlyArray<unknown>): ReadonlyArray<unknown> =>
+      recipient === null ? items : items.filter(addressedTo(recipient));
+
+    return this.kapsoMessages
+      .until((items) => addressed(items).length >= count)
+      .then((items) => Response.json(items));
   }
   private kapsoOutages = 0;
   private kapsoRejects = 0;
@@ -378,7 +404,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return Response.json({ error: "invalid recipient" }, { status: 403 });
     }
 
-    const id = "wamid.outbound-" + (this.kapsoMessages.length + 1);
+    const id = "wamid.outbound-" + (this.kapsoMessages.items.length + 1);
     this.kapsoMessages.push({ id, body });
 
     return Response.json({ messaging_product: "whatsapp", messages: [{ id }] });

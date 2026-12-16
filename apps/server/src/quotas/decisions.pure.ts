@@ -15,11 +15,11 @@ const bogota = DateTime.zoneMakeNamedUnsafe("America/Bogota");
 const limits = freeAllowanceLimits;
 
 export const allowancePeriod = (now: DateTime.Utc): AllowancePeriod => {
-  const start = DateTime.startOf(DateTime.setZone(now, bogota), "month");
+  const start = now.pipe(DateTime.setZone(bogota), DateTime.startOf("month"));
 
   return {
     startsAt: DateTime.toUtc(start),
-    resetsAt: DateTime.toUtc(DateTime.add(start, { months: 1 })),
+    resetsAt: start.pipe(DateTime.add({ months: 1 }), DateTime.toUtc),
   };
 };
 

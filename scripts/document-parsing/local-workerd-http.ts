@@ -92,8 +92,8 @@ const ownedNativeFetch = (native: typeof fetch): typeof fetch =>
     { preconnect: native.preconnect }
   );
 
-export const ProofHttpLive = HttpClient.layerMergedContext(
-  Effect.map(HttpClient.HttpClient, (client) =>
+export const ProofHttpLive = HttpClient.HttpClient.pipe(
+  Effect.map((client) =>
     HttpClient.transformResponse(client, (response) =>
       Effect.gen(function* () {
         const native = yield* FetchHttpClient.Fetch;
@@ -103,8 +103,10 @@ export const ProofHttpLive = HttpClient.layerMergedContext(
         );
       })
     )
-  )
-).pipe(Layer.provide(FetchHttpClient.layer));
+  ),
+  HttpClient.layerMergedContext,
+  Layer.provide(FetchHttpClient.layer)
+);
 
 const runtime = ManagedRuntime.make(ProofHttpLive);
 

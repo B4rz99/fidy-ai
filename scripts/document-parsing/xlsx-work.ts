@@ -163,15 +163,11 @@ const configCodec = Schema.fromJsonString(
         bindings: Schema.Array(Schema.Struct({ name: Schema.String, class_name: Schema.String })),
       })
     ),
-    migrations: Schema.optionalKey(
-      Schema.Array(
-        Schema.Struct({
-          tag: Schema.String,
-          new_sqlite_classes: Schema.optionalKey(Schema.Array(Schema.String)),
-          deleted_classes: Schema.optionalKey(Schema.Array(Schema.String)),
-        })
-      )
-    ),
+    migrations: Schema.Struct({
+      tag: Schema.String,
+      new_sqlite_classes: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+      deleted_classes: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+    }).pipe(Schema.Array, Schema.optionalKey),
   })
 );
 
@@ -342,7 +338,9 @@ const probeReady = Effect.fn(function* (target: Option.Option<HostedWorkerProof>
 });
 
 const waitReady = Effect.fn(function* (target: Option.Option<HostedWorkerProof>) {
-  const response = yield* Effect.result(probeReady(target)).pipe(
+  const response = yield* target.pipe(
+    probeReady,
+    Effect.result,
     Effect.tap((result) => (Result.isSuccess(result) ? Effect.void : Effect.sleep(readinessDelay))),
     Effect.repeat({ until: Result.isSuccess, times: readinessAttempts - 1 })
   );

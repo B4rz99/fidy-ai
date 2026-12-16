@@ -194,9 +194,9 @@ const fetchPackument = (
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
 
-    const response = yield* HttpClient.filterStatusOk(HttpClient.withScope(client)).get(
-      `${REGISTRY_URL}/${encodeURIComponent(name)}`
-    );
+    const response = yield* client
+      .pipe(HttpClient.withScope, HttpClient.filterStatusOk)
+      .get(`${REGISTRY_URL}/${encodeURIComponent(name)}`);
 
     return yield* readPackument(response);
   }).pipe(
@@ -232,20 +232,16 @@ const Manifest = Schema.Struct({
 const Bunfig = Schema.Struct({
   install: Schema.Struct({
     minimumReleaseAge: Schema.Finite,
-    minimumReleaseAgeExcludes: Schema.optional(Schema.Array(Schema.String)),
+    minimumReleaseAgeExcludes: Schema.String.pipe(Schema.Array, Schema.optional),
   }),
 });
 
 const ScaConfig = Schema.Struct({
   sca: Schema.Struct({
-    exclusions: Schema.optional(
-      Schema.Array(
-        Schema.Struct({
-          CVE: Schema.String,
-          paths: Schema.Array(Schema.String),
-        })
-      )
-    ),
+    exclusions: Schema.Struct({
+      CVE: Schema.String,
+      paths: Schema.Array(Schema.String),
+    }).pipe(Schema.Array, Schema.optional),
   }),
 });
 
@@ -640,11 +636,10 @@ export const checkDependencyUpdates = Effect.gen(function* () {
   return findings.some((finding) => finding.severity === "failure");
 });
 
-const main = Effect.scoped(
-  Effect.flatMap(Layer.build(FetchHttpClient.layer), (services) =>
-    Effect.provideContext(checkDependencyUpdates, services)
-  )
-).pipe(
+const main = FetchHttpClient.layer.pipe(
+  Layer.build,
+  Effect.flatMap((services) => Effect.provideContext(checkDependencyUpdates, services)),
+  Effect.scoped,
   Effect.catchTag("CheckFailed", (failure) =>
     Effect.as(Console.error(`Dependency policy check could not run.\n${failure.message}`), true)
   ),

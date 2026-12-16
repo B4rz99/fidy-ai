@@ -52,8 +52,10 @@ it.live("finishes interruption when the proof subprocess ignores SIGTERM", () =>
 
       const interrupted = yield* Deferred.make<void>();
 
-      const interruption = yield* Effect.forkScoped(
-        Fiber.interrupt(child).pipe(Effect.andThen(Deferred.succeed(interrupted, undefined)))
+      const interruption = yield* child.pipe(
+        Fiber.interrupt,
+        Effect.andThen(Deferred.succeed(interrupted, undefined)),
+        Effect.forkScoped
       );
 
       yield* Effect.sleep("30 millis");

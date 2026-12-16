@@ -1,16 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import {
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  Redacted,
-  Schedule,
-  Schema,
-  Stream,
-} from "effect";
+import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
@@ -177,18 +167,23 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         const socket = path.join(yield* fs.makeTempDirectoryScoped(), "host.sock");
         const cli = path.resolve(import.meta.dirname, "../cli/main.ts");
 
-        yield* spawner.spawn(
+        const host = yield* spawner.spawn(
           ChildProcess.make(process.execPath, [cli, "host", "--socket", socket], {
             env: appEnv(server),
             extendEnv: true,
             forceKillAfter: "5 seconds",
+            stderr: "pipe",
           })
         );
 
-        yield* fs.exists(socket).pipe(
-          Effect.filterOrFail((exists) => exists),
-          Effect.retry(Schedule.spaced("50 millis").pipe(Schedule.upTo({ duration: "20 seconds" })))
+        const listening = yield* host.stderr.pipe(
+          Stream.decodeText(),
+          Stream.splitLines,
+          Stream.filter((line) => line === `fidy-app host listening on ${socket}`),
+          Stream.runHead
         );
+
+        expect(Option.isSome(listening)).toBe(true);
 
         const loggedOut = succeeded({
           session: signedOut,

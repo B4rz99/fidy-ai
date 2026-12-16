@@ -122,7 +122,7 @@ export const watchTimeouts = (): ((delay: number) => Effect.Effect<void>) => {
     delays.push(timeout ?? 0);
     scheduled.dispatchEvent(new Event("timeout"));
 
-    return schedule(handler, timeout);
+    return schedule.call(globalThis, handler, timeout);
   };
 
   vi.stubGlobal("setTimeout", watched);

@@ -190,7 +190,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         yield* settledRows(
-          yield* userStoreOf(runtime, alice.user),
+          yield* userStoreOf(runtime)(alice.user),
           "SELECT 1 FROM whatsapp_deliveries WHERE state='delivered'"
         );
         expect((yield* notify(bsuid, true, deliveredAt)).status).toBe(200);

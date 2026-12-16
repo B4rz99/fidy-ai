@@ -115,7 +115,7 @@ const retention = Effect.gen(function* () {
   expect((yield* alarm()).status).toBe(204);
 
   const retained = yield* settledRows(
-    yield* userStoreOf(db.runtime, alice.user),
+    yield* userStoreOf(db.runtime)(alice.user),
     `SELECT * FROM (${count}) WHERE n=0`
   );
 

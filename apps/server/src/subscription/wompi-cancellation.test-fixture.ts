@@ -236,7 +236,7 @@ export class CancellationProviderFixture extends WorkerEntrypoint<Environment> {
 
 export default CancellationProviderFixture;
 
-export const providerReleaseUrl = "https://fixture.invalid/release";
+const providerReleaseUrl = "https://fixture.invalid/release";
 
 const releasable = new Set(["charge_control", "held_source"]);
 

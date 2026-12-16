@@ -88,45 +88,51 @@ type NativeStub = ReturnType<
   Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>["getByName"]
 >;
 
-export const durableObjectOf = (
-  runtime: Miniflare,
-  { binding, worker, name }: Readonly<{ binding: string; worker: string; name: string }>
-): Effect.Effect<NativeStub> =>
-  native(() => runtime.getDurableObjectNamespace(binding, worker)).pipe(
-    Effect.map((namespace) => namespace.getByName(name))
-  );
+export const durableObjectOf =
+  (runtime: Miniflare) =>
+  ({
+    binding,
+    worker,
+    name,
+  }: Readonly<{ binding: string; worker: string; name: string }>): Effect.Effect<NativeStub> =>
+    native(() => runtime.getDurableObjectNamespace(binding, worker)).pipe(
+      Effect.map((namespace) => namespace.getByName(name))
+    );
 
-export const userStoreOf = (runtime: Miniflare, user: string): Effect.Effect<NativeStub> =>
-  durableObjectOf(runtime, { binding: "USER_STORE", worker: "core", name: user });
+export const userStoreOf =
+  (runtime: Miniflare) =>
+  (user: string): Effect.Effect<NativeStub> =>
+    durableObjectOf(runtime)({ binding: "USER_STORE", worker: "core", name: user });
 
 export const directoryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
-  durableObjectOf(runtime, { binding: "DIRECTORY", worker: "core", name: "directory-v1" });
+  durableObjectOf(runtime)({ binding: "DIRECTORY", worker: "core", name: "directory-v1" });
 
 export const erasureRegistryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
-  durableObjectOf(runtime, { binding: "ERASURE", worker: "core", name: "erasure-registry-v1" });
+  durableObjectOf(runtime)({ binding: "ERASURE", worker: "core", name: "erasure-registry-v1" });
 
-export const maintenanceOf = (runtime: Miniflare, name: string): Effect.Effect<NativeStub> =>
-  durableObjectOf(runtime, { binding: "MAINTENANCE", worker: "core", name });
+export const maintenanceOf =
+  (runtime: Miniflare) =>
+  (name: string): Effect.Effect<NativeStub> =>
+    durableObjectOf(runtime)({ binding: "MAINTENANCE", worker: "core", name });
 
 export const providerStateOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
-  durableObjectOf(runtime, {
+  durableObjectOf(runtime)({
     binding: "PROVIDER_STATE",
     worker: "wompi-fixture",
     name: "provider",
   });
 
-export const releaseProvider = (
-  runtime: Miniflare,
-  table: "charge_control" | "held_source"
-): Effect.Effect<void> =>
-  providerStateOf(runtime).pipe(
-    Effect.flatMap((provider) =>
-      native(() =>
-        provider.fetch("https://fixture.invalid/release", { method: "POST", body: table })
-      )
-    ),
-    Effect.flatMap((reply) => (reply.ok ? Effect.void : Effect.die("Provider release refused")))
-  );
+export const releaseProvider =
+  (runtime: Miniflare) =>
+  (table: "charge_control" | "held_source"): Effect.Effect<void> =>
+    providerStateOf(runtime).pipe(
+      Effect.flatMap((provider) =>
+        native(() =>
+          provider.fetch("https://fixture.invalid/release", { method: "POST", body: table })
+        )
+      ),
+      Effect.flatMap((reply) => (reply.ok ? Effect.void : Effect.die("Provider release refused")))
+    );
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);

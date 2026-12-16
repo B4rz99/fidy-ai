@@ -151,7 +151,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(signed)).toBe(204);
 
         const captured = yield* settledCount(1)(
-          yield* userStoreOf(runtime, alice.user),
+          yield* userStoreOf(runtime)(alice.user),
           "SELECT amount FROM transactions"
         );
 
@@ -432,7 +432,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(signed)).toBe(204);
 
         const captured = yield* settledCount(1)(
-          yield* userStoreOf(runtime, alice.user),
+          yield* userStoreOf(runtime)(alice.user),
           "SELECT amount FROM transactions"
         );
 
@@ -460,7 +460,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* send(signed)).toBe(204);
 
       const review = yield* settledCount(1)(
-        yield* userStoreOf(runtime, alice.user),
+        yield* userStoreOf(runtime)(alice.user),
         "SELECT source_kind,reason FROM ingestion_review_items"
       );
 

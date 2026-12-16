@@ -162,7 +162,7 @@ export const seed = Effect.fn(function* (
     );
   }
 
-  const user = yield* userStoreOf(runtime, subject.user);
+  const user = yield* userStoreOf(runtime)(subject.user);
 
   return { exec, digest, directory, now, local, user };
 });

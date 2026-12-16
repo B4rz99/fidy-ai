@@ -114,7 +114,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         }).pipe(Effect.when(Effect.succeed(!eraseFirst)));
         const driver = yield* caseDriver(runtime);
         expect(yield* driver.step().pipe(Effect.repeat({ times: 5 }))).toBe("Draining");
-        yield* releaseProvider(runtime, "held_source");
+        yield* releaseProvider(runtime)("held_source");
         yield* Fiber.join(submitted);
         expect(
           yield* driver

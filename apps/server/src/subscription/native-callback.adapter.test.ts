@@ -185,12 +185,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect((yield* notify("test", "0".repeat(64))).status).toBe(400);
         expect((yield* notify("test", checksum)).status).toBe(200);
         yield* settledRows(
-          yield* userStoreOf(runtime, alice.user),
+          yield* userStoreOf(runtime)(alice.user),
           "SELECT 1 FROM billing_attempts WHERE id=? AND status='succeeded'",
           attemptId
         );
         expect((yield* notify("test", checksum)).status).toBe(200);
-        yield* releaseProvider(runtime, "charge_control");
+        yield* releaseProvider(runtime)("charge_control");
         yield* native(() => queue.send(work));
         expect(
           yield* owner.exec("SELECT attempt_id,transition FROM billing_transition_audit")

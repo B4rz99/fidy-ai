@@ -40,6 +40,7 @@ it.live(
                 {
                   config: {
                     name,
+                    type: "worker",
                     compatibilityDate: "2026-09-08",
                     exports: { XlsxParserProof: { type: "durable-object", storage: "sqlite" } },
                     env: {

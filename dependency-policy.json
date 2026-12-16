@@ -28,6 +28,11 @@
       "until": "2027-01-13T00:00:00Z"
     },
     {
+      "name": "miniflare",
+      "reason": "5.20261207.0 and 5.20261207.1 (the first stable releases after the pinned 5.20260911.1-alpha) break Miniflare.dispatchFetch under Bun 1.4.5: requests go to the real network instead of the local workerd, so the Cloudflare adapter, infrastructure, headless app and Android suites fail. Reproduced in CI on PR #2629 on 2026-12-16 (getaddrinfo ENOTFOUND parser.internal, and 401 and 403 answers from the real ingress host) and locally on PR #2623 on 2026-12-15; the same script on Node reaches the local Worker. The stable releases also refuse `workers[].config.type`, which the alpha still requires. Update when a Miniflare release dispatches locally under Bun, or when the Cloudflare suites run on Node, and remove `config.type` from the fixtures in the same change.",
+      "until": "2026-12-29T00:00:00Z"
+    },
+    {
       "name": "@interfere/landmines",
       "manifest": "package.json",
       "reason": "0.4.0 moves the plugin to the package root (the /testing subpath is gone), and its no-flake-masking rule reports every testTimeout and hookTimeout inside a Vitest `test` object: 7 project deadlines in apps/mobile, apps/server, apps/server/tools/cloudflare, infra/cloudflare and scripts vitest configs (rule source read on 2026-12-15). The rule's only exemption is its per-file `allow` count, which the install-anti-slop skill forbids. Decide on issue #2618 whether to move workerd startup into owned fixtures and drop those deadlines or to admit them, then update the plugin import, rerun lint and the Cloudflare suites, and take the update.",

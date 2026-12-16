@@ -330,8 +330,8 @@ const measureDeadline = Effect.fn(function* (timeout: (typeof invalidDeadlines)[
   return yield* Effect.all(
     {
       status: child.exitCode,
-      stdout: Stream.mkString(Stream.decodeText(child.stdout)),
-      stderr: Stream.mkString(Stream.decodeText(child.stderr)),
+      stdout: child.stdout.pipe(Stream.decodeText, Stream.mkString),
+      stderr: child.stderr.pipe(Stream.decodeText, Stream.mkString),
     },
     { concurrency: "unbounded" }
   ).pipe(Effect.map((result) => ({ timeout, ...result })));

@@ -1,0 +1,73 @@
+name: Android emulator
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Inicio smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Free runner disk for the Android build and emulator
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
+      - uses: ./.github/actions/bun-install
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the checksum-pinned Maestro CLI
+        env:
+          MAESTRO_VERSION: 2.13.0
+          MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/android-dev-client
+      - name: Start the fixture server and Metro
+        run: |
+          mkdir -p apps/mobile/test-results
+          nohup bun run dev:app > apps/mobile/test-results/dev-app.log 2>&1 &
+          (cd apps/mobile && CI=1 nohup bunx expo start --dev-client --port 8081 > test-results/metro.log 2>&1 &)
+          for port in 4176 4177 8081; do
+            timeout 180 bash -c "until curl -s -o /dev/null http://127.0.0.1:$port; do sleep 2; done"
+          done
+      - name: Run the Inicio smoke on the Android emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          profile: pixel_7
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: apps/mobile
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            for port in 8081 4176 4177 4178; do adb reverse tcp:$port tcp:$port; done
+            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
+            adb shell am set-debug-app --persistent com.android.chrome
+            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+            (for part in 1 2 3; do adb shell screenrecord --time-limit 170 /sdcard/inicio-$part.mp4; done) & status=0; bun tools/smoke.ts android || status=$?; adb shell pkill -INT screenrecord; sleep 3; for part in 1 2 3; do adb pull /sdcard/inicio-$part.mp4 test-results/ || true; done; find test-results/maestro -path '*takeScreenshot*' -name '*.png' -exec sh -c 'for f; do echo "--- shot $f"; base64 -w0 "$f"; echo; echo "--- end shot"; done' _ {} +; if [ $status -ne 0 ]; then adb exec-out screencap -p > test-results/failure.png; echo '--- state'; bun cli/main.ts --remote state || true; echo '--- png'; base64 -w0 test-results/failure.png; echo; echo '--- end png'; adb logcat -d > test-results/logcat.txt; maestro hierarchy > test-results/hierarchy.json; echo '--- metro'; tail -n 40 test-results/metro.log; echo '--- js'; grep -E 'ReactNativeJS|AndroidRuntime|DevLauncher' test-results/logcat.txt | tail -n 80; echo '--- screen'; grep -oE '"(text|resource-id|accessibilityText)" : "[^"]+"' test-results/hierarchy.json | head -n 200; fi; exit $status
+      - name: Preserve Android screenshots and logs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: android-inicio
+          path: apps/mobile/test-results/
+          if-no-files-found: error
+          retention-days: 7

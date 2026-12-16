@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 import { statementParserLimits } from "~/ingestion/declarations";
 
@@ -17,7 +18,7 @@ const buildParser = (): Promise<string> =>
   });
 
 const parserRuntime = (module: string): Miniflare =>
-  new Miniflare({
+  localMiniflare({
     workers: [
       {
         config: {

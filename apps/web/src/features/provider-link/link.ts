@@ -4,10 +4,10 @@ import {
   type LinkEndpoints,
   type LinkProvider,
   type ProviderPairing,
+  type ProviderPoll,
   awaitProviderVerification,
   closeProviderPopup,
   linkEndpoints,
-  makeProviderPoller,
   pairingProof,
 } from "@/browser/provider-popup";
 import type { BackupRecoveryCode, WebAuthClient } from "@/transport/client";
@@ -40,7 +40,11 @@ const linkVerified = (api: LinkEndpoints, pairing: ProviderPairing): Effect.Effe
 export const linkProvider = Effect.fn("linkProvider")(
   function* (
     webAuthClient: WebAuthClient,
-    { provider, popup }: Readonly<{ provider: LinkProvider; popup: Window }>
+    {
+      provider,
+      popup,
+      poll,
+    }: Readonly<{ provider: LinkProvider; popup: Window; poll: ProviderPoll }>
   ) {
     const client = yield* webAuthClient;
     const api = linkEndpoints({ client, provider });
@@ -56,7 +60,7 @@ export const linkProvider = Effect.fn("linkProvider")(
     const verification = yield* awaitProviderVerification({
       status: api.status,
       pairing,
-      poll: makeProviderPoller(),
+      poll,
     }).pipe(
       Effect.as("verified" as const),
       Effect.catch((failure) => Effect.succeed(failure))

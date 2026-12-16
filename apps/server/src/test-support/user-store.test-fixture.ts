@@ -1,4 +1,5 @@
 import {
+  Cache,
   type Cause,
   Clock,
   DateTime,
@@ -8,8 +9,9 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { Miniflare, type MiniflareWorkerConfig } from "miniflare";
+import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
+import { localMiniflare } from "./local-runtime";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
   Predicate.isError(error.cause) &&
@@ -19,16 +21,26 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
+const workerBuildCapacity = 64;
+
+const workerBuilds = Effect.runSync(
+  Cache.make({
+    capacity: workerBuildCapacity,
+    lookup: (entrypoint: string) =>
+      native(() =>
+        Bun.build({
+          entrypoints: [entrypoint],
+          target: "browser",
+          external: ["cloudflare:workers", "node:*"],
+        })
+      ),
+  })
+);
+
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
 
-  const result = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL(module, manifestRoot).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-    })
-  );
+  const result = yield* Cache.get(workerBuilds, new URL(module, manifestRoot).pathname);
 
   const output = result.outputs[0];
 
@@ -408,6 +420,7 @@ const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "addressed-read": "./transactions/addressed-read.test-fixture.ts",
   clock: "./test-support/user-clock.test-fixture.ts",
   capacity: "./test-support/capacity-worker.test-fixture.ts",
+  billing: "./erasure-store/case-alarm.test-fixture.ts",
   erasure: "./test-support/erasure-worker.test-fixture.ts",
   custody: "./test-support/erasure-worker.test-fixture.ts",
   login: "./test-support/login-email-worker.test-fixture.ts",
@@ -645,7 +658,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
     logs: Array<string>,
     deployment: Readonly<Record<string, string>>
   ): Miniflare =>
-    new Miniflare({
+    localMiniflare({
       ...ingressOptions,
       ...captureLogs(capture, logs),
       unsafeInspectDurableObjects: true,

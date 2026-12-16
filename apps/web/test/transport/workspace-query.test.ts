@@ -11,6 +11,7 @@ import {
   workspaceMetadataInitialValue,
   workspaceProfileQuery,
 } from "@/transport/workspace-query";
+import { makeTally, scheduledAtomWork } from "../support/transitions";
 
 const metadataResponse = (label: string): Response =>
   new Response(
@@ -79,8 +80,8 @@ it.live("reuses recent display reads but respects explicit refresh and expiry", 
   const cleanup: Array<() => void> = [];
 
   return Effect.gen(function* () {
-    let reads = 0;
-    const source = Atom.make(Effect.sync(() => ++reads)).pipe(Atom.setIdleTTL("1 minute"));
+    const reads = yield* makeTally;
+    const source = Atom.make(reads.add).pipe(Atom.setIdleTTL("1 minute"));
 
     const mount = (): ReturnType<typeof revalidateWorkspaceQuery<number, never>> => {
       const query = revalidateWorkspaceQuery(source);
@@ -93,13 +94,13 @@ it.live("reuses recent display reads but respects explicit refresh and expiry", 
     now.mockReturnValue(3000);
     const recent = mount();
     expect(yield* AtomRegistry.getResult(registry, recent)).toBe(1);
-    yield* Effect.sleep("20 millis");
-    expect(reads).toBe(1);
+    yield* scheduledAtomWork(registry);
+    expect(reads.current()).toBe(1);
     registry.refresh(recent);
-    yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
+    yield* reads.reaches(2);
     now.mockReturnValue(9000);
     mount();
-    yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(3)));
+    yield* reads.reaches(3);
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
@@ -134,15 +135,14 @@ it.live("retains prepared metadata while the first fresh read is pending", () =>
     const prepared = yield* AtomRegistry.getResult(initialRegistry, initialProfile);
     detachInitial();
     initialRegistry.dispose();
-    let reads = 0;
+    const reads = yield* makeTally;
 
-    const http = HttpClient.make((request) => {
-      reads += 1;
-
-      return Deferred.await(release).pipe(
+    const http = HttpClient.make((request) =>
+      reads.add.pipe(
+        Effect.andThen(Deferred.await(release)),
         Effect.as(HttpClientResponse.fromWeb(request, metadataResponse("Compras")))
-      );
-    });
+      )
+    );
 
     const client = makeFidyClient({
       apiOrigin: "https://api.test.fidyapp.com",
@@ -163,16 +163,16 @@ it.live("retains prepared metadata while the first fresh read is pending", () =>
 
     try {
       expect(yield* AtomRegistry.getResult(registry, profile)).toEqual(prepared);
-      expect(reads).toBe(0);
+      expect(reads.current()).toBe(0);
       registry.refresh(profile);
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(1)));
+      yield* reads.reaches(1);
       const pending = registry.get(profile);
       expect(pending.waiting).toBe(true);
       expect(Option.getOrThrow(AsyncResult.value(pending))).toEqual(prepared);
       yield* Deferred.succeed(release, undefined);
       const current = yield* AtomRegistry.getResult(registry, profile, { suspendOnWaiting: true });
       expect(Option.getOrThrow(current.categories)[0]?.label).toBe("Compras");
-      expect(reads).toBe(1);
+      expect(reads.current()).toBe(1);
     } finally {
       detach();
       registry.dispose();
@@ -206,7 +206,7 @@ it.live("keeps mounted taxonomy atoms stable through collection and an equivalen
       yield* Effect.forEach(
         Arr.range(0, 4),
         Effect.fnUntraced(function* () {
-          yield* Effect.sleep("20 millis");
+          yield* Effect.yieldNow;
           Bun.gc(true);
         }),
         { discard: true }
@@ -218,7 +218,7 @@ it.live("keeps mounted taxonomy atoms stable through collection and an equivalen
       expect(equivalent.source).toBe(source);
       expect(equivalent.view).toBe(view);
       mounts.push(registry.mount(equivalent.view));
-      yield* Effect.sleep("30 millis");
+      yield* scheduledAtomWork(registry);
       expect(reads).toBe(1);
     } finally {
       vi.restoreAllMocks();

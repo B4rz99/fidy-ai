@@ -1,4 +1,4 @@
-import { EmailAddress, EmailVerificationCode } from "./model.pure";
+import { EmailAddress, EmailProofPurpose, EmailVerificationCode } from "./model.pure";
 import { expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
 
@@ -28,6 +28,16 @@ it("rejects mailbox forms outside the bounded launch grammar", () => {
   for (const candidate of rejected) {
     expect(Result.isFailure(decodeEmail(candidate))).toBe(true);
   }
+});
+
+it("accepts only the two supported email proof purposes", () => {
+  for (const purpose of ["credential-replacement", "browser-pairing-approval"]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(EmailProofPurpose)(purpose))).toBe(true);
+  }
+
+  expect(Result.isFailure(Schema.decodeUnknownResult(EmailProofPurpose)("password-reset"))).toBe(
+    true
+  );
 });
 
 it("accepts only six unambiguous uppercase groups at the browser proof boundary", () => {

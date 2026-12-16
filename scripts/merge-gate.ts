@@ -1,11 +1,18 @@
 #!/usr/bin/env bun
 
 import { BunRuntime } from "@effect/platform-bun";
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { selectChecks, selectMobileChecks, selectNativeChecks } from "./ci-changes";
+import {
+  selectChecks,
+  selectMobileChecks,
+  selectNativeChecks,
+  selectNativeHarness,
+} from "./ci-changes";
 
-export type CiJob = Readonly<{ name: string; conclusion: string }>;
+type CiStep = Readonly<{ name: string; conclusion: Option.Option<string> }>;
+
+export type CiJob = Readonly<{ name: string; conclusion: string; steps: ReadonlyArray<CiStep> }>;
 
 type Plan = ReturnType<typeof selectChecks>;
 
@@ -32,20 +39,61 @@ const failedConclusions = new Set([
 ]);
 
 const jobMatches = (job: CiJob, name: string): boolean =>
-  job.name === name || job.name.startsWith(name + " (");
+  job.name === name || job.name.startsWith(name + " (") || job.name.startsWith(name + " / ");
 
-type Selection = Readonly<{ plan: Plan; native: boolean; mobile: boolean }>;
+type Selection = Readonly<{
+  plan: Plan;
+  native: boolean;
+  nativeHarness: boolean;
+  mobile: boolean;
+}>;
 
-const selectedGroups = ({ plan, native, mobile }: Selection): ReadonlyArray<Group> => [
+const nativePackageJob = "Package CLI native conformance";
+
+export const publishedCliStep = "Skip native stores for the published CLI";
+
+const candidatePlanJob = "Plan CLI candidates";
+
+export const publishedCandidatesStep = "Skip CLI candidates for the published CLI";
+
+const recordedPublishedCli = (
+  jobs: ReadonlyArray<CiJob>,
+  marker: Readonly<{ job: string; step: string }>
+): boolean =>
+  jobs.some(
+    (job) =>
+      job.name === marker.job &&
+      job.conclusion === "success" &&
+      job.steps.some(
+        (step) => step.name === marker.step && Option.contains(step.conclusion, "success")
+      )
+  );
+
+const selectedGroups = (
+  { plan, native, nativeHarness, mobile }: Selection,
+  jobs: ReadonlyArray<CiJob>
+): ReadonlyArray<Group> => [
   { names: ["Builds"], selected: plan.builds },
   { names: ["Unit and artifact tests"], selected: plan.unit },
   { names: ["Cloudflare adapters"], selected: plan["cloudflare-adapters"] },
   { names: ["Cloudflare infrastructure tests"], selected: plan["cloudflare-infra"] },
   { names: ["SAST"], selected: plan["security-sast"] },
   { names: ["SCA"], selected: plan["security-sca"] },
+  { names: [nativePackageJob], selected: native },
   {
-    names: ["CLI native store", "Package CLI native conformance"],
-    selected: native,
+    names: ["CLI native store"],
+    selected:
+      native &&
+      (nativeHarness ||
+        !recordedPublishedCli(jobs, { job: nativePackageJob, step: publishedCliStep })),
+  },
+  { names: [candidatePlanJob], selected: native },
+  {
+    names: ["Package CLI candidate"],
+    selected:
+      native &&
+      (nativeHarness ||
+        !recordedPublishedCli(jobs, { job: candidatePlanJob, step: publishedCandidatesStep })),
   },
   { names: ["Android emulator"], selected: mobile },
 ];
@@ -89,7 +137,7 @@ export const evaluateMergeGate = (
 ): MergeGateVerdict => {
   const reasons = [
     ...alwaysReasons(input.jobs),
-    ...selectedGroups(input).flatMap((group) => groupReasons(group, input.jobs)),
+    ...selectedGroups(input, input.jobs).flatMap((group) => groupReasons(group, input.jobs)),
     ...input.jobs.flatMap((job) =>
       failedConclusions.has(job.conclusion) ? [`${job.name} concluded ${job.conclusion}`] : []
     ),
@@ -101,7 +149,15 @@ export const evaluateMergeGate = (
 const Pull = Schema.Struct({ base: Schema.Struct({ sha: Schema.String }) });
 
 const JobsPage = Schema.Struct({
-  jobs: Schema.Array(Schema.Struct({ name: Schema.String, conclusion: Schema.String })),
+  jobs: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      conclusion: Schema.String,
+      steps: Schema.Array(
+        Schema.Struct({ name: Schema.String, conclusion: Schema.OptionFromNullOr(Schema.String) })
+      ),
+    })
+  ),
 });
 
 const StatusBody = Schema.Struct({
@@ -227,6 +283,7 @@ const readPlan = (
 
     return {
       native: selectNativeChecks(paths),
+      nativeHarness: selectNativeHarness(paths),
       mobile: selectMobileChecks(paths),
       plan: selectChecks(paths),
     };

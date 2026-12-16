@@ -1,9 +1,6 @@
 import { Effect, Option, Schedule } from "effect";
-import {
-  Directory as NativeDirectory,
-  Erasure as NativeErasure,
-  UserStore as NativeUser,
-} from "~/workers/core-worker";
+import { Directory as NativeDirectory, UserStore as NativeUser } from "~/workers/core-worker";
+import { Erasure as NativeErasure } from "~/erasure-store/case-alarm.test-fixture";
 
 export { default } from "~/workers/core-worker";
 

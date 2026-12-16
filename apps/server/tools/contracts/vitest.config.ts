@@ -9,6 +9,7 @@ export default defineConfig({
   },
   test: {
     include: ["tools/contracts/**/*.test.ts"],
+    setupFiles: [new URL("../../src/test-support/egress-guard.setup.ts", import.meta.url).pathname],
     clearMocks: true,
     environment: "node",
     pool: "forks",

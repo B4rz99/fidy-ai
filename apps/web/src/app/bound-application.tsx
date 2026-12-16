@@ -1,6 +1,7 @@
 import { type HostedTurnClient, makeHostedTurnClient } from "@/transport/hosted-turn-client";
 import type { BrowserSessionLifetime } from "@/transport/session-binding";
 import type { BrowserSessionObservation } from "@/transport/session-entry";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import { initialApplicationValues } from "./initial-values";
 import { RegistryContext, RegistryProvider } from "@effect/atom-react";
 import { RouterProvider } from "@tanstack/react-router";
@@ -71,7 +72,9 @@ export const BoundApplication = ({
     makeClients({ apiOrigin, session, expired: expireAuthentication })
   );
 
-  const [initialValues] = useState(() => initialApplicationValues({ ...clients, initial }));
+  const [initialValues] = useState(() =>
+    initialApplicationValues({ ...clients, initial, makePoll: makeProviderPoller })
+  );
 
   const makeEnrollmentClient = useCallback(
     () => makeSubscriptionEnrollmentClient({ apiOrigin, session }),

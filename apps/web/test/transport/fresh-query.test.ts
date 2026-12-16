@@ -1,9 +1,10 @@
 import { Deferred, Effect, Fiber, Layer } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { it } from "@effect/vitest";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { freshQuery, readFreshQuery } from "@/transport/fresh-query";
 import { retireQueryLifetime } from "@/transport/query-lifetime";
+import { makeTally } from "../support/transitions";
 
 it.live(
   "strict recovery starts a new loader and accepts equal fresh facts instead of an older pending read",
@@ -11,14 +12,14 @@ it.live(
     Effect.gen(function* () {
       const older = yield* Deferred.make<void>();
       const newer = yield* Deferred.make<void>();
-      let reads = 0;
+      const reads = yield* makeTally;
       let finished = false;
 
       const query = freshQuery({
         runtime: Atom.runtime(Layer.empty),
         load: Effect.gen(function* () {
-          reads += 1;
-          yield* Deferred.await(reads === 1 ? older : newer);
+          const read = yield* reads.add;
+          yield* Deferred.await(read === 1 ? older : newer);
 
           return "same facts";
         }),
@@ -28,7 +29,7 @@ it.live(
       const unmount = registry.mount(query);
 
       try {
-        yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(1)));
+        yield* reads.reaches(1);
 
         const recovery = yield* readFreshQuery({ registry, query }).pipe(
           Effect.tap((success) =>
@@ -39,12 +40,12 @@ it.live(
           Effect.forkChild
         );
 
-        yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
+        yield* reads.reaches(2);
         yield* Deferred.succeed(older, undefined);
         expect(finished).toBe(false);
         yield* Deferred.succeed(newer, undefined);
-        yield* Effect.tryPromise(() => vi.waitFor(() => expect(finished).toBe(true)));
-        yield* Fiber.join(recovery);
+        expect(yield* Fiber.join(recovery)).toBe(true);
+        expect(finished).toBe(true);
       } finally {
         unmount();
         registry.dispose();
@@ -81,12 +82,12 @@ it.live(
 it.live("superseded loader completion cannot certify the requested recovery", () =>
   Effect.gen(function* () {
     const held = yield* Deferred.make<void>();
-    let reads = 0;
+    const reads = yield* makeTally;
 
     const query = freshQuery({
       runtime: Atom.runtime(Layer.empty),
       load: Effect.gen(function* () {
-        reads += 1;
+        yield* reads.add;
         yield* Deferred.await(held);
 
         return "facts";
@@ -97,7 +98,7 @@ it.live("superseded loader completion cannot certify the requested recovery", ()
 
     try {
       const first = yield* readFreshQuery({ registry, query }).pipe(Effect.forkChild);
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(1)));
+      yield* reads.reaches(1);
       registry.refresh(query);
       expect(yield* Fiber.join(first)).toBe(false);
     } finally {
@@ -154,12 +155,12 @@ it.live(
 it.live("logical retirement settles pending strict reads before registry disposal", () =>
   Effect.gen(function* () {
     const held = yield* Deferred.make<void>();
-    let reads = 0;
+    const reads = yield* makeTally;
 
     const query = freshQuery({
       runtime: Atom.runtime(Layer.empty),
       load: Effect.gen(function* () {
-        reads += 1;
+        yield* reads.add;
         yield* Deferred.await(held);
 
         return "facts";
@@ -170,14 +171,14 @@ it.live("logical retirement settles pending strict reads before registry disposa
     const unmount = registry.mount(query);
 
     try {
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(1)));
+      yield* reads.reaches(1);
       const pending = yield* readFreshQuery({ registry, query }).pipe(Effect.forkChild);
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(2)));
+      yield* reads.reaches(2);
       retireQueryLifetime(registry);
       yield* Deferred.succeed(held, undefined);
       expect(yield* Fiber.join(pending)).toBe(false);
       expect(yield* readFreshQuery({ registry, query })).toBe(false);
-      expect(reads).toBe(2);
+      expect(reads.current()).toBe(2);
     } finally {
       unmount();
       registry.dispose();

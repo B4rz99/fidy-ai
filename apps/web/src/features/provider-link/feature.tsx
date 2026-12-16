@@ -1,15 +1,19 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { LinkProvider } from "@/browser/provider-popup";
 import { useRouter } from "@tanstack/react-router";
 import { Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
-import { closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
+import {
+  type LinkProvider,
+  type ProviderPoll,
+  closeProviderPopup,
+  openProviderPopup,
+} from "@/browser/provider-popup";
 import type { WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import { type LinkOutcome, linkProvider } from "./link";
-import { providerCredentialStanding } from "./state";
+import { type ProviderPolling, providerCredentialStanding, providerPolling } from "./state";
 import { useDesktopViewport } from "@/browser/desktop-viewport";
 import { readLinkOfferDismissed, rememberLinkOfferDismissed } from "@/browser/link-offer-dismissal";
 import { AlreadyLinked, LinkOffer, LinkOfferControl, RecoveryCodeDisclosure } from "./view";
@@ -22,6 +26,7 @@ type LinkViewState =
 type LinkCommand = Readonly<{
   provider: LinkProvider;
   popup: Window;
+  poll: ProviderPoll;
   onOutcome: (outcome: LinkOutcome) => void;
 }>;
 
@@ -49,15 +54,17 @@ const useLinkActions = ({
   run,
   setStanding,
   setDismissed,
+  polling,
 }: Readonly<{
   state: LinkViewState;
   setState: (value: LinkViewState) => void;
   run: (input: LinkCommand | typeof Atom.Interrupt) => void;
   setStanding: (standing: "established" | "missing") => void;
   setDismissed: (dismissed: boolean) => void;
+  polling: Option.Option<ProviderPolling>;
 }>): LinkActions => {
   const start = (provider: LinkProvider): void => {
-    if (state.status === "waiting") return;
+    if (state.status === "waiting" || Option.isNone(polling)) return;
     const popup = openProviderPopup();
 
     if (Option.isNone(popup)) {
@@ -70,6 +77,7 @@ const useLinkActions = ({
     run({
       provider,
       popup: popup.value,
+      poll: polling.value.makePoll(),
       onOutcome: (outcome) => {
         if (outcome.status === "linked") setStanding("established");
         setState(outcome);
@@ -95,6 +103,7 @@ const useLinkActions = ({
 
 export const ProviderLinkPrompt = (): JSX.Element => {
   const router = useRouter();
+  const polling = useAtomValue(providerPolling);
   const standing = useAtomValue(providerCredentialStanding);
   const setStanding = useAtomSet(providerCredentialStanding);
   const [dismissed, setDismissed] = useState(readLinkOfferDismissed);
@@ -109,6 +118,7 @@ export const ProviderLinkPrompt = (): JSX.Element => {
     run,
     setStanding,
     setDismissed,
+    polling,
   });
 
   if (state.status === "disclosed") {
@@ -139,7 +149,7 @@ export const ProviderLinkPrompt = (): JSX.Element => {
     );
   }
 
-  if (standing !== "missing" || dismissed) return <></>;
+  if (standing !== "missing" || dismissed || Option.isNone(polling)) return <></>;
 
   if (desktop) {
     return (
@@ -159,6 +169,13 @@ export const ProviderLinkPrompt = (): JSX.Element => {
   );
 };
 
-ProviderLinkPrompt.initialValue = (
-  standing: "established" | "missing"
-): readonly [Atom.Atom<unknown>, unknown] => [providerCredentialStanding, standing];
+ProviderLinkPrompt.initialValues = ({
+  standing,
+  makePoll,
+}: Readonly<{
+  standing: "established" | "missing";
+  makePoll: () => ProviderPoll;
+}>): ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]> => [
+  [providerCredentialStanding, standing],
+  [providerPolling, Option.some({ makePoll })],
+];

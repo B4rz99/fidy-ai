@@ -17,6 +17,7 @@ import { RecurringFeature } from "@/features/recurring/feature";
 import { type PlanInput, planningStart } from "@/features/recurring/model";
 import { PlanningMonthContext } from "@/features/recurring/planning-month";
 import { PlanForm } from "@/features/recurring/plan-form";
+import { flushReact, reactRendered } from "../../support/transitions";
 
 const plans = [
   {
@@ -80,7 +81,7 @@ const reactWork = (work: () => void): Promise<void> =>
   Promise.resolve(act(() => Promise.resolve(work())));
 
 const reactAssertion = (assertion: () => void): Promise<void> =>
-  vi.waitFor(() => reactWork(() => undefined).then(assertion));
+  Effect.runPromise(flushReact.pipe(Effect.andThen(reactRendered(assertion))));
 
 const button = (container: HTMLElement, label: string): HTMLButtonElement => {
   const found = Array.from(container.querySelectorAll("button")).find(

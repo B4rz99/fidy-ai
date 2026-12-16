@@ -2,7 +2,8 @@ import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { Clock, Effect, FileSystem, Option, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { compatibleCategoryReleases, currentCategoryRelease } from "./decisions.pure";
 import { CategoryReference, CategoryTaxonomyRelease, categoryIds } from "./model.pure";
 import { native, workerManifest } from "~/test-support/user-store.test-fixture";
@@ -82,14 +83,29 @@ const bundle = Effect.fn(function* (release: CategoryTaxonomyRelease) {
   };
 });
 
-const start = Effect.fn(function* (
-  input: Readonly<{ path: string; owner: CategoryTaxonomyRelease; reader: CategoryTaxonomyRelease }>
-) {
-  const [owner, reader] = yield* Effect.all([bundle(input.owner), bundle(input.reader)], {
-    concurrency: 2,
-  });
+type FixtureManifest = Effect.Success<ReturnType<typeof bundle>>;
 
-  const registry = yield* workerManifest("./workers/core-worker.ts");
+const buildManifests = Effect.all(
+  {
+    original: bundle(currentCategoryRelease),
+    reader: bundle(prepared),
+    writer: bundle(writing),
+    registry: workerManifest("./workers/core-worker.ts"),
+  },
+  { concurrency: 4 }
+);
+
+type Manifests = Effect.Success<typeof buildManifests>;
+
+const start = Effect.fn(function* (
+  input: Readonly<{
+    path: string;
+    owner: FixtureManifest;
+    reader: FixtureManifest;
+    registry: Manifests["registry"];
+  }>
+) {
+  const { owner, reader, registry } = input;
 
   const bindings = {
     SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
@@ -102,48 +118,47 @@ const start = Effect.fn(function* (
   } as const;
 
   const runtime = yield* Effect.acquireRelease(
-    Effect.sync(
-      () =>
-        new Miniflare({
-          unsafeInspectDurableObjects: true,
-          resourcePersistencePath: input.path,
-          workers: [
-            {
-              config: {
-                type: "worker",
-                name: "core",
-                compatibilityDate: "2026-09-08",
-                manifest: owner,
-                exports: { CategoryProbe: { type: "durable-object", storage: "sqlite" } },
-                env: bindings,
-              },
+    Effect.sync(() =>
+      localMiniflare({
+        unsafeInspectDurableObjects: true,
+        resourcePersistencePath: input.path,
+        workers: [
+          {
+            config: {
+              type: "worker",
+              name: "core",
+              compatibilityDate: "2026-09-08",
+              manifest: owner,
+              exports: { CategoryProbe: { type: "durable-object", storage: "sqlite" } },
+              env: bindings,
             },
-            {
-              config: {
-                type: "worker",
-                name: "registry",
-                compatibilityDate: "2026-09-08",
-                compatibilityFlags: ["nodejs_compat"],
-                manifest: registry,
-                exports: {
-                  Directory: { type: "durable-object", storage: "sqlite" },
-                  Pricing: { type: "durable-object", storage: "sqlite" },
-                  Erasure: { type: "durable-object", storage: "sqlite" },
-                  Maintenance: { type: "durable-object", storage: "sqlite" },
-                },
-                env: bindings,
+          },
+          {
+            config: {
+              type: "worker",
+              name: "registry",
+              compatibilityDate: "2026-09-08",
+              compatibilityFlags: ["nodejs_compat"],
+              manifest: registry,
+              exports: {
+                Directory: { type: "durable-object", storage: "sqlite" },
+                Pricing: { type: "durable-object", storage: "sqlite" },
+                Erasure: { type: "durable-object", storage: "sqlite" },
+                Maintenance: { type: "durable-object", storage: "sqlite" },
               },
+              env: bindings,
             },
-            {
-              config: {
-                type: "worker",
-                name: "overlap-reader",
-                compatibilityDate: "2026-09-08",
-                manifest: reader,
-              },
+          },
+          {
+            config: {
+              type: "worker",
+              name: "overlap-reader",
+              compatibilityDate: "2026-09-08",
+              manifest: reader,
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (runtime) => native(() => runtime.dispose())
   );
@@ -201,8 +216,13 @@ const start = Effect.fn(function* (
   return { capture, local, interpret, observer, history, link };
 });
 
-const categorizeUnderOriginalRelease = Effect.fn(function* (path: string) {
-  const runtime = yield* start({ path, owner: currentCategoryRelease, reader: prepared });
+const categorizeUnderOriginalRelease = Effect.fn(function* (path: string, manifests: Manifests) {
+  const runtime = yield* start({
+    path,
+    owner: manifests.original,
+    reader: manifests.reader,
+    registry: manifests.registry,
+  });
 
   yield* Effect.forEach(
     [alice, bob],
@@ -291,8 +311,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-taxonomy-" });
-      yield* Effect.scoped(categorizeUnderOriginalRelease(path));
-      const runtime = yield* start({ path, owner: writing, reader: prepared });
+      const manifests = yield* buildManifests;
+      yield* Effect.scoped(categorizeUnderOriginalRelease(path, manifests));
+
+      const runtime = yield* start({
+        path,
+        owner: manifests.writer,
+        reader: manifests.reader,
+        registry: manifests.registry,
+      });
 
       const published = yield* native(() =>
         runtime.observer.fetch("https://observer.invalid/release")

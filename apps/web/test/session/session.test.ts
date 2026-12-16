@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import { freshQuery, readFreshQuery } from "@/transport/fresh-query";
 import { SessionRegistryProvider } from "@/session/session";
 import { type SessionContextValue, useSession } from "@/session/session-context";
+import { makeTally } from "../support/transitions";
 
 type Owner = Readonly<{ registry: AtomRegistry.AtomRegistry; session: SessionContextValue }>;
 
@@ -31,13 +32,11 @@ it.each([false, true])(
         let owner = Option.none<Owner>();
         const registries = new Set<AtomRegistry.AtomRegistry>();
         const held = Deferred.makeUnsafe<void>();
-        let reads = 0;
+        const reads = yield* makeTally;
 
         const query = freshQuery({
           runtime: Atom.runtime(Layer.empty),
-          load: Effect.sync(() => {
-            reads += 1;
-          }).pipe(Effect.andThen(Deferred.await(held))),
+          load: reads.add.pipe(Effect.andThen(Deferred.await(held))),
         });
 
         try {
@@ -59,9 +58,8 @@ it.each([false, true])(
             pending ? readFreshQuery({ registry: previous.registry, query }) : Effect.succeed(false)
           ).pipe(Effect.forkChild);
 
-          yield* pending
-            ? Effect.tryPromise(() => vi.waitFor(() => expect(reads).toBe(1)))
-            : Effect.void;
+          yield* pending ? reads.reaches(1) : Effect.void;
+          expect(reads.current()).toBe(pending ? 1 : 0);
           yield* Effect.tryPromise(() => reactWork(previous.session.replaceAuthenticationLifetime));
           yield* Deferred.succeed(held, undefined);
           expect(yield* Fiber.join(recovery)).toBe(false);
@@ -69,7 +67,7 @@ it.each([false, true])(
           const current = Option.getOrThrow(owner);
           expect(current.registry).not.toBe(previous.registry);
           expect(yield* readFreshQuery({ registry: current.registry, query })).toBe(true);
-          expect(reads).toBe(pending ? 2 : 1);
+          expect(reads.current()).toBe(pending ? 2 : 1);
         } finally {
           yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
 

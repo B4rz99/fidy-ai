@@ -323,6 +323,30 @@
   },
   "overrides": [
     {
+      "files": ["apps/**/*.ts", "scripts/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "miniflare",
+                "importNames": ["Miniflare"],
+                "allowTypeImports": true,
+                "message": "Construct Miniflare through localMiniflare in apps/server/src/test-support/local-runtime.ts, which refuses Worker requests that would leave the local runtime (#2635)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/test-support/local-runtime.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       "files": ["apps/mobile/src/native/intl-polyfills.ts"],
       "rules": {
         "import/extensions": ["error", "never", { "pattern": { "js": "always" } }]
@@ -422,6 +446,14 @@
         "no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "miniflare",
+                "importNames": ["Miniflare"],
+                "allowTypeImports": true,
+                "message": "Construct Miniflare through localMiniflare in apps/server/src/test-support/local-runtime.ts, which refuses Worker requests that would leave the local runtime (#2635)."
+              }
+            ],
             "patterns": [
               {
                 "group": ["@fidy/server/client", "**/server/src/client", "**/server/src/client.ts"],
@@ -507,6 +539,7 @@
         "apps/server/src/subscription/wompi-cancellation.test-fixture.ts",
         "apps/server/src/core-http/lost-read.test-fixture.ts",
         "apps/server/src/test-support/erasure-worker.test-fixture.ts",
+        "apps/server/src/erasure-store/case-alarm.test-fixture.ts",
         "apps/server/src/test-support/storage-forward-repair.test-fixture.ts",
         "apps/server/src/workers/email-worker.ts",
         "apps/server/src/ingestion/private-email.test-fixture.ts",
@@ -717,6 +750,12 @@
               {
                 "name": "crypto",
                 "message": "Ingestion must use the Effect Crypto service (`import { Crypto } from \"effect\"; const crypto = yield* Crypto.Crypto`) so cryptographic failures stay typed and tests can provide a controlled implementation."
+              },
+              {
+                "name": "miniflare",
+                "importNames": ["Miniflare"],
+                "allowTypeImports": true,
+                "message": "Construct Miniflare through localMiniflare in apps/server/src/test-support/local-runtime.ts, which refuses Worker requests that would leave the local runtime (#2635)."
               }
             ]
           }
@@ -729,6 +768,24 @@
         "max-nested-callbacks": ["error", 4],
         "max-lines-per-function": "off",
         "no-magic-numbers": "off"
+      }
+    },
+    {
+      "files": ["apps/web/test/**/*.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "vi",
+            "property": "waitFor",
+            "message": "Polling races a hidden deadline. Await the transition itself with the helpers in apps/web/test/support/transitions.ts."
+          },
+          {
+            "object": "expect",
+            "property": "poll",
+            "message": "Polling races a hidden deadline. Await the transition itself with the helpers in apps/web/test/support/transitions.ts."
+          }
+        ]
       }
     },
     {

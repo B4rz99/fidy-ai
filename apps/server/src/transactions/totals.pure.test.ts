@@ -70,3 +70,12 @@ it("gives no share when a direction's total is not positive", () => {
 
   expect(cop?.outflow.categories.map(({ share }) => share)).toEqual([0]);
 });
+
+it("breaks equal-amount category totals by ascending category identity", () => {
+  const [cop] = summarizeTransactionTotals([
+    aggregate({ categoryId: housing, direction: "outflow", currency: "COP", amount: "50" }),
+    aggregate({ categoryId: groceries, direction: "outflow", currency: "COP", amount: "50" }),
+  ]);
+
+  expect(cop?.outflow.categories.map(({ categoryId }) => categoryId)).toEqual([groceries, housing]);
+});

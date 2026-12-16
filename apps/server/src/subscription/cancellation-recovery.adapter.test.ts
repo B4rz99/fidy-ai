@@ -2,7 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Effect, FileSystem } from "effect";
 import { expect } from "vitest";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { native } from "~/test-support/user-store.test-fixture";
 
 const platform = Effect.gen(function* () {
@@ -26,7 +27,7 @@ const platform = Effect.gen(function* () {
   const contents = yield* native(() => output.text());
 
   const create = (): Miniflare =>
-    new Miniflare({
+    localMiniflare({
       resourcePersistencePath: path,
       workers: [
         {

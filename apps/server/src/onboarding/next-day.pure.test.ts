@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
 import { IanaTimeZone } from "~/kernel/context.pure";
 import { type NextDayFacts, NextDayStep } from "./model.pure";
-import { decideNextDay } from "./decisions.pure";
+import { decideNextDay, nextDayDue } from "./decisions.pure";
 
 const hourMs = 3_600_000;
 
@@ -57,4 +57,8 @@ it("waits a day after another disclosure the User has not answered", () => {
   expect(decideNextDay(facts({ unansweredSince: Option.some(since) }))).toEqual(
     NextDayStep.Sleep({ until: since + dayMs })
   );
+});
+
+it("schedules the next-day offer one full day after activation", () => {
+  expect(nextDayDue(afternoon)).toBe(afternoon + dayMs);
 });

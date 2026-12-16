@@ -23,7 +23,7 @@ jobs:
       builds: ${{ steps.plan.outputs.builds }}
       unit: ${{ steps.plan.outputs.unit }}
       cli-native-package: ${{ steps.plan.outputs.cli-native }}
-      cli-native: ${{ steps.plan.outputs.cli-native }}
+      cli-native-harness: ${{ steps.plan.outputs.cli-native-harness }}
       mobile-android: ${{ steps.plan.outputs.mobile-android }}
       cloudflare-adapters: ${{ steps.plan.outputs.cloudflare-adapters }}
       cloudflare-infra: ${{ steps.plan.outputs.cloudflare-infra }}
@@ -427,85 +427,103 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.mobile-android == 'true' }}
     name: Android emulator
+    uses: ./.github/workflows/android-emulator.yml
+
+  cli-candidate-plan:
+    needs: changes
+    if: ${{ needs.changes.outputs.cli-native-package == 'true' }}
+    name: Plan CLI candidates
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      package: ${{ needs.changes.outputs.cli-native-harness == 'true' || steps.cli-release.outputs.changed == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
           sparse-checkout: |
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
-      - name: Free runner disk for the Android build and emulator
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
+      - name: Record changed native verification harness
+        if: ${{ needs.changes.outputs.cli-native-harness == 'true' }}
+        run: echo 'The native verification harness changed; candidates are packaged on every platform.' >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/bun-install
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Install the checksum-pinned Maestro CLI
+        if: ${{ needs.changes.outputs.cli-native-harness == 'false' }}
+        with:
+          cache: "true"
+          save-cache: "false"
+      - name: Compare the CLI with its published trunk release
+        id: cli-release
+        if: ${{ needs.changes.outputs.cli-native-harness == 'false' }}
         env:
-          MAESTRO_VERSION: 2.13.0
-          MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
-          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - name: Restore Gradle downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/cli-release/release.py compare
+      - name: Skip CLI candidates for the published CLI
+        if: ${{ steps.cli-release.outputs.changed == 'false' }}
+        run: echo 'The CLI matches its published trunk release; candidates are not packaged.' >> "$GITHUB_STEP_SUMMARY"
+
+  cli-candidates:
+    needs: cli-candidate-plan
+    if: ${{ needs.cli-candidate-plan.outputs.package == 'true' }}
+    name: Package CLI candidate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('bun.lock') }}
-      - name: Install the React Native NDK with retries
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-runtime
+      - name: Install frozen CLI dependencies
+        shell: bash
+        run: bash scripts/install-workspace.sh --cli-release
+      - name: Build native standalone release candidate
+        shell: bash
+        run: bash scripts/cli-release/build.sh
+      - name: Verify repeat-build archive identity
+        shell: bash
         run: |
-          ndk=$(sed -n 's/^ndkVersion = "\(.*\)"/\1/p' node_modules/react-native/gradle/libs.versions.toml)
-          for attempt in 1 2 3; do yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null && break; sleep 15; done
-          test -f "$ANDROID_HOME/ndk/$ndk/source.properties"
-      - name: Build the Android development client
-        working-directory: apps/mobile
-        run: |
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          bunx expo prebuild --platform android --no-install
-          cd android
-          ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
-      - name: Start the fixture server and Metro
-        run: |
-          mkdir -p apps/mobile/test-results
-          nohup bun run dev:app > apps/mobile/test-results/dev-app.log 2>&1 &
-          (cd apps/mobile && CI=1 nohup bunx expo start --dev-client --port 8081 > test-results/metro.log 2>&1 &)
-          for port in 4176 4177 8081; do
-            timeout 180 bash -c "until curl -s -o /dev/null http://127.0.0.1:$port; do sleep 2; done"
+          bash scripts/cli-release/build.sh dist/cli-repeat
+          for archive in dist/cli-release/*.zip; do
+            cmp "$archive" "dist/cli-repeat/$(basename "$archive")"
           done
-      - name: Run the Inicio smoke on the Android emulator
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
-          api-level: 35
-          profile: pixel_7
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          working-directory: apps/mobile
-          script: |
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            for port in 8081 4176 4177 4178; do adb reverse tcp:$port tcp:$port; done
-            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
-            adb shell am set-debug-app --persistent com.android.chrome
-            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
-            (for part in 1 2 3; do adb shell screenrecord --time-limit 170 /sdcard/inicio-$part.mp4; done) & status=0; bun tools/smoke.ts android || status=$?; adb shell pkill -INT screenrecord; sleep 3; for part in 1 2 3; do adb pull /sdcard/inicio-$part.mp4 test-results/ || true; done; find test-results/maestro -path '*takeScreenshot*' -name '*.png' -exec sh -c 'for f; do echo "--- shot $f"; base64 -w0 "$f"; echo; echo "--- end shot"; done' _ {} +; if [ $status -ne 0 ]; then adb exec-out screencap -p > test-results/failure.png; echo '--- state'; bun cli/main.ts --remote state || true; echo '--- png'; base64 -w0 test-results/failure.png; echo; echo '--- end png'; adb logcat -d > test-results/logcat.txt; maestro hierarchy > test-results/hierarchy.json; echo '--- metro'; tail -n 40 test-results/metro.log; echo '--- js'; grep -E 'ReactNativeJS|AndroidRuntime|DevLauncher' test-results/logcat.txt | tail -n 80; echo '--- screen'; grep -oE '"(text|resource-id|accessibilityText)" : "[^"]+"' test-results/hierarchy.json | head -n 200; fi; exit $status
-      - name: Preserve Android screenshots and logs
-        if: ${{ !cancelled() }}
+      - name: Verify release selection and failure safety
+        if: ${{ runner.os != 'Windows' }}
+        run: python3 scripts/cli-release/test-release.py
+      - name: Test POSIX installer failure safety
+        if: ${{ runner.os != 'Windows' }}
+        run: python3 scripts/cli-release/test-install.py
+      - name: Test Windows installer and corruption safety
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: ./scripts/cli-release/test-install.ps1
+      - uses: ./.github/actions/packaged-cli-check
+      - name: Preserve candidate archives and checksums
         timeout-minutes: 2
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: android-inicio
-          path: apps/mobile/test-results/
+          name: cli-candidate-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/cli-release/*.zip
+            dist/cli-release/*.sha256
+            dist/cli-release/install.sh
+            dist/cli-release/install.ps1
+            dist/cli-release/THIRD-PARTY-NOTICES.txt
+            dist/cli-release/fidy.js
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
   cli-native-package:
     needs: changes
@@ -513,6 +531,10 @@ jobs:
     name: Package CLI native conformance
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      native-stores: ${{ steps.published-cli.outputs.native-stores || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -530,6 +552,17 @@ jobs:
           bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
           docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - uses: ./.github/actions/bun-install
+      - name: Compare the CLI with its published trunk release
+        id: cli-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/cli-release/release.py compare --covering apps/cli/test/native-store.ts --harness apps/cli/test/
+      - name: Skip native stores for the published CLI
+        id: published-cli
+        if: ${{ steps.cli-release.outputs.changed == 'false' && needs.changes.outputs.cli-native-harness == 'false' }}
+        run: |
+          echo 'native-stores=false' >> "$GITHUB_OUTPUT"
+          echo 'The CLI and its native store harness are unchanged; macOS and Windows native stores are not selected.' >> "$GITHUB_STEP_SUMMARY"
       - name: Bundle the real credential adapter and native probe
         run: bun run --cwd apps/cli build:native
       - name: Select native package cache identity
@@ -574,8 +607,8 @@ jobs:
           [[ "$result" == 0 ]]
 
   cli-native:
-    needs: [changes, cli-native-package]
-    if: ${{ needs.changes.outputs.cli-native == 'true' }}
+    needs: cli-native-package
+    if: ${{ needs.cli-native-package.outputs.native-stores == 'true' }}
     name: CLI native store (${{ matrix.os }})
     timeout-minutes: 5
     runs-on: ${{ matrix.os }}

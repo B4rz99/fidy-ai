@@ -6,7 +6,8 @@ import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { compatibleCategoryReleases, currentCategoryRelease } from "./decisions.pure";
 import { CategoryReference, CategoryTaxonomyRelease, categoryIds } from "./model.pure";
-import { native, workerManifest } from "~/test-support/user-store.test-fixture";
+import { native } from "~/test-support/user-store.test-fixture";
+import { fixtureManifest } from "~/test-support/worker-bundles.test-fixture";
 
 const alice = "10000000-0000-4000-8000-000000000051";
 
@@ -43,42 +44,98 @@ const prepared = Schema.decodeSync(CategoryTaxonomyRelease)({
 
 const writing = Schema.decodeSync(CategoryTaxonomyRelease)({ ...prepared, write: updated.id });
 
-const bundle = Effect.fn(function* (release: CategoryTaxonomyRelease) {
-  const build = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL("./taxonomy.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-      plugins: [
-        {
-          name: "fixture-packaged-taxonomy",
-          setup: (builder): void => {
-            builder.onLoad({ filter: /taxonomy-release\.json$/u }, () => ({
-              loader: "json",
-              contents: JSON.stringify(release),
-            }));
+const packagedReleaseMarker = JSON.stringify("__FIDY_FIXTURE_TAXONOMY_RELEASE__");
+
+const packagedReleaseSource = CategoryTaxonomyRelease.pipe(
+  Schema.fromJsonString,
+  Schema.fromJsonString
+);
+
+const releaseSource = (entry: string): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    const build = yield* native(() =>
+      Bun.build({
+        entrypoints: [new URL(entry, import.meta.url).pathname],
+        target: "browser",
+        external: ["cloudflare:workers", "node:*"],
+        plugins: [
+          {
+            name: "fixture-packaged-taxonomy",
+            setup: (builder): void => {
+              builder.onLoad({ filter: /taxonomy-release\.json$/u }, () => ({
+                loader: "js",
+                contents: `export default JSON.parse(${packagedReleaseMarker});`,
+              }));
+            },
           },
-        },
-      ],
-    })
-  );
+        ],
+      })
+    );
 
-  const artifact = build.outputs[0];
+    const artifact = build.outputs[0];
 
-  if (!build.success || artifact === undefined) {
-    return yield* Effect.die(Error("Taxonomy fixture bundle failed"));
-  }
+    if (!build.success || artifact === undefined) {
+      return yield* Effect.die(Error(`Taxonomy fixture bundle failed: ${entry}`));
+    }
 
-  const contents = yield* native(() => artifact.text());
+    const contents = yield* native(() => artifact.text());
 
+    if (contents.split(packagedReleaseMarker).length !== 2) {
+      return yield* Effect.die(Error(`${entry} lost its packaged release marker`));
+    }
+
+    return contents;
+  });
+
+const fixtureSource = releaseSource("./taxonomy.test-fixture.ts").pipe(
+  Effect.cached,
+  Effect.runSync
+);
+
+const observerSource = releaseSource("./taxonomy-observer.test-fixture.ts").pipe(
+  Effect.cached,
+  Effect.runSync
+);
+
+const packagedRelease = Effect.fn(function* (
+  source: Effect.Effect<string>,
+  release: CategoryTaxonomyRelease
+) {
+  const packaged = yield* Schema.encodeEffect(packagedReleaseSource)(release).pipe(Effect.orDie);
+
+  return (yield* source).replace(packagedReleaseMarker, () => packaged);
+});
+
+const bundle = Effect.fn(function* (release: CategoryTaxonomyRelease) {
+  const imaged = yield* fixtureManifest(yield* packagedRelease(fixtureSource, release), [
+    "CategoryProbe",
+  ]);
+
+  return {
+    mainModule: "entry.mjs",
+    modules: {
+      ...imaged.modules,
+      "entry.mjs": {
+        type: "esm" as const,
+        contents:
+          "export { observerWorker as default, CategoryProbe, Directory, Erasure, Maintenance, Pricing } from './index.mjs'",
+      },
+    },
+  };
+});
+
+const observerBundle = Effect.fn(function* (release: CategoryTaxonomyRelease) {
   return {
     mainModule: "index.mjs",
     modules: {
       "index.mjs": {
         type: "esm" as const,
-        contents: "export { observerWorker as default, CategoryProbe } from './fixture.mjs'",
+        contents: "export { observerWorker as default } from './observer.mjs'",
       },
-      "fixture.mjs": { type: "esm" as const, contents },
+      "observer.mjs": {
+        type: "esm" as const,
+        contents: yield* packagedRelease(observerSource, release),
+      },
     },
   };
 });
@@ -88,9 +145,8 @@ type FixtureManifest = Effect.Success<ReturnType<typeof bundle>>;
 const buildManifests = Effect.all(
   {
     original: bundle(currentCategoryRelease),
-    reader: bundle(prepared),
+    reader: observerBundle(prepared),
     writer: bundle(writing),
-    registry: workerManifest("./workers/core-worker.ts"),
   },
   { concurrency: 4 }
 );
@@ -101,20 +157,19 @@ const start = Effect.fn(function* (
   input: Readonly<{
     path: string;
     owner: FixtureManifest;
-    reader: FixtureManifest;
-    registry: Manifests["registry"];
+    reader: Effect.Success<ReturnType<typeof observerBundle>>;
   }>
 ) {
-  const { owner, reader, registry } = input;
+  const { owner, reader } = input;
 
   const bindings = {
     SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
     CF_VERSION_METADATA: { type: "version-metadata" },
     USER_STORE: { type: "durable-object", worker: "core", exportName: "CategoryProbe" },
-    DIRECTORY: { type: "durable-object", worker: "registry", exportName: "Directory" },
-    PRICING: { type: "durable-object", worker: "registry", exportName: "Pricing" },
-    ERASURE: { type: "durable-object", worker: "registry", exportName: "Erasure" },
-    MAINTENANCE: { type: "durable-object", worker: "registry", exportName: "Maintenance" },
+    DIRECTORY: { type: "durable-object", worker: "core", exportName: "Directory" },
+    PRICING: { type: "durable-object", worker: "core", exportName: "Pricing" },
+    ERASURE: { type: "durable-object", worker: "core", exportName: "Erasure" },
+    MAINTENANCE: { type: "durable-object", worker: "core", exportName: "Maintenance" },
   } as const;
 
   const runtime = yield* Effect.acquireRelease(
@@ -128,19 +183,10 @@ const start = Effect.fn(function* (
               type: "worker",
               name: "core",
               compatibilityDate: "2026-09-08",
-              manifest: owner,
-              exports: { CategoryProbe: { type: "durable-object", storage: "sqlite" } },
-              env: bindings,
-            },
-          },
-          {
-            config: {
-              type: "worker",
-              name: "registry",
-              compatibilityDate: "2026-09-08",
               compatibilityFlags: ["nodejs_compat"],
-              manifest: registry,
+              manifest: owner,
               exports: {
+                CategoryProbe: { type: "durable-object", storage: "sqlite" },
                 Directory: { type: "durable-object", storage: "sqlite" },
                 Pricing: { type: "durable-object", storage: "sqlite" },
                 Erasure: { type: "durable-object", storage: "sqlite" },
@@ -221,7 +267,6 @@ const categorizeUnderOriginalRelease = Effect.fn(function* (path: string, manife
     path,
     owner: manifests.original,
     reader: manifests.reader,
-    registry: manifests.registry,
   });
 
   yield* Effect.forEach(
@@ -318,7 +363,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         path,
         owner: manifests.writer,
         reader: manifests.reader,
-        registry: manifests.registry,
       });
 
       const published = yield* native(() =>

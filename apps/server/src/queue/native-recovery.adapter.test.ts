@@ -4,6 +4,7 @@ import { settledRows } from "~/test-support/user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const userId = "10000000-0000-4000-8000-000000000001";
 
@@ -182,18 +183,7 @@ it.live(
       const measureQueueGrowth =
         (yield* Config.String("INFRA_PERFORMANCE_MEASURE").pipe(Config.withDefault("0"))) === "1";
 
-      const built = yield* Effect.tryPromise(() =>
-        Bun.build({
-          entrypoints: [new URL("./recovery-worker.fixture.ts", import.meta.url).pathname],
-          target: "browser",
-          external: ["cloudflare:workers"],
-        })
-      );
-
-      const output = built.outputs[0];
-
-      if (!built.success || output === undefined) throw new Error("Queue proof bundle failed");
-      const contents = yield* Effect.tryPromise(() => output.text());
+      const contents = yield* workerSource(storeWorker("./queue/recovery-worker.fixture.ts"));
 
       yield* Effect.forEach(
         measureQueueGrowth ? [10, 100, 1000] : [100],

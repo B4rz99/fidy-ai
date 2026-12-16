@@ -6,6 +6,7 @@ import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Price } from "./model.pure";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const price = {
   id: "22700000-0000-4000-8000-000000000011",
@@ -40,21 +41,7 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-pricing-" });
 
-  const build = yield* Effect.tryPromise(() =>
-    Bun.build({
-      entrypoints: [new URL("./pricing.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
-
-  const output = build.outputs[0];
-
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Pricing fixture build failed"));
-  }
-
-  const contents = yield* Effect.tryPromise(() => output.text());
+  const contents = yield* workerSource(storeWorker("./subscription/pricing.test-fixture.ts"));
 
   const userStoreBinding:
     | Readonly<Record<never, never>>

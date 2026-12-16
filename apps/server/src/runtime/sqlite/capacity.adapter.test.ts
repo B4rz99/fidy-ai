@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 import { native } from "~/test-support/user-store.test-fixture";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const capacityEvidence = Schema.Struct({
   owner: Schema.Literals(["user", "directory", "pricing", "maintenance", "erasure"]),
@@ -20,21 +21,7 @@ const encoded = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 it.live(
   "protects required writes and retained deadlines at every owner capacity boundary",
   Effect.fnUntraced(function* () {
-    const built = yield* native(() =>
-      Bun.build({
-        entrypoints: [new URL("./capacity.test-fixture.ts", import.meta.url).pathname],
-        target: "browser",
-        external: ["cloudflare:workers"],
-      })
-    );
-
-    const output = built.outputs[0];
-
-    if (!built.success || output === undefined) {
-      return yield* Effect.die(new Error("Capacity probe build failed"));
-    }
-
-    const contents = yield* native(() => output.text());
+    const contents = yield* workerSource(storeWorker("./runtime/sqlite/capacity.test-fixture.ts"));
 
     const runtime = yield* Effect.acquireRelease(
       Effect.sync(() =>

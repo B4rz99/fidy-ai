@@ -3,18 +3,9 @@ import { Effect } from "effect";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
+import { standaloneWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
-const buildProof = (): Promise<string> =>
-  Bun.build({
-    entrypoints: [new URL("./durable-parser-proof-worker.ts", import.meta.url).pathname],
-    target: "browser",
-  }).then((built) => {
-    const output = built.outputs[0];
-
-    if (!built.success || output === undefined) throw new Error("Durable parser bundle failed");
-
-    return output.text();
-  });
+const proofSource = workerSource(standaloneWorker("./documents/durable-parser-proof-worker.ts"));
 
 const parsedReply = Effect.fn(function* (
   reply: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
@@ -29,7 +20,7 @@ it.live(
   "authenticates synthetic parser work before forwarding to a real SQLite Durable Object",
   () =>
     Effect.gen(function* () {
-      const module = yield* Effect.tryPromise(buildProof);
+      const module = yield* proofSource;
       const name = "durable-parser-proof";
       const key = "synthetic-proof-key";
 

@@ -4,18 +4,9 @@ import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 import { statementParserLimits } from "~/ingestion/declarations";
+import { standaloneWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
-const buildParser = (): Promise<string> =>
-  Bun.build({
-    entrypoints: [new URL("./document-parsing-worker.ts", import.meta.url).pathname],
-    target: "browser",
-  }).then((built) => {
-    const output = built.outputs[0];
-
-    if (!built.success || output === undefined) throw new Error("Parser bundle failed");
-
-    return output.text();
-  });
+const parserSource = workerSource(standaloneWorker("./documents/document-parsing-worker.ts"));
 
 const parserRuntime = (module: string): Miniflare =>
   localMiniflare({
@@ -66,7 +57,7 @@ const xlsxOutcome = Effect.fn(function* (
 
 it.live("rejects empty-field amplification in workerd and continues serving valid statements", () =>
   Effect.gen(function* () {
-    const module = yield* Effect.tryPromise(buildParser);
+    const module = yield* parserSource;
 
     const runtime = yield* Effect.acquireRelease(
       Effect.sync(() => parserRuntime(module)),
@@ -101,7 +92,7 @@ it.live(
   "rejects shared-string amplification in workerd and still accepts bounded XLSX evidence",
   () =>
     Effect.gen(function* () {
-      const module = yield* Effect.tryPromise(buildParser);
+      const module = yield* parserSource;
 
       const runtime = yield* Effect.acquireRelease(
         Effect.sync(() => parserRuntime(module)),

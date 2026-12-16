@@ -34,7 +34,7 @@ export const privateDirectory = Effect.gen(function* () {
         (cause) =>
           new VerificationFailure({
             message: "Cannot create private verification directory",
-            cause: Option.some(Redacted.make(cause)),
+            cause: cause.pipe(Redacted.make, Option.some),
           })
       )
     ),
@@ -46,7 +46,7 @@ export const privateDirectory = Effect.gen(function* () {
       (cause) =>
         new VerificationFailure({
           message: "Cannot resolve private verification directory",
-          cause: Option.some(Redacted.make(cause)),
+          cause: cause.pipe(Redacted.make, Option.some),
         })
     )
   );
@@ -73,7 +73,7 @@ export const readJson = Effect.fn(function <Value>(
       (cause) =>
         new VerificationFailure({
           message: "Invalid verification state",
-          cause: Option.some(Redacted.make(cause)),
+          cause: cause.pipe(Redacted.make, Option.some),
         })
     )
   );

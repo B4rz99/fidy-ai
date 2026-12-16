@@ -20,8 +20,10 @@ const bogotaZone = DateTime.zoneMakeNamedUnsafe("America/Bogota");
 export const completionReviewDate = (value: TitularCase): Option.Option<string> =>
   Option.flatMap(value.completion, (completion) =>
     Option.map(DateTime.make(completion.requestedAtMs), (instant) =>
-      DateTime.formatIsoDate(
-        DateTime.add(DateTime.setZone(instant, bogotaZone), { months: completionMonths })
+      instant.pipe(
+        DateTime.setZone(bogotaZone),
+        DateTime.add({ months: completionMonths }),
+        DateTime.formatIsoDate
       )
     )
   );
@@ -103,7 +105,7 @@ const workingDeadline = (
     if (remaining > 0) date = DateTime.add(date, { days: 1 });
   }
 
-  return Option.some(DateTime.formatIsoDateUtc(date));
+  return date.pipe(DateTime.formatIsoDateUtc, Option.some);
 };
 
 export type CaseDeadlines = Readonly<{

@@ -92,11 +92,12 @@ it.each(["heap", "profile"] as const)(
                   })
                 );
 
-          const outcome = yield* Effect.forkChild(
-            Effect.match(work, {
+          const outcome = yield* work.pipe(
+            Effect.match({
               onSuccess: () => "unexpected success",
               onFailure: (failure) => failure,
-            })
+            }),
+            Effect.forkChild
           );
 
           yield* Effect.tryPromise(() => requested.promise);

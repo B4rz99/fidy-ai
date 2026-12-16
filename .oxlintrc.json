@@ -532,6 +532,7 @@
         "apps/server/src/test-support/capacity-worker.test-fixture.ts",
         "apps/server/src/test-support/connection-worker.test-fixture.ts",
         "apps/server/src/test-support/user-clock.test-fixture.ts",
+        "apps/server/src/test-support/settled-worker.test-fixture.ts",
         "apps/server/src/transactions/addressed-read.test-fixture.ts",
         "apps/server/src/agent/hosted-alarm.test-fixture.ts",
         "apps/server/src/maintenance/native-monitor.test-fixture.ts",

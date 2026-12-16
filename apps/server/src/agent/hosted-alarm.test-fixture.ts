@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { Directory as NativeDirectory, UserStore as NativeUserStore } from "~/workers/core-worker";
-import { makeSettledRows } from "~/test-support/settled-rows.test-fixture";
+import { settledRowsOf } from "~/test-support/settled-rows.test-fixture";
 
 const statusUnavailable = 503;
 
@@ -53,7 +53,7 @@ export class UserStore extends NativeUserStore {
 
     return Option.some(held.promise);
   }
-  private readonly settledRows = makeSettledRows(this.ctx.storage.sql);
+  private readonly settledRows = settledRowsOf(this.ctx.storage.sql);
   private readonly missed = Promise.withResolvers<void>();
   private pausePath = "";
   private readonly arrived = Promise.withResolvers<void>();

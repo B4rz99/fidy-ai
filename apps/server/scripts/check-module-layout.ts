@@ -42,6 +42,8 @@ const sharedTestSupportFiles = new Set([
   "local-runtime.ts",
   "login-email-worker.test-fixture.ts",
   "outbound-http.ts",
+  "settled-rows.test-fixture.ts",
+  "settled-worker.test-fixture.ts",
   "signed-whatsapp.test-fixture.ts",
   "storage-forward-repair.test-fixture.ts",
   "user-clock.test-fixture.ts",

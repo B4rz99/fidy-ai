@@ -31,6 +31,8 @@ import {
   native,
   nativeBillingPlatform,
   nativePurgePlatform,
+  settledCount,
+  settledRows,
 } from "~/test-support/user-store.test-fixture";
 
 const CapacityCommandWire = Data.taggedEnum<typeof EmailCapacityCommand.Encoded>();
@@ -89,9 +91,14 @@ const emailRecipient = Effect.fn(function* (runtime: Miniflare, subject: typeof 
       })
     );
 
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(subject.user);
+
   return {
     runtime,
     owner,
+    user,
     send,
     mime,
     recipient,
@@ -392,21 +399,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a Manual forward of a supported sender stages exactly once, holds its unknown format for review, enforces its original 90-day deadline and refuses delayed work",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send, mime } = yield* emailJourney();
+        const { runtime, owner, send, mime, user } = yield* emailJourney();
         expect((yield* send()).status).toBe(204);
         expect((yield* send()).status).toBe(204);
 
-        const rows = yield* owner
-          .exec(
-            "SELECT id,object_key,expires_at_ms-received_at_ms AS retained,outcome FROM forwarded_email_receipts"
-          )
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows[0]?.outcome === "needs-review",
-              () => "waiting" as const
-            ),
-            Effect.retry({ times: 60, schedule: Schedule.spaced("50 millis") })
-          );
+        const rows = yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT id,object_key,expires_at_ms-received_at_ms AS retained,outcome FROM forwarded_email_receipts) WHERE outcome='needs-review'"
+        );
 
         expect(rows).toHaveLength(1);
         expect(rows[0]?.retained).toBe(7776000000);
@@ -508,15 +508,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect((yield* admitted.send()).status).toBe(204);
 
-        const ready = yield* admitted.owner
-          .exec("SELECT capacity_settled,outcome FROM forwarded_email_receipts")
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows[0]?.capacity_settled === 1,
-              () => "unsettled" as const
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-          );
+        const ready = yield* settledRows(
+          admitted.user,
+          "SELECT * FROM (SELECT capacity_settled,outcome FROM forwarded_email_receipts) WHERE capacity_settled=1"
+        );
 
         expect(ready).toEqual([{ capacity_settled: 1, outcome: "needs-review" }]);
         expect((yield* refused.send(refused.mime + "new")).status).toBe(422);
@@ -581,7 +576,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "resumes the exact deferred and dispatched Email after withdrawal while rejecting fresh material",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send, mime } = yield* emailJourney();
+        const { runtime, owner, send, mime, user } = yield* emailJourney();
 
         const period = DateTime.toEpochMillis(
           allowancePeriod(DateTime.makeUnsafe(owner.now)).startsAt
@@ -621,17 +616,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )).status
         ).toBe(204);
 
-        const settled = yield* owner
-          .exec(
-            "SELECT id,expires_at_ms FROM forwarded_email_receipts WHERE dispatch_sent_at_ms IS NOT NULL AND outcome='needs-review'"
-          )
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows.length === 1,
-              () => "Unsettled Email" as const
-            ),
-            Effect.retry({ times: 60, schedule: Schedule.spaced("50 millis") })
-          );
+        const settled = yield* settledCount(1)(
+          user,
+          "SELECT id,expires_at_ms FROM forwarded_email_receipts WHERE dispatch_sent_at_ms IS NOT NULL AND outcome='needs-review'"
+        );
 
         expect(settled).toEqual([deferred]);
         expect(yield* owner.exec("SELECT email_receipt_id FROM ingestion_review_items")).toEqual([
@@ -689,7 +677,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "records one deterministic Email capture from a supported Manual forward and unapproved structural candidate, then erases the original and candidate",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, send, recipient } = yield* modelJourney(confidentPurchase, [
+        const { runtime, owner, user, send, recipient } = yield* modelJourney(confidentPurchase, [
           { confidence: "confident", category: "Compras" },
         ]);
 
@@ -721,17 +709,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )).status
         ).toBe(204);
 
-        const rows = yield* owner
-          .exec(
-            "SELECT r.id,r.object_key,r.expires_at_ms,c.structure,c.expires_at_ms AS candidate_expiry,c.revision FROM forwarded_email_receipts r JOIN ingest_sample_candidates c ON c.receipt_id=r.id"
-          )
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows.length === 1,
-              () => "pending" as const
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-          );
+        const rows = yield* settledCount(1)(
+          user,
+          "SELECT r.id,r.object_key,r.expires_at_ms,c.structure,c.expires_at_ms AS candidate_expiry,c.revision FROM forwarded_email_receipts r JOIN ingest_sample_candidates c ON c.receipt_id=r.id"
+        );
 
         const [row] = rows;
 
@@ -769,12 +750,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(check.status).toBe(204);
-        yield* owner.exec("SELECT state FROM forwarded_email_receipts").pipe(
-          Effect.filterOrFail(
-            (rows) => rows[0]?.state === "expired",
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT state FROM forwarded_email_receipts) WHERE state='expired'"
         );
         const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
         expect(yield* native(() => bucket.head(storedText(row.object_key)))).toBeNull();

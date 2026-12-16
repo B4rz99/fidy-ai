@@ -22,7 +22,7 @@ export type SettledRows = Readonly<{
   recheck: () => void;
 }>;
 
-export const makeSettledRows = (sql: SqlStorage): SettledRows => {
+export const settledRowsOf = (sql: SqlStorage): SettledRows => {
   const waiters = new Set<Waiter>();
 
   const settle = (waiter: Waiter): void => {

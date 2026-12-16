@@ -1,4 +1,11 @@
+import { Option } from "effect";
 import { Maintenance } from "./maintenance-runtime";
+import { recording } from "~/test-support/recording.test-fixture";
+import {
+  answerVirtualTimers,
+  installVirtualTimers,
+  virtualTimersMinDelay,
+} from "~/test-support/virtual-timers.test-fixture";
 import { ownerCheckResponse, recoveryAlarmHeader } from "./maintenance-contract";
 
 type Environment = ConstructorParameters<typeof Maintenance>[1] & Readonly<{ MODE: string }>;
@@ -6,6 +13,8 @@ type Environment = ConstructorParameters<typeof Maintenance>[1] & Readonly<{ MOD
 type Ledger = { names: string[]; active: number; peak: number; aborted: number; cancelled: number };
 
 const slowReplyMs = 990;
+
+const held = recording<string>();
 
 const heldBody = (name: string, mode: string): boolean =>
   (name.endsWith("000000000001") && mode === "held-body") ||
@@ -48,6 +57,8 @@ const reply = ({
     }
 
     if (heldBody(name, mode)) {
+      held.push(name);
+
       return Promise.resolve(
         new Response(
           new ReadableStream({
@@ -95,12 +106,19 @@ export class WatchdogFixture extends Maintenance {
 
     super(state, { ...env, DIRECTORY: peer, PRICING: peer, ERASURE: peer, USER_STORE: peer });
     this.ledger = ledger;
+    const minDelay = virtualTimersMinDelay(env);
+
+    if (Option.isSome(minDelay)) installVirtualTimers(minDelay.value);
   }
   override fetch(request: Request): Promise<Response> {
     if (request.url === "https://fixture.invalid/ledger") {
       return Promise.resolve(Response.json(this.ledger));
     }
 
-    return super.fetch(request);
+    const url = new URL(request.url);
+
+    if (url.origin + url.pathname === "https://fixture.invalid/held") return held.answer(url);
+
+    return Option.getOrElse(answerVirtualTimers(request), () => super.fetch(request));
   }
 }

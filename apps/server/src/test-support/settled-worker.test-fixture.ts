@@ -9,7 +9,7 @@ import { type SettledRows, settledRowsOf } from "./settled-rows.test-fixture";
 import {
   answerVirtualTimers,
   installVirtualTimers,
-  virtualTimersEnabled,
+  virtualTimersMinDelay,
 } from "./virtual-timers.test-fixture";
 
 export { default } from "~/workers/core-worker";
@@ -31,7 +31,9 @@ export class UserStore extends ProductionUserStore {
   constructor(...args: ConstructorParameters<typeof ProductionUserStore>) {
     super(...args);
 
-    if (virtualTimersEnabled(args[1])) installVirtualTimers();
+    const minDelay = virtualTimersMinDelay(args[1]);
+
+    if (Option.isSome(minDelay)) installVirtualTimers(minDelay.value);
   }
 
   override fetch(request: Request): Promise<Response> {
@@ -44,7 +46,9 @@ export class Directory extends ProductionDirectory {
   constructor(...args: ConstructorParameters<typeof ProductionDirectory>) {
     super(...args);
 
-    if (virtualTimersEnabled(args[1])) installVirtualTimers();
+    const minDelay = virtualTimersMinDelay(args[1]);
+
+    if (Option.isSome(minDelay)) installVirtualTimers(minDelay.value);
   }
 
   override fetch(request: Request): Promise<Response> {

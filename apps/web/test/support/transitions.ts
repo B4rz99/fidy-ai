@@ -1,6 +1,7 @@
 import {
   type Cause,
   Effect,
+  Function,
   Option,
   type Predicate,
   Result,
@@ -11,16 +12,29 @@ import { type Atom, AtomRegistry } from "effect/reactivity";
 import { act } from "react";
 import { expect } from "vitest";
 
-export const atomReaches = <A>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: Atom.Atom<A>,
-  reached: Predicate.Predicate<A>
-): Effect.Effect<A> =>
-  AtomRegistry.toStream(registry, atom).pipe(
-    Stream.filter(reached),
-    Stream.runHead,
-    Effect.map(Option.getOrThrow)
-  );
+export const atomReaches: {
+  <A>(
+    atom: Atom.Atom<A>,
+    reached: Predicate.Predicate<A>
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<A>;
+  <A>(
+    registry: AtomRegistry.AtomRegistry,
+    atom: Atom.Atom<A>,
+    reached: Predicate.Predicate<A>
+  ): Effect.Effect<A>;
+} = Function.dual(
+  3,
+  <A>(
+    registry: AtomRegistry.AtomRegistry,
+    atom: Atom.Atom<A>,
+    reached: Predicate.Predicate<A>
+  ): Effect.Effect<A> =>
+    AtomRegistry.toStream(registry, atom).pipe(
+      Stream.filter(reached),
+      Stream.runHead,
+      Effect.map(Option.getOrThrow)
+    )
+);
 
 export const scheduledAtomWork = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
   Effect.callback<void>((resume) => {

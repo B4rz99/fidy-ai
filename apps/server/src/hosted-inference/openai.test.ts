@@ -1045,7 +1045,7 @@ it.effect("times out stalled model output even when provider cancellation remain
         cancel: (): Promise<void> => {
           cancelled = true;
 
-          return runWithServices(Deferred.await(cancellation));
+          return cancellation.pipe(Deferred.await, runWithServices);
         },
         pull: (): void => undefined,
       })
@@ -1067,7 +1067,7 @@ it.effect("times out stalled model output even when provider cancellation remain
     const beforeCancellationSettles = execution.pollUnsafe();
     const locked = providerResponse.body?.locked;
     yield* Deferred.succeed(cancellation, undefined);
-    const exit = yield* Effect.exit(Fiber.join(execution));
+    const exit = yield* execution.pipe(Fiber.join, Effect.exit);
 
     assertHostedFailure(
       beforeCancellationSettles,
@@ -1146,10 +1146,9 @@ it.effect("rejects overflowing model output without waiting for provider cancell
       new ReadableStream({
         start: (controller): void => controller.enqueue(new Uint8Array(524_289)),
         cancel: (): Promise<void> =>
-          runWithServices(
-            Deferred.succeed(cancellationStarted, undefined).pipe(
-              Effect.andThen(Deferred.await(cancellation))
-            )
+          Deferred.succeed(cancellationStarted, undefined).pipe(
+            Effect.andThen(Deferred.await(cancellation)),
+            runWithServices
           ),
       })
     );

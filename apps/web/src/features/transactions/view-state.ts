@@ -106,8 +106,9 @@ export const matchesTransactionFilters = ({
     (filters.direction === "all" || transaction.direction === filters.direction) &&
     (filters.categoryId === "all" || transaction.categoryId === filters.categoryId) &&
     (filters.date === "" ||
-      DateTime.formatIsoDate(
-        DateTime.setZone(transaction.occurredAt, DateTime.zoneMakeNamedUnsafe(timeZone))
+      transaction.occurredAt.pipe(
+        DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+        DateTime.formatIsoDate
       ) === filters.date)
   );
 };

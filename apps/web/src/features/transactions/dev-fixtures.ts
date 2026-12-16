@@ -157,9 +157,9 @@ const fixtureCategories = (
 };
 
 const fixtureMonth = (props: PreviewProps): string => {
-  const fromFilter = Option.getOrElse(
-    Option.map(props.monthFilter, (filter) => filter.value),
-    () => ""
+  const fromFilter = props.monthFilter.pipe(
+    Option.map((filter) => filter.value),
+    Option.getOrElse(() => "")
   );
 
   return fromFilter === "history" || fromFilter === "" ? "2026-11" : fromFilter;

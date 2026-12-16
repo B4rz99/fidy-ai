@@ -73,7 +73,7 @@ export const startConnection = Effect.fn("startWhatsAppConnection")(
 
     const issued = yield* client.whatsappConnection.issue().pipe(
       Effect.map(({ code }): Issued | Settled => {
-        const message = connectCommand(Redacted.value(code));
+        const message = code.pipe(Redacted.value, connectCommand);
 
         return { status: "issued", link: messageUrl(message), message };
       }),

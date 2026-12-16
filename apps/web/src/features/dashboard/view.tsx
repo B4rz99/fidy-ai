@@ -205,8 +205,9 @@ const TransactionList = ({
   for (const transaction of data.transactions) {
     const date = dateFormatter.format(transaction.occurredAt.epochMilliseconds);
 
-    const day = DateTime.formatIsoDate(
-      DateTime.setZone(transaction.occurredAt, DateTime.zoneMakeNamedUnsafe(timeZone))
+    const day = transaction.occurredAt.pipe(
+      DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+      DateTime.formatIsoDate
     );
 
     const row: DashboardRecentGroup["rows"][number] = {

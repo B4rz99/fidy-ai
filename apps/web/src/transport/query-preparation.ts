@@ -27,7 +27,7 @@ export const prepareQuery = <A, E>({
 
         if (
           (options.mode === "display" || options.mode === "refresh-display") &&
-          Option.isSome(AsyncResult.value(current))
+          current.pipe(AsyncResult.value, Option.isSome)
         ) {
           return;
         }

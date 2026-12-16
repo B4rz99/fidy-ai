@@ -71,7 +71,7 @@ const requestFailureState = (
   cause: Cause.Cause<unknown>,
   draftEmail: string
 ): EmailReplacementViewState =>
-  Option.exists(Cause.findErrorOption(cause), requiresFreshPairing)
+  cause.pipe(Cause.findErrorOption, Option.exists(requiresFreshPairing))
     ? EmailReplacementViewState.FreshPairingRequired()
     : EmailReplacementViewState.Editing({ feedback: "request-unavailable", draftEmail });
 

@@ -356,7 +356,7 @@ it.live(
         yield* finishPreparation();
         const consent = registry.get(transactionEntryConsent(webAuthClient));
         expect(AsyncResult.isFailure(consent)).toBe(true);
-        expect(Option.getOrThrow(AsyncResult.value(consent)).status).toBe("Granted");
+        expect(consent.pipe(AsyncResult.value, Option.getOrThrow).status).toBe("Granted");
         expect(requests.map((request) => request.path)).toEqual(["/web/consent"]);
       } finally {
         registry.dispose();

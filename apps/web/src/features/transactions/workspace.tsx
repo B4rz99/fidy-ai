@@ -1087,9 +1087,9 @@ export const TransactionWorkspace = (source: WorkspaceProps): JSX.Element => {
   const { panel: activePanel, onPanel } = useWorkspacePanel(source);
   const { props, confirmation } = usePeriodSelection(source, activePanel, onPanel);
 
-  const month = Option.getOrElse(
-    Option.map(props.monthFilter, (filter) => filter.value),
-    () => "history"
+  const month = props.monthFilter.pipe(
+    Option.map((filter) => filter.value),
+    Option.getOrElse(() => "history")
   );
 
   const { filters: localFilters, change: setFilters } = useTransactionFilters(

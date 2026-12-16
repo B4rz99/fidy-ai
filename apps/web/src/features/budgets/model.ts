@@ -71,17 +71,17 @@ export type BudgetEditing = Readonly<{
 const monthLabelLength = 7;
 
 export const currentBudgetMonth = (user: CurrentUser): string =>
-  DateTime.formatIsoDate(
-    DateTime.setZone(DateTime.nowUnsafe(), DateTime.zoneMakeNamedUnsafe(user.timeZone))
-  ).slice(0, monthLabelLength);
+  DateTime.nowUnsafe()
+    .pipe(DateTime.setZone(DateTime.zoneMakeNamedUnsafe(user.timeZone)), DateTime.formatIsoDate)
+    .slice(0, monthLabelLength);
 
 export const monthShift = ({
   month,
   offset,
 }: Readonly<{ month: string; offset: number }>): string =>
-  DateTime.formatIsoDateUtc(
-    DateTime.add(DateTime.makeUnsafe(`${month}-01T00:00:00Z`), { months: offset })
-  ).slice(0, monthLabelLength);
+  DateTime.makeUnsafe(`${month}-01T00:00:00Z`)
+    .pipe(DateTime.add({ months: offset }), DateTime.formatIsoDateUtc)
+    .slice(0, monthLabelLength);
 
 export const monthTitle = ({
   month,
@@ -102,11 +102,12 @@ export const groupFor = ({
   categories,
 }: Readonly<{ status: BudgetStatus; categories: ReadonlyArray<Category> }>): string =>
   status.budget.groupName ??
-  defaultBudgetGroup(
-    Option.match(categoryFor({ categories, id: status.budget.categoryId }), {
+  categoryFor({ categories, id: status.budget.categoryId }).pipe(
+    Option.match({
       onNone: () => "",
       onSome: (category) => category.label,
-    })
+    }),
+    defaultBudgetGroup
   );
 
 export const rowDraft = ({

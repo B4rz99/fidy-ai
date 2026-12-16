@@ -61,14 +61,14 @@ export const selectedTransactionPeriod = ({
 };
 
 export const transactionMonth = (period: CurrentMonthPeriod): string =>
-  DateTime.formatIsoDate(
-    DateTime.setZone(period.from, DateTime.zoneMakeNamedUnsafe(period.timeZone))
-  ).slice(0, monthWidth);
+  period.from
+    .pipe(DateTime.setZone(DateTime.zoneMakeNamedUnsafe(period.timeZone)), DateTime.formatIsoDate)
+    .slice(0, monthWidth);
 
 export const shiftTransactionMonth = ({
   month,
   offset,
 }: Readonly<{ month: string; offset: number }>): string =>
-  DateTime.formatIsoDateUtc(
-    DateTime.add(DateTime.makeUnsafe(`${month}-01T12:00:00Z`), { months: offset })
-  ).slice(0, monthWidth);
+  DateTime.makeUnsafe(`${month}-01T12:00:00Z`)
+    .pipe(DateTime.add({ months: offset }), DateTime.formatIsoDateUtc)
+    .slice(0, monthWidth);

@@ -72,7 +72,7 @@ const report = ({
 
   const period = {
     from: DateTime.formatIso(from),
-    to: DateTime.formatIso(DateTime.add(from, { months: 1 })),
+    to: from.pipe(DateTime.add({ months: 1 }), DateTime.formatIso),
     timeZone: "America/Bogota",
   };
 
@@ -212,8 +212,9 @@ const setup = (secondCategory = false): Effect.Effect<TestView, Cause.UnknownErr
           writes.push(JSON.parse(new TextDecoder().decode(request.body.body)));
         }
 
-        return Effect.map(Deferred.await(reply), (value) =>
-          HttpClientResponse.fromWeb(request, value)
+        return reply.pipe(
+          Deferred.await,
+          Effect.map((value) => HttpClientResponse.fromWeb(request, value))
         );
       }
 
@@ -226,9 +227,9 @@ const setup = (secondCategory = false): Effect.Effect<TestView, Cause.UnknownErr
       const response = Effect.succeed(
         request.url.includes("budget-status")
           ? report({
-              month: Option.getOrElse(
-                UrlParams.getFirst(request.urlParams, "month"),
-                () => "2026-11"
+              month: request.urlParams.pipe(
+                UrlParams.getFirst("month"),
+                Option.getOrElse(() => "2026-11")
               ),
               amount,
               secondCategory,
@@ -318,9 +319,9 @@ const setup = (secondCategory = false): Effect.Effect<TestView, Cause.UnknownErr
 
         return Promise.resolve(
           act(() =>
-            Effect.runPromiseWith(services)(Deferred.succeed(waiting, response)).then(
-              () => undefined
-            )
+            waiting
+              .pipe(Deferred.succeed(response), Effect.runPromiseWith(services))
+              .then(() => undefined)
           )
         );
       },

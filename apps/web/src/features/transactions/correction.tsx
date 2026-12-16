@@ -39,8 +39,9 @@ type CorrectionProps = Readonly<{
 }>;
 
 const localDate = (transaction: Transaction, timeZone: string): string =>
-  DateTime.formatIsoDate(
-    DateTime.setZone(transaction.occurredAt, DateTime.zoneMakeNamedUnsafe(timeZone))
+  transaction.occurredAt.pipe(
+    DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+    DateTime.formatIsoDate
   );
 
 const initialDraft = (transaction: Transaction, timeZone: string): CorrectionDraft => ({
@@ -103,17 +104,20 @@ const correctionChanges = (
 
   const changes: CorrectionChanges = {
     ...textChanges(draft, original),
-    ...Option.match(
-      Option.filter(money, (value) => moneyChanged(value, props.transaction.money)),
-      { onNone: () => ({}), onSome: (value) => ({ money: value }) }
+    ...money.pipe(
+      Option.filter((value) => moneyChanged(value, props.transaction.money)),
+      Option.match({ onNone: () => ({}), onSome: (value) => ({ money: value }) })
     ),
-    ...Option.match(
-      Option.filter(category, () => draft.categoryId !== original.categoryId),
-      { onNone: () => ({}), onSome: (value) => ({ categoryId: value.id }) }
+    ...category.pipe(
+      Option.filter(() => draft.categoryId !== original.categoryId),
+      Option.match({ onNone: () => ({}), onSome: (value) => ({ categoryId: value.id }) })
     ),
-    ...Option.match(
-      Option.filter(occurredAt, () => draft.date !== original.date),
-      { onNone: () => ({}), onSome: (value) => ({ occurredAt: DateTime.toUtc(value) }) }
+    ...occurredAt.pipe(
+      Option.filter(() => draft.date !== original.date),
+      Option.match({
+        onNone: () => ({}),
+        onSome: (value) => ({ occurredAt: DateTime.toUtc(value) }),
+      })
     ),
   };
 

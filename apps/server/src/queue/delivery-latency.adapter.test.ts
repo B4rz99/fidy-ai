@@ -1,5 +1,6 @@
 import { type Cause, Config, Duration, Effect, Schema, type Scope } from "effect";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect, it } from "vitest";
 
 const measure =
@@ -15,47 +16,46 @@ const measurement = Schema.fromJsonString(
 
 const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.sync(
-      () =>
-        new Miniflare({
-          workers: [
-            {
-              config: {
-                name: "sparse-queue-proof",
-                type: "worker",
-                compatibilityDate: "2026-09-08",
-                env: {
-                  RESULT: { type: "kv", id: "sparse-queue-timing" },
-                  WORK: { type: "queue", name: "sparse-work" },
+    Effect.sync(() =>
+      localMiniflare({
+        workers: [
+          {
+            config: {
+              name: "sparse-queue-proof",
+              type: "worker",
+              compatibilityDate: "2026-09-08",
+              env: {
+                RESULT: { type: "kv", id: "sparse-queue-timing" },
+                WORK: { type: "queue", name: "sparse-work" },
+              },
+              triggers: [
+                {
+                  type: "queue",
+                  name: "sparse-work",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: batchTimeoutSeconds,
+                  maxRetries: 3,
                 },
-                triggers: [
-                  {
-                    type: "queue",
-                    name: "sparse-work",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: batchTimeoutSeconds,
-                    maxRetries: 3,
-                  },
-                ],
-                manifest: {
-                  mainModule: "index.mjs",
-                  modules: {
-                    "index.mjs": {
-                      type: "esm",
-                      contents: `export default {
+              ],
+              manifest: {
+                mainModule: "index.mjs",
+                modules: {
+                  "index.mjs": {
+                    type: "esm",
+                    contents: `export default {
     async fetch(request, env) { await env.WORK.send({version:1}); return new Response(null,{status:202}); },
     async queue(batch, env) {
       await Promise.all(batch.messages.map(message => env.RESULT.put(message.id,'delivered')));
       batch.ackAll();
     }
   };`,
-                    },
                   },
                 },
               },
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (runtime) => Effect.tryPromise(() => runtime.dispose()).pipe(Effect.orDie)
   );

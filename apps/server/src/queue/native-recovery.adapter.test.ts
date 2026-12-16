@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import { Clock, Config, Data, Effect, Schedule, Schema } from "effect";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 
 const userId = "10000000-0000-4000-8000-000000000001";
@@ -43,51 +44,50 @@ const recoverBacklog = Effect.fn(function* (
   measureQueueGrowth: boolean
 ) {
   const runtime = yield* Effect.acquireRelease(
-    Effect.sync(
-      () =>
-        new Miniflare({
-          unsafeInspectDurableObjects: true,
-          workers: [
-            {
-              config: {
-                name: "native-recovery-proof",
-                type: "worker",
-                compatibilityDate: "2026-09-08",
-                exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
-                env: {
-                  OWNER: {
-                    type: "durable-object",
-                    worker: "native-recovery-proof",
-                    exportName: "QueueRecorder",
-                  },
-                  WORK: { type: "queue", name: "recovery-work" },
+    Effect.sync(() =>
+      localMiniflare({
+        unsafeInspectDurableObjects: true,
+        workers: [
+          {
+            config: {
+              name: "native-recovery-proof",
+              type: "worker",
+              compatibilityDate: "2026-09-08",
+              exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
+              env: {
+                OWNER: {
+                  type: "durable-object",
+                  worker: "native-recovery-proof",
+                  exportName: "QueueRecorder",
                 },
-                triggers: [
-                  {
-                    type: "queue",
-                    name: "recovery-work",
-                    deadLetterQueue: "recovery-dead",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: 0,
-                    maxConcurrency: 1,
-                    maxRetries: 3,
-                    retryDelay: 0,
-                  },
-                  {
-                    type: "queue",
-                    name: "recovery-dead",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: 0,
-                  },
-                ],
-                manifest: {
-                  mainModule: "index.mjs",
-                  modules: { "index.mjs": { contents, type: "esm" } },
+                WORK: { type: "queue", name: "recovery-work" },
+              },
+              triggers: [
+                {
+                  type: "queue",
+                  name: "recovery-work",
+                  deadLetterQueue: "recovery-dead",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: 0,
+                  maxConcurrency: 1,
+                  maxRetries: 3,
+                  retryDelay: 0,
                 },
+                {
+                  type: "queue",
+                  name: "recovery-dead",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: 0,
+                },
+              ],
+              manifest: {
+                mainModule: "index.mjs",
+                modules: { "index.mjs": { contents, type: "esm" } },
               },
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (value) => Effect.tryPromise(() => value.dispose()).pipe(Effect.orDie)
   );

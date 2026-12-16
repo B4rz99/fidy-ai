@@ -13,10 +13,11 @@ export const makeEmailDelivery = (
 export class EmailDelivery extends Context.Service<EmailDelivery, EmailDeliveryPortService>()(
   "@fidy/server/email-authentication/runtime/EmailDelivery"
 ) {
-  static readonly make: Effect.Effect<EmailDeliveryPortService, never, OutboundHttp> = Effect.map(
-    Effect.service(OutboundHttp),
-    (outboundHttp) => makeEmailDelivery({ outboundHttp })
-  );
+  static readonly make: Effect.Effect<EmailDeliveryPortService, never, OutboundHttp> =
+    OutboundHttp.pipe(
+      Effect.service,
+      Effect.map((outboundHttp) => makeEmailDelivery({ outboundHttp }))
+    );
 
   static readonly layer: Layer.Layer<EmailDelivery, never, OutboundHttp> = Layer.effect(
     this,

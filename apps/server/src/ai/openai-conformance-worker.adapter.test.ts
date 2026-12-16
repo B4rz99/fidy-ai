@@ -63,6 +63,7 @@ it.live("reaches the OpenAI HTTP boundary from native workerd without following 
               {
                 config: {
                   name: "openai-native-boundary",
+                  type: "worker",
                   compatibilityDate: "2026-09-08",
                   compatibilityFlags: ["nodejs_compat"],
                   env: {

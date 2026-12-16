@@ -28,6 +28,11 @@
       "until": "2027-01-13T00:00:00Z"
     },
     {
+      "name": "miniflare",
+      "reason": "5.20261207.0 and 5.20261207.1 (the first stable releases after the pinned 5.20260911.1-alpha) break Miniflare.dispatchFetch under Bun 1.4.5: requests go to the real network instead of the local workerd, so the Cloudflare adapter, infrastructure, headless app and Android suites fail. Reproduced in CI on PR #2629 on 2026-12-16 (getaddrinfo ENOTFOUND parser.internal, and 401 and 403 answers from the real ingress host) and locally on PR #2623 on 2026-12-15; the same script on Node reaches the local Worker. The stable releases also refuse `workers[].config.type`, which the alpha still requires. Update when a Miniflare release dispatches locally under Bun, or when the Cloudflare suites run on Node, and remove `config.type` from the fixtures in the same change.",
+      "until": "2026-12-29T00:00:00Z"
+    },
+    {
       "name": "@effect/tsgo",
       "manifest": "package.json",
       "reason": "0.73.4 and later report the effect(missedPipeableOpportunity) diagnostic, already set to error in tsconfig.base.json, at 303 more sites across unchanged CLI, server, web and script code (reproduced 2026-11-30). On 2026-12-15 the newest installable release was 0.76.0, and neither CODING_STANDARDS.md nor .patterns settles whether to rewrite those sites in pipeable style or lower the diagnostic's severity; that decision is open on issue #2618. Apply the decision, then rerun typecheck before updating.",

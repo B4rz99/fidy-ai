@@ -24,6 +24,7 @@ const exerciseDownloads = Effect.fn(function* () {
       {
         config: {
           name: "cli-downloads",
+          type: "worker",
           compatibilityDate: "2026-09-08",
           manifest: {
             mainModule: "index.mjs",

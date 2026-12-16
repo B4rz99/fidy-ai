@@ -22,6 +22,7 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
             {
               config: {
                 name: "sparse-queue-proof",
+                type: "worker",
                 compatibilityDate: "2026-09-08",
                 env: {
                   RESULT: { type: "kv", id: "sparse-queue-timing" },

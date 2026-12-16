@@ -22,6 +22,7 @@ const parserRuntime = (module: string): Miniflare =>
       {
         config: {
           name: "statement-parser-limits",
+          type: "worker",
           compatibilityDate: "2026-09-08",
           manifest: {
             mainModule: "index.mjs",

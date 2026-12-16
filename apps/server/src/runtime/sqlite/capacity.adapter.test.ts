@@ -43,6 +43,7 @@ it.live(
             workers: [
               {
                 config: {
+                  type: "worker",
                   name: "capacity",
                   compatibilityDate: "2026-09-08",
                   env: {

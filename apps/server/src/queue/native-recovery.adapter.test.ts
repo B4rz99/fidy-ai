@@ -51,6 +51,7 @@ const recoverBacklog = Effect.fn(function* (
             {
               config: {
                 name: "native-recovery-proof",
+                type: "worker",
                 compatibilityDate: "2026-09-08",
                 exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
                 env: {

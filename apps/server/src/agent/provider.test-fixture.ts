@@ -102,14 +102,19 @@ const textModes = [
 export class HostedProviderControl extends DurableObject<Environment> {
   private readonly browserClient = new AbortController();
   private readonly released = Deferred.makeUnsafe<void>();
+  private readonly held = Deferred.makeUnsafe<void>();
   private waiting = false;
   private compactionMode = "valid";
   private compactionCalls = 0;
   private readonly resumeCompaction = Deferred.makeUnsafe<void>();
+  private readonly compactionHeld = Deferred.makeUnsafe<void>();
   private readonly structured = Effect.fn({ self: this }, function* () {
     this.compactionCalls += 1;
 
-    if (this.compactionMode === "held") yield* Deferred.await(this.resumeCompaction);
+    if (this.compactionMode === "held") {
+      yield* Deferred.succeed(this.compactionHeld, undefined);
+      yield* Deferred.await(this.resumeCompaction);
+    }
 
     return completion(
       this.compactionMode === "invalid"
@@ -122,6 +127,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
       const action = yield* Effect.tryPromise(() => request.text());
 
       if (action === "release") yield* Deferred.succeed(this.resumeCompaction, undefined);
+      else if (action === "await-held") yield* Deferred.await(this.compactionHeld);
       else this.compactionMode = action;
     }
 
@@ -159,6 +165,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     if (this.rounds !== 1) return this.laterRound();
     this.waiting = true;
+    yield* Deferred.succeed(this.held, undefined);
     yield* Deferred.await(this.released);
     this.waiting = false;
 
@@ -390,6 +397,19 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     return Option.none();
   }
+  private controlRequest(request: Request): Option.Option<Promise<Response>> {
+    if (request.url === "https://fixture.invalid/compaction") {
+      return Option.some(Effect.runPromise(this.configureCompaction(request)));
+    }
+
+    if (request.url !== "https://fixture.invalid/inference-held") return Option.none();
+
+    return Option.some(
+      Effect.runPromise(
+        Deferred.await(this.held).pipe(Effect.as(new Response(null, { status: 204 })))
+      )
+    );
+  }
   override fetch(request: Request): Promise<Response> {
     const recorded = this.recordedSends(request.url);
 
@@ -399,9 +419,9 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     if (Option.isSome(kapso)) return kapso.value;
 
-    if (request.url === "https://fixture.invalid/compaction") {
-      return Effect.runPromise(this.configureCompaction(request));
-    }
+    const control = this.controlRequest(request);
+
+    if (Option.isSome(control)) return control.value;
 
     const browser = this.browserRequest(request);
 

@@ -1,5 +1,6 @@
 import { Option } from "effect";
 import { Directory as NativeDirectory, UserStore as NativeUserStore } from "~/workers/core-worker";
+import { makeSettledRows } from "~/test-support/settled-rows.test-fixture";
 
 const statusUnavailable = 503;
 
@@ -52,9 +53,12 @@ export class UserStore extends NativeUserStore {
 
     return Option.some(held.promise);
   }
+  private readonly settledRows = makeSettledRows(this.ctx.storage.sql);
+  private readonly missed = Promise.withResolvers<void>();
   private pausePath = "";
-  private arrived = false;
-  private disconnected = false;
+  private readonly arrived = Promise.withResolvers<void>();
+  private readonly disconnected = Promise.withResolvers<void>();
+  private readonly resumed = Promise.withResolvers<void>();
   private readonly resume = Promise.withResolvers<void>();
   private pausedRequest(request: Request): Option.Option<Promise<Response>> {
     const path = new URL(request.url).pathname;
@@ -70,10 +74,14 @@ export class UserStore extends NativeUserStore {
       return Option.some(Promise.resolve(new Response(null, { status: 204 })));
     }
 
-    if (request.url === "https://fixture.invalid/entered") {
-      return Option.some(
-        Promise.resolve(Response.json({ arrived: this.arrived, aborted: this.disconnected }))
-      );
+    const signal = {
+      "https://fixture.invalid/arrived": this.arrived.promise,
+      "https://fixture.invalid/disconnected": this.disconnected.promise,
+      "https://fixture.invalid/resumed": this.resumed.promise,
+    }[request.url];
+
+    if (signal !== undefined) {
+      return Option.some(signal.then(() => new Response(null, { status: 204 })));
     }
 
     if (request.url === "https://fixture.invalid/resume") {
@@ -83,16 +91,12 @@ export class UserStore extends NativeUserStore {
     }
 
     if (path === this.pausePath) {
-      this.arrived = true;
-      request.signal.addEventListener(
-        "abort",
-        () => {
-          this.disconnected = true;
-        },
-        { once: true }
-      );
+      this.arrived.resolve();
+      request.signal.addEventListener("abort", () => this.disconnected.resolve(), { once: true });
 
-      return Option.some(this.resume.promise.then(() => super.fetch(request)));
+      return Option.some(
+        this.resume.promise.then(() => super.fetch(request)).finally(() => this.resumed.resolve())
+      );
     }
 
     return Option.none();
@@ -127,6 +131,13 @@ export class UserStore extends NativeUserStore {
     return Option.none();
   }
   override fetch(request: Request): Promise<Response> {
+    const settled = this.settledRows.answer(request);
+
+    if (Option.isSome(settled)) return settled.value;
+
+    return this.route(request).finally(() => this.settledRows.recheck());
+  }
+  private route(request: Request): Promise<Response> {
     const held = this.heldCheck(request);
 
     if (Option.isSome(held)) return held.value;
@@ -146,7 +157,8 @@ export class UserStore extends NativeUserStore {
     if (request.url === "https://fixture.invalid/missed-alarm") {
       return this.ctx.storage
         .get("fixture-missed-alarm")
-        .then((value) => Response.json({ missed: value === true }));
+        .then((value) => (value === true ? undefined : this.missed.promise))
+        .then(() => new Response(null, { status: 204 }));
     }
 
     if (request.url === "https://fixture.invalid/resume-alarm") {
@@ -167,8 +179,11 @@ export class UserStore extends NativeUserStore {
     return this.ctx.storage
       .get("fixture-hold-alarm")
       .then((held) =>
-        held === true ? this.ctx.storage.put("fixture-missed-alarm", true) : super.alarm()
-      );
+        held === true
+          ? this.ctx.storage.put("fixture-missed-alarm", true).then(() => this.missed.resolve())
+          : super.alarm()
+      )
+      .finally(() => this.settledRows.recheck());
   }
 }
 

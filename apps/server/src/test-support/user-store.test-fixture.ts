@@ -12,6 +12,7 @@ import {
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
+import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
   Predicate.isError(error.cause) &&
@@ -36,6 +37,34 @@ const workerBuilds = Effect.runSync(
       ),
   })
 );
+
+type SettledOwner = Readonly<{
+  fetch: (
+    input: string,
+    init: { method: "POST"; body: string }
+  ) => Promise<{ text: () => Promise<string> }>;
+}>;
+
+const SettledRowsReply = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Null]))
+  )
+);
+
+export const settledRows = (
+  owner: SettledOwner,
+  sql: string,
+  ...params: ReadonlyArray<string | number>
+): Effect.Effect<typeof SettledRowsReply.Type> =>
+  Schema.encodeEffect(Schema.fromJsonString(SettledRowsQuery))({ sql, params }).pipe(
+    Effect.flatMap((body) =>
+      native(() =>
+        owner.fetch(settledRowsUrl, { method: "POST", body }).then((reply) => reply.text())
+      )
+    ),
+    Effect.flatMap(Schema.decodeUnknownEffect(SettledRowsReply)),
+    Effect.orDie
+  );
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);

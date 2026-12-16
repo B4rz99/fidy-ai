@@ -1,12 +1,18 @@
 import type { Response as MiniflareResponse } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Fiber, Schedule, Schema } from "effect";
+import { Effect, Fiber, Schema } from "effect";
 import { expect } from "vitest";
 import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  providerStateOf,
+  releaseProvider,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect.each([false, true])(
@@ -76,12 +82,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           },
         }).pipe(Effect.forkChild({ startImmediately: true }));
 
-        const issued = yield* native(() => provider.exec("SELECT issued FROM held_source")).pipe(
-          Effect.repeat({
-            until: (rows) => rows[0]?.issued === 1,
-            times: 100,
-            schedule: Schedule.spaced("30 millis"),
-          })
+        const issued = yield* settledRows(
+          yield* providerStateOf(runtime),
+          "SELECT issued FROM held_source WHERE issued=1"
         );
 
         expect(issued).toEqual([{ issued: 1 }]);
@@ -111,7 +114,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         }).pipe(Effect.when(Effect.succeed(!eraseFirst)));
         const driver = yield* caseDriver(runtime);
         expect(yield* driver.step().pipe(Effect.repeat({ times: 5 }))).toBe("Draining");
-        yield* native(() => provider.exec("UPDATE held_source SET released=1"));
+        yield* releaseProvider(runtime)("held_source");
         yield* Fiber.join(submitted);
         expect(
           yield* driver

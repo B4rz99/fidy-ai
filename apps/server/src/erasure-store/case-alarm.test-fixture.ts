@@ -1,9 +1,9 @@
-import { Erasure as NativeErasure } from "~/workers/core-worker";
+import { Erasure as NativeErasure } from "~/test-support/settled-worker.test-fixture";
 import { caseAlarmTable } from "./case-alarm-marker.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 export class Erasure extends NativeErasure {
   override alarm(): Promise<void> {

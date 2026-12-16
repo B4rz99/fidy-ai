@@ -1,8 +1,8 @@
-import { UserStore as NativeUserStore } from "~/workers/core-worker";
+import { UserStore as NativeUserStore } from "./settled-worker.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "./settled-worker.test-fixture";
 
 export class UserStore extends NativeUserStore {
   override fetch(request: Request): Promise<Response> {

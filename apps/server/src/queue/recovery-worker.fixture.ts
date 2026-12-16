@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import { settledRowsOf } from "~/test-support/settled-rows.test-fixture";
 import { coreQueue } from "./queue-runtime";
 import { cloudflareWorkerTelemetry } from "~/runtime/telemetry/telemetry";
 
@@ -39,6 +40,7 @@ const instance = (id: string): WorkflowInstance => ({
 });
 
 export class QueueRecorder extends DurableObject {
+  private readonly settledRows = settledRowsOf(this.ctx.storage);
   offerable(now: number): (typeof Work.Type)[] {
     const sql = this.ctx.storage.sql;
 
@@ -74,6 +76,10 @@ export class QueueRecorder extends DurableObject {
     );
   }
   override fetch(request: Request): Promise<Response> {
+    const settled = this.settledRows.answer(request);
+
+    if (Option.isSome(settled)) return settled.value;
+
     return Effect.runPromise(
       Effect.gen({ self: this }, function* () {
         const work = yield* Schema.decodeUnknownEffect(Work)(

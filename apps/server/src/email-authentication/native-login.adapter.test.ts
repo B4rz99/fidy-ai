@@ -1,8 +1,8 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, workflowReaches } from "~/test-support/user-store.test-fixture";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 
 import { NativeLoginEmailWork } from "./email-authentication-contract";
@@ -381,13 +381,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         bindings.BROWSER_PAIRING_EMAIL_WORKFLOW.get(identity.id)
       );
 
-      const completed = native(() => instance.status()).pipe(
-        Effect.repeat({
-          until: (status) => status.status === "complete",
-          schedule: Schedule.spaced("50 millis"),
-        }),
-        Effect.timeout("5 seconds")
-      );
+      const completed = workflowReaches(runtime)({
+        binding: "BROWSER_PAIRING_EMAIL_WORKFLOW",
+        id: identity.id,
+        status: "complete",
+      }).pipe(Effect.andThen(native(() => instance.status())));
 
       const status = yield* completed;
       expect(status.output ?? null).toBeNull();

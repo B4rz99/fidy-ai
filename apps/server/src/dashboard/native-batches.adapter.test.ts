@@ -13,7 +13,6 @@ import {
 import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 
 const init = "dashboard.initializeDashboard",
   edit = "dashboard.applyDashboardEdit";
@@ -40,7 +39,7 @@ const setup = Effect.fn(function* () {
   const individual = nativeBrowserWrite(db);
 
   const post = Effect.fn(function* (who: NativeSubject, path: string, body: Schema.Json) {
-    yield* Effect.sleep(canonicalRequestProtection.intervalMs);
+    yield* native(() => db.refillRequestBurst(who.user));
 
     return yield* individual(who, { method: "POST", path, body });
   });
@@ -60,7 +59,7 @@ const setup = Effect.fn(function* () {
     });
 
     return Effect.fn(function* (path: string, body: Schema.Json) {
-      yield* Effect.sleep(canonicalRequestProtection.intervalMs);
+      yield* native(() => db.refillRequestBurst(alice.user));
 
       return yield* native(() =>
         db.send(

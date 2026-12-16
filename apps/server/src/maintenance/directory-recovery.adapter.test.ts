@@ -1,9 +1,14 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule } from "effect";
+import { Clock, Effect } from "effect";
 import { expect } from "vitest";
 import { directoryName, sourcePressureUrl } from "~/directory/directory-contract";
-import { native, nativeFleetPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeFleetPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 import { maintenanceName, recoveryGraceMs, watchdogUrl } from "./maintenance-contract";
 
 const futureSource = "b".repeat(64);
@@ -68,12 +73,10 @@ const verifyDirectoryRecovery = Effect.gen(function* () {
     )).status
   ).toBe(204);
 
-  yield* native(() => index.exec("SELECT due_ms FROM directory_recovery")).pipe(
-    Effect.repeat({
-      until: (rows) => rows[0]?.due_ms === future + recoveryGraceMs,
-      schedule: Schedule.spaced("25 millis"),
-    }),
-    Effect.timeout("4 seconds")
+  yield* settledRows(
+    maintenance,
+    "SELECT 1 FROM directory_recovery WHERE (SELECT due_ms FROM directory_recovery LIMIT 1)=?",
+    future + recoveryGraceMs
   );
   expect(
     yield* native(() => storage.exec("SELECT subject FROM unresolved_source_buckets"))
@@ -94,20 +97,10 @@ const verifyDirectoryRecovery = Effect.gen(function* () {
   expect(yield* probes).toMatchObject({
     probes: [{ name: directoryName }, { name: "pricing" }, { name: "erasure-registry-v1" }],
   });
-  yield* native(() => storage.exec("SELECT subject FROM unresolved_source_buckets")).pipe(
-    Effect.repeat({
-      until: (rows) => rows.length === 0,
-      schedule: Schedule.spaced("25 millis"),
-    }),
-    Effect.timeout("4 seconds")
-  );
-
-  yield* native(() => index.exec("SELECT due_ms FROM directory_recovery")).pipe(
-    Effect.repeat({
-      until: (rows) => rows[0]?.due_ms === null,
-      schedule: Schedule.spaced("25 millis"),
-    }),
-    Effect.timeout("4 seconds")
+  yield* settledCount(0)(directory, "SELECT subject FROM unresolved_source_buckets");
+  yield* settledRows(
+    maintenance,
+    "SELECT 1 FROM directory_recovery WHERE (SELECT due_ms FROM directory_recovery LIMIT 1) IS NULL"
   );
 });
 

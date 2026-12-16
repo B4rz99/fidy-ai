@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
 import deliveryWorker from "~/workers/email-worker";
+import { answerEntries, recordEntry } from "~/test-support/fixture-ledger.test-fixture";
 import { StatementWork } from "./ingestion-contract";
 import type { ForwardedEmailMessage, NativeEmailEnvironment } from "./ingestion-contract";
 
@@ -43,8 +44,28 @@ export class PrivateEmailFixture extends WorkerEntrypoint<NativeEmailEnvironment
   }
 }
 
+export { FixtureLedger } from "~/test-support/fixture-ledger.test-fixture";
+
+type DeadLetterEnvironment = Readonly<{
+  QUEUE_DIAGNOSTICS: R2Bucket;
+  LEDGER: DurableObjectNamespace;
+}>;
+
+const deadLetterLedger = (id: string): string => "dead-lettered:" + id;
+
 export default {
-  queue(batch: MessageBatch<unknown>, env: { QUEUE_DIAGNOSTICS: R2Bucket }): Promise<void> {
+  fetch(request: Request, env: DeadLetterEnvironment): Promise<Response> {
+    const url = new URL(request.url);
+    url.searchParams.set("atLeast", "1");
+
+    return answerEntries(env.LEDGER)({
+      name: deadLetterLedger(url.searchParams.get("dead-lettered") ?? ""),
+      url,
+    })
+      .then((response) => response.arrayBuffer())
+      .then(() => new Response(null, { status: acceptedStatus }));
+  },
+  queue(batch: MessageBatch<unknown>, env: DeadLetterEnvironment): Promise<void> {
     return Effect.runPromise(
       Effect.forEach(
         batch.messages,
@@ -53,6 +74,12 @@ export default {
             const work = yield* Schema.decodeUnknownEffect(StatementWork)(message.body);
             yield* Effect.tryPromise(() =>
               env.QUEUE_DIAGNOSTICS.put(work.submissionId, "dead-lettered")
+            );
+            yield* Effect.tryPromise(() =>
+              recordEntry(env.LEDGER)({
+                name: deadLetterLedger(work.submissionId),
+                value: work.submissionId,
+              })
             );
             message.ack();
           }),

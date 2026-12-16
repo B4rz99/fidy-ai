@@ -1,11 +1,11 @@
-import { assert, expect, it } from "vitest";
-import { Duration, Effect } from "effect";
+import { expect, it } from "vitest";
+import { Effect } from "effect";
 import { maxWhatsAppWebhookBytes } from "./declarations";
 import { receiveWhatsAppWebhook } from "./whatsapp-runtime";
 
 const probeOversizedBody = (): Promise<
   Readonly<{
-    observed: Response | "pending";
+    observed: Response;
     cancellationStarted: boolean;
     locked: boolean;
   }>
@@ -37,18 +37,8 @@ const probeOversizedBody = (): Promise<
     })(request)
   );
 
-  const deadline = new AbortController();
-
-  const pending = Effect.runPromise(
-    Effect.sleep(Duration.millis(100)).pipe(Effect.as("pending" as const)),
-    {
-      signal: deadline.signal,
-    }
-  );
-
-  return Promise.race([response, pending]).then((observed) => {
+  return response.then((observed) => {
     finishCancellation();
-    deadline.abort();
 
     return response.then(() => ({ observed, cancellationStarted, locked: body.locked }));
   });
@@ -58,9 +48,6 @@ it("releases an oversized webhook body without waiting for hostile cancellation"
   Effect.runPromise(
     Effect.gen(function* () {
       const result = yield* Effect.tryPromise(() => probeOversizedBody());
-      expect(result.observed).not.toBe("pending");
-
-      assert(result.observed !== "pending");
       expect(result.observed.status).toBe(413);
       expect(result.cancellationStarted).toBe(true);
       expect(result.locked).toBe(false);

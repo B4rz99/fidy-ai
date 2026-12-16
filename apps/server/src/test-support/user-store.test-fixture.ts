@@ -12,6 +12,7 @@ import {
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
+import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
   Predicate.isError(error.cause) &&
@@ -36,6 +37,153 @@ const workerBuilds = Effect.runSync(
       ),
   })
 );
+
+export type SettledOwner = Readonly<{
+  fetch: (
+    input: string,
+    init: { method: "POST"; body: string }
+  ) => Promise<{ text: () => Promise<string> }>;
+}>;
+
+const SettledRowsReply = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.String, Schema.Finite, Schema.Null])
+).pipe(Schema.Array, Schema.fromJsonString);
+
+type SettledParameter = string | number;
+
+export const settledRows = (
+  owner: SettledOwner,
+  sql: string,
+  ...params: ReadonlyArray<SettledParameter>
+): Effect.Effect<typeof SettledRowsReply.Type> =>
+  Schema.encodeEffect(Schema.fromJsonString(SettledRowsQuery))({ sql, params }).pipe(
+    Effect.flatMap((body) =>
+      native(() =>
+        owner.fetch(settledRowsUrl, { method: "POST", body }).then((reply) => reply.text())
+      )
+    ),
+    Effect.flatMap(Schema.decodeUnknownEffect(SettledRowsReply)),
+    Effect.orDie
+  );
+
+export const settledCount =
+  (count: number) =>
+  (
+    owner: SettledOwner,
+    sql: string,
+    ...params: ReadonlyArray<SettledParameter>
+  ): Effect.Effect<typeof SettledRowsReply.Type> =>
+    count === 0
+      ? settledRows(owner, `SELECT 1 WHERE NOT EXISTS(${sql})`, ...params).pipe(Effect.as([]))
+      : settledRows(
+          owner,
+          `SELECT * FROM (${sql}) WHERE (SELECT count(*) FROM (${sql}))=${count}`,
+          ...params,
+          ...params
+        );
+
+export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
+
+export const scheduledTimers =
+  (owner: SettledOwner) =>
+  (range: Readonly<{ count: number; minDelay: number; maxDelay: number }>): Effect.Effect<void> =>
+    native(() =>
+      owner.fetch(
+        "https://fixture.invalid/virtual-timers?" +
+          new URLSearchParams({
+            scheduled: String(range.count),
+            minDelay: String(range.minDelay),
+            maxDelay: String(range.maxDelay),
+          }).toString(),
+        { method: "POST", body: "" }
+      )
+    ).pipe(Effect.asVoid);
+
+export const advanceTimers =
+  (owner: SettledOwner) =>
+  (milliseconds: number): Effect.Effect<void> =>
+    native(() =>
+      owner.fetch("https://fixture.invalid/virtual-timers?advance=" + String(milliseconds), {
+        method: "POST",
+        body: "",
+      })
+    ).pipe(Effect.asVoid);
+
+type NativeStub = ReturnType<
+  Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>["getByName"]
+>;
+
+export const durableObjectOf =
+  (runtime: Miniflare) =>
+  ({
+    binding,
+    worker,
+    name,
+  }: Readonly<{ binding: string; worker: string; name: string }>): Effect.Effect<NativeStub> =>
+    native(() => runtime.getDurableObjectNamespace(binding, worker)).pipe(
+      Effect.map((namespace) => namespace.getByName(name))
+    );
+
+export const userStoreOf =
+  (runtime: Miniflare) =>
+  (user: string): Effect.Effect<NativeStub> =>
+    durableObjectOf(runtime)({ binding: "USER_STORE", worker: "core", name: user });
+
+export const directoryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime)({ binding: "DIRECTORY", worker: "core", name: "directory-v1" });
+
+export const erasureRegistryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime)({ binding: "ERASURE", worker: "core", name: "erasure-registry-v1" });
+
+export const maintenanceOf =
+  (runtime: Miniflare) =>
+  (name: string): Effect.Effect<NativeStub> =>
+    durableObjectOf(runtime)({ binding: "MAINTENANCE", worker: "core", name });
+
+type WorkflowIntrospection = Readonly<{
+  unsafeWaitForStatus: (id: string, status: InstanceStatus["status"]) => Promise<void>;
+}>;
+
+export const workflowReaches =
+  (runtime: Miniflare) =>
+  ({
+    binding,
+    id,
+    status,
+  }: Readonly<{
+    binding: string;
+    id: string;
+    status: InstanceStatus["status"];
+  }>): Effect.Effect<void> =>
+    native(() => runtime.getBindings<Record<string, WorkflowIntrospection>>("core")).pipe(
+      Effect.flatMap((bindings) => {
+        const workflow = bindings[binding];
+
+        return workflow === undefined
+          ? Effect.die("Missing Workflow binding " + binding)
+          : native(() => workflow.unsafeWaitForStatus(id, status));
+      })
+    );
+
+export const providerStateOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime)({
+    binding: "PROVIDER_STATE",
+    worker: "wompi-fixture",
+    name: "provider",
+  });
+
+export const releaseProvider =
+  (runtime: Miniflare) =>
+  (table: "charge_control" | "held_source"): Effect.Effect<void> =>
+    providerStateOf(runtime).pipe(
+      Effect.flatMap((provider) =>
+        native(() =>
+          provider.fetch("https://fixture.invalid/release", { method: "POST", body: table })
+        )
+      ),
+      Effect.flatMap((reply) => (reply.ok ? Effect.void : Effect.die("Provider release refused")))
+    );
 
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
@@ -265,7 +413,17 @@ const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
             type: "worker" as const,
             name: "browser-oidc-fixture",
             compatibilityDate: "2026-09-08",
-            exports: { BrowserOidcFixture: { type: "worker" as const } },
+            exports: {
+              BrowserOidcFixture: { type: "worker" as const },
+              FixtureLedger: { type: "durable-object" as const, storage: "sqlite" as const },
+            },
+            env: {
+              LEDGER: {
+                type: "durable-object" as const,
+                worker: "browser-oidc-fixture",
+                exportName: "FixtureLedger",
+              },
+            },
             manifest: yield* workerManifest("./directory/oidc.test-fixture.ts"),
           },
         },
@@ -454,7 +612,7 @@ const fixtureWorkers = (mode: NativeFixture): FixtureWorkers => {
     withOidc,
     billing: withBilling ? billingFeature : disabledFeature,
     oidc: withOidc ? oidcFeature : disabledFeature,
-    coreModule: fixtureModules[mode] ?? "./workers/core-worker.ts",
+    coreModule: fixtureModules[mode] ?? "./test-support/settled-worker.test-fixture.ts",
     ingressOptions: ["oauth", "connection"].includes(mode)
       ? { upstream: "https://api.fidyapp.com" }
       : {},
@@ -580,10 +738,12 @@ const textBindings = (
 
 type LogCapture = { handleStructuredLogs: (log: { message: string }) => void };
 
-const captureLogs = (enabled: boolean, logs: Array<string>): Partial<LogCapture> =>
+type LogSink = Readonly<{ push(line: string): number | void }>;
+
+const captureLogs = (enabled: boolean, logs: LogSink): Partial<LogCapture> =>
   enabled ? capturedLogs(logs) : {};
 
-const capturedLogs = (logs: Array<string>): LogCapture => ({
+const capturedLogs = (logs: LogSink): LogCapture => ({
   handleStructuredLogs: (log): void => {
     logs.push(log.message);
   },
@@ -596,11 +756,19 @@ const privateEmailWorker = Effect.fnUntraced(function* (withBilling: boolean) {
           config: {
             type: "worker" as const,
             name: "private-email-fixture",
-            exports: { PrivateEmailFixture: { type: "worker" as const } },
+            exports: {
+              PrivateEmailFixture: { type: "worker" as const },
+              FixtureLedger: { type: "durable-object" as const, storage: "sqlite" as const },
+            },
             compatibilityDate: "2026-09-08",
             compatibilityFlags: ["nodejs_compat"],
             env: {
               ...nativeOwnerBindings,
+              LEDGER: {
+                type: "durable-object" as const,
+                worker: "private-email-fixture",
+                exportName: "FixtureLedger",
+              },
               QUEUE_DIAGNOSTICS: { type: "r2" as const, name: "ingestion-dead-letters" },
             },
             triggers: [
@@ -650,7 +818,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
 
   const create = (
     ceiling: string,
-    logs: Array<string>,
+    logs: LogSink,
     deployment: Readonly<Record<string, string>>
   ): Miniflare =>
     localMiniflare({
@@ -694,7 +862,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
 
   return (
     ceiling = "1000000000",
-    logs: Array<string> = [],
+    logs: LogSink = [],
     deployment: Readonly<Record<string, string>> = {}
   ): Effect.Effect<Miniflare, never, Scope.Scope> =>
     Effect.acquireRelease(

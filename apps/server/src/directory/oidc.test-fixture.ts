@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
+import { answerEntries, recordEntry } from "~/test-support/fixture-ledger.test-fixture";
 import { issuerOf, fixtureTenant as tenant } from "./oidc-issuers.test-fixture";
 
 const millisecondsPerSecond = 1000;
@@ -31,7 +32,15 @@ let redirectedKeys = 0;
 
 let jwksTenant = "{tenantid}";
 
-const messages = new Map<string, Array<string>>();
+export { FixtureLedger } from "~/test-support/fixture-ledger.test-fixture";
+
+type OidcEnvironment = Readonly<{ LEDGER: DurableObjectNamespace }>;
+
+const mailbox = (address: string): string => "mailbox:" + address;
+
+const kapsoLedger = "kapso";
+
+const stalledLedger = "stalled-lookup";
 
 const keyCache = new Map<string, ReturnType<typeof generateKeyPair>>();
 
@@ -123,15 +132,17 @@ const makeToken = Effect.fn(function* (request: Request) {
   return Response.json({ id_token: jwt });
 });
 
-const acceptMail = Effect.fn(function* (request: Request) {
+const acceptMail = Effect.fn(function* (request: Request, ledger: DurableObjectNamespace) {
   const body = yield* Schema.decodeUnknownEffect(
     Schema.Struct({ to: Schema.Array(Schema.String), text: Schema.String })
   )(yield* Effect.tryPromise(() => request.json()));
 
-  for (const address of body.to) {
-    const delivered = messages.get(address) ?? [];
-    messages.set(address, [...delivered, body.text]);
-  }
+  yield* Effect.forEach(
+    body.to,
+    (address) =>
+      Effect.tryPromise(() => recordEntry(ledger)({ name: mailbox(address), value: body.text })),
+    { discard: true }
+  );
 
   if (body.to.includes("lost@example.test")) throw new Error("Lost provider reply");
 
@@ -149,16 +160,19 @@ const operatorApplications = new Map([
   ["/erasure-assertion", { email: "obarboza@fidyapp.com", audience: "fixture-erasure" }],
 ]);
 
-const supportAndMailbox = Effect.fn(function* (request: Request) {
-  if (request.url === "https://api.resend.com/emails") return yield* acceptMail(request);
+const supportAndMailbox = Effect.fn(function* (request: Request, ledger: DurableObjectNamespace) {
+  if (request.url === "https://api.resend.com/emails") return yield* acceptMail(request, ledger);
 
-  if (new URL(request.url).hostname === "mailbox.fixture.invalid") {
+  const url = new URL(request.url);
+
+  if (url.hostname === "mailbox.fixture.invalid") {
     return Option.some(
-      Response.json(messages.get(new URL(request.url).searchParams.get("to") ?? "") ?? [])
+      yield* Effect.tryPromise(() =>
+        answerEntries(ledger)({ name: mailbox(url.searchParams.get("to") ?? ""), url })
+      )
     );
   }
 
-  const url = new URL(request.url);
   const application = operatorApplications.get(url.pathname);
   const scenario = url.searchParams.get("scenario");
 
@@ -196,18 +210,21 @@ const supportAndMailbox = Effect.fn(function* (request: Request) {
   return Option.none<Response>();
 });
 
-const kapsoSent: Array<string> = [];
-
 const kapsoReply = (): Response =>
   Response.json({ messaging_product: "whatsapp", messages: [{ id: "wamid.signup" }] });
 
-const kapsoRequest = Effect.fn(function* (request: Request) {
-  if (request.url === "https://kapso.fixture.invalid/sent") {
-    return Option.some(Response.json(kapsoSent));
+const kapsoRequest = Effect.fn(function* (request: Request, ledger: DurableObjectNamespace) {
+  const url = new URL(request.url);
+
+  if (url.origin + url.pathname === "https://kapso.fixture.invalid/sent") {
+    return Option.some(
+      yield* Effect.tryPromise(() => answerEntries(ledger)({ name: kapsoLedger, url }))
+    );
   }
 
-  if (new URL(request.url).hostname !== "api.kapso.ai") return Option.none<Response>();
-  kapsoSent.push(yield* Effect.tryPromise(() => request.text()));
+  if (url.hostname !== "api.kapso.ai") return Option.none<Response>();
+  const sent = yield* Effect.tryPromise(() => request.text());
+  yield* Effect.tryPromise(() => recordEntry(ledger)({ name: kapsoLedger, value: sent }));
 
   return Option.some(kapsoReply());
 });
@@ -228,18 +245,20 @@ const redirectedIssuerResponse = (url: string): Option.Option<Response> => {
   return Option.none();
 };
 
-export class BrowserOidcFixture extends WorkerEntrypoint {
+export class BrowserOidcFixture extends WorkerEntrypoint<OidcEnvironment> {
   override fetch(request: Request): Promise<Response> {
+    const ledger = this.env.LEDGER;
+
     return Effect.runPromise(
       Effect.gen(function* () {
         const redirect = redirectedIssuerResponse(request.url);
 
         if (Option.isSome(redirect)) return redirect.value;
-        const simulated = yield* supportAndMailbox(request);
+        const simulated = yield* supportAndMailbox(request, ledger);
 
         if (Option.isSome(simulated)) return simulated.value;
 
-        const kapso = yield* kapsoRequest(request);
+        const kapso = yield* kapsoRequest(request, ledger);
 
         if (Option.isSome(kapso)) return kapso.value;
 
@@ -247,7 +266,15 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
 
         if (!certs.has(request.url)) return new Response(null, { status: 404 });
 
-        if (stalledLookup) yield* Effect.sleep("30 seconds");
+        if (stalledLookup) {
+          yield* Effect.tryPromise(() =>
+            answerEntries(ledger)({
+              name: stalledLedger,
+              url: new URL("https://fixture.invalid/?atLeast=1"),
+            })
+          );
+        }
+
         const keys = yield* Effect.tryPromise(() => signingKeys(keyId));
         const jwk = yield* Effect.tryPromise(() => exportJWK(keys.publicKey));
 
@@ -258,3 +285,5 @@ export class BrowserOidcFixture extends WorkerEntrypoint {
     );
   }
 }
+
+export default BrowserOidcFixture;

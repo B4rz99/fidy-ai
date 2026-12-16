@@ -1,9 +1,9 @@
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Array as Arr, Clock, Effect, Schedule, Schema } from "effect";
+import { Array as Arr, Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { native, nativeBrowserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import { EmailVerificationCode } from "./model.pure";
 
@@ -65,20 +65,19 @@ const setup = Effect.fn(function* (next: string) {
     runtime.getBindings<{ FIXTURE_PROVIDER: Fetcher }>("core")
   );
 
-  const inbox = (): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
+  const inbox = (atLeast = 0): Effect.Effect<ReadonlyArray<string>, Schema.SchemaError> =>
     native(() =>
       transport
-        .fetch("https://mailbox.fixture.invalid/?to=" + encodeURIComponent(next))
+        .fetch(
+          "https://mailbox.fixture.invalid/?to=" +
+            encodeURIComponent(next) +
+            "&atLeast=" +
+            String(atLeast)
+        )
         .then((response) => response.json())
     ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.String))));
 
-  const delivered = inbox().pipe(
-    Effect.repeat({
-      until: (messages) => messages.length > 0,
-      times: 40,
-      schedule: Schedule.spaced("100 millis"),
-    })
-  );
+  const delivered = inbox(1);
 
   const proof = delivered.pipe(
     Effect.flatMap((messages) =>
@@ -305,6 +304,12 @@ const interruptedDelivery = Effect.fn(function* (outcome: (typeof sendOutcomes)[
   expect(logs.join("\n")).not.toContain(next);
 });
 
+const deliveryDecided = (owner: Pick<Owner, "user">): ReturnType<typeof settledRows> =>
+  settledRows(
+    owner.user,
+    "SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM email_replacements WHERE state IN ('awaiting_delivery','sending'))"
+  );
+
 const refusedDelivery = Effect.fn(function* (failure: "expiry" | "revocation") {
   const { owner, start, next, inbox, runtime } = yield* setup("expired@example.test");
 
@@ -324,7 +329,7 @@ const refusedDelivery = Effect.fn(function* (failure: "expiry" | "revocation") {
     (yield* native(() => directory.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" })))
       .ok
   ).toBe(true);
-  yield* Effect.sleep("100 millis");
+  yield* deliveryDecided(owner);
   expect(yield* inbox()).toEqual([]);
   expect(
     yield* owner.exec("SELECT normalized_address FROM verified_email_credentials")
@@ -363,13 +368,7 @@ const attempts = Effect.gen(function* () {
     Effect.fnUntraced(function* (index) {
       expect((yield* start()).status).toBe(200);
 
-      const messages = yield* inbox().pipe(
-        Effect.repeat({
-          until: (values) => values.length > index,
-          times: 40,
-          schedule: Schedule.spaced("50 millis"),
-        })
-      );
+      const messages = yield* inbox(index + 1);
 
       const code = yield* Schema.decodeUnknownEffect(EmailVerificationCode)(
         messages[index]?.split("\n\n")[1]
@@ -402,7 +401,7 @@ const attempts = Effect.gen(function* () {
   );
 
   expect((yield* start()).status).toBe(200);
-  yield* Effect.sleep("100 millis");
+  yield* deliveryDecided(owner);
   expect(yield* inbox()).toHaveLength(5);
   expect(yield* owner.exec("SELECT revision FROM verified_email_credentials")).toEqual([
     { revision: 1 },

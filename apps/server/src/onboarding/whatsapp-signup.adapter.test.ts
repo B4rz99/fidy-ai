@@ -1,10 +1,15 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  settledRows,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 
@@ -52,10 +57,15 @@ const setup = Effect.gen(function* () {
     runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
   );
 
-  const outbound = Effect.fn(function* (recipient: string) {
+  const outbound = Effect.fn(function* (recipient: string, atLeast: number = 0) {
     const recorded = yield* Schema.decodeUnknownEffect(Schema.Array(RecordedSend))(
       yield* native(() =>
-        provider.fetch("https://fixture.invalid/kapso").then((reply) => reply.json())
+        provider
+          .fetch(
+            "https://fixture.invalid/kapso?" +
+              new URLSearchParams({ recipient, atLeast: String(atLeast) }).toString()
+          )
+          .then((reply) => reply.json())
       )
     );
 
@@ -74,13 +84,7 @@ const setup = Effect.gen(function* () {
   });
 
   const outboundAfter = Effect.fn(function* (recipient: string, count: number) {
-    return yield* outbound(recipient).pipe(
-      Effect.filterOrFail(
-        (messages) => messages.length >= count,
-        () => "pending" as const
-      ),
-      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
-    );
+    return yield* outbound(recipient, count);
   });
 
   const routes = native(() => directory.exec("SELECT count(*) AS n FROM whatsapp_routes"));
@@ -116,7 +120,9 @@ const registered = Effect.fn(function* (
     runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
   );
 
-  return { userId: route.user_id, store };
+  const user = yield* userStoreOf(runtime)(route.user_id);
+
+  return { userId: route.user_id, store, user };
 });
 
 const signupEvidence = Effect.fn(function* (subject: Effect.Success<typeof setup>) {
@@ -340,14 +346,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           202
         );
 
-        yield* native(() =>
-          store.exec("SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0")
-        ).pipe(
-          Effect.filterOrFail(
-            (rows) => rows.length > 0,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
+        yield* settledRows(
+          yield* userStoreOf(runtime)(String(reserved.user_id)),
+          "SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0"
         );
 
         expect(yield* send(acepto, accepted)).toBe(200);
@@ -1261,16 +1262,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* send(text("almuerzo 25 mil"), { occurredMs: now + 3000 })).toBe(202);
         yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
-        const { store } = yield* registered(subject);
+        const { user } = yield* registered(subject);
 
-        const recorded = yield* native(() =>
-          store.exec("SELECT amount,currency,direction,notes FROM transactions")
-        ).pipe(
-          Effect.repeat({
-            until: (rows) => rows.length > 0,
-            times: 60,
-            schedule: Schedule.spaced("100 millis"),
-          })
+        const recorded = yield* settledRows(
+          user,
+          "SELECT amount,currency,direction,notes FROM transactions"
         );
 
         expect(recorded).toEqual([

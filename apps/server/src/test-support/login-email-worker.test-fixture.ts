@@ -1,16 +1,16 @@
 import {
   Directory as ProductionDirectory,
   UserStore as ProductionUserStore,
-} from "~/workers/core-worker";
+} from "./settled-worker.test-fixture";
 import { bootstrapCompleteUrl, registerSessionUrl } from "~/directory/directory-contract";
 import {
   loginAllowanceUrl,
   loginVerifyUrl,
 } from "~/email-authentication/email-authentication-contract";
 
-export { default } from "~/workers/core-worker";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "./settled-worker.test-fixture";
 
 const revokeUrl = "https://fixture.invalid/revoke-mailbox";
 

@@ -1,14 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
-import { Effect, Option, Redacted, Schedule } from "effect";
-import { UserStore as NativeUser } from "~/workers/core-worker";
+import { Effect, Option, Redacted } from "effect";
+import { recording } from "./recording.test-fixture";
+import { UserStore as NativeUser } from "./settled-worker.test-fixture";
 import {
   type ConnectionAdapters,
   ConnectionAuthorizationUnavailable,
 } from "~/connections/connections-contract";
 
-export { default } from "~/workers/core-worker";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "./settled-worker.test-fixture";
 
 export { Erasure } from "~/erasure-store/case-alarm.test-fixture";
 
@@ -17,20 +18,17 @@ const keyCharacters = 43;
 const clientId = "10000000-0000-4000-8000-000000000001";
 
 export class ConnectionProviderFixture extends DurableObject {
+  private readonly released = Promise.withResolvers<void>();
+  private readonly pageCalls = recording<number>();
   private readonly page = Effect.fn({ self: this }, function* () {
     const store = this.ctx.storage;
-    const count = yield* Effect.tryPromise(() => store.get<number>("calls"));
-    yield* Effect.tryPromise(() => store.put("calls", (count ?? 0) + 1));
+    const count = (yield* Effect.tryPromise(() => store.get<number>("calls"))) ?? 0;
+    yield* Effect.tryPromise(() => store.put("calls", count + 1));
+    this.pageCalls.push(count + 1);
 
-    const released = yield* Effect.tryPromise(() => store.get<boolean>("release")).pipe(
-      Effect.repeat({
-        while: (value) => value !== true,
-        schedule: Schedule.spaced("20 millis"),
-      }),
-      Effect.timeoutOption("20 seconds")
-    );
-
-    if (Option.isNone(released)) return new Response(null, { status: 503 });
+    if ((yield* Effect.tryPromise(() => store.get<boolean>("release"))) !== true) {
+      yield* Effect.tryPromise(() => this.released.promise);
+    }
 
     return Response.json({
       movements: [
@@ -47,6 +45,10 @@ export class ConnectionProviderFixture extends DurableObject {
       nextCursor: null,
       checkpoint: "one",
     });
+  });
+  private readonly release = Effect.fn({ self: this }, function* () {
+    yield* Effect.tryPromise(() => this.ctx.storage.put("release", true));
+    this.released.resolve();
   });
   private readonly revoke = Effect.fn({ self: this }, function* (request: Request) {
     const store = this.ctx.storage;
@@ -88,7 +90,11 @@ export class ConnectionProviderFixture extends DurableObject {
 
         if (path === "/revoke") return yield* this.revoke(request);
 
-        if (path === "/release") yield* Effect.tryPromise(() => store.put("release", true));
+        if (path === "/release") yield* this.release();
+
+        yield* Effect.tryPromise(() =>
+          this.pageCalls.atLeast(Number(new URL(request.url).searchParams.get("calls") ?? "0"))
+        );
 
         return Response.json({
           lastRevoked: yield* Effect.tryPromise(() => store.get("last-revoked")),

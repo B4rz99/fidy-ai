@@ -1,5 +1,4 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
@@ -8,7 +7,7 @@ import {
 } from "~/test-support/financial-user-store.test-fixture";
 import { afterAll, expect } from "vitest";
 import { it } from "@effect/vitest";
-import { Effect, Option, Schedule, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
@@ -93,7 +92,7 @@ const historicalPatternJourney = Effect.gen(function* () {
   );
 
   const request = (path: string, method = "GET", payload?: unknown): Effect.Effect<Response> =>
-    TestClock.withLive(Effect.sleep(canonicalRequestProtection.intervalMs)).pipe(
+    fromPromise(() => db.refillRequestBurst(alice.user)).pipe(
       Effect.andThen(
         fromPromise(() =>
           db.send(
@@ -123,24 +122,18 @@ const historicalPatternJourney = Effect.gen(function* () {
         "UPDATE transaction_projection_state SET first_captured_at_ms=0 WHERE fact_revision IS NOT NULL"
       )
     );
-    yield* TestClock.withLive(
-      Effect.gen(function* () {
-        expect((yield* fromPromise(() => db.checkWork(alice.user))).status).toBe(204);
 
-        return yield* fromPromise(() =>
-          db.exec(
-            "SELECT 1 AS ready FROM recurring_evaluation_records p JOIN transaction_projection_state f USING(user_id) WHERE p.kind='progress' AND p.phase='complete' AND p.evaluated_revision=f.fact_revision"
-          )
-        );
-      }).pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          schedule: Schedule.spaced("50 millis"),
-        }),
-        Effect.timeout("10 seconds"),
-        Effect.orDie
-      )
-    );
+    const evaluated = yield* Effect.gen(function* () {
+      expect((yield* fromPromise(() => db.checkWork(alice.user))).status).toBe(204);
+
+      return yield* fromPromise(() =>
+        db.exec(
+          "SELECT 1 AS ready FROM recurring_evaluation_records p JOIN transaction_projection_state f USING(user_id) WHERE p.kind='progress' AND p.phase='complete' AND p.evaluated_revision=f.fact_revision"
+        )
+      );
+    }).pipe(Effect.repeat({ until: (rows) => rows.length === 1, times: 40 }));
+
+    expect(evaluated).toEqual([{ ready: 1 }]);
   });
 
   const read = (): Effect.Effect<typeof RecurringSeriesPage.Type> =>

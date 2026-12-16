@@ -1,5 +1,4 @@
 import type { MoneyGroups } from "~/kernel/money.pure";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { resolveDashboardPeriod } from "~/kernel/time.pure";
 import { IanaTimeZone } from "~/kernel/context.pure";
 import { DashboardDocument } from "./model.pure";
@@ -77,7 +76,7 @@ type DashboardCall =
   | Readonly<{ path: string; method: "DELETE" }>;
 
 const send = (store: Journey, index: number, call: DashboardCall): Promise<Response> =>
-  Bun.sleep(canonicalRequestProtection.intervalMs).then(() => {
+  store.refillRequestBurst(store.subjects[index === 0 ? 0 : 1].user).then(() => {
     if (Predicate.isString(call)) return store.browser(index, call);
     const subject = index === 0 ? store.subjects[0] : store.subjects[1];
 

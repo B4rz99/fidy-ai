@@ -54,7 +54,7 @@ const listingAccountability = Effect.fn(function* (
   expect(yield* native(() => store.exec("SELECT count(*) AS n FROM audit_entries")), id).toEqual(
     before
   );
-  yield* Effect.sleep("120 millis");
+  yield* native(() => store.refillRequestBurst(alice.user));
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {

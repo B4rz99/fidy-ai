@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Clock, Effect, FileSystem, Schedule, Schema } from "effect";
+import { Clock, Effect, FileSystem, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
@@ -195,13 +195,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           rows: [{ next_check_ms: deadline, outcome: null }],
         });
 
-        const probe = yield* request("fixture/last-probe", undefined, registration.userId).pipe(
-          Effect.repeat({
-            until: (reply) => reply.body !== null,
-            schedule: Schedule.spaced("50 millis"),
-          }),
-          Effect.timeout("10 seconds")
-        );
+        const probe = yield* request("fixture/last-probe", undefined, registration.userId);
 
         expect(probe.body).toEqual(registration);
         yield* restart;

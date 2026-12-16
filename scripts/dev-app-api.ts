@@ -1,7 +1,9 @@
 import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema, type Scope } from "effect";
+import { SecureRandom } from "effect/crypto";
 import type { Miniflare } from "miniflare";
 import {
+  type AppFixtureUser,
   appFixtureNames,
   appFixtureUsers,
   approvePairingAs,
@@ -31,17 +33,27 @@ const SeedRequest = Schema.Struct({
   ledger: Schema.Literals(fixtureLedgers),
 });
 
+type FixtureName = (typeof appFixtureNames)[number];
+
+type World = Readonly<{
+  users: Readonly<Record<FixtureName, AppFixtureUser>>;
+  visitor: string;
+  strangers: string;
+}>;
+
+const defaultWorld: World = { users: appFixtureUsers, visitor: "127.0.0.1", strangers: "" };
+
 const port = (name: string, fallback: number): number =>
   Option.fromNullishOr(Bun.env[name]).pipe(
     Option.map(Number),
     Option.getOrElse(() => fallback)
   );
 
-export const forward = Effect.fn(function* (runtime: Miniflare, request: Request) {
+export const forward = Effect.fn(function* (runtime: Miniflare, request: Request, visitor: string) {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   headers.delete("host");
-  headers.set("cf-connecting-ip", "127.0.0.1");
+  headers.set("cf-connecting-ip", visitor);
   const body = request.body === null ? undefined : yield* native(() => request.arrayBuffer());
 
   const response = yield* native(() =>
@@ -59,22 +71,22 @@ export const forward = Effect.fn(function* (runtime: Miniflare, request: Request
   return new Response(response.body, { status: response.status, headers: response.headers });
 });
 
-const approve = Effect.fn(function* (runtime: Miniflare, body: unknown) {
+const approve = Effect.fn(function* (runtime: Miniflare, body: unknown, world: World) {
   const approval = Schema.decodeUnknownOption(ApprovalRequest)(body);
 
   if (Option.isNone(approval)) return new Response(null, { status: 400 });
   const { publicCode, as } = approval.value;
-  const response = yield* approvePairingAs(runtime, appFixtureUsers[as].caller, publicCode);
+  const response = yield* approvePairingAs(runtime, world.users[as].caller, publicCode);
 
   return new Response(null, { status: response.ok ? noContent : response.status });
 });
 
-const seed = Effect.fn(function* (runtime: Miniflare, body: unknown) {
+const seed = Effect.fn(function* (runtime: Miniflare, body: unknown, world: World) {
   const request = Schema.decodeUnknownOption(SeedRequest)(body);
 
   if (Option.isNone(request)) return new Response(null, { status: 400 });
   const { as, ledger } = request.value;
-  yield* seedFixtureLedger(runtime, appFixtureUsers[as], ledger);
+  yield* seedFixtureLedger(runtime, world.users[as], ledger);
 
   return new Response(null, { status: noContent });
 });
@@ -105,14 +117,14 @@ const originAt = (request: Request, port: number): string =>
 export const forwardApp = Effect.fn(function* (
   runtime: Miniflare,
   request: Request,
-  fixturePort: number
+  { fixturePort, visitor }: Readonly<{ fixturePort: number; visitor: string }>
 ) {
   const headers = new Headers(request.headers);
   const cookie = headers.get("cookie");
 
   if (cookie !== null) headers.set("cookie", cookie.replaceAll("fidy_dev_", "__Host-fidy_"));
 
-  const response = yield* forward(runtime, new Request(request, { headers }));
+  const response = yield* forward(runtime, new Request(request, { headers }), visitor);
   const location = URL.parse(response.headers.get("location") ?? "");
   const provider = Object.entries(fixtureProviders).find(([host]) => host === location?.hostname);
 
@@ -152,19 +164,26 @@ const providerChoice = (url: URL, provider: string): Response => {
 
 type FixtureIdentity = Readonly<{ subject: string; scenario: "valid" | "deny" }>;
 
-const subjectOf = (identity: string, state: string): FixtureIdentity => {
+const subjectOf = (identity: string, state: string, world: World): FixtureIdentity => {
   if (identity === "deny") return { subject: "deny", scenario: "deny" };
 
   if (identity === "new") return { subject: `new-${state}`, scenario: "valid" };
 
-  const user = Object.entries(appFixtureUsers).find(([name]) => name === identity);
+  const user = Object.entries(world.users).find(([name]) => name === identity);
 
-  return { subject: user === undefined ? identity : user[1].subject, scenario: "valid" };
+  return {
+    subject: user === undefined ? identity + world.strangers : user[1].subject,
+    scenario: "valid",
+  };
 };
 
-const providerApproval = (url: URL, provider: string, apiOrigin: string): Response => {
+const providerApproval = (
+  url: URL,
+  provider: string,
+  { apiOrigin, world }: Readonly<{ apiOrigin: string; world: World }>
+): Response => {
   const state = url.searchParams.get("state") ?? "";
-  const { subject, scenario } = subjectOf(url.searchParams.get("as") ?? "", state);
+  const { subject, scenario } = subjectOf(url.searchParams.get("as") ?? "", state, world);
   const callback = new URL(`/providers/${provider}/callback`, apiOrigin);
   callback.search = new URLSearchParams({
     state,
@@ -177,7 +196,11 @@ const providerApproval = (url: URL, provider: string, apiOrigin: string): Respon
   });
 };
 
-const providerFixture = (request: Request, apiPort: number): Option.Option<Response> => {
+const providerFixture = (
+  request: Request,
+  apiPort: number,
+  world: World
+): Option.Option<Response> => {
   const url = new URL(request.url);
   const match = providerPage.exec(url.pathname);
 
@@ -188,67 +211,148 @@ const providerFixture = (request: Request, apiPort: number): Option.Option<Respo
   return Option.some(
     approval === undefined
       ? providerChoice(url, provider)
-      : providerApproval(url, provider, originAt(request, apiPort))
+      : providerApproval(url, provider, { apiOrigin: originAt(request, apiPort), world })
   );
 };
 
-export const fixture = Effect.fn(function* (runtime: Miniflare, request: Request, apiPort: number) {
-  const page = providerFixture(request, apiPort);
+type FixtureServer = Readonly<{
+  apiPort: number;
+  world: World;
+  openWorld: Effect.Effect<Response, never, Scope.Scope | SecureRandom.SecureRandom>;
+}>;
+
+const worldsPath = "/worlds";
+
+export const fixture = Effect.fn(function* (
+  runtime: Miniflare,
+  request: Request,
+  { apiPort, world, openWorld }: FixtureServer
+) {
+  const page = providerFixture(request, apiPort, world);
 
   if (Option.isSome(page)) return page.value;
 
-  const route = Option.fromNullishOr(
-    Object.entries(fixtureRoutes).find(([path]) => path === new URL(request.url).pathname)
-  );
+  const path = new URL(request.url).pathname;
+  const route = Option.fromNullishOr(Object.entries(fixtureRoutes).find(([name]) => name === path));
 
-  if (request.method !== "POST" || request.headers.has("origin") || Option.isNone(route)) {
+  if (request.method !== "POST" || request.headers.has("origin")) {
     return new Response(null, { status: 403 });
   }
 
+  if (path === worldsPath) return yield* openWorld;
+
+  if (Option.isNone(route)) return new Response(null, { status: 403 });
+
   const [, handle] = route.value;
 
-  return yield* handle(runtime, yield* native(() => request.json()));
+  return yield* handle(runtime, yield* native(() => request.json()), world);
 });
 
 type Served = ReturnType<typeof Bun.serve>;
 
-const loopback = Effect.gen(function* () {
-  const runtime = yield* BrowserRuntime;
+type WorldPorts = Readonly<{ api: number; fixtures: number }>;
 
-  yield* Effect.forEach(
-    Object.values(appFixtureUsers),
+const prepareWorld = (runtime: Miniflare, world: World): Effect.Effect<void> =>
+  Effect.forEach(
+    Object.values(world.users),
     (user) =>
       Effect.andThen(prepareFixtureUser(runtime, user), linkFixtureProviders(runtime, user)),
-    {
-      discard: true,
-    }
-  );
-  const run = Effect.runPromiseWith(yield* Effect.context<never>());
-
-  const api: Served = Bun.serve({
-    hostname: "127.0.0.1",
-    port: port("FIDY_APP_API_PORT", defaultApiPort),
-    fetch: (request) => run(forwardApp(runtime, request, fixtures.port ?? defaultFixturePort)),
-  });
-
-  const fixtures: Served = Bun.serve({
-    hostname: "127.0.0.1",
-    port: port("FIDY_APP_FIXTURE_PORT", defaultFixturePort),
-    fetch: (request) => run(fixture(runtime, request, api.port ?? defaultApiPort)),
-  });
-
-  yield* Effect.addFinalizer(() =>
-    native(() => Promise.all([fixtures.stop(true), api.stop(true)]))
+    { concurrency: appFixtureNames.length, discard: true }
   );
 
-  const users = Object.fromEntries(
-    Object.entries(appFixtureUsers).map(([name, user]) => [name, user.userId])
-  );
+const worldUser = (name: FixtureName, tag: string, userId: string): AppFixtureUser => ({
+  userId,
+  caller: `CO.${name}${tag}`,
+  subject: `fixture-${name}-${tag}`,
+});
 
-  const ready = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
+const visitorGroups = 3;
+
+const visitorGroupLength = 4;
+
+const visitorOf = (tag: string): string =>
+  "fd00::" +
+  Array.from({ length: visitorGroups }, (_, index) =>
+    tag.slice(index * visitorGroupLength, (index + 1) * visitorGroupLength)
+  ).join(":");
+
+const freshWorld = Effect.gen(function* () {
+  const random = yield* SecureRandom.SecureRandom;
+  const tag = (yield* random.uuidV4()).replaceAll("-", "");
+
+  const world: World = {
+    users: {
+      alice: worldUser("alice", tag, yield* random.uuidV4()),
+      bob: worldUser("bob", tag, yield* random.uuidV4()),
+    },
+    visitor: visitorOf(tag),
+    strangers: `-${tag}`,
+  };
+
+  return world;
+}).pipe(Effect.orDie);
+
+const announce = (api: Served, fixtures: Served, world: World): Effect.Effect<string> =>
+  Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
     api: `http://127.0.0.1:${api.port}`,
     fixtures: `http://127.0.0.1:${fixtures.port}`,
-    users,
+    users: Object.fromEntries(
+      Object.entries(world.users).map(([name, user]) => [name, user.userId])
+    ),
+  }).pipe(Effect.orDie);
+
+const serveWorld: (
+  runtime: Miniflare,
+  world: World,
+  ports: WorldPorts
+) => Effect.Effect<string, never, Scope.Scope | SecureRandom.SecureRandom> = Effect.fn(
+  function* (runtime, world, ports) {
+    const run = Effect.runPromiseWith(
+      yield* Effect.context<Scope.Scope | SecureRandom.SecureRandom>()
+    );
+
+    const openWorld = Effect.gen(function* () {
+      const next = yield* freshWorld;
+      yield* prepareWorld(runtime, next);
+      const ready = yield* serveWorld(runtime, next, { api: 0, fixtures: 0 });
+
+      return new Response(ready, { headers: { "content-type": "application/json" } });
+    });
+
+    const api: Served = Bun.serve({
+      hostname: "127.0.0.1",
+      port: ports.api,
+      fetch: (request) =>
+        run(
+          forwardApp(runtime, request, {
+            fixturePort: fixtures.port ?? defaultFixturePort,
+            visitor: world.visitor,
+          })
+        ),
+    });
+
+    const fixtures: Served = Bun.serve({
+      hostname: "127.0.0.1",
+      port: ports.fixtures,
+      fetch: (request) =>
+        run(fixture(runtime, request, { apiPort: api.port ?? defaultApiPort, world, openWorld })),
+    });
+
+    yield* Effect.addFinalizer(() =>
+      native(() => Promise.all([fixtures.stop(true), api.stop(true)]))
+    );
+
+    return yield* announce(api, fixtures, world);
+  }
+);
+
+const loopback = Effect.gen(function* () {
+  const runtime = yield* BrowserRuntime;
+  yield* prepareWorld(runtime, defaultWorld);
+
+  const ready = yield* serveWorld(runtime, defaultWorld, {
+    api: port("FIDY_APP_API_PORT", defaultApiPort),
+    fixtures: port("FIDY_APP_FIXTURE_PORT", defaultFixturePort),
   });
 
   process.stdout.write(ready + "\n");
@@ -260,7 +364,12 @@ if (import.meta.main) {
   BunRuntime.runMain(
     loopback.pipe(
       Effect.scoped,
-      Effect.provide(BrowserRuntime.layer.pipe(Layer.provideMerge(BunFileSystem.layer)))
+      Effect.provide(
+        Layer.merge(
+          BrowserRuntime.layer.pipe(Layer.provideMerge(BunFileSystem.layer)),
+          SecureRandom.layerWebCrypto
+        )
+      )
     )
   );
 }

@@ -8,6 +8,5 @@ export default defineConfig({
       new URL("../apps/server/src/test-support/egress-guard.setup.ts", import.meta.url).pathname,
     ],
     environment: "node",
-    testTimeout: 15_000,
   },
 });

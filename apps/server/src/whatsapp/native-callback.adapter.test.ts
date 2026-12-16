@@ -72,7 +72,10 @@ const notifier = (
     );
   });
 
-const runtimeFixture = perTestFixture(Effect.flatMap(nativeBillingPlatform, (create) => create()));
+const runtimeFixture = nativeBillingPlatform.pipe(
+  Effect.flatMap((create) => create()),
+  perTestFixture
+);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect.each([false, true])(

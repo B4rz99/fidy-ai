@@ -19,7 +19,7 @@ import {
   receivedStatus,
   seed,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import { native, nativeUserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const erase = (
@@ -309,15 +309,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* owner.exec("UPDATE erasure_requests SET handoff_due_ms=1");
         yield* native(() => users.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
 
-        const ack = yield* owner
-          .exec("SELECT count(*) AS pending FROM erasure_requests WHERE handoff_due_ms IS NOT NULL")
-          .pipe(
-            Effect.repeat({
-              until: (rows) => rows[0]?.pending === 0,
-              times: 30,
-              schedule: Schedule.spaced("100 millis"),
-            })
-          );
+        const ack = yield* settledRows(
+          users.getByName(alice.user),
+          "SELECT * FROM (SELECT count(*) AS pending FROM erasure_requests WHERE handoff_due_ms IS NOT NULL) WHERE pending=0"
+        );
 
         expect(ack).toEqual([{ pending: 0 }]);
         const now = yield* Clock.currentTimeMillis;

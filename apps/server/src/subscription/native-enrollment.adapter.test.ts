@@ -8,7 +8,11 @@ import { it } from "@effect/vitest";
 import { Data, DateTime, Effect, Option, Schedule, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  settledCount,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const BillingWire = Data.taggedEnum<typeof LocalBillingCollection.Encoded>();
@@ -54,14 +58,10 @@ const assertRenewalTerms = Effect.fn(function* (
   );
 
   yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
-  yield* owner
-    .exec("SELECT price_terms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL")
-    .pipe(
-      Effect.flatMap((rows) =>
-        rows.length === 1 ? Effect.void : Effect.fail("renewal missing" as const)
-      ),
-      Effect.retry({ times: 50, schedule: Schedule.spaced("50 millis") })
-    );
+  yield* settledCount(1)(
+    stores.getByName(alice.user),
+    "SELECT price_terms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL"
+  );
   expect(
     yield* owner.exec(
       "SELECT amount,period_starts_at_ms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL"
@@ -100,11 +100,9 @@ const assertRenewalTerms = Effect.fn(function* (
     owner.now
   );
   yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
-  yield* owner.exec("SELECT amount FROM billing_attempts WHERE renewal_attempt_number=2").pipe(
-    Effect.flatMap((rows) =>
-      rows.length === 1 ? Effect.void : Effect.fail("retry missing" as const)
-    ),
-    Effect.retry({ times: 50, schedule: Schedule.spaced("50 millis") })
+  yield* settledCount(1)(
+    stores.getByName(alice.user),
+    "SELECT amount FROM billing_attempts WHERE renewal_attempt_number=2"
   );
   expect(
     yield* owner.exec(

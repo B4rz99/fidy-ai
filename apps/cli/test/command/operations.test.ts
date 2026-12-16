@@ -167,7 +167,7 @@ it.effect(
           });
 
           const encoded = yield* Schema.encodeEffect(
-            Schema.fromJsonString(Schema.Array(PublicOutput))
+            PublicOutput.pipe(Schema.Array, Schema.fromJsonString)
           )(emitted);
 
           expect(encoded).not.toContain(privateProof);

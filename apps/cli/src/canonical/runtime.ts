@@ -21,8 +21,10 @@ type CanonicalGroup = HttpApiGroup.Constraint & {
 };
 
 export const canonicalClientFactory: CanonicalClientFactory = Effect.fn(function* (options) {
-  const authorization = yield* Layer.build(
-    makeTokenAuthorizationClientLive(Redacted.value(options.credential.bearer))
+  const authorization = yield* options.credential.bearer.pipe(
+    Redacted.value,
+    makeTokenAuthorizationClientLive,
+    Layer.build
   );
 
   const httpClient = protectedHttpClient({

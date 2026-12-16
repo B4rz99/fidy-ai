@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
-import { Clock, Effect, FileSystem, Schema } from "effect";
+import { Clock, Effect, Exit, FileSystem, Schema, Scope } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
@@ -138,15 +138,36 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
     return { status: reply.status, repaired: reply.headers.get("fidy-alarm-repaired") };
   });
 
-  return { request, restart, check, publication: yield* makePublication };
+  const ready = Effect.tryPromise(() => runtime.ready).pipe(Effect.asVoid);
+
+  return { request, restart, check, ready, publication: yield* makePublication };
 });
+
+const repairScope = Scope.makeUnsafe();
+
+const repairPlatform = platform(true).pipe(
+  Scope.provide(repairScope),
+  Effect.cached,
+  Effect.runSync
+);
+
+beforeAll(() =>
+  Effect.runPromise(
+    repairPlatform.pipe(
+      Effect.flatMap(({ ready }) => ready),
+      Effect.provide(NodeFileSystem.layer)
+    )
+  )
+);
+
+afterAll(() => Effect.runPromise(Scope.close(repairScope, Exit.void)));
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "repairs the registered deadline and retains the exact receipt after its User is unavailable",
     () =>
       Effect.gen(function* () {
-        const { request, restart, check } = yield* platform(true);
+        const { request, restart, check } = yield* repairPlatform;
         expect(yield* check).toEqual({ status: 204, repaired: "0" });
         const deadline = (yield* Clock.currentTimeMillis) + 3000;
 

@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
+import { recording } from "~/test-support/recording.test-fixture";
 import { issuerOf, fixtureTenant as tenant } from "./oidc-issuers.test-fixture";
 
 const millisecondsPerSecond = 1000;
@@ -196,17 +197,19 @@ const supportAndMailbox = Effect.fn(function* (request: Request) {
   return Option.none<Response>();
 });
 
-const kapsoSent: Array<string> = [];
+const kapsoSent = recording<string>();
 
 const kapsoReply = (): Response =>
   Response.json({ messaging_product: "whatsapp", messages: [{ id: "wamid.signup" }] });
 
 const kapsoRequest = Effect.fn(function* (request: Request) {
-  if (request.url === "https://kapso.fixture.invalid/sent") {
-    return Option.some(Response.json(kapsoSent));
+  const url = new URL(request.url);
+
+  if (url.origin + url.pathname === "https://kapso.fixture.invalid/sent") {
+    return Option.some(yield* Effect.tryPromise(() => kapsoSent.answer(url)));
   }
 
-  if (new URL(request.url).hostname !== "api.kapso.ai") return Option.none<Response>();
+  if (url.hostname !== "api.kapso.ai") return Option.none<Response>();
   kapsoSent.push(yield* Effect.tryPromise(() => request.text()));
 
   return Option.some(kapsoReply());

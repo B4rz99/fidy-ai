@@ -1,7 +1,7 @@
 import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixture";
 import { ErasureOperatorReceipt } from "./model.pure";
 import { erasureRegistryName } from "./erasure-contract";
@@ -18,6 +18,7 @@ import {
   native,
   nativeBillingPlatform,
   nativePurgePlatform,
+  settledCount,
 } from "~/test-support/user-store.test-fixture";
 
 const anonymousSample =
@@ -269,12 +270,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
       yield* native(() => user.fetch("https://owner.internal/work/check", { method: "POST" }));
 
-      const issued = yield* owner.exec("SELECT nonce FROM ingest_sample_reservations").pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          times: 50,
-          schedule: Schedule.spaced("40 millis"),
-        })
+      const issued = yield* settledCount(1)(
+        owner.user,
+        "SELECT nonce FROM ingest_sample_reservations"
       );
 
       expect(issued.length).toBe(1);
@@ -285,12 +283,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* owner.exec("SELECT nonce FROM ingest_sample_reservations")).toEqual(issued);
       yield* native(() => user.fetch("https://fixture.invalid/release-sample", { method: "POST" }));
 
-      const ended = yield* owner.exec("SELECT nonce FROM ingest_sample_reservations").pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 0,
-          times: 50,
-          schedule: Schedule.spaced("40 millis"),
-        })
+      const ended = yield* settledCount(0)(
+        owner.user,
+        "SELECT nonce FROM ingest_sample_reservations"
       );
 
       expect(ended).toEqual([]);

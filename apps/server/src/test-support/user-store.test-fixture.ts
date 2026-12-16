@@ -75,12 +75,14 @@ export const settledCount =
     sql: string,
     ...params: ReadonlyArray<SettledParameter>
   ): Effect.Effect<typeof SettledRowsReply.Type> =>
-    settledRows(
-      owner,
-      `SELECT * FROM (${sql}) WHERE (SELECT count(*) FROM (${sql}))=${count}`,
-      ...params,
-      ...params
-    );
+    count === 0
+      ? settledRows(owner, `SELECT 1 WHERE NOT EXISTS(${sql})`, ...params).pipe(Effect.as([]))
+      : settledRows(
+          owner,
+          `SELECT * FROM (${sql}) WHERE (SELECT count(*) FROM (${sql}))=${count}`,
+          ...params,
+          ...params
+        );
 
 type NativeStub = ReturnType<
   Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>["getByName"]
@@ -96,6 +98,15 @@ export const durableObjectOf = (
 
 export const userStoreOf = (runtime: Miniflare, user: string): Effect.Effect<NativeStub> =>
   durableObjectOf(runtime, { binding: "USER_STORE", worker: "core", name: user });
+
+export const directoryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime, { binding: "DIRECTORY", worker: "core", name: "directory-v1" });
+
+export const erasureRegistryOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime, { binding: "ERASURE", worker: "core", name: "erasure-registry-v1" });
+
+export const maintenanceOf = (runtime: Miniflare, name: string): Effect.Effect<NativeStub> =>
+  durableObjectOf(runtime, { binding: "MAINTENANCE", worker: "core", name });
 
 export const providerStateOf = (runtime: Miniflare): Effect.Effect<NativeStub> =>
   durableObjectOf(runtime, {
@@ -660,10 +671,12 @@ const textBindings = (
 
 type LogCapture = { handleStructuredLogs: (log: { message: string }) => void };
 
-const captureLogs = (enabled: boolean, logs: Array<string>): Partial<LogCapture> =>
+type LogSink = Readonly<{ push: (line: string) => number | void }>;
+
+const captureLogs = (enabled: boolean, logs: LogSink): Partial<LogCapture> =>
   enabled ? capturedLogs(logs) : {};
 
-const capturedLogs = (logs: Array<string>): LogCapture => ({
+const capturedLogs = (logs: LogSink): LogCapture => ({
   handleStructuredLogs: (log): void => {
     logs.push(log.message);
   },
@@ -730,7 +743,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
 
   const create = (
     ceiling: string,
-    logs: Array<string>,
+    logs: LogSink,
     deployment: Readonly<Record<string, string>>
   ): Miniflare =>
     localMiniflare({
@@ -774,7 +787,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
 
   return (
     ceiling = "1000000000",
-    logs: Array<string> = [],
+    logs: LogSink = [],
     deployment: Readonly<Record<string, string>> = {}
   ): Effect.Effect<Miniflare, never, Scope.Scope> =>
     Effect.acquireRelease(

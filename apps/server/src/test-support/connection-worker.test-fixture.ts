@@ -1,14 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import { Effect, Option, Redacted, Schedule } from "effect";
-import { UserStore as NativeUser } from "~/workers/core-worker";
+import { UserStore as NativeUser } from "~/test-support/settled-worker.test-fixture";
 import {
   type ConnectionAdapters,
   ConnectionAuthorizationUnavailable,
 } from "~/connections/connections-contract";
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 export { Erasure } from "~/erasure-store/case-alarm.test-fixture";
 

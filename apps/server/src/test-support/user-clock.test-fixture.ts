@@ -1,8 +1,8 @@
-import { UserStore as ProductionUserStore } from "~/workers/core-worker";
+import { UserStore as ProductionUserStore } from "~/test-support/settled-worker.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 export class UserStore extends ProductionUserStore {
   override fetch(request: Request): Promise<Response> {

@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle } from "miniflare";
 import { expect } from "vitest";
 import { pendingExecutionRecoveryMs } from "~/agent/agent-contract";
@@ -245,10 +245,12 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     return alarm;
   });
 
-  const templates = Effect.fn(function* () {
+  const templates = Effect.fn(function* (atLeast: number = 0) {
     return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
       yield* native(() =>
-        provider.fetch("https://fixture.invalid/templates").then((reply) => reply.json())
+        provider
+          .fetch("https://fixture.invalid/templates?atLeast=" + String(atLeast))
+          .then((reply) => reply.json())
       )
     );
   });
@@ -531,13 +533,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* alarmAt(nextDaytime(start));
         yield* alarmAt(nextDaytime(start) + 1000);
 
-        const offered = yield* templates().pipe(
-          Effect.filterOrFail(
-            (names) => names.length > 0,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") })
-        );
+        const offered = yield* templates(1);
 
         expect(offered).toEqual(["fidy_weekly_question"]);
       })

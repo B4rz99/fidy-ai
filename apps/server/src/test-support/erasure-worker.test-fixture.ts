@@ -1,10 +1,10 @@
 import { Effect, Option, Schedule } from "effect";
-import { Directory as NativeDirectory, UserStore as NativeUser } from "~/workers/core-worker";
+import { Directory as NativeDirectory, UserStore as NativeUser } from "./settled-worker.test-fixture";
 import { Erasure as NativeErasure } from "~/erasure-store/case-alarm.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 type UserEnvironment = ConstructorParameters<typeof NativeUser>[1];
 

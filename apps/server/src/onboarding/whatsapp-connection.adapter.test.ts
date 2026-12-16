@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserSessionBindingHeader } from "~/browser-transport/declarations";
@@ -128,10 +128,12 @@ const setupWith = Effect.fn("setupWith")(function* (platform: typeof nativeBrows
     return response.status;
   });
 
-  const sent = Effect.gen(function* () {
+  const sentAtLeast = Effect.fn(function* (count: number) {
     const bodies = yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
       yield* native(() =>
-        provider.fetch("https://kapso.fixture.invalid/sent").then((reply) => reply.json())
+        provider
+          .fetch("https://kapso.fixture.invalid/sent?atLeast=" + String(count))
+          .then((reply) => reply.json())
       )
     );
 
@@ -144,15 +146,9 @@ const setupWith = Effect.fn("setupWith")(function* (platform: typeof nativeBrows
     );
   });
 
-  const sentAfter = (count: number): typeof sent =>
-    sent.pipe(
-      Effect.filterOrFail(
-        (messages) => messages.length >= count,
-        () => "pending" as const
-      ),
-      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") }),
-      Effect.orDie
-    );
+  const sent = sentAtLeast(0);
+
+  const sentAfter = (count: number): typeof sent => sentAtLeast(count).pipe(Effect.orDie);
 
   const ownerOf = Effect.gen(function* () {
     const [row] = yield* Schema.decodeUnknownEffect(

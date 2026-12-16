@@ -130,7 +130,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const rows = yield* settledRows(
           user,
-          "SELECT * FROM (SELECT status,processed_review_rows FROM statement_submissions) WHERE status='completed'"
+          "SELECT * FROM (SELECT status,processed_review_rows FROM statement_submissions) WHERE (SELECT status FROM (SELECT status,processed_review_rows FROM statement_submissions) LIMIT 1)='completed'"
         );
 
         expect(rows).toEqual([{ status: "completed", processed_review_rows: 2 }]);
@@ -306,7 +306,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toBe(204);
         yield* settledRows(
           user,
-          "SELECT * FROM (SELECT disposition FROM statement_documents) WHERE disposition=2"
+          "SELECT * FROM (SELECT disposition FROM statement_documents) WHERE (SELECT disposition FROM (SELECT disposition FROM statement_documents) LIMIT 1)=2"
         );
         expect(yield* native(() => bucket.head(key))).toBeNull();
         expect(yield* owner.exec("SELECT id FROM statement_submissions")).toEqual([]);
@@ -351,7 +351,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ).toBe(204);
       yield* settledRows(
         user,
-        "SELECT * FROM (SELECT status FROM statement_submissions) WHERE status='completed'"
+        "SELECT * FROM (SELECT status FROM statement_submissions) WHERE (SELECT status FROM (SELECT status FROM statement_submissions) LIMIT 1)='completed'"
       );
       expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
         { n: 2 },
@@ -391,7 +391,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(maintenance.status).toBe(204);
         yield* settledRows(
           user,
-          "SELECT * FROM (SELECT materialized_rows FROM statement_submissions) WHERE materialized_rows=2"
+          "SELECT * FROM (SELECT materialized_rows FROM statement_submissions) WHERE (SELECT materialized_rows FROM (SELECT materialized_rows FROM statement_submissions) LIMIT 1)=2"
         );
         expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
           { n: 0 },
@@ -554,7 +554,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const [record] = yield* settledRows(
           user,
-          "SELECT * FROM (SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions) WHERE status='completed'"
+          "SELECT * FROM (SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions) WHERE (SELECT status FROM (SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions) LIMIT 1)='completed'"
         );
 
         expect(record).toMatchObject({ processed_accepted_rows: 1, processed_review_rows: 1 });

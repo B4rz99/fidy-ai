@@ -1,8 +1,8 @@
 import type { Miniflare } from "miniflare";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { type seed } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, settledCount } from "~/test-support/user-store.test-fixture";
 
 const portfolio = "123456789012345";
 
@@ -49,13 +49,7 @@ const waitForEvidence = (
   owner: Effect.Success<ReturnType<typeof seed>>
 ): ((sql: string) => Effect.Effect<{ value: string }, string | Schema.SchemaError>) =>
   Effect.fnUntraced(function* (sql: string) {
-    const [row] = yield* owner.exec(sql).pipe(
-      Effect.filterOrFail(
-        (rows) => rows.length === 1,
-        () => "Missing evidence for " + sql
-      ),
-      Effect.retry({ times: 120, schedule: Schedule.spaced("50 millis") })
-    );
+    const [row] = yield* settledCount(1)(owner.user, sql);
 
     return yield* Schema.decodeUnknownEffect(Schema.Struct({ value: Schema.String }))(row);
   });

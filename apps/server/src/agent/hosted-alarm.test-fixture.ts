@@ -1,14 +1,16 @@
 import { Option } from "effect";
-import { Directory as NativeDirectory, UserStore as NativeUserStore } from "~/workers/core-worker";
-import { settledRowsOf } from "~/test-support/settled-rows.test-fixture";
+import {
+  Directory as NativeDirectory,
+  UserStore as NativeUserStore,
+} from "~/test-support/settled-worker.test-fixture";
 
 const statusUnavailable = 503;
 
 const statusNoContent = 204;
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 export class UserStore extends NativeUserStore {
   private holdChecks = false;
@@ -53,7 +55,6 @@ export class UserStore extends NativeUserStore {
 
     return Option.some(held.promise);
   }
-  private readonly settledRows = settledRowsOf(this.ctx.storage);
   private readonly missed = Promise.withResolvers<void>();
   private pausePath = "";
   private readonly arrived = Promise.withResolvers<void>();
@@ -131,10 +132,6 @@ export class UserStore extends NativeUserStore {
     return Option.none();
   }
   override fetch(request: Request): Promise<Response> {
-    const settled = this.settledRows.answer(request);
-
-    if (Option.isSome(settled)) return settled.value;
-
     return this.route(request);
   }
   private route(request: Request): Promise<Response> {

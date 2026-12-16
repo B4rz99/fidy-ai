@@ -1,7 +1,8 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Array as Arr, Clock, DateTime, Effect, Option, Result, Schedule, Schema } from "effect";
+import { Array as Arr, Clock, DateTime, Effect, Option, Result, Schema } from "effect";
 import { expect } from "vitest";
+import { recording } from "~/test-support/recording.test-fixture";
 import { alice, bob, history, seed } from "~/test-support/financial-user-store.test-fixture";
 import { native, nativeHealthPlatform } from "~/test-support/user-store.test-fixture";
 import { maintenanceName } from "./maintenance-contract";
@@ -52,7 +53,7 @@ const features = (scenario: Scenario): Features => ({
 
 const testCase = Effect.fn(function* (scenario: Scenario) {
   const create = yield* nativeHealthPlatform,
-    logs: string[] = [];
+    logs = recording<string>();
 
   const runtime = yield* create(undefined, logs, features(scenario));
 
@@ -151,16 +152,9 @@ const testCase = Effect.fn(function* (scenario: Scenario) {
   const inspected = yield* native(() =>
     users
       .getByName(alice.user)
-      .fetch(counters)
+      .fetch(counters + "?atLeast=" + String(expectedIds.length))
       .then((reply) => reply.json())
-  ).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.String))),
-    Effect.repeat({
-      until: (rows) => rows.length === expectedIds.length,
-      times: 80,
-      schedule: Schedule.spaced("30 millis"),
-    })
-  );
+  ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.String))));
 
   expect(inspected).toEqual(expectedIds);
   expect(
@@ -187,12 +181,14 @@ const testCase = Effect.fn(function* (scenario: Scenario) {
   const enabled = scenario.weekly || scenario.category;
 
   if (enabled) {
-    yield* Effect.sync(() =>
-      logs.some((log) => log.includes("operation=proactivity state=attention"))
-    ).pipe(Effect.repeat({ until: Boolean, times: 100, schedule: Schedule.spaced("30 millis") }));
+    yield* native(() =>
+      logs.until((lines) =>
+        lines.some((log) => log.includes("operation=proactivity state=attention"))
+      )
+    );
   }
 
-  const exported = logs.join("\n");
+  const exported = logs.items.join("\n");
   expect(exported.includes("operation=proactivity state=attention")).toBe(enabled);
   expect(exported.includes("operation=proactivityQueue state=")).toBe(enabled);
   expect(exported).toContain(

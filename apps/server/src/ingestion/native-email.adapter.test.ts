@@ -3,17 +3,7 @@ import { admitPurge, caseDriver } from "~/test-support/erasure-purge.test-fixtur
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import {
-  Array as Arr,
-  Data,
-  DateTime,
-  Effect,
-  Exit,
-  Fiber,
-  Predicate,
-  Schedule,
-  Schema,
-} from "effect";
+import { Array as Arr, Data, DateTime, Effect, Exit, Fiber, Predicate, Schema } from "effect";
 import { expect } from "vitest";
 import { allowancePeriod } from "~/quotas/decisions.pure";
 import { freeForwardedEmailCap } from "./model.pure";
@@ -247,17 +237,10 @@ const modelJourney = Effect.fn(function* (
   const settled = Effect.fn(function* (material: string) {
     expect((yield* journey.send(material)).status).toBe(204);
 
-    return yield* journey.owner
-      .exec(
-        "SELECT r.outcome,c.id IS NOT NULL AS sampled,c.expires_at_ms=r.expires_at_ms AS retained FROM forwarded_email_receipts r LEFT JOIN ingest_sample_candidates c ON c.receipt_id=r.id"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1 && rows[0]?.outcome !== null,
-          () => "pending" as const
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-      );
+    return yield* settledRows(
+      journey.owner.user,
+      "SELECT r.outcome,c.id IS NOT NULL AS sampled,c.expires_at_ms=r.expires_at_ms AS retained FROM forwarded_email_receipts r LEFT JOIN ingest_sample_candidates c ON c.receipt_id=r.id WHERE (SELECT count(*) FROM forwarded_email_receipts)=1 AND r.outcome IS NOT NULL"
+    );
   });
 
   const modelRequests = native(() => provider.exec("SELECT body FROM email_model_requests")).pipe(
@@ -301,15 +284,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* fixtureControl(user, "hold-original");
         const sending = yield* journey.send().pipe(Effect.forkScoped);
 
-        const [writer] = yield* journey.owner
-          .exec("SELECT nonce,object_key FROM original_writers")
-          .pipe(
-            Effect.repeat({
-              until: (rows) => rows.length === 1,
-              times: 60,
-              schedule: Schedule.spaced("30 millis"),
-            })
-          );
+        const [writer] = yield* settledCount(1)(
+          journey.owner.user,
+          "SELECT nonce,object_key FROM original_writers"
+        );
 
         const key = yield* Schema.decodeUnknownEffect(Schema.String)(writer?.object_key);
         const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
@@ -405,7 +383,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const rows = yield* settledRows(
           user,
-          "SELECT * FROM (SELECT id,object_key,expires_at_ms-received_at_ms AS retained,outcome FROM forwarded_email_receipts) WHERE outcome='needs-review'"
+          "SELECT * FROM (SELECT id,object_key,expires_at_ms-received_at_ms AS retained,outcome FROM forwarded_email_receipts) WHERE (SELECT outcome FROM (SELECT id,object_key,expires_at_ms-received_at_ms AS retained,outcome FROM forwarded_email_receipts) LIMIT 1)='needs-review'"
         );
 
         expect(rows).toHaveLength(1);
@@ -510,7 +488,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const ready = yield* settledRows(
           admitted.user,
-          "SELECT * FROM (SELECT capacity_settled,outcome FROM forwarded_email_receipts) WHERE capacity_settled=1"
+          "SELECT * FROM (SELECT capacity_settled,outcome FROM forwarded_email_receipts) WHERE (SELECT capacity_settled FROM (SELECT capacity_settled,outcome FROM forwarded_email_receipts) LIMIT 1)=1"
         );
 
         expect(ready).toEqual([{ capacity_settled: 1, outcome: "needs-review" }]);
@@ -661,13 +639,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           users.getByName(alice.user).fetch("https://owner.internal/work/check", { method: "POST" })
         )).status
       ).toBe(204);
-      yield* native(() => bucket.head(key)).pipe(
-        Effect.filterOrFail(
-          (head) => head === null,
-          () => "Unadmitted Email retained" as const
-        ),
-        Effect.retry({ times: 60, schedule: Schedule.spaced("50 millis") })
-      );
+      yield* settledCount(0)(owner.user, "SELECT id FROM forwarded_email_receipts");
+      expect(yield* native(() => bucket.head(key))).toBeNull();
       expect(yield* owner.exec("SELECT id FROM ingestion_review_items")).toEqual([]);
       expect(yield* owner.exec("SELECT id FROM transactions")).toEqual([]);
       expect(yield* owner.exec("SELECT id FROM forwarded_email_receipts")).toEqual([]);
@@ -752,7 +725,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(check.status).toBe(204);
         yield* settledRows(
           user,
-          "SELECT * FROM (SELECT state FROM forwarded_email_receipts) WHERE state='expired'"
+          "SELECT * FROM (SELECT state FROM forwarded_email_receipts) WHERE (SELECT state FROM (SELECT state FROM forwarded_email_receipts) LIMIT 1)='expired'"
         );
         const bucket = yield* native(() => runtime.getR2Bucket("EMAIL_BUCKET", "core"));
         expect(yield* native(() => bucket.head(storedText(row.object_key)))).toBeNull();

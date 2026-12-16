@@ -5,7 +5,12 @@ import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
-import { native, nativeHostedPlatform, nativeUserPlatform } from "./user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  nativeUserPlatform,
+  userStoreOf,
+} from "./user-store.test-fixture";
 
 const bearerLength = 43;
 
@@ -157,7 +162,9 @@ export const seed = Effect.fn(function* (
     );
   }
 
-  return { exec, digest, directory, now, local };
+  const user = yield* userStoreOf(runtime, subject.user);
+
+  return { exec, digest, directory, now, local, user };
 });
 
 const nativeWorkCheck = (

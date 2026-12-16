@@ -8,7 +8,7 @@ import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { erasureRegistryName } from "./erasure-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import {
   alice,
@@ -19,7 +19,12 @@ import {
   receivedStatus,
   seed,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeUserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeUserPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const erase = (
@@ -135,31 +140,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         { user_id: alice.user, reference: receipt.reference, state: "Draining" },
       ]);
 
-      const barriers = yield* native(() =>
-        registry.exec(
-          "SELECT directory_fenced,pricing_fenced,maintenance_fenced FROM erasure_cases"
-        )
-      ).pipe(
-        Effect.repeat({
-          until: (rows) =>
-            rows[0]?.maintenance_fenced === 1 &&
-            rows[0].directory_fenced === 1 &&
-            rows[0].pricing_fenced === 1,
-          times: 15,
-          schedule: Schedule.spaced("100 millis"),
-        })
+      const barriers = yield* settledRows(
+        yield* erasureRegistryOf(runtime),
+        "SELECT directory_fenced,pricing_fenced,maintenance_fenced FROM erasure_cases WHERE directory_fenced=1 AND pricing_fenced=1 AND maintenance_fenced=1"
       );
 
       expect(barriers).toEqual([{ directory_fenced: 1, pricing_fenced: 1, maintenance_fenced: 1 }]);
 
-      const outcome = yield* native(() =>
-        first.directory.exec("SELECT state FROM provider_attempts WHERE id=?", attempt)
-      ).pipe(
-        Effect.repeat({
-          until: (rows) => rows[0]?.state === "cancelled",
-          times: 30,
-          schedule: Schedule.spaced("100 millis"),
-        })
+      const outcome = yield* settledRows(
+        yield* directoryOf(runtime),
+        "SELECT state FROM provider_attempts WHERE id=? AND state='cancelled'",
+        attempt
       );
 
       expect(outcome).toEqual([{ state: "cancelled" }]);
@@ -289,14 +280,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* native(() => users.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
         const expected = [{ reference: receipt.reference, user_id: alice.user }];
 
-        const saved = yield* native(() =>
-          registry.exec("SELECT reference,user_id FROM erasure_cases")
-        ).pipe(
-          Effect.repeat({
-            until: (rows) => rows.length === 1,
-            times: 30,
-            schedule: Schedule.spaced("100 millis"),
-          })
+        const saved = yield* settledCount(1)(
+          yield* erasureRegistryOf(runtime),
+          "SELECT reference,user_id FROM erasure_cases"
         );
 
         expect(saved).toEqual(expected);
@@ -311,7 +297,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const ack = yield* settledRows(
           users.getByName(alice.user),
-          "SELECT * FROM (SELECT count(*) AS pending FROM erasure_requests WHERE handoff_due_ms IS NOT NULL) WHERE pending=0"
+          "SELECT * FROM (SELECT count(*) AS pending FROM erasure_requests WHERE handoff_due_ms IS NOT NULL) WHERE (SELECT pending FROM (SELECT count(*) AS pending FROM erasure_requests WHERE handoff_due_ms IS NOT NULL) LIMIT 1)=0"
         );
 
         expect(ack).toEqual([{ pending: 0 }]);
@@ -404,15 +390,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           yield* native(() => accepted.json())
         );
 
-        const outcomes = yield* first
-          .exec("SELECT operation_id,outcome FROM billing_admissions ORDER BY operation_id")
-          .pipe(
-            Effect.repeat({
-              until: (rows) => rows[0]?.outcome === "cancelled",
-              times: 40,
-              schedule: Schedule.spaced("100 millis"),
-            })
-          );
+        const outcomes = yield* settledRows(
+          first.user,
+          "SELECT * FROM (SELECT operation_id,outcome FROM billing_admissions ORDER BY operation_id) WHERE (SELECT outcome FROM (SELECT operation_id,outcome FROM billing_admissions ORDER BY operation_id) LIMIT 1)='cancelled'"
+        );
 
         expect(outcomes).toEqual([{ operation_id: known.operationId, outcome: "cancelled" }]);
 

@@ -1,6 +1,8 @@
-import nativeCore, { UserStore as NativeUser } from "~/workers/core-worker";
+import nativeCore from "~/workers/core-worker";
+import { type Recording, recording } from "~/test-support/recording.test-fixture";
+import { UserStore as NativeUser } from "~/test-support/settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
 type Core = Parameters<typeof nativeCore.scheduled>[1] &
   Partial<{ WEEKLY_DELIVERY_QUEUE: Queue }> & { MONITOR_FIXTURE: string };
@@ -62,9 +64,9 @@ export default {
 };
 
 export class UserStore extends NativeUser {
-  private readonly inspections: string[];
+  private readonly inspections: Recording<string>;
   constructor(state: DurableObjectState, env: Owner) {
-    const inspections: string[] = [];
+    const inspections = recording<string>();
     const config = { ...env };
 
     if (env.MONITOR_FIXTURE === "workflow" || env.MONITOR_FIXTURE === "both") {
@@ -88,8 +90,10 @@ export class UserStore extends NativeUser {
     this.inspections = inspections;
   }
   override fetch(request: Request): Promise<Response> {
-    return request.url === counters
-      ? Promise.resolve(Response.json(this.inspections))
+    const url = new URL(request.url);
+
+    return url.origin + url.pathname === counters
+      ? this.inspections.answer(url)
       : super.fetch(request);
   }
 }

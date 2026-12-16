@@ -3,7 +3,6 @@ import {
   Miniflare,
   Headers as MiniflareHeaders,
   type MiniflareOptions,
-  type Request,
   type WorkerOptions,
 } from "miniflare";
 import { isLoopback, refuseEgress } from "./egress-guard";
@@ -17,11 +16,11 @@ type DispatchInit = Parameters<Dispatch>[1];
 const refusedWorkerEgress: NonNullable<NonNullable<WorkerOptions["dev"]>["outboundService"]> = {
   type: "fetcher",
   handler: (request): never => {
-    throw refuseEgress(new URL(request.url), "A Worker under test");
+    throw refuseEgress("A Worker under test")(new URL(request.url));
   },
 };
 
-const requestOf = (input: DispatchInput): Option.Option<Request> =>
+const requestOf = (input: DispatchInput): Option.Option<Exclude<DispatchInput, string | URL>> =>
   Predicate.isString(input) || !("url" in input) ? Option.none() : Option.some(input);
 
 const destinationOf = (input: DispatchInput): URL =>
@@ -46,7 +45,7 @@ const confineWebSocketDispatch = (runtime: Miniflare): Miniflare => {
     const destination = destinationOf(input);
 
     if (upgradesToWebSocket(input, init) && !isLoopback(destination)) {
-      return Promise.reject(refuseEgress(destination, "A Miniflare WebSocket dispatch"));
+      return Promise.reject(refuseEgress("A Miniflare WebSocket dispatch")(destination));
     }
 
     return dispatch(input, init);

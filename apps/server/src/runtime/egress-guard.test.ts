@@ -1,7 +1,6 @@
 import { it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { spawnSync } from "node:child_process";
 import { expect } from "vitest";
 import { flushEgressReports, takeLocalRuntimeEscapes } from "~/test-support/egress-guard";
 
@@ -48,10 +47,12 @@ it.live(
 
       expect((yield* settled(() => new Response(inherited.stdout).text())).trim()).toBe("refused");
 
-      const explicit = spawnSync(process.execPath, ["-e", childProbe], {
-        env: { PATH: Bun.env.PATH },
-        encoding: "utf8",
-      });
+      const explicit = process
+        .getBuiltinModule("node:child_process")
+        .spawnSync(process.execPath, ["-e", childProbe], {
+          env: { PATH: Bun.env.PATH },
+          encoding: "utf8",
+        });
 
       expect(explicit.stdout.trim()).toBe("refused");
       yield* settled(flushEgressReports);

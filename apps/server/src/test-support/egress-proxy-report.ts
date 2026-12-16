@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-export const ProxyListening = Schema.TaggedStruct("Listening", { port: Schema.Number });
+export const ProxyListening = Schema.TaggedStruct("Listening", { port: Schema.Int });
 
 export const ProxyEscape = Schema.TaggedStruct("Escape", { destination: Schema.String });
 

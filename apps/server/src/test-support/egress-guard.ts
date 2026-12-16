@@ -1,5 +1,4 @@
 import { Match, Option, Predicate, Schema } from "effect";
-import childProcess from "node:child_process";
 import { createRequire } from "node:module";
 import { ProxyReport } from "./egress-proxy-report";
 
@@ -50,8 +49,10 @@ const record = (sender: EgressSender, destination: string): Error => {
   );
 };
 
-export const refuseEgress = (destination: URL, sender: EgressSender): Error =>
-  record(sender, destination.origin);
+export const refuseEgress =
+  (sender: EgressSender) =>
+  (destination: URL): Error =>
+    record(sender, destination.origin);
 
 const becomesGet = (status: number, method: string): boolean =>
   status === seeOther
@@ -87,7 +88,7 @@ const redirectTarget = (response: Response, origin: URL): Promise<Option.Option<
 
 const follow = (target: URL, init: RequestInit, hops: number): Promise<Response> => {
   if (!isLoopback(target)) {
-    return Promise.reject(refuseEgress(target, "A redirect from the local runtime"));
+    return Promise.reject(refuseEgress("A redirect from the local runtime")(target));
   }
 
   if (hops > redirectLimit) {
@@ -110,7 +111,7 @@ const send = (request: Request): Promise<Response> => {
   const destination = new URL(request.url);
 
   if (!isLoopback(destination)) {
-    return Promise.reject(refuseEgress(destination, "The test process"));
+    return Promise.reject(refuseEgress("The test process")(destination));
   }
 
   if (request.redirect !== "follow") return Bun.fetch(request);
@@ -156,7 +157,7 @@ const confineWebSocket = (): void => {
       const destination = new URL(args[0]);
 
       if (!isLoopback(destination)) {
-        throw refuseEgress(destination, "A WebSocket from the test process");
+        throw refuseEgress("A WebSocket from the test process")(destination);
       }
 
       return Reflect.construct(target, args, newTarget);
@@ -164,7 +165,12 @@ const confineWebSocket = (): void => {
   });
 };
 
-const proxyWorker = new Worker(new URL("./egress-proxy.worker.ts", import.meta.url));
+const proxyWorkerPath = Bun.fileURLToPath(import.meta.url).replace(
+  /egress-guard\.ts$/u,
+  "egress-proxy.worker.ts"
+);
+
+const proxyWorker = new Worker(proxyWorkerPath);
 
 const listening = Promise.withResolvers<number>();
 
@@ -203,6 +209,7 @@ type EgressEnvironment = Readonly<
     | "NODE_USE_ENV_PROXY"
     | "DO_NOT_TRACK"
     | "ALCHEMY_TELEMETRY_DISABLED"
+    | "ASTRO_TELEMETRY_DISABLED"
     | "WRANGLER_SEND_METRICS",
     string
   >
@@ -224,6 +231,7 @@ const egressEnvironment = (port: number): EgressEnvironment => {
     NODE_USE_ENV_PROXY: "1",
     DO_NOT_TRACK: "1",
     ALCHEMY_TELEMETRY_DISABLED: "1",
+    ASTRO_TELEMETRY_DISABLED: "1",
     WRANGLER_SEND_METRICS: "false",
   };
 };
@@ -254,6 +262,7 @@ const confineCall =
 
 const confineChildProcesses = (port: number): void => {
   const environment = egressEnvironment(port);
+  const childProcess = process.getBuiltinModule("node:child_process");
 
   Object.assign(process.env, environment);
   Object.assign(Bun, {

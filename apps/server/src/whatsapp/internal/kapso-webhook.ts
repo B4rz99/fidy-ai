@@ -184,7 +184,7 @@ const RawDisclosureStatus = Schema.Struct({
   status: Schema.Literals(["sent", "delivered", "failed"]),
   timestamp: Schema.String.check(Schema.isPattern(/^[0-9]{1,16}$/u)),
   biz_opaque_callback_data: Schema.String.check(Schema.isUUID()),
-  errors: Model.optionalOption(Schema.Array(Schema.Struct({ code: Schema.Int }))),
+  errors: Schema.Struct({ code: Schema.Int }).pipe(Schema.Array, Model.optionalOption),
 });
 
 const RawReceiptStatus = Schema.Struct({
@@ -239,7 +239,7 @@ export const RawMetaEnvelope = Schema.Struct({
     Schema.Struct({
       changes: Schema.Array(
         Schema.Struct({
-          value: Schema.Struct({ messages: Schema.optional(Schema.Array(Schema.Unknown)) }),
+          value: Schema.Struct({ messages: Schema.Unknown.pipe(Schema.Array, Schema.optional) }),
         })
       ),
     })

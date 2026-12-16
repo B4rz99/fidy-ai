@@ -148,8 +148,9 @@ export const formatWhatsAppLocalDate = ({
   date,
   timeZone,
 }: Readonly<{ date: DateTime.Utc; timeZone: string }>): Option.Option<string> =>
-  Option.map(DateTime.setZoneNamed(date, timeZone), (local) =>
-    formatWhatsAppDate(DateTime.formatIsoDate(local))
+  date.pipe(
+    DateTime.setZoneNamed(timeZone),
+    Option.map((local) => local.pipe(DateTime.formatIsoDate, formatWhatsAppDate))
   );
 
 const echoedCounterpartyLength = 40;

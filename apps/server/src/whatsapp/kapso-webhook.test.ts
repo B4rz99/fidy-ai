@@ -283,7 +283,9 @@ it.effect("rejects lifecycle proof that does not identify one valid latest event
         status(
           "delivered",
           String(
-            Math.floor(DateTime.toEpochMillis(DateTime.add(receivedAt, { minutes: 10 })) / 1_000)
+            Math.floor(
+              receivedAt.pipe(DateTime.add({ minutes: 10 }), DateTime.toEpochMillis) / 1_000
+            )
           )
         ),
       ]),
@@ -372,7 +374,7 @@ it.effect("authenticates a known HMAC-SHA256 vector and rejects malformed signat
         Effect.gen(function* () {
           assert.deepStrictEqual(
             Exit.match(yield* decodeVector(signature).pipe(Effect.exit), {
-              onFailure: (cause) => Exit.fail(Cause.squash(cause)),
+              onFailure: (cause) => cause.pipe(Cause.squash, Exit.fail),
               onSuccess: Exit.succeed,
             }),
             Exit.fail(new InvalidWhatsAppSignature())
@@ -387,7 +389,7 @@ it.effect("authenticates a known HMAC-SHA256 vector and rejects malformed signat
           Effect.exit
         ),
         {
-          onFailure: (cause) => Exit.fail(Cause.squash(cause)),
+          onFailure: (cause) => cause.pipe(Cause.squash, Exit.fail),
           onSuccess: Exit.succeed,
         }
       ),
@@ -429,14 +431,14 @@ it.effect.each([
       httpClient: makeOutboundTransportFixture((request) => {
         reads++;
 
-        return Effect.succeed(
+        return request.pipe(
           testOutboundTransportResponse(
-            request,
             Response.json({
               id: providerMessageId,
               kapso: { direction: "outbound", phone_number_id: "123456789", statuses },
             })
-          )
+          ),
+          Effect.succeed
         );
       }),
     });

@@ -215,8 +215,9 @@ const sendable = Effect.fn(function* (staged: Staged, storage: DurableObjectStor
     Drop: ({ outcome }) => Effect.as(settle(staged, outcome), Option.none<Ready>()),
     Defer: ({ until }) => Effect.as(deferUntil(staged.row, until, storage), Option.none<Ready>()),
     Send: ({ message }) =>
-      Effect.succeed(
-        Option.map(contactOf(recipient), (contact): Ready => ({ ...staged, message, contact }))
+      contactOf(recipient).pipe(
+        Option.map((contact): Ready => ({ ...staged, message, contact })),
+        Effect.succeed
       ),
   });
 });
@@ -330,16 +331,19 @@ const certainty = (
 ): SendOutcome => {
   if (Exit.isSuccess(sent)) return "accepted";
 
-  return Option.match(Cause.findErrorOption(sent.cause), {
-    onNone: (): SendOutcome => "ambiguous",
-    onSome: (failure) =>
-      Match.value(failure).pipe(
-        Match.tagsExhaustive({
-          WhatsAppSendFailed: ({ deliveryCertainty }): SendOutcome => deliveryCertainty,
-          InsightTemplateUnavailable: (): SendOutcome => "rejected",
-        })
-      ),
-  });
+  return sent.cause.pipe(
+    Cause.findErrorOption,
+    Option.match({
+      onNone: (): SendOutcome => "ambiguous",
+      onSome: (failure) =>
+        Match.value(failure).pipe(
+          Match.tagsExhaustive({
+            WhatsAppSendFailed: ({ deliveryCertainty }): SendOutcome => deliveryCertainty,
+            InsightTemplateUnavailable: (): SendOutcome => "rejected",
+          })
+        ),
+    })
+  );
 };
 
 const dispatch = Effect.fn(function* (

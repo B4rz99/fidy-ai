@@ -70,6 +70,34 @@ describe("pull-request checks workflow policy", () => {
     );
   });
 
+  it("packages CLI candidates inside Checks, so the merge gate sees them, only for a CLI that differs from its published release", () => {
+    const planJob = checksWorkflow.slice(
+      checksWorkflow.indexOf("\n  cli-candidate-plan:\n"),
+      checksWorkflow.indexOf("\n  cli-candidates:\n")
+    );
+
+    const packagesJob = checksWorkflow.slice(
+      checksWorkflow.indexOf("\n  cli-candidates:\n"),
+      checksWorkflow.indexOf("\n  cli-native-package:\n")
+    );
+
+    expect(planJob).toContain("name: Plan CLI candidates");
+    expect(planJob).toContain("if: ${{ needs.changes.outputs.cli-native-package == 'true' }}");
+    expect(planJob).toContain("run: python3 scripts/cli-release/release.py compare\n");
+    expect(planJob).toContain("name: Skip CLI candidates for the published CLI");
+    expect(planJob).toContain(
+      "package: ${{ needs.changes.outputs.cli-native-harness == 'true' || steps.cli-release.outputs.changed == 'true' }}"
+    );
+    expect(packagesJob).toContain("name: Package CLI candidate (${{ matrix.os }})");
+    expect(packagesJob).toContain("if: ${{ needs.cli-candidate-plan.outputs.package == 'true' }}");
+    expect(packagesJob).toContain("os: [ubuntu-latest, macos-latest, windows-latest]");
+    expect(packagesJob).toContain("bash scripts/cli-release/build.sh");
+
+    return Bun.file(`${repositoryRoot}/.github/workflows/cli-release-build.yml`)
+      .exists()
+      .then((exists) => expect(exists).toBe(false));
+  });
+
   it("runs mutation testing weekly on Sundays without blocking pull requests", () => {
     expect(checksWorkflow).not.toContain("test:mutation");
 

@@ -507,6 +507,102 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  cli-candidate-plan:
+    needs: changes
+    if: ${{ needs.changes.outputs.cli-native-package == 'true' }}
+    name: Plan CLI candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      package: ${{ needs.changes.outputs.cli-native-harness == 'true' || steps.cli-release.outputs.changed == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Record changed native verification harness
+        if: ${{ needs.changes.outputs.cli-native-harness == 'true' }}
+        run: echo 'The native verification harness changed; candidates are packaged on every platform.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/bun-install
+        if: ${{ needs.changes.outputs.cli-native-harness == 'false' }}
+        with:
+          cache: "true"
+          save-cache: "false"
+      - name: Compare the CLI with its published trunk release
+        id: cli-release
+        if: ${{ needs.changes.outputs.cli-native-harness == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/cli-release/release.py compare
+      - name: Skip CLI candidates for the published CLI
+        if: ${{ steps.cli-release.outputs.changed == 'false' }}
+        run: echo 'The CLI matches its published trunk release; candidates are not packaged.' >> "$GITHUB_STEP_SUMMARY"
+
+  cli-candidates:
+    needs: cli-candidate-plan
+    if: ${{ needs.cli-candidate-plan.outputs.package == 'true' }}
+    name: Package CLI candidate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-runtime
+      - name: Install frozen CLI dependencies
+        shell: bash
+        run: bash scripts/install-workspace.sh --cli-release
+      - name: Build native standalone release candidate
+        shell: bash
+        run: bash scripts/cli-release/build.sh
+      - name: Verify repeat-build archive identity
+        shell: bash
+        run: |
+          bash scripts/cli-release/build.sh dist/cli-repeat
+          for archive in dist/cli-release/*.zip; do
+            cmp "$archive" "dist/cli-repeat/$(basename "$archive")"
+          done
+      - name: Verify release selection and failure safety
+        if: ${{ runner.os != 'Windows' }}
+        run: python3 scripts/cli-release/test-release.py
+      - name: Test POSIX installer failure safety
+        if: ${{ runner.os != 'Windows' }}
+        run: python3 scripts/cli-release/test-install.py
+      - name: Test Windows installer and corruption safety
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: ./scripts/cli-release/test-install.ps1
+      - uses: ./.github/actions/packaged-cli-check
+      - name: Preserve candidate archives and checksums
+        timeout-minutes: 2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: cli-candidate-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/cli-release/*.zip
+            dist/cli-release/*.sha256
+            dist/cli-release/install.sh
+            dist/cli-release/install.ps1
+            dist/cli-release/THIRD-PARTY-NOTICES.txt
+            dist/cli-release/fidy.js
+          if-no-files-found: error
+          retention-days: 14
+
   cli-native-package:
     needs: changes
     if: ${{ needs.changes.outputs.cli-native-package == 'true' }}

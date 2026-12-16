@@ -51,7 +51,7 @@ describe("PR check selection", () => {
       "scripts/install-bun.sh",
       "scripts/install-workspace.sh",
       ".github/actions/packaged-cli-check/action.yml",
-      ".github/workflows/cli-release-build.yml",
+      ".github/workflows/cli-release.yml",
       "bun.lock",
       "package.json",
       "apps/web/package.json",
@@ -102,6 +102,7 @@ describe("PR check selection", () => {
       "scripts/cli-release/test-install.py",
       "scripts/cli-release/test-install.ps1",
       ".github/actions/packaged-cli-check/action.yml",
+      ".github/workflows/ci.yml",
     ]) {
       expect(selectNativeHarness([path]), path).toBe(true);
     }
@@ -110,7 +111,8 @@ describe("PR check selection", () => {
       "apps/cli/src/main.ts",
       "apps/server/src/api.ts",
       "scripts/cli-release/release.py",
-      ".github/workflows/cli-release-build.yml",
+      ".github/workflows/cli-release.yml",
+      ".github/workflows/merge-gate.yml",
       "apps/cli/test/FEATURE.md",
     ]) {
       expect(selectNativeHarness([path]), path).toBe(false);

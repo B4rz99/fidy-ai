@@ -1,7 +1,13 @@
 import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 import type { selectChecks } from "./ci-changes";
-import { type CiJob, evaluateMergeGate, publishedCliStep } from "./merge-gate";
+import {
+  type CiJob,
+  type MergeGateVerdict,
+  evaluateMergeGate,
+  publishedCandidatesStep,
+  publishedCliStep,
+} from "./merge-gate";
 
 type Plan = ReturnType<typeof selectChecks>;
 
@@ -18,6 +24,28 @@ const plan = (overrides: Partial<Plan> = {}): Plan => ({
 const job = (name: string, conclusion = "success"): CiJob => ({ name, conclusion, steps: [] });
 
 const always = [job("Select affected checks"), job("Workspace Gate"), job("Secrets")];
+
+const recorded = (name: string, step: string, marker: string): CiJob => ({
+  name,
+  conclusion: "success",
+  steps: [{ name: step, conclusion: Option.some(marker) }],
+});
+
+const candidatePlan = (marker: string): CiJob =>
+  recorded("Plan CLI candidates", publishedCandidatesStep, marker);
+
+const conformance = (marker: string): CiJob =>
+  recorded("Package CLI native conformance", publishedCliStep, marker);
+
+const nativeStores = (conclusion: string): ReadonlyArray<CiJob> => [
+  job("CLI native store (macos-15-intel)", conclusion),
+  job("CLI native store (windows-latest)", conclusion),
+];
+
+const candidates = (conclusion: string): ReadonlyArray<CiJob> =>
+  ["ubuntu-latest", "macos-latest", "windows-latest"].map((os) =>
+    job(`Package CLI candidate (${os})`, conclusion)
+  );
 
 describe("merge gate", () => {
   it("accepts selected successes and explicitly skipped unselected jobs", () => {
@@ -106,17 +134,6 @@ describe("merge gate", () => {
   });
 
   it("requires macOS and Windows native stores unless the CLI matches its published release", () => {
-    const linux = (marker: string): CiJob => ({
-      name: "Package CLI native conformance",
-      conclusion: "success",
-      steps: [{ name: publishedCliStep, conclusion: Option.some(marker) }],
-    });
-
-    const stores = (conclusion: string): ReadonlyArray<CiJob> => [
-      job("CLI native store (macos-15-intel)", conclusion),
-      job("CLI native store (windows-latest)", conclusion),
-    ];
-
     const passes = (input: {
       readonly linux: CiJob;
       readonly stores: string;
@@ -127,11 +144,13 @@ describe("merge gate", () => {
         native: true,
         nativeHarness: input.nativeHarness,
         mobile: false,
-        jobs: [...always, input.linux, ...stores(input.stores)],
+        jobs: [...always, candidatePlan("success"), input.linux, ...nativeStores(input.stores)],
       }).passed;
 
-    expect(passes({ linux: linux("skipped"), stores: "success", nativeHarness: false })).toBe(true);
-    expect(passes({ linux: linux("skipped"), stores: "skipped", nativeHarness: false })).toBe(
+    expect(passes({ linux: conformance("skipped"), stores: "success", nativeHarness: false })).toBe(
+      true
+    );
+    expect(passes({ linux: conformance("skipped"), stores: "skipped", nativeHarness: false })).toBe(
       false
     );
     expect(
@@ -141,18 +160,76 @@ describe("merge gate", () => {
         nativeHarness: false,
       })
     ).toBe(false);
-    expect(passes({ linux: linux("success"), stores: "skipped", nativeHarness: false })).toBe(true);
-    expect(passes({ linux: linux("success"), stores: "success", nativeHarness: false })).toBe(
+    expect(passes({ linux: conformance("success"), stores: "skipped", nativeHarness: false })).toBe(
+      true
+    );
+    expect(passes({ linux: conformance("success"), stores: "success", nativeHarness: false })).toBe(
       false
     );
-    expect(passes({ linux: linux("success"), stores: "skipped", nativeHarness: true })).toBe(false);
+    expect(passes({ linux: conformance("success"), stores: "skipped", nativeHarness: true })).toBe(
+      false
+    );
     expect(
       passes({
-        linux: { ...linux("success"), conclusion: "failure" },
+        linux: { ...conformance("success"), conclusion: "failure" },
         stores: "skipped",
         nativeHarness: false,
       })
     ).toBe(false);
+  });
+
+  it("requires every CLI candidate package unless its plan recorded the published CLI", () => {
+    const unchangedHarness = { nativeHarness: false, stores: [conformance("success")] };
+
+    const changedHarness = {
+      nativeHarness: true,
+      stores: [job("Package CLI native conformance"), ...nativeStores("success")],
+    };
+
+    const verdict = (
+      planJobs: ReadonlyArray<CiJob>,
+      packages: ReadonlyArray<CiJob>,
+      harness = unchangedHarness
+    ): MergeGateVerdict =>
+      evaluateMergeGate({
+        plan: plan(),
+        native: true,
+        nativeHarness: harness.nativeHarness,
+        mobile: false,
+        jobs: [...always, ...harness.stores, ...planJobs, ...packages],
+      });
+
+    expect(verdict([candidatePlan("skipped")], candidates("success")).passed).toBe(true);
+    expect(verdict([candidatePlan("success")], candidates("skipped")).passed).toBe(true);
+    expect(verdict([candidatePlan("skipped")], candidates("skipped")).reasons).toContain(
+      "Package CLI candidate (ubuntu-latest) concluded skipped"
+    );
+    expect(verdict([candidatePlan("success")], candidates("success")).reasons).toContain(
+      "Package CLI candidate (macos-latest) was not selected but ran"
+    );
+    expect(
+      verdict(
+        [candidatePlan("skipped")],
+        [
+          job("Package CLI candidate (ubuntu-latest)"),
+          job("Package CLI candidate (macos-latest)", "failure"),
+          job("Package CLI candidate (windows-latest)"),
+        ]
+      ).reasons
+    ).toEqual(["Package CLI candidate (macos-latest) concluded failure"]);
+    expect(verdict([], []).reasons).toEqual([
+      "Plan CLI candidates was selected but did not report",
+      "Package CLI candidate was selected but did not report",
+    ]);
+    expect(
+      verdict([job("Plan CLI candidates", "failure")], candidates("skipped")).reasons
+    ).toContain("Plan CLI candidates concluded failure");
+    expect(
+      verdict([job("Plan CLI candidates")], candidates("success"), changedHarness).passed
+    ).toBe(true);
+    expect(verdict([candidatePlan("success")], candidates("skipped"), changedHarness).passed).toBe(
+      false
+    );
   });
 
   it("requires the always-on jobs and a successful run conclusion", () => {

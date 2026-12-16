@@ -140,6 +140,7 @@ const nativeHarnessInputs = [
   "apps/cli/test/",
   "scripts/cli-release/test-",
   ".github/actions/",
+  ".github/workflows/ci.yml",
 ] as const;
 
 export const selectNativeHarness = (paths: ReadonlyArray<string>): boolean =>

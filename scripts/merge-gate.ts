@@ -52,13 +52,20 @@ const nativePackageJob = "Package CLI native conformance";
 
 export const publishedCliStep = "Skip native stores for the published CLI";
 
-const matchesPublishedCli = (jobs: ReadonlyArray<CiJob>): boolean =>
+const candidatePlanJob = "Plan CLI candidates";
+
+export const publishedCandidatesStep = "Skip CLI candidates for the published CLI";
+
+const recordedPublishedCli = (
+  jobs: ReadonlyArray<CiJob>,
+  marker: Readonly<{ job: string; step: string }>
+): boolean =>
   jobs.some(
     (job) =>
-      job.name === nativePackageJob &&
+      job.name === marker.job &&
       job.conclusion === "success" &&
       job.steps.some(
-        (step) => step.name === publishedCliStep && Option.contains(step.conclusion, "success")
+        (step) => step.name === marker.step && Option.contains(step.conclusion, "success")
       )
   );
 
@@ -75,7 +82,18 @@ const selectedGroups = (
   { names: [nativePackageJob], selected: native },
   {
     names: ["CLI native store"],
-    selected: native && (nativeHarness || !matchesPublishedCli(jobs)),
+    selected:
+      native &&
+      (nativeHarness ||
+        !recordedPublishedCli(jobs, { job: nativePackageJob, step: publishedCliStep })),
+  },
+  { names: [candidatePlanJob], selected: native },
+  {
+    names: ["Package CLI candidate"],
+    selected:
+      native &&
+      (nativeHarness ||
+        !recordedPublishedCli(jobs, { job: candidatePlanJob, step: publishedCandidatesStep })),
   },
   { names: ["Android emulator"], selected: mobile },
 ];

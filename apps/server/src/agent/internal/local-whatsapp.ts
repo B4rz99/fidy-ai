@@ -149,7 +149,7 @@ export const hostedText = Effect.fn(
       withStoreCapacity("growth")
     );
   },
-  Effect.catchTag("HostedInferenceError", (err) => Effect.succeed(preflightRefusal(err))),
+  Effect.catchTag("HostedInferenceError", (err) => err.pipe(preflightRefusal, Effect.succeed)),
   Effect.tapCause(() =>
     Effect.logWarning({ component: "agent", operation: "hostedText", outcome: "unavailable" })
   ),

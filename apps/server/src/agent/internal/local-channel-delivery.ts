@@ -114,9 +114,10 @@ const sendOffer = Effect.fn(function* (
     } as const;
   }
 
-  const delivery = Option.getOrElse(
-    Option.map(Cause.findErrorOption(result.cause), (error) => error.deliveryCertainty),
-    () => "ambiguous" as const
+  const delivery = result.cause.pipe(
+    Cause.findErrorOption,
+    Option.map((error) => error.deliveryCertainty),
+    Option.getOrElse(() => "ambiguous" as const)
   );
 
   yield* recordRegisteredSend(env, { ...binding, state: delivery, message: null });

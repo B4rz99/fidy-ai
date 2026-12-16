@@ -3,23 +3,28 @@ import { canonicalRequestProtection } from "~/canonical-admission/canonical-admi
 import { NodeFileSystem } from "@effect/platform-node";
 import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
-  alice,
-  makeNativeTransactionJourney,
-  type nativeTransactionJourney,
+  closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schedule, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
 
+afterAll(closeSharedNativeRuntimes);
+
+const sharedJourney = makeSharedNativeTransactionJourney(nativePurgePlatform).pipe(
+  TestClock.withLive
+);
+
 const fromPromise = <A>(run: () => PromiseLike<A>): Effect.Effect<A> =>
   Effect.tryPromise(() => Promise.resolve(run())).pipe(Effect.orDie);
 
-const verifyCaptureWake = Effect.fn(function* (
-  db: Effect.Success<typeof nativeTransactionJourney>
-) {
+const verifyCaptureWake = Effect.fn(function* (db: Effect.Success<typeof sharedJourney>) {
+  const [alice] = db.subjects;
+
   const users = yield* fromPromise(() =>
     db.runtime.getDurableObjectNamespace("USER_STORE", "core")
   );
@@ -76,9 +81,8 @@ const verifyCaptureWake = Effect.fn(function* (
 });
 
 const historicalPatternJourney = Effect.gen(function* () {
-  const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform).pipe(
-    TestClock.withLive
-  );
+  const db = yield* sharedJourney;
+  const [alice] = db.subjects;
 
   yield* fromPromise(() =>
     db.exec(
@@ -204,9 +208,8 @@ const historicalPatternJourney = Effect.gen(function* () {
 });
 
 const pagedSeriesJourney = Effect.gen(function* () {
-  const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform).pipe(
-    TestClock.withLive
-  );
+  const db = yield* sharedJourney;
+  const [alice] = db.subjects;
 
   const user = alice.user;
   yield* fromPromise(() =>

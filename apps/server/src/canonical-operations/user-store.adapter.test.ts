@@ -1,16 +1,18 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
+
+afterAll(closeSharedNativeRuntimes);
 
 const successfulBody = (response: Response): Effect.Effect<string> => {
   expect(response.status).toBe(200);
@@ -21,7 +23,8 @@ const successfulBody = (response: Response): Effect.Effect<string> => {
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("a capture in the same atomic batch sees the original keyword rules", () =>
     Effect.gen(function* () {
-      const journey = yield* nativeTransactionJourney;
+      const journey = yield* sharedNativeTransactionJourney;
+      const [alice] = journey.subjects;
 
       const response = yield* native(() =>
         journey.send(
@@ -93,7 +96,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back every child and its accounting on an interrupted commit, then recovers a lost response under current authority",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice, bob] = db.subjects;
         const token = "fin_abcdefgh_" + "x".repeat(43);
         yield* seedNativePAT({
           db,
@@ -185,10 +189,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "rejects an ineligible child and an attempted foreign edit with no partial domain changes",
     Effect.fnUntraced(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const [alice, bob] = db.subjects;
 
       const send = (
-        subject: typeof alice,
+        subject: NativeSubject,
         path: string,
         ...[method, body]: [method: string, body: unknown]
       ): Effect.Effect<Response> =>
@@ -277,7 +282,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "PAT retry keys belong to the authenticated User and expire at the original 24-hour deadline",
     Effect.fnUntraced(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const [alice, bob] = db.subjects;
 
       const capture = {
         calls: [

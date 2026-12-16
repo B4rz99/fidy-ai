@@ -1,22 +1,36 @@
 import { newId } from "~/secret-material/secret-material";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Option, Schema } from "effect";
-import { expect, it } from "vitest";
+import { afterAll, expect, it } from "vitest";
 import { Memory, MemoryId, maximumAggregateMemoryTokens } from "./model.pure";
 import { ErrorCode } from "~/public-http/declarations";
 import {
+  type NativeSubject,
   alice,
-  bob,
-  nativeTransactionJourney,
+  closeSharedNativeRuntimes,
   seed,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import {
   native as fromTestPromise,
   nativeBrowserPlatform,
 } from "~/test-support/user-store.test-fixture";
 
-const users = [alice.user, bob.user] as const,
-  sessions = [alice.session, bob.session] as const;
+afterAll(closeSharedNativeRuntimes);
+
+const sessionCookie = (subject: NativeSubject): string => "__Host-fidy_session=" + subject.bearer;
+
+type Callers = Readonly<{
+  users: readonly [string, string];
+  sessions: readonly [string, string];
+  cookie: (index: number) => string;
+}>;
+
+const callers = (subjects: readonly [NativeSubject, NativeSubject]): Callers => ({
+  users: [subjects[0].user, subjects[1].user],
+  sessions: [subjects[0].session, subjects[1].session],
+  cookie: (index) => sessionCookie(index === 0 ? subjects[0] : subjects[1]),
+});
 
 const clock = (): number => Effect.runSync(Clock.currentTimeMillis);
 
@@ -26,10 +40,7 @@ const compareText = (left: string, right: string): number => left.localeCompare(
 
 const compareCount = (left: number, right: number): number => left - right;
 
-const cookie = (index: number): string =>
-  "__Host-fidy_session=" + (index === 0 ? alice.bearer : bob.bearer);
-
-type Db = Effect.Success<typeof nativeTransactionJourney>;
+type Db = Effect.Success<typeof sharedNativeTransactionJourney>;
 
 type Send = Readonly<{ path: string; method: "GET" | "POST" | "PUT" | "DELETE" }> &
   Partial<
@@ -43,7 +54,8 @@ type Send = Readonly<{ path: string; method: "GET" | "POST" | "PUT" | "DELETE" }
     }>
   >;
 
-const forwardedHeaders = (input: Send): Headers => {
+const forwardedHeaders = (db: Db, input: Send): Headers => {
+  const [first, second] = db.subjects;
   const headers = new Headers({ origin: input.origin ?? "https://app.fidyapp.com" });
 
   if (input.body !== undefined) headers.set("content-type", input.contentType ?? "text/plain");
@@ -52,7 +64,10 @@ const forwardedHeaders = (input: Send): Headers => {
 
   if (input.session !== undefined) {
     headers.set("cookie", input.session);
-    headers.set("Fidy-Session-Binding", sessions[input.session === cookie(0) ? 0 : 1]);
+    headers.set(
+      "Fidy-Session-Binding",
+      input.session === sessionCookie(first) ? first.session : second.session
+    );
   }
 
   if (input.bearer !== undefined) headers.set("authorization", `Bearer ${input.bearer}`);
@@ -69,7 +84,7 @@ const send = (db: Db, input: Send): Promise<Response> =>
   db.send(
     new Request("https://api.fidyapp.com" + input.path, {
       method: input.method,
-      headers: forwardedHeaders(input),
+      headers: forwardedHeaders(db, input),
       body: Option.getOrUndefined(forwardedBody(input)),
     })
   );
@@ -125,7 +140,8 @@ const auditRows = (db: Db, user: string): ReturnType<Db["exec"]> =>
 it("normalizes formatting, retains current prose, and recalls it in stable creation order", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
 
       const created = yield* fromTestPromise(() =>
         remembered(db, "  primera\r\nmemoria  ", cookie(0))
@@ -169,7 +185,8 @@ it("normalizes formatting, retains current prose, and recalls it in stable creat
 it("replaces stale prose in place and physically removes a forgotten Memory", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
 
       const first = yield* decode(
         Single,
@@ -253,7 +270,8 @@ it("replaces stale prose in place and physically removes a forgotten Memory", ()
 it("refuses malformed, empty, and oversized prose without changing Memory state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
       const targetText = "estado intacto";
       yield* decode(Single, yield* fromTestPromise(() => remembered(db, targetText, cookie(0))));
       const malformedId = "not-a-memory-id";
@@ -320,7 +338,8 @@ it("refuses malformed, empty, and oversized prose without changing Memory state"
 it("rejects aggregate capacity overflow without dropping Memories or echoing prose", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
 
       yield* Effect.forEach(
         Array.from({ length: 7 }, (_, index) => index),
@@ -381,7 +400,8 @@ it("rejects aggregate capacity overflow without dropping Memories or echoing pro
 it("rolls back an earlier batch child when a later Memory write exceeds capacity", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
       const text = "x".repeat(2_000);
 
       yield* Effect.forEach(
@@ -438,7 +458,8 @@ it("rolls back an earlier batch child when a later Memory write exceeds capacity
 it("bounds concurrent remember calls so one User's aggregate is never oversubscribed", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
 
       yield* Effect.forEach(
         Array.from({ length: 6 }, (_, index) => index),
@@ -482,7 +503,8 @@ it("bounds concurrent remember calls so one User's aggregate is never oversubscr
 it("enforces the private data API's two-User Memory boundary without partial writes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, cookie } = callers(db.subjects);
 
       const owned = yield* decode(
         Single,
@@ -529,7 +551,8 @@ it("enforces the private data API's two-User Memory boundary without partial wri
 it("stops a revoked WebSession and a withdrawn Consent from reading or writing Memories", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, cookie } = callers(db.subjects);
       yield* fromTestPromise(() => remembered(db, "memoria viva", cookie(0)));
       yield* fromTestPromise(() =>
         db.exec("UPDATE web_sessions SET revoked_at_ms = ? WHERE id = ?", clock(), sessions[0])
@@ -558,23 +581,23 @@ it("stops a revoked WebSession and a withdrawn Consent from reading or writing M
       const grantId = "e0000000-0000-4000-8000-000000000063";
       yield* fromTestPromise(() =>
         db
-          .owner(bob.user)
+          .owner(users[1])
           .exec(
             "INSERT INTO consent_history(record_type,id,user_id,occurred_at_ms) VALUES('processing_grant',?,?,?)",
             grantId,
-            bob.user,
+            users[1],
             clock()
           )
       );
       yield* fromTestPromise(() =>
         db
-          .owner(bob.user)
+          .owner(users[1])
           .exec(
             "INSERT INTO consent_history(record_type,id,user_id,grant_record_id,session_id,occurred_at_ms) VALUES('processing_withdrawal',?,?,?,?,?)",
             newId(),
-            bob.user,
+            users[1],
             grantId,
-            bob.session,
+            sessions[1],
             clock()
           )
       );
@@ -599,7 +622,7 @@ it("keeps Memory prose out of emitted telemetry and failed validation responses"
           method: "POST",
           headers: {
             origin: "https://app.fidyapp.com",
-            cookie: cookie(0),
+            cookie: sessionCookie(alice),
             "Fidy-Session-Binding": alice.session,
             "content-type": "application/json",
           },
@@ -618,12 +641,13 @@ it("keeps Memory prose out of emitted telemetry and failed validation responses"
 it("rechecks the bound WebSession deadline for Memory recall", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { sessions, cookie } = callers(db.subjects);
       expect((yield* fromTestPromise(() => recalled(db, cookie(0)))).status).toBe(200);
       yield* fromTestPromise(() =>
         db.exec(
           "UPDATE web_sessions SET idle_expires_at_ms=created_at_ms+1 WHERE id=?",
-          alice.session
+          sessions[0]
         )
       );
       expect((yield* fromTestPromise(() => recalled(db, cookie(0)))).status).toBe(401);

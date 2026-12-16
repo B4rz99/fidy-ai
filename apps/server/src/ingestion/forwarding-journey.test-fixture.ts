@@ -1,8 +1,12 @@
 import type { Miniflare } from "miniflare";
 import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import { freshSubject, seed } from "~/test-support/financial-user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  sharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import type { DkimKey } from "./dkim-signing.test-fixture";
 
 const emailProviderControl = "https://email-provider.invalid";
@@ -70,69 +74,108 @@ export const publishKey = Effect.fn(function* (runtime: Miniflare, name: string,
   expect(response.status).toBe(noContent);
 });
 
-export const providerRequests = Effect.fn(function* (runtime: Miniflare) {
-  const provider = yield* providerState(runtime);
-  const response = yield* native(() => provider.fetch(emailProviderControl + "/requests"));
+type Requests = Readonly<{ runtime: Miniflare; since: number }>;
 
-  return yield* Schema.decodeUnknownEffect(ProviderRequests)(yield* native(() => response.json()));
+export const providerRequests = Effect.fn(function* ({ runtime, since }: Requests) {
+  const provider = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
+  );
+
+  return yield* Schema.decodeUnknownEffect(ProviderRequests)(
+    yield* native(() =>
+      provider.exec("SELECT kind,detail FROM email_provider_requests WHERE id>? ORDER BY id", since)
+    )
+  );
 });
 
-export const whatsAppMessages = Effect.fn(function* (runtime: Miniflare) {
-  return (yield* providerRequests(runtime))
+export const whatsAppMessages = Effect.fn(function* (journey: Requests) {
+  return (yield* providerRequests(journey))
     .filter((request) => request.kind === "whatsapp")
     .map((request) => request.detail);
 });
 
-type Owner = Effect.Success<ReturnType<typeof seed>>;
+export type ForwardingOwner = Effect.Success<ReturnType<typeof seed>>;
 
-export const whatsAppContact = Effect.fn(function* (owner: Owner, runtime: Miniflare) {
+type Contact = Readonly<{
+  owner: ForwardingOwner;
+  runtime: Miniflare;
+  subject: ReturnType<typeof freshSubject>;
+}>;
+
+export const whatsAppContact = Effect.fn(function* ({ owner, runtime, subject }: Contact) {
+  const bsuid = "CO." + subject.user.replaceAll("-", "");
+
   const directory = yield* native(() =>
     runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
   );
 
   yield* native(() =>
     directory.exec(
-      "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES('123456789012345','CO.alice',?,'contact',1)",
-      alice.user
+      "INSERT INTO whatsapp_routes(portfolio,bsuid,user_id,attempt_id,established) VALUES('123456789012345',?,?,'contact',1)",
+      bsuid,
+      subject.user
     )
   );
   yield* owner.exec(
-    "UPDATE users SET whatsapp_portfolio_id='123456789012345',whatsapp_bsuid='CO.alice',whatsapp_verified_at_ms=? WHERE id=?",
+    "UPDATE users SET whatsapp_portfolio_id='123456789012345',whatsapp_bsuid=?,whatsapp_verified_at_ms=? WHERE id=?",
+    bsuid,
     owner.now,
-    alice.user
+    subject.user
   );
   yield* owner.exec(
     "INSERT INTO hosted_agent_sessions(id,user_id,basis_json,start_ms,active_ms) VALUES('session',?,'{}',?,?)",
-    alice.user,
+    subject.user,
     owner.now,
     owner.now
   );
   yield* owner.exec(
     "INSERT INTO hosted_turns(id,user_id,session_id,start_ms,deadline_ms,request_text,state) VALUES('turn',?,'session',?,?,'hola','completed')",
-    alice.user,
+    subject.user,
     owner.now,
     owner.now
   );
   yield* owner.exec(
-    "INSERT INTO hosted_whatsapp_inbound(turn_id,user_id,portfolio,bsuid,message,endpoint,occurred_ms,correlation) VALUES('turn',?,'123456789012345','CO.alice','wamid.hola','123456789012345',?,'correlation')",
-    alice.user,
+    "INSERT INTO hosted_whatsapp_inbound(turn_id,user_id,portfolio,bsuid,message,endpoint,occurred_ms,correlation) VALUES('turn',?,'123456789012345',?,'wamid.hola','123456789012345',?,'correlation')",
+    subject.user,
+    bsuid,
     owner.now
   );
 });
 
-export const forwardingJourney = Effect.fn(function* (
-  categoryReplies: ReadonlyArray<unknown> = [{ confidence: "confident", category: "Compras" }]
+export const forwardingDeployment = {
+  OPENAI_API_KEY: "fixture-openai",
+  HOSTED_AI_MODEL: "gpt-6-luna",
+};
+
+const RecordedRequests = Schema.Tuple([Schema.Struct({ n: Schema.Int })]);
+
+const confidentPurchase: ReadonlyArray<unknown> = [
+  { confidence: "confident", category: "Compras" },
+];
+
+const journeyOn = Effect.fn(function* (
+  runtime: Miniflare,
+  categoryReplies: ReadonlyArray<unknown>
 ) {
-  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
-    OPENAI_API_KEY: "fixture-openai",
-    HOSTED_AI_MODEL: "gpt-6-luna",
-  });
+  const alice = freshSubject();
 
   const provider = yield* native(() =>
     runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
   );
 
-  yield* native(() => provider.exec("CREATE TABLE category_model_replies(content TEXT NOT NULL)"));
+  yield* native(() =>
+    provider.exec(
+      "DROP TABLE IF EXISTS category_model_replies; DROP TABLE IF EXISTS category_model_requests; CREATE TABLE category_model_replies(content TEXT NOT NULL); CREATE TABLE IF NOT EXISTS email_provider_requests(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,detail TEXT NOT NULL)"
+    )
+  );
+
+  const [recorded] = yield* Schema.decodeUnknownEffect(RecordedRequests)(
+    yield* native(() =>
+      provider.exec("SELECT coalesce(max(id),0) AS n FROM email_provider_requests")
+    )
+  );
+
+  const since = recorded.n;
   yield* Effect.forEach(categoryReplies, (reply) =>
     native(() =>
       provider.exec("INSERT INTO category_model_replies VALUES(?)", JSON.stringify(reply))
@@ -177,5 +220,21 @@ export const forwardingJourney = Effect.fn(function* (
     provider.exec("SELECT count(*) AS n FROM category_model_requests")
   ).pipe(Effect.map((cursor) => Array.from(cursor, (row) => row.n)));
 
-  return { runtime, owner, recipient, send, categoryRequests };
+  return { runtime, subject: alice, owner, recipient, send, categoryRequests, since };
+});
+
+export const forwardingJourney = Effect.fn(function* (
+  categoryReplies: ReadonlyArray<unknown> = confidentPurchase
+) {
+  const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform, forwardingDeployment);
+
+  return yield* journeyOn(runtime, categoryReplies);
+});
+
+export const isolatedForwardingJourney = Effect.fn(function* (
+  categoryReplies: ReadonlyArray<unknown> = confidentPurchase
+) {
+  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], forwardingDeployment);
+
+  return yield* journeyOn(runtime, categoryReplies);
 });

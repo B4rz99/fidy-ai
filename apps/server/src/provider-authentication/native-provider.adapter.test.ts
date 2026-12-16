@@ -30,7 +30,10 @@ beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
-const shared = Effect.map(sharedNativeRuntime(nativeBrowserPlatform), ({ runtime }) => runtime);
+const shared = nativeBrowserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
 
 const tagged = (label: string): string => label + "-" + newId();
 

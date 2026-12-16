@@ -21,7 +21,10 @@ beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
-const shared = Effect.map(sharedNativeRuntime(nativeUserPlatform), ({ runtime }) => runtime);
+const shared = nativeUserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
 
 type TransportResult = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
 

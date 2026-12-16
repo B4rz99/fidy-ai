@@ -14,7 +14,7 @@ port="${OPENAI_CONFORMANCE_PORT:-8799}"
 model="${HOSTED_AI_MODEL:?HOSTED_AI_MODEL must select the approval candidate}"
 : "${OPENAI_API_KEY:?OPENAI_API_KEY must be configured}"
 
-readonly readiness_connect_seconds=2 readiness_total_seconds=10
+readonly readiness_connect_seconds=2
 readonly conformance_connect_seconds=5
 conformance_total_seconds="${OPENAI_CONFORMANCE_TIMEOUT_SECONDS:-180}"
 if [[ ! "$conformance_total_seconds" =~ ^[1-9][0-9]{0,2}$ ]] ||
@@ -23,6 +23,11 @@ if [[ ! "$conformance_total_seconds" =~ ^[1-9][0-9]{0,2}$ ]] ||
   exit 1
 fi
 readonly conformance_total_seconds
+readiness_total_seconds=10
+if (( conformance_total_seconds < readiness_total_seconds )); then
+  readiness_total_seconds="$conformance_total_seconds"
+fi
+readonly readiness_total_seconds
 
 bun run --cwd ../../apps/server test:hosted-inference
 

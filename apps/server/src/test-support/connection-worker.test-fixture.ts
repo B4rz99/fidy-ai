@@ -10,6 +10,8 @@ export { default } from "~/workers/core-worker";
 
 export * from "~/workers/core-worker";
 
+export { Erasure } from "~/erasure-store/case-alarm.test-fixture";
+
 const keyCharacters = 43;
 
 const clientId = "10000000-0000-4000-8000-000000000001";

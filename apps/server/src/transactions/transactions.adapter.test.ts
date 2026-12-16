@@ -6086,6 +6086,7 @@ it("searches older effective Transactions with combined exact Money filters and 
   Effect.runPromise(
     Effect.gen(function* () {
       const db = yield* sharedNativeTransactionJourney;
+      const { users } = callers(db.subjects);
 
       yield* Effect.forEach(
         users.entries(),

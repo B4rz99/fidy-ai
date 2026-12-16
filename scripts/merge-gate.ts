@@ -39,7 +39,7 @@ const failedConclusions = new Set([
 ]);
 
 const jobMatches = (job: CiJob, name: string): boolean =>
-  job.name === name || job.name.startsWith(name + " (");
+  job.name === name || job.name.startsWith(name + " (") || job.name.startsWith(name + " / ");
 
 type Selection = Readonly<{
   plan: Plan;

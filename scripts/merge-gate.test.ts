@@ -117,20 +117,23 @@ describe("merge gate", () => {
   });
 
   it("requires the Android emulator only when mobile inputs changed", () => {
-    const emulator = (conclusion: string, mobile: boolean): boolean =>
+    const emulator = (name: string, conclusion: string, mobile: boolean): boolean =>
       evaluateMergeGate({
         plan: plan(),
         native: false,
         nativeHarness: false,
         mobile,
-        jobs: [...always, job("Android emulator", conclusion)],
+        jobs: [...always, job(name, conclusion)],
       }).passed;
 
-    expect(emulator("success", true)).toBe(true);
-    expect(emulator("failure", true)).toBe(false);
-    expect(emulator("skipped", true)).toBe(false);
-    expect(emulator("skipped", false)).toBe(true);
-    expect(emulator("success", false)).toBe(false);
+    const called = "Android emulator / Inicio smoke";
+
+    expect(emulator(called, "success", true)).toBe(true);
+    expect(emulator(called, "failure", true)).toBe(false);
+    expect(emulator(called, "success", false)).toBe(false);
+    expect(emulator("Android emulator", "skipped", true)).toBe(false);
+    expect(emulator("Android emulator", "skipped", false)).toBe(true);
+    expect(emulator("Android emulator smoke", "success", true)).toBe(false);
   });
 
   it("requires macOS and Windows native stores unless the CLI matches its published release", () => {

@@ -131,15 +131,14 @@ const admit = (owner: Owner, admitted: ReviewTaskState): Admission => {
 };
 
 const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>
-  Option.match(
-    Option.flatMap(reviewing(owner, rendered), (selection) =>
+  reviewing(owner, rendered).pipe(
+    Option.flatMap((selection) =>
       Option.map(choose(selection), (choice) => ({ selection, choice }))
     ),
-    {
+    Option.match({
       onNone: () => undefined,
       onSome: ({ selection, choice }) => {
         const admitted = admit(owner, ReviewTaskState.Connecting(selection));
-
         dispatch(
           Decision.Connect({
             choice,
@@ -152,7 +151,7 @@ const connect = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): v
           })
         );
       },
-    }
+    })
   );
 
 const cancel = (owner: Owner, rendered: ReviewTaskState, dispatch: Dispatch): void =>

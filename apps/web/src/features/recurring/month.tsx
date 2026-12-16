@@ -150,7 +150,7 @@ const CalendarGrid = ({
         </div>
       ))}
       {Array.from({ length: calendarCells }, (_, index) => {
-        const date = DateTime.formatIsoDateUtc(DateTime.add(start, { days: index }));
+        const date = start.pipe(DateTime.add({ days: index }), DateTime.formatIsoDateUtc);
 
         return (
           <CalendarDay

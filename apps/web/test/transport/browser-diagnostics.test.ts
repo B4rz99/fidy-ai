@@ -12,9 +12,10 @@ const origin = "https://api.test.fidyapp.com";
 const traceId = "0123456789abcdef0123456789abcdef";
 
 const makeClient = (raw: HttpClient.HttpClient): Effect.Effect<HttpClient.HttpClient> =>
-  Layer.build(
-    Layer.succeed(HttpClient.HttpClient, raw).pipe(browserHttpClientLayer("web-auth", origin))
-  ).pipe(
+  raw.pipe(
+    Layer.succeed(HttpClient.HttpClient),
+    browserHttpClientLayer("web-auth", origin),
+    Layer.build,
     Effect.map((context) => Context.get(context, HttpClient.HttpClient)),
     Effect.scoped
   );
@@ -143,16 +144,9 @@ describe("browser transport diagnostics", () => {
         HttpClient.make((request) => {
           sent++;
 
-          return Effect.failCause(
-            Cause.combine(
-              Cause.fail(
-                new HttpClientError.HttpClientError({
-                  reason: new HttpClientError.TransportError({ request }),
-                })
-              ),
-              Cause.interrupt(1)
-            )
-          );
+          return new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request }),
+          }).pipe(Cause.fail, Cause.combine(Cause.interrupt(1)), Effect.failCause);
         })
       );
 

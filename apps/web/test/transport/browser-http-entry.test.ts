@@ -36,10 +36,10 @@ it.effect("paces a declared unadmitted mutation without loading the bootstrap AP
       Effect.succeed
     );
 
-    const context = yield* Layer.build(
-      Layer.succeed(HttpClient.HttpClient, transport).pipe(
-        browserHttpClientLayer("canonical", "https://api.test.fidyapp.com")
-      )
+    const context = yield* transport.pipe(
+      Layer.succeed(HttpClient.HttpClient),
+      browserHttpClientLayer("canonical", "https://api.test.fidyapp.com"),
+      Layer.build
     );
 
     const client = Context.get(context, HttpClient.HttpClient);

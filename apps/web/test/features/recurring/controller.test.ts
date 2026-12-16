@@ -367,21 +367,25 @@ const recordedPlanningHttp = (
 
 const failReread = (reply: Deferred.Deferred<Response>): Promise<void> =>
   Promise.resolve(
-    act(() => Effect.runPromise(Deferred.succeed(reply, Response.json({}))).then(() => undefined))
+    act(() =>
+      reply.pipe(Deferred.succeed(Response.json({})), Effect.runPromise).then(() => undefined)
+    )
   );
 
 const settleReread = (reply: Deferred.Deferred<Response>): Promise<void> =>
   Promise.resolve(
     act(() =>
-      Effect.runPromise(
-        Deferred.succeed(
-          reply,
-          Response.json({
-            data: { ...workspace, document: { ...document, revision: 1 } },
-            next: [],
-          })
+      reply
+        .pipe(
+          Deferred.succeed(
+            Response.json({
+              data: { ...workspace, document: { ...document, revision: 1 } },
+              next: [],
+            })
+          ),
+          Effect.runPromise
         )
-      ).then(() => undefined)
+        .then(() => undefined)
     )
   );
 
@@ -397,7 +401,7 @@ const settleSave = (
   response: Response = saveResponse(outcome)
 ): Promise<void> =>
   Promise.resolve(
-    act(() => Effect.runPromise(Deferred.succeed(reply, response)).then(() => undefined))
+    act(() => reply.pipe(Deferred.succeed(response), Effect.runPromise).then(() => undefined))
   );
 
 it("retains equivalent mounted Recurring queries through collection and rerender while separating months", () =>

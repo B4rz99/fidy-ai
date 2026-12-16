@@ -51,11 +51,12 @@ const recordFacts = ({ item, invalidMarks, transactions }: Props): ReadonlyArray
     return {
       mark,
       transaction,
-      amount: money(
-        Option.match(transaction, {
+      amount: transaction.pipe(
+        Option.match({
           onNone: () => mark.money,
           onSome: (entry) => entry.money,
-        })
+        }),
+        money
       ),
     };
   });
@@ -340,7 +341,10 @@ const FulfillmentAction = ({
           contentLayout="wrap"
           variant="destructive"
           disabled={disabled}
-          aria-label={Option.getOrUndefined(Option.map(labels, (label) => label.accessibleUnlink))}
+          aria-label={labels.pipe(
+            Option.map((label) => label.accessibleUnlink),
+            Option.getOrUndefined
+          )}
           aria-expanded={Option.isSome(labels) ? reviewing : undefined}
           onClick={() =>
             Option.isSome(labels)

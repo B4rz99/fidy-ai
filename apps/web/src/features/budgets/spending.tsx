@@ -169,8 +169,9 @@ const SpendingResults = ({
           {formatMoneyWithCode({ locale: user.locale, money: transaction.money })}
         </span>
         <span className="text-muted-foreground">
-          {DateTime.formatIsoDate(
-            DateTime.setZone(transaction.occurredAt, DateTime.zoneMakeNamedUnsafe(timeZone))
+          {transaction.occurredAt.pipe(
+            DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+            DateTime.formatIsoDate
           )}
         </span>
         {Option.isSome(transaction.notes) ? <p>{transaction.notes.value}</p> : null}

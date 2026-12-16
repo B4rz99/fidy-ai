@@ -142,6 +142,33 @@ const makeLinkSelection = ({
   return next;
 };
 
+const browserControl = (
+  selection: Option.Option<Selection>,
+  context: Readonly<{
+    router: RegisteredRouter;
+    scope: Scope;
+    changeBrowser: (browser: TransactionBrowserState, replace: boolean) => void;
+  }>
+): Option.Option<TransactionBrowserControl> =>
+  selection.pipe(
+    linkSelection,
+    Option.map((value) => ({
+      state: value.browser,
+      change: (browser) => context.changeBrowser(browser, true),
+      select: (selectedId) =>
+        context.changeBrowser(
+          { ...value.browser, selectedId },
+          value.browser.selectedId !== undefined
+        ),
+      clear: () =>
+        restorePicker({
+          router: context.router,
+          scope: context.scope,
+          value: { ...value, browser: { ...value.browser, selectedId: undefined } },
+        }),
+    }))
+  );
+
 export const useRecurringNavigation = (workspace: WorkspaceScope): RecurringNavigation => {
   const scope = {
     key: `${workspace.month}:${JSON.stringify(workspace.filters)}:${Option.getOrElse(workspace.previous, () => "")}`,
@@ -194,18 +221,7 @@ export const useRecurringNavigation = (workspace: WorkspaceScope): RecurringNavi
     selection,
     open: (item) => save(Option.some({ ...item, kind: "occurrence" }), false),
     link,
-    browser: Option.map(linkSelection(selection), (value) => ({
-      state: value.browser,
-      change: (browser) => changeBrowser(browser, true),
-      select: (selectedId) =>
-        changeBrowser({ ...value.browser, selectedId }, value.browser.selectedId !== undefined),
-      clear: () =>
-        restorePicker({
-          router,
-          scope,
-          value: { ...value, browser: { ...value.browser, selectedId: undefined } },
-        }),
-    })),
+    browser: browserControl(selection, { router, scope, changeBrowser }),
     close: () =>
       closeCurrent({ router, scope, key: Option.fromUndefinedOr(location.state.__TSR_key) }),
     returnToOccurrence: () => returnToOccurrence({ router, scope, selection }),

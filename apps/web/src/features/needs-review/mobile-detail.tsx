@@ -42,7 +42,10 @@ export const MobileReviewDetail = ({
         </SheetClose>
       </div>
       <div
-        key={Option.getOrUndefined(Option.map(item, (selected) => selected.id))}
+        key={item.pipe(
+          Option.map((selected) => selected.id),
+          Option.getOrUndefined
+        )}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {children}

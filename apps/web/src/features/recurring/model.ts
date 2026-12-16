@@ -153,9 +153,9 @@ export const dayLabel = (date: string): string =>
   });
 
 export const shiftMonth = ({ month, step }: Readonly<{ month: string; step: number }>): string =>
-  DateTime.formatIsoDateUtc(
-    DateTime.add(DateTime.makeUnsafe(`${month}-01`), { months: step })
-  ).slice(0, "2026-01".length);
+  DateTime.makeUnsafe(`${month}-01`)
+    .pipe(DateTime.add({ months: step }), DateTime.formatIsoDateUtc)
+    .slice(0, "2026-01".length);
 
 export const planningStart = ({ month, today }: Pick<Workspace, "month" | "today">): string =>
   today.startsWith(month) ? today : `${month}-01`;

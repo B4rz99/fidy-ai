@@ -76,7 +76,7 @@ const dateFilters = ({
   ...Option.match(Option.liftPredicate(draft.to, Predicate.isTruthy), {
     onNone: () => ({}),
     onSome: (to) => ({
-      to: DateTime.toUtc(DateTime.add(localMidnight(to, timeZone), { days: 1 })),
+      to: localMidnight(to, timeZone).pipe(DateTime.add({ days: 1 }), DateTime.toUtc),
     }),
   }),
 });
@@ -166,10 +166,13 @@ export const transactionScope = ({
     filters.currency ?? "Todas las monedas",
     direction,
     ...amount,
-    ...Option.toArray(Option.map(query.text, (text) => `Texto: ${text}`)),
+    ...query.text.pipe(
+      Option.map((text) => `Texto: ${text}`),
+      Option.toArray
+    ),
     filters.from === undefined ? "Sin fecha inicial" : `Desde ${date(filters.from)}`,
     filters.to === undefined
       ? "Sin fecha final"
-      : `Hasta ${date(DateTime.subtract(filters.to, { milliseconds: 1 }))}`,
+      : `Hasta ${filters.to.pipe(DateTime.subtract({ milliseconds: 1 }), date)}`,
   ].join(" · ");
 };

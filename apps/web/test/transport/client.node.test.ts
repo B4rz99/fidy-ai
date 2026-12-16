@@ -91,7 +91,9 @@ const canonicalPhase = <A, E>(result: AsyncResult.AsyncResult<A, E>): CanonicalP
 const canonicalFailurePhase = <A, E>(
   result: AsyncResult.AsyncResult<A, E>
 ): Option.Option<CanonicalQueryFailure<E>["_tag"]> =>
-  Match.value(presentCanonicalQuery(result)).pipe(
+  result.pipe(
+    presentCanonicalQuery,
+    Match.value,
     Match.tagsExhaustive({
       Initial: () => Option.none(),
       Ready: (state) => Option.map(state.refreshFailure, (failure) => failure._tag),
@@ -100,7 +102,9 @@ const canonicalFailurePhase = <A, E>(
   );
 
 const canonicalReadyValue = <A, E>(result: AsyncResult.AsyncResult<A, E>): Option.Option<A> =>
-  Match.value(presentCanonicalQuery(result)).pipe(
+  result.pipe(
+    presentCanonicalQuery,
+    Match.value,
     Match.tag("Ready", (state) => Option.some(state.value)),
     Match.orElse(() => Option.none())
   );
@@ -216,7 +220,7 @@ describe("subscription enrollment transport", () => {
       });
 
       const onStarted = (): void => {
-        Effect.runSyncWith(context)(Deferred.succeed(started, undefined));
+        Deferred.succeed(started, undefined).pipe(Effect.runSyncWith(context));
       };
 
       const onInterrupted = (): void => {
@@ -271,8 +275,9 @@ describe("browser HTTP policy", () => {
         );
       });
 
-      const client = yield* makePolicyTestClient(
-        Layer.succeed(HttpClient.HttpClient, makeHttpClient(respond))
+      const client = yield* makeHttpClient(respond).pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
       );
 
       const burst = yield* Effect.forEach(
@@ -305,8 +310,9 @@ describe("browser HTTP policy", () => {
         return responseJson(request, {});
       });
 
-      const client = yield* makePolicyTestClient(
-        Layer.succeed(HttpClient.HttpClient, makeHttpClient(respond))
+      const client = yield* makeHttpClient(respond).pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
       );
 
       const first = yield* Effect.forkChild(client.get(`${policyTestOrigin}/categories`));
@@ -349,7 +355,7 @@ describe("browser HTTP policy", () => {
         )
       );
 
-      const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, base));
+      const client = yield* base.pipe(Layer.succeed(HttpClient.HttpClient), makePolicyTestClient);
 
       const work = yield* Effect.forkChild(
         client.get(`${policyTestOrigin}/categories`).pipe(Effect.exit)
@@ -427,11 +433,9 @@ describe("browser HTTP policy", () => {
         return Effect.never;
       });
 
-      const client = yield* makePolicyTestClient(
-        Layer.succeed(
-          HttpClient.HttpClient,
-          makeHttpClient(() => stalled)
-        )
+      const client = yield* makeHttpClient(() => stalled).pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
       );
 
       const burst = yield* Effect.forEach(
@@ -469,8 +473,9 @@ describe("browser HTTP policy", () => {
       ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
         Effect.succeed(HttpClientResponse.fromWeb(request, new Response(bodies[attempts++])));
 
-      const client = yield* makePolicyTestClient(
-        Layer.succeed(HttpClient.HttpClient, makeHttpClient(respond))
+      const client = yield* makeHttpClient(respond).pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
       );
 
       const burst = yield* Effect.forEach(
@@ -519,8 +524,9 @@ describe("browser HTTP policy", () => {
         );
       };
 
-      const client = yield* makePolicyTestClient(
-        Layer.succeed(HttpClient.HttpClient, makeHttpClient(respond))
+      const client = yield* makeHttpClient(respond).pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
       );
 
       const first = yield* Effect.forkChild(client.get(`${policyTestOrigin}/refused`));
@@ -607,7 +613,7 @@ describe("browser HTTP policy", () => {
         });
 
         const base = makeHttpClient(respond);
-        const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, base));
+        const client = yield* base.pipe(Layer.succeed(HttpClient.HttpClient), makePolicyTestClient);
         const work = yield* Effect.forkChild(client.get(`${policyTestOrigin}/dashboard/view`));
         yield* Deferred.await(started);
 
@@ -642,8 +648,9 @@ describe("browser HTTP policy", () => {
           );
         });
 
-        const client = yield* makePolicyTestClient(
-          Layer.succeed(HttpClient.HttpClient, makeHttpClient(respond))
+        const client = yield* makeHttpClient(respond).pipe(
+          Layer.succeed(HttpClient.HttpClient),
+          makePolicyTestClient
         );
 
         const work = yield* Effect.forkChild(
@@ -695,7 +702,12 @@ describe("browser HTTP policy", () => {
   it.effect("terminates a request when its browser deadline expires", () =>
     Effect.gen(function* () {
       const neverClient = makeHttpClient(() => Effect.never);
-      const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, neverClient));
+
+      const client = yield* neverClient.pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
+      );
+
       const fiber = yield* Effect.forkChild(client.get("https://api.test.fidyapp.com/health"));
 
       yield* TestClock.adjust("15 seconds");
@@ -800,7 +812,10 @@ describe("browser HTTP policy", () => {
         );
       });
 
-      const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, httpClient));
+      const client = yield* httpClient.pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
+      );
 
       const exit = yield* client.get("https://api.test.fidyapp.com/redirect").pipe(Effect.exit);
 
@@ -957,7 +972,10 @@ describe("browser HTTP policy", () => {
         )
       );
 
-      const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, httpClient));
+      const client = yield* httpClient.pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
+      );
 
       const exit = yield* client.post("https://api.test.fidyapp.com/write").pipe(Effect.exit);
 
@@ -987,7 +1005,10 @@ describe("browser HTTP policy", () => {
         );
       });
 
-      const client = yield* makePolicyTestClient(Layer.succeed(HttpClient.HttpClient, httpClient));
+      const client = yield* httpClient.pipe(
+        Layer.succeed(HttpClient.HttpClient),
+        makePolicyTestClient
+      );
 
       yield* client.get("https://api.test.fidyapp.com/read").pipe(Effect.exit);
       yield* client.head("https://api.test.fidyapp.com/read-metadata").pipe(Effect.exit);
@@ -1513,7 +1534,7 @@ describe("canonical browser transport", () => {
       const unmount = registry.mount(atom);
 
       try {
-        yield* Effect.exit(Effect.result(AtomRegistry.getResult(registry, atom)));
+        yield* AtomRegistry.getResult(registry, atom).pipe(Effect.result, Effect.exit);
         yield* waitForAssertion(() => expect(AsyncResult.isFailure(registry.get(atom))).toBe(true));
         expect(canonicalPhase(registry.get(atom)).phase).toBe("Failure");
         expect(canonicalFailurePhase(registry.get(atom))).toEqual(Option.some(tag));

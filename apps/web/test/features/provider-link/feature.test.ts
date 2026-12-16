@@ -80,7 +80,7 @@ const providerReplies = (
           pairingId: "30000000-0000-4000-8000-000000000001",
           privateVerifier: "v".repeat(43),
           publicCode: "BCDF-GHJK",
-          expiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 10 })),
+          expiresAt: now.pipe(DateTime.add({ minutes: 10 }), DateTime.formatIso),
           pollingIntervalSeconds: 5,
         },
       }),
@@ -256,7 +256,7 @@ const renderPrompt = Effect.fn(function* (
 });
 
 const scenario = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
-  Effect.runPromise(Effect.scoped(body));
+  body.pipe(Effect.scoped, Effect.runPromise);
 
 it("prompts a User without a ProviderCredential to link on first web access, and not one who has one", () =>
   scenario(

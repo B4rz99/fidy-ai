@@ -100,12 +100,13 @@ const useSubscriptionSelection = ({ offers, gateway }: ReadyOffersProps): Subscr
   const interaction = useAtomValue(atom);
   const presented = offers.map(presentSubscriptionOffer);
 
-  const selectedOffer = Option.orElse(
-    Option.map(interaction.checkoutPrice, presentSubscriptionOffer),
-    () =>
+  const selectedOffer = interaction.checkoutPrice.pipe(
+    Option.map(presentSubscriptionOffer),
+    Option.orElse(() =>
       Option.flatMap(interaction.selectedId, (id) =>
         EffectArray.findFirst(presented, (offer) => offer.id === id)
       )
+    )
   );
 
   const currentSelection = offers.some((offer) =>

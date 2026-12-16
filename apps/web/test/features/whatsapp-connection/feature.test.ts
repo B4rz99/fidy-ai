@@ -179,7 +179,7 @@ const renderPrompt = Effect.fn(function* (standing: Standing, replies: Replies =
 });
 
 const scenario = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
-  Effect.runPromise(Effect.scoped(body));
+  body.pipe(Effect.scoped, Effect.runPromise);
 
 it("offers Conectar WhatsApp to a User without WhatsApp, and shows the next prompt only to one who has it", () =>
   scenario(

@@ -64,8 +64,9 @@ const editOutcomeError = (
   const missing =
     !Cause.hasDies(outcome.cause) &&
     !Cause.hasInterrupts(outcome.cause) &&
-    Option.exists(Cause.findErrorOption(outcome.cause), (failure) =>
-      Predicate.isTagged(failure, "NotFound")
+    outcome.cause.pipe(
+      Cause.findErrorOption,
+      Option.exists((failure) => Predicate.isTagged(failure, "NotFound"))
     );
 
   if (missing) {
@@ -80,10 +81,12 @@ const editOutcomeError = (
   const refused =
     !Cause.hasDies(outcome.cause) &&
     !Cause.hasInterrupts(outcome.cause) &&
-    Option.exists(
-      Cause.findErrorOption(outcome.cause),
-      (failure) =>
-        Predicate.isTagged(failure, "NotFound") || Predicate.isTagged(failure, "ValidationFailed")
+    outcome.cause.pipe(
+      Cause.findErrorOption,
+      Option.exists(
+        (failure) =>
+          Predicate.isTagged(failure, "NotFound") || Predicate.isTagged(failure, "ValidationFailed")
+      )
     );
 
   return Option.some(

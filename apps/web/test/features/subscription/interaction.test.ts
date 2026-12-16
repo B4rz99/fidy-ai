@@ -263,7 +263,7 @@ it.effect(
       const pending = yield* Deferred.make<PreparedEnrollment>();
       const context = yield* Effect.context<never>();
       input.gateway.prepare.mockImplementationOnce(() =>
-        Effect.runPromiseWith(context)(Deferred.await(pending))
+        pending.pipe(Deferred.await, Effect.runPromiseWith(context))
       );
       input.view().selectPrice(input.enrollment.price.id);
       input.view().continueToPayment();

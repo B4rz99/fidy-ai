@@ -18,7 +18,8 @@ export const emptyCaptureDraft = (timeZone: string): CaptureDraft => ({
   notes: "",
   categoryId: "",
   direction: "outflow",
-  occurredOn: DateTime.formatIsoDate(
-    DateTime.setZone(DateTime.nowUnsafe(), DateTime.zoneMakeNamedUnsafe(timeZone))
+  occurredOn: DateTime.nowUnsafe().pipe(
+    DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+    DateTime.formatIsoDate
   ),
 });

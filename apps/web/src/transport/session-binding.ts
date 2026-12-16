@@ -36,14 +36,16 @@ export const coordinateBrowserRequests = ({
 }>): Layer.Layer<HttpClient.HttpClient> => {
   const permits = permitsFor(signal);
 
-  return HttpClient.layerMergedContext(
-    Effect.map(HttpClient.HttpClient, (client) =>
+  return HttpClient.HttpClient.pipe(
+    Effect.map((client) =>
       HttpClient.makeWith(
         (request) => permits.withPermits(1)(client.postprocess(request)),
         client.preprocess
       )
-    )
-  ).pipe(Layer.provide(transport));
+    ),
+    HttpClient.layerMergedContext,
+    Layer.provide(transport)
+  );
 };
 
 const closedFailure = (): HttpClientError.HttpClientError =>
@@ -98,9 +100,8 @@ export const bindBrowserSession = ({
   transport: Layer.Layer<HttpClient.HttpClient>;
   lifetime: BrowserSessionLifetime;
 }>): Layer.Layer<HttpClient.HttpClient> =>
-  Layer.effect(
-    HttpClient.HttpClient,
-    Effect.map(HttpClient.HttpClient, (client) =>
+  HttpClient.HttpClient.pipe(
+    Effect.map((client) =>
       HttpClient.makeWith(
         (
           request: Effect.Effect<
@@ -125,5 +126,7 @@ export const bindBrowserSession = ({
             HttpClientRequest.setHeader(request, browserSessionBindingHeader, lifetime.binding)
           )
       )
-    )
-  ).pipe(Layer.provide(transport));
+    ),
+    Layer.effect(HttpClient.HttpClient),
+    Layer.provide(transport)
+  );

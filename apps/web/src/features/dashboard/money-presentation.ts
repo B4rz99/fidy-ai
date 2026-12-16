@@ -39,7 +39,7 @@ const boundedRatio = (
   if (BigDecimal.isZero(denominator) || BigDecimal.isNegative(numerator)) return 0;
   const bounded = BigDecimal.isGreaterThan(numerator, denominator) ? denominator : numerator;
 
-  return Number(BigDecimal.format(BigDecimal.divideUnsafe(bounded, denominator)));
+  return Number(bounded.pipe(BigDecimal.divideUnsafe(denominator), BigDecimal.format));
 };
 
 export const moneyProgressGeometry = ({
@@ -65,9 +65,9 @@ export const moneyUtilizationLabel = ({
 }: Readonly<{ spent: PresentableMoney; cap: PresentableMoney }>): Option.Option<string> => {
   if (BigDecimal.isZero(cap.amount)) return Option.none();
 
-  const percent = BigDecimal.multiply(
-    BigDecimal.divideUnsafe(spent.amount, cap.amount),
-    BigDecimal.make(100n, 0)
+  const percent = spent.amount.pipe(
+    BigDecimal.divideUnsafe(cap.amount),
+    BigDecimal.multiply(BigDecimal.make(100n, 0))
   );
 
   return Option.some(`${BigDecimal.format(BigDecimal.round(percent, { scale: 0 }))} % utilizado`);

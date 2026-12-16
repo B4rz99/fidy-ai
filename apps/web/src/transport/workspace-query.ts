@@ -146,7 +146,11 @@ const workspaceCategoriesSource: (client: FidyClient) => CategoriesQuery = Atom.
     const source: CategoriesQuery = Atom.readable(
       (get) => {
         const profile = get(metadata);
-        const categories = Option.flatMap(AsyncResult.value(profile), (value) => value.categories);
+
+        const categories = profile.pipe(
+          AsyncResult.value,
+          Option.flatMap((value) => value.categories)
+        );
 
         if (Option.isSome(categories)) {
           return AsyncResult.map(profile, () => ({ data: categories.value, next: [] }));

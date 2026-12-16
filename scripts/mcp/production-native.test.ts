@@ -94,7 +94,15 @@ const config=await Bun.file(process.env.CODEX_HOME+'/config.toml').text();
 const endpoint=config.match(/base_url="([^"]+)"/)[1]+'/responses';
 const required=config.includes('[mcp_servers.fidy]\\nrequired=true\\n');
 const tools=required?[{type:'namespace',name:'mcp__fidy',tools:[{type:'function',name:'listCategories'}]}]:[{type:'function',name:'unrelated'}];
-await Bun.sleep(1100);
+{
+ const {existsSync,watch}=await import('node:fs');
+ const release=process.cwd()+'/codex-release.txt';
+ const watcher=watch(process.cwd());
+ const released=new Promise(resolve=>{const settle=()=>{if(existsSync(release))resolve();};watcher.on('change',settle);settle();});
+ await Bun.write(process.cwd()+'/codex-started.txt','started');
+ await released;
+ watcher.close();
+}
 const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({tools,input:[]})});
 const body=await response.text();
 if(!required||!body.includes('function_call'))process.exit(1);
@@ -207,14 +215,22 @@ describe("isolated native MCP proof boundary", () => {
           yield* fs.makeDirectory(join(root, "codex-profile"));
           yield* fs.writeFileString(binary, fakeCodex, { mode: executableMode });
 
-          const result = yield* nativeTools({
-            host: "codex",
-            binary,
-            root,
-            mode: "refresh",
-            namespace: "synthetic-test",
-            mcpUrl: Option.none(),
-          });
+          const [result] = yield* Effect.all(
+            [
+              nativeTools({
+                host: "codex",
+                binary,
+                root,
+                mode: "refresh",
+                namespace: "synthetic-test",
+                mcpUrl: Option.none(),
+              }),
+              awaitPath(join(root, "codex-started.txt")).pipe(
+                Effect.andThen(fs.writeFileString(join(root, "codex-release.txt"), "released"))
+              ),
+            ],
+            { concurrency: 2 }
+          );
 
           expect(result).toMatchObject({ passed: true, expected: 1, received: 1 });
         })

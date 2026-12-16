@@ -1,4 +1,4 @@
-import { type Cause, Config, Duration, Effect, Schema, type Scope } from "effect";
+import { type Cause, Config, Effect, Schema, type Scope } from "effect";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect, it } from "vitest";
@@ -16,64 +16,61 @@ const measurement = Schema.fromJsonString(
 
 const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.sync(() =>
-      localMiniflare({
-        workers: [
-          {
-            config: {
-              name: "sparse-queue-proof",
-              type: "worker",
-              compatibilityDate: "2026-09-08",
-              env: {
-                RESULT: { type: "kv", id: "sparse-queue-timing" },
-                WORK: { type: "queue", name: "sparse-work" },
-              },
-              triggers: [
-                {
-                  type: "queue",
-                  name: "sparse-work",
-                  maxBatchSize: 10,
-                  maxBatchTimeout: batchTimeoutSeconds,
-                  maxRetries: 3,
+    Effect.sync(() => localMiniflare({
+          workers: [
+            {
+              config: {
+                name: "sparse-queue-proof",
+                type: "worker",
+                compatibilityDate: "2026-09-08",
+                env: {
+                  RESULT: { type: "kv", id: "sparse-queue-timing" },
+                  WORK: { type: "queue", name: "sparse-work" },
                 },
-              ],
-              manifest: {
-                mainModule: "index.mjs",
-                modules: {
-                  "index.mjs": {
-                    type: "esm",
-                    contents: `export default {
-    async fetch(request, env) { await env.WORK.send({version:1}); return new Response(null,{status:202}); },
+                triggers: [
+                  {
+                    type: "queue",
+                    name: "sparse-work",
+                    maxBatchSize: 10,
+                    maxBatchTimeout: batchTimeoutSeconds,
+                    maxRetries: 3,
+                  },
+                ],
+                manifest: {
+                  mainModule: "index.mjs",
+                  modules: {
+                    "index.mjs": {
+                      type: "esm",
+                      contents: `const delivered = Promise.withResolvers();
+  export default {
+    async fetch(request, env) {
+      if (new URL(request.url).pathname === "/delivered") { await delivered.promise; return new Response(null,{status:200}); }
+      await env.WORK.send({version:1}); return new Response(null,{status:202});
+    },
     async queue(batch, env) {
       await Promise.all(batch.messages.map(message => env.RESULT.put(message.id,'delivered')));
       batch.ackAll();
+      delivered.resolve();
     }
   };`,
+                    },
                   },
                 },
               },
             },
-          },
-        ],
-      })
+          ],
+        })
     ),
     (runtime) => Effect.tryPromise(() => runtime.dispose()).pipe(Effect.orDie)
   );
 
-const pollDeliveries = (
-  result: Awaited<ReturnType<Miniflare["getKVNamespace"]>>,
-  remaining: number
+const awaitDelivery = (
+  runtime: Miniflare,
+  result: Awaited<ReturnType<Miniflare["getKVNamespace"]>>
 ): Effect.Effect<number, Cause.UnknownError> =>
-  Effect.tryPromise(() => result.list()).pipe(
-    Effect.flatMap(({ keys }) =>
-      keys.length === 1
-        ? Effect.succeed(keys.length)
-        : Effect.sleep(Duration.millis(50)).pipe(
-            Effect.andThen(
-              remaining <= 1 ? Effect.succeed(keys.length) : pollDeliveries(result, remaining - 1)
-            )
-          )
-    )
+  Effect.tryPromise(() => runtime.dispatchFetch("http://proof/delivered")).pipe(
+    Effect.andThen(Effect.tryPromise(() => result.list())),
+    Effect.map(({ keys }) => keys.length)
   );
 
 const measureDelivery = Effect.fnUntraced(function* (batchTimeoutSeconds: number) {
@@ -84,7 +81,7 @@ const measureDelivery = Effect.fnUntraced(function* (batchTimeoutSeconds: number
     (yield* Effect.tryPromise(() => runtime.dispatchFetch("http://proof/", { method: "POST" })))
       .status
   ).toBe(202);
-  const deliveries = yield* pollDeliveries(result, 200);
+  const deliveries = yield* awaitDelivery(runtime, result);
   const elapsedMs = performance.now() - started;
 
   const encoded = yield* Schema.encodeEffect(measurement)({

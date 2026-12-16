@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
-import { Clock, Config, Data, Effect, Schedule, Schema } from "effect";
+import { Clock, Config, Effect, Schema } from "effect";
+import { settledRows } from "~/test-support/user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
@@ -14,15 +15,14 @@ type Store = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;
 const count = (db: Store, table: string): Promise<number> =>
   db.exec(`SELECT count(*) AS n FROM ${table}`).then((rows) => Number(rows[0]?.n));
 
-class QueueUnsettled extends Data.TaggedError("QueueUnsettled")<{ readonly table: string }> {}
+type Recorder = Parameters<typeof settledRows>[0];
 
-const waitForCount = Effect.fn(function* (db: Store, table: string, expected: number) {
-  yield* Effect.tryPromise(() => count(db, table)).pipe(
-    Effect.flatMap((current) =>
-      current >= expected ? Effect.void : Effect.fail(new QueueUnsettled({ table }))
-    ),
-    Effect.retry({ schedule: Schedule.spaced("100 millis"), times: 199 })
-  );
+const waitForCount = Effect.fn(function* (
+  recorder: Recorder,
+  table: "handoffs" | "dead_letters" | "deliveries",
+  expected: number
+) {
+  yield* settledRows(recorder, `SELECT 1 WHERE (SELECT count(*) FROM ${table})>=?`, expected);
 });
 
 const queueMeasurement = Schema.fromJsonString(
@@ -44,50 +44,49 @@ const recoverBacklog = Effect.fn(function* (
   measureQueueGrowth: boolean
 ) {
   const runtime = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      localMiniflare({
-        unsafeInspectDurableObjects: true,
-        workers: [
-          {
-            config: {
-              name: "native-recovery-proof",
-              type: "worker",
-              compatibilityDate: "2026-09-08",
-              exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
-              env: {
-                OWNER: {
-                  type: "durable-object",
-                  worker: "native-recovery-proof",
-                  exportName: "QueueRecorder",
+    Effect.sync(() => localMiniflare({
+          unsafeInspectDurableObjects: true,
+          workers: [
+            {
+              config: {
+                name: "native-recovery-proof",
+                type: "worker",
+                compatibilityDate: "2026-09-08",
+                exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
+                env: {
+                  OWNER: {
+                    type: "durable-object",
+                    worker: "native-recovery-proof",
+                    exportName: "QueueRecorder",
+                  },
+                  WORK: { type: "queue", name: "recovery-work" },
                 },
-                WORK: { type: "queue", name: "recovery-work" },
-              },
-              triggers: [
-                {
-                  type: "queue",
-                  name: "recovery-work",
-                  deadLetterQueue: "recovery-dead",
-                  maxBatchSize: 10,
-                  maxBatchTimeout: 0,
-                  maxConcurrency: 1,
-                  maxRetries: 3,
-                  retryDelay: 0,
+                triggers: [
+                  {
+                    type: "queue",
+                    name: "recovery-work",
+                    deadLetterQueue: "recovery-dead",
+                    maxBatchSize: 10,
+                    maxBatchTimeout: 0,
+                    maxConcurrency: 1,
+                    maxRetries: 3,
+                    retryDelay: 0,
+                  },
+                  {
+                    type: "queue",
+                    name: "recovery-dead",
+                    maxBatchSize: 10,
+                    maxBatchTimeout: 0,
+                  },
+                ],
+                manifest: {
+                  mainModule: "index.mjs",
+                  modules: { "index.mjs": { contents, type: "esm" } },
                 },
-                {
-                  type: "queue",
-                  name: "recovery-dead",
-                  maxBatchSize: 10,
-                  maxBatchTimeout: 0,
-                },
-              ],
-              manifest: {
-                mainModule: "index.mjs",
-                modules: { "index.mjs": { contents, type: "esm" } },
               },
             },
-          },
-        ],
-      })
+          ],
+        })
     ),
     (value) => Effect.tryPromise(() => value.dispose()).pipe(Effect.orDie)
   );
@@ -97,6 +96,10 @@ const recoverBacklog = Effect.fn(function* (
       name: userId,
     })
   );
+
+  const recorder = (yield* Effect.tryPromise(() =>
+    runtime.getDurableObjectNamespace("OWNER", "native-recovery-proof")
+  )).getByName(userId);
 
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.tryPromise(() =>
@@ -119,8 +122,8 @@ const recoverBacklog = Effect.fn(function* (
       runtime.dispatchFetch("http://proof/replay", { method: "POST" })
     )).status
   ).toBe(202);
-  yield* waitForCount(db, "handoffs", backlog - 1);
-  yield* waitForCount(db, "dead_letters", 10);
+  yield* waitForCount(recorder, "handoffs", backlog - 1);
+  yield* waitForCount(recorder, "dead_letters", 10);
   expect(yield* Effect.tryPromise(() => count(db, "dead_letters"))).toBe(10);
   expect(yield* Effect.tryPromise(() => count(db, "deliveries"))).toBe(backlog + 30);
   expect(
@@ -137,8 +140,8 @@ const recoverBacklog = Effect.fn(function* (
       runtime.dispatchFetch("http://proof/replay", { method: "POST" })
     )).status
   ).toBe(202);
-  yield* waitForCount(db, "handoffs", backlog);
-  yield* waitForCount(db, "deliveries", 2 * backlog + 30);
+  yield* waitForCount(recorder, "handoffs", backlog);
+  yield* waitForCount(recorder, "deliveries", 2 * backlog + 30);
   expect(yield* Effect.tryPromise(() => count(db, "handoffs"))).toBe(backlog);
   expect(performance.now() - started).toBeLessThan(40_000);
 

@@ -428,7 +428,9 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     );
 
     expect(seen).toEqual([{ yes: 1 }]);
-    yield* Effect.sleep("1100 millis");
+    yield* owner.exec(
+      "UPDATE weekly_attention SET question_delivered_ms=question_delivered_ms-1100 WHERE question_delivered_ms IS NOT NULL"
+    );
 
     const after = DateTime.subtract(now, { minutes: 1 }),
       later = DateTime.setZoneNamedUnsafe(after, zone);

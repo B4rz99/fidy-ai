@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Option, Record, Redacted, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { categoryIds } from "~/categories/model.pure";
@@ -202,10 +202,6 @@ export const appBearerAs = Effect.fn(function* (runtime: Miniflare, user: Fixtur
   return Redacted.value(session);
 });
 
-const rateLimitedStatus = 429;
-
-const rateLimitRetries = 10;
-
 export const fixtureLedgers = ["full", "worst-case", "history"] as const;
 
 export type FixtureLedger = (typeof fixtureLedgers)[number];
@@ -307,9 +303,15 @@ export const seedFixtureLedger = Effect.fn(function* (
 
   if (!budget.ok) return yield* Effect.die("The fixture Budget was not created");
 
+  const store = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: user.userId })
+  );
+
   yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* (entry, index) {
+      yield* native(() => store.exec("DELETE FROM canonical_request_buckets"));
+
       const recorded = yield* appCall(runtime, "/transactions", {
         authorization,
         body: Option.some({
@@ -319,13 +321,7 @@ export const seedFixtureLedger = Effect.fn(function* (
           counterparty: entry.counterparty,
           occurredAt: now.pipe(DateTime.subtract({ minutes: index }), DateTime.formatIso),
         }),
-      }).pipe(
-        Effect.repeat({
-          while: (response) => response.status === rateLimitedStatus,
-          schedule: Schedule.spaced("1 second"),
-          times: rateLimitRetries,
-        })
-      );
+      });
 
       if (!recorded.ok) {
         return yield* Effect.die(

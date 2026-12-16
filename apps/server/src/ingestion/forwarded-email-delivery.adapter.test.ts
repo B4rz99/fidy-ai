@@ -8,11 +8,11 @@ const heldFetchResponse = (
   status: number,
   finished: () => void
 ): Promise<Response> =>
-  release.pipe(
-    Deferred.await,
-    Effect.as(new Response(null, { status })),
-    Effect.ensuring(Effect.sync(finished)),
-    Effect.runPromise
+  Effect.runPromise(
+    Deferred.await(release).pipe(
+      Effect.as(new Response(null, { status })),
+      Effect.ensuring(Effect.sync(finished))
+    )
   );
 
 it.live("bounds coordinator deliveries while leaving failed messages eligible for redelivery", () =>
@@ -55,11 +55,7 @@ it.live("bounds coordinator deliveries while leaving failed messages eligible fo
       receiveForwardedEmailWork({ messages, coordinator })
     ).pipe(Effect.exit, Effect.forkScoped);
 
-    yield* firstWave.pipe(
-      Deferred.await,
-      Effect.timeout("5 seconds"),
-      Effect.ensuring(Deferred.succeed(pending, undefined))
-    );
+    yield* Effect.ensuring(Deferred.await(firstWave), Deferred.succeed(pending, undefined));
     const outcome = yield* Fiber.join(delivery);
     expect(outcome._tag).toBe("Failure");
     expect(peak).toBeLessThanOrEqual(4);

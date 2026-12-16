@@ -36,7 +36,10 @@ const app = Effect.gen(function* () {
   return { server, inApp };
 });
 
-const storedBearer = Effect.flatMap(Effect.service(SecureStorage), (storage) => storage.read);
+const storedBearer = SecureStorage.pipe(
+  Effect.service,
+  Effect.flatMap((storage) => storage.read)
+);
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "provider login against the local server",
@@ -69,22 +72,26 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         );
 
         const code = yield* inApp(
-          Effect.flatMap(Effect.service(AuthenticationModel), (model) => model.recoveryCode)
+          AuthenticationModel.pipe(
+            Effect.service,
+            Effect.flatMap((model) => model.recoveryCode)
+          )
         ).pipe(Effect.map(Option.getOrThrow));
 
         expect(created.session._tag).toBe("SignedIn");
         expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
 
         const copied = yield* inApp(
-          Effect.flatMap(Effect.service(AuthenticationModel), (model) =>
-            Effect.andThen(model.copyRecoveryCode, model.state)
+          AuthenticationModel.pipe(
+            Effect.service,
+            Effect.flatMap((model) => Effect.andThen(model.copyRecoveryCode, model.state))
           )
         );
 
         expect(copied).toEqual(RecoveryCode.make({ copy: "Copied" }));
         expect(Schema.is(BackupRecoveryCode)(Redacted.value(code))).toBe(true);
 
-        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
         const projected = yield* Schema.encodeEffect(Projection)(created);
 
         expect(projected).not.toContain(bearer);
@@ -110,7 +117,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
         expect(signedIn.authentication).toEqual(choosingLogin);
 
-        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
         const loggedOut = yield* inApp(runCommand(Logout.make({})));
         const client = yield* HttpClient.HttpClient;
 
@@ -190,7 +197,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         yield* inApp(runCommand(Continue.make({ provider: "google", as: "bob" })));
 
-        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
+        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
         const client = yield* HttpClient.HttpClient;
 
         yield* client.execute(

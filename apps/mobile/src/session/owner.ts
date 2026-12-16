@@ -86,7 +86,7 @@ const makeSessionRegistry = Effect.gen(function* () {
   const storage = yield* SecureStorage;
   const registry = yield* SubscriptionRef.make(AtomRegistry.make());
 
-  yield* Effect.addFinalizer(() => Effect.map(SubscriptionRef.get(registry), disposeRegistry));
+  yield* Effect.addFinalizer(() => registry.pipe(SubscriptionRef.get, Effect.map(disposeRegistry)));
 
   const successor = (ended: boolean): AtomRegistry.AtomRegistry => {
     const next = AtomRegistry.make();
@@ -123,8 +123,9 @@ const makeSessionRegistry = Effect.gen(function* () {
   const endIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
     replace(expected, true);
 
-  const retire = Effect.flatMap(SubscriptionRef.get(registry), (current) =>
-    replace(current, false)
+  const retire = registry.pipe(
+    SubscriptionRef.get,
+    Effect.flatMap((current) => replace(current, false))
   );
 
   const writeIfCurrent = <Value, Update>(

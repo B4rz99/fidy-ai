@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Config, Effect, FileSystem, Schema } from "effect";
-import { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 import { native, workerManifest } from "~/test-support/user-store.test-fixture";
 
@@ -29,44 +29,43 @@ const fleet = Effect.fn(function* () {
 
   return Effect.fnUntraced(function* (mode: string) {
     const runtime = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new Miniflare({
-            resourcePersistencePath: location,
-            unsafeInspectDurableObjects: true,
-            workers: [
-              {
-                config: {
-                  name: "watchdog",
-                  type: "worker",
-                  compatibilityDate: "2026-09-08",
-                  compatibilityFlags: ["nodejs_compat"],
-                  manifest: {
-                    mainModule: "entry.mjs",
-                    modules: {
-                      ...fixture.modules,
-                      "entry.mjs": {
-                        type: "esm",
-                        contents: "export {WatchdogFixture} from './index.mjs'; export default {};",
-                      },
+      Effect.sync(() =>
+        localMiniflare({
+          resourcePersistencePath: location,
+          unsafeInspectDurableObjects: true,
+          workers: [
+            {
+              config: {
+                name: "watchdog",
+                type: "worker",
+                compatibilityDate: "2026-09-08",
+                compatibilityFlags: ["nodejs_compat"],
+                manifest: {
+                  mainModule: "entry.mjs",
+                  modules: {
+                    ...fixture.modules,
+                    "entry.mjs": {
+                      type: "esm",
+                      contents: "export {WatchdogFixture} from './index.mjs'; export default {};",
                     },
-                  },
-
-                  exports: { WatchdogFixture: { type: "durable-object", storage: "sqlite" } },
-                  env: {
-                    MAINTENANCE: {
-                      type: "durable-object",
-                      worker: "watchdog",
-                      exportName: "WatchdogFixture",
-                    },
-                    CF_VERSION_METADATA: { type: "version-metadata" },
-                    SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
-                    MODE: { type: "text", value: mode },
                   },
                 },
+
+                exports: { WatchdogFixture: { type: "durable-object", storage: "sqlite" } },
+                env: {
+                  MAINTENANCE: {
+                    type: "durable-object",
+                    worker: "watchdog",
+                    exportName: "WatchdogFixture",
+                  },
+                  CF_VERSION_METADATA: { type: "version-metadata" },
+                  SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
+                  MODE: { type: "text", value: mode },
+                },
               },
-            ],
-          })
+            },
+          ],
+        })
       ),
       (instance) => native(() => instance.dispose())
     );

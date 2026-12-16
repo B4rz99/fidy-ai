@@ -1,7 +1,17 @@
 import { SecureRandom } from "effect/crypto";
 import { BunServices } from "@effect/platform-bun";
 import { layer } from "@effect/vitest";
-import { Data, Deferred, Effect, Layer, Schedule, type Scope, Stream } from "effect";
+import {
+  Clock,
+  Data,
+  Deferred,
+  Effect,
+  FileSystem,
+  Layer,
+  Schedule,
+  type Scope,
+  Stream,
+} from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -17,6 +27,17 @@ const ingressOrigin = "http://127.0.0.1:8787";
 const webOrigin = "http://127.0.0.1:5173";
 
 const HTTP_OK = 200;
+
+const seedAlchemyVersionCheck = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const checkedAt = yield* Clock.currentTimeMillis;
+
+  yield* fs.makeDirectory(`${infrastructureRoot}.alchemy`, { recursive: true });
+  yield* fs.writeFileString(
+    `${infrastructureRoot}.alchemy/version-check.json`,
+    `{"checkedAt":${checkedAt},"distTags":{}}`
+  );
+});
 
 const ansiStyle = new RegExp(String.fromCodePoint(27) + "\\[[0-9;]*m", "gu");
 
@@ -87,6 +108,7 @@ layer(LocalEmulationServices, {
     Effect.gen(function* () {
       const crypto = yield* SecureRandom.SecureRandom;
       const stageId = yield* crypto.uuidV4();
+      yield* seedAlchemyVersionCheck;
 
       const developmentProcess = yield* ChildProcess.make("bun", ["run", "dev"], {
         cwd: infrastructureRoot,

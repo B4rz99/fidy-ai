@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 import { native } from "~/test-support/user-store.test-fixture";
 
@@ -37,33 +37,32 @@ it.live(
     const contents = yield* native(() => output.text());
 
     const runtime = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new Miniflare({
-            workers: [
-              {
-                config: {
-                  type: "worker",
-                  name: "capacity",
-                  compatibilityDate: "2026-09-08",
-                  env: {
-                    PROBE: {
-                      type: "durable-object",
-                      worker: "capacity",
-                      exportName: "CapacityProbe",
-                    },
+      Effect.sync(() =>
+        localMiniflare({
+          workers: [
+            {
+              config: {
+                type: "worker",
+                name: "capacity",
+                compatibilityDate: "2026-09-08",
+                env: {
+                  PROBE: {
+                    type: "durable-object",
+                    worker: "capacity",
+                    exportName: "CapacityProbe",
                   },
-                  exports: { CapacityProbe: { type: "durable-object", storage: "sqlite" } },
-                  manifest: {
-                    mainModule: "worker.mjs",
-                    modules: {
-                      "worker.mjs": { type: "esm", contents: contents + "\nexport default {};" },
-                    },
+                },
+                exports: { CapacityProbe: { type: "durable-object", storage: "sqlite" } },
+                manifest: {
+                  mainModule: "worker.mjs",
+                  modules: {
+                    "worker.mjs": { type: "esm", contents: contents + "\nexport default {};" },
                   },
                 },
               },
-            ],
-          })
+            },
+          ],
+        })
       ),
       (mf) => native(() => mf.dispose())
     );

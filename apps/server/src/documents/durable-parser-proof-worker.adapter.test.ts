@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
 
 const buildProof = (): Promise<string> =>
@@ -33,32 +34,31 @@ it.live(
       const key = "synthetic-proof-key";
 
       const runtime = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new Miniflare({
-              workers: [
-                {
-                  config: {
-                    name,
-                    type: "worker",
-                    compatibilityDate: "2026-09-08",
-                    exports: { XlsxParserProof: { type: "durable-object", storage: "sqlite" } },
-                    env: {
-                      PARSER_PROOF: {
-                        type: "durable-object",
-                        worker: name,
-                        exportName: "XlsxParserProof",
-                      },
-                      XLSX_PROOF_KEY: { type: "text", value: key },
+        Effect.sync(() =>
+          localMiniflare({
+            workers: [
+              {
+                config: {
+                  name,
+                  type: "worker",
+                  compatibilityDate: "2026-09-08",
+                  exports: { XlsxParserProof: { type: "durable-object", storage: "sqlite" } },
+                  env: {
+                    PARSER_PROOF: {
+                      type: "durable-object",
+                      worker: name,
+                      exportName: "XlsxParserProof",
                     },
-                    manifest: {
-                      mainModule: "index.mjs",
-                      modules: { "index.mjs": { contents: module, type: "esm" } },
-                    },
+                    XLSX_PROOF_KEY: { type: "text", value: key },
+                  },
+                  manifest: {
+                    mainModule: "index.mjs",
+                    modules: { "index.mjs": { contents: module, type: "esm" } },
                   },
                 },
-              ],
-            })
+              },
+            ],
+          })
         ),
         (instance) => Effect.tryPromise(() => instance.dispose()).pipe(Effect.orDie)
       );

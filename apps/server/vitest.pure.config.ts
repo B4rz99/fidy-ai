@@ -14,6 +14,7 @@ export default defineConfig({
   },
   test: {
     name: "pure",
+    setupFiles: ["./src/test-support/egress-guard.setup.ts"],
     include: [...PURE_TEST_INCLUDE],
     clearMocks: true,
     environment: "node",

@@ -1,6 +1,6 @@
 import { StartedBrowserLoginPairing, WebAuthApi } from "@fidy/server/client";
 import { it as effectIt } from "@effect/vitest";
-import { Duration, Effect, Fiber, Layer, Schema } from "effect";
+import { Duration, Effect, Fiber, Layer, Schema, type Scope } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { TestClock } from "effect/testing";
@@ -10,6 +10,7 @@ import {
   closeProviderPopup,
   makeProviderPoller,
 } from "@/browser/provider-popup";
+import { browserClientLayer } from "@/transport/browser-client-layer";
 
 const pairing = Schema.decodeUnknownSync(StartedBrowserLoginPairing)({
   pairingId: "30000000-0000-4000-8000-000000000001",
@@ -21,7 +22,11 @@ const pairing = Schema.decodeUnknownSync(StartedBrowserLoginPairing)({
 
 type StatusStandIn = Readonly<{ status: ProviderEndpoints["status"]; checks: () => number }>;
 
-const pendingStatus = (firstAnswerTakes: Duration.Input): Effect.Effect<StatusStandIn> =>
+const apiOrigin = "https://api.test.fidyapp.com";
+
+const pendingStatus = (
+  firstAnswerTakes: Duration.Input
+): Effect.Effect<StatusStandIn, never, Scope.Scope> =>
   Effect.gen(function* () {
     const seen = { checks: 0 };
 
@@ -35,9 +40,17 @@ const pendingStatus = (firstAnswerTakes: Duration.Input): Effect.Effect<StatusSt
       })
     );
 
-    const client = yield* HttpApiClient.make(WebAuthApi, {
-      baseUrl: "https://api.test.fidyapp.com",
-    }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, answer)));
+    const transport = yield* Layer.build(
+      browserClientLayer({
+        apiOrigin,
+        httpClient: Layer.succeed(HttpClient.HttpClient, answer),
+        boundary: "web-auth",
+      })
+    );
+
+    const client = yield* HttpApiClient.make(WebAuthApi, { baseUrl: apiOrigin }).pipe(
+      Effect.provideContext(transport)
+    );
 
     return { status: client.providerAuthentication.status, checks: () => seen.checks };
   });
@@ -58,7 +71,7 @@ effectIt.effect(
       yield* TestClock.adjust("1 millis");
       expect(yield* Fiber.join(next)).toEqual({ status: "pending" });
       expect(checks()).toBe(2);
-    })
+    }).pipe(Effect.scoped)
 );
 
 effectIt.effect("measures the provider verification interval from the pending answer", () =>
@@ -75,7 +88,7 @@ effectIt.effect("measures the provider verification interval from the pending an
     yield* TestClock.adjust("1 millis");
     expect(yield* Fiber.join(next)).toEqual({ status: "pending" });
     expect(checks()).toBe(2);
-  })
+  }).pipe(Effect.scoped)
 );
 
 it("closes an app-opened popup without reading its cross-origin location", () => {

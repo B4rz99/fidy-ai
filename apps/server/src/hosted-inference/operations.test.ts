@@ -320,7 +320,11 @@ it.effect.each([Cause.die("provider defect"), Cause.interrupt()])(
           generate: () =>
             Ref.update(attempts, (count) => count + 1).pipe(
               Effect.andThen(
-                Effect.failCause(Cause.combine(Cause.fail(retryableUnavailable()), terminalCause))
+                retryableUnavailable().pipe(
+                  Cause.fail,
+                  Cause.combine(terminalCause),
+                  Effect.failCause
+                )
               )
             ),
         })
@@ -363,8 +367,10 @@ it.effect("consumes structured authority for mixed provider failures", () =>
         generateStructured: () =>
           Ref.update(attempts, (count) => count + 1).pipe(
             Effect.andThen(
-              Effect.failCause(
-                Cause.combine(Cause.fail(retryableUnavailable()), Cause.die("uncertain"))
+              retryableUnavailable().pipe(
+                Cause.fail,
+                Cause.combine(Cause.die("uncertain")),
+                Effect.failCause
               )
             )
           ),

@@ -14,7 +14,7 @@ it("disambiguates siblings, transport containers and reserved options without ac
     query: Schema.Struct({ id: Schema.Boolean }),
   });
 
-  const plan = deriveFlags(Schema.toJsonSchemaDocument(schema));
+  const plan = schema.pipe(Schema.toJsonSchemaDocument, deriveFlags);
   expect(plan.flags.map((flag) => flag.name)).toEqual([
     "payload-input",
     "payload-json",
@@ -22,16 +22,12 @@ it("disambiguates siblings, transport containers and reserved options without ac
     "query-id",
   ]);
 
-  const nested = deriveFlags(
-    Schema.toJsonSchemaDocument(
-      Schema.Struct({
-        payload: Schema.Struct({
-          left: Schema.Struct({ categoryId: Schema.Boolean }),
-          right: Schema.Struct({ categoryId: Schema.Boolean }),
-        }),
-      })
-    )
-  );
+  const nested = Schema.Struct({
+    payload: Schema.Struct({
+      left: Schema.Struct({ categoryId: Schema.Boolean }),
+      right: Schema.Struct({ categoryId: Schema.Boolean }),
+    }),
+  }).pipe(Schema.toJsonSchemaDocument, deriveFlags);
 
   expect(nested.flags.map((flag) => flag.name)).toEqual(["left-category-id", "right-category-id"]);
   expect(
@@ -53,7 +49,7 @@ it("preserves omitted defaults, explicit false, zero and empty text for the owni
     }),
   });
 
-  const plan = deriveFlags(Schema.toJsonSchemaDocument(schema));
+  const plan = schema.pipe(Schema.toJsonSchemaDocument, deriveFlags);
   expect(plan.flags.map(({ name, required }) => ({ name, required }))).toEqual([
     { name: "enabled", required: false },
     { name: "count", required: false },
@@ -81,7 +77,7 @@ it("a schema extension generates new help and assembly without a parallel field 
     }),
   });
 
-  const plan = deriveFlags(Schema.toJsonSchemaDocument(schema));
+  const plan = schema.pipe(Schema.toJsonSchemaDocument, deriveFlags);
   expect(plan.flags).toMatchObject([
     {
       name: "page-size",
@@ -112,7 +108,7 @@ it("keeps complex unions, arrays, unconstrained and free-text strings on structu
     }),
   });
 
-  const plan = deriveFlags(Schema.toJsonSchemaDocument(schema));
+  const plan = schema.pipe(Schema.toJsonSchemaDocument, deriveFlags);
   expect(plan.flags).toEqual([]);
   expect(plan.structured.map((field) => field.path)).toEqual([
     ["payload", "calls"],

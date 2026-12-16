@@ -31,7 +31,7 @@ export const WeeklyComparison = Schema.Struct({
       value.change === changeFor(order) &&
       BigDecimal.equals(
         value.absoluteDelta.amount,
-        BigDecimal.abs(BigDecimal.subtract(value.current.amount, value.previous.amount))
+        value.current.amount.pipe(BigDecimal.subtract(value.previous.amount), BigDecimal.abs)
       )
     );
   })

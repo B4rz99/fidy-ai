@@ -340,7 +340,7 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     if (frozen === undefined) return yield* Effect.die("Missing frozen digest report");
 
     const items = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Schema.Array(Schema.Struct({ counterparty: Schema.String })))
+      Schema.Struct({ counterparty: Schema.String }).pipe(Schema.Array, Schema.fromJsonString)
     )(frozen.items);
 
     expect(items.map((item) => item.counterparty)).toEqual(["Banco", "Café"]);

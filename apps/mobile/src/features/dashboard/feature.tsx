@@ -9,7 +9,8 @@ import { DashboardScreen } from "./screen";
 
 const withModel = <A,>(
   use: (model: DashboardModel["Service"]) => Effect.Effect<A>
-): Effect.Effect<A, never, DashboardModel> => Effect.flatMap(Effect.service(DashboardModel), use);
+): Effect.Effect<A, never, DashboardModel> =>
+  DashboardModel.pipe(Effect.service, Effect.flatMap(use));
 
 const reload = withModel((model) => model.reload);
 

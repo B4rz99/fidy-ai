@@ -181,7 +181,10 @@ export const ConfirmationDay = Schema.Struct({
 })
   .check(
     Schema.makeFilter((day) => {
-      const start = DateTime.startOf(DateTime.setZoneNamedUnsafe(day.from, day.timeZone), "day");
+      const start = day.from.pipe(
+        DateTime.setZoneNamedUnsafe(day.timeZone),
+        DateTime.startOf("day")
+      );
 
       return (
         DateTime.formatIsoDate(start) === day.localDate &&

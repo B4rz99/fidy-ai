@@ -658,11 +658,11 @@ const offerConnection = Effect.fn(function* (
   return yield* reply(inbound, {
     kind: "confirm_on_web",
     exchange: Option.some(step.exchange),
-    before: contain(
-      Effect.asVoid(
-        sql`UPDATE whatsapp_consent_exchanges SET decision='accepted',decision_message=${consent.decisionMessage},disclosure_message=${consent.disclosureMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt},user_id=${step.user} WHERE id=${step.exchange} AND decision IS NULL`
-      )
-    ),
+    before:
+      sql`UPDATE whatsapp_consent_exchanges SET decision='accepted',decision_message=${consent.decisionMessage},disclosure_message=${consent.disclosureMessage},decided_at_ms=${consent.decidedAt},decision_received_at_ms=${consent.receivedAt},user_id=${step.user} WHERE id=${step.exchange} AND decision IS NULL`.pipe(
+        Effect.asVoid,
+        contain
+      ),
   });
 });
 
@@ -796,11 +796,14 @@ const applyAccept = (
 ): Effect.Effect<Response, CallerUnavailable, Admission> =>
   ExchangePurpose.$match(purpose, {
     Signup: () =>
-      Effect.flatMap(contain(reserveSignup(inbound, exchange)), (reserved) =>
-        Option.match(reserved, {
-          onNone: () => admit(inbound, context),
-          onSome: (user) => resumeSignup(inbound, user, context),
-        })
+      reserveSignup(inbound, exchange).pipe(
+        contain,
+        Effect.flatMap((reserved) =>
+          Option.match(reserved, {
+            onNone: () => admit(inbound, context),
+            onSome: (user) => resumeSignup(inbound, user, context),
+          })
+        )
       ),
     Connect: ({ user, code }) =>
       contain(offerConnection(inbound, { exchange, user, code }, context.users)),
@@ -839,11 +842,12 @@ const applyStep = (
           return yield* reply(inbound, {
             kind,
             exchange: Option.none(),
-            before: contain(
-              Option.match(close, {
+            before: close.pipe(
+              Option.match({
                 onNone: () => Effect.void,
                 onSome: (exchange) => forgetExchangeSends(exchange),
-              })
+              }),
+              contain
             ),
           });
         })
@@ -857,10 +861,11 @@ const applyStep = (
       ExchangePurpose.$match(purpose, {
         Signup: () => resumeSignup(inbound, user, context),
         Connect: () =>
-          contain(
-            Effect.flatMap(resumeConnection(inbound, user, context), (connected) =>
+          resumeConnection(inbound, user, context).pipe(
+            Effect.flatMap((connected) =>
               Option.match(connected, { onNone: () => answered("settled"), onSome: routed })
-            )
+            ),
+            contain
           ),
       }),
   });
@@ -870,14 +875,20 @@ const resumeSignup = (
   user: UserId,
   context: Readonly<{ users: Users; now: number }>
 ): Effect.Effect<Response, CallerUnavailable, Admission> =>
-  Effect.flatMap(contain(commitSignup(inbound, user, context.users)), (created) =>
-    created === "released"
-      ? Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
-          CallerStep.$is("Resume")(step)
-            ? contain(answered("conflict"))
-            : applyStep(inbound, step, context)
-        )
-      : contain(routed(user))
+  commitSignup(inbound, user, context.users).pipe(
+    contain,
+    Effect.flatMap((created) =>
+      created === "released"
+        ? decide(inbound, context.now).pipe(
+            contain,
+            Effect.flatMap((step) =>
+              CallerStep.$is("Resume")(step)
+                ? contain(answered("conflict"))
+                : applyStep(inbound, step, context)
+            )
+          )
+        : contain(routed(user))
+    )
   );
 
 const replayable = (step: CallerStep): boolean =>
@@ -889,12 +900,17 @@ const admit = (
   inbound: CallerInbound,
   context: Readonly<{ users: Users; now: number }>
 ): Effect.Effect<Response, CallerUnavailable, Admission> =>
-  Effect.flatMap(contain(decide(inbound, context.now)), (step) =>
-    Effect.flatMap(replayable(step) ? contain(findReplay(inbound)) : Effect.succeedNone, (replay) =>
-      Option.match(replay, {
-        onSome: (outcome) => contain(answered(outcome)),
-        onNone: () => applyStep(inbound, step, context),
-      })
+  decide(inbound, context.now).pipe(
+    contain,
+    Effect.flatMap((step) =>
+      Effect.flatMap(
+        replayable(step) ? contain(findReplay(inbound)) : Effect.succeedNone,
+        (replay) =>
+          Option.match(replay, {
+            onSome: (outcome) => contain(answered(outcome)),
+            onNone: () => applyStep(inbound, step, context),
+          })
+      )
     )
   );
 

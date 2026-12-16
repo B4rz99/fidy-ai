@@ -110,7 +110,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           expect(signedIn.session).toEqual(fixtureUser(server.users.alice));
 
           const stored = yield* inApp(SecureStorage.use((storage) => storage.read));
-          const bearer = Redacted.value(Option.getOrThrow(stored));
+          const bearer = stored.pipe(Option.getOrThrow, Redacted.value);
           const registry = yield* inApp(WebSessionOwner.use((owner) => owner.registry));
 
           const projected = yield* Schema.encodeEffect(Projection)({
@@ -151,7 +151,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         yield* inApp(runCommand(Login.make({ as: "alice" })));
 
         const stored = yield* inApp(SecureStorage.use((storage) => storage.read));
-        const bearer = Redacted.value(Option.getOrThrow(stored));
+        const bearer = stored.pipe(Option.getOrThrow, Redacted.value);
         const client = yield* HttpClient.HttpClient;
 
         const revoked = yield* client.execute(

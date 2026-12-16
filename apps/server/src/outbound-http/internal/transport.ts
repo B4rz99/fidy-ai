@@ -131,10 +131,10 @@ const collectResponse = (
 
   const read =
     declaredLength > maximumBytes
-      ? Effect.scoped(
-          Stream.toPull(response.stream).pipe(
-            Effect.andThen(Effect.fail(new BoundedBytesExceeded({ maximumBytes })))
-          )
+      ? response.stream.pipe(
+          Stream.toPull,
+          Effect.andThen(Effect.fail(new BoundedBytesExceeded({ maximumBytes }))),
+          Effect.scoped
         )
       : collectBoundedBytes(response.stream, maximumBytes);
 
@@ -173,7 +173,10 @@ const rejectedStatus = 400;
 const responseStatus = (exit: TransportExit): Option.Option<TelemetryHttpStatus> => {
   const status = Exit.isSuccess(exit)
     ? Option.some(exit.value.status)
-    : Option.flatMap(Cause.findErrorOption(exit.cause), (failure) => failure.responseStatus);
+    : exit.cause.pipe(
+        Cause.findErrorOption,
+        Option.flatMap((failure) => failure.responseStatus)
+      );
 
   return Option.flatMap(status, Schema.decodeUnknownOption(TelemetryHttpStatus));
 };
@@ -236,26 +239,29 @@ const observeProviderAttempt = (
   provider: OutboundHttpProvider,
   work: Effect.Effect<OutboundHttpResponse, OutboundHttpFailure>
 ): Effect.Effect<OutboundHttpResponse, OutboundHttpFailure> =>
-  Effect.flatMap(Effect.serviceOption(Telemetry), (service) =>
-    Option.match(service, {
-      onNone: () => work,
-      onSome: (telemetry) =>
-        telemetry.span(
-          {
-            component: "api",
-            operation: "provider.request",
-            trigger: "api",
-            spanOperation: "http.client",
-            workKind: "provider_call",
-            metadata: ProviderSpanMetadata.make({
-              provider,
-              attempt: TelemetryAttempt.make(1),
-              status: Option.none(),
-            }),
-          },
-          Effect.onExit(work, (exit) => recordProviderExit(telemetry, exit))
-        ),
-    })
+  Telemetry.pipe(
+    Effect.serviceOption,
+    Effect.flatMap((service) =>
+      Option.match(service, {
+        onNone: () => work,
+        onSome: (telemetry) =>
+          telemetry.span(
+            {
+              component: "api",
+              operation: "provider.request",
+              trigger: "api",
+              spanOperation: "http.client",
+              workKind: "provider_call",
+              metadata: ProviderSpanMetadata.make({
+                provider,
+                attempt: TelemetryAttempt.make(1),
+                status: Option.none(),
+              }),
+            },
+            Effect.onExit(work, (exit) => recordProviderExit(telemetry, exit))
+          ),
+      })
+    )
   );
 
 const suppressHeaders = (): boolean => false;

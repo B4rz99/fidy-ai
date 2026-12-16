@@ -33,8 +33,9 @@ const localDate = (value: string, timeZone: string): Option.Option<Date> =>
 const selectedDate = (date: Option.Option<Date>, timeZone: string): string =>
   Option.isNone(date)
     ? ""
-    : DateTime.formatIsoDate(
-        DateTime.setZone(DateTime.makeUnsafe(date.value), DateTime.zoneMakeNamedUnsafe(timeZone))
+    : DateTime.makeUnsafe(date.value).pipe(
+        DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)),
+        DateTime.formatIsoDate
       );
 
 const dateLabel = (value: string): string =>

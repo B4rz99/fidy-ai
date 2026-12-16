@@ -162,7 +162,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           provider
             .fetch("https://fixture.invalid/tools")
             .then((reply) => reply.json())
-            .then(Schema.decodeUnknownSync(Schema.Array(Schema.String)));
+            .then(Schema.String.pipe(Schema.Array, Schema.decodeUnknownSync));
 
         const offered = yield* native(tools);
 

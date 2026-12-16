@@ -242,7 +242,11 @@ const settleHandoff = Effect.fn(function* (
     yield* sql`SELECT a.id FROM connection_attempts a JOIN connections c ON c.id=a.connection_id WHERE a.id=${claim.id} AND c.state='Connecting' AND c.user_id=${claim.user} AND a.expires_at_ms>${now} AND NOT EXISTS(SELECT 1 FROM connection_attempts n WHERE n.connection_id=c.id AND n.rowid>a.rowid) AND NOT EXISTS(SELECT 1 FROM consent_history h WHERE h.user_id=c.user_id AND h.record_type='processing_withdrawal' AND h.rowid>${claim.withdrawal})`;
 
   const safe = authorized && registered && current !== undefined ? handoff : Option.none();
-  const url = Option.getOrNull(Option.map(safe, (value) => value.url));
+
+  const url = safe.pipe(
+    Option.map((value) => value.url),
+    Option.getOrNull
+  );
 
   const expiry = Option.match(handoff, {
     onNone: () => now,

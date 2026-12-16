@@ -80,7 +80,7 @@ const reviewPlans = Effect.fn(function* (
 
   return {
     effect: "Revisa estos cambios. Se aplicarán juntos.\n" + effects.join("\n"),
-    revision: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+    revision: yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(
       revisions
     ),
   };

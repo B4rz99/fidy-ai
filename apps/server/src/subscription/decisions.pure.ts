@@ -68,7 +68,7 @@ export const renewalPeriod = (
   const zone = DateTime.zoneMakeNamedUnsafe(input.timeZone);
   const original = DateTime.setZone(input.originalStartsAt, zone);
   const start = DateTime.toParts(original);
-  const boundary = DateTime.toParts(DateTime.setZone(input.previousEndsAt, zone));
+  const boundary = input.previousEndsAt.pipe(DateTime.setZone(zone), DateTime.toParts);
   const years = boundary.year - start.year;
   const monthsPerYear = 12;
 

@@ -5,7 +5,7 @@ import { caseDeadlines, parseDate } from "./calendar";
 const bogotaZone = DateTime.zoneMakeNamedUnsafe("America/Bogota");
 
 const localDate = (atMs: number): string =>
-  DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(atMs), bogotaZone));
+  DateTime.makeUnsafe(atMs).pipe(DateTime.setZone(bogotaZone), DateTime.formatIsoDate);
 
 const refuse = (): Effect.Effect<never, RegisterFailure> =>
   Effect.fail(RegisterFailure.make({ reason: "InvalidTransition" }));

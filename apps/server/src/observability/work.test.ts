@@ -192,7 +192,7 @@ it.effect(
       yield* Effect.exit(
         telemetry.observeWork(
           options,
-          Effect.failCause(Cause.combine(Cause.fail("failure"), Cause.interrupt()))
+          Cause.fail("failure").pipe(Cause.combine(Cause.interrupt()), Effect.failCause)
         )
       );
       const runExit = Effect.runPromiseExitWith(yield* Effect.context<never>());

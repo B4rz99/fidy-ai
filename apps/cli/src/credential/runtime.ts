@@ -41,7 +41,7 @@ const storageUnavailable = (): CliFailure =>
 const inconsistent = (): CliFailure =>
   new CliFailure({ reason: "StorageInconsistent", cause: Option.none() });
 
-const grantCodec = Schema.fromJsonString(Schema.toCodecJson(SavedGrant));
+const grantCodec = SavedGrant.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 const boundedBearer = TokenBearer.check(Schema.isMaxLength(maximumBearerCharacters));
 
@@ -129,7 +129,9 @@ const loadCredential = Effect.fn(function* (
 
   if (Option.isNone(grant) || Option.isNone(secret)) return yield* inconsistent();
 
-  const bearer = yield* Schema.decodeEffect(boundedBearer)(Redacted.value(secret.value)).pipe(
+  const bearer = yield* secret.value.pipe(
+    Redacted.value,
+    Schema.decodeEffect(boundedBearer),
     Effect.mapError(inconsistent)
   );
 

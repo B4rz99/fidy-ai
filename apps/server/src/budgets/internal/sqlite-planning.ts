@@ -54,10 +54,9 @@ export const localMonth = ({
   now,
   zone,
 }: Readonly<{ now: DateTime.Utc; zone: IanaTimeZone }>): string =>
-  DateTime.formatIsoDate(DateTime.setZone(now, DateTime.zoneMakeNamedUnsafe(zone))).slice(
-    0,
-    monthLength
-  );
+  now
+    .pipe(DateTime.setZone(DateTime.zoneMakeNamedUnsafe(zone)), DateTime.formatIsoDate)
+    .slice(0, monthLength);
 
 export const currentUserMonth = Effect.fn(function* (user: UserId, current: number) {
   const sql = yield* SqliteClient;
@@ -134,9 +133,9 @@ const groupPrecision = Effect.fn(function* (
 ) {
   const sql = yield* SqliteClient;
 
-  const selected = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
-    ids
-  );
+  const selected = yield* Schema.encodeEffect(
+    Schema.String.pipe(Schema.Array, Schema.fromJsonString)
+  )(ids);
 
   const members = sql`user_id=${user} AND (group_name=${name} OR category_id IN (SELECT value FROM json_each(${selected})))`;
 
@@ -258,7 +257,7 @@ const updateGroup = Effect.fn(function* (user: UserId, input: UpdateBudgetInput,
   if (input.groupName === undefined) return;
   const sql = yield* SqliteClient;
 
-  const ids = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+  const ids = yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(
     input.groupCategoryIds ?? []
   );
 
@@ -401,7 +400,7 @@ const budgetReview = Effect.fn(function* ({
 
   if (budget === undefined) return yield* budgetUnavailable();
 
-  const keys = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+  const keys = yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(
     members
   );
 

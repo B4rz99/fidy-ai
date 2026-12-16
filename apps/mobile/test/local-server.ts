@@ -28,5 +28,8 @@ export const localServer = Effect.gen(function* () {
 
   const ready = yield* server.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead);
 
-  return yield* Schema.decodeEffect(LocalServer)(Option.getOrElse(ready, () => ""));
+  return yield* ready.pipe(
+    Option.getOrElse(() => ""),
+    Schema.decodeEffect(LocalServer)
+  );
 });

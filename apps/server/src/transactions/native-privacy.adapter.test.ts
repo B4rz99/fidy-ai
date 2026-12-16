@@ -83,7 +83,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(page.next).not.toBeNull();
 
         const cursor = yield* Schema.encodeEffect(
-          Schema.toCodecJson(Schema.NullOr(PrivacyTransactionCursor))
+          PrivacyTransactionCursor.pipe(Schema.NullOr, Schema.toCodecJson)
         )(page.next);
 
         const peer = yield* privacyRequest(runtime, cursor, {

@@ -13,7 +13,11 @@ const segmentOf = (pathname: string): string => (pathname === "/" ? "index" : pa
 const pathnameOf = (segment: string): string => (segment === "index" ? "/" : `/${segment}`);
 
 const observeRoute = (route: AppRoute): void =>
-  run(Effect.flatMap(Effect.service(Navigator), (navigator) => navigator.observe(route)));
+  Navigator.pipe(
+    Effect.service,
+    Effect.flatMap((navigator) => navigator.observe(route)),
+    run
+  );
 
 const observeFocus: NonNullable<NativeTabsProps["screenListeners"]> = ({ route }) => ({
   focus: () =>

@@ -38,8 +38,10 @@ export const budgetPercentage = ({
     100,
     Math.max(
       0,
-      BigDecimal.toNumberUnsafe(
-        BigDecimal.multiply(BigDecimal.divideUnsafe(spent, cap), BigDecimal.make(100n, 0))
+      spent.pipe(
+        BigDecimal.divideUnsafe(cap),
+        BigDecimal.multiply(BigDecimal.make(100n, 0)),
+        BigDecimal.toNumberUnsafe
       )
     )
   );
@@ -147,10 +149,10 @@ export const summaryFigures = ({
           )
         ),
         budgeted: format(cap),
-        balance: format(BigDecimal.subtract(income, expenses)),
-        unallocated: format(BigDecimal.subtract(income, cap)),
+        balance: income.pipe(BigDecimal.subtract(expenses), format),
+        unallocated: income.pipe(BigDecimal.subtract(cap), format),
         overallocated: BigDecimal.isGreaterThan(cap, income),
-        allocationAmount: format(BigDecimal.abs(BigDecimal.subtract(income, cap))),
+        allocationAmount: income.pipe(BigDecimal.subtract(cap), BigDecimal.abs, format),
         remaining: format(remaining),
         over: BigDecimal.isNegative(remaining),
         percentage: BigDecimal.isZero(cap) ? 0 : budgetPercentage({ cap, spent: expenses }),

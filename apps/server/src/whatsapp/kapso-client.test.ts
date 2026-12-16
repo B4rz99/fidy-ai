@@ -71,14 +71,14 @@ it.effect.each(["123456789", "987654321"])(
           );
           expect(body.biz_opaque_callback_data).toBe("22222222-2222-4222-8222-222222222222");
 
-          return Effect.succeed(
+          return request.pipe(
             testOutboundTransportResponse(
-              request,
               Response.json({
                 messaging_product: "whatsapp",
                 messages: [{ id: "wamid.sandbox-hosted" }],
               })
-            )
+            ),
+            Effect.succeed
           );
         }),
       });
@@ -123,7 +123,7 @@ it.effect("fails closed before provider egress when a sandbox caller has no phon
     }).pipe(Effect.exit);
 
     const unannotatedExit = Exit.isFailure(exit)
-      ? Exit.fail(Option.getOrThrow(Cause.findErrorOption(exit.cause)))
+      ? exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow, Exit.fail)
       : exit;
 
     assert.deepStrictEqual(
@@ -162,14 +162,14 @@ it.effect("addresses the fixed voice failure reply to the authenticated sandbox 
           "No pude procesar la nota de voz. Envíala de nuevo o escríbeme."
         );
 
-        return Effect.succeed(
+        return request.pipe(
           testOutboundTransportResponse(
-            request,
             Response.json({
               messaging_product: "whatsapp",
               messages: [{ id: "wamid.voice-refusal" }],
             })
-          )
+          ),
+          Effect.succeed
         );
       }),
     });
@@ -366,7 +366,7 @@ it.effect("uses to only in explicit sandbox phone mode", () =>
 it.effect("returns validated provider evidence at the local completion time", () =>
   Effect.gen(function* () {
     const completedAt = DateTime.makeUnsafe("2026-09-01T12:34:56.000Z");
-    yield* TestClock.setTime(DateTime.toEpochMillis(completedAt));
+    yield* completedAt.pipe(DateTime.toEpochMillis, TestClock.setTime);
 
     const service = makeService(
       fakeOutboundHttp(() =>
@@ -551,7 +551,7 @@ it.effect("maps redirect responses to closed definitive failures", () =>
         const exit = yield* service.sendText(sendInput()).pipe(Effect.exit);
 
         const unannotatedExit = Exit.isFailure(exit)
-          ? Exit.fail(Option.getOrThrow(Cause.findErrorOption(exit.cause)))
+          ? exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow, Exit.fail)
           : exit;
 
         assert.deepStrictEqual(

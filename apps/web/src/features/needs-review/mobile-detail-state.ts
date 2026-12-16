@@ -48,13 +48,14 @@ export const useMobileReviewDetail = ({
   };
 
   const returnFocus = (): Option.Option<HTMLElement> =>
-    Option.orElse(
-      Option.filter(Option.fromNullishOr(opener.current), (element) => element.isConnected),
-      () =>
+    Option.fromNullishOr(opener.current).pipe(
+      Option.filter((element) => element.isConnected),
+      Option.orElse(() =>
         Option.orElse(
           Option.fromNullishOr(grid.current?.querySelector<HTMLElement>('[aria-current="true"]')),
           () => Option.fromNullishOr(document.getElementById(returnFocusId))
         )
+      )
     );
 
   return { mobile, open, choose, grid, close: (): void => setOpen(false), returnFocus };

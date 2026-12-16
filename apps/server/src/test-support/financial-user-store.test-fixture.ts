@@ -270,8 +270,9 @@ const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, 
 
   if (existing !== undefined) return existing;
 
-  const runtime = yield* Scope.provide(sharedScope)(
-    Effect.flatMap(platform, (create) => create(ceiling))
+  const runtime = yield* platform.pipe(
+    Effect.flatMap((create) => create(ceiling)),
+    Scope.provide(sharedScope)
   );
 
   byCeiling.set(ceiling, runtime);

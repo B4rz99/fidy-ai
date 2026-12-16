@@ -245,9 +245,9 @@ const notifySavedCorrection = (
 
   const search = Schema.decodeUnknownOption(TransactionSearch)(router.latestLocation.search);
 
-  const date = Option.getOrElse(
-    Option.map(search, (value) => value.date ?? ""),
-    () => ""
+  const date = search.pipe(
+    Option.map((value) => value.date ?? ""),
+    Option.getOrElse(() => "")
   );
 
   const excluded = transactions.filter(

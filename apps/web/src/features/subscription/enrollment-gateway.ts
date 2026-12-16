@@ -333,13 +333,11 @@ const submitNewSource = (input: NewSourceInput): Promise<PaymentSubmission> => {
           }).pipe(Effect.ensuring(Effect.sync(() => Redacted.wipeUnsafe(cardToken))))
         )
       ),
-    executionOptions(
-      Option.getOrUndefined(
-        Option.map(
-          Option.orElse(fields.signal, () => signal),
-          (fieldSignal) => AbortSignal.any([fieldSignal, ...Option.toArray(signal)])
-        )
-      )
+    fields.signal.pipe(
+      Option.orElse(() => signal),
+      Option.map((fieldSignal) => AbortSignal.any([fieldSignal, ...Option.toArray(signal)])),
+      Option.getOrUndefined,
+      executionOptions
     )
   );
 };
@@ -378,7 +376,7 @@ const makeSubmit = (
 
     try {
       if (!reserveCard(authorizedCards, enrollment, fields)) {
-        clearNequiPhone(Option.getOrUndefined(fields));
+        fields.pipe(Option.getOrUndefined, clearNequiPhone);
 
         return Promise.reject(new EnrollmentSubmissionFailed());
       }
@@ -387,7 +385,7 @@ const makeSubmit = (
       const common = submissionFacts(paymentRequests, enrollment, billingEmail);
 
       if (enrollment.paymentSourceMode === "reuse") {
-        clearNequiPhone(Option.getOrUndefined(fields));
+        fields.pipe(Option.getOrUndefined, clearNequiPhone);
 
         return completed(
           paymentRequests,
@@ -397,7 +395,7 @@ const makeSubmit = (
               client.subscriptionEnrollment.submit({
                 payload: { paymentSourceMode: "reuse", ...common },
               }),
-            executionOptions(Option.getOrUndefined(signal))
+            signal.pipe(Option.getOrUndefined, executionOptions)
           )
         );
       }
@@ -418,7 +416,7 @@ const makeSubmit = (
         })
       );
     } catch (error) {
-      clearNequiPhone(Option.getOrUndefined(fields));
+      fields.pipe(Option.getOrUndefined, clearNequiPhone);
       throw error;
     }
   };
@@ -536,7 +534,7 @@ const makeStartDaviplata = (
               client,
               submitApproved: submitDaviplata(client, paymentRequests, { enrollment, facts }),
             });
-          }).pipe(Effect.catch((error) => Effect.succeed(daviplataSetupFailure(error)))),
+          }).pipe(Effect.catch((error) => error.pipe(daviplataSetupFailure, Effect.succeed))),
         { signal: fields.signal }
       )
       .then((result) => {

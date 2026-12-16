@@ -63,7 +63,7 @@ const call: HostedContextSection = HostedContextSection.Transcript({
   entry: CanonicalToolCallEntry.make({ ...toolStep, input: {} }),
 });
 
-const recallOutput = Schema.encodeSync(Schema.toCodecJson(OperationResponse(RecallOutput)))(
+const recallOutput = Schema.encodeSync(RecallOutput.pipe(OperationResponse, Schema.toCodecJson))(
   Schema.decodeSync(OperationResponse(RecallOutput))({
     data: [
       {

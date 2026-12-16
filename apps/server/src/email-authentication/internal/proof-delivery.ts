@@ -23,46 +23,44 @@ export const sendClaimedProof = (
       id: string;
     }>
 ): Promise<ProviderCertainty> =>
-  Effect.runPromiseExit(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fetcher = yield* installedProviderFetch({
-          provider: "resend",
-          environment: input.environment,
-          telemetry: cloudflareWorkerTelemetry,
-        });
+  Effect.gen(function* () {
+    const fetcher = yield* installedProviderFetch({
+      provider: "resend",
+      environment: input.environment,
+      telemetry: cloudflareWorkerTelemetry,
+    });
 
-        const services = yield* Layer.build(
-          EmailDelivery.layer.pipe(
-            Layer.provide(
-              OutboundHttp.resendLayer(Redacted.make(input.environment.RESEND_API_KEY))
-            ),
-            Layer.provide(OutboundHttpLive)
-          )
-        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetcher));
+    const services = yield* Layer.build(
+      EmailDelivery.layer.pipe(
+        Layer.provide(OutboundHttp.resendLayer(Redacted.make(input.environment.RESEND_API_KEY))),
+        Layer.provide(OutboundHttpLive)
+      )
+    ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetcher));
 
-        return yield* Context.get(services, EmailDelivery).send({
-          purpose: input.purpose,
-          to: input.to,
-          combinedCode: input.combinedCode,
-          idempotencyKey: input.id,
-        });
-      })
-    ).pipe(
+    return yield* Context.get(services, EmailDelivery).send({
+      purpose: input.purpose,
+      to: input.to,
+      combinedCode: input.combinedCode,
+      idempotencyKey: input.id,
+    });
+  })
+    .pipe(
+      Effect.scoped,
       observeWorkerExecution({
         environment: workerRelease(input.environment),
         telemetry: cloudflareWorkerTelemetry,
         operation: "emailAuthentication.processPairingDelivery",
         parent: input.parent,
-      })
+      }),
+      Effect.runPromiseExit
     )
-  ).then((outcome): ProviderCertainty => {
-    if (Exit.isSuccess(outcome)) return "accepted";
+    .then((outcome): ProviderCertainty => {
+      if (Exit.isSuccess(outcome)) return "accepted";
 
-    return outcome.cause.reasons.length > 0 &&
-      outcome.cause.reasons.every(
-        (reason) => Cause.isFailReason(reason) && reason.error.certainty === "rejected"
-      )
-      ? "rejected"
-      : "ambiguous";
-  });
+      return outcome.cause.reasons.length > 0 &&
+        outcome.cause.reasons.every(
+          (reason) => Cause.isFailReason(reason) && reason.error.certainty === "rejected"
+        )
+        ? "rejected"
+        : "ambiguous";
+    });

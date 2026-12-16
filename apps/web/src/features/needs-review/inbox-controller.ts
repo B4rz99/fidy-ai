@@ -72,9 +72,9 @@ const selectedItem = ({
 }: Readonly<{ selection: Option.Option<Item["id"]>; view: Workspace }>): Option.Option<
   Item["id"]
 > =>
-  Option.orElse(
-    Option.filter(selection, (id) => view.items.some((item) => item.id === id)),
-    () => Option.fromUndefinedOr(view.items[0]?.id)
+  selection.pipe(
+    Option.filter((id) => view.items.some((item) => item.id === id)),
+    Option.orElse(() => Option.fromUndefinedOr(view.items[0]?.id))
   );
 
 const selectionAfterDecision = ({

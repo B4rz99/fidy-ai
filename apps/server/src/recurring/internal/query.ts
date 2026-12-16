@@ -65,7 +65,7 @@ export const pageData = ({
     const rows = yield* Schema.decodeUnknownEffect(Schema.Array(Row))(raw);
 
     const series = yield* Effect.forEach(rows.slice(0, pageSize), (row) =>
-      Schema.decodeEffect(Schema.fromJsonString(Schema.toCodecJson(RecurringSeries)))(
+      Schema.decodeEffect(RecurringSeries.pipe(Schema.toCodecJson, Schema.fromJsonString))(
         row.series_json
       )
     );

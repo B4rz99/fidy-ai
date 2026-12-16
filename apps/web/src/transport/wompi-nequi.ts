@@ -103,7 +103,9 @@ const initiateAuthorization = (
   origin: string
 ): ReturnType<typeof requestToken> =>
   Effect.gen(function* () {
-    const phone = yield* Schema.decodeEffect(PhoneNumber)(Redacted.value(input.phoneNumber)).pipe(
+    const phone = yield* input.phoneNumber.pipe(
+      Redacted.value,
+      Schema.decodeEffect(PhoneNumber),
       Effect.mapError(failure)
     );
 
@@ -166,7 +168,7 @@ const waitForApproval = (
       yield* Effect.sleep("3 seconds");
       checks++;
       current = yield* requestToken({
-        url: `${origin}/v1/tokens/nequi/${encodeURIComponent(Redacted.value(token))}`,
+        url: `${origin}/v1/tokens/nequi/${token.pipe(Redacted.value, encodeURIComponent)}`,
         publicKey: input.publicKey,
         fetchImplementation: input.fetchImplementation,
         body: Option.none(),

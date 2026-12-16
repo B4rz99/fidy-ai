@@ -46,29 +46,21 @@ export const planFields = ({ form, timeZone }: FormPlan): Schema.JsonObject => {
     firstDate: formValue(form, "firstDate"),
     cardPayment: formValue(form, "cardPayment") === "yes",
     ...optional,
-    ...Option.match(
-      Option.flatMap(
-        Option.liftPredicate(amountMode, (mode) => mode !== "unknown"),
-        () => plannedMoney({ text: formValue(form, "amount"), currency })
-      ),
-      {
+    ...Option.liftPredicate(amountMode, (mode) => mode !== "unknown").pipe(
+      Option.flatMap(() => plannedMoney({ text: formValue(form, "amount"), currency })),
+      Option.match({
         onNone: () => ({}),
         onSome: (money) => ({ money: encodeMoney(money) }),
-      }
+      })
     ),
-    ...Option.match(
-      Option.flatMap(
-        Option.liftPredicate(frequency, (cadence) => cadence === "twice-monthly"),
-        () =>
-          Option.all([
-            parseMonthDay(formValue(form, "day1")),
-            parseMonthDay(formValue(form, "day2")),
-          ])
+    ...Option.liftPredicate(frequency, (cadence) => cadence === "twice-monthly").pipe(
+      Option.flatMap(() =>
+        Option.all([parseMonthDay(formValue(form, "day1")), parseMonthDay(formValue(form, "day2"))])
       ),
-      {
+      Option.match({
         onNone: () => ({}),
         onSome: (monthDays) => ({ monthDays }),
-      }
+      })
     ),
   };
 };

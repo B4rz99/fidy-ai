@@ -11,8 +11,8 @@ export const displayDocument = ({
   now: DateTime.Utc;
 }>): RecurringDocument => {
   if (!compact) return document;
-  const from = DateTime.formatIsoDateUtc(DateTime.subtract(now, { days: 1 }));
-  const through = DateTime.formatIsoDateUtc(DateTime.add(now, { days: 1 }));
+  const from = now.pipe(DateTime.subtract({ days: 1 }), DateTime.formatIsoDateUtc);
+  const through = now.pipe(DateTime.add({ days: 1 }), DateTime.formatIsoDateUtc);
 
   return {
     ...document,

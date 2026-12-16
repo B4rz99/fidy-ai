@@ -289,7 +289,7 @@ const CreatedConsent = Schema.Struct({
   Data: Schema.Struct({
     ConsentId: BancolombiaAuthorizationInput.fields.consentId,
     Status: Schema.optionalKey(Schema.Literal("AwaitingAuthorization")),
-    Permissions: Schema.optionalKey(Schema.Array(Schema.String)),
+    Permissions: Schema.String.pipe(Schema.Array, Schema.optionalKey),
     ExpirationDateTime: Schema.optionalKey(UtcTimestamp),
   }),
 });
@@ -376,8 +376,9 @@ export const authorizeBancolombiaSandbox = (
 > =>
   Effect.gen(function* () {
     yield* Schema.decodeEffect(AuthorizationProof)(input);
-    yield* Schema.decodeEffect(Schema.toType(BancolombiaConsentProfile))(
-      Redacted.value(input.profile)
+    yield* input.profile.pipe(
+      Redacted.value,
+      Schema.decodeEffect(Schema.toType(BancolombiaConsentProfile))
     );
     const now = yield* Clock.currentTimeMillis;
 

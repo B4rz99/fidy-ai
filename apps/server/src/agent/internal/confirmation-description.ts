@@ -178,7 +178,7 @@ const describeMemoryChange = (
     const found = yield* load(context)(
       "memory.recall",
       {},
-      Schema.Struct({ data: Schema.Array(Schema.toCodecJson(Memory)) })
+      Schema.Struct({ data: Memory.pipe(Schema.toCodecJson, Schema.Array) })
     );
 
     const memory = Option.flatMap(found, ({ data }) =>
@@ -215,7 +215,7 @@ const describeKeywordChange = (
       const found = yield* load(context)(
         "categories.listKeywordRules",
         {},
-        Schema.Struct({ data: Schema.Array(Schema.toCodecJson(KeywordRule)) })
+        Schema.Struct({ data: KeywordRule.pipe(Schema.toCodecJson, Schema.Array) })
       );
 
       previous = Option.flatMap(found, ({ data }) =>
@@ -649,7 +649,7 @@ const describeRecurringChange = (
     }
 
     const today = yield* DateTime.now;
-    let date = DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(today, context.timeZone));
+    let date = today.pipe(DateTime.setZoneNamedUnsafe(context.timeZone), DateTime.formatIsoDate);
 
     if ("date" in edit) date = edit.date;
 
@@ -747,7 +747,7 @@ const reviewName = (
     const rows = yield* load(context)(
       "ingestion.listNeedsReviewItems",
       { query: { status: "pending", limit: 100 } },
-      Schema.Struct({ data: Schema.Array(Schema.toCodecJson(NeedsReviewItem)) })
+      Schema.Struct({ data: NeedsReviewItem.pipe(Schema.toCodecJson, Schema.Array) })
     );
 
     if (Option.isNone(rows)) return Option.none();

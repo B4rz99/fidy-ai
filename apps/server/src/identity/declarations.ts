@@ -9,7 +9,7 @@ import { OperationResponse, Unavailable } from "~/public-http/declarations";
 
 export const CurrentUserMetadata = Schema.Struct({
   ...OperationResponse(User).fields,
-  categories: Schema.OptionFromOptionalKey(Schema.Array(Category)),
+  categories: Category.pipe(Schema.Array, Schema.OptionFromOptionalKey),
 }).annotate({ identifier: "CurrentUserMetadata" });
 
 export const IdentityGroup = HttpApiGroup.make("identity").add(

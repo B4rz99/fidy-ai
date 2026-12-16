@@ -181,11 +181,14 @@ export const turnPromptInternal = ({
 }: Readonly<{ occurredAt: DateTime.Utc; timeZone: string }>): string =>
   `El turno comenzó en ${DateTime.formatIso(occurredAt)}. Usa este instante como valor ` +
   `predeterminado cuando el Usuario no indique cuándo ocurrió una Transaction. ` +
-  Option.match(DateTime.setZoneNamed(occurredAt, timeZone), {
-    onNone: () => "No interpretes fechas relativas sin una zona IANA válida.",
-    onSome: (local) =>
-      `La fecha local de hoy en ${timeZone} es ${DateTime.formatIsoDate(local)}. Resuelve hoy y ayer desde esa fecha local, nunca desde la fecha UTC. No tienes acceso a la fecha ni a la configuración del dispositivo del Usuario.`,
-  });
+  occurredAt.pipe(
+    DateTime.setZoneNamed(timeZone),
+    Option.match({
+      onNone: () => "No interpretes fechas relativas sin una zona IANA válida.",
+      onSome: (local) =>
+        `La fecha local de hoy en ${timeZone} es ${DateTime.formatIsoDate(local)}. Resuelve hoy y ayer desde esa fecha local, nunca desde la fecha UTC. No tienes acceso a la fecha ni a la configuración del dispositivo del Usuario.`,
+    })
+  );
 
 type TranscriptResultEntry = Pick<CanonicalToolResultEntry, "toolCallId" | "operation" | "outcome">;
 
@@ -327,7 +330,7 @@ const projectEvidenceSection = (
     ProactiveReply: ({ entry }) => [
       quotedUserContext(
         "proactive_reply",
-        Schema.encodeSync(Schema.fromJsonString(Schema.toCodecJson(ProactiveTranscriptEntry)))(
+        Schema.encodeSync(ProactiveTranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString))(
           entry
         )
       ),

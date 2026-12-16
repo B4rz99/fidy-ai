@@ -152,11 +152,12 @@ const ReviewDirection = ({ draft, change, locked }: Props): JSX.Element => (
       id="review-direction"
       label="Tipo de transacción"
       value={Option.getOrElse(draft.direction, () => "")}
-      triggerLabel={Option.some(
-        Option.match(draft.direction, {
+      triggerLabel={draft.direction.pipe(
+        Option.match({
           onNone: () => "Selecciona el tipo",
           onSome: (value) => (value === "outflow" ? "Salida" : "Entrada"),
-        })
+        }),
+        Option.some
       )}
       leading={null}
       width="full"

@@ -12,10 +12,11 @@ it.effect("runs inference with the Turn's services instead of a separate runtime
   const controller = new AbortController();
 
   return Effect.gen(function* () {
-    const result = yield* exitOnAbort(
-      Effect.map(TurnContext, ({ value }) => value),
-      controller.signal
-    ).pipe(Effect.provideService(TurnContext, { value: "turn-local" }));
+    const result = yield* TurnContext.pipe(
+      Effect.map(({ value }) => value),
+      exitOnAbort(controller.signal),
+      Effect.provideService(TurnContext, { value: "turn-local" })
+    );
 
     assert.deepStrictEqual(result, Exit.succeed("turn-local"));
   });

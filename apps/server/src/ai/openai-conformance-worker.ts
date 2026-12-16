@@ -34,10 +34,13 @@ const handler = {
         const failure =
           Cause.hasDies(exit.cause) || Cause.hasInterrupts(exit.cause)
             ? { check: "internal", category: "UnexpectedFailure" }
-            : Option.getOrElse(Cause.findErrorOption(exit.cause), () => ({
-                check: "internal" as const,
-                category: "UnexpectedFailure" as const,
-              }));
+            : exit.cause.pipe(
+                Cause.findErrorOption,
+                Option.getOrElse(() => ({
+                  check: "internal" as const,
+                  category: "UnexpectedFailure" as const,
+                }))
+              );
 
         return Response.json(
           {

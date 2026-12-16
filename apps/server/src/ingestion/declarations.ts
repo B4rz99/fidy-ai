@@ -236,7 +236,7 @@ export const IngestionGroup = HttpApiGroup.make("ingestion")
           Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
         ),
       }),
-      success: OperationResponse(Schema.Array(NeedsReviewItem)),
+      success: NeedsReviewItem.pipe(Schema.Array, OperationResponse),
     })
       .annotate(
         OpenApi.Description,

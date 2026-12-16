@@ -162,13 +162,9 @@ const ModelJsonArray = Schema.Array(Schema.Json);
 const HostModelRequest = Schema.Struct({
   tools: Schema.optionalKey(ModelJsonArray),
   input: Schema.optionalKey(ModelJsonArray),
-  messages: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        content: Schema.optionalKey(Schema.Union([Schema.String, ModelJsonArray])),
-      })
-    )
-  ),
+  messages: Schema.Struct({
+    content: Schema.optionalKey(Schema.Union([Schema.String, ModelJsonArray])),
+  }).pipe(Schema.Array, Schema.optionalKey),
 });
 
 const ClaudeToolResult = Schema.Struct({
@@ -295,16 +291,19 @@ const safeFailureReason = <E>(cause: Cause.Cause<E>): string => {
     if (known.includes(message)) return message;
   }
 
-  return Option.match(Cause.findErrorOption(cause), {
-    onNone: () => "internal_failure",
-    onSome: (error) => {
-      if (isModelFixtureFailure(error)) return error.reason;
+  return cause.pipe(
+    Cause.findErrorOption,
+    Option.match({
+      onNone: () => "internal_failure",
+      onSome: (error) => {
+        if (isModelFixtureFailure(error)) return error.reason;
 
-      if (isNativeBoundaryFailure(error)) return "native_io_failure";
+        if (isNativeBoundaryFailure(error)) return "native_io_failure";
 
-      return "platform_failure";
-    },
-  });
+        return "platform_failure";
+      },
+    })
+  );
 };
 
 const foreign = <A>(run: () => Promise<A>): Effect.Effect<A, NativeBoundaryFailure> =>

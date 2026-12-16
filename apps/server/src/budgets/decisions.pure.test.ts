@@ -93,15 +93,11 @@ it("uses exact Money at the 80% boundary without rounding or reopening a mark", 
 });
 
 it("does not compare a threshold with spending in another Currency", () => {
-  const result = Effect.runSync(
-    Effect.result(
-      advanceBudgetLatch({
-        budget,
-        spent: money("100", Currency.make("USD")),
-        latch: initialLatch(),
-      })
-    )
-  );
+  const result = advanceBudgetLatch({
+    budget,
+    spent: money("100", Currency.make("USD")),
+    latch: initialLatch(),
+  }).pipe(Effect.result, Effect.runSync);
 
   expect(Result.isFailure(result) ? result.failure._tag : undefined).toBe("CurrencyMismatch");
 });
@@ -121,15 +117,11 @@ it("latches exactly eighty percent before the full cap and never reopens it afte
 });
 
 it("refuses to calculate status from spending in another Currency", () => {
-  const outcome = Effect.runSync(
-    Effect.result(
-      calculateBudgetStatus({
-        budget,
-        spent: money("250", Currency.make("USD")),
-        period,
-      })
-    )
-  );
+  const outcome = calculateBudgetStatus({
+    budget,
+    spent: money("250", Currency.make("USD")),
+    period,
+  }).pipe(Effect.result, Effect.runSync);
 
   const failure = Result.isFailure(outcome) ? outcome.failure : undefined;
 

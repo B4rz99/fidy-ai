@@ -508,9 +508,9 @@ export const observeWorkerRequest: {
 
 const WorkTraceEnvelope = Schema.Struct({ traceContext: Schema.optionalKey(Schema.Unknown) });
 
-export const captureWorkTrace: Effect.Effect<WorkerTraceProjection> = Effect.flatMap(
-  Effect.serviceOption(Telemetry),
-  (service) =>
+export const captureWorkTrace: Effect.Effect<WorkerTraceProjection> = Telemetry.pipe(
+  Effect.serviceOption,
+  Effect.flatMap((service) =>
     Option.match(service, {
       onNone: () => Effect.succeed({}),
       onSome: (telemetry) =>
@@ -521,6 +521,7 @@ export const captureWorkTrace: Effect.Effect<WorkerTraceProjection> = Effect.fla
           })
         ),
     })
+  )
 );
 
 export const workTraceParent = (payload: unknown): WorkerTraceContinuation["parent"] => {
@@ -582,17 +583,16 @@ const projectWorkTrace = (payload: unknown): Effect.Effect<WorkerTraceProjection
       }
     });
 
-    return Option.match(
+    return parent.pipe(
       Option.filter(
-        parent,
         (value) =>
           value.capturedAtUnixMilliseconds <= now &&
           now - value.capturedAtUnixMilliseconds <= maximumTelemetryDurationMilliseconds
       ),
-      {
+      Option.match({
         onNone: () => ({}),
         onSome: (traceContext) => ({ traceContext }),
-      }
+      })
     );
   });
 

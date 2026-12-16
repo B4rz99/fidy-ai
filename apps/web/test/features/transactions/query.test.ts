@@ -59,8 +59,8 @@ it.live(
         yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(5));
 
         const period = {
-          from: DateTime.makeUnsafe(DateTime.formatIso(from)),
-          to: DateTime.makeUnsafe(DateTime.formatIso(to)),
+          from: from.pipe(DateTime.formatIso, DateTime.makeUnsafe),
+          to: to.pipe(DateTime.formatIso, DateTime.makeUnsafe),
           timeZone: "America/Bogota",
         };
 
@@ -121,9 +121,9 @@ it.live(
       const transport = Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request) => {
-          const cursor = Option.getOrElse(
-            UrlParams.getFirst(request.urlParams, "cursor"),
-            () => ""
+          const cursor = request.urlParams.pipe(
+            UrlParams.getFirst("cursor"),
+            Option.getOrElse(() => "")
           );
 
           const page = Number(cursor.slice(-2)) + 1;
@@ -272,9 +272,9 @@ it.live(
             requests.push(
               lookup
                 ? "lookup"
-                : Option.getOrElse(
-                    UrlParams.getFirst(request.urlParams, "from"),
-                    () => "missing period"
+                : request.urlParams.pipe(
+                    UrlParams.getFirst("from"),
+                    Option.getOrElse(() => "missing period")
                   )
             );
 

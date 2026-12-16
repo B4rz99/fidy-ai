@@ -99,7 +99,7 @@ export type AnonymizedEmailIngestSample = typeof AnonymizedEmailIngestSample.Typ
 export const StatementMappingSample = Schema.Struct({
   sourceFormat: StatementSourceFormat,
   headers: Schema.NonEmptyArray(Schema.String),
-  sampleRows: Schema.Array(Schema.Array(Schema.String)).check(
+  sampleRows: Schema.String.pipe(Schema.Array, Schema.Array).check(
     Schema.isMaxLength(maximumMappingSampleRows)
   ),
 });

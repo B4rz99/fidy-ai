@@ -237,7 +237,7 @@ const collectBoundedBytes = Effect.fn(function* (
   const declaredLength = Number(response.headers["content-length"] ?? 0);
 
   if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) {
-    yield* Effect.scoped(Stream.toPull(response.stream).pipe(Effect.asVoid));
+    yield* response.stream.pipe(Stream.toPull, Effect.asVoid, Effect.scoped);
 
     return yield* responseFailure(response.request, response, "response body too large");
   }
@@ -675,11 +675,9 @@ export const browserHttpClientLayer: {
     boundary: BrowserHttpBoundary,
     apiOrigin: string
   ): Layer.Layer<HttpClient.HttpClient> =>
-    HttpClient.layerMergedContext(
-      Effect.map(HttpClient.HttpClient, (client) =>
-        makePolicyClient(ownNativeResponses(client), apiOrigin, boundary)
-      )
-    ).pipe(
+    HttpClient.HttpClient.pipe(
+      Effect.map((client) => makePolicyClient(ownNativeResponses(client), apiOrigin, boundary)),
+      HttpClient.layerMergedContext,
       Layer.provide(
         httpClient.pipe(
           Layer.provide(

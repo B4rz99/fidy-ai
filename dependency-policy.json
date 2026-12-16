@@ -33,12 +33,6 @@
       "until": "2026-12-29T00:00:00Z"
     },
     {
-      "name": "@effect/tsgo",
-      "manifest": "package.json",
-      "reason": "0.73.4 and later report the effect(missedPipeableOpportunity) diagnostic, already set to error in tsconfig.base.json, at 303 more sites across unchanged CLI, server, web and script code (reproduced 2026-11-30). On 2026-12-15 the newest installable release was 0.76.0, and neither CODING_STANDARDS.md nor .patterns settles whether to rewrite those sites in pipeable style or lower the diagnostic's severity; that decision is open on issue #2618. Apply the decision, then rerun typecheck before updating.",
-      "until": "2027-01-15T00:00:00Z"
-    },
-    {
       "name": "@interfere/landmines",
       "manifest": "package.json",
       "reason": "0.4.0 moves the plugin to the package root (the /testing subpath is gone), and its no-flake-masking rule reports every testTimeout and hookTimeout inside a Vitest `test` object: 7 project deadlines in apps/mobile, apps/server, apps/server/tools/cloudflare, infra/cloudflare and scripts vitest configs (rule source read on 2026-12-15). The rule's only exemption is its per-file `allow` count, which the install-anti-slop skill forbids. Decide on issue #2618 whether to move workerd startup into owned fixtures and drop those deadlines or to admit them, then update the plugin import, rerun lint and the Cloudflare suites, and take the update.",

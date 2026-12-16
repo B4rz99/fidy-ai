@@ -19,31 +19,39 @@ import { signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, headlessApp, nativeHttpClient } from "@/runtime";
-import { localServer } from "./local-server";
+import { type LocalServer, localServer, perTestFixture, useLocalServer } from "./local-server";
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
 
-const app = Effect.gen(function* () {
-  const server = yield* localServer;
+type AppFixture = Readonly<{
+  server: LocalServer;
+  inApp: <A, E>(effect: Effect.Effect<A, E, HeadlessApp>) => Effect.Effect<A, E>;
+}>;
 
-  const services = yield* Layer.build(
-    headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+const useApp = (): Effect.Effect<AppFixture> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
+
+      const services = yield* Layer.build(
+        headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+      );
+
+      const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
+        Effect.provideContext(effect, services);
+
+      return { server, inApp };
+    })
   );
 
-  const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
-    Effect.provideContext(effect, services);
-
-  return { server, inApp };
-});
-
-const storedBearer = SecureStorage.pipe(
-  Effect.service,
-  Effect.flatMap((storage) => storage.read)
-);
+const storedBearer = Effect.flatMap(Effect.service(SecureStorage), (storage) => storage.read);
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "provider login against the local server",
   (it) => {
+    useLocalServer();
+    const app = useApp();
+
     it.effect("signup records Consent, shows the recovery code once and signs in", () =>
       Effect.gen(function* () {
         const { inApp } = yield* app;
@@ -72,26 +80,22 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         );
 
         const code = yield* inApp(
-          AuthenticationModel.pipe(
-            Effect.service,
-            Effect.flatMap((model) => model.recoveryCode)
-          )
+          Effect.flatMap(Effect.service(AuthenticationModel), (model) => model.recoveryCode)
         ).pipe(Effect.map(Option.getOrThrow));
 
         expect(created.session._tag).toBe("SignedIn");
         expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
 
         const copied = yield* inApp(
-          AuthenticationModel.pipe(
-            Effect.service,
-            Effect.flatMap((model) => Effect.andThen(model.copyRecoveryCode, model.state))
+          Effect.flatMap(Effect.service(AuthenticationModel), (model) =>
+            Effect.andThen(model.copyRecoveryCode, model.state)
           )
         );
 
         expect(copied).toEqual(RecoveryCode.make({ copy: "Copied" }));
         expect(Schema.is(BackupRecoveryCode)(Redacted.value(code))).toBe(true);
 
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
         const projected = yield* Schema.encodeEffect(Projection)(created);
 
         expect(projected).not.toContain(bearer);
@@ -117,7 +121,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
         expect(signedIn.authentication).toEqual(choosingLogin);
 
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
         const loggedOut = yield* inApp(runCommand(Logout.make({})));
         const client = yield* HttpClient.HttpClient;
 
@@ -197,7 +201,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         yield* inApp(runCommand(Continue.make({ provider: "google", as: "bob" })));
 
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+        const bearer = Redacted.value(Option.getOrThrow(yield* inApp(storedBearer)));
         const client = yield* HttpClient.HttpClient;
 
         yield* client.execute(

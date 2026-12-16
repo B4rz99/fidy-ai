@@ -1,18 +1,42 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { describe, expect } from "vitest";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const safeReply = "No pude completar tu solicitud en este momento. Inténtalo más tarde.";
 
-const providerFailure = Effect.fn(function* (mode: string, rounds: number, answer: string) {
-  const { db, provider, now } = yield* journey();
+const providerFailureModes = [
+  "unavailable-after-query",
+  "invalid-after-query",
+  "repair-after-query",
+] as const;
+
+type ProviderFailureMode = (typeof providerFailureModes)[number];
+
+const providerFailureCases: Readonly<
+  Record<ProviderFailureMode, Readonly<{ rounds: number; answer: string }>>
+> = {
+  "unavailable-after-query": { rounds: 2, answer: safeReply },
+  "invalid-after-query": { rounds: 3, answer: safeReply },
+  "repair-after-query": { rounds: 3, answer: "Listo." },
+};
+
+const providerFailure = Effect.fn(function* (
+  base: Effect.Success<ReturnType<typeof journey>>,
+  mode: ProviderFailureMode
+) {
+  const { rounds, answer } = providerFailureCases[mode];
+  const { db, provider, now } = base;
 
   const caller = "CO.13491208655302741918",
     portfolio = "123456789012345",
@@ -208,13 +232,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
-  for (const [mode, rounds, answer] of [
-    ["unavailable-after-query", 2, safeReply],
-    ["invalid-after-query", 3, safeReply],
-    ["repair-after-query", 3, "Listo."],
-  ] as const) {
-    test.effect("preserves one committed query and one WhatsApp reply for provider " + mode, () =>
-      providerFailure(mode, rounds, answer)
-    );
-  }
+  describe("provider failures", () => {
+    const base = perTestFixture(journey());
+
+    for (const mode of providerFailureModes) {
+      test.effect("preserves one committed query and one WhatsApp reply for provider " + mode, () =>
+        Effect.flatMap(base, (value) => providerFailure(value, mode))
+      );
+    }
+  });
 });

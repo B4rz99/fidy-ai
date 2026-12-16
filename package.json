@@ -74,7 +74,7 @@
     "@effect/tsgo": "0.76.0",
     "@effect/vitest": "4.2.1",
     "@enfect/oxlint": "0.10.1",
-    "@interfere/landmines": "0.0.0",
+    "@interfere/landmines": "0.4.0",
     "@oxlint/plugins": "1.97.0",
     "@playwright/test": "1.65.2",
     "@shadcn/lint": "0.2.5",

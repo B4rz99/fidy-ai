@@ -1,9 +1,9 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Config, Effect, FileSystem, Schema } from "effect";
+import { Clock, Config, Effect, Exit, FileSystem, Schema } from "effect";
 import { Miniflare } from "miniflare";
-import { expect } from "vitest";
-import { native, workerManifest } from "~/test-support/user-store.test-fixture";
+import { describe, expect } from "vitest";
+import { native, perTestFixture, workerManifest } from "~/test-support/user-store.test-fixture";
 
 const measureTick =
   Effect.runSync(Config.String("FIDY_MEASURE_WATCHDOG").pipe(Config.withDefault("0"))) === "1";
@@ -101,6 +101,30 @@ const fleet = Effect.fn(function* () {
       ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Ledger))),
     };
   });
+});
+
+const stalledFixedWindows = Effect.gen(function* () {
+  const create = yield* fleet();
+  const fixture = yield* create("held-fixed");
+  yield* fixture.exec(
+    "WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<1000) INSERT INTO lifetime_registry(user_id) SELECT printf('22530000-0000-4000-8000-%012d',i) FROM ids"
+  );
+  const start = yield* Clock.currentTimeMillis;
+
+  return yield* Effect.forEach(
+    Array.from({ length: 10 }, (_, minute) => minute),
+    (minute) =>
+      Effect.gen(function* () {
+        yield* fixture.exec("UPDATE watchdog_progress SET minute=minute-1");
+        const result = yield* Effect.exit(fixture.tick(start + minute * 60000));
+
+        const progress = yield* fixture.exec(
+          "SELECT cursor,halt,attempted,unknown,wraps,defer_fixed FROM watchdog_progress"
+        );
+
+        return { minute, failed: Exit.isFailure(result), progress };
+      })
+  );
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -228,31 +252,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect((yield* fixture.ledger).names.slice(3)).toEqual([user(3)]);
     })
   );
-  test.effect(
-    "covers 1,000 Users in successive five-minute windows with a permanently stalled fixed owner",
-    () =>
-      Effect.gen(function* () {
-        const create = yield* fleet();
-        const fixture = yield* create("held-fixed");
-        yield* fixture.exec(
-          "WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<1000) INSERT INTO lifetime_registry(user_id) SELECT printf('22530000-0000-4000-8000-%012d',i) FROM ids"
-        );
-        const start = yield* Clock.currentTimeMillis;
+  describe("stalled fixed owner", () => {
+    const windows = perTestFixture(stalledFixedWindows);
+    test.effect(
+      "covers 1,000 Users in successive five-minute windows with a permanently stalled fixed owner",
+      () =>
+        Effect.gen(function* () {
+          const observed = yield* windows;
+          const ends = [2, 258, 514, 770, 0, 256, 512, 768, 0, 256];
+          const counts = [2, 256, 256, 256, 230, 256, 256, 256, 232, 256];
 
-        yield* Effect.forEach(
-          Array.from({ length: 10 }, (_, minute) => minute),
-          Effect.fnUntraced(function* (minute) {
-            yield* fixture.exec("UPDATE watchdog_progress SET minute=minute-1");
-            const result = yield* Effect.exit(fixture.tick(start + minute * 60000));
-            expect(result._tag).toBe("Failure");
-            const ends = [2, 258, 514, 770, 0, 256, 512, 768, 0, 256];
-            const counts = [2, 256, 256, 256, 230, 256, 256, 256, 232, 256];
+          for (const { minute, failed, progress } of observed) {
+            expect(failed).toBe(true);
             const end = ends[minute];
-            expect(
-              yield* fixture.exec(
-                "SELECT cursor,halt,attempted,unknown,wraps,defer_fixed FROM watchdog_progress"
-              )
-            ).toEqual([
+            expect(progress).toEqual([
               {
                 cursor: end === 0 || end === undefined ? "" : user(end),
                 halt: "cleanup",
@@ -262,11 +275,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
                 defer_fixed: 1,
               },
             ]);
-          }),
-          { discard: true }
-        );
-      })
-  );
+          }
+        })
+    );
+  });
   test.effect("attempts every individual User in each rolling five-minute window", () =>
     Effect.gen(function* () {
       const create = yield* fleet();

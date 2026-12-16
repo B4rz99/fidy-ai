@@ -6,7 +6,7 @@
       "commit": "13b020367525e8c6efe6cede8f387697b2a8d907",
       "sourceType": "github",
       "skillPath": "skills/install-anti-slop/SKILL.md",
-      "computedHash": "85229cb8f99c6a3cc1071d0e31737fd8c588fcc566b8ab0ed21340e61e48a3ff"
+      "computedHash": "f0c7f265b150811e9413b8af6a596fe331c606ff811e1f9c458de6eb41ef3497"
     },
     "shadcn": {
       "source": "shadcn/ui",

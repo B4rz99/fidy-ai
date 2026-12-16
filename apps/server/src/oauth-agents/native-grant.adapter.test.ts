@@ -5,7 +5,11 @@ import { expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
 import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
 import { nativeGrant, protocolFor, tokenPair } from "./native-grant.test-fixture";
-import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeOAuthPlatform,
+  perTestFixture,
+} from "~/test-support/user-store.test-fixture";
 
 const responseText = (response: Pick<Response, "text">): Effect.Effect<string> =>
   native(() => response.text());
@@ -78,12 +82,13 @@ const holdSubscription = Effect.fn(function* (subscribe: () => ReturnType<typeof
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  const grant = perTestFixture(nativeGrant);
   test.effect(
     "refuses substituted token purpose, credential scope, client and resource without spending a refresh generation",
     () =>
       Effect.gen(function* () {
         const { runtime, owner, client_id, credential, exchange, connectionId, session } =
-          yield* nativeGrant;
+          yield* grant;
 
         const input = {
           client_id,
@@ -136,7 +141,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "releases eight occupied MCP slots at the original credential expiry and accepts a new resident",
     () =>
       Effect.gen(function* () {
-        const { runtime, credential, owner } = yield* nativeGrant;
+        const { runtime, credential, owner } = yield* grant;
 
         const current = yield* Clock.currentTimeMillis,
           originalExpiry = current + 4000;
@@ -173,7 +178,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back local OAuth revocation when its immutable Consent evidence cannot be retained",
     () =>
       Effect.gen(function* () {
-        const { owner, credential, connectionId, runtime, session } = yield* nativeGrant;
+        const { owner, credential, connectionId, runtime, session } = yield* grant;
 
         const facts = (): ReturnType<typeof owner.exec> =>
           owner.exec(
@@ -202,8 +207,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "closes a mounted MCP subscription after %s",
     (reason) =>
       Effect.gen(function* () {
-        const { runtime, credential, connectionId, client_id, exchange, session } =
-          yield* nativeGrant;
+        const { runtime, credential, connectionId, client_id, exchange, session } = yield* grant;
 
         const response = yield* subscription(runtime, credential.access_token);
         expect(response.status).toBe(200);
@@ -295,7 +299,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, owner, session, exchange, client_id, credential, connectionId } =
-          yield* nativeGrant;
+          yield* grant;
 
         const protocol = protocolFor(runtime);
 
@@ -462,11 +466,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  const grant = perTestFixture(nativeGrant);
   test.effect(
     "revokes the winning generation when concurrent refreshes present the same predecessor",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, exchange, client_id, credential } = yield* nativeGrant;
+        const { runtime, owner, exchange, client_id, credential } = yield* grant;
 
         const input = {
           client_id,
@@ -502,7 +507,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, owner, exchange, session, connectionId, client_id, credential } =
-          yield* nativeGrant;
+          yield* grant;
 
         const input = {
           client_id,

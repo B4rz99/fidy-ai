@@ -1,9 +1,8 @@
 import type { Miniflare } from "miniflare";
-import { Effect, Schedule } from "effect";
+import { Clock, Effect, Schedule } from "effect";
 import { alice } from "./financial-user-store.test-fixture";
 import { native } from "./user-store.test-fixture";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
-import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 export const admitPurge = Effect.fn(function* (runtime: Miniflare) {
@@ -34,18 +33,23 @@ export const caseDriver = Effect.fn(function* (runtime: Miniflare) {
   )).getByName(erasureRegistryName);
 
   const step = Effect.fn(function* () {
-    yield* native(() =>
-      storage.exec("UPDATE erasure_cases SET next_check_ms=1 WHERE state<>'ExternalPending'")
-    );
-    yield* native(() => cases.fetch(ownerCheckUrl, { method: "POST" }));
-    yield* native(() => storage.exec("SELECT 1 FROM erasure_cases WHERE next_check_ms=1")).pipe(
+    yield* native(() => storage.exec("SELECT 1 FROM erasure_cases")).pipe(
       Effect.repeat({
-        until: (due) => due.length === 0,
-        times: 100,
+        until: (rows) => rows.length > 0,
+        times: 750,
         schedule: Schedule.spaced("20 millis"),
       })
     );
-    yield* Effect.sleep("400 millis");
+    yield* native(() =>
+      storage.exec("UPDATE erasure_cases SET next_check_ms=1 WHERE state<>'ExternalPending'")
+    );
+    const now = yield* Clock.currentTimeMillis;
+    yield* native(() =>
+      cases.fetch("https://fixture.invalid/case-alarm", {
+        method: "POST",
+        headers: { "fixture-erasure-clock": String(now) },
+      })
+    );
 
     return (yield* native(() => storage.exec("SELECT state FROM erasure_cases")))[0]?.state;
   });

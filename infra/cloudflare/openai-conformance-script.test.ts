@@ -1,7 +1,7 @@
-import { describe } from "vitest";
+import { describe, it } from "vitest";
 import { BunServices } from "@effect/platform-bun";
-import { expect, layer } from "@effect/vitest";
-import { Config, Data, Effect, FileSystem, Match, Option, Schema, Stream } from "effect";
+import { beforeEach, expect } from "@effect/vitest";
+import { Config, Data, Effect, FileSystem, Layer, Match, Option, Schema, Stream } from "effect";
 
 import { ChildProcess } from "effect/process";
 
@@ -42,7 +42,9 @@ type ScriptResult = {
   diagnostic: string;
   gets: number;
   posts: number;
-  directory: string;
+  tmp: ReadonlyArray<string>;
+  settled: boolean;
+  settledReady: boolean;
 };
 
 const failureDiagnostic = (check: string, report: Report): string => {
@@ -79,25 +81,19 @@ const assertDiagnostic = (scenario: Scenario, result: ScriptResult, check?: stri
   });
 };
 
-const assertPrerequisiteFailure = Effect.fn(function* (result: ScriptResult) {
-  const fs = yield* FileSystem.FileSystem;
+const assertPrerequisiteFailure = (result: ScriptResult): void => {
   expect(result.result).toBe(23);
   expect(result.gets).toBe(0);
   expect(result.posts).toBe(0);
   expect(result.output + result.diagnostic).toBe("");
-  expect(yield* fs.exists(`${result.directory}/worker.settled.ready`)).toBe(false);
-});
+  expect(result.settledReady).toBe(false);
+};
 
-const assertOutcome = Effect.fn(function* (
-  scenario: Scenario,
-  result: ScriptResult,
-  check?: string
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const { report, directory } = result;
-  expect(yield* fs.readDirectory(`${directory}/tmp`)).toEqual([]);
+const assertOutcome = (scenario: Scenario, result: ScriptResult, check?: string): void => {
+  const { report } = result;
+  expect(result.tmp).toEqual([]);
 
-  if (report.prerequisiteFailure) return yield* assertPrerequisiteFailure(result);
+  if (report.prerequisiteFailure) return assertPrerequisiteFailure(result);
 
   const passed = scenario === "healthy" && check === undefined;
   expect(result.result).toBe(passed || report.deferred ? 0 : 1);
@@ -105,10 +101,10 @@ const assertOutcome = Effect.fn(function* (
   expect(result.posts).toBe(scenario === "readiness-headers" ? 0 : 1);
   expect(result.output.includes("OpenAI model conformance passed.")).toBe(passed);
   assertDiagnostic(scenario, result, check);
-  expect(yield* fs.exists(`${directory}/worker.settled`)).toBe(true);
-});
+  expect(result.settled).toBe(true);
+};
 
-const exercise = Effect.fn(function* (
+const runExercise = Effect.fn(function* (
   scenario: Scenario,
   check?: string,
   report: Report = strictReport
@@ -262,153 +258,249 @@ const exercise = Effect.fn(function* (
   const result = yield* wait(() => child.exited).pipe(Effect.timeout("20 seconds"));
   const output = yield* wait(() => stdout);
   const diagnostic = yield* wait(() => stderr);
-  yield* assertOutcome(
-    scenario,
-    {
-      report,
-      result,
-      output,
-      diagnostic,
-      gets,
-      posts,
-      directory,
-    },
-    check
-  );
+  const tmp = yield* fs.readDirectory(`${directory}/tmp`);
+  const settled = yield* fs.exists(`${directory}/worker.settled`);
+  const settledReady = yield* fs.exists(`${directory}/worker.settled.ready`);
+
+  return { report, result, output, diagnostic, gets, posts, tmp, settled, settledReady };
 }, Effect.scoped);
 
-describe.concurrent("native conformance lifecycle", () => {
-  layer(BunServices.layer, { excludeTestServices: true })((it) => {
-    for (const scenario of [
-      "readiness-headers",
-      "post-headers",
-      "post-body",
-      "healthy",
-      "refused",
-    ] as const) {
-      it.effect(`settles the native conformance script and owned resources for ${scenario}`, () =>
-        exercise(scenario)
-      );
-    }
+const fixtureHookTimeoutMilliseconds = 30_000;
 
-    for (const check of [
-      "canonical_correction",
-      "canonical_deletion",
-      "canonical_date_only",
-      "canonical_recurring_lifecycle",
-      "canonical_recurring_read",
-      "conversational_es_co",
-    ]) {
-      it.effect(`reports the closed ${check} failure without private content`, () =>
-        exercise("refused", check)
-      );
-    }
+type ExerciseCase = Readonly<{
+  suiteName: string;
+  testName: string;
+  scenario: Scenario;
+  check: Option.Option<string>;
+  report: Report;
+}>;
 
-    it.effect("keeps standalone live verification strict when provider quota is exhausted", () =>
-      exercise("refused", "canonical_query", { ...strictReport, category: "ProviderQuotaExceeded" })
-    );
+const exerciseCase = ({ suiteName, testName, scenario, check, report }: ExerciseCase): void => {
+  describe(suiteName, () => {
+    let result = Option.none<ScriptResult>();
 
-    for (const check of ["canonical_query", "structured_es_co"]) {
-      it.effect(`allows a release to defer quota-exhausted ${check} verification explicitly`, () =>
-        exercise("refused", check, {
-          ...strictReport,
-          category: "ProviderQuotaExceeded",
-          allowQuotaDeferral: true,
-          deferred: true,
-        })
-      );
-    }
+    beforeEach(
+      () =>
+        Effect.gen(function* () {
+          const context = yield* Layer.build(BunServices.layer);
 
-    for (const check of ["configuration", "internal"]) {
-      it.effect(`refuses a quota report from ${check}`, () =>
-        exercise("refused", check, {
-          ...strictReport,
-          category: "ProviderQuotaExceeded",
-          allowQuotaDeferral: true,
-        })
-      );
-    }
-
-    it.effect("refuses quota reports with an unexpected approval revision", () =>
-      exercise("refused", "canonical_query", {
-        ...strictReport,
-        category: "ProviderQuotaExceeded",
-        allowQuotaDeferral: true,
-        revision: "unapproved",
-      })
-    );
-    it.effect("refuses quota reports with an inconsistent HTTP status", () =>
-      exercise("healthy", "canonical_query", {
-        ...strictReport,
-        category: "ProviderQuotaExceeded",
-        allowQuotaDeferral: true,
-      })
-    );
-
-    for (const trailingJson of ["{}", "not-json"]) {
-      it.effect(`refuses a quota report followed by ${trailingJson}`, () =>
-        exercise("refused", "canonical_query", {
-          ...strictReport,
-          category: "ProviderQuotaExceeded",
-          allowQuotaDeferral: true,
-          trailingJson,
-        })
-      );
-    }
-
-    it.effect("does not defer a failed deterministic prerequisite or start live inference", () =>
-      exercise("refused", "canonical_query", {
-        ...strictReport,
-        category: "ProviderQuotaExceeded",
-        allowQuotaDeferral: true,
-        prerequisiteFailure: true,
-      })
-    );
-    it.effect("keeps non-quota provider failures blocking releases", () =>
-      exercise("refused", "canonical_query", {
-        ...strictReport,
-        category: "ProviderUnavailable",
-        allowQuotaDeferral: true,
-      })
-    );
-    it.effect("refuses invalid or raised client deadlines before starting conformance work", () =>
-      Effect.forEach(
-        ["0", "181", "9999", "1.5", "-1", "invalid"],
-        Effect.fnUntraced(function* (timeout) {
-          const child = yield* ChildProcess.make(
-            "bash",
-            [new URL("./scripts/check-openai-conformance.sh", import.meta.url).pathname],
-            {
-              env: {
-                ...Bun.env,
-                HOSTED_AI_MODEL: "fixture-model",
-                OPENAI_API_KEY: "synthetic-fixture-key",
-                OPENAI_CONFORMANCE_TIMEOUT_SECONDS: timeout,
-              },
-              forceKillAfter: "1 second",
-              stdin: "ignore",
-              stdout: "pipe",
-              stderr: "pipe",
-            }
+          result = Option.none();
+          result = Option.some(
+            yield* runExercise(scenario, Option.getOrUndefined(check), report).pipe(
+              Effect.provideContext(context)
+            )
           );
-
-          const result = yield* Effect.all(
-            {
-              status: child.exitCode,
-              stdout: child.stdout.pipe(Stream.decodeText, Stream.mkString),
-              stderr: child.stderr.pipe(Stream.decodeText, Stream.mkString),
-            },
-            { concurrency: "unbounded" }
-          );
-
-          expect(result.status, timeout).toBe(1);
-          expect(result.stderr).toBe(
-            "OpenAI conformance timeout must be an integer from 1 to 180 seconds.\n"
-          );
-          expect(result.stdout).toBe("");
         }),
-        { discard: true }
-      ).pipe(Effect.scoped, Effect.timeout("5 seconds"))
+      fixtureHookTimeoutMilliseconds
     );
+
+    it(testName, () => {
+      assertOutcome(scenario, Option.getOrThrow(result), Option.getOrUndefined(check));
+    });
+  });
+};
+
+const invalidDeadlines = ["0", "181", "9999", "1.5", "-1", "invalid"] as const;
+
+type DeadlineResult = Readonly<{
+  timeout: (typeof invalidDeadlines)[number];
+  status: number;
+  stdout: string;
+  stderr: string;
+}>;
+
+const measureDeadline = Effect.fn(function* (timeout: (typeof invalidDeadlines)[number]) {
+  const child = yield* ChildProcess.make(
+    "bash",
+    [new URL("./scripts/check-openai-conformance.sh", import.meta.url).pathname],
+    {
+      env: {
+        ...Bun.env,
+        HOSTED_AI_MODEL: "fixture-model",
+        OPENAI_API_KEY: "synthetic-fixture-key",
+        OPENAI_CONFORMANCE_TIMEOUT_SECONDS: timeout,
+      },
+      forceKillAfter: "1 second",
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    }
+  );
+
+  return yield* Effect.all(
+    {
+      status: child.exitCode,
+      stdout: Stream.mkString(Stream.decodeText(child.stdout)),
+      stderr: Stream.mkString(Stream.decodeText(child.stderr)),
+    },
+    { concurrency: "unbounded" }
+  ).pipe(Effect.map((result) => ({ timeout, ...result })));
+});
+
+const measureDeadlines = Effect.forEach(invalidDeadlines, measureDeadline, {
+  concurrency: "unbounded",
+}).pipe(Effect.scoped);
+
+describe.concurrent("native conformance lifecycle", () => {
+  for (const scenario of [
+    "readiness-headers",
+    "post-headers",
+    "post-body",
+    "healthy",
+    "refused",
+  ] as const) {
+    exerciseCase({
+      suiteName: `the ${scenario} scenario`,
+      testName: "settles the native conformance script and owned resources",
+      scenario,
+      check: Option.none(),
+      report: strictReport,
+    });
+  }
+
+  for (const check of [
+    "canonical_correction",
+    "canonical_deletion",
+    "canonical_date_only",
+    "canonical_recurring_lifecycle",
+    "canonical_recurring_read",
+    "conversational_es_co",
+  ]) {
+    exerciseCase({
+      suiteName: `the closed ${check} failure`,
+      testName: "reports the closed failure without private content",
+      scenario: "refused",
+      check: Option.some(check),
+      report: strictReport,
+    });
+  }
+
+  exerciseCase({
+    suiteName: "standalone live verification",
+    testName: "keeps standalone live verification strict when provider quota is exhausted",
+    scenario: "refused",
+    check: Option.some("canonical_query"),
+    report: { ...strictReport, category: "ProviderQuotaExceeded" },
+  });
+
+  for (const check of ["canonical_query", "structured_es_co"]) {
+    exerciseCase({
+      suiteName: `explicit deferral for ${check}`,
+      testName: "allows a release to defer quota-exhausted verification explicitly",
+      scenario: "refused",
+      check: Option.some(check),
+      report: {
+        ...strictReport,
+        category: "ProviderQuotaExceeded",
+        allowQuotaDeferral: true,
+        deferred: true,
+      },
+    });
+  }
+
+  for (const check of ["configuration", "internal"]) {
+    exerciseCase({
+      suiteName: `refusing quota reports from ${check}`,
+      testName: "refuses a quota report from a check outside the deferral set",
+      scenario: "refused",
+      check: Option.some(check),
+      report: {
+        ...strictReport,
+        category: "ProviderQuotaExceeded",
+        allowQuotaDeferral: true,
+      },
+    });
+  }
+
+  exerciseCase({
+    suiteName: "unexpected approval revision",
+    testName: "refuses quota reports with an unexpected approval revision",
+    scenario: "refused",
+    check: Option.some("canonical_query"),
+    report: {
+      ...strictReport,
+      category: "ProviderQuotaExceeded",
+      allowQuotaDeferral: true,
+      revision: "unapproved",
+    },
+  });
+
+  exerciseCase({
+    suiteName: "inconsistent HTTP status",
+    testName: "refuses quota reports with an inconsistent HTTP status",
+    scenario: "healthy",
+    check: Option.some("canonical_query"),
+    report: {
+      ...strictReport,
+      category: "ProviderQuotaExceeded",
+      allowQuotaDeferral: true,
+    },
+  });
+
+  for (const trailingJson of ["{}", "not-json"]) {
+    exerciseCase({
+      suiteName: `quota report followed by ${trailingJson}`,
+      testName: "refuses a quota report followed by trailing JSON",
+      scenario: "refused",
+      check: Option.some("canonical_query"),
+      report: {
+        ...strictReport,
+        category: "ProviderQuotaExceeded",
+        allowQuotaDeferral: true,
+        trailingJson,
+      },
+    });
+  }
+
+  exerciseCase({
+    suiteName: "failed deterministic prerequisite",
+    testName: "does not defer a failed deterministic prerequisite or start live inference",
+    scenario: "refused",
+    check: Option.some("canonical_query"),
+    report: {
+      ...strictReport,
+      category: "ProviderQuotaExceeded",
+      allowQuotaDeferral: true,
+      prerequisiteFailure: true,
+    },
+  });
+
+  exerciseCase({
+    suiteName: "non-quota provider failure",
+    testName: "keeps non-quota provider failures blocking releases",
+    scenario: "refused",
+    check: Option.some("canonical_query"),
+    report: {
+      ...strictReport,
+      category: "ProviderUnavailable",
+      allowQuotaDeferral: true,
+    },
+  });
+
+  describe("client deadline validation", () => {
+    let results = Option.none<ReadonlyArray<DeadlineResult>>();
+
+    beforeEach(
+      () =>
+        Effect.gen(function* () {
+          const context = yield* Layer.build(BunServices.layer);
+
+          results = Option.none();
+          results = Option.some(yield* measureDeadlines.pipe(Effect.provideContext(context)));
+        }),
+      fixtureHookTimeoutMilliseconds
+    );
+
+    it("refuses invalid or raised client deadlines before starting conformance work", () => {
+      const observed = Option.getOrThrow(results);
+
+      for (const { timeout, status, stdout, stderr } of observed) {
+        expect(status, timeout).toBe(1);
+        expect(stderr, timeout).toBe(
+          "OpenAI conformance timeout must be an integer from 1 to 180 seconds.\n"
+        );
+        expect(stdout, timeout).toBe("");
+      }
+    });
   });
 });

@@ -1,9 +1,14 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { beforeEach } from "@effect/vitest";
 import {
   type Cause,
   Clock,
+  Context,
   DateTime,
   Effect,
   FileSystem,
+  Layer,
+  Option,
   Predicate,
   Schema,
   type Scope,
@@ -19,16 +24,55 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
 
+const fixtureHookTimeoutMilliseconds = 30_000;
+
+export const perTestFixture = <A, E>(
+  setup: Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope>
+): Effect.Effect<A, E> => {
+  let current = Option.none<A>();
+
+  beforeEach(
+    () =>
+      Effect.gen(function* () {
+        const context = yield* Layer.build(NodeFileSystem.layer);
+        const fs = Context.get(context, FileSystem.FileSystem);
+
+        current = Option.none();
+        current = Option.some(yield* Effect.provideService(setup, FileSystem.FileSystem, fs));
+      }),
+    fixtureHookTimeoutMilliseconds
+  );
+
+  return Effect.suspend(() =>
+    Option.match(current, {
+      onNone: () => Effect.die(new Error("The per-test fixture did not start")),
+      onSome: (value) => Effect.succeed(value),
+    })
+  );
+};
+
+const builds = new Map<string, ReturnType<typeof Bun.build>>();
+
+const buildOnce = (entrypoint: string): ReturnType<typeof Bun.build> => {
+  const cached = builds.get(entrypoint);
+
+  if (cached !== undefined) return cached;
+
+  const build = Bun.build({
+    entrypoints: [entrypoint],
+    target: "browser",
+    external: ["cloudflare:workers", "node:*"],
+  });
+
+  builds.set(entrypoint, build);
+
+  return build;
+};
+
 export const workerManifest = Effect.fn(function* (module: string) {
   const manifestRoot = new URL("../", import.meta.url);
 
-  const result = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL(module, manifestRoot).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-    })
-  );
+  const result = yield* native(() => buildOnce(new URL(module, manifestRoot).pathname));
 
   const output = result.outputs[0];
 
@@ -396,6 +440,7 @@ const connectionPlatformOptions = Effect.fnUntraced(function* (enabled: boolean)
 
 const fixtureModules: Partial<Record<NativeFixture, string>> = {
   "lost-read": "./core-http/lost-read.test-fixture.ts",
+  billing: "./test-support/erasure-worker.test-fixture.ts",
   hosted: "./agent/hosted-alarm.test-fixture.ts",
   "browser-alarm": "./agent/hosted-alarm.test-fixture.ts",
   health: "./maintenance/native-monitor.test-fixture.ts",

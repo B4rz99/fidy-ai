@@ -1,7 +1,19 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { Effect, Exit, Fiber, Layer, Option, Predicate, Schedule, Schema, Tracer } from "effect";
+import {
+  type Context,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Predicate,
+  Schedule,
+  Schema,
+  type Scope,
+  Tracer,
+} from "effect";
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
@@ -12,8 +24,8 @@ import { type AppCommand, type AppState, Login, Logout, Open, State } from "@/co
 import { DashboardSignedOut, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
 import { Inicio, Movimientos } from "@/navigation/routes";
 import { ProviderSheet, SheetDismissed } from "@/features/authentication/contract";
-import { headlessApp, nativeHttpClient } from "@/runtime";
-import { localServer } from "./local-server";
+import { type HeadlessApp, headlessApp, nativeHttpClient } from "@/runtime";
+import { type LocalServer, localServer, perTestFixture, useLocalServer } from "./local-server";
 
 const testBridgePort = 4198;
 
@@ -116,6 +128,72 @@ const seedFullLedger = Effect.fn(function* (fixtures: string) {
   }).pipe(Effect.as(true));
 });
 
+type HeadlessFixture = Readonly<{
+  server: LocalServer;
+  services: Context.Context<HeadlessApp>;
+}>;
+
+const useHeadlessApp = (): Effect.Effect<HeadlessFixture> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
+
+      return {
+        server,
+        services: yield* Layer.build(
+          headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+        ),
+      };
+    })
+  );
+
+type RemoteSession = Readonly<{
+  server: LocalServer;
+  loggedOut: AppState;
+  signedIn: AppState;
+  selected: AppState;
+  category: AppState;
+  movements: AppState;
+  home: AppState;
+  loggedOutAgain: AppState;
+}>;
+
+const useSeededRemoteSession = (): Effect.Effect<RemoteSession> =>
+  perTestFixture(
+    Effect.gen(function* () {
+      const server = yield* localServer;
+
+      const services = yield* Layer.build(
+        headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
+      );
+
+      yield* seedFullLedger(server.fixtures).pipe(Effect.provideContext(services));
+
+      yield* runBridge({ host: "127.0.0.1", port: testBridgePort }).pipe(
+        Effect.provideContext(services),
+        Effect.provideService(ProviderSheet, dismissingSheet),
+        Effect.forkScoped
+      );
+
+      const remote = (command: AppCommand): Effect.Effect<AppState, HostFailure, Scope.Scope> =>
+        sendRemoteCommand(command, {
+          fixtureOrigin: server.fixtures,
+          port: testBridgePort,
+        }).pipe(Effect.provideContext(services));
+
+      return {
+        server,
+        loggedOut: yield* remote(State.make({})),
+        signedIn: yield* remote(Login.make({ as: "alice" })),
+        selected: yield* remote(SelectPeriod.make({ period: "last-month" })),
+        category: yield* remote(OpenCategory.make({ category: restaurantes })),
+        movements: yield* remote(Open.make({ route: Movimientos.make({}) })),
+        home: yield* remote(Open.make({ route: Inicio.make({}) })),
+        loggedOutAgain: yield* remote(Logout.make({})),
+      };
+    }).pipe(Effect.orDie)
+  );
+
 const dismissingSheet = ProviderSheet.of({ open: () => Effect.succeed(SheetDismissed.make({})) });
 
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
@@ -130,36 +208,23 @@ const counterparties = ({ feed }: AppState): ReadonlyArray<string> =>
     ? feed.rows.flatMap((row) => Option.toArray(row.counterparty))
     : [];
 
-it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
-  "fidy-app --remote against a running app",
+const remoteLayer = Layer.merge(BunServices.layer, nativeHttpClient);
+
+it.layer(remoteLayer, { excludeTestServices: true })(
+  "fidy-app --remote against a running app with the full ledger seeded",
   (it) => {
+    useLocalServer();
+    const remoteSession = useSeededRemoteSession();
+
     it.effect("drives the app's own runtime through the development bridge", () =>
       Effect.gen(function* () {
-        const server = yield* localServer;
+        const { server, loggedOut, signedIn, selected, category, movements, home, loggedOutAgain } =
+          yield* remoteSession;
 
-        const services = yield* Layer.build(
-          headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
-        );
-
-        yield* runBridge({ host: "127.0.0.1", port: testBridgePort }).pipe(
-          Effect.provideContext(services),
-          Effect.provideService(ProviderSheet, dismissingSheet),
-          Effect.forkScoped
-        );
-
-        const remote = (
-          command: AppCommand
-        ): Effect.Effect<AppState, HostFailure, HttpClient.HttpClient> =>
-          sendRemoteCommand(command, { fixtureOrigin: server.fixtures, port: testBridgePort });
-
-        expect(yield* remote(State.make({}))).toMatchObject({
+        expect(loggedOut).toMatchObject({
           route: Inicio.make({}),
           dashboard: DashboardSignedOut.make({}),
         });
-
-        expect(yield* seedFullLedger(server.fixtures)).toBe(true);
-
-        const signedIn = yield* remote(Login.make({ as: "alice" }));
 
         expect(signedIn).toMatchObject({
           session: { user: { id: server.users.alice } },
@@ -184,38 +249,42 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           "Cine Colombia",
         ]);
 
-        expect(yield* remote(SelectPeriod.make({ period: "last-month" }))).toMatchObject({
+        expect(selected).toMatchObject({
           dashboard: { period: "last-month", summary: {} },
         });
 
-        expect(yield* remote(OpenCategory.make({ category: restaurantes }))).toMatchObject({
+        expect(category).toMatchObject({
           route: Movimientos.make({ category: restaurantes, period: "last-month" }),
         });
 
-        expect(yield* remote(Open.make({ route: Movimientos.make({}) }))).toMatchObject({
+        expect(movements).toMatchObject({
           route: Movimientos.make({}),
         });
 
-        expect(yield* remote(Open.make({ route: Inicio.make({}) }))).toMatchObject({
+        expect(home).toMatchObject({
           route: Inicio.make({}),
           dashboard: { period: "last-month", summary: {} },
         });
 
-        expect(yield* remote(Logout.make({}))).toMatchObject({
+        expect(loggedOutAgain).toMatchObject({
           dashboard: DashboardSignedOut.make({}),
         });
       })
     );
+  }
+);
+
+it.layer(remoteLayer, { excludeTestServices: true })(
+  "fidy-app --remote against a running app without seeded ledger state",
+  (it) => {
+    useLocalServer();
+    const app = useHeadlessApp();
 
     it.effect("interrupts a login waiting on approval when the remote client leaves", () =>
       Effect.gen(function* () {
-        const server = yield* localServer;
+        const { services } = yield* app;
 
         yield* abandonLoginAtApproval;
-
-        const services = yield* Layer.build(
-          headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
-        );
 
         yield* runBridge({ host: "127.0.0.1", port: abandonedBridgePort }).pipe(
           Effect.provideContext(services),
@@ -234,7 +303,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
     it.effect("refuses browser pages and approvals outside a login", () =>
       Effect.gen(function* () {
-        const server = yield* localServer;
+        const { server } = yield* app;
 
         const pending = yield* sendRemoteCommand(State.make({}), {
           fixtureOrigin: server.fixtures,

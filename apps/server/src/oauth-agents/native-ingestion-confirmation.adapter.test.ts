@@ -3,18 +3,20 @@ import { it } from "@effect/vitest";
 import { Data, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, perTestFixture } from "~/test-support/user-store.test-fixture";
 import { alice } from "~/test-support/financial-user-store.test-fixture";
 import type { ReviewCommand } from "~/ingestion/model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
+
+const grant = perTestFixture(nativeGrant);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds an OAuth review edit to its exact revision and confirms through the User owner",
     () =>
       Effect.gen(function* () {
-        const { owner, runtime, credential } = yield* nativeGrant,
+        const { owner, runtime, credential } = yield* grant,
           id = "30000000-0000-4000-8000-000000000041";
 
         yield* owner.exec(
@@ -78,7 +80,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("invalidates a confirmed statement resolution if a sibling revision changes", () =>
     Effect.gen(function* () {
-      const { owner, runtime, credential } = yield* nativeGrant,
+      const { owner, runtime, credential } = yield* grant,
         submission = "30000000-0000-4000-8000-000000000064",
         first = "30000000-0000-4000-8000-000000000065",
         second = "30000000-0000-4000-8000-000000000066",

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { Effect, Option, Redacted, Schedule } from "effect";
-import { UserStore as NativeUser } from "~/workers/core-worker";
+import { Erasure as NativeErasure, UserStore as NativeUser } from "~/workers/core-worker";
 import {
   type ConnectionAdapters,
   ConnectionAuthorizationUnavailable,
@@ -13,6 +13,24 @@ export * from "~/workers/core-worker";
 const keyCharacters = 43;
 
 const clientId = "10000000-0000-4000-8000-000000000001";
+
+export class Erasure extends NativeErasure {
+  override fetch(request: Request): Promise<Response> {
+    const instant = request.headers.get("fixture-erasure-clock");
+
+    if (instant === null) return super.fetch(request);
+    const original = Date.now;
+    Date.now = (): number => Number(instant);
+
+    return (
+      request.url === "https://fixture.invalid/case-alarm"
+        ? super.alarm().then(() => new Response(null, { status: 204 }))
+        : super.fetch(request)
+    ).finally(() => {
+      Date.now = original;
+    });
+  }
+}
 
 export class ConnectionProviderFixture extends DurableObject {
   private readonly page = Effect.fn({ self: this }, function* () {

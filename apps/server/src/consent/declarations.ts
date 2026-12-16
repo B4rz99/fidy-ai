@@ -86,7 +86,10 @@ export type OAuthGrantConsentSubject = Readonly<{
   userId: UserId;
 }>;
 
-export const PendingDisclosureJson = Schema.fromJsonString(Schema.toCodecJson(DisclosureSnapshot));
+export const PendingDisclosureJson = DisclosureSnapshot.pipe(
+  Schema.toCodecJson,
+  Schema.fromJsonString
+);
 
 export type RevokeOnePATConsentInput = Readonly<{
   session: FreshSessionSubject;

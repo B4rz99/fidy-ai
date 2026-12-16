@@ -1,25 +1,39 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import {
+  type NativeSubject,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
+import { newId } from "~/secret-material/secret-material";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
 import {
+  closeSharedNativeRuntimes,
+  evictRunningObject,
   native,
   nativeHostedPlatform,
   settledCount,
   settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
-import { journey } from "./turn-journey.test-fixture";
+import { hostedProviderControl, journey, sharedHostedJourney } from "./turn-journey.test-fixture";
+
+const bsuidDigits = 20;
+
+const callerOf = (subject: NativeSubject): string =>
+  "CO." + subject.user.replaceAll(/\D/gu, "").padEnd(bsuidDigits, "7").slice(0, bsuidDigits);
 
 const safeReply = "No pude completar tu solicitud en este momento. Inténtalo más tarde.";
 
 const providerFailure = Effect.fn(function* (mode: string, rounds: number, answer: string) {
-  const { db, provider, user, now } = yield* journey();
+  const { db, provider, user, now, alice } = yield* journey(sharedHostedJourney);
 
-  const caller = "CO.13491208655302741918",
+  const caller = callerOf(alice),
     portfolio = "123456789012345",
     message = "wamid." + mode;
 
@@ -87,16 +101,18 @@ const providerFailure = Effect.fn(function* (mode: string, rounds: number, answe
 type Tool = Readonly<{ name: string; arguments: unknown }>;
 
 const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Tool>) {
-  const runtime = yield* (yield* nativeHostedPlatform)();
+  const { runtime } = yield* sharedNativeRuntime(nativeHostedPlatform);
+  const alice = freshSubject();
+  yield* evictRunningObject(runtime, hostedProviderControl);
   const owner = yield* seed(runtime, alice);
   const now = yield* Clock.currentTimeMillis;
 
-  const caller = "CO.13491208655302741918",
+  const caller = callerOf(alice),
     portfolio = "123456789012345";
 
   yield* owner.exec(
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES(?,?,'processing_grant',?,?)",
-    bob.user,
+    newId(),
     alice.user,
     now,
     yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
@@ -148,6 +164,10 @@ const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Too
 
   return { owner, provider, user };
 });
+
+beforeAll(nativeHostedPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

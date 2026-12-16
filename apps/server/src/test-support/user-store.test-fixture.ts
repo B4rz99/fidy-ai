@@ -978,5 +978,26 @@ export const warmSharedNativeRuntime: {
     )
 );
 
+const stoppedObject = "it is not currently running";
+
+type RunningObject = Readonly<{ worker: string; className: string; name: string }>;
+
+export const evictRunningObject: {
+  (object: RunningObject): (runtime: Miniflare) => Effect.Effect<void>;
+  (runtime: Miniflare, object: RunningObject): Effect.Effect<void>;
+} = Function.dual(
+  2,
+  (runtime: Miniflare, { worker, className, name }: RunningObject): Effect.Effect<void> =>
+    native(() =>
+      runtime
+        .unsafeEvictDurableObject(worker, className, { name })
+        .catch((error: unknown) =>
+          Predicate.isError(error) && error.message.includes(stoppedObject)
+            ? undefined
+            : Promise.reject(error)
+        )
+    )
+);
+
 export const closeSharedNativeRuntimes = (): Promise<void> =>
   Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedNatives.clear());

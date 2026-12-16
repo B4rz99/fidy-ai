@@ -1,11 +1,16 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledRows } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeHostedPlatform,
+  settledRows,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
-import { journey } from "./turn-journey.test-fixture";
+import { journey, sharedHostedJourney } from "./turn-journey.test-fixture";
 
 const interrupted = {
   state: "interrupted",
@@ -25,7 +30,7 @@ const signaled = Effect.fn(function* (owner: SignalOwner, url: string) {
 });
 
 const malformedModel = Effect.gen(function* () {
-  const { provider, user, start, state, entries } = yield* journey();
+  const { provider, user, start, state, entries } = yield* journey(sharedHostedJourney);
   yield* native(() => provider.fetch("https://fixture.invalid/malformed"));
   yield* start();
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
@@ -38,7 +43,9 @@ const malformedModel = Effect.gen(function* () {
 });
 
 const expiredReceipt = Effect.gen(function* () {
-  const { db, provider, start, proposal, post, state, entries, now } = yield* journey();
+  const { db, provider, start, proposal, post, state, entries, now } =
+    yield* journey(sharedHostedJourney);
+
   const turnId = yield* start();
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
   const visible = yield* proposal(turnId);
@@ -51,7 +58,9 @@ const expiredReceipt = Effect.gen(function* () {
 });
 
 const liveSession = Effect.gen(function* () {
-  const { db, provider, start, proposal, post, state, entries, now } = yield* journey();
+  const { db, provider, start, proposal, post, state, entries, now, alice, bob } =
+    yield* journey(sharedHostedJourney);
+
   const turnId = yield* start();
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
   const visible = yield* proposal(turnId);
@@ -70,6 +79,8 @@ const cancelInFlight = Effect.fn(function* (
   path: string,
   body: string
 ) {
+  const [alice] = db.subjects;
+
   const user = (yield* native(() =>
     db.runtime.getDurableObjectNamespace("USER_STORE", "core")
   )).getByName(alice.user);
@@ -84,7 +95,14 @@ const cancelInFlight = Effect.fn(function* (
 
   const outstanding = provider.fetch(
     "https://fixture.invalid/browser-" + (path === "" ? "admission" : "progress"),
-    { method: "POST", body }
+    {
+      method: "POST",
+      headers: {
+        "fidy-fixture-cookie": "__Host-fidy_session=" + alice.bearer,
+        "fidy-fixture-session": alice.session,
+      },
+      body,
+    }
   );
 
   yield* signaled(user, "https://fixture.invalid/arrived");
@@ -96,7 +114,7 @@ const cancelInFlight = Effect.fn(function* (
 });
 
 const interruptedAdmission = Effect.gen(function* () {
-  const { db, state, entries, provider } = yield* journey();
+  const { db, state, entries, provider } = yield* journey(sharedHostedJourney);
   yield* cancelInFlight(db, "", '{"text":"Pregunta no confirmada"}');
   expect(yield* state()).toEqual([]);
   expect(yield* entries()).toEqual([]);
@@ -108,7 +126,9 @@ const interruptedAdmission = Effect.gen(function* () {
 });
 
 const abortedPoll = Effect.gen(function* () {
-  const { db, user, start, provider, post, state, entries, now } = yield* journey();
+  const { db, user, start, provider, post, state, entries, now } =
+    yield* journey(sharedHostedJourney);
+
   const turnId = yield* start();
   yield* signaled(provider, "https://fixture.invalid/inference-held");
 
@@ -126,7 +146,9 @@ const abortedPoll = Effect.gen(function* () {
 });
 
 const missedAlarm = Effect.gen(function* () {
-  const { db, user, provider, start, state, entries, now } = yield* journey();
+  const { db, user, provider, start, state, entries, now, alice } =
+    yield* journey(sharedHostedJourney);
+
   yield* native(() => user.fetch("https://fixture.invalid/hold-alarm"));
   const turnId = yield* start();
   yield* signaled(user, "https://fixture.invalid/missed-alarm");
@@ -146,7 +168,7 @@ const missedAlarm = Effect.gen(function* () {
 });
 
 const refusedAdmission = Effect.gen(function* () {
-  const { db, provider, post, entries, now } = yield* journey();
+  const { db, provider, post, entries, now, alice, bob } = yield* journey(sharedHostedJourney);
   expect((yield* post("", { text: "Primera pregunta" }, bob)).status).toBe(403);
   yield* native(() =>
     db.exec(
@@ -199,6 +221,10 @@ const refusedAdmission = Effect.gen(function* () {
     yield* native(() => provider.fetch("https://fixture.invalid/waiting").then((res) => res.json()))
   ).toMatchObject({ rounds: 0 });
 });
+
+beforeAll(nativeHostedPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

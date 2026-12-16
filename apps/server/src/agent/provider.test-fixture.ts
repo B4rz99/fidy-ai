@@ -4,8 +4,6 @@ import { recording } from "~/test-support/recording.test-fixture";
 
 type Environment = { CONTROL: DurableObjectNamespace; INGRESS: Fetcher };
 
-const browserBearerLength = 43;
-
 const capacityTextLength = 2_000;
 
 class BrowserRequestAborted extends Data.TaggedError("BrowserRequestAborted")<{
@@ -267,8 +265,8 @@ export class HostedProviderControl extends DurableObject<Environment> {
                   method: "POST",
                   headers: {
                     origin: "https://app.fidyapp.com",
-                    cookie: "__Host-fidy_session=" + "1".repeat(browserBearerLength),
-                    "Fidy-Session-Binding": "10000000-0000-4000-8000-000000000061",
+                    cookie: request.headers.get("fidy-fixture-cookie") ?? "",
+                    "Fidy-Session-Binding": request.headers.get("fidy-fixture-session") ?? "",
                     "content-type": "application/json",
                   },
                   body,

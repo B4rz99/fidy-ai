@@ -13,6 +13,7 @@ import { PrivacyTransactionFeature, TransactionListFeature } from "@/features/tr
 import { SessionContext } from "@/session/session-context";
 import { transactionEntryConsent } from "@/session/transaction-entry";
 import { initialApplicationValues } from "@/app/initial-values";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import { createWebRouter } from "@/app/routes";
 import { preloadDashboardView } from "@/features/dashboard/code";
 import { rendered } from "../support/transitions";
@@ -232,6 +233,7 @@ const entryFixture = (age: Option.Option<number>, entry = "/app/transactions"): 
       ? []
       : initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: {
             binding: initial.binding ?? "none",

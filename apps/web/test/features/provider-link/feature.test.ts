@@ -195,11 +195,11 @@ const severedPopup = (): Window => {
 
 const pageHeading = "Inicio";
 
-const workspace = (makePoll: ProviderScript["makePoll"]): ReactElement =>
+const workspace = (): ReactElement =>
   createElement(
     "div",
     { className: "application-workspace" },
-    createElement(ProviderLinkPrompt, { makePoll }),
+    createElement(ProviderLinkPrompt),
     createElement("main", null, createElement("h1", null, pageHeading))
   );
 
@@ -248,6 +248,7 @@ const renderPrompt = Effect.fn(function* (
         initialValues: initialApplicationValues({
           apiClient,
           webAuthClient,
+          makePoll: script.makePoll,
           initial: {
             binding,
             initial: entry.initial,
@@ -260,7 +261,7 @@ const renderPrompt = Effect.fn(function* (
   );
 
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => workspace(script.makePoll) }),
+    routeTree: createRootRoute({ component: workspace }),
     context: { apiClient, webAuthClient },
     history: createMemoryHistory(),
   });

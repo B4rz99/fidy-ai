@@ -7,6 +7,7 @@ import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "
 import { workspaceProfileQuery } from "@/transport/workspace-query";
 import { prepareQuery } from "@/transport/query-preparation";
 import { initialApplicationValues } from "@/app/initial-values";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import {
   consumeInitialTransactionConsent,
   initialTransactionConsent,
@@ -83,6 +84,7 @@ it.live(
       const registry = AtomRegistry.make({
         initialValues: initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: {
             binding: entry.binding ?? "none",
@@ -159,6 +161,7 @@ it.live(
       const registry = AtomRegistry.make({
         initialValues: initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: {
             binding: entry.binding ?? "none",

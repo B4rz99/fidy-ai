@@ -1,5 +1,82 @@
+import { StartedBrowserLoginPairing, WebAuthApi } from "@fidy/server/client";
+import { it as effectIt } from "@effect/vitest";
+import { Duration, Effect, Fiber, Layer, Schema } from "effect";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+import { TestClock } from "effect/testing";
 import { expect, it, vi } from "vitest";
-import { closeProviderPopup } from "@/browser/provider-popup";
+import {
+  type ProviderEndpoints,
+  closeProviderPopup,
+  makeProviderPoller,
+} from "@/browser/provider-popup";
+
+const pairing = Schema.decodeUnknownSync(StartedBrowserLoginPairing)({
+  pairingId: "30000000-0000-4000-8000-000000000001",
+  privateVerifier: "v".repeat(43),
+  publicCode: "BCDF-GHJK",
+  expiresAt: "2026-01-01T00:10:00.000Z",
+  pollingIntervalSeconds: 5,
+});
+
+type StatusStandIn = Readonly<{ status: ProviderEndpoints["status"]; checks: () => number }>;
+
+const pendingStatus = (firstAnswerTakes: Duration.Input): Effect.Effect<StatusStandIn> =>
+  Effect.gen(function* () {
+    const seen = { checks: 0 };
+
+    const answer = HttpClient.make((request) =>
+      Effect.gen(function* () {
+        seen.checks += 1;
+
+        if (seen.checks === 1) yield* TestClock.adjust(firstAnswerTakes);
+
+        return HttpClientResponse.fromWeb(request, Response.json({ status: "pending" }));
+      })
+    );
+
+    const client = yield* HttpApiClient.make(WebAuthApi, {
+      baseUrl: "https://api.test.fidyapp.com",
+    }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, answer)));
+
+    return { status: client.providerAuthentication.status, checks: () => seen.checks };
+  });
+
+effectIt.effect(
+  "checks provider verification again exactly one second after a pending answer",
+  () =>
+    Effect.gen(function* () {
+      const { status, checks } = yield* pendingStatus(Duration.zero);
+      const poll = makeProviderPoller();
+
+      yield* poll(status, { pairing });
+      const next = yield* Effect.forkChild(poll(status, { pairing }));
+
+      yield* TestClock.adjust("999 millis");
+      expect(checks()).toBe(1);
+
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Fiber.join(next)).toEqual({ status: "pending" });
+      expect(checks()).toBe(2);
+    })
+);
+
+effectIt.effect("measures the provider verification interval from the pending answer", () =>
+  Effect.gen(function* () {
+    const { status, checks } = yield* pendingStatus("300 millis");
+    const poll = makeProviderPoller();
+
+    yield* poll(status, { pairing });
+    const next = yield* Effect.forkChild(poll(status, { pairing }));
+
+    yield* TestClock.adjust("999 millis");
+    expect(checks()).toBe(1);
+
+    yield* TestClock.adjust("1 millis");
+    expect(yield* Fiber.join(next)).toEqual({ status: "pending" });
+    expect(checks()).toBe(2);
+  })
+);
 
 it("closes an app-opened popup without reading its cross-origin location", () => {
   const frame = document.createElement("iframe");

@@ -101,7 +101,7 @@ const makeEditQueue = (): EditQueue => {
 
   return {
     owner,
-    lifecycleRef: (node) => {
+    lifecycleRef: (node): ReturnType<RefCallback<HTMLDivElement>> => {
       if (node === null) return;
       owner.active = true;
 

@@ -47,7 +47,7 @@ export const makeUserRecoveryAlarm = (storage: Storage): UserRecoveryAlarm => {
           })
         )
       ),
-    retireAndClear: () => {
+    retireAndClear: (): Promise<RecoveryAlarmClear> => {
       retired = true;
 
       return enqueue(() =>

@@ -12,7 +12,7 @@ export const entryPreload = (): Plugin => ({
   apply: "build",
   transformIndexHtml: {
     order: "post",
-    handler(html, { bundle }) {
+    handler(html, { bundle }): HtmlTagDescriptor[] {
       if (bundle === undefined) return [];
       const files = new Set<string>();
 

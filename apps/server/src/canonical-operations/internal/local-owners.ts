@@ -89,7 +89,7 @@ const owner = <Id extends OperationId, E>(
   ) => Effect.Effect<LocalMutationPlan, E, SqliteClient>
 ): readonly [string, Prepare] => [
   id,
-  (input, context) =>
+  (input, context): ReturnType<Prepare> =>
     Schema.decodeUnknownEffect(getCanonicalOperationInput(id), { onExcessProperty: "error" })(
       input
     ).pipe(

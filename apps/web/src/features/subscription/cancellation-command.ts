@@ -229,7 +229,7 @@ const actions = (
   snapshot: Snapshot
 ): Pick<CancellationManagement, "review" | "back" | "confirm" | "refresh" | "mount"> => ({
   review: () => review(owner, snapshot),
-  back: () => {
+  back: (): void => {
     if (!current(owner, snapshot) || !Predicate.isTagged(snapshot.phase, "Reviewing")) {
       return;
     }
@@ -239,7 +239,7 @@ const actions = (
     notify(owner);
   },
   confirm: () => confirm(owner, snapshot),
-  refresh: () => {
+  refresh: (): void => {
     if (
       !current(owner, snapshot) ||
       Predicate.isTagged(snapshot.phase, "Disposed") ||

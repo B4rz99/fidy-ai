@@ -125,7 +125,7 @@ export const useTransactionFilters = (scope: string): TransactionFilterState => 
 
   return {
     filters: view.filters,
-    change: (filters) => {
+    change: (filters): void => {
       if (
         filters.search === view.filters.search &&
         filters.direction === view.filters.direction &&

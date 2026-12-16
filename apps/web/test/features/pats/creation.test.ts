@@ -137,7 +137,7 @@ it.effect.each(retirementCases)(
           });
 
           return {
-            release: () => {
+            release: (): void => {
               released();
               exact.release();
             },

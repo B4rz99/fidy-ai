@@ -211,10 +211,14 @@ const sqlRanges = (source: string): ReadonlyArray<Range> =>
 type CommentParser = (source: string, file: string) => ReadonlyArray<Range>;
 
 const parsers: ReadonlyArray<readonly [RegExp, CommentParser]> = [
-  [javaScript, (source, file) => scriptRanges(file, source)],
+  [javaScript, (source, file): ReadonlyArray<Range> => scriptRanges(file, source)],
   [json, jsonRanges],
   [yaml, yamlRanges],
-  [html, (source) => htmlNodeRanges(parseHtml(source, { sourceCodeLocationInfo: true }), source)],
+  [
+    html,
+    (source): ReadonlyArray<Range> =>
+      htmlNodeRanges(parseHtml(source, { sourceCodeLocationInfo: true }), source),
+  ],
   [css, cssRanges],
   [astro, astroRanges],
   [shell, shellRanges],

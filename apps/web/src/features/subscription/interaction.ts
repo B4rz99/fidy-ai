@@ -614,26 +614,26 @@ const present = (owner: Owner): EnrollmentInteraction => {
     awaitingObservation: owner.awaitingObservation,
     disabled,
     canContinue,
-    updateOffers: (offers) => {
+    updateOffers: (offers): void => {
       owner.offers = offers;
     },
     selectPrice: (id) => selectPrice(owner, id),
     selectMethod: (method) => selectMethod(owner, method),
     changeSelection: () => changeSelection(owner),
-    continueToPayment: () => {
+    continueToPayment: (): void => {
       if (present(owner).canContinue) prepare(owner, owner.replaceFailedSource);
     },
     prepare: (replacing = false) => prepare(owner, replacing),
-    submit: (email, fields) => {
+    submit: (email, fields): void => {
       if (owner.generation === generation) submit(owner, email, fields);
       else clearNequiPhone(fields);
     },
     refresh: () => refresh(owner),
-    refreshMethods: () => {
+    refreshMethods: (): void => {
       if (owner.active) owner.get.refresh(owner.availability);
     },
     uncertainDaviplata: () => uncertainDaviplata(owner, generation),
-    submittedDaviplata: (email, submission) => {
+    submittedDaviplata: (email, submission): void => {
       if (owner.generation === generation) submittedDaviplata(owner, email, submission);
     },
     mount: () => {

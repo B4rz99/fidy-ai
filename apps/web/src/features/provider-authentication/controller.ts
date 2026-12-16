@@ -308,7 +308,7 @@ const providerAdmission = (
     binding: () => ({ generation: active.generation, phase: active.phase }),
     matches,
     show: input.setState,
-    reserveAcknowledgement: (binding) => {
+    reserveAcknowledgement: (binding): boolean => {
       if (!matches(binding) || active.phase !== "recovery" || refuseExpiredAttempt(input, active)) {
         return false;
       }
@@ -317,7 +317,7 @@ const providerAdmission = (
 
       return true;
     },
-    reserveStart: (binding) => {
+    reserveStart: (binding): Option.Option<AttemptBinding> => {
       if (!matches(binding) || refuseExpiredAttempt(input, active)) return Option.none();
 
       if (active.phase !== "editing" && !canRetryProvider(active.phase)) {
@@ -357,14 +357,14 @@ const makeProviderController = (originalInput: ControllerInput): ProviderControl
 
   return {
     ...admission,
-    attach: () => {
+    attach: (): void => {
       if (active.phase === "disposed") input.setState({ status: "editing" });
     },
     start: guardedCommand(input, active, () => executeStart(input, active)),
     acknowledge: guardedCommand(input, active, () => executeAcknowledgement(input, active)),
     clear: () => clearAttempt(active),
     cancellation: () => ({ status: active.completionRequested ? "uncertain" : "cancelled" }),
-    stage: (value, binding) => {
+    stage: (value, binding): boolean => {
       if (!admission.matches(binding) || active.phase !== "starting") return false;
       active.submission = Option.some(value);
       active.provider = value.provider;

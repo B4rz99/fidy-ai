@@ -150,18 +150,32 @@ export const selectNativeHarness = (paths: ReadonlyArray<string>): boolean =>
 
 const mobileInputs = [
   "apps/mobile/",
-  "scripts/dev-app-api.ts",
-  "scripts/install-",
+  "apps/server/",
   "patches/",
-  ".github/actions/",
-  ".github/workflows/ci.yml",
+  "scripts/android-dev-client.ts",
+  "scripts/dev-app-api.ts",
+  "scripts/dev-browser-api.ts",
+  "scripts/install-bun.sh",
+  "scripts/install-workspace.sh",
+  ".github/actions/android-dev-client/",
+  ".github/actions/bun-install/",
+  ".github/actions/bun-runtime/",
+  ".github/workflows/android-emulator.yml",
 ] as const;
+
+const workspaceRootInputs = new Set([
+  "package.json",
+  "bun.lock",
+  "bunfig.toml",
+  "tsconfig.base.json",
+]);
 
 export const selectMobileChecks = (paths: ReadonlyArray<string>): boolean =>
   paths.some(
     (path) =>
       !path.endsWith(".md") &&
-      (isDependencyInput(path) || mobileInputs.some((prefix) => path.startsWith(prefix)))
+      !/\.test\.tsx?$/u.test(path) &&
+      (workspaceRootInputs.has(path) || mobileInputs.some((prefix) => path.startsWith(prefix)))
   );
 
 if (import.meta.main) {

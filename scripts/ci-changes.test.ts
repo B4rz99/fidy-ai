@@ -70,16 +70,22 @@ describe("PR check selection", () => {
       ])
     ).toBe(true);
   });
-  it("runs the Android emulator only for mobile and shared native build inputs", () => {
+  it("runs the Android emulator only for inputs of the app, its smoke server, or its job", () => {
     for (const path of [
       "apps/mobile/src/features/dashboard/screen.tsx",
+      "apps/mobile/app.config.ts",
       "apps/mobile/maestro/inicio.yaml",
+      "apps/server/src/api.ts",
+      "apps/server/src/web-session/app-login.test-fixture.ts",
       "scripts/dev-app-api.ts",
+      "scripts/dev-browser-api.ts",
+      "scripts/android-dev-client.ts",
       "scripts/install-workspace.sh",
       ".github/actions/bun-install/action.yml",
-      ".github/workflows/ci.yml",
+      ".github/actions/android-dev-client/action.yml",
+      ".github/workflows/android-emulator.yml",
       "bun.lock",
-      "apps/web/package.json",
+      "package.json",
       "patches/runtime.patch",
     ]) {
       expect(selectMobileChecks([path]), path).toBe(true);
@@ -87,8 +93,14 @@ describe("PR check selection", () => {
 
     for (const path of [
       "apps/mobile/src/features/dashboard/FEATURE.md",
+      "apps/mobile/test/transport.test.ts",
+      "apps/server/src/kernel/money.pure.test.ts",
       "apps/web/src/main.tsx",
-      "apps/server/src/api.ts",
+      "apps/web/package.json",
+      "tools/mcp-inspector/bun.lock",
+      ".github/actions/alchemy-stack/action.yml",
+      ".github/workflows/ci.yml",
+      "scripts/ci-changes.ts",
       "docs/guide.md",
     ]) {
       expect(selectMobileChecks([path]), path).toBe(false);
@@ -266,7 +278,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
         expect(plan).toContain("cli-native-harness=false\n");
-        expect(plan).toContain("mobile-android=false\n");
+        expect(plan).toContain("mobile-android=true\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });
   });

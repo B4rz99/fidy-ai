@@ -144,9 +144,15 @@ const acceptMail = Effect.fn(function* (request: Request, ledger: DurableObjectN
     { discard: true }
   );
 
-  if (body.to.includes("lost@example.test")) throw new Error("Lost provider reply");
+  const mailedTo = (outcome: string): boolean =>
+    body.to.some(
+      (address) =>
+        address === outcome + "@example.test" || address.endsWith("." + outcome + "@example.test")
+    );
 
-  if (body.to.includes("limited@example.test")) {
+  if (mailedTo("lost")) throw new Error("Lost provider reply");
+
+  if (mailedTo("limited")) {
     return Option.some(Response.json({}, { status: 429 }));
   }
 

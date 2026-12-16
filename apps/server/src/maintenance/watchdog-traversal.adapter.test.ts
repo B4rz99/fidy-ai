@@ -139,9 +139,14 @@ const stalledTick = Effect.fnUntraced(function* (
   yield* remainingTimers(owner)({ count: 1, minDelay: probeTimeoutMs, maxDelay: probeTimeoutMs });
   yield* advanceTimers(owner)(probeTimeoutMs);
 
-  const settling = yield* Effect.raceFirst(
-    Fiber.await(ticking).pipe(Effect.as(false)),
-    scheduledTimers(owner)({ count: 1, minDelay: 1, maxDelay: probeBudgetMs }).pipe(Effect.as(true))
+  const settling = yield* ticking.pipe(
+    Fiber.await,
+    Effect.as(false),
+    Effect.raceFirst(
+      scheduledTimers(owner)({ count: 1, minDelay: 1, maxDelay: probeBudgetMs }).pipe(
+        Effect.as(true)
+      )
+    )
   );
 
   if (settling) yield* advanceTimers(owner)(probeBudgetMs);

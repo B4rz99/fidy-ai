@@ -1,20 +1,28 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { nativeGrant, protocolFor } from "./native-grant.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
-import { alice } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { nativeGrant } from "./native-grant.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeOAuthPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import type { ReviewCommand } from "~/ingestion/model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
+
+beforeAll(warmSharedNativeRuntime(nativeOAuthPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds an OAuth review edit to its exact revision and confirms through the User owner",
     () =>
       Effect.gen(function* () {
-        const { owner, runtime, credential } = yield* nativeGrant,
+        const { owner, credential, protocol, alice } = yield* nativeGrant,
           id = "30000000-0000-4000-8000-000000000041";
 
         yield* owner.exec(
@@ -32,7 +40,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           owner.now,
           owner.now + 86400000
         );
-        const protocol = protocolFor(runtime);
 
         const invoke = (revision: number, state?: string): ReturnType<typeof protocol> =>
           protocol(credential.access_token, "tools/call", {
@@ -78,7 +85,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("invalidates a confirmed statement resolution if a sibling revision changes", () =>
     Effect.gen(function* () {
-      const { owner, runtime, credential } = yield* nativeGrant,
+      const { owner, credential, protocol, alice } = yield* nativeGrant,
         submission = "30000000-0000-4000-8000-000000000064",
         first = "30000000-0000-4000-8000-000000000065",
         second = "30000000-0000-4000-8000-000000000066",
@@ -123,8 +130,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         }),
         { discard: true }
       );
-
-      const protocol = protocolFor(runtime);
 
       const call = (state?: string): ReturnType<typeof protocol> =>
         protocol(credential.access_token, "tools/call", {

@@ -112,8 +112,8 @@ it.effect("nests model work beneath a hosted Turn and preserves provider failure
         }),
     });
 
-    const exit = yield* observeHostedResponse(
-      observeApplicationOperation(Effect.fail(failure), {
+    const exit = yield* Effect.fail(failure).pipe(
+      observeApplicationOperation({
         component: "agent",
         operation: "agent.modelRound",
         trigger: "api",
@@ -121,8 +121,10 @@ it.effect("nests model work beneath a hosted Turn and preserves provider failure
         workKind: "model_round",
         metadata: SpanMetadata.None(),
       }),
-      { trigger: "api", parent: Option.none(), release: "unknown" }
-    ).pipe(Effect.provideService(Telemetry, telemetry), Effect.exit);
+      observeHostedResponse({ trigger: "api", parent: Option.none(), release: "unknown" }),
+      Effect.provideService(Telemetry, telemetry),
+      Effect.exit
+    );
 
     expect(exit).toEqual(Exit.fail(failure));
     expect(parents).toEqual(["root", "0000000000000001"]);
@@ -203,14 +205,19 @@ it.effect(
         failures,
         Effect.fnUntraced(function* (failure) {
           assert.deepStrictEqual(
-            yield* observeApplicationOperation(Effect.fail(failure), {
-              component: "agent",
-              operation: "agent.modelRound",
-              trigger: "api",
-              spanOperation: "agent.model",
-              workKind: "model_round",
-              metadata: SpanMetadata.None(),
-            }).pipe(Effect.provideService(Telemetry, telemetry), Effect.exit),
+            yield* failure.pipe(
+              Effect.fail,
+              observeApplicationOperation({
+                component: "agent",
+                operation: "agent.modelRound",
+                trigger: "api",
+                spanOperation: "agent.model",
+                workKind: "model_round",
+                metadata: SpanMetadata.None(),
+              }),
+              Effect.provideService(Telemetry, telemetry),
+              Effect.exit
+            ),
             Exit.fail(failure)
           );
         }),

@@ -136,16 +136,22 @@ const observeApplicationOperationWork = <A, E, R>(
   descriptor: ApplicationSpan,
   parent: Option.Option<unknown> = Option.none()
 ): Effect.Effect<A, E, R> =>
-  Effect.flatMap(Effect.serviceOption(Telemetry), (service) => {
-    if (Option.isNone(service)) return work;
-    const telemetry = service.value;
-    const observed = Effect.onExit(work, (exit) => finishApplication(telemetry, descriptor, exit));
+  Telemetry.pipe(
+    Effect.serviceOption,
+    Effect.flatMap((service) => {
+      if (Option.isNone(service)) return work;
+      const telemetry = service.value;
 
-    return Option.match(parent, {
-      onNone: () => telemetry.span(descriptor, observed),
-      onSome: (context) => telemetry.continueSpan(context, descriptor, observed),
-    });
-  });
+      const observed = Effect.onExit(work, (exit) =>
+        finishApplication(telemetry, descriptor, exit)
+      );
+
+      return Option.match(parent, {
+        onNone: () => telemetry.span(descriptor, observed),
+        onSome: (context) => telemetry.continueSpan(context, descriptor, observed),
+      });
+    })
+  );
 
 const firstClientErrorStatus = 400;
 
@@ -170,11 +176,14 @@ const observeApplicationResponseWork = <E, R>(
 ): Effect.Effect<Response, E, R> =>
   observeApplicationOperationWork(
     Effect.tap(work, (response) =>
-      Effect.flatMap(Effect.serviceOption(Telemetry), (service) =>
-        Option.match(service, {
-          onNone: () => Effect.void,
-          onSome: (telemetry) => telemetry.recordOutcome(responseOutcome(response)),
-        })
+      Telemetry.pipe(
+        Effect.serviceOption,
+        Effect.flatMap((service) =>
+          Option.match(service, {
+            onNone: () => Effect.void,
+            onSome: (telemetry) => telemetry.recordOutcome(responseOutcome(response)),
+          })
+        )
       )
     ),
     descriptor,

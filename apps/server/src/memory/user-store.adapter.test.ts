@@ -4,12 +4,11 @@ import { Clock, Effect, Schema } from "effect";
 import { afterAll, expect } from "vitest";
 import {
   type NativeSubject,
-  closeSharedNativeRuntimes,
   nativeBrowserWrite,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { closeSharedNativeRuntimes, native } from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 

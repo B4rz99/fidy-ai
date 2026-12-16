@@ -1,11 +1,11 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import {
+  closeSharedNativeRuntimes,
   nativeClockPlatform,
   nativeTransactionReadPlatform,
 } from "~/test-support/user-store.test-fixture";
 import {
   type NativeSubject,
-  closeSharedNativeRuntimes,
   makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,

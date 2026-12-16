@@ -1,6 +1,6 @@
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { newId } from "~/secret-material/secret-material";
-import { Clock, Effect, Exit, Scope } from "effect";
+import { Clock, Effect } from "effect";
 import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
@@ -10,6 +10,7 @@ import {
   native,
   nativeHostedPlatform,
   nativeUserPlatform,
+  sharedNativeRuntime,
   userStoreOf,
 } from "./user-store.test-fixture";
 
@@ -39,7 +40,7 @@ export type NativeSubject = typeof alice;
 
 const bearerBytes = 32;
 
-const freshSubject = (): NativeSubject => ({
+export const freshSubject = (): NativeSubject => ({
   user: newId(),
   session: newId(),
   bearer: Base64Url.encode(crypto.getRandomValues(new Uint8Array(bearerBytes))),
@@ -269,37 +270,11 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
 
 export const nativeTransactionJourney = makeNativeTransactionJourney();
 
-const sharedScope = Scope.makeUnsafe();
-
-const sharedRuntimes = new Map<typeof nativeUserPlatform, Map<string, Miniflare>>();
-
-const defaultCeiling = "1000000000";
-
-const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, ceiling: string) {
-  const byCeiling = sharedRuntimes.get(platform) ?? new Map<string, Miniflare>();
-  sharedRuntimes.set(platform, byCeiling);
-  const existing = byCeiling.get(ceiling);
-
-  if (existing !== undefined) return existing;
-
-  const runtime = yield* platform.pipe(
-    Effect.flatMap((create) => create(ceiling)),
-    Scope.provide(sharedScope)
-  );
-
-  byCeiling.set(ceiling, runtime);
-
-  return runtime;
-});
-
-export const closeSharedNativeRuntimes = (): Promise<void> =>
-  Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedRuntimes.clear());
-
 export const makeSharedNativeTransactionJourney = Effect.fn(function* (
   platform: typeof nativeUserPlatform = nativeUserPlatform,
-  ceiling: string = defaultCeiling
+  ceiling?: string
 ) {
-  const runtime = yield* sharedRuntime(platform, ceiling);
+  const { runtime } = yield* sharedNativeRuntime(platform, {}, ceiling);
 
   return yield* journeyOn(runtime, [freshSubject(), freshSubject()]);
 });

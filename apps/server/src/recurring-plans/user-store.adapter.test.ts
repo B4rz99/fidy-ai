@@ -7,11 +7,15 @@ import { RecurringWorkspace } from "./declarations";
 import {
   type NativeSubject,
   category,
-  closeSharedNativeRuntimes,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledCount, userStoreOf } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  settledCount,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 

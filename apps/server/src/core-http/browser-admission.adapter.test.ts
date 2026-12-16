@@ -8,11 +8,12 @@ import { operationCatalog } from "~/api";
 import { canonicalAllowanceHeaders } from "~/quotas/declarations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
-import { native, nativeLostReadPlatform } from "~/test-support/user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
-  makeSharedNativeTransactionJourney,
-} from "~/test-support/financial-user-store.test-fixture";
+  native,
+  nativeLostReadPlatform,
+} from "~/test-support/user-store.test-fixture";
+import { makeSharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 

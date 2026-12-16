@@ -7,11 +7,10 @@ import { Budget } from "./model.pure";
 import {
   type NativeSubject,
   category,
-  closeSharedNativeRuntimes,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { closeSharedNativeRuntimes, native } from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 

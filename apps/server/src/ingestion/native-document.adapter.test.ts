@@ -6,13 +6,16 @@ import { DisclosureSnapshot } from "~/consent/declarations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, Effect, Option, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { freshSubject, seed } from "~/test-support/financial-user-store.test-fixture";
 import {
+  closeSharedNativeRuntimes,
   native,
   nativeBillingPlatform,
   settledCount,
   settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 
 import { batchCallId } from "./statement-batch.test-fixture";
@@ -24,15 +27,20 @@ const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
 
 const storedText = Schema.decodeUnknownSync(Schema.String);
 
+const hostedModel = { OPENAI_API_KEY: "fixture-openai", HOSTED_AI_MODEL: "gpt-6-luna" };
+
+beforeAll(warmSharedNativeRuntime(nativeBillingPlatform, hostedModel));
+
+afterAll(closeSharedNativeRuntimes);
+
 const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_123") {
-  const runtime = yield* (yield* nativeBillingPlatform)(undefined, [], {
-    OPENAI_API_KEY: "fixture-openai",
-    HOSTED_AI_MODEL: "gpt-6-luna",
-  });
-
+  const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform, hostedModel);
+  const alice = freshSubject();
   const owner = yield* seed(runtime, alice, false);
+  const tag = alice.user.slice(-12);
+  const message = "wamid.native.statement." + tag;
 
-  const bsuid = "CO.13491208655302741918",
+  const bsuid = "CO." + tag,
     portfolio = "123456789012345";
 
   yield* owner.exec(
@@ -62,7 +70,7 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
 
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
     message: {
-      id: "wamid.native.statement",
+      id: message,
       timestamp: String(Math.floor(owner.now / 1000)),
       type: "document",
       from_user_id: bsuid,
@@ -83,7 +91,7 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
         headers: {
           "x-webhook-event": "whatsapp.message.received",
           "x-webhook-signature": signature,
-          "x-idempotency-key": "document-delivery",
+          "x-idempotency-key": "document-delivery." + tag,
         },
         body,
       })
@@ -99,7 +107,7 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
       alice.user,
       portfolio,
       bsuid,
-      "wamid.native.statement",
+      message,
       portfolio,
       mediaId,
       at,
@@ -115,7 +123,7 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
     runtime.getDurableObjectNamespace("USER_STORE", "core")
   )).getByName(alice.user);
 
-  return { runtime, owner, user, deliver, holdUnboundStage };
+  return { runtime, owner, user, deliver, holdUnboundStage, alice, bsuid, message };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -123,7 +131,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "resumes an unbound private statement stage and resolves its review through published entrypoints",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, holdUnboundStage, user } = yield* documentJourney();
+        const { runtime, owner, deliver, holdUnboundStage, user, alice } = yield* documentJourney();
         yield* holdUnboundStage();
         expect((yield* deliver()).status).toBe(202);
         expect((yield* deliver()).status).toBe(202);
@@ -279,7 +287,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "erases unadmitted statement bytes and releases the Free grant after withdrawal",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, user } = yield* documentJourney();
+        const { runtime, owner, deliver, user, alice } = yield* documentJourney();
         yield* owner.exec(
           "CREATE TRIGGER stop_publication BEFORE INSERT ON statement_submissions BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
@@ -315,7 +323,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("recovers a retained statement after its first Queue handoffs exhaust retries", () =>
     Effect.gen(function* () {
-      const { runtime, owner, deliver, user } = yield* documentJourney();
+      const { runtime, owner, deliver, user, alice } = yield* documentJourney();
       yield* owner.exec(
         "CREATE TRIGGER interrupt_lookup AFTER INSERT ON statement_submissions BEGIN UPDATE statement_submissions SET service_market='unavailable' WHERE id=NEW.id; END"
       );
@@ -362,7 +370,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "resumes interrupted publication and extraction at the original deadline with exact queued authority",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, user } = yield* documentJourney();
+        const { runtime, owner, deliver, user, alice } = yield* documentJourney();
         yield* owner.exec(
           "CREATE TRIGGER stop_publication BEFORE INSERT ON statement_submissions BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
@@ -465,7 +473,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   const verifyHostedOrigin = Effect.fnUntraced(function* (batched: boolean) {
-    const { owner, runtime, deliver, user } = yield* documentJourney();
+    const { owner, runtime, deliver, user, alice, bsuid } = yield* documentJourney();
     expect((yield* deliver()).status).toBe(202);
 
     const [item] = yield* settledCount(2)(
@@ -486,7 +494,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     ]);
 
     const [origin] = yield* owner.exec(
-      "SELECT o.session_id,o.turn_id,o.expires_at_ms FROM statement_document_origins o JOIN hosted_turns t ON t.id=o.turn_id AND t.session_id=o.session_id AND t.user_id=o.user_id JOIN hosted_agent_sessions s ON s.id=t.session_id AND s.user_id=t.user_id WHERE o.message='wamid.native.statement' AND o.user_id=?",
+      "SELECT o.session_id,o.turn_id,o.expires_at_ms FROM statement_document_origins o JOIN hosted_turns t ON t.id=o.turn_id AND t.session_id=o.session_id AND t.user_id=o.user_id JOIN hosted_agent_sessions s ON s.id=t.session_id AND s.user_id=t.user_id WHERE o.message=? AND o.user_id=?",
+      message,
       alice.user
     );
 
@@ -532,7 +541,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     expect(
       yield* owner.exec("SELECT workspace_revision FROM ingestion_review_items WHERE id=?", item.id)
     ).toEqual([{ workspace_revision: null }]);
-    yield* completeHostedClarification(runtime, owner, { item: storedText(item.id), batched });
+    yield* completeHostedClarification(runtime, owner, {
+      item: storedText(item.id),
+      batched,
+      recipient: bsuid,
+    });
   });
 
   test.effect("ties statement decisions to the originating Hosted Agent Session and Turn", () =>
@@ -546,7 +559,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "captures a clean line once and retains its consumed Free grant when the ambiguous line is skipped",
     () =>
       Effect.gen(function* () {
-        const { owner, runtime, deliver, holdUnboundStage, user } =
+        const { owner, runtime, deliver, holdUnboundStage, user, alice } =
           yield* documentJourney("media_statement_mixed");
 
         yield* holdUnboundStage();
@@ -596,7 +609,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "composes fresh statement review, skip, and resolution owners in the atomic batch",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, holdUnboundStage, user } = yield* documentJourney();
+        const { runtime, owner, deliver, holdUnboundStage, user, alice } = yield* documentJourney();
         yield* holdUnboundStage();
         expect((yield* deliver()).status).toBe(202);
 
@@ -703,13 +716,17 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "refuses unsupported file signatures without holding the Free backfill or staging bytes",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, user } = yield* documentJourney("media_statement_pdf");
+        const { runtime, owner, deliver, user, alice } =
+          yield* documentJourney("media_statement_pdf");
+
         expect((yield* deliver()).status).toBe(422);
         expect((yield* deliver()).status).toBe(422);
         expect(yield* owner.exec("SELECT submission_id FROM statement_backfill")).toEqual([]);
         expect(yield* owner.exec("SELECT id FROM statement_submissions")).toEqual([]);
         const bucket = yield* native(() => runtime.getR2Bucket("STATEMENT_STAGING_BUCKET", "core"));
-        expect((yield* native(() => bucket.list())).objects).toHaveLength(0);
+        expect(
+          (yield* native(() => bucket.list({ prefix: "users/" + alice.user + "/" }))).objects
+        ).toHaveLength(0);
       })
   );
 });

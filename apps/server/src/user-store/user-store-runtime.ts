@@ -381,8 +381,9 @@ const unavailableOnFailure = <A, E, R>(
 const noticeSenders = (env: UserStoreEnvironment): Layer.Layer<HostedSender | TemplateSenders> => {
   const apiKey = Redacted.make(env.KAPSO_API_KEY);
 
-  return Layer.unwrap(
-    Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
+  return HttpClient.HttpClient.pipe(
+    Effect.service,
+    Effect.map((httpClient) =>
       Layer.merge(
         HostedSender.layer({
           apiKey,
@@ -394,8 +395,10 @@ const noticeSenders = (env: UserStoreEnvironment): Layer.Layer<HostedSender | Te
         }),
         TemplateSenders.layer.pipe(Layer.provide(OutboundHttp.kapsoLayer(apiKey)))
       )
-    )
-  ).pipe(Layer.provide(OutboundHttpLive));
+    ),
+    Layer.unwrap,
+    Layer.provide(OutboundHttpLive)
+  );
 };
 
 const deliverThenOffer = Effect.fn(
@@ -404,10 +407,12 @@ const deliverThenOffer = Effect.fn(
     storage: DurableObjectStorage,
     owns: (id: string) => boolean
   ) {
-    const delivered = yield* Effect.scoped(
-      Effect.flatMap(Layer.build(noticeSenders(env)), (services) =>
+    const delivered = yield* noticeSenders(env).pipe(
+      Layer.build,
+      Effect.flatMap((services) =>
         deliverLocalNotices(env, storage).pipe(Effect.provideContext(services))
-      )
+      ),
+      Effect.scoped
     );
 
     const sql = yield* SqliteClient;
@@ -604,6 +609,25 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       }),
     ] as const;
   }
+  private recoverOutboundIngestion(
+    current: number
+  ): Effect.Effect<
+    Effect.Success<ReturnType<typeof recoverLocalIngestion>>,
+    Cause.UnknownError,
+    Exclude<Effect.Services<ReturnType<typeof recoverLocalIngestion>>, HttpClient.HttpClient>
+  > {
+    return OutboundHttpLive.pipe(
+      Layer.build,
+      Effect.flatMap((clients) =>
+        recoverLocalIngestion(current, this.ctx.storage, this.env).pipe(
+          Effect.provideService(HttpClient.HttpClient, Context.get(clients, HttpClient.HttpClient))
+        )
+      ),
+      Effect.scoped,
+      Effect.mapError((cause) => new Cause.UnknownError(cause))
+    );
+  }
+
   private checkWork(): Promise<void> {
     return this.runtime.runPromise(
       Effect.flatMap(Clock.currentTimeMillis, (current) => {
@@ -629,16 +653,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           recoverLocalReceipts(current, this.ctx.storage),
           recoverLocalAudit(current, this.ctx.storage, this.owns),
           expireSupportCases(current, this.ctx.storage, this.owns),
-          Effect.scoped(
-            Effect.flatMap(Layer.build(OutboundHttpLive), (clients) =>
-              recoverLocalIngestion(current, this.ctx.storage, this.env).pipe(
-                Effect.provideService(
-                  HttpClient.HttpClient,
-                  Context.get(clients, HttpClient.HttpClient)
-                )
-              )
-            )
-          ).pipe(Effect.mapError((cause) => new Cause.UnknownError(cause))),
+          this.recoverOutboundIngestion(current),
           ...this.connectionFamilies(current),
           recoverLocalPATExpiry(current, this.ctx.storage),
           ...this.billingOffers(current),
@@ -1015,8 +1030,9 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       case voiceRefusalUrl:
         return Option.some(
           this.runtime.runPromise(
-            Effect.scoped(
-              Effect.flatMap(Layer.build(OutboundHttpLive), (clients) =>
+            OutboundHttpLive.pipe(
+              Layer.build,
+              Effect.flatMap((clients) =>
                 nativeVoiceRefusal({
                   request,
                   environment: this.env,
@@ -1028,8 +1044,8 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
                     Context.get(clients, HttpClient.HttpClient)
                   )
                 )
-              )
-            ).pipe(
+              ),
+              Effect.scoped,
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )
@@ -1085,16 +1101,17 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       case localDocumentUrl:
         return Option.some(
           this.runtime.runPromise(
-            Effect.scoped(
-              Effect.flatMap(Layer.build(OutboundHttpLive), (clients) =>
+            OutboundHttpLive.pipe(
+              Layer.build,
+              Effect.flatMap((clients) =>
                 admitLocalDocument(unit, admitLocalHostedDocument).pipe(
                   Effect.provideService(
                     HttpClient.HttpClient,
                     Context.get(clients, HttpClient.HttpClient)
                   )
                 )
-              )
-            ).pipe(
+              ),
+              Effect.scoped,
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )

@@ -52,11 +52,9 @@ export const requestLocalErasure = Effect.fn(
     const body = yield* boundedJsonBody({ request, policy, schema: Schema.Unknown });
 
     if (
-      Option.isNone(
-        Option.flatMap(
-          body,
-          Schema.decodeUnknownOption(ErasureRequest, { onExcessProperty: "error" })
-        )
+      body.pipe(
+        Option.flatMap(Schema.decodeUnknownOption(ErasureRequest, { onExcessProperty: "error" })),
+        Option.isNone
       )
     ) {
       return refused(invalidStatus);

@@ -1,20 +1,29 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { DateTime, Effect } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   alice,
   bob,
-  makeNativeTransactionJourney,
+  soleNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativePurgePlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "expires only terminal support cases at 24 calendar months and retains consumed proof after a failed cleanup",
     () =>
       Effect.gen(function* () {
-        const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);
+        const db = yield* soleNativeTransactionJourney(nativePurgePlatform);
         let leapYear = DateTime.getPartUtc(yield* DateTime.now, "year");
 
         while (DateTime.getPartUtc(DateTime.makeUnsafe(Date.UTC(leapYear, 1, 29)), "day") !== 29) {

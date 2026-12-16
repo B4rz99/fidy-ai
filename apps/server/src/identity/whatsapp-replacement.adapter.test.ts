@@ -1,16 +1,22 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 
 const prior = "CO.573001234567",
   next = "CO.573009876543";
 
 const scenario = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { runtime } = yield* sharedNativeRuntime(nativeBrowserPlatform);
   const owner = yield* seed(runtime, alice, false);
   const other = yield* seed(runtime, bob, false);
   const now = yield* Clock.currentTimeMillis;
@@ -122,6 +128,10 @@ const scenario = Effect.gen(function* () {
     )
   ).toEqual([{ bsuid: next }]);
 });
+
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

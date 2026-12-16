@@ -280,6 +280,14 @@ export const makeSharedNativeTransactionJourney = Effect.fn(function* (
 
 export const sharedNativeTransactionJourney = makeSharedNativeTransactionJourney();
 
+export const soleNativeTransactionJourney = Effect.fn(function* (
+  platform: typeof nativeUserPlatform = nativeUserPlatform
+) {
+  const { runtime } = yield* sharedNativeRuntime(platform);
+
+  return yield* journeyOn(runtime, [alice, bob]);
+});
+
 export const nativeHostedTransactionJourney = makeNativeTransactionJourney(
   undefined,
   nativeHostedPlatform

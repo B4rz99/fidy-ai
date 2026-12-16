@@ -62,7 +62,10 @@ const call = (
     runtime.dispatchFetch(api + path, {
       method,
       headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.1", ...headers },
-      body: Option.getOrUndefined(Option.map(body, (value) => JSON.stringify(value))),
+      body: body.pipe(
+        Option.map((value) => JSON.stringify(value)),
+        Option.getOrUndefined
+      ),
     })
   );
 

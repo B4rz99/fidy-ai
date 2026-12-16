@@ -159,7 +159,10 @@ const appCall = (
     return runtime.dispatchFetch(api + path, {
       method: "POST",
       headers,
-      body: Option.getOrUndefined(Option.map(body, (value) => JSON.stringify(value))),
+      body: body.pipe(
+        Option.map((value) => JSON.stringify(value)),
+        Option.getOrUndefined
+      ),
     });
   });
 
@@ -314,7 +317,7 @@ export const seedFixtureLedger = Effect.fn(function* (
           categoryId: categoryIds[entry.category],
           direction: entry.direction,
           counterparty: entry.counterparty,
-          occurredAt: DateTime.formatIso(DateTime.subtract(now, { minutes: index })),
+          occurredAt: now.pipe(DateTime.subtract({ minutes: index }), DateTime.formatIso),
         }),
       }).pipe(
         Effect.repeat({

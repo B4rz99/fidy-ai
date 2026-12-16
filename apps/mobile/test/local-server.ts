@@ -35,7 +35,10 @@ const server = Effect.acquireRelease(
 
     return {
       child,
-      address: yield* Schema.decodeEffect(LocalServerAddress)(Option.getOrElse(ready, () => "")),
+      address: yield* ready.pipe(
+        Option.getOrElse(() => ""),
+        Schema.decodeEffect(LocalServerAddress)
+      ),
     };
   }),
   ({ child }) =>
@@ -60,7 +63,7 @@ export const useLocalServer = (): void => {
     () =>
       Effect.gen(function* () {
         const context = yield* Layer.build(localServerLayer);
-        current = Option.some(Context.get(context, LocalServerService));
+        current = context.pipe(Context.get(LocalServerService), Option.some);
       }),
     fixtureHookTimeoutMilliseconds
   );

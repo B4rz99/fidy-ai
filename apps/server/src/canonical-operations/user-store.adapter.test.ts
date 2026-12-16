@@ -1,15 +1,22 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   type NativeSubject,
   category,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { closeSharedNativeRuntimes, native } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

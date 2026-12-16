@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { BigDecimal, Clock, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import type { RecurringEdit, RecurringFulfillment, RecurringPlanInput } from "./model.pure";
 import { RecurringWorkspace } from "./declarations";
 import {
@@ -13,9 +13,13 @@ import {
 import {
   closeSharedNativeRuntimes,
   native,
+  nativeUserPlatform,
   settledCount,
   userStoreOf,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

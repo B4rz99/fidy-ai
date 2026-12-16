@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   type NativeSubject,
   makeSharedNativeTransactionJourney,
@@ -10,7 +10,10 @@ import {
   closeSharedNativeRuntimes,
   native,
   nativePurgePlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

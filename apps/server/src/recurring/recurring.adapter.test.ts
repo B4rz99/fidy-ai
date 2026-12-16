@@ -3,14 +3,17 @@ import { NodeFileSystem } from "@effect/platform-node";
 import {
   closeSharedNativeRuntimes,
   nativePurgePlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { makeSharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
+
+beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

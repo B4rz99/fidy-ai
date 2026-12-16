@@ -1,6 +1,7 @@
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { newId } from "~/secret-material/secret-material";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Exit, Scope } from "effect";
+import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
@@ -27,6 +28,16 @@ export const bob = {
   session: "10000000-0000-4000-8000-000000000062",
   bearer: "2".repeat(bearerLength),
 };
+
+export type NativeSubject = typeof alice;
+
+const bearerBytes = 32;
+
+const freshSubject = (): NativeSubject => ({
+  user: newId(),
+  session: newId(),
+  bearer: Base64Url.encode(crypto.getRandomValues(new Uint8Array(bearerBytes))),
+});
 
 export const category = "10000000-0000-4000-8000-000000000016";
 
@@ -184,23 +195,21 @@ const sendNativeRequest = (runtime: Miniflare, request: Request): Promise<Respon
     );
 };
 
-export const makeNativeTransactionJourney = Effect.fn(function* (
-  ceiling?: string,
-  platform: typeof nativeUserPlatform = nativeUserPlatform
-) {
-  const create = yield* platform;
-  const runtime = yield* create(ceiling);
-  const first = yield* seed(runtime, alice, false);
-  const other = yield* seed(runtime, bob, false);
+type NativeSubjects = readonly [NativeSubject, NativeSubject];
+
+const journeyOn = Effect.fn(function* (runtime: Miniflare, subjects: NativeSubjects) {
+  const [firstSubject, secondSubject] = subjects;
+  const first = yield* seed(runtime, firstSubject, false);
+  const other = yield* seed(runtime, secondSubject, false);
   yield* first.exec(
     "INSERT INTO categories VALUES (?,'Mercado',2)",
     "10000000-0000-4000-8000-000000000012"
   );
 
   const owner = (id: string): typeof first.local => {
-    if (id === alice.user) return first.local;
+    if (id === firstSubject.user) return first.local;
 
-    if (id === bob.user) return other.local;
+    if (id === secondSubject.user) return other.local;
     throw new Error("Unknown test User");
   };
 
@@ -211,7 +220,7 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
   const send = (request: Request): Promise<Response> => sendNativeRequest(runtime, request);
 
   const browser = (index: number, path = "/transactions"): Promise<Response> => {
-    const subject = index === 0 ? alice : bob;
+    const subject = index === 0 ? firstSubject : secondSubject;
 
     return send(
       new Request(`https://${productionTopology.ingress.hostname}${path}`, {
@@ -226,6 +235,7 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
 
   return {
     runtime,
+    subjects,
     owner,
     exec,
     send,
@@ -235,7 +245,53 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
   };
 });
 
+export const makeNativeTransactionJourney = Effect.fn(function* (
+  ceiling?: string,
+  platform: typeof nativeUserPlatform = nativeUserPlatform
+) {
+  const create = yield* platform;
+  const runtime = yield* create(ceiling);
+
+  return yield* journeyOn(runtime, [alice, bob]);
+});
+
 export const nativeTransactionJourney = makeNativeTransactionJourney();
+
+const sharedScope = Effect.runSync(Scope.make());
+
+const sharedRuntimes = new Map<typeof nativeUserPlatform, Map<string, Miniflare>>();
+
+const defaultCeiling = "1000000000";
+
+const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, ceiling: string) {
+  const byCeiling = sharedRuntimes.get(platform) ?? new Map<string, Miniflare>();
+  sharedRuntimes.set(platform, byCeiling);
+  const existing = byCeiling.get(ceiling);
+
+  if (existing !== undefined) return existing;
+
+  const runtime = yield* Scope.provide(sharedScope)(
+    Effect.flatMap(platform, (create) => create(ceiling))
+  );
+
+  byCeiling.set(ceiling, runtime);
+
+  return runtime;
+});
+
+export const closeSharedNativeRuntimes = (): Promise<void> =>
+  Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedRuntimes.clear());
+
+export const makeSharedNativeTransactionJourney = Effect.fn(function* (
+  platform: typeof nativeUserPlatform = nativeUserPlatform,
+  ceiling: string = defaultCeiling
+) {
+  const runtime = yield* sharedRuntime(platform, ceiling);
+
+  return yield* journeyOn(runtime, [freshSubject(), freshSubject()]);
+});
+
+export const sharedNativeTransactionJourney = makeSharedNativeTransactionJourney();
 
 export const nativeHostedTransactionJourney = makeNativeTransactionJourney(
   undefined,
@@ -286,7 +342,7 @@ export const seedNativePAT = Effect.fn(function* ({
   );
   yield* native(() =>
     db.directory.exec(
-      "INSERT INTO pat_routes VALUES (?,?,?,?,?)",
+      "INSERT OR REPLACE INTO pat_routes VALUES (?,?,?,?,?)",
       shortId,
       userId,
       id,

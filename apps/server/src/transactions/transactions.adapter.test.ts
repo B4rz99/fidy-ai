@@ -4,11 +4,12 @@ import {
   nativeTransactionReadPlatform,
 } from "~/test-support/user-store.test-fixture";
 import {
-  alice,
-  makeNativeTransactionJourney,
+  type NativeSubject,
+  closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
-  nativeTransactionJourney,
   seedNativePAT,
+  sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
 import { TransactionInspection } from "./declarations";
 import {
@@ -16,7 +17,7 @@ import {
   AtomicBatchCallId,
   AtomicBatchRejected,
 } from "~/operations/declarations";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { RestoredTransactionPair, Transaction, TransactionPresentation } from "./model.pure";
 import { encodeMoneyAmount } from "~/kernel/money.pure";
@@ -33,28 +34,99 @@ const fromTestPromise = <A>(promise: () => PromiseLike<A>): Effect.Effect<A> =>
     catch: () => new TestPromiseFailure(),
   }).pipe(Effect.orDie);
 
-const users = ["10000000-0000-4000-8000-000000000051", "10000000-0000-4000-8000-000000000052"];
-
-const sessions = ["10000000-0000-4000-8000-000000000061", "10000000-0000-4000-8000-000000000062"];
-
 const category = "10000000-0000-4000-8000-000000000016";
 
-const bearer = (index: number): string =>
-  index < 2 ? String(index + 1).repeat(43) : String(index + 1).padStart(43, "0");
+type Callers = Readonly<{
+  users: ReadonlyArray<string>;
+  sessions: ReadonlyArray<string>;
+  bearer: (index: number) => string;
+  request: (index: number, path?: string, body?: unknown) => Request;
+  batchRequest: (index: number, calls: ReadonlyArray<AtomicBatchCall>) => Request;
+  bearerRequest: (index: number, token: string, calls: ReadonlyArray<AtomicBatchCall>) => Request;
+  groupCorrectionRequest: (index: number, payload: unknown) => Request;
+  postTransaction: (index: number, body: unknown) => Request;
+}>;
 
-const request = (index: number, path = "/transactions", body?: unknown): Request =>
-  new Request(`https://core.internal${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      "Fidy-Session-Binding": sessions[index] ?? "invalid",
-      cookie: `__Host-fidy_session=${bearer(index)}`,
-      ...Option.match(Option.fromUndefinedOr(body), {
-        onNone: () => ({}),
-        onSome: () => ({ "content-type": "application/json" }),
-      }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+const callers = (subjects: ReadonlyArray<NativeSubject>): Callers => {
+  const users = subjects.map((subject) => subject.user);
+  const sessions = subjects.map((subject) => subject.session);
+
+  const bearer = (index: number): string =>
+    subjects[index]?.bearer ?? String(index + 1).padStart(43, "0");
+
+  const request = (index: number, path = "/transactions", body?: unknown): Request =>
+    new Request(`https://core.internal${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        "Fidy-Session-Binding": sessions[index] ?? "invalid",
+        cookie: `__Host-fidy_session=${bearer(index)}`,
+        ...Option.match(Option.fromUndefinedOr(body), {
+          onNone: () => ({}),
+          onSome: () => ({ "content-type": "application/json" }),
+        }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  const batchRequest = (index: number, calls: ReadonlyArray<AtomicBatchCall>): Request =>
+    new Request("https://api.fidyapp.com/operations/atomic-batch", {
+      method: "POST",
+      headers: {
+        origin: "https://app.fidyapp.com",
+        "Fidy-Session-Binding": sessions[index] ?? "invalid",
+        cookie: `__Host-fidy_session=${bearer(index)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ calls }),
+    });
+
+  const bearerRequest = (
+    index: number,
+    token: string,
+    calls: ReadonlyArray<AtomicBatchCall>
+  ): Request =>
+    new Request("https://api.fidyapp.com/operations/atomic-batch", {
+      method: "POST",
+      headers: {
+        origin: "https://app.fidyapp.com",
+        authorization: `Bearer ${token}`,
+        "x-provider-id": users[index] ?? "",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ calls }),
+    });
+
+  const groupCorrectionRequest = (index: number, payload: unknown): Request => {
+    const original = request(index, "/transactions/corrections", payload);
+    const headers = new Headers(original.headers);
+    headers.set("origin", "https://app.fidyapp.com");
+
+    return new Request(original, { headers });
+  };
+
+  const postTransaction = (index: number, body: unknown): Request =>
+    new Request("https://api.fidyapp.com/transactions", {
+      method: "POST",
+      headers: {
+        origin: "https://app.fidyapp.com",
+        "Fidy-Session-Binding": sessions[index] ?? "invalid",
+        cookie: `__Host-fidy_session=${bearer(index)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+  return {
+    users,
+    sessions,
+    bearer,
+    request,
+    batchRequest,
+    bearerRequest,
+    groupCorrectionRequest,
+    postTransaction,
+  };
+};
 
 const TestTransactionPayload = Schema.Struct({
   money: Schema.Struct({ amount: Schema.String, currency: Schema.String }),
@@ -200,34 +272,6 @@ const forgetMemoryCall = (suffix: number, id: string): AtomicBatchCall => ({
   input: { params: { id } },
 });
 
-const batchRequest = (index: number, calls: ReadonlyArray<AtomicBatchCall>): Request =>
-  new Request("https://api.fidyapp.com/operations/atomic-batch", {
-    method: "POST",
-    headers: {
-      origin: "https://app.fidyapp.com",
-      "Fidy-Session-Binding": sessions[index] ?? "invalid",
-      cookie: `__Host-fidy_session=${bearer(index)}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ calls }),
-  });
-
-const bearerRequest = (
-  index: number,
-  token: string,
-  calls: ReadonlyArray<AtomicBatchCall>
-): Request =>
-  new Request("https://api.fidyapp.com/operations/atomic-batch", {
-    method: "POST",
-    headers: {
-      origin: "https://app.fidyapp.com",
-      authorization: `Bearer ${token}`,
-      "x-provider-id": users[index] ?? "",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ calls }),
-  });
-
 type RetainedTransactionFacts = Readonly<{
   userId: string;
   id: string;
@@ -272,7 +316,7 @@ type ReconciliationState = Readonly<{
   members: ReadonlyArray<{ transaction: string }>;
 }>;
 
-type NativeJourney = Effect.Success<typeof nativeTransactionJourney>;
+type NativeJourney = Effect.Success<typeof sharedNativeTransactionJourney>;
 
 const seedNativeTransaction = ({
   db,
@@ -329,7 +373,7 @@ const nativeCountRows = (
   ...bindings: [] | [string]
 ): Promise<number> =>
   db
-    .owner(bindings[0] ?? users[0] ?? "")
+    .owner(bindings[0] ?? db.subjects[0].user)
     .exec(sql, ...bindings)
     .then(([row]) => Schema.decodeUnknownSync(Schema.Finite)(row?.count));
 
@@ -394,18 +438,13 @@ beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
 
 afterEach(() => vi.useRealTimers());
 
-const groupCorrectionRequest = (index: number, payload: unknown): Request => {
-  const original = request(index, "/transactions/corrections", payload);
-  const headers = new Headers(original.headers);
-  headers.set("origin", "https://app.fidyapp.com");
-
-  return new Request(original, { headers });
-};
+afterAll(closeSharedNativeRuntimes);
 
 it("corrects a selected group of 500 Transactions in one atomic save with retained correction evidence", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, groupCorrectionRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const prefix = "52000000-0000-4000-8000-";
       yield* fromTestPromise(() =>
@@ -465,7 +504,8 @@ it("corrects a selected group of 500 Transactions in one atomic save with retain
 it("composes a group correction larger than 4 KiB with another atomic mutation", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const prefix = "53000000-0000-4000-8000-";
       const count = 64;
@@ -533,7 +573,8 @@ it("composes a group correction larger than 4 KiB with another atomic mutation",
 it("rejects foreign, missing, duplicate, deleted and stale group members without partial corrections", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, groupCorrectionRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const own = "52000000-0000-4000-8000-000000000001";
       const foreign = "52000000-0000-4000-8000-000000000002";
@@ -613,7 +654,8 @@ it("rejects foreign, missing, duplicate, deleted and stale group members without
 it("rolls back every group correction and its evidence when final Audit is refused", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, groupCorrectionRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const ids = ["52000000-0000-4000-8000-000000000001", "52000000-0000-4000-8000-000000000002"];
 
@@ -659,7 +701,8 @@ it("rolls back every group correction and its evidence when final Audit is refus
 it("refuses under-scoped and oversized group corrections before changing any selected Transaction", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, groupCorrectionRequest } = callers(db.subjects);
       const userId = users[0] ?? "";
       const id = "52000000-0000-4000-8000-000000000001";
       yield* fromTestPromise(() =>
@@ -715,7 +758,8 @@ it("refuses under-scoped and oversized group corrections before changing any sel
 it("rolls back the whole group when one selected row stops accepting its correction at commit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, groupCorrectionRequest } = callers(db.subjects);
       const userId = users[0] ?? "";
       const ids = ["52000000-0000-4000-8000-000000000001", "52000000-0000-4000-8000-000000000002"];
 
@@ -757,18 +801,6 @@ it("rolls back the whole group when one selected row stops accepting its correct
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
-const postTransaction = (index: number, body: unknown): Request =>
-  new Request("https://api.fidyapp.com/transactions", {
-    method: "POST",
-    headers: {
-      origin: "https://app.fidyapp.com",
-      "Fidy-Session-Binding": sessions[index] ?? "invalid",
-      cookie: `__Host-fidy_session=${bearer(index)}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
 const Listed = Schema.Struct({
   data: Schema.Array(Schema.toCodecJson(Transaction)),
   next: Schema.Array(Schema.Unknown),
@@ -799,7 +831,8 @@ const ListedKeywordRules = Schema.Struct({
 it("searches only the caller's FinancialRecord with bounded literal terms", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { sessions, bearer } = callers(db.subjects);
 
       const send = (index: number, path: string, body?: unknown): Promise<Response> =>
         db.send(
@@ -900,7 +933,8 @@ it("searches only the caller's FinancialRecord with bounded literal terms", () =
 it("links one exact pair into one effective Transaction while retaining both originals and provenance", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const visible = "30000000-0000-4000-8000-000000000102";
       const suppressed = "30000000-0000-4000-8000-000000000101";
@@ -1110,7 +1144,8 @@ it("links one exact pair into one effective Transaction while retaining both ori
 it("refuses ineligible pairs without writing any relation", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const base = "30000000-0000-4000-8000-00000000015";
 
@@ -1220,7 +1255,8 @@ it("refuses ineligible pairs without writing any relation", () =>
 it("unlinks the exact pair, restores both originals, and remembers keep-separate", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const visible = "30000000-0000-4000-8000-000000000301";
       const suppressed = "30000000-0000-4000-8000-000000000302";
@@ -1376,7 +1412,8 @@ it.each([
 ])("withholds $command when retained pair facts are unreadable", ({ command, facts }) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, request } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000591";
       const second = "30000000-0000-4000-8000-000000000592";
@@ -1428,7 +1465,8 @@ it.each([
 it("refuses duplicate, chained, and cross-User links without partial relation state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const neighbor = users[1] ?? "";
       const firstId = "30000000-0000-4000-8000-000000000501";
@@ -1548,7 +1586,8 @@ it("refuses duplicate, chained, and cross-User links without partial relation st
 it("serializes concurrent links through the User coordinator so only one pair commits", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const firstId = "30000000-0000-4000-8000-000000000601";
       const secondId = "30000000-0000-4000-8000-000000000602";
@@ -1592,7 +1631,8 @@ it("serializes concurrent links through the User coordinator so only one pair co
 it("keeps the effective Transaction consistent after corrections to either member", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const correctedCategory = "10000000-0000-4000-8000-000000000012";
       const visible = "30000000-0000-4000-8000-000000000701";
@@ -1774,7 +1814,8 @@ it.each(["same-instant", "one-millisecond-newer"] as const)(
   (ordering) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const db = yield* makeNativeTransactionJourney(undefined, nativeClockPlatform);
+        const db = yield* makeSharedNativeTransactionJourney(nativeClockPlatform);
+        const { users, sessions, bearer } = callers(db.subjects);
         const owner = users[0] ?? "";
         const visible = "30000000-0000-4000-8000-000000000a01";
         const suppressed = "30000000-0000-4000-8000-000000000a02";
@@ -1865,7 +1906,7 @@ it.each(["same-instant", "one-millisecond-newer"] as const)(
               db.exec("UPDATE fixture_clock SET instant=?", instant + offset)
             );
 
-            const correctedMember = yield* nativeBrowserWrite(db)(alice, {
+            const correctedMember = yield* nativeBrowserWrite(db)(db.subjects[0], {
               method: "PUT",
               path: "/transactions/" + id,
               body: { expectedRevision: 0, changes: { occurredAt } },
@@ -1921,7 +1962,8 @@ it.each(["same-instant", "one-millisecond-newer"] as const)(
 it("links and unlinks under the caller's live credential scope and records only metadata for an agent", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const firstId = "30000000-0000-4000-8000-000000000901";
       const secondId = "30000000-0000-4000-8000-000000000902";
@@ -2131,7 +2173,8 @@ it("links and unlinks under the caller's live credential scope and records only 
 it("corrects selected facts once, retains decisions and evidence, and rejects stale or foreign corrections", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const methodFor = (path: string, body?: unknown): string => {
         if (body === undefined) return "GET";
@@ -2300,7 +2343,8 @@ it("corrects selected facts once, retains decisions and evidence, and rejects st
 it("serializes competing corrections and rolls back evidence when the correction audit refuses a write", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { sessions, bearer } = callers(db.subjects);
 
       const send = (path: string, method: string, body?: unknown): Promise<Response> =>
         db.send(
@@ -2366,7 +2410,8 @@ it("serializes competing corrections and rolls back evidence when the correction
 it("rolls back public Transaction capture when its audit silently refuses a write, then permits retry", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const post = (): Promise<Response> =>
         db.send(
@@ -2419,7 +2464,8 @@ it("rolls back public Transaction capture when its audit silently refuses a writ
 it("coordinates concurrent public mutations through a real per-User Durable Object binding", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, postTransaction } = callers(db.subjects);
       const post = (index: number): Promise<Response> => db.send(postTransaction(index, input()));
       const results = yield* fromTestPromise(() => Promise.all([post(0), post(0), post(1)]));
       expect(results.map(({ status }) => status)).toEqual([201, 201, 201]);
@@ -2495,7 +2541,8 @@ it("coordinates concurrent public mutations through a real per-User Durable Obje
 it("rejects forged browser origins and malformed Money before any public mutation", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const post = (origin: string, data: unknown): Request =>
         new Request("https://api.fidyapp.com/transactions", {
@@ -2632,7 +2679,8 @@ it("rejects forged browser origins and malformed Money before any public mutatio
 it("bounds requested history pages and keeps variable-size continuations User-owned", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       yield* Effect.forEach(
         [
@@ -2710,7 +2758,8 @@ it("bounds requested history pages and keeps variable-size continuations User-ow
 it("continues the canonical history beyond its first bounded page without losing tied movements", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const createdAt = DateTime.formatIso(DateTime.nowUnsafe());
       const previous = "2025-01-09T12:00:00.000Z";
       const period = "from=2025-01-01T00%3A00%3A00.000Z&to=2025-02-01T00%3A00%3A00.000Z";
@@ -2857,7 +2906,8 @@ it("continues the canonical history beyond its first bounded page without losing
 it("commits exact manual Money, immutable capture context, and audit before canonical browsing", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, postTransaction } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(postTransaction(0, input({ counterparty: "Acme" })))
@@ -2912,7 +2962,8 @@ it("commits exact manual Money, immutable capture context, and audit before cano
 it("neither a foreign opaque id nor another session can observe a Transaction", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, postTransaction } = callers(db.subjects);
       expect(
         (yield* fromTestPromise(() =>
           db.send(
@@ -2962,7 +3013,8 @@ it("neither a foreign opaque id nor another session can observe a Transaction", 
 it("rejects an unknown Category without retaining partial Transaction, attestation, or audit state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { postTransaction } = callers(db.subjects);
       expect(
         (yield* fromTestPromise(() =>
           db.send(postTransaction(0, input({ categoryId: "10000000-0000-4000-8000-000000009999" })))
@@ -2981,7 +3033,8 @@ it("rejects an unknown Category without retaining partial Transaction, attestati
 it("commits an ordered two-child batch in one User transaction and agrees with immediate canonical reads", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -3051,7 +3104,8 @@ it("commits an ordered two-child batch in one User transaction and agrees with i
 it("rolls back an earlier child when a later child's revision is stale", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000001";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -3114,7 +3168,8 @@ it("rolls back an earlier child when a later child's revision is stale", () =>
 it("rejects a stale batch correction after a committed competing correction", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000002";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -3189,7 +3244,8 @@ it("rejects a stale batch correction after a committed competing correction", ()
 it("attributes a silently skipped child Audit without exposing database details", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000003";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -3233,7 +3289,8 @@ it("attributes a silently skipped child Audit without exposing database details"
 it("names the capture child when its success Audit is skipped and rolls back the unit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { batchRequest } = callers(db.subjects);
       yield* fromTestPromise(() =>
         db.exec(`CREATE TRIGGER skip_capture_audit BEFORE INSERT ON audit_entries WHEN NEW.record_type='session_call' AND NEW.operation = 'transactions.createTransaction' AND NEW.outcome = 'success'
           BEGIN SELECT RAISE(IGNORE); END`)
@@ -3259,7 +3316,8 @@ it("names the capture child when its success Audit is skipped and rolls back the
 it("records a skipped keyword-rule guard as that child's refusal without committing earlier work", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { batchRequest } = callers(db.subjects);
       yield* fromTestPromise(() =>
         db.exec(`CREATE TRIGGER skip_rule_audit BEFORE INSERT ON audit_entries WHEN NEW.record_type='session_call' AND NEW.operation = 'categories.createKeywordRule' AND NEW.outcome = 'success'
           BEGIN SELECT RAISE(IGNORE); END`)
@@ -3287,7 +3345,8 @@ it("records a skipped keyword-rule guard as that child's refusal without committ
 it("decides a normalized keyword duplicate from the snapshot before its sibling deletes the rule", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { batchRequest } = callers(db.subjects);
 
       const initial = yield* fromTestPromise(() =>
         db.send(batchRequest(0, [keywordRuleCall(1, "Panadería", category)]))
@@ -3329,7 +3388,8 @@ it("decides a normalized keyword duplicate from the snapshot before its sibling 
 it("does not assign a child to a forged guard marker from an unrelated write", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { batchRequest } = callers(db.subjects);
       yield* fromTestPromise(() =>
         db.exec(`CREATE TRIGGER fake_guard BEFORE INSERT ON transactions
           BEGIN SELECT RAISE(ABORT, 'CHECK constraint failed: canonical_child_guard_0: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_CHECK)'); END`)
@@ -3361,7 +3421,8 @@ it("does not assign a child to a forged guard marker from an unrelated write", (
 it("rolls back a batch containing deletion of an absent Transaction", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -3404,7 +3465,8 @@ it("rolls back a batch containing deletion of an absent Transaction", () =>
 it("links and unlinks pair children inside one atomic batch", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const visible = "30000000-0000-4000-8000-000000000901";
       const suppressed = "30000000-0000-4000-8000-000000000902";
@@ -3507,7 +3569,8 @@ it("links and unlinks pair children inside one atomic batch", () =>
 it("aborts a batch link when a competing link commits before the unit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000911";
       const second = "30000000-0000-4000-8000-000000000912";
@@ -3549,7 +3612,8 @@ it("aborts a batch link when a competing link commits before the unit", () =>
 it("aborts a batch link when a correction changes a member's Money before the unit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000914";
       const second = "30000000-0000-4000-8000-000000000915";
@@ -3598,7 +3662,8 @@ it("aborts a batch link when a correction changes a member's Money before the un
 it("attributes the earliest provable child when a pair premise and a revision both move", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000931";
       const second = "30000000-0000-4000-8000-000000000932";
@@ -3652,7 +3717,8 @@ it("attributes the earliest provable child when a pair premise and a revision bo
 it("aborts a batch unlink when a competing unlink commits before the unit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000921";
       const second = "30000000-0000-4000-8000-000000000922";
@@ -3704,7 +3770,8 @@ it("aborts a batch unlink when a competing unlink commits before the unit", () =
 it("gives a stale correction the same refusal Audit alone and inside a batch", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, batchRequest } = callers(db.subjects);
       const firstId = "30000000-0000-4000-8000-000000000004";
       const secondId = "30000000-0000-4000-8000-000000000005";
       yield* fromTestPromise(() =>
@@ -3774,7 +3841,8 @@ it("gives a stale correction the same refusal Audit alone and inside a batch", (
 it("raw PAT batches cannot turn query, recursive, browser-only or under-scoped children into authority", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const current = yield* Clock.currentTimeMillis;
       const token = `fin_${"a".repeat(8)}_${"b".repeat(43)}`;
       yield* seedNativePAT({ db, userId: users[0] ?? "", token, scopes: ["write"], current });
@@ -3851,7 +3919,8 @@ it("raw PAT batches cannot turn query, recursive, browser-only or under-scoped c
 it("enforces each child's live PAT scope and commits a mixed two-child batch under one PAT unit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000006";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -3951,7 +4020,8 @@ it("enforces each child's live PAT scope and commits a mixed two-child batch und
 it("commits a mixed-owner canonical batch once with ordered correlated results and immediate reads", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -4051,7 +4121,8 @@ it("commits a mixed-owner canonical batch once with ordered correlated results a
 it("attributes a duplicate keyword in one batch with the owner's declared conflict and refusal Audit", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -4096,7 +4167,8 @@ it("attributes a duplicate keyword in one batch with the owner's declared confli
 it("rolls back every owner when a later mixed-owner keyword-rule child exceeds capacity", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const current = DateTime.formatIso(DateTime.nowUnsafe());
       yield* fromTestPromise(() =>
         db.exec(
@@ -4187,7 +4259,8 @@ it("rolls back every owner when a later mixed-owner keyword-rule child exceeds c
 it("attributes a cross-owner Memory conflict at commit time and keeps no earlier child state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const memoryId = "50000000-0000-4000-8000-000000000001";
       const current = DateTime.formatIso(DateTime.nowUnsafe());
       yield* fromTestPromise(() =>
@@ -4261,7 +4334,8 @@ it("attributes a cross-owner Memory conflict at commit time and keeps no earlier
 it("executes a mixed-owner batch under one write PAT and refuses a read PAT without writes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const current = yield* Clock.currentTimeMillis;
       const writeToken = `fin_${"m".repeat(8)}_${"c".repeat(43)}`;
       const readToken = `fin_${"n".repeat(8)}_${"d".repeat(43)}`;
@@ -4390,7 +4464,8 @@ it("executes a mixed-owner batch under one write PAT and refuses a read PAT with
 it("rejects a duplicate call identity named across owners before any child commits", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -4442,7 +4517,8 @@ it("rejects a duplicate call identity named across owners before any child commi
 it("refuses two children addressing one retained rule or Memory before any child commits", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const current = DateTime.formatIso(DateTime.nowUnsafe());
       const ruleId = "70000000-0000-4000-8000-000000000001";
       const memoryId = "70000000-0000-4000-8000-000000000002";
@@ -4530,7 +4606,8 @@ it("refuses two children addressing one retained rule or Memory before any child
 it("commits retained keyword-rule updates and deletes and Memory forgets in one mixed-owner batch", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const current = DateTime.formatIso(DateTime.nowUnsafe());
       const updatedRuleId = "60000000-0000-4000-8000-000000000001";
       const deletedRuleId = "60000000-0000-4000-8000-000000000002";
@@ -4647,7 +4724,8 @@ it("commits retained keyword-rule updates and deletes and Memory forgets in one 
 it("serializes concurrent batches and individual mutations through one User coordination turn", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { sessions, bearer, batchRequest } = callers(db.subjects);
 
       const individual = (index: number): Promise<Response> =>
         db.send(
@@ -4725,7 +4803,8 @@ it("serializes concurrent batches and individual mutations through one User coor
 it("attributes keyword capacity after a deletion and earlier creates without recount guessing", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       yield* fromTestPromise(() =>
         db.exec(
           `WITH RECURSIVE seq(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM seq WHERE n < 98)
@@ -4780,7 +4859,8 @@ it("attributes keyword capacity after a deletion and earlier creates without rec
 it("a PAT cannot read or correct another User's Transaction individually or after an earlier batch child", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const current = yield* Clock.currentTimeMillis;
       const token = `fin_${"a".repeat(8)}_${"b".repeat(43)}`;
       const neighborId = "30000000-0000-4000-8000-000000000007";
@@ -4874,7 +4954,8 @@ it("a PAT cannot read or correct another User's Transaction individually or afte
 it("fails closed on a foreign Transaction or an unknown Category without partial state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const neighborId = "30000000-0000-4000-8000-000000000007";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -4962,7 +5043,8 @@ it("fails closed on a foreign Transaction or an unknown Category without partial
 it("records a PAT refusal Audit for a refused batch child without partial writes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000008";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -5027,7 +5109,8 @@ it("records a PAT refusal Audit for a refused batch child without partial writes
 it("refuses a batch under a revoked session, revoked PAT, or withdrawn Consent without writes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, batchRequest, bearerRequest } = callers(db.subjects);
       const current = yield* Clock.currentTimeMillis;
       const token = `fin_${"v".repeat(8)}_${"e".repeat(43)}`;
       yield* seedNativePAT({ db, userId: users[0] ?? "", token, scopes: ["write"], current });
@@ -5124,7 +5207,8 @@ it("refuses a batch under a revoked session, revoked PAT, or withdrawn Consent w
 it("attributes a malformed child to its index and Audit while an unshaped body stays unattributed", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, batchRequest } = callers(db.subjects);
 
       const malformed = yield* fromTestPromise(() =>
         db.send(
@@ -5194,7 +5278,8 @@ it("attributes a malformed child to its index and Audit while an unshaped body s
 it("records one metadata-only refusal for each malformed batch envelope", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const rawBatch = (body: unknown): Request =>
         new Request("https://api.fidyapp.com/operations/atomic-batch", {
@@ -5281,7 +5366,8 @@ it("records one metadata-only refusal for each malformed batch envelope", () =>
 it("does not misattribute a repeated callId with a malformed later operation to the envelope", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { sessions, bearer } = callers(db.subjects);
       const first = transactionCall(1, input());
 
       const response = yield* fromTestPromise(() =>
@@ -5362,7 +5448,8 @@ it("does not misattribute a repeated callId with a malformed later operation to 
 it("records an envelope when a non-canonical first child prevents a later child from being admitted", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -5399,7 +5486,8 @@ it("records an envelope when a non-canonical first child prevents a later child 
 it("records a batch envelope for a PAT without the child's scope, but never for dead credentials", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, bearerRequest } = callers(db.subjects);
       const current = yield* Clock.currentTimeMillis;
       const token = `fin_${"q".repeat(8)}_${"z".repeat(43)}`;
       yield* seedNativePAT({ db, userId: users[0] ?? "", token, scopes: ["read"], current });
@@ -5495,7 +5583,8 @@ it.each([
   ({ path, payload, call }) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const { users, sessions, bearer, batchRequest } = callers(db.subjects);
 
         const individual = yield* fromTestPromise(() =>
           db.send(
@@ -5553,7 +5642,8 @@ it.each([
 it("answers an unstable retained id the same in a batch child as on its individual route", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
 
       const response = yield* fromTestPromise(() =>
         db.send(
@@ -5599,7 +5689,8 @@ it("answers an unstable retained id the same in a batch child as on its individu
 it("attributes a repeated observed revision to the later correction without partial state", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000009";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -5654,7 +5745,8 @@ it("attributes a repeated observed revision to the later correction without part
 it("does not misattribute an unrelated earlier abort to a repeated-revision correction", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, batchRequest } = callers(db.subjects);
       const seededId = "30000000-0000-4000-8000-000000000009";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
@@ -5711,7 +5803,8 @@ it("does not misattribute an unrelated earlier abort to a repeated-revision corr
 it("refuses a cookie-admitted batch without the browser origin and writes nothing", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
 
       const refused = yield* fromTestPromise(() =>
         db.send(
@@ -5740,7 +5833,8 @@ it("refuses a cookie-admitted batch without the browser origin and writes nothin
 it("permanently deletes visible history with provenance retained and rejects another User", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, request } = callers(db.subjects);
       const id = "30000000-0000-4000-8000-000000000991";
       const owner = users[0] ?? "";
       yield* fromTestPromise(() =>
@@ -5825,7 +5919,8 @@ it.each(["linked", "audit-outage", "read-only", "revoked"] as const)(
   (failure) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* sharedNativeTransactionJourney;
+        const { users, sessions, bearer, request } = callers(db.subjects);
         const owner = users[0] ?? "";
         const id = "30000000-0000-4000-8000-000000000993";
         yield* fromTestPromise(() =>
@@ -5923,7 +6018,8 @@ it.each(["linked", "audit-outage", "read-only", "revoked"] as const)(
 it("cannot link a hidden Transaction or restore its visibility", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer, request } = callers(db.subjects);
       const owner = users[0] ?? "";
       const first = "30000000-0000-4000-8000-000000000997";
       const second = "30000000-0000-4000-8000-000000000998";
@@ -5989,7 +6085,7 @@ it("cannot link a hidden Transaction or restore its visibility", () =>
 it("searches older effective Transactions with combined exact Money filters and bounded continuation", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
 
       yield* Effect.forEach(
         users.entries(),
@@ -6072,9 +6168,9 @@ it("searches older effective Transactions with combined exact Money filters and 
 it("reads an addressed linked Transaction without work proportional to retained history", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* makeNativeTransactionJourney(undefined, nativeTransactionReadPlatform);
+      const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
 
-      const owner = alice.user,
+      const owner = db.subjects[0].user,
         prefix = "20000000-0000-4000-8000-";
 
       yield* fromTestPromise(() =>
@@ -6164,7 +6260,8 @@ it("reads an addressed linked Transaction without work proportional to retained 
 it("sums the applied period per Currency, direction and Category with shares for the caller only", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* sharedNativeTransactionJourney;
+      const { users, sessions, bearer } = callers(db.subjects);
       const owner = users[0] ?? "";
       const neighbor = users[1] ?? "";
 

@@ -25,7 +25,6 @@ const createRuntime = (): Miniflare =>
       {
         config: {
           name: "oidc-transport",
-          type: "worker",
           compatibilityDate: "2026-09-08",
           manifest: {
             mainModule: "index.mjs",

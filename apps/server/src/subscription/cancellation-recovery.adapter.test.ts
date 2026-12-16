@@ -32,7 +32,6 @@ const platform = Effect.gen(function* () {
         {
           config: {
             name: "cancellation",
-            type: "worker",
             compatibilityDate: "2026-09-08",
             compatibilityFlags: ["nodejs_compat"],
             env: {

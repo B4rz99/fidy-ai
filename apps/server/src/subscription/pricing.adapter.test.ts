@@ -75,7 +75,6 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
       workers: [
         {
           config: {
-            type: "worker",
             name: "pricing-test",
             compatibilityDate: "2026-09-08",
             env: {

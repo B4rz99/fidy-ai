@@ -1,7 +1,7 @@
 import { newId } from "~/secret-material/secret-material";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Option, Schema } from "effect";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { Memory, MemoryId, maximumAggregateMemoryTokens } from "./model.pure";
 import { ErrorCode } from "~/public-http/declarations";
 import {
@@ -14,7 +14,11 @@ import {
   closeSharedNativeRuntimes,
   native as fromTestPromise,
   nativeBrowserPlatform,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

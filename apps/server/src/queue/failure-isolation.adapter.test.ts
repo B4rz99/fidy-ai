@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   Clock,
   DateTime,
@@ -12,8 +12,18 @@ import {
 } from "effect";
 import { TelemetryWorkRecord } from "~/observability/declarations";
 import { NodeFileSystem } from "@effect/platform-node";
-import { alice, seed as seedUser } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  alice,
+  freshSubject,
+  seed as seedUser,
+} from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { makeWorkerTelemetry } from "~/runtime/telemetry/telemetry";
@@ -65,32 +75,38 @@ type QueueBody =
   | typeof LocalBillingCollection.Type
   | Readonly<{ version: 2; kind: "browser-pairing-email"; userId: string; id: string }>;
 
-const body = (owner: Owner, index: number): QueueBody => {
+const body = (owner: Owner, index: number, user: string = userId): QueueBody => {
   const id = identity(index);
 
   switch (owner) {
     case "statement":
-      return { version: 1, userId, submissionId: id };
+      return { version: 1, userId: user, submissionId: id };
     case "billing":
       return LocalBillingCollection.make({
-        userId: Schema.decodeSync(UserId)(userId),
+        userId: Schema.decodeSync(UserId)(user),
         attemptId: Schema.decodeSync(BillingAttemptId)(id),
       });
     case "pairing":
-      return { version: 2, kind: "browser-pairing-email", userId, id };
+      return { version: 2, kind: "browser-pairing-email", userId: user, id };
   }
 };
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
+
+afterAll(closeSharedNativeRuntimes);
 
 const run = <A, E>(work: Effect.Effect<A, E, Scope.Scope | FileSystem.FileSystem>): Promise<A> =>
   Effect.runPromise(work.pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)));
 
 const seed = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeUserPlatform)();
-  const owner = yield* seedUser(runtime, alice, false);
+  const { runtime } = yield* sharedNativeRuntime(nativeUserPlatform);
+  const subject = freshSubject();
+  const { user } = subject;
+  const owner = yield* seedUser(runtime, subject, false);
   yield* owner.exec(
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES(?,?,'processing_grant',?,?)",
     identity(100),
-    userId,
+    user,
     owner.now,
     yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
       whatsappSignupDisclosure()
@@ -105,8 +121,8 @@ const seed = Effect.fn(function* () {
         yield* owner.exec(
           "INSERT INTO statement_staging_objects(id,user_id,object_key,byte_length,sha256,status,created_at_ms,expires_at_ms,published_submission_id,source_format) VALUES(?,?,?,1,?,'published',?,?,?,'csv')",
           id,
-          userId,
-          "users/" + userId + "/" + id,
+          user,
+          "users/" + user + "/" + id,
           "f".repeat(64),
           owner.now,
           owner.now + 600000,
@@ -115,7 +131,7 @@ const seed = Effect.fn(function* () {
         yield* owner.exec(
           "INSERT INTO statement_submissions(id,user_id,idempotency_key,staging_id,submitted_at_ms,retention_expires_at_ms,source_format,parser_revision,service_market,locale,time_zone) VALUES (?,?,?,?,?,?,'csv','v1','CO','es-CO','America/Bogota')",
           id,
-          userId,
+          user,
           id,
           id,
           owner.now,
@@ -142,7 +158,7 @@ const seed = Effect.fn(function* () {
     }),
   };
 
-  return { owner, users };
+  return { owner, users, user };
 });
 
 const environment = (workflow: Workflow, coordinatorCalls: () => void): CoreQueueEnvironment => ({
@@ -200,14 +216,14 @@ it.each(
   ({ owner, poison }) =>
     run(
       Effect.gen(function* () {
-        const { users } = yield* seed();
+        const { users, user } = yield* seed();
         const created: string[] = [];
         let failedCreates = 0;
         let failedLookups = 0;
         let coordinatorCalls = 0;
 
         const workflowId = (index: number): string =>
-          owner === "billing" ? "collect-" + userId + "-" + identity(index) : identity(index);
+          owner === "billing" ? "collect-" + user + "-" + identity(index) : identity(index);
 
         const workflow: Workflow = {
           create: ({ id } = {}) => {
@@ -241,7 +257,7 @@ it.each(
 
         const messages = Array.from({ length: 10 }, (_, index) => ({
           index,
-          body: body(owner, index),
+          body: body(owner, index, user),
         }));
 
         let deliveryReads = 0;
@@ -327,7 +343,7 @@ it("keeps malformed shared billing work retryable without blocking valid collect
 it("retains statement ownership and expiry guards while acknowledging confirmed duplicate handoffs", () =>
   run(
     Effect.gen(function* () {
-      const { owner, users } = yield* seed();
+      const { owner, users, user } = yield* seed();
       yield* owner.exec(
         "UPDATE statement_submissions SET retention_expires_at_ms=0 WHERE id=?",
         identity(1)
@@ -359,10 +375,10 @@ it("retains statement ownership and expiry guards while acknowledging confirmed 
 
       const messages = [
         { index: 0, body: { version: 1, userId: identity(0), submissionId: identity(0) } },
-        { index: 1, body: body("statement", 1) },
-        { index: 2, body: body("statement", 2) },
-        { index: 9, body: body("statement", 9) },
-        { index: 10, body: body("statement", 9) },
+        { index: 1, body: body("statement", 1, user) },
+        { index: 2, body: body("statement", 2, user) },
+        { index: 9, body: body("statement", 9, user) },
+        { index: 10, body: body("statement", 9, user) },
       ];
 
       const acknowledged = new Set<number>();
@@ -387,7 +403,7 @@ it("retains statement ownership and expiry guards while acknowledging confirmed 
 it("contains a defective acknowledgement and an ordinary handoff failure in one closed Queue observation", () =>
   run(
     Effect.gen(function* () {
-      const { owner, users } = yield* seed();
+      const { owner, users, user } = yield* seed();
       yield* owner.exec(
         "UPDATE statement_submissions SET status='completed' WHERE id=?",
         identity(0)
@@ -406,7 +422,7 @@ it("contains a defective acknowledgement and an ordinary handoff failure in one 
       const acknowledged = new Set<number>();
 
       const envelope = batch(
-        [0, 1, 2].map((index) => ({ index, body: body("statement", index) })),
+        [0, 1, 2].map((index) => ({ index, body: body("statement", index, user) })),
         acknowledged,
         1
       );
@@ -494,7 +510,7 @@ it.each(independentHandoffs)(
   ({ owner, limit }) =>
     run(
       Effect.gen(function* () {
-        const { users } = yield* seed();
+        const { users, user } = yield* seed();
         const ready = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const run = Effect.runPromiseWith(yield* Effect.context<never>());
@@ -546,7 +562,7 @@ it.each(independentHandoffs)(
           batch(
             parents.map((traceContext, index) => ({
               index,
-              body: { ...body(owner, index), traceContext },
+              body: { ...body(owner, index, user), traceContext },
             })),
             acknowledged,
             1
@@ -592,7 +608,7 @@ it.each(independentHandoffs)(
 it("retains input-order failure selection when independent handoffs fail in reverse order", () =>
   run(
     Effect.gen(function* () {
-      const { users } = yield* seed();
+      const { users, user } = yield* seed();
       const release = yield* Deferred.make<void>();
       const run = Effect.runPromiseWith(yield* Effect.context<never>());
       const first = new Error("first-private-provider-failure");
@@ -622,7 +638,10 @@ it("retains input-order failure selection when independent handoffs fail in reve
         expect(
           queue(
             batch(
-              Array.from({ length: 10 }, (_, index) => ({ index, body: body("statement", index) })),
+              Array.from({ length: 10 }, (_, index) => ({
+                index,
+                body: body("statement", index, user),
+              })),
               acknowledged,
               1
             ),
@@ -641,7 +660,7 @@ it.each(independentHandoffs)(
   ({ owner, limit }) =>
     run(
       Effect.gen(function* () {
-        const { users } = yield* seed();
+        const { users, user } = yield* seed();
         const started = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const context = yield* Effect.context<never>();
@@ -681,7 +700,7 @@ it.each(independentHandoffs)(
 
         const messages = Array.from({ length: 10 }, (_, index) => ({
           index,
-          body: body(owner, index),
+          body: body(owner, index, user),
         }));
 
         const outcome = yield* Effect.tryPromise(() =>

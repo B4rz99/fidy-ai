@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Clock, Effect, Result, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { DisclosureSnapshot } from "./model.pure";
 import { webSignupDisclosure, whatsappSignupDisclosure } from "./operations";
 import {
@@ -12,7 +12,12 @@ import {
   type NativeSubject,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { closeSharedNativeRuntimes, native } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
 const path = "/web/consent",
   auth = path + "/authorization",
@@ -21,6 +26,8 @@ const path = "/web/consent",
 
 const grantId = "30000000-0000-4000-8000-000000000000",
   remoteGrant = "30000000-0000-4000-8000-000000000001";
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

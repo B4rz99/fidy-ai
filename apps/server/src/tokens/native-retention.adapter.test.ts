@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   makeNativeTransactionJourney,
   makeSharedNativeTransactionJourney,
@@ -11,8 +11,11 @@ import {
   closeSharedNativeRuntimes,
   native,
   nativePurgePlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
+
+beforeAll(warmSharedNativeRuntime(nativePurgePlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

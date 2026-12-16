@@ -18,11 +18,13 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { afterAll, expect, it as scenario } from "vitest";
+import { afterAll, beforeAll, expect, it as scenario } from "vitest";
 import {
   closeSharedNativeRuntimes,
   native,
   nativeCapacityPlatform,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import {
   makeNativeTransactionJourney,
@@ -62,6 +64,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 });
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

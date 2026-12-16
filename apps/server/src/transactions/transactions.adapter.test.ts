@@ -3,6 +3,8 @@ import {
   closeSharedNativeRuntimes,
   nativeClockPlatform,
   nativeTransactionReadPlatform,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import {
   type NativeSubject,
@@ -17,7 +19,7 @@ import {
   AtomicBatchCallId,
   AtomicBatchRejected,
 } from "~/operations/declarations";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { RestoredTransactionPair, Transaction, TransactionPresentation } from "./model.pure";
 import { encodeMoneyAmount } from "~/kernel/money.pure";
@@ -437,6 +439,8 @@ const nativeReconciliationState = (db: NativeJourney, user: string): Promise<Rec
 beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
 
 afterEach(() => vi.useRealTimers());
+
+beforeAll(warmSharedNativeRuntime(nativeUserPlatform, {}));
 
 afterAll(closeSharedNativeRuntimes);
 

@@ -761,8 +761,8 @@ scenario(
         const [chart, average, maximum, list] = yield* fetchView(store);
 
         if (chart === undefined || !("buckets" in chart.result)) throw new Error("Missing chart");
-        const averageGroups = metricGroups(Option.getOrThrow(Option.fromUndefinedOr(average)));
-        const maximumGroups = metricGroups(Option.getOrThrow(Option.fromUndefinedOr(maximum)));
+        const averageGroups = Option.fromUndefinedOr(average).pipe(Option.getOrThrow, metricGroups);
+        const maximumGroups = Option.fromUndefinedOr(maximum).pipe(Option.getOrThrow, metricGroups);
 
         if (list === undefined || !("transactions" in list.result)) throw new Error("Missing list");
         expect(
@@ -980,12 +980,14 @@ scenario.each(["/dashboard/view", "/dashboard/view?"])(
         const first = DateTime.add(from, { hours: 1 });
         const second = DateTime.add(first, { days: 1 });
 
-        const firstDay = DateTime.formatIsoDate(
-          DateTime.setZone(first, DateTime.zoneMakeNamedUnsafe(zone))
+        const firstDay = first.pipe(
+          DateTime.setZone(DateTime.zoneMakeNamedUnsafe(zone)),
+          DateTime.formatIsoDate
         );
 
-        const secondDay = DateTime.formatIsoDate(
-          DateTime.setZone(second, DateTime.zoneMakeNamedUnsafe(zone))
+        const secondDay = second.pipe(
+          DateTime.setZone(DateTime.zoneMakeNamedUnsafe(zone)),
+          DateTime.formatIsoDate
         );
 
         const doc = {
@@ -1198,7 +1200,7 @@ scenario(
         });
 
         const encoded = yield* Schema.encodeEffect(
-          Schema.fromJsonString(Schema.toCodecJson(DashboardDocument))
+          DashboardDocument.pipe(Schema.toCodecJson, Schema.fromJsonString)
         )(document);
 
         yield* native(() =>

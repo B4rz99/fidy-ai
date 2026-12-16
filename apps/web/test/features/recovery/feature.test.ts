@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { makeFidyClient } from "@/transport/client";
 import { BackupRecoveryFeature } from "@/features/recovery/feature";
+import { reactRendered } from "../../support/transitions";
 
 const recoveryCode = "ABCDE-FGHJK-LMNPQ-RSTUV-WXY23";
 
@@ -20,7 +21,7 @@ const reactWork = (work: () => void): Promise<void> =>
   Promise.resolve(act(() => Promise.resolve(work())));
 
 const reactAssertion = (assertion: () => void): Promise<void> =>
-  Promise.resolve(act(() => vi.waitFor(assertion)));
+  Effect.runPromise(reactRendered(assertion));
 
 const click = (container: HTMLElement, label: string): Promise<void> =>
   reactWork(() => {
@@ -92,6 +93,7 @@ it.each(["matching", "unrelated", "pending"] as const)(
         });
 
         const container = document.createElement("div");
+        document.body.append(container);
         const root = createRoot(container);
 
         try {
@@ -130,6 +132,7 @@ it.each(["matching", "unrelated", "pending"] as const)(
           expect(text).toBe(scenario === "unrelated" ? "unrelated text" : "");
         } finally {
           yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+          container.remove();
           registry.dispose();
           Reflect.deleteProperty(navigator, "clipboard");
           vi.restoreAllMocks();

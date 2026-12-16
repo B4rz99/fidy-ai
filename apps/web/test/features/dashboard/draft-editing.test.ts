@@ -12,9 +12,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DashboardEdit, WidgetId } from "@/transport/client";
 import { DashboardView } from "@fidy/server/client";
 import { type DashboardEditor, DashboardViewComponent } from "@/features/dashboard/view";
+import { rendered } from "../../support/transitions";
 
 const flushReact = (work: () => void): Effect.Effect<void, Cause.UnknownError> =>
   Effect.tryPromise(() => Promise.resolve(act(work)));
+
+const settled = (verdict: Promise<boolean>): Effect.Effect<void, Cause.UnknownError> =>
+  Effect.tryPromise(() => Promise.resolve(act(() => verdict.then(() => undefined))));
 
 const decodeEdit = Schema.decodeUnknownSync(DashboardEdit);
 
@@ -129,19 +133,14 @@ const findButton = (container: HTMLElement, label: string): Option.Option<HTMLEl
     )
   );
 
-const button = (
-  container: HTMLElement,
-  label: string
-): Effect.Effect<HTMLElement, Cause.UnknownError> =>
-  Effect.tryPromise(() =>
-    vi.waitFor(() => {
-      const found = findButton(container, label);
+const button = (container: HTMLElement, label: string): Effect.Effect<HTMLElement> =>
+  rendered(() => {
+    const found = findButton(container, label);
 
-      if (Option.isNone(found)) throw new Error(`missing button: ${label}`);
+    if (Option.isNone(found)) throw new Error(`missing button: ${label}`);
 
-      return found.value;
-    })
-  );
+    return found.value;
+  });
 
 const absent = (container: HTMLElement, label: string): boolean =>
   Option.isNone(findButton(container, label));
@@ -187,7 +186,7 @@ it("commits the draft through save and exits editing when the batch applies", ()
 
       const control = yield* button(container, "Guardar");
       yield* click(control);
-      yield* Effect.tryPromise(() => vi.waitFor(() => expect(harness.saved.count).toBe(1)));
+      expect(harness.saved.count).toBe(1);
 
       yield* button(container, "Personalizar");
     })
@@ -196,23 +195,20 @@ it("commits the draft through save and exits editing when the batch applies", ()
 it("stays in editing when the batch is rejected", () =>
   Effect.runPromise(
     Effect.gen(function* () {
+      const rejected = Promise.resolve(false);
+
       const harness = makeEditor({
         draftEdits: [addWidgetEdit],
-        save: () => Promise.resolve(false),
+        save: () => rejected,
       });
 
       const container = yield* render(harness, true);
 
       const control = yield* button(container, "Guardar");
       yield* click(control);
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() => {
-          if (Option.isNone(findButton(container, "Guardar"))) {
-            throw new Error("Guardar disappeared");
-          }
-        })
-      );
+      yield* settled(rejected);
 
+      expect(absent(container, "Guardar")).toBe(false);
       expect(absent(container, "Personalizar")).toBe(true);
     })
   ));
@@ -237,10 +233,8 @@ it("renders pending draft widgets as placeholders instead of inventing data", ()
       const harness = makeEditor({ draftEdits: [addWidgetEdit] });
       const container = yield* render(harness, true);
 
-      yield* Effect.tryPromise(() =>
-        vi.waitFor(() =>
-          expect(container.textContent).toContain("Los datos se calculan al guardar.")
-        )
+      yield* rendered(() =>
+        expect(container.textContent).toContain("Los datos se calculan al guardar.")
       );
 
       expect(container.textContent).toContain("Nuevo widget");

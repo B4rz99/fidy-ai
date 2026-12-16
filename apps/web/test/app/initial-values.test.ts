@@ -7,11 +7,13 @@ import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "
 import { workspaceProfileQuery } from "@/transport/workspace-query";
 import { prepareQuery } from "@/transport/query-preparation";
 import { initialApplicationValues } from "@/app/initial-values";
+import { makeProviderPoller } from "@/browser/provider-popup";
 import {
   consumeInitialTransactionConsent,
   initialTransactionConsent,
   transactionEntryConsent,
 } from "@/session/transaction-entry";
+import { scheduledAtomWork } from "../support/transitions";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -82,6 +84,7 @@ it.live(
       const registry = AtomRegistry.make({
         initialValues: initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: {
             binding: entry.binding ?? "none",
@@ -91,7 +94,7 @@ it.live(
         }),
       });
 
-      yield* Effect.sleep("5 millis");
+      yield* scheduledAtomWork(registry);
 
       try {
         const query = workspaceProfileQuery(apiClient);
@@ -158,6 +161,7 @@ it.live(
       const registry = AtomRegistry.make({
         initialValues: initialApplicationValues({
           apiClient,
+          makePoll: makeProviderPoller,
           webAuthClient,
           initial: {
             binding: entry.binding ?? "none",
@@ -167,7 +171,7 @@ it.live(
         }),
       });
 
-      yield* Effect.sleep("5 millis");
+      yield* scheduledAtomWork(registry);
 
       try {
         const query = transactionEntryConsent(webAuthClient);

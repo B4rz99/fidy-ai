@@ -10,6 +10,7 @@ import { createWebRouter } from "@/app/routes";
 import { SessionContext } from "@/session/session-context";
 import { type CanonicalSuccess, makeFidyClient, makeWebAuthClient } from "@/transport/client";
 import { makeHostedTurnClient } from "@/transport/hosted-turn-client";
+import { rendered } from "../support/transitions";
 
 const reactWork = (work: () => void): Promise<void> => Promise.resolve(act(work));
 
@@ -163,16 +164,14 @@ it("helps resubmit an expired extracto through WhatsApp without disclosing expir
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const link = page.container.querySelector('a[aria-label="Abrir WhatsApp"]');
-            expect(link?.getAttribute("href")).toBe("https://wa.me/12056871742");
-            expect(page.container.textContent).toContain("WhatsApp que tienes vinculado");
-            expect(page.container.textContent).toContain("inicias una nueva revisión");
-            expect(page.container.textContent).not.toContain("Expired private counterparty");
-            expect(page.container.textContent).not.toContain("Confirmar");
-          })
-        );
+        yield* rendered(() => {
+          const link = page.container.querySelector('a[aria-label="Abrir WhatsApp"]');
+          expect(link?.getAttribute("href")).toBe("https://wa.me/12056871742");
+          expect(page.container.textContent).toContain("WhatsApp que tienes vinculado");
+          expect(page.container.textContent).toContain("inicias una nueva revisión");
+          expect(page.container.textContent).not.toContain("Expired private counterparty");
+          expect(page.container.textContent).not.toContain("Confirmar");
+        });
         expect(
           page.requests.some(
             (request) => request.endsWith("/material") || request.startsWith("POST ")
@@ -191,12 +190,10 @@ it("explains resubmission when the original expires before the history item's de
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(page.container.textContent).toContain("inicias una nueva revisión");
-            expect(page.container.querySelector('a[aria-label="Abrir WhatsApp"]')).not.toBeNull();
-          })
-        );
+        yield* rendered(() => {
+          expect(page.container.textContent).toContain("inicias una nueva revisión");
+          expect(page.container.querySelector('a[aria-label="Abrir WhatsApp"]')).not.toBeNull();
+        });
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }
@@ -225,15 +222,13 @@ it.each([
 
         try {
           yield* Effect.tryPromise(page.render);
-          yield* Effect.tryPromise(() =>
-            vi.waitFor(() => {
-              expect(page.container.textContent).toContain(instruction);
-              const link = page.container.querySelector('a[aria-label="Abrir WhatsApp"]');
-              expect(link?.getAttribute("href") ?? null).toBe(destination);
-              expect(page.container.textContent).toContain("Este elemento seguirá vencido");
-              expect(page.container.textContent).toContain(revision);
-            })
-          );
+          yield* rendered(() => {
+            expect(page.container.textContent).toContain(instruction);
+            const link = page.container.querySelector('a[aria-label="Abrir WhatsApp"]');
+            expect(link?.getAttribute("href") ?? null).toBe(destination);
+            expect(page.container.textContent).toContain("Este elemento seguirá vencido");
+            expect(page.container.textContent).toContain(revision);
+          });
         } finally {
           yield* Effect.tryPromise(page.dispose);
         }
@@ -248,20 +243,18 @@ it("tells the User how to get the Forwarding address for expired email material"
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(page.container.textContent).toContain(
-              "Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp."
-            );
-            expect(
-              page.container.querySelector('a[aria-label="Abrir WhatsApp"]')?.getAttribute("href")
-            ).toBe("https://wa.me/12056871742");
-            expect(
-              page.container.querySelector('a[href="https://docs.fidyapp.com/correo/gmail"]')
-                ?.textContent
-            ).toBe("Guía para configurar el reenvío automático en Gmail");
-          })
-        );
+        yield* rendered(() => {
+          expect(page.container.textContent).toContain(
+            "Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp."
+          );
+          expect(
+            page.container.querySelector('a[aria-label="Abrir WhatsApp"]')?.getAttribute("href")
+          ).toBe("https://wa.me/12056871742");
+          expect(
+            page.container.querySelector('a[href="https://docs.fidyapp.com/correo/gmail"]')
+              ?.textContent
+          ).toBe("Guía para configurar el reenvío automático en Gmail");
+        });
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }
@@ -275,17 +268,15 @@ it("keeps the created Transaction reachable after expiry without inviting a dupl
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            const transaction = page.container.querySelector(
-              'a[href*="24000000-0000-4000-8000-000000001795"]'
-            );
+        yield* rendered(() => {
+          const transaction = page.container.querySelector(
+            'a[href*="24000000-0000-4000-8000-000000001795"]'
+          );
 
-            expect(transaction?.textContent).toBe("Ver transacción");
-            expect(page.container.querySelector('a[aria-label="Abrir WhatsApp"]')).toBeNull();
-            expect(page.container.textContent).not.toContain("inicias una nueva revisión");
-          })
-        );
+          expect(transaction?.textContent).toBe("Ver transacción");
+          expect(page.container.querySelector('a[aria-label="Abrir WhatsApp"]')).toBeNull();
+          expect(page.container.textContent).not.toContain("inicias una nueva revisión");
+        });
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }
@@ -335,16 +326,14 @@ it("names the history view's ordering, search and empty results after history ra
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(reviewLabels(page.container)).toEqual({
-              heading: "Por fecha límite, las más antiguas primero",
-              placeholder: "Buscar en el historial",
-              name: "Buscar en el historial",
-              empty: "",
-            });
-          })
-        );
+        yield* rendered(() => {
+          expect(reviewLabels(page.container)).toEqual({
+            heading: "Por fecha límite, las más antiguas primero",
+            placeholder: "Buscar en el historial",
+            name: "Buscar en el historial",
+            empty: "",
+          });
+        });
 
         yield* Effect.tryPromise(() => searchFor(page.container, "sin coincidencias"));
         expect(reviewLabels(page.container).empty).toContain(
@@ -356,16 +345,14 @@ it("names the history view's ordering, search and empty results after history ra
 
         yield* Effect.tryPromise(() => searchFor(page.container, ""));
         yield* Effect.tryPromise(() => openPending(page.container));
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(reviewLabels(page.container)).toEqual({
-              heading: "Vencen primero",
-              placeholder: "Buscar pendientes",
-              name: "Buscar pendientes",
-              empty: "",
-            });
-          })
-        );
+        yield* rendered(() => {
+          expect(reviewLabels(page.container)).toEqual({
+            heading: "Vencen primero",
+            placeholder: "Buscar pendientes",
+            name: "Buscar pendientes",
+            empty: "",
+          });
+        });
 
         yield* Effect.tryPromise(() => searchFor(page.container, "sin coincidencias"));
         expect(reviewLabels(page.container).empty).toContain("Sin pendientes en esta página");
@@ -392,21 +379,17 @@ it("restores an omitted item from its details without selecting it first", () =>
 
       try {
         yield* Effect.tryPromise(page.render);
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(page.container.textContent).toContain(
-              "Restáuralo para devolverlo a Pendientes y volver a editarlo. Su vencimiento original se conserva."
-            );
-          })
-        );
+        yield* rendered(() => {
+          expect(page.container.textContent).toContain(
+            "Restáuralo para devolverlo a Pendientes y volver a editarlo. Su vencimiento original se conserva."
+          );
+        });
 
         yield* Effect.tryPromise(() => restoreFromDetails(page.container));
-        yield* Effect.tryPromise(() =>
-          vi.waitFor(() => {
-            expect(page.requests).toContain("POST /ingestion/review-workspace/edits");
-            expect(page.container.textContent).toContain("1 elemento restaurado en Pendientes.");
-          })
-        );
+        yield* rendered(() => {
+          expect(page.requests).toContain("POST /ingestion/review-workspace/edits");
+          expect(page.container.textContent).toContain("1 elemento restaurado en Pendientes.");
+        });
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }

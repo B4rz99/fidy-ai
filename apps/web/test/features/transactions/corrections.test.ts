@@ -12,6 +12,7 @@ import {
 } from "@/features/transactions/corrections";
 import { transactionFirstPage } from "@/features/transactions/query";
 import { type HistoryState, transactionHistory } from "@/features/transactions/history";
+import { scheduledAtomWork } from "../../support/transitions";
 
 const firstId = "25000000-0000-4000-8000-000000000001";
 
@@ -524,10 +525,10 @@ it.live("reading and disposing history does not initialize the correction transp
 
     try {
       const dispose = registry.get(corrections).mount();
-      yield* Effect.sleep("10 millis");
+      yield* scheduledAtomWork(registry);
       expect(initialized).toBe(0);
       dispose();
-      yield* Effect.sleep("10 millis");
+      yield* scheduledAtomWork(registry);
       expect(initialized).toBe(0);
     } finally {
       unmount();

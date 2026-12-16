@@ -13,6 +13,7 @@ import { RecurringPlanId, TransactionId } from "@/transport/client";
 import { emptyTransactionFilters } from "@/features/recurring/transaction-filters";
 import { useRecurringNavigation } from "@/features/recurring/navigation";
 import { useRecurringWorkspaceView } from "@/features/recurring/workspace-view";
+import { reactRendered } from "../../support/transitions";
 
 const item = {
   planId: RecurringPlanId.make("23200000-0000-4000-8000-000000000001"),
@@ -118,7 +119,7 @@ const reactWork = (work: () => void): Promise<void> =>
   Promise.resolve(act(() => Promise.resolve(work())));
 
 const reactAssertion = (assertion: () => void): Promise<void> =>
-  Promise.resolve(act(() => vi.waitFor(assertion)));
+  Effect.runPromise(reactRendered(assertion));
 
 const click = (container: HTMLElement, text: string): Promise<void> =>
   reactWork(() => {
@@ -176,6 +177,7 @@ const withNavigation = (
 
       let router = makeRouter(history, "session-a");
       const container = document.createElement("div");
+      document.body.append(container);
       let root = createRoot(container);
 
       const mount = (): Promise<void> =>
@@ -196,6 +198,7 @@ const withNavigation = (
         yield* run({ container, router, reload });
       } finally {
         yield* Effect.tryPromise(() => reactWork(() => root.unmount()));
+        container.remove();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
       }

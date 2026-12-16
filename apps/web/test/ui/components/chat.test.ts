@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { ChatWindow } from "@/ui/components/chat";
+import { rendered } from "../../support/transitions";
 
 const reactWork = (work: () => void): Promise<void> => Promise.resolve(act(work));
 
@@ -11,11 +12,8 @@ const compactQuery = "(max-height: 500px), (max-width: 600px)";
 const flushReact = (work: () => void): Effect.Effect<void, Cause.UnknownError> =>
   Effect.tryPromise(() => reactWork(work));
 
-const awaitPosition = (
-  positioner: HTMLElement,
-  position: string
-): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(() => vi.waitFor(() => expect(positioner.style.position).toBe(position)));
+const awaitPosition = (positioner: HTMLElement, position: string): Effect.Effect<void> =>
+  rendered(() => expect(positioner.style.position).toBe(position));
 
 afterEach(() => {
   vi.unstubAllGlobals();

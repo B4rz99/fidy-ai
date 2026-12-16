@@ -31,7 +31,6 @@ import {
 } from "effect/http";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "@effect/vitest";
-import { vi } from "vitest";
 import { type BrowserHttpBoundary, browserHttpClientLayer } from "@/transport/browser-http-policy";
 import {
   type CanonicalQueryFailure,
@@ -51,6 +50,7 @@ import {
   HostedTurnRequest,
   makeHostedTurnClient,
 } from "@/transport/hosted-turn-client";
+import { atomReaches, makeTally } from "../support/transitions";
 
 const responseJson = (
   request: HttpClientRequestType.HttpClientRequest,
@@ -1036,9 +1036,6 @@ describe("browser HTTP policy", () => {
   );
 });
 
-const waitForAssertion = (assertion: () => void): Effect.Effect<void, Cause.UnknownError> =>
-  Effect.tryPromise(() => vi.waitFor(assertion));
-
 describe("canonical browser transport", () => {
   it.effect("keeps the typed Atom client while substituting only HttpClient", () =>
     Effect.gen(function* () {
@@ -1332,13 +1329,13 @@ describe("canonical browser transport", () => {
   it.effect("preserves query data through a real refresh failure and retries the same atom", () =>
     Effect.gen(function* () {
       const refreshResponse = yield* Deferred.make<HttpClientResponse.HttpClientResponse>();
-      let requestCount = 0;
+      const requestCount = yield* makeTally;
       let pendingRequest = Option.none<HttpClientRequest.HttpClientRequest>();
 
       const httpClient = makeHttpClient((request) => {
-        requestCount += 1;
+        const count = requestCount.addNow();
 
-        if (requestCount === 1 || requestCount === 3) {
+        if (count === 1 || count === 3) {
           return Effect.succeed(responseJson(request, { data: [], next: [] }));
         }
 
@@ -1361,7 +1358,7 @@ describe("canonical browser transport", () => {
         expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Ready", waiting: false });
 
         registry.refresh(atom);
-        yield* waitForAssertion(() => expect(requestCount).toBe(2));
+        yield* requestCount.reaches(2);
         expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Ready", waiting: true });
 
         const failedRefresh = yield* Effect.forkChild(
@@ -1385,13 +1382,13 @@ describe("canonical browser transport", () => {
           )
         );
         yield* Fiber.join(failedRefresh);
-        yield* waitForAssertion(() => expect(AsyncResult.isFailure(registry.get(atom))).toBe(true));
+        yield* atomReaches(registry, atom, AsyncResult.isFailure);
         expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Ready", waiting: false });
         expect(canonicalFailurePhase(registry.get(atom))).toEqual(Option.some("DeclaredFailure"));
 
         registry.refresh(atom);
-        yield* waitForAssertion(() => expect(requestCount).toBe(3));
-        yield* waitForAssertion(() => expect(AsyncResult.isSuccess(registry.get(atom))).toBe(true));
+        yield* requestCount.reaches(3);
+        yield* atomReaches(registry, atom, AsyncResult.isSuccess);
         yield* AtomRegistry.getResult(registry, atom);
         expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Ready", waiting: false });
       } finally {
@@ -1406,7 +1403,7 @@ describe("canonical browser transport", () => {
     () =>
       Effect.gen(function* () {
         const recovery = yield* Deferred.make<HttpClientResponse.HttpClientResponse>();
-        let requests = 0;
+        const requests = yield* makeTally;
         let pendingRequest = Option.none<HttpClientRequest.HttpClientRequest>();
 
         const client = makeWebAuthClient({
@@ -1414,9 +1411,7 @@ describe("canonical browser transport", () => {
           httpClient: Layer.succeed(
             HttpClient.HttpClient,
             makeHttpClient((request) => {
-              requests++;
-
-              if (requests === 1) return Effect.succeed(responseJson(request, {}, 503));
+              if (requests.addNow() === 1) return Effect.succeed(responseJson(request, {}, 503));
               pendingRequest = Option.some(request);
 
               return Deferred.await(recovery);
@@ -1435,24 +1430,22 @@ describe("canonical browser transport", () => {
         try {
           yield* Effect.exit(AtomRegistry.getResult(registry, atom));
           expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Failure", waiting: false });
-          expect(requests).toBe(1);
+          expect(requests.current()).toBe(1);
           registry.refresh(atom);
-          yield* waitForAssertion(() => expect(requests).toBe(2));
+          yield* requests.reaches(2);
           expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Failure", waiting: true });
           yield* Deferred.succeed(
             recovery,
             responseJson(Option.getOrThrow(pendingRequest), { status: "Granted", withdrawal: null })
           );
-          yield* waitForAssertion(() =>
-            expect(AsyncResult.isSuccess(registry.get(atom))).toBe(true)
-          );
+          yield* atomReaches(registry, atom, AsyncResult.isSuccess);
           yield* AtomRegistry.getResult(registry, atom);
           expect(canonicalPhase(registry.get(atom))).toEqual({ phase: "Ready", waiting: false });
           expect(canonicalFailurePhase(registry.get(atom))).toEqual(Option.none());
           expect(canonicalReadyValue(registry.get(atom))).toEqual(
             Option.some({ status: "Granted", withdrawal: null })
           );
-          expect(requests).toBe(2);
+          expect(requests.current()).toBe(2);
         } finally {
           unmount();
           registry.dispose();
@@ -1514,7 +1507,7 @@ describe("canonical browser transport", () => {
 
       try {
         yield* Effect.exit(Effect.result(AtomRegistry.getResult(registry, atom)));
-        yield* waitForAssertion(() => expect(AsyncResult.isFailure(registry.get(atom))).toBe(true));
+        yield* atomReaches(registry, atom, AsyncResult.isFailure);
         expect(canonicalPhase(registry.get(atom)).phase).toBe("Failure");
         expect(canonicalFailurePhase(registry.get(atom))).toEqual(Option.some(tag));
       } finally {

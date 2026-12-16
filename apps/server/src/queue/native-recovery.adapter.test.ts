@@ -44,49 +44,50 @@ const recoverBacklog = Effect.fn(function* (
   measureQueueGrowth: boolean
 ) {
   const runtime = yield* Effect.acquireRelease(
-    Effect.sync(() => localMiniflare({
-          unsafeInspectDurableObjects: true,
-          workers: [
-            {
-              config: {
-                name: "native-recovery-proof",
-                type: "worker",
-                compatibilityDate: "2026-09-08",
-                exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
-                env: {
-                  OWNER: {
-                    type: "durable-object",
-                    worker: "native-recovery-proof",
-                    exportName: "QueueRecorder",
-                  },
-                  WORK: { type: "queue", name: "recovery-work" },
+    Effect.sync(() =>
+      localMiniflare({
+        unsafeInspectDurableObjects: true,
+        workers: [
+          {
+            config: {
+              name: "native-recovery-proof",
+              type: "worker",
+              compatibilityDate: "2026-09-08",
+              exports: { QueueRecorder: { type: "durable-object", storage: "sqlite" } },
+              env: {
+                OWNER: {
+                  type: "durable-object",
+                  worker: "native-recovery-proof",
+                  exportName: "QueueRecorder",
                 },
-                triggers: [
-                  {
-                    type: "queue",
-                    name: "recovery-work",
-                    deadLetterQueue: "recovery-dead",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: 0,
-                    maxConcurrency: 1,
-                    maxRetries: 3,
-                    retryDelay: 0,
-                  },
-                  {
-                    type: "queue",
-                    name: "recovery-dead",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: 0,
-                  },
-                ],
-                manifest: {
-                  mainModule: "index.mjs",
-                  modules: { "index.mjs": { contents, type: "esm" } },
+                WORK: { type: "queue", name: "recovery-work" },
+              },
+              triggers: [
+                {
+                  type: "queue",
+                  name: "recovery-work",
+                  deadLetterQueue: "recovery-dead",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: 0,
+                  maxConcurrency: 1,
+                  maxRetries: 3,
+                  retryDelay: 0,
                 },
+                {
+                  type: "queue",
+                  name: "recovery-dead",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: 0,
+                },
+              ],
+              manifest: {
+                mainModule: "index.mjs",
+                modules: { "index.mjs": { contents, type: "esm" } },
               },
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (value) => Effect.tryPromise(() => value.dispose()).pipe(Effect.orDie)
   );

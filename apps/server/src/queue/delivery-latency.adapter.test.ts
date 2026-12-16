@@ -16,38 +16,39 @@ const measurement = Schema.fromJsonString(
 
 const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.sync(() => localMiniflare({
-          workers: [
-            {
-              config: {
-                name: "sparse-queue-proof",
-                type: "worker",
-                compatibilityDate: "2026-09-08",
-                env: {
-                  RESULT: { type: "kv", id: "sparse-queue-timing" },
-                  WORK: { type: "queue", name: "sparse-work" },
-                  DELIVERED: {
-                    type: "durable-object",
-                    worker: "sparse-queue-proof",
-                    exportName: "Delivered",
-                  },
+    Effect.sync(() =>
+      localMiniflare({
+        workers: [
+          {
+            config: {
+              name: "sparse-queue-proof",
+              type: "worker",
+              compatibilityDate: "2026-09-08",
+              env: {
+                RESULT: { type: "kv", id: "sparse-queue-timing" },
+                WORK: { type: "queue", name: "sparse-work" },
+                DELIVERED: {
+                  type: "durable-object",
+                  worker: "sparse-queue-proof",
+                  exportName: "Delivered",
                 },
-                exports: { Delivered: { type: "durable-object", storage: "sqlite" } },
-                triggers: [
-                  {
-                    type: "queue",
-                    name: "sparse-work",
-                    maxBatchSize: 10,
-                    maxBatchTimeout: batchTimeoutSeconds,
-                    maxRetries: 3,
-                  },
-                ],
-                manifest: {
-                  mainModule: "index.mjs",
-                  modules: {
-                    "index.mjs": {
-                      type: "esm",
-                      contents: `import { DurableObject } from "cloudflare:workers";
+              },
+              exports: { Delivered: { type: "durable-object", storage: "sqlite" } },
+              triggers: [
+                {
+                  type: "queue",
+                  name: "sparse-work",
+                  maxBatchSize: 10,
+                  maxBatchTimeout: batchTimeoutSeconds,
+                  maxRetries: 3,
+                },
+              ],
+              manifest: {
+                mainModule: "index.mjs",
+                modules: {
+                  "index.mjs": {
+                    type: "esm",
+                    contents: `import { DurableObject } from "cloudflare:workers";
   export class Delivered extends DurableObject {
     delivered = Promise.withResolvers();
     async fetch(request) {
@@ -66,13 +67,13 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
       await env.DELIVERED.getByName("proof").fetch("https://proof/delivered", { method: "PUT" });
     }
   };`,
-                    },
                   },
                 },
               },
             },
-          ],
-        })
+          },
+        ],
+      })
     ),
     (runtime) => Effect.tryPromise(() => runtime.dispose()).pipe(Effect.orDie)
   );

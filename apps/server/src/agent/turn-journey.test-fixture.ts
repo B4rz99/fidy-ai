@@ -1,4 +1,4 @@
-import { Clock, Data, Effect, Schedule, Schema } from "effect";
+import { Clock, Data, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "./declarations";
 import { DisclosureSnapshot } from "~/consent/declarations";
@@ -9,7 +9,7 @@ import {
   nativeBrowserWrite,
   nativeHostedTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, settledRows } from "~/test-support/user-store.test-fixture";
 
 const httpAccepted = 202;
 
@@ -90,8 +90,8 @@ export const journey = Effect.fn(function* () {
   });
 
   const proposal = (turnId: string): ReturnType<typeof observeProposal> =>
-    observeProposal(post, turnId).pipe(
-      Effect.retry({ times: 80, schedule: Schedule.spaced("30 millis") })
+    settledRows(user, "SELECT 1 FROM hosted_turns WHERE id=? AND state='proposed'", turnId).pipe(
+      Effect.andThen(observeProposal(post, turnId))
     );
 
   const state = Effect.fn(function* () {

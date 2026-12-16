@@ -1,9 +1,9 @@
 import type { Miniflare } from "miniflare";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, providerStateOf, settledRows } from "~/test-support/user-store.test-fixture";
 import {
   forwardingJourney,
   manualForward,
@@ -35,25 +35,21 @@ const settledNotices = Effect.fn(function* (
   owner: Parameters<typeof whatsAppContact>[0],
   count: number
 ) {
-  return yield* owner
-    .exec("SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL ORDER BY staged_ms")
-    .pipe(
-      Effect.filterOrFail(
-        (rows) => rows.length >= count,
-        () => "pending" as const
-      ),
-      Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") })
-    );
+  return yield* settledRows(
+    owner.user,
+    "SELECT * FROM (SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL ORDER BY staged_ms) WHERE (SELECT count(*) FROM (SELECT kind,outcome FROM whatsapp_notices WHERE outcome IS NOT NULL ORDER BY staged_ms))>=?",
+    count
+  );
 });
 
 const messagesAfter = Effect.fn(function* (runtime: Miniflare, count: number) {
-  return yield* whatsAppMessages(runtime).pipe(
-    Effect.filterOrFail(
-      (messages) => messages.length >= count,
-      () => "pending" as const
-    ),
-    Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+  const rows = yield* settledRows(
+    yield* providerStateOf(runtime),
+    "SELECT detail FROM email_provider_requests WHERE kind='whatsapp' AND (SELECT count(*) FROM email_provider_requests WHERE kind='whatsapp')>=? ORDER BY id",
+    count
   );
+
+  return rows.map((row) => String(row["detail"]));
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {

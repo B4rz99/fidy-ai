@@ -2,10 +2,10 @@ import type { Miniflare } from "miniflare";
 import { SampleReviewResult } from "./model.pure";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { native, nativeBrowserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 
 const scenario = Effect.fn(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();
@@ -82,12 +82,10 @@ const resumeSample = Effect.fn(function* (
 });
 
 const waitPhase = Effect.fn(function* (owner: Owner, expected: string) {
-  return yield* owner.exec("SELECT phase FROM ingest_sample_decisions").pipe(
-    Effect.filterOrFail(
-      (rows) => rows[0]?.phase === expected,
-      () => "pending"
-    ),
-    Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
+  return yield* settledRows(
+    owner.user,
+    "SELECT phase FROM ingest_sample_decisions WHERE (SELECT phase FROM ingest_sample_decisions LIMIT 1)=?",
+    expected
   );
 });
 

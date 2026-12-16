@@ -1,12 +1,14 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { type Cause, Clock, Effect, Schedule } from "effect";
+import { Clock, Effect } from "effect";
+import { type Recording, recording } from "~/test-support/recording.test-fixture";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import {
   native,
   nativeBrowserPlatform,
   nativeUserPlatform,
+  settledCount,
 } from "~/test-support/user-store.test-fixture";
 
 const user = "22530000-0000-4000-8000-000000000001";
@@ -20,11 +22,11 @@ type MaintenanceNamespace = Awaited<ReturnType<Miniflare["getDurableObjectNamesp
 const coverageAt = (
   registry: MaintenanceStorage,
   maintenanceNamespace: MaintenanceNamespace,
-  logs: readonly string[]
-): ((coverage: readonly [number, string]) => Effect.Effect<void, Cause.TimeoutError>) =>
+  logs: Recording<string>
+): ((coverage: readonly [number, string]) => Effect.Effect<void>) =>
   Effect.fnUntraced(function* ([age, severity]: readonly [number, string]) {
     const now = yield* Clock.currentTimeMillis;
-    const logged = logs.length;
+    const logged = logs.items.length;
     yield* native(() =>
       registry.exec(
         "UPDATE lifetime_registry SET registered_ms=?,observed_ms=0 WHERE user_id=?",
@@ -55,9 +57,8 @@ const coverageAt = (
     const coverage =
       "fidy.operational component=watchdog operation=coverage state=wrapped severity=" + severity;
 
-    yield* Effect.sync(() => logs.slice(logged).some((line) => line.includes(coverage))).pipe(
-      Effect.repeat({ until: (observed) => observed, schedule: Schedule.spaced("25 millis") }),
-      Effect.timeout("3 seconds")
+    yield* native(() =>
+      logs.until((lines) => lines.slice(logged).some((line) => line.includes(coverage)))
     );
   });
 
@@ -142,14 +143,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             wraps: 1,
           },
         ]);
-        yield* native(() =>
-          local.exec("SELECT retry_key_digest FROM canonical_request_receipts")
-        ).pipe(
-          Effect.repeat({
-            until: (rows) => rows.length === 0,
-            schedule: Schedule.spaced("50 millis"),
-          }),
-          Effect.timeout("5 seconds")
+        yield* settledCount(0)(
+          users.getByName(user),
+          "SELECT retry_key_digest FROM canonical_request_receipts"
         );
       })
   );
@@ -230,7 +226,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "warns at five minutes, escalates by ten and retains unknown schema coverage after a completed wrap",
     () =>
       Effect.gen(function* () {
-        const logs: string[] = [];
+        const logs = recording<string>();
         const runtime = yield* (yield* nativeBrowserPlatform)(undefined, logs);
         const executor = yield* maintenance(runtime);
         const now = yield* Clock.currentTimeMillis;
@@ -268,7 +264,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(
-          logs.filter((line) => line.includes("fidy.operational")).some((line) => line.includes(id))
+          logs.items
+            .filter((line) => line.includes("fidy.operational"))
+            .some((line) => line.includes(id))
         ).toBe(false);
       })
   );

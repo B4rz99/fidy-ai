@@ -9,7 +9,6 @@ import {
   nativeBrowserWrite,
 } from "~/test-support/financial-user-store.test-fixture";
 import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
-import { canonicalRequestProtection } from "~/canonical-admission/canonical-admission-contract";
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 
 afterAll(closeSharedNativeRuntimes);
@@ -107,7 +106,7 @@ const rolling = Effect.gen(function* () {
   const [, bob] = db.subjects;
 
   const review = Effect.fn(function* (who: typeof alice) {
-    yield* Effect.sleep(canonicalRequestProtection.intervalMs);
+    yield* native(() => db.refillRequestBurst(who.user));
 
     return yield* post(who, {
       method: "POST",

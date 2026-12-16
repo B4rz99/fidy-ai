@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
 import { DisclosureSnapshot } from "~/consent/declarations";
@@ -13,7 +13,7 @@ import {
   nativeBrowserWrite,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import { native, nativeHostedPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 
 const token = "fin_qqqqqqqq_" + "p".repeat(43);
 
@@ -127,24 +127,30 @@ const hosted = Effect.fn(function* (
   );
 
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
-  yield* Effect.retry(
-    Effect.gen(function* () {
-      const reply = yield* send(alice, {
-        path: "/web/hosted-turns/progress",
-        method: "POST",
-        body: { turnId },
-      });
 
-      if (!fails) {
-        yield* Schema.decodeUnknownEffect(HostedTurnProposal)(yield* native(() => reply.json()));
+  const user = (yield* native(() =>
+    db.runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(alice.user);
 
-        return;
-      }
+  yield* settledRows(
+    user,
+    "SELECT 1 FROM hosted_turns WHERE id=? AND state NOT IN ('queued','running')",
+    turnId
+  );
 
-      if (reply.status !== 503) return yield* Effect.fail("awaiting terminal refusal");
-      expect(yield* native(() => reply.json())).toEqual({ status: "interrupted" });
-    }),
-    { times: 50, schedule: Schedule.spaced("50 millis") }
+  const reply = yield* send(alice, {
+    path: "/web/hosted-turns/progress",
+    method: "POST",
+    body: { turnId },
+  });
+
+  const body = yield* native(() => reply.json());
+  expect(reply.status === 503).toBe(fails);
+  yield* Effect.sync(() => expect(body).toEqual({ status: "interrupted" })).pipe(
+    Effect.when(Effect.succeed(fails))
+  );
+  yield* Schema.decodeUnknownEffect(HostedTurnProposal)(body).pipe(
+    Effect.when(Effect.succeed(!fails))
   );
 
   return yield* native(() =>

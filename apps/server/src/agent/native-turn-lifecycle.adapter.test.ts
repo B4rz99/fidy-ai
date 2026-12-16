@@ -1,9 +1,9 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, settledRows } from "~/test-support/user-store.test-fixture";
 
 import { journey } from "./turn-journey.test-fixture";
 
@@ -14,20 +14,23 @@ const interrupted = {
   receipt_digest: null,
 };
 
-const till = Effect.fn(function* <A>(probe: Effect.Effect<A>, ready: (value: A) => boolean) {
-  return yield* probe.pipe(
-    Effect.repeat({ until: ready, schedule: Schedule.spaced("30 millis") }),
-    Effect.timeout("8 seconds")
-  );
+type SignalOwner = Readonly<{
+  fetch: (input: string) => Promise<{ status: number; arrayBuffer: () => Promise<ArrayBuffer> }>;
+}>;
+
+const signaled = Effect.fn(function* (owner: SignalOwner, url: string) {
+  const reply = yield* native(() => owner.fetch(url));
+  yield* native(() => reply.arrayBuffer());
+  expect(reply.status, url).toBe(204);
 });
 
 const malformedModel = Effect.gen(function* () {
-  const { provider, start, state, entries } = yield* journey();
+  const { provider, user, start, state, entries } = yield* journey();
   yield* native(() => provider.fetch("https://fixture.invalid/malformed"));
   yield* start();
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
-  const rows = yield* till(state(), (value) => value[0]?.state === "failed");
-  expect(rows).toEqual([{ ...interrupted, state: "failed" }]);
+  yield* settledRows(user, "SELECT 1 FROM hosted_turns WHERE state='failed'");
+  expect(yield* state()).toEqual([{ ...interrupted, state: "failed" }]);
   expect(yield* entries()).toEqual([
     { tag: "UserTranscriptEntry" },
     { tag: "FailedTurnTranscriptEntry" },
@@ -84,33 +87,17 @@ const cancelInFlight = Effect.fn(function* (
     { method: "POST", body }
   );
 
-  yield* till(
-    native(() =>
-      user.fetch("https://fixture.invalid/entered").then((response) => response.json())
-    ).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ arrived: Schema.Boolean }))),
-      Effect.orDie
-    ),
-    (value) => value.arrived
-  ).pipe(Effect.catchTag("TimeoutError", () => Effect.die("owner not entered")));
+  yield* signaled(user, "https://fixture.invalid/arrived");
   yield* native(() => provider.fetch("https://fixture.invalid/disconnect-browser"));
   expect((yield* native(() => outstanding)).status).toBe(499);
-  yield* till(
-    native(() =>
-      user.fetch("https://fixture.invalid/entered").then((response) => response.json())
-    ).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ aborted: Schema.Boolean }))),
-      Effect.orDie
-    ),
-    (value) => value.aborted
-  ).pipe(Effect.catchTag("TimeoutError", () => Effect.die("owner did not observe disconnect")));
+  yield* signaled(user, "https://fixture.invalid/disconnected");
   yield* native(() => user.fetch("https://fixture.invalid/resume"));
+  yield* signaled(user, "https://fixture.invalid/resumed");
 });
 
 const interruptedAdmission = Effect.gen(function* () {
   const { db, state, entries, provider } = yield* journey();
   yield* cancelInFlight(db, "", '{"text":"Pregunta no confirmada"}');
-  yield* Effect.sleep("100 millis");
   expect(yield* state()).toEqual([]);
   expect(yield* entries()).toEqual([]);
   expect(
@@ -121,15 +108,9 @@ const interruptedAdmission = Effect.gen(function* () {
 });
 
 const abortedPoll = Effect.gen(function* () {
-  const { db, start, provider, post, state, entries, now } = yield* journey();
+  const { db, user, start, provider, post, state, entries, now } = yield* journey();
   const turnId = yield* start();
-  yield* till(
-    native(() => provider.fetch("https://fixture.invalid/waiting").then((res) => res.json())).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ waiting: Schema.Boolean }))),
-      Effect.orDie
-    ),
-    (value) => value.waiting
-  );
+  yield* signaled(provider, "https://fixture.invalid/inference-held");
 
   const body = yield* Schema.encodeEffect(
     Schema.fromJsonString(Schema.Struct({ turnId: Schema.String }))
@@ -137,7 +118,7 @@ const abortedPoll = Effect.gen(function* () {
 
   yield* cancelInFlight(db, "/progress", body);
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
-  yield* till(state(), (value) => value[0]?.state === "proposed");
+  yield* settledRows(user, "SELECT 1 FROM hosted_turns WHERE state='proposed'");
   yield* native(() => db.exec("UPDATE hosted_turns SET deadline_ms=? WHERE id=?", now - 1, turnId));
   expect((yield* post("/progress", { turnId })).status).toBe(503);
   expect(yield* state()).toEqual([interrupted]);
@@ -148,19 +129,11 @@ const missedAlarm = Effect.gen(function* () {
   const { db, user, provider, start, state, entries, now } = yield* journey();
   yield* native(() => user.fetch("https://fixture.invalid/hold-alarm"));
   const turnId = yield* start();
-  yield* till(
-    native(() =>
-      user.fetch("https://fixture.invalid/missed-alarm").then((response) => response.json())
-    ).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ missed: Schema.Boolean }))),
-      Effect.orDie
-    ),
-    (value) => value.missed
-  );
+  yield* signaled(user, "https://fixture.invalid/missed-alarm");
   yield* native(() => db.exec("UPDATE hosted_turns SET deadline_ms=? WHERE id=?", now - 1, turnId));
   yield* native(() => user.fetch("https://fixture.invalid/resume-alarm"));
   expect((yield* native(() => db.checkWork(alice.user))).status).toBe(204);
-  yield* till(state(), (value) => value[0]?.state === "interrupted");
+  yield* settledRows(user, "SELECT 1 FROM hosted_turns WHERE state='interrupted'");
   expect((yield* native(() => db.checkWork(alice.user))).status).toBe(204);
   expect(yield* state()).toEqual([interrupted]);
   expect(yield* entries()).toEqual([

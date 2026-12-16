@@ -1,35 +1,52 @@
-import { Effect, Option, Schedule } from "effect";
-import { Directory as NativeDirectory, UserStore as NativeUser } from "~/workers/core-worker";
+import {
+  Directory as NativeDirectory,
+  UserStore as NativeUser,
+} from "./settled-worker.test-fixture";
 import { Erasure as NativeErasure } from "~/erasure-store/case-alarm.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "./settled-worker.test-fixture";
 
-export * from "~/workers/core-worker";
+export * from "./settled-worker.test-fixture";
 
 type UserEnvironment = ConstructorParameters<typeof NativeUser>[1];
 
 const marker = "private-fixture";
 
+type HoldKey = "hold-sample" | "fixture-hold";
+
+const releases = new WeakMap<DurableObjectStorage, Map<HoldKey, PromiseWithResolvers<void>>>();
+
+const releaseOf = (storage: DurableObjectStorage, key: HoldKey): PromiseWithResolvers<void> => {
+  const held = releases.get(storage) ?? new Map<HoldKey, PromiseWithResolvers<void>>();
+  releases.set(storage, held);
+  const existing = held.get(key);
+
+  if (existing !== undefined) return existing;
+  const created = Promise.withResolvers<void>();
+  held.set(key, created);
+
+  return created;
+};
+
+const hold = (storage: DurableObjectStorage, key: HoldKey): void => {
+  releases.get(storage)?.delete(key);
+  releaseOf(storage, key);
+};
+
+const release = (storage: DurableObjectStorage, key: HoldKey): void => {
+  releaseOf(storage, key).resolve();
+};
+
 const heldPut =
   (bucket: R2Bucket, storage: DurableObjectStorage): R2Bucket["put"] =>
-  (...args) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        const released = yield* Effect.tryPromise(() =>
-          storage.get<boolean>(args[0].startsWith("samples/") ? "hold-sample" : "fixture-hold")
-        ).pipe(
-          Effect.repeat({
-            while: (value) => value === true,
-            schedule: Schedule.spaced("20 millis"),
-          }),
-          Effect.timeoutOption("30 seconds")
-        );
+  (...args) => {
+    const key: HoldKey = args[0].startsWith("samples/") ? "hold-sample" : "fixture-hold";
 
-        if (Option.isNone(released)) return yield* Effect.die("Fixture release timed out");
-
-        return yield* Effect.tryPromise(() => bucket.put(...args));
-      })
-    );
+    return storage
+      .get<boolean>(key)
+      .then((held) => (held === true ? releaseOf(storage, key).promise : undefined))
+      .then(() => bucket.put(...args));
+  };
 
 const heldBucket = (bucket: R2Bucket, storage: DurableObjectStorage): R2Bucket => ({
   head: bucket.head.bind(bucket),
@@ -71,15 +88,27 @@ export class UserStore extends NativeUser {
       }
 
       case "https://fixture.invalid/hold-sample":
+        hold(store, "hold-sample");
+
         return store.put("hold-sample", true).then(() => new Response(null, { status: 204 }));
       case "https://fixture.invalid/release-sample":
-        return store.delete("hold-sample").then(() => new Response(null, { status: 204 }));
+        return store.delete("hold-sample").then(() => {
+          release(store, "hold-sample");
+
+          return new Response(null, { status: 204 });
+        });
       case "https://fixture.invalid/hold-original":
+        hold(store, "fixture-hold");
+
         return store
           .put({ "fixture-hold": true, [marker]: "synthetic private value" })
           .then(() => new Response(null, { status: 204 }));
       case "https://fixture.invalid/release-original":
-        return store.delete("fixture-hold").then(() => new Response(null, { status: 204 }));
+        return store.delete("fixture-hold").then(() => {
+          release(store, "fixture-hold");
+
+          return new Response(null, { status: 204 });
+        });
       case "https://fixture.invalid/storage":
         return Promise.all([store.list({ limit: 4 }), store.getAlarm()]).then(([keys, alarm]) =>
           Response.json({ keys: keys.size, alarm })

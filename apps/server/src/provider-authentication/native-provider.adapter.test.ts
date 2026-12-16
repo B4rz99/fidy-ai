@@ -5,9 +5,13 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import {
+  advanceTimers,
+  directoryOf,
   native,
   nativeBrowserPlatform,
   nativeLoginPlatform,
+  scheduledTimers,
+  virtualTimersDeployment,
 } from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { UserId } from "~/identity/model.pure";
@@ -199,8 +203,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
 const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "microsoft") {
   const logs: Array<string> = [];
-  const runtime = yield* (yield* nativeBrowserPlatform)("1000000000", logs);
+
+  const runtime = yield* (yield* nativeBrowserPlatform)(
+    "1000000000",
+    logs,
+    virtualTimersDeployment
+  );
+
   const context = browser(runtime);
+  const directory = yield* directoryOf(runtime);
 
   const refused = yield* context.login("private-subject", {
     provider,
@@ -234,10 +245,15 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
     expect(diagnostics).not.toContain(secret);
   }
 
-  const stalled = yield* context.login("stalled-subject", {
-    provider,
-    scenario: "timeout",
-  });
+  const [stalled] = yield* Effect.all(
+    [
+      context.login("stalled-subject", { provider, scenario: "timeout" }),
+      scheduledTimers(directory)({ count: 1, minDelay: 10_000, maxDelay: 10_000 }).pipe(
+        Effect.andThen(advanceTimers(directory)(10_000))
+      ),
+    ],
+    { concurrency: 2 }
+  );
 
   expect(stalled.review).toEqual({ status: "rejected" });
   const denied = yield* context.post(`/web/providers/${provider}/complete`, stalled.proof);

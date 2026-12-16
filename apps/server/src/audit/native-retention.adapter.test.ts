@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schedule } from "effect";
+import { Clock, Effect } from "effect";
 import { expect } from "vitest";
 import { auditRetentionDays, utcDayMilliseconds } from "./declarations";
 import {
@@ -9,7 +9,12 @@ import {
   makeNativeTransactionJourney,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativePurgePlatform,
+  settledRows,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 
 const retention = Effect.gen(function* () {
   const db = yield* makeNativeTransactionJourney(undefined, nativePurgePlatform);
@@ -109,12 +114,9 @@ const retention = Effect.gen(function* () {
   );
   expect((yield* alarm()).status).toBe(204);
 
-  const retained = yield* native(() => db.exec(count)).pipe(
-    Effect.repeat({
-      until: (rows) => rows[0]?.n === 0,
-      times: 50,
-      schedule: Schedule.spaced("50 millis"),
-    })
+  const retained = yield* settledRows(
+    yield* userStoreOf(db.runtime)(alice.user),
+    `SELECT * FROM (${count}) WHERE n=0`
   );
 
   expect(retained).toEqual([{ n: 0 }]);

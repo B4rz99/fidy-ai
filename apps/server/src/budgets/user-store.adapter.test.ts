@@ -164,7 +164,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const remove = (): Effect.Effect<Response> => call(path, "DELETE", "retry-delete");
         expect((yield* remove()).status).toBe(200);
         expect((yield* remove()).status).toBe(200);
-        yield* Effect.sleep("300 millis");
+        yield* native(() => db.refillRequestBurst(alice.user));
         expect((yield* call(path, "GET")).status).toBe(404);
         expect(
           yield* native(() =>
@@ -288,7 +288,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })).status
         ).toBe(200);
         yield* observe("90.75");
-        yield* Effect.sleep("750 millis");
+        yield* native(() => db.refillRequestBurst(alice.user));
         expect(
           (yield* request("/transactions/" + second, "PUT", {
             expectedRevision: 0,

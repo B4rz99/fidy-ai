@@ -55,11 +55,7 @@ it.live("bounds coordinator deliveries while leaving failed messages eligible fo
       receiveForwardedEmailWork({ messages, coordinator })
     ).pipe(Effect.exit, Effect.forkScoped);
 
-    yield* firstWave.pipe(
-      Deferred.await,
-      Effect.timeout("5 seconds"),
-      Effect.ensuring(Deferred.succeed(pending, undefined))
-    );
+    yield* firstWave.pipe(Deferred.await, Effect.ensuring(Deferred.succeed(pending, undefined)));
     const outcome = yield* Fiber.join(delivery);
     expect(outcome._tag).toBe("Failure");
     expect(peak).toBeLessThanOrEqual(4);

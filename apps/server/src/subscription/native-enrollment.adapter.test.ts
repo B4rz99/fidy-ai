@@ -5,10 +5,15 @@ import { type LocalBillingCollection, collectUserBillingUrl } from "./subscripti
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Data, DateTime, Effect, Option, Schedule, Schema } from "effect";
+import { Data, DateTime, Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  providerStateOf,
+  settledCount,
+} from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const BillingWire = Data.taggedEnum<typeof LocalBillingCollection.Encoded>();
@@ -54,14 +59,10 @@ const assertRenewalTerms = Effect.fn(function* (
   );
 
   yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
-  yield* owner
-    .exec("SELECT price_terms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL")
-    .pipe(
-      Effect.flatMap((rows) =>
-        rows.length === 1 ? Effect.void : Effect.fail("renewal missing" as const)
-      ),
-      Effect.retry({ times: 50, schedule: Schedule.spaced("50 millis") })
-    );
+  yield* settledCount(1)(
+    stores.getByName(alice.user),
+    "SELECT price_terms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL"
+  );
   expect(
     yield* owner.exec(
       "SELECT amount,period_starts_at_ms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL"
@@ -100,11 +101,9 @@ const assertRenewalTerms = Effect.fn(function* (
     owner.now
   );
   yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
-  yield* owner.exec("SELECT amount FROM billing_attempts WHERE renewal_attempt_number=2").pipe(
-    Effect.flatMap((rows) =>
-      rows.length === 1 ? Effect.void : Effect.fail("retry missing" as const)
-    ),
-    Effect.retry({ times: 50, schedule: Schedule.spaced("50 millis") })
+  yield* settledCount(1)(
+    stores.getByName(alice.user),
+    "SELECT amount FROM billing_attempts WHERE renewal_attempt_number=2"
   );
   expect(
     yield* owner.exec(
@@ -115,16 +114,26 @@ const assertRenewalTerms = Effect.fn(function* (
 
 const sourceVerifying = Schema.is(Schema.Struct({ status: Schema.Literal("source-verifying") }));
 
+type Owner = Effect.Success<ReturnType<typeof seed>>;
+
 const awaitSubmission = (
+  owner: Owner,
   submit: Effect.Effect<MiniflareResponse>
 ): Effect.Effect<unknown, "source-verifying"> =>
   submit.pipe(
     Effect.flatMap((reply) => native(() => reply.json())),
+    Effect.tap((report) =>
+      owner
+        .exec(
+          "UPDATE payment_enrollments SET next_lookup_ms=0 WHERE state='verifying' AND next_lookup_ms IS NOT NULL"
+        )
+        .pipe(Effect.when(Effect.succeed(sourceVerifying(report))))
+    ),
     Effect.filterOrFail(
       (report) => !sourceVerifying(report),
       () => "source-verifying" as const
     ),
-    Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
+    Effect.retry({ times: 2 })
   );
 
 const recoverEnrollment = Effect.fn(function* (
@@ -478,7 +487,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           owner.now,
           next.enrollmentId
         );
-        const report = yield* awaitSubmission(send("submit", submission));
+        const report = yield* awaitSubmission(owner, send("submit", submission));
         expect(report).toMatchObject({
           status: "payment-pending",
           billingAttempt: { priceId: replacement.id, money: replacement.money },
@@ -506,12 +515,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" })
           )).status
         ).toBe(204);
-        yield* native(() => provider.exec("SELECT count(*) AS n FROM charge_posts")).pipe(
-          Effect.flatMap((rows) =>
-            rows[0]?.n === 1 ? Effect.void : Effect.fail("waiting" as const)
-          ),
-          Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-        );
+        yield* settledCount(1)(yield* providerStateOf(runtime), "SELECT 1 FROM charge_posts");
         expect(yield* owner.exec("SELECT collection_state,status FROM billing_attempts")).toEqual([
           { collection_state: "sent", status: "pending" },
         ]);
@@ -723,6 +727,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const active = yield* formId(yield* native(() => third.json()));
 
       const approve = yield* awaitSubmission(
+        owner,
         submit(active.enrollmentId, "nequi_test_approved", "22480000-0000-4000-8000-000000000063")
       );
 

@@ -920,7 +920,7 @@ it("searches only the caller's FinancialRecord with bounded literal terms", () =
           "/transactions/search?q=%FF%FF",
         ],
         Effect.fnUntraced(function* (path) {
-          yield* Effect.sleep("100 millis");
+          yield* fromTestPromise(() => db.refillRequestBurst(db.subjects[0].user));
           const rejected = yield* fromTestPromise(() => send(0, path));
           expect(rejected.status).toBe(400);
           expect(rejected.headers.get("cache-control")).toBe("no-store");
@@ -5311,7 +5311,7 @@ it("records one metadata-only refusal for each malformed batch envelope", () =>
       yield* Effect.forEach(
         bodies,
         Effect.fnUntraced(function* (body) {
-          yield* Effect.sleep("100 millis");
+          yield* fromTestPromise(() => db.refillRequestBurst(db.subjects[0].user));
           const response = yield* fromTestPromise(() => db.send(rawBatch(body)));
           expect(response.status, `envelope ${bodies.indexOf(body)}`).toBe(400);
 

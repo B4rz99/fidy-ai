@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle } from "miniflare";
 import { expect } from "vitest";
 import { pendingExecutionRecoveryMs } from "~/agent/agent-contract";
@@ -9,7 +9,12 @@ import {
   inboundWith,
   signedWebhook,
 } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 
 const secret = "callback-fixture-secret";
 
@@ -120,29 +125,27 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: route.user_id })
   );
 
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(route.user_id);
+
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
-  const query = (): ReturnType<typeof store.exec> =>
-    store.exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL ORDER BY start_ms");
-
   const answers = Effect.fn(function* (count: number) {
-    yield* native(() => expect.poll(query, { timeout: 10000 }).toHaveLength(count));
-
-    const rows = yield* native(() => Promise.resolve().then(query));
+    const rows = yield* settledCount(count)(
+      user,
+      "SELECT answer FROM hosted_turns WHERE answer IS NOT NULL ORDER BY start_ms"
+    );
 
     return (yield* Schema.decodeUnknownEffect(Answers)(rows)).map(({ answer }) => answer);
   });
 
-  const pending = (): ReturnType<typeof store.exec> =>
-    store.exec(
-      "SELECT correlation FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous' AND provider_message_id IS NULL"
-    );
-
   const delivered = Effect.fn(function* (message: string) {
-    yield* native(() => expect.poll(pending, { timeout: 10000 }).toHaveLength(1));
-
     const [held] = yield* Schema.decodeUnknownEffect(Correlations)(
-      yield* native(() => Promise.resolve().then(pending))
+      yield* settledCount(1)(
+        user,
+        "SELECT correlation FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous' AND provider_message_id IS NULL"
+      )
     );
 
     if (held === undefined) return yield* Effect.die("Missing hosted delivery");
@@ -176,12 +179,9 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     );
 
     expect(status.status).toBe(200);
-    yield* native(() =>
-      expect
-        .poll(() => store.exec("SELECT id FROM hosted_turns WHERE state='proposed'"), {
-          timeout: 10000,
-        })
-        .toHaveLength(0)
+    yield* settledRows(
+      user,
+      "SELECT 1 WHERE NOT EXISTS(SELECT id FROM hosted_turns WHERE state='proposed')"
     );
   });
 
@@ -230,10 +230,6 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     );
   });
 
-  const user = (yield* native(() =>
-    runtime.getDurableObjectNamespace("USER_STORE", "core")
-  )).getByName(route.user_id);
-
   const alarmAt = Effect.fn(function* (instant: number) {
     const response = yield* native(() =>
       user.fetch("https://fixture.invalid/clocked-alarm?now=" + instant)
@@ -249,10 +245,12 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     return alarm;
   });
 
-  const templates = Effect.fn(function* () {
+  const templates = Effect.fn(function* (atLeast: number = 0) {
     return yield* Schema.decodeUnknownEffect(Schema.Array(Schema.String))(
       yield* native(() =>
-        provider.fetch("https://fixture.invalid/templates").then((reply) => reply.json())
+        provider
+          .fetch("https://fixture.invalid/templates?atLeast=" + String(atLeast))
+          .then((reply) => reply.json())
       )
     );
   });
@@ -311,29 +309,19 @@ const receiveAutomaticForward = (
     )
   );
 
-const proposedAnswers = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
-  expect.poll(
-    () => store.exec("SELECT answer FROM hosted_turns WHERE state='proposed' ORDER BY start_ms"),
-    { timeout: 10000 }
+type RouteUser = Parameters<typeof settledRows>[0];
+
+const emailOfferFound = (user: RouteUser): ReturnType<typeof settledRows> =>
+  settledRows(
+    user,
+    "SELECT found FROM (SELECT instr(answer,?) > 0 AS found FROM hosted_turns WHERE state='proposed' ORDER BY start_ms DESC LIMIT 1) WHERE found=1",
+    emailOffer
   );
 
-const emailOfferFound = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
-  expect.poll(
-    () =>
-      store.exec(
-        "SELECT instr(answer,?) > 0 AS found FROM hosted_turns WHERE state='proposed' ORDER BY start_ms DESC LIMIT 1",
-        emailOffer
-      ),
-    { timeout: 10000 }
-  );
-
-const latestDelivery = (store: DurableObjectStorageHandle): ReturnType<typeof expect.poll> =>
-  expect.poll(
-    () =>
-      store.exec(
-        "SELECT state,(SELECT email_offer_turn IS NULL FROM onboarding_progress) AS pending FROM whatsapp_deliveries WHERE family='hosted' ORDER BY rowid DESC LIMIT 1"
-      ),
-    { timeout: 10000 }
+const rejectedOfferDelivery = (user: RouteUser): ReturnType<typeof settledRows> =>
+  settledRows(
+    user,
+    "SELECT * FROM (SELECT state,(SELECT email_offer_turn IS NULL FROM onboarding_progress) AS pending FROM whatsapp_deliveries WHERE family='hosted' ORDER BY rowid DESC LIMIT 1) WHERE state='rejected' AND pending=1"
   );
 
 const fillNoticeSpend = (store: DurableObjectStorageHandle, at: number): Effect.Effect<unknown> =>
@@ -404,7 +392,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps the email offer pending when its answer is rejected and asks again on the next answer",
     () =>
       Effect.gen(function* () {
-        const { provider, store, start, send, alarmAt } = yield* activatedUser();
+        const { provider, store, user, start, send, alarmAt } = yield* activatedUser();
         yield* activateOutsideWhatsApp(store, start);
 
         yield* native(() =>
@@ -417,7 +405,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* native(() => provider.fetch("https://fixture.invalid/kapso-reject"));
         expect(yield* send(text("hola"))).toBe(202);
 
-        yield* native(() => latestDelivery(store).toEqual([{ state: "rejected", pending: 1 }]));
+        expect(yield* rejectedOfferDelivery(user)).toEqual([{ state: "rejected", pending: 1 }]);
 
         yield* alarmAt(start + pendingExecutionRecoveryMs + 1_000);
         yield* native(() =>
@@ -428,7 +416,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
         expect(yield* send(text("hola otra vez"))).toBe(202);
 
-        yield* native(() => emailOfferFound(store).toEqual([{ found: 1 }]));
+        expect(yield* emailOfferFound(user)).toEqual([{ found: 1 }]);
       })
   );
   test.effect(
@@ -545,13 +533,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* alarmAt(nextDaytime(start));
         yield* alarmAt(nextDaytime(start) + 1000);
 
-        const offered = yield* templates().pipe(
-          Effect.filterOrFail(
-            (names) => names.length > 0,
-            () => "pending" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") })
-        );
+        const offered = yield* templates(1);
 
         expect(offered).toEqual(["fidy_weekly_question"]);
       })
@@ -634,7 +616,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "postpones the answer that announces the Forwarding address while its Notice is unsettled",
     () =>
       Effect.gen(function* () {
-        const { provider, turn, start, store, texts, alarmAt, send } = yield* activatedUser();
+        const { provider, turn, start, store, user, texts, alarmAt, send } = yield* activatedUser();
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
         const before = (yield* texts()).length;
 
@@ -646,7 +628,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         );
         expect(yield* send(text("sí"))).toBe(202);
-        yield* native(() => proposedAnswers(store).toHaveLength(1));
+        yield* settledCount(1)(
+          user,
+          "SELECT answer FROM hosted_turns WHERE state='proposed' ORDER BY start_ms"
+        );
         yield* alarmAt(start + 60_000);
 
         expect(

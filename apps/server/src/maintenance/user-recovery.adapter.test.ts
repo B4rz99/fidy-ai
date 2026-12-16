@@ -1,9 +1,14 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Result, Schedule } from "effect";
+import { Clock, Effect, Result } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { native, nativeFleetPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeFleetPlatform,
+  settledCount,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 import { maintenanceName, watchdogUrl } from "./maintenance-contract";
 
 const user = "22530000-0000-4000-8000-000000000091";
@@ -82,14 +87,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         });
 
       expect((yield* native(tick)).status).toBe(204);
-      yield* native(() =>
-        storage.exec("SELECT 1 AS retained FROM canonical_request_receipts")
-      ).pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 0,
-          schedule: Schedule.spaced("50 millis"),
-        }),
-        Effect.timeout("5 seconds")
+      yield* settledCount(0)(
+        yield* userStoreOf(runtime)(user),
+        "SELECT 1 AS retained FROM canonical_request_receipts"
       );
       expect(
         yield* native(() => storage.exec("SELECT 1 AS retained FROM canonical_request_receipts"))

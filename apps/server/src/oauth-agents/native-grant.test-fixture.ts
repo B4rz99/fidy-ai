@@ -139,10 +139,11 @@ const approved = Effect.fn(function* (
 
 export const nativeGrantWithScopes = Effect.fn(function* (
   scopes: ReadonlyArray<string>,
-  platform: typeof nativeOAuthPlatform = nativeOAuthPlatform
+  platform: typeof nativeOAuthPlatform = nativeOAuthPlatform,
+  deployment: Readonly<Record<string, string>> = {}
 ) {
   const create = yield* platform,
-    runtime = yield* create();
+    runtime = yield* create(undefined, [], deployment);
 
   const { start, client_id, verifier } = yield* publicClient(runtime, scopes);
   const { owner, session, code, connectionId } = yield* approved(runtime, start, scopes);

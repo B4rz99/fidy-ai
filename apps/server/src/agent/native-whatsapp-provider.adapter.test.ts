@@ -6,13 +6,18 @@ import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const safeReply = "No pude completar tu solicitud en este momento. Inténtalo más tarde.";
 
 const providerFailure = Effect.fn(function* (mode: string, rounds: number, answer: string) {
-  const { db, provider, now } = yield* journey();
+  const { db, provider, user, now } = yield* journey();
 
   const caller = "CO.13491208655302741918",
     portfolio = "123456789012345",
@@ -59,9 +64,12 @@ const providerFailure = Effect.fn(function* (mode: string, rounds: number, answe
   yield* native(() => provider.fetch("https://fixture.invalid/" + mode));
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
   expect((yield* send()).status).toBe(202);
-  yield* native(() =>
-    expect.poll(facts, { timeout: 10000 }).toEqual([{ answer, calls: 1, deliveries: 1 }])
+  yield* settledRows(
+    user,
+    "SELECT 1 FROM hosted_turns t WHERE answer=? AND (SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id)=1",
+    answer
   );
+  expect(yield* native(facts)).toEqual([{ answer, calls: 1, deliveries: 1 }]);
   expect((yield* send()).status).toBe(202);
   expect(
     yield* native(() =>
@@ -134,7 +142,11 @@ const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Too
     })).status
   ).toBe(202);
 
-  return { owner, provider };
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(alice.user);
+
+  return { owner, provider, user };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -142,7 +154,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "offers the Forwarding address operations on WhatsApp and discloses the address it reads",
     () =>
       Effect.gen(function* () {
-        const { owner, provider } = yield* whatsappTurn(
+        const { owner, provider, user } = yield* whatsappTurn(
           "¿Cuál es mi correo para reenviar gastos?",
           [{ name: "ingestion__getEmailForwarding", arguments: {} }]
         );
@@ -152,11 +164,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             "SELECT state,instr(answer,'Te envié tu dirección de reenvío en un mensaje aparte')>0 AS promised,instr(answer,'@fidymail.com')>0 AS disclosed,(SELECT count(*) FROM hosted_tool_calls) AS calls,(SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id) AS deliveries FROM hosted_turns t"
           );
 
-        yield* native(() =>
-          expect
-            .poll(settled, { timeout: 10000 })
-            .toEqual([{ state: "proposed", promised: 0, disclosed: 1, calls: 1, deliveries: 1 }])
+        yield* settledRows(
+          user,
+          "SELECT 1 FROM hosted_turns t WHERE state='proposed' AND (SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id)=1"
         );
+        expect(yield* native(settled)).toEqual([
+          { state: "proposed", promised: 0, disclosed: 1, calls: 1, deliveries: 1 },
+        ]);
 
         const tools = (): Promise<ReadonlyArray<string>> =>
           provider
@@ -181,7 +195,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
 
-      const { owner } = yield* whatsappTurn("Pagué 42 mil en Crepes & Waffles", [
+      const { owner, user } = yield* whatsappTurn("Pagué 42 mil en Crepes & Waffles", [
         {
           name: "transactions__createTransaction",
           arguments: {
@@ -195,14 +209,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         },
       ]);
 
-      const answers = (): Promise<ReadonlyArray<unknown>> =>
-        owner.local.exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL");
-
-      yield* native(() => expect.poll(answers, { timeout: 10000 }).toHaveLength(1));
+      const answers = yield* settledCount(1)(
+        user,
+        "SELECT answer FROM hosted_turns WHERE answer IS NOT NULL"
+      );
 
       const [turn] = yield* Schema.decodeUnknownEffect(
         Schema.Array(Schema.Struct({ answer: Schema.String }))
-      )(yield* native(answers));
+      )(answers);
 
       expect(turn?.answer).toContain("Registré un gasto de 42.000 pesos en Crepes & Waffles (");
     })

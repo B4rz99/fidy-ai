@@ -34,8 +34,6 @@ const callers = (subjects: readonly [NativeSubject, NativeSubject]): Callers => 
 
 const clock = (): number => Effect.runSync(Clock.currentTimeMillis);
 
-const tick = Effect.sleep("5 millis");
-
 const compareText = (left: string, right: string): number => left.localeCompare(right);
 
 const compareCount = (left: number, right: number): number => left - right;
@@ -129,6 +127,14 @@ const recalled = (db: Db, session: string): Promise<Response> =>
 const memoryTextRows = (db: Db, user: string): ReturnType<Db["exec"]> =>
   db.owner(user).exec("SELECT text FROM memories WHERE user_id=? ORDER BY created_at_ms,id", user);
 
+const createdAfterward = (db: Db, user: string, id: string): ReturnType<Db["exec"]> =>
+  db
+    .owner(user)
+    .exec(
+      "UPDATE memories SET created_at_ms=created_at_ms+1,updated_at_ms=updated_at_ms+1 WHERE id=?",
+      id
+    );
+
 const auditRows = (db: Db, user: string): ReturnType<Db["exec"]> =>
   db
     .owner(user)
@@ -151,12 +157,13 @@ it("normalizes formatting, retains current prose, and recalls it in stable creat
       const first = yield* decode(Single, created);
       expect(first.data.text).toBe("primera\nmemoria");
       expect(first.next).toEqual([]);
-      yield* tick;
 
       const second = yield* decode(
         Single,
         yield* fromTestPromise(() => remembered(db, "segunda memoria", cookie(0)))
       );
+
+      yield* fromTestPromise(() => createdAfterward(db, users[0], second.data.id));
 
       const list = yield* decode(Listed, yield* fromTestPromise(() => recalled(db, cookie(0))));
       expect(list.data.map(({ text }) => text)).toEqual(["primera\nmemoria", "segunda memoria"]);
@@ -193,12 +200,12 @@ it("replaces stale prose in place and physically removes a forgotten Memory", ()
         yield* fromTestPromise(() => remembered(db, "texto anterior", cookie(0)))
       );
 
-      yield* tick;
-
       const second = yield* decode(
         Single,
         yield* fromTestPromise(() => remembered(db, "memoria posterior", cookie(0)))
       );
+
+      yield* fromTestPromise(() => createdAfterward(db, users[0], second.data.id));
 
       const revised = yield* decode(
         Single,
@@ -344,7 +351,7 @@ it("rejects aggregate capacity overflow without dropping Memories or echoing pro
       yield* Effect.forEach(
         Array.from({ length: 7 }, (_, index) => index),
         Effect.fnUntraced(function* (index) {
-          yield* Effect.sleep("125 millis");
+          yield* fromTestPromise(() => db.refillRequestBurst(users[0]));
 
           const response = yield* fromTestPromise(() =>
             remembered(db, `${index}${"x".repeat(1_999)}`, cookie(0))

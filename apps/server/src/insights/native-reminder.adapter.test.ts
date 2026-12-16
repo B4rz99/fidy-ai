@@ -1,14 +1,17 @@
 import { statusDeliveryUrl } from "~/whatsapp/whatsapp-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Data, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, Data, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import { native, nativeHostedPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { WhatsAppLifecycleWork } from "~/whatsapp/whatsapp-contract";
 
 const LifecycleWire = Data.taggedEnum<typeof WhatsAppLifecycleWork.Encoded>();
+
+const claimStateOf = (beforeClaim: boolean): "staged" | "ambiguous" =>
+  beforeClaim ? "staged" : "ambiguous";
 
 const testReminder = Effect.fn(function* (beforeClaim: boolean, attention: boolean = false) {
   const create = yield* nativeHostedPlatform,
@@ -92,24 +95,23 @@ const testReminder = Effect.fn(function* (beforeClaim: boolean, attention: boole
   const checked = yield* check();
   expect(checked.status).toBe(204);
 
-  const message = yield* Effect.retry(
-    Effect.gen(function* () {
-      const [row] = yield* owner.exec(
-        "SELECT operation_id,correlation,original_deadline_ms,state FROM whatsapp_deliveries WHERE user_id=? AND family='proactivity'",
-        alice.user
-      );
+  const claimState = claimStateOf(beforeClaim);
 
-      return yield* Schema.decodeUnknownEffect(
-        Schema.Struct({
-          operation_id: Schema.String,
-          correlation: Schema.String,
-          original_deadline_ms: Schema.Int,
-          state: Schema.Literal(beforeClaim ? "staged" : "ambiguous"),
-        })
-      )(row);
-    }),
-    { times: 80, schedule: Schedule.spaced("75 millis") }
+  const [row] = yield* settledRows(
+    users.getByName(alice.user),
+    "SELECT operation_id,correlation,original_deadline_ms,state FROM whatsapp_deliveries WHERE user_id=? AND family='proactivity' AND state=?",
+    alice.user,
+    claimState
   );
+
+  const message = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      operation_id: Schema.String,
+      correlation: Schema.String,
+      original_deadline_ms: Schema.Int,
+      state: Schema.Literal(claimState),
+    })
+  )(row);
 
   yield* Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;

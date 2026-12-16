@@ -161,11 +161,10 @@ it.effect("refuses a signing key that does not match registration before sending
     assert.ok(Exit.isFailure(result));
     assert.deepStrictEqual(
       result,
-      Exit.failCause(
-        Cause.annotate(
-          Cause.fail(new BancolombiaAuthenticationFailed({ stage: "bancolombia_signing" })),
-          Cause.annotations(result.cause)
-        )
+      new BancolombiaAuthenticationFailed({ stage: "bancolombia_signing" }).pipe(
+        Cause.fail,
+        Cause.annotate(Cause.annotations(result.cause)),
+        Exit.failCause
       )
     );
   })

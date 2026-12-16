@@ -454,7 +454,10 @@ it.effect(
 
         const succeeds = mode === "ready" || mode === "minimal";
         assert.deepStrictEqual(
-          Exit.mapError(Exit.asVoid(result), (error) => error._tag),
+          result.pipe(
+            Exit.asVoid,
+            Exit.mapError((error) => error._tag)
+          ),
           succeeds ? Exit.succeed(undefined) : Exit.fail("BancolombiaAuthorizationFailed")
         );
         expect(urls).toEqual(succeeds ? completedRequests : refusedRequests);

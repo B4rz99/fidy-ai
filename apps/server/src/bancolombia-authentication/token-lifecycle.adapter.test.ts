@@ -183,13 +183,10 @@ it.effect.each([
       assert.ok(Exit.isFailure(result));
       assert.deepStrictEqual(
         result,
-        Exit.failCause(
-          Cause.annotate(
-            Cause.fail(
-              new BancolombiaAuthenticationFailed({ stage: "bancolombia_token_lifecycle" })
-            ),
-            Cause.annotations(result.cause)
-          )
+        new BancolombiaAuthenticationFailed({ stage: "bancolombia_token_lifecycle" }).pipe(
+          Cause.fail,
+          Cause.annotate(Cause.annotations(result.cause)),
+          Exit.failCause
         )
       );
       const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(result);

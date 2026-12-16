@@ -12,7 +12,7 @@ const storeExternal = ["cloudflare:workers"];
 
 const fixtureModules = [
   "./workers/public-worker.ts",
-  "./workers/core-worker.ts",
+  "./test-support/settled-worker.test-fixture.ts",
   "./test-support/financial-client.test-fixture.ts",
   "./subscription/wompi-cancellation.test-fixture.ts",
   "./ingestion/private-email.test-fixture.ts",

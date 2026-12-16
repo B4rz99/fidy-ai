@@ -57,7 +57,7 @@ export const localKeywordRules = Effect.fn(function* (user: UserId) {
     status: 200,
     outcome: "success" as const,
     body: {
-      data: yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(KeywordRule)))(rules),
+      data: yield* Schema.encodeEffect(KeywordRule.pipe(Schema.Array, Schema.toCodecJson))(rules),
       next: [],
     },
   } satisfies LocalMutationResult;

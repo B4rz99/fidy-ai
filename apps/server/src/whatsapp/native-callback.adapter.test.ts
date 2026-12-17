@@ -1,3 +1,4 @@
+import { newId } from "~/secret-material/secret-material";
 import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
@@ -86,9 +87,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
         const [alice, bob] = [freshSubject(), freshSubject()];
         const [bsuid, stranger] = [freshBsuid(), freshBsuid()];
-        const token = crypto.randomUUID();
-        const operationId = crypto.randomUUID();
-        const message = "wamid." + crypto.randomUUID();
+        const token = newId();
+        const operationId = newId();
+        const message = "wamid." + newId();
         const owner = yield* seed(runtime, alice);
         const other = yield* seed(runtime, bob);
         yield* owner.exec(
@@ -178,7 +179,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
 
-        const notify = notifier(runtime, key, { message, token, deliveryKey: crypto.randomUUID() });
+        const notify = notifier(runtime, key, { message, token, deliveryKey: newId() });
         yield* native(() =>
           owner.directory.exec("ALTER TABLE external_event_routes RENAME TO offline")
         );
@@ -221,7 +222,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           (yield* privateCall(claimDeliveryUrl, {
             ...claim,
             operationId: "other",
-            correlation: crypto.randomUUID(),
+            correlation: newId(),
           })).status
         ).toBe(409);
       })

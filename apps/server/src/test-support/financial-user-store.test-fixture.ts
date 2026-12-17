@@ -46,7 +46,7 @@ export const freshSubject = (): NativeSubject => ({
   bearer: Base64Url.encode(crypto.getRandomValues(new Uint8Array(bearerBytes))),
 });
 
-export const freshBsuid = (): string => "CO." + crypto.randomUUID().replaceAll("-", "");
+export const freshBsuid = (): string => "CO." + newId().replaceAll("-", "");
 
 export const category = "10000000-0000-4000-8000-000000000016";
 

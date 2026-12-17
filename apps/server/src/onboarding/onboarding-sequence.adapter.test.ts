@@ -78,8 +78,16 @@ const expense = (notes: string, amount: string, occurredMs: number): Tool => ({
   },
 });
 
-const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
-  const { runtime } = yield* sharedNativeRuntime(nativeHostedPlatform, deployment);
+type Deployment = Readonly<Record<string, string>>;
+
+const runtimeFor = Effect.fn(function* (deployment: Deployment, own: boolean) {
+  if (own) return yield* (yield* nativeHostedPlatform)(undefined, [], deployment);
+
+  return (yield* sharedNativeRuntime(nativeHostedPlatform, deployment)).runtime;
+});
+
+const activatedUser = Effect.fn(function* (deployment: Deployment = {}, own = false) {
+  const runtime = yield* runtimeFor(deployment, own);
   const caller = freshBsuid();
   yield* evictRunningObject(runtime, hostedProviderControl);
 
@@ -587,8 +595,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("reschedules an unexpected next-day offer failure instead of settling it", () =>
     Effect.gen(function* () {
-      const { turn, start, alarmAt, scheduledAlarm, templates, store, user } =
-        yield* activatedUser();
+      const { turn, start, alarmAt, scheduledAlarm, templates, store, user } = yield* activatedUser(
+        {},
+        ownRuntimeOf
+      );
 
       yield* activateOutsideWhatsApp(store, start);
       yield* turn("hola", []);

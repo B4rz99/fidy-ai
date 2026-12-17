@@ -92,7 +92,9 @@ const providerFailure = Effect.fn(function* (mode: string, rounds: number, answe
   ).toMatchObject({ rounds });
   expect(
     yield* native(() =>
-      provider.fetch("https://fixture.invalid/sends").then((reply) => reply.json())
+      provider
+        .fetch("https://fixture.invalid/sends?recipient=" + caller)
+        .then((reply) => reply.json())
     )
   ).toMatchObject({ sends: 1 });
   expect(yield* native(facts)).toEqual([{ answer, calls: 1, deliveries: 1 }]);
@@ -215,7 +217,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
 
-      const { owner, user } = yield* whatsappTurn("Pagué 42 mil en Crepes & Waffles", [
+      const { user } = yield* whatsappTurn("Pagué 42 mil en Crepes & Waffles", [
         {
           name: "transactions__createTransaction",
           arguments: {

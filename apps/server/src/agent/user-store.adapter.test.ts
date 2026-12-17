@@ -3,24 +3,35 @@ import { DisclosureSnapshot } from "~/consent/declarations";
 import { Budget } from "~/budgets/model.pure";
 import { HostedTurnProcessing, HostedTurnProposal } from "./declarations";
 import {
+  closeSharedNativeRuntimes,
+  evictRunningObject,
   native,
   nativeConnectionProfile,
   nativeHostedPlatform,
+  nativeUserPlatform,
   settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
-  alice,
-  bob,
+  type NativeSubject,
   category,
+  freshSubject,
   history,
+  makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
-  nativeTransactionJourney,
+  alice as profileUser,
   seed,
 } from "~/test-support/financial-user-store.test-fixture";
+import { hostedProviderControl } from "./turn-journey.test-fixture";
+
+const hostedDeployment = {
+  BANCOLOMBIA_SANDBOX_CONSENT_PROFILE: Effect.runSync(nativeConnectionProfile),
+};
 
 const checkBatchEffects = Effect.fnUntraced(function* (
   mode: string,
@@ -71,7 +82,7 @@ const checkBatchEffects = Effect.fnUntraced(function* (
 
 const financialQueries = [
   ["budgets__listBudgets", {}],
-  ["budgets__getBudget", { params: { id: alice.user } }],
+  ["budgets__getBudget", { params: { id: profileUser.user } }],
   ["budgets__getBudgetStatus", { query: { timeZone: "America/Bogota" } }],
   ["dashboard__listDashboardCatalog", {}],
   ["dashboard__getDashboard", {}],
@@ -86,8 +97,8 @@ const accountQueries = [
   ["subscription__listSubscriptionOffers", {}],
   ["ingestion__getEmailForwarding", {}],
   ["ingestion__getReviewWorkspace", { query: {} }],
-  ["ingestion__getReviewItem", { params: { id: alice.user } }],
-  ["insights__getRecurringDigestReport", { params: { id: alice.user } }],
+  ["ingestion__getReviewItem", { params: { id: profileUser.user } }],
+  ["insights__getRecurringDigestReport", { params: { id: profileUser.user } }],
   ["pats__listPATs", {}],
   ["pats__getPATActivity", { params: { shortId: "abcdefgh" } }],
 ] as const;
@@ -107,15 +118,17 @@ const prepareQueries = Effect.fnUntraced(function* (
     runtime,
     owner,
     provider,
+    alice,
   }: {
     runtime: HostedRuntime;
     owner: Effect.Success<ReturnType<typeof seed>>;
     provider: HostedProvider;
+    alice: NativeSubject;
   }
 ) {
   if (!["planning", "account"].includes(mode)) return;
 
-  if (mode === "planning") yield* preparePublishedSeries(owner);
+  if (mode === "planning") yield* preparePublishedSeries(owner, alice);
 
   const initialized = yield* native(() =>
     runtime.dispatchFetch("https://api.fidyapp.com/dashboard/initialize", {
@@ -141,7 +154,8 @@ const prepareQueries = Effect.fnUntraced(function* (
 });
 
 const preparePublishedSeries = Effect.fnUntraced(function* (
-  owner: Effect.Success<ReturnType<typeof seed>>
+  owner: Effect.Success<ReturnType<typeof seed>>,
+  alice: NativeSubject
 ) {
   const stamp = "2025-01-15T12:00:00.000Z";
 
@@ -172,7 +186,8 @@ const preparePublishedSeries = Effect.fnUntraced(function* (
 
 const comparePublishedSeries = Effect.fnUntraced(function* (
   owner: Effect.Success<ReturnType<typeof seed>>,
-  runtime: HostedRuntime
+  runtime: HostedRuntime,
+  alice: NativeSubject
 ) {
   const page = yield* native(() =>
     runtime.dispatchFetch("https://api.fidyapp.com/recurring-series", {
@@ -216,14 +231,16 @@ const verifyQueryTools = Effect.fnUntraced(function* (
     owner,
     provider,
     runtime,
+    alice,
   }: {
     owner: Effect.Success<ReturnType<typeof seed>>;
     provider: HostedProvider;
     runtime: HostedRuntime;
+    alice: NativeSubject;
   }
 ) {
   yield* Effect.gen(function* () {
-    if (mode === "planning") yield* comparePublishedSeries(owner, runtime);
+    if (mode === "planning") yield* comparePublishedSeries(owner, runtime, alice);
     const listing = yield* native(() => provider.fetch("https://fixture.invalid/tools"));
     expect(yield* native(() => listing.json())).toEqual(
       expect.arrayContaining(queryCases(mode).map(([name]) => name))
@@ -288,12 +305,15 @@ const verifyQueryTools = Effect.fnUntraced(function* (
   return false;
 });
 
-const hostedSetup = Effect.fnUntraced(function* () {
-  const create = yield* nativeHostedPlatform;
+const journeySubject = (mode: string): NativeSubject =>
+  mode === "connection" ? profileUser : freshSubject();
 
-  const runtime = yield* create(undefined, [], {
-    BANCOLOMBIA_SANDBOX_CONSENT_PROFILE: yield* nativeConnectionProfile,
-  });
+const hostedSetup = Effect.fnUntraced(function* (
+  alice: NativeSubject = freshSubject(),
+  bob: NativeSubject = freshSubject()
+) {
+  const { runtime } = yield* sharedNativeRuntime(nativeHostedPlatform, hostedDeployment);
+  yield* evictRunningObject(runtime, hostedProviderControl);
 
   const owner = yield* seed(runtime, alice);
   yield* owner.exec(
@@ -314,7 +334,7 @@ const hostedSetup = Effect.fnUntraced(function* () {
     disclosure
   );
 
-  const send = (subject: typeof alice, path: string, body: unknown): Effect.Effect<Response> =>
+  const send = (subject: NativeSubject, path: string, body: unknown): Effect.Effect<Response> =>
     Effect.gen(function* () {
       const reply = yield* native(() =>
         runtime.dispatchFetch("https://api.fidyapp.com" + path, {
@@ -332,7 +352,7 @@ const hostedSetup = Effect.fnUntraced(function* () {
       return new Response(yield* native(() => reply.text()), { status: reply.status });
     });
 
-  const post = (subject: typeof alice, path: string, body: unknown): Effect.Effect<Response> =>
+  const post = (subject: NativeSubject, path: string, body: unknown): Effect.Effect<Response> =>
     send(subject, "/web/hosted-turns" + path, body);
 
   const controls = yield* native(() =>
@@ -352,7 +372,7 @@ const hostedSetup = Effect.fnUntraced(function* () {
     return yield* Schema.decodeUnknownEffect(HostedTurnProposal)(yield* native(() => reply.json()));
   });
 
-  return { owner, post, proposed, provider, runtime, send };
+  return { alice, bob, owner, post, proposed, provider, runtime, send };
 });
 
 const nativeTurnJourney = Effect.fnUntraced(function* (
@@ -369,7 +389,9 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
     | "batch-absent"
     | "batch-capacity"
 ) {
-  const { runtime, owner, provider, post, proposed } = yield* hostedSetup();
+  const { alice, bob, runtime, owner, provider, post, proposed } = yield* hostedSetup(
+    journeySubject(mode)
+  );
 
   const providerPath = {
     account: "waiting",
@@ -386,7 +408,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
   }[mode];
 
   yield* native(() => provider.fetch("https://fixture.invalid/" + providerPath));
-  yield* prepareQueries(mode, { runtime, owner, provider });
+  yield* prepareQueries(mode, { runtime, owner, provider, alice });
   const id = "22460000-0000-4000-8000-000000000020";
 
   if (mode === "batch-capacity") {
@@ -471,7 +493,7 @@ const nativeTurnJourney = Effect.fnUntraced(function* (
 
   expect(delivered.status).toBe(200);
 
-  if (yield* verifyQueryTools(mode, proposal, { owner, provider, runtime })) return;
+  if (yield* verifyQueryTools(mode, proposal, { owner, provider, runtime, alice })) return;
 
   yield* Effect.gen(function* () {
     expect(yield* owner.exec("SELECT outcome FROM hosted_tool_calls")).toEqual([
@@ -583,14 +605,22 @@ type Proposed = (
   turnId: string
 ) => Effect.Effect<typeof HostedTurnProposal.Type, Schema.SchemaError>;
 
+type HostedCaller = Readonly<{
+  alice: NativeSubject;
+  post: (subject: NativeSubject, path: string, body: unknown) => Effect.Effect<Response>;
+  proposed: Proposed;
+}>;
+
 const turnCycle = Effect.fnUntraced(function* ({
+  alice,
   post,
   proposed,
   provider,
   text,
   tools,
 }: Readonly<{
-  post: (subject: typeof alice, path: string, body: unknown) => Effect.Effect<Response>;
+  alice: NativeSubject;
+  post: (subject: NativeSubject, path: string, body: unknown) => Effect.Effect<Response>;
   proposed: Proposed;
   provider: HostedProvider;
   text: string;
@@ -625,8 +655,7 @@ const turnCycle = Effect.fnUntraced(function* ({
 });
 
 const settleTurn = Effect.fnUntraced(function* (
-  post: (subject: typeof alice, path: string, body: unknown) => Effect.Effect<Response>,
-  proposed: Proposed,
+  { alice, post, proposed }: HostedCaller,
   text: string
 ) {
   const admitted = yield* post(alice, "", { text });
@@ -649,17 +678,16 @@ const settleTurn = Effect.fnUntraced(function* (
 });
 
 const confirmCycle = Effect.fnUntraced(function* (
-  post: (subject: typeof alice, path: string, body: unknown) => Effect.Effect<Response>,
-  proposed: Proposed,
+  caller: HostedCaller,
   proposal: typeof HostedTurnProposal.Type
 ) {
   expect(proposal.confirmation?.command).toMatch(/^CONFIRMAR [a-f0-9]{64}$/u);
 
-  return yield* settleTurn(post, proposed, proposal.confirmation?.command ?? "");
+  return yield* settleTurn(caller, proposal.confirmation?.command ?? "");
 });
 
 const budgetConfirmationJourney = Effect.fnUntraced(function* () {
-  const { owner, post, proposed, provider, send } = yield* hostedSetup();
+  const { alice, owner, post, proposed, provider, send } = yield* hostedSetup();
 
   const created = yield* send(alice, "/budgets", {
     categoryId: category,
@@ -677,6 +705,7 @@ const budgetConfirmationJourney = Effect.fnUntraced(function* () {
   const vivienda = "10000000-0000-4000-8000-000000000005";
 
   const proposal = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -703,7 +732,7 @@ const budgetConfirmationJourney = Effect.fnUntraced(function* () {
     "Nuevo presupuesto: Vivienda, de 9.999.999 pesos para diciembre de 2026"
   );
 
-  yield* confirmCycle(post, proposed, proposal);
+  yield* confirmCycle({ alice, post, proposed }, proposal);
 
   expect(yield* owner.exec("SELECT category_id,cap FROM budgets WHERE id=?", data.id)).toEqual([
     { category_id: vivienda, cap: "2000000" },
@@ -717,8 +746,8 @@ const budgetConfirmationJourney = Effect.fnUntraced(function* () {
 });
 
 const recurringConfirmationJourney = Effect.fnUntraced(function* () {
-  const { owner, post, proposed, provider, runtime } = yield* hostedSetup();
-  yield* preparePublishedSeries(owner);
+  const { alice, owner, post, proposed, provider, runtime } = yield* hostedSetup();
+  yield* preparePublishedSeries(owner, alice);
 
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
@@ -737,6 +766,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   const planId = "22460000-0000-4000-8000-000000000030";
 
   const created = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -756,7 +786,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   expect(created.text).toContain("desde el 1 de diciembre de 2026, con «Inversiones Metrópolis»");
   expect(created.text).toContain("No hará pagos por ti.");
 
-  yield* confirmCycle(post, proposed, created);
+  yield* confirmCycle({ alice, post, proposed }, created);
 
   expect(
     yield* owner.exec("SELECT revision FROM user_documents WHERE kind='recurring-plan'")
@@ -785,6 +815,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   expect(readback.document.plans.map((entry) => entry.id)).toContain(planId);
 
   const edited = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -811,7 +842,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   expect(edited.text).toContain("Cambiar «Arriendo» a partir de el 1 de enero de 2027");
   expect(edited.text).toContain("Nuevos datos: «Arriendo»: gasto, 2.000.000 pesos, cada mes");
 
-  yield* confirmCycle(post, proposed, edited);
+  yield* confirmCycle({ alice, post, proposed }, edited);
 
   expect(
     yield* owner.exec(
@@ -824,6 +855,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   ]);
 
   const dismissed = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -848,7 +880,7 @@ const recurringConfirmationJourney = Effect.fnUntraced(function* () {
   expect(dismissed.text).toContain("Ocultar la sugerencia de «Merchant 001», por 10 pesos al mes");
   expect(dismissed.text).toContain("No cancela servicios ni hace pagos.");
 
-  yield* confirmCycle(post, proposed, dismissed);
+  yield* confirmCycle({ alice, post, proposed }, dismissed);
 
   expect(
     yield* owner.exec(
@@ -888,11 +920,12 @@ const planDocumentCount = (owner: TestOwner): ReturnType<TestOwner["exec"]> =>
   owner.exec("SELECT count(*) AS n FROM user_documents WHERE kind='recurring-plan'");
 
 const expiredConfirmationJourney = Effect.fnUntraced(function* () {
-  const { owner, post, proposed, provider } = yield* hostedSetup();
+  const { alice, owner, post, proposed, provider } = yield* hostedSetup();
 
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
   const created = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -902,7 +935,7 @@ const expiredConfirmationJourney = Effect.fnUntraced(function* () {
 
   yield* owner.exec("UPDATE hosted_confirmations SET expires_ms=0");
 
-  const settled = yield* settleTurn(post, proposed, created.confirmation?.command ?? "");
+  const settled = yield* settleTurn({ alice, post, proposed }, created.confirmation?.command ?? "");
 
   expect(settled.text).toBe(
     "La confirmación ya no está disponible. Vuelve a solicitar la operación para revisar sus detalles."
@@ -912,13 +945,14 @@ const expiredConfirmationJourney = Effect.fnUntraced(function* () {
 });
 
 const rejectedCommandJourney = Effect.fnUntraced(function* () {
-  const { owner, post, proposed, provider } = yield* hostedSetup();
+  const { alice, owner, post, proposed, provider } = yield* hostedSetup();
 
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
   const planId = "22460000-0000-4000-8000-000000000041";
 
   const created = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -926,7 +960,7 @@ const rejectedCommandJourney = Effect.fnUntraced(function* () {
     tools: [createPlanTool(planId)],
   });
 
-  const rejected = yield* settleTurn(post, proposed, `CONFIRMAR ${"f".repeat(64)}`);
+  const rejected = yield* settleTurn({ alice, post, proposed }, `CONFIRMAR ${"f".repeat(64)}`);
 
   expect(rejected.text).toBe(
     "La confirmación ya no está disponible. Vuelve a solicitar la operación para revisar sus detalles."
@@ -934,18 +968,19 @@ const rejectedCommandJourney = Effect.fnUntraced(function* () {
 
   expect(yield* planDocumentCount(owner)).toEqual([{ n: 0 }]);
 
-  yield* confirmCycle(post, proposed, created);
+  yield* confirmCycle({ alice, post, proposed }, created);
 
   expect(yield* planDocumentCount(owner)).toEqual([{ n: 1 }]);
 });
 
 const forgedConfirmationJourney = Effect.fnUntraced(function* () {
-  const { owner, post, proposed, provider } = yield* hostedSetup();
+  const { alice, owner, post, proposed, provider } = yield* hostedSetup();
 
   yield* native(() => provider.fetch("https://fixture.invalid/forge-confirmation"));
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
   const proposal = yield* turnCycle({
+    alice,
     post,
     proposed,
     provider,
@@ -961,6 +996,15 @@ const forgedConfirmationJourney = Effect.fnUntraced(function* () {
 
   expect(yield* owner.exec("SELECT count(*) AS n FROM hosted_confirmations")).toEqual([{ n: 0 }]);
 });
+
+beforeAll(() =>
+  Promise.all([
+    nativeHostedPlatform.pipe(warmSharedNativeRuntime(hostedDeployment))(),
+    nativeUserPlatform.pipe(warmSharedNativeRuntime({}))(),
+  ])
+);
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
@@ -1001,7 +1045,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rolls back preflight without charging a Turn when the provider configuration is unavailable",
     () =>
       Effect.gen(function* () {
-        const db = yield* nativeTransactionJourney;
+        const db = yield* makeSharedNativeTransactionJourney(nativeUserPlatform);
+        const [alice, bob] = db.subjects;
         yield* native(() =>
           db.exec(
             "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,disclosure_json) VALUES(?,?,'processing_grant',?,?)",
@@ -1028,7 +1073,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("requires an admitted processing Consent basis before opening a hosted Turn", () =>
     Effect.gen(function* () {
-      const db = yield* nativeTransactionJourney;
+      const db = yield* makeSharedNativeTransactionJourney(nativeUserPlatform);
+      const [alice] = db.subjects;
 
       const response = yield* nativeBrowserWrite(db)(alice, {
         method: "POST",

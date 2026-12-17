@@ -10,8 +10,9 @@ const nativeFileMilliseconds: ReadonlyMap<string, number> = new Map(
   })
 );
 
+const localEmulationTests = ["local-emulation.test.ts"];
+
 const nativeProcessTests = [
-  "local-emulation.test.ts",
   "openai-conformance-script.test.ts",
   "smoke-schema.test.ts",
   "workers.test.ts",
@@ -40,12 +41,20 @@ export default defineConfig({
         extends: true,
         test: {
           name: "infrastructure",
-          exclude: [...configDefaults.exclude, ...nativeProcessTests],
+          exclude: [...configDefaults.exclude, ...nativeProcessTests, ...localEmulationTests],
         },
       },
       {
         extends: true,
-        test: { name: "native-process", include: nativeProcessTests, testTimeout: 30_000 },
+        test: { name: "native-process", include: nativeProcessTests },
+      },
+      {
+        extends: true,
+        test: {
+          name: "local-emulation",
+          include: localEmulationTests,
+          globalSetup: ["./local-emulation.test-fixture.ts"],
+        },
       },
     ],
   },

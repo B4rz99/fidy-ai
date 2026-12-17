@@ -1,18 +1,22 @@
+import { NodeFileSystem } from "@effect/platform-node";
 import {
-  Cache,
   type Cause,
   Clock,
   DateTime,
   Effect,
+  Exit,
   FileSystem,
+  Function,
   Predicate,
   Schema,
-  type Scope,
+  Scope,
 } from "effect";
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
+import { type Recording, recording } from "./recording.test-fixture";
 import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
+import { fixtureManifest, fixtureWorker, workerSource } from "./worker-bundles.test-fixture";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
   Predicate.isError(error.cause) &&
@@ -21,22 +25,6 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
-
-const workerBuildCapacity = 64;
-
-const workerBuilds = Effect.runSync(
-  Cache.make({
-    capacity: workerBuildCapacity,
-    lookup: (entrypoint: string) =>
-      native(() =>
-        Bun.build({
-          entrypoints: [entrypoint],
-          target: "browser",
-          external: ["cloudflare:workers", "node:*"],
-        })
-      ),
-  })
-);
 
 export type SettledOwner = Readonly<{
   fetch: (
@@ -83,11 +71,20 @@ export const settledCount =
           ...params
         );
 
-export const virtualTimersDeployment = { FIXTURE_VIRTUAL_TIMERS: "1" } as const;
+export type VirtualTimersDeployment = Readonly<{ FIXTURE_VIRTUAL_TIMERS: string }>;
 
-export const scheduledTimers =
+export const virtualTimersDeployment = ({
+  minDelay,
+}: Readonly<{ minDelay: number }>): VirtualTimersDeployment => ({
+  FIXTURE_VIRTUAL_TIMERS: String(minDelay),
+});
+
+type TimerRange = Readonly<{ count: number; minDelay: number; maxDelay: number }>;
+
+const pendingTimers =
+  (exactly: boolean) =>
   (owner: SettledOwner) =>
-  (range: Readonly<{ count: number; minDelay: number; maxDelay: number }>): Effect.Effect<void> =>
+  (range: TimerRange): Effect.Effect<void> =>
     native(() =>
       owner.fetch(
         "https://fixture.invalid/virtual-timers?" +
@@ -95,10 +92,15 @@ export const scheduledTimers =
             scheduled: String(range.count),
             minDelay: String(range.minDelay),
             maxDelay: String(range.maxDelay),
+            exactly: exactly ? "1" : "0",
           }).toString(),
         { method: "POST", body: "" }
       )
     ).pipe(Effect.asVoid);
+
+export const scheduledTimers = pendingTimers(false);
+
+export const remainingTimers = pendingTimers(true);
 
 export const advanceTimers =
   (owner: SettledOwner) =>
@@ -186,19 +188,7 @@ export const releaseProvider =
     );
 
 export const workerManifest = Effect.fn(function* (module: string) {
-  const manifestRoot = new URL("../", import.meta.url);
-
-  const result = yield* Cache.get(workerBuilds, new URL(module, manifestRoot).pathname);
-
-  const output = result.outputs[0];
-
-  if (!result.success || output === undefined) {
-    return yield* Effect.die(new Error("Native Worker build failed"));
-  }
-
-  const contents = yield* native(() => output.text());
-
-  return { mainModule: "index.mjs", modules: { "index.mjs": { type: "esm" as const, contents } } };
+  return yield* fixtureManifest(yield* workerSource(fixtureWorker(module)));
 });
 
 const billingProvider = Effect.fnUntraced(function* (withBilling: boolean) {
@@ -902,3 +892,112 @@ export const nativeFleetPlatform = createUserPlatform("fleet");
 export const nativeHealthPlatform = createUserPlatform("health");
 
 export const nativeHostedPlatform = createUserPlatform("hosted");
+
+export type NativePlatform = typeof nativeUserPlatform;
+
+type NativeDeployment = Readonly<Record<string, string>>;
+
+type SharedNative = {
+  create: Effect.Success<NativePlatform>;
+  scope: Scope.Closeable;
+  runtime: Miniflare;
+  logs: Recording<string>;
+};
+
+const sharedScope = Scope.makeUnsafe();
+
+const sharedNatives = new Map<NativePlatform, Map<string, SharedNative>>();
+
+const runtimeKey = (deployment: NativeDeployment): string =>
+  JSON.stringify(
+    Object.entries(deployment).toSorted(([left], [right]) => left.localeCompare(right))
+  );
+
+const bootShared = Effect.fnUntraced(function* (
+  entry: Pick<SharedNative, "create" | "logs">,
+  deployment: NativeDeployment
+) {
+  const scope = yield* Scope.fork(sharedScope, "sequential");
+
+  const runtime = yield* entry.create(undefined, entry.logs, deployment).pipe(Scope.provide(scope));
+
+  return { ...entry, scope, runtime };
+});
+
+const sharedEntry = Effect.fnUntraced(function* (
+  platform: NativePlatform,
+  deployment: NativeDeployment
+) {
+  const byDeployment = sharedNatives.get(platform) ?? new Map<string, SharedNative>();
+  sharedNatives.set(platform, byDeployment);
+  const key = runtimeKey(deployment);
+  const existing = byDeployment.get(key);
+
+  if (existing !== undefined) return { byDeployment, key, entry: existing };
+
+  const create = yield* platform.pipe(Scope.provide(sharedScope));
+  const entry = yield* bootShared({ create, logs: recording<string>() }, deployment);
+  byDeployment.set(key, entry);
+
+  return { byDeployment, key, entry };
+});
+
+export const sharedNativeRuntime = Effect.fnUntraced(function* (
+  platform: NativePlatform,
+  deployment: NativeDeployment = {}
+) {
+  const { entry } = yield* sharedEntry(platform, deployment);
+
+  return { runtime: entry.runtime, logs: entry.logs.items, recorded: entry.logs };
+});
+
+export const restartSharedNativeRuntime = Effect.fnUntraced(function* (
+  platform: NativePlatform,
+  deployment: NativeDeployment = {}
+) {
+  const { byDeployment, key, entry } = yield* sharedEntry(platform, deployment);
+  yield* Scope.close(entry.scope, Exit.void);
+  const restarted = yield* bootShared(entry, deployment);
+  byDeployment.set(key, restarted);
+
+  return restarted.runtime;
+});
+
+export const warmSharedNativeRuntime: {
+  (deployment: NativeDeployment): (platform: NativePlatform) => () => Promise<void>;
+  (platform: NativePlatform, deployment: NativeDeployment): () => Promise<void>;
+} = Function.dual(
+  2,
+  (platform: NativePlatform, deployment: NativeDeployment) => (): Promise<void> =>
+    Effect.runPromise(
+      sharedNativeRuntime(platform, deployment).pipe(
+        Effect.flatMap(({ runtime }) => native(() => runtime.ready)),
+        Effect.asVoid,
+        Effect.provide(NodeFileSystem.layer)
+      )
+    )
+);
+
+const stoppedObject = "it is not currently running";
+
+type RunningObject = Readonly<{ worker: string; className: string; name: string }>;
+
+export const evictRunningObject: {
+  (object: RunningObject): (runtime: Miniflare) => Effect.Effect<void>;
+  (runtime: Miniflare, object: RunningObject): Effect.Effect<void>;
+} = Function.dual(
+  2,
+  (runtime: Miniflare, { worker, className, name }: RunningObject): Effect.Effect<void> =>
+    native(() =>
+      runtime
+        .unsafeEvictDurableObject(worker, className, { name })
+        .catch((error: unknown) =>
+          Predicate.isError(error) && error.message.includes(stoppedObject)
+            ? undefined
+            : Promise.reject(error)
+        )
+    )
+);
+
+export const closeSharedNativeRuntimes = (): Promise<void> =>
+  Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedNatives.clear());

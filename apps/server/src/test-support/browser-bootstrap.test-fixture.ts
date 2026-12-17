@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Function, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import {
   type AuthenticationProvider,
@@ -8,6 +8,7 @@ import { webSignupDisclosure } from "~/consent/operations";
 import { native } from "./user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import { expect } from "vitest";
+import { newId } from "~/secret-material/secret-material";
 
 const okStatus = 200;
 
@@ -39,13 +40,26 @@ type Browser = Readonly<{
   login: (subject: string, options: LoginOptions) => Effect.Effect<Verified, Schema.SchemaError>;
 }>;
 
-const transport = (runtime: Miniflare): Pick<Browser, "api" | "headers" | "post"> => {
+const sharedSource = "192.0.2.1";
+
+const sourceGroup = /[0-9a-f]{4}/gu;
+
+const sourceGroups = 4;
+
+export const freshBrowserSource = (): string =>
+  "2001:db8::" +
+  (newId().replaceAll("-", "").match(sourceGroup) ?? []).slice(-sourceGroups).join(":");
+
+const transport = (
+  runtime: Miniflare,
+  source: string
+): Pick<Browser, "api" | "headers" | "post"> => {
   const api = `https://${productionTopology.ingress.hostname}`;
 
   const headers = {
     origin: browserOrigins.production,
     "content-type": "application/json",
-    "CF-Connecting-IP": "192.0.2.1",
+    "CF-Connecting-IP": source,
     connection: "close",
   };
 
@@ -61,8 +75,12 @@ const transport = (runtime: Miniflare): Pick<Browser, "api" | "headers" | "post"
   return { api, headers, post };
 };
 
-const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login" | "link"): Browser => {
-  const { api, headers, post } = transport(runtime);
+const browserWithIntent = (
+  runtime: Miniflare,
+  intent: "signup" | "login" | "link",
+  source: string
+): Browser => {
+  const { api, headers, post } = transport(runtime, source);
 
   const pair = Effect.gen(function* () {
     const response = yield* post("/web/pairings", {});
@@ -129,11 +147,27 @@ const browserWithIntent = (runtime: Miniflare, intent: "signup" | "login" | "lin
   return { api, headers, post, pair, verified, login, begin };
 };
 
-export const browser = (runtime: Miniflare): Browser => browserWithIntent(runtime, "signup");
+export const browser = (runtime: Miniflare): Browser =>
+  browserWithIntent(runtime, "signup", sharedSource);
+
+export const browserFrom: {
+  (source: string): (runtime: Miniflare) => Browser;
+  (runtime: Miniflare, source: string): Browser;
+} = Function.dual(2, (runtime: Miniflare, source: string): Browser =>
+  browserWithIntent(runtime, "signup", source)
+);
 
 export const loginOnlyBrowser = (runtime: Miniflare): Browser =>
-  browserWithIntent(runtime, "login");
+  browserWithIntent(runtime, "login", sharedSource);
 
-export const linkingBrowser = (runtime: Miniflare): Browser => browserWithIntent(runtime, "link");
+export const loginOnlyBrowserFrom: {
+  (source: string): (runtime: Miniflare) => Browser;
+  (runtime: Miniflare, source: string): Browser;
+} = Function.dual(2, (runtime: Miniflare, source: string): Browser =>
+  browserWithIntent(runtime, "login", source)
+);
+
+export const linkingBrowser = (runtime: Miniflare): Browser =>
+  browserWithIntent(runtime, "link", sharedSource);
 
 export { chatWith, signedWebhook } from "./signed-whatsapp.test-fixture";

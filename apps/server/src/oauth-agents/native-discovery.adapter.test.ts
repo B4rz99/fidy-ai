@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { operationCatalog } from "~/api";
 import {
   discoveryCases,
@@ -9,8 +9,17 @@ import {
   readDiscovery,
   sensitiveDiscovery,
 } from "./discovery.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
-import { nativeGrantWithScopes, protocolFor } from "./native-grant.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeOAuthPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import { nativeGrantWithScopes } from "./native-grant.test-fixture";
+
+beforeAll(nativeOAuthPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 const ListedTools = Schema.Struct({
   result: Schema.Struct({
@@ -35,8 +44,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     discoveryCases.map((discovery) => ({ ...discovery, label: discovery.scopes.join(" and ") }))
   )("projects private MCP discovery for $label", ({ scopes, tools, additionalDeclarations }) =>
     Effect.gen(function* () {
-      const { runtime, credential } = yield* nativeGrantWithScopes(scopes);
-      const response = yield* protocolFor(runtime)(credential.access_token, "tools/list");
+      const { protocol, credential } = yield* nativeGrantWithScopes(scopes);
+      const response = yield* protocol(credential.access_token, "tools/list");
       expect(response.status).toBe(200);
 
       const listed = yield* Schema.decodeUnknownEffect(ListedTools)(
@@ -97,10 +106,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "retains a 2025 MCP session across initialization, notification and scoped discovery",
     () =>
       Effect.gen(function* () {
-        const { runtime, credential } = yield* nativeGrantWithScopes(["read"]);
+        const { runtime, credential, source } = yield* nativeGrantWithScopes(["read"]);
 
         const headers = {
-          "cf-connecting-ip": "192.0.2.75",
+          "cf-connecting-ip": source,
           authorization: `Bearer ${credential.access_token}`,
           "content-type": "application/json",
           accept: "application/json, text/event-stream",

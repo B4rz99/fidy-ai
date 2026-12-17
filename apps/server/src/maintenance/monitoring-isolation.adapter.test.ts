@@ -1,11 +1,23 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Clock, DateTime, Effect, Option, Result, Schema } from "effect";
-import { expect } from "vitest";
-import { recording } from "~/test-support/recording.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
 import { alice, bob, history, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHealthPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeHealthPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { maintenanceName } from "./maintenance-contract";
+
+const stalledCanary = {
+  label: "stalled canary",
+  weekly: false,
+  category: false,
+  missing: "stall",
+} as const;
 
 const cases = [
   { label: "category only", weekly: false, category: true, missing: "neither" },
@@ -14,7 +26,7 @@ const cases = [
   { label: "both disabled", weekly: false, category: false, missing: "both" },
   { label: "missing Queue", weekly: false, category: true, missing: "queue" },
   { label: "missing Workflow", weekly: false, category: true, missing: "workflow" },
-  { label: "stalled canary", weekly: false, category: false, missing: "stall" },
+  stalledCanary,
 ] as const;
 
 const counters = "https://fixture.invalid/monitoring-counters";
@@ -51,11 +63,15 @@ const features = (scenario: Scenario): Features => ({
   MONITOR_FIXTURE: scenario.missing,
 });
 
-const testCase = Effect.fn(function* (scenario: Scenario) {
-  const create = yield* nativeHealthPlatform,
-    logs = recording<string>();
+beforeAll(nativeHealthPlatform.pipe(warmSharedNativeRuntime(features(stalledCanary))));
 
-  const runtime = yield* create(undefined, logs, features(scenario));
+afterAll(closeSharedNativeRuntimes);
+
+const testCase = Effect.fn(function* (scenario: Scenario) {
+  const { runtime, recorded: logs } = yield* sharedNativeRuntime(
+    nativeHealthPlatform,
+    features(scenario)
+  );
 
   const owner = yield* seed(runtime, alice),
     other = yield* seed(runtime, bob),

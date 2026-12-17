@@ -6,8 +6,6 @@ import { native, settledCount } from "~/test-support/user-store.test-fixture";
 
 const portfolio = "123456789012345";
 
-const recipient = "CO.13491208655302741918";
-
 const secondMs = 1000,
   accepted = 202,
   ok = 200;
@@ -15,7 +13,8 @@ const secondMs = 1000,
 const timestamp = Effect.map(Clock.currentTimeMillis, (ms) => String(Math.floor(ms / secondMs)));
 
 const signedWebhook = (
-  runtime: Miniflare
+  runtime: Miniflare,
+  recipient: string
 ): ((
   event: string,
   id: string,
@@ -78,11 +77,13 @@ const checkCompleted = Effect.fnUntraced(function* (
 export const completeHostedClarification = Effect.fnUntraced(function* (
   runtime: Miniflare,
   owner: Effect.Success<ReturnType<typeof seed>>,
-  { item, batched }: { item: string; batched: boolean }
+  { item, batched, recipient }: { item: string; batched: boolean; recipient: string }
 ) {
-  const webhook = signedWebhook(runtime);
+  const webhook = signedWebhook(runtime, recipient);
 
-  const say = Effect.fnUntraced(function* (id: string, text: string) {
+  const say = Effect.fnUntraced(function* (message: string, text: string) {
+    const id = message + "." + recipient;
+
     const received = yield* webhook("whatsapp.message.received", id, {
       id,
       timestamp: yield* timestamp,
@@ -96,7 +97,9 @@ export const completeHostedClarification = Effect.fnUntraced(function* (
 
   const observe = waitForEvidence(owner);
 
-  const delivered = Effect.fnUntraced(function* (id: string) {
+  const delivered = Effect.fnUntraced(function* (message: string) {
+    const id = message + "." + recipient;
+
     const held = yield* observe(
       "SELECT correlation AS value FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous'"
     );

@@ -1,9 +1,16 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Config, Effect, FileSystem, Schema } from "effect";
+import { Clock, Config, Effect, Fiber, FileSystem, Schema } from "effect";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect } from "vitest";
-import { native, workerManifest } from "~/test-support/user-store.test-fixture";
+import {
+  advanceTimers,
+  native,
+  remainingTimers,
+  scheduledTimers,
+  virtualTimersDeployment,
+  workerManifest,
+} from "~/test-support/user-store.test-fixture";
 
 const measureTick =
   Effect.runSync(Config.String("FIDY_MEASURE_WATCHDOG").pipe(Config.withDefault("0"))) === "1";
@@ -27,7 +34,10 @@ const fleet = Effect.fn(function* () {
   const location = yield* fs.makeTempDirectoryScoped({ prefix: "watchdog-fleet-" });
   const fixture = yield* workerManifest("./maintenance/watchdog.test-fixture.ts");
 
-  return Effect.fnUntraced(function* (mode: string) {
+  return Effect.fnUntraced(function* (
+    mode: string,
+    deployment: Readonly<Record<string, string>> = {}
+  ) {
     const runtime = yield* Effect.acquireRelease(
       Effect.sync(() =>
         localMiniflare({
@@ -61,6 +71,12 @@ const fleet = Effect.fn(function* () {
                   CF_VERSION_METADATA: { type: "version-metadata" },
                   SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: "1000000000" },
                   MODE: { type: "text", value: mode },
+                  ...Object.fromEntries(
+                    Object.entries(deployment).map(([key, value]) => [
+                      key,
+                      { type: "text" as const, value },
+                    ])
+                  ),
                 },
               },
             },
@@ -82,6 +98,11 @@ const fleet = Effect.fn(function* () {
     );
 
     return {
+      owner,
+      held: (count: number): Effect.Effect<void> =>
+        native(() => owner().fetch(`https://fixture.invalid/held?atLeast=${count}`)).pipe(
+          Effect.asVoid
+        ),
       exec: (
         ...args: Parameters<typeof storage.exec>
       ): Effect.Effect<Awaited<ReturnType<typeof storage.exec>>> =>
@@ -100,6 +121,37 @@ const fleet = Effect.fn(function* () {
       ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Ledger))),
     };
   });
+});
+
+const probeTimeoutMs = 900;
+
+const probeBudgetMs = 1000;
+
+type Fleet = Effect.Success<ReturnType<Effect.Success<ReturnType<typeof fleet>>>>;
+
+const stalledTick = Effect.fnUntraced(function* (
+  fixture: Fleet,
+  { scheduled, held }: Readonly<{ scheduled: number; held: number }>
+) {
+  const owner = fixture.owner();
+  const ticking = yield* Effect.exit(fixture.tick(scheduled)).pipe(Effect.forkChild);
+  yield* fixture.held(held);
+  yield* remainingTimers(owner)({ count: 1, minDelay: probeTimeoutMs, maxDelay: probeTimeoutMs });
+  yield* advanceTimers(owner)(probeTimeoutMs);
+
+  const settling = yield* ticking.pipe(
+    Fiber.await,
+    Effect.as(false),
+    Effect.raceFirst(
+      scheduledTimers(owner)({ count: 1, minDelay: 1, maxDelay: probeBudgetMs }).pipe(
+        Effect.as(true)
+      )
+    )
+  );
+
+  if (settling) yield* advanceTimers(owner)(probeBudgetMs);
+
+  return yield* Fiber.join(ticking);
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -232,7 +284,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const create = yield* fleet();
-        const fixture = yield* create("held-fixed");
+        const fixture = yield* create("held-fixed", virtualTimersDeployment({ minDelay: 1 }));
         yield* fixture.exec(
           "WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<1000) INSERT INTO lifetime_registry(user_id) SELECT printf('22530000-0000-4000-8000-%012d',i) FROM ids"
         );
@@ -242,7 +294,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           Array.from({ length: 10 }, (_, minute) => minute),
           Effect.fnUntraced(function* (minute) {
             yield* fixture.exec("UPDATE watchdog_progress SET minute=minute-1");
-            const result = yield* Effect.exit(fixture.tick(start + minute * 60000));
+
+            const result = yield* stalledTick(fixture, {
+              scheduled: start + minute * 60000,
+              held: minute + 1,
+            });
+
             expect(result._tag).toBe("Failure");
             const ends = [2, 258, 514, 770, 0, 256, 512, 768, 0, 256];
             const counts = [2, 256, 256, 256, 230, 256, 256, 256, 232, 256];

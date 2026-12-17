@@ -1,11 +1,12 @@
 import { it } from "@effect/vitest";
-import { Clock, Effect, FileSystem, Schema } from "effect";
+import { Clock, Effect, Exit, FileSystem, Schema, Scope } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Price } from "./model.pure";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const price = {
   id: "22700000-0000-4000-8000-000000000011",
@@ -40,21 +41,7 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-pricing-" });
 
-  const build = yield* Effect.tryPromise(() =>
-    Bun.build({
-      entrypoints: [new URL("./pricing.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
-
-  const output = build.outputs[0];
-
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Pricing fixture build failed"));
-  }
-
-  const contents = yield* Effect.tryPromise(() => output.text());
+  const contents = yield* workerSource(storeWorker("./subscription/pricing.test-fixture.ts"));
 
   const userStoreBinding:
     | Readonly<Record<never, never>>
@@ -151,15 +138,36 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
     return { status: reply.status, repaired: reply.headers.get("fidy-alarm-repaired") };
   });
 
-  return { request, restart, check, publication: yield* makePublication };
+  const ready = Effect.tryPromise(() => runtime.ready).pipe(Effect.asVoid);
+
+  return { request, restart, check, ready, publication: yield* makePublication };
 });
+
+const repairScope = Scope.makeUnsafe();
+
+const repairPlatform = platform(true).pipe(
+  Scope.provide(repairScope),
+  Effect.cached,
+  Effect.runSync
+);
+
+beforeAll(() =>
+  Effect.runPromise(
+    repairPlatform.pipe(
+      Effect.flatMap(({ ready }) => ready),
+      Effect.provide(NodeFileSystem.layer)
+    )
+  )
+);
+
+afterAll(() => Effect.runPromise(Scope.close(repairScope, Exit.void)));
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "repairs the registered deadline and retains the exact receipt after its User is unavailable",
     () =>
       Effect.gen(function* () {
-        const { request, restart, check } = yield* platform(true);
+        const { request, restart, check } = yield* repairPlatform;
         expect(yield* check).toEqual({ status: 204, repaired: "0" });
         const deadline = (yield* Clock.currentTimeMillis) + 3000;
 

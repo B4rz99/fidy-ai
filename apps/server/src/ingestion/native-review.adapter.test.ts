@@ -1,15 +1,19 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Data, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
+import { sharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
-  sharedNativeTransactionJourney,
-} from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+  native,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { type ReviewCommand } from "./model.pure";
 
 const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
+
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

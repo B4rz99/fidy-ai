@@ -5,26 +5,15 @@ import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { native } from "~/test-support/user-store.test-fixture";
+import { fixtureWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const platform = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-cancellation-" });
 
-  const built = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL("./cancellation-recovery.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers", "node:*"],
-    })
+  const contents = yield* workerSource(
+    fixtureWorker("./subscription/cancellation-recovery.test-fixture.ts")
   );
-
-  const output = built.outputs[0];
-
-  if (output === undefined) {
-    return yield* Effect.die(new Error("Cancellation fixture bundle missing"));
-  }
-
-  const contents = yield* native(() => output.text());
 
   const create = (): Miniflare =>
     localMiniflare({

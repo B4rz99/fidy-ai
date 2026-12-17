@@ -1,16 +1,20 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   type NativeSubject,
   category,
-  closeSharedNativeRuntimes,
   makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBillingPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { webSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 
@@ -30,6 +34,8 @@ const child = (operation: string, input: Schema.Json = {}, index = 1): BatchChil
 });
 
 const title = (name: string): TitleEdit => ({ op: "set-title", title: name });
+
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

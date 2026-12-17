@@ -2,23 +2,41 @@ import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Array as Arr, Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { native, nativeBrowserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import { freshSubject, seed } from "~/test-support/financial-user-store.test-fixture";
 import { EmailVerificationCode } from "./model.pure";
 
-const setup = Effect.fn(function* (next: string) {
-  const logs: string[] = [];
-  const runtime = yield* (yield* nativeBrowserPlatform)("1000000000", logs);
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
+type Subject = ReturnType<typeof freshSubject>;
+
+const setup = Effect.fn(function* (candidate: string) {
+  const { runtime, logs } = yield* sharedNativeRuntime(nativeBrowserPlatform);
+
+  const alice = freshSubject(),
+    bob = freshSubject();
+
+  const tag = alice.user;
+  const next = tag + "." + candidate;
   const owner = yield* seed(runtime, alice, false);
   const other = yield* seed(runtime, bob, false);
-  const prior = "old@example.test";
+  const prior = "old." + tag + "@example.test";
   const now = yield* Clock.currentTimeMillis;
 
   yield* Effect.forEach(
     [
       [owner, alice, prior],
-      [other, bob, "other@example.test"],
+      [other, bob, "other." + tag + "@example.test"],
     ] as const,
     Effect.fnUntraced(function* ([store, subject, address]) {
       yield* store.exec(
@@ -40,7 +58,7 @@ const setup = Effect.fn(function* (next: string) {
   );
 
   const request = (
-    subject: typeof alice,
+    subject: Subject,
     path: string,
     body: Schema.Json
   ): Effect.Effect<Awaited<ReturnType<typeof runtime.dispatchFetch>>> =>
@@ -86,7 +104,7 @@ const setup = Effect.fn(function* (next: string) {
   );
 
   const verify = (
-    subject: typeof alice,
+    subject: Subject,
     address: string,
     code: EmailVerificationCode
   ): ReturnType<typeof request> =>
@@ -97,6 +115,8 @@ const setup = Effect.fn(function* (next: string) {
 
   return {
     runtime,
+    alice,
+    bob,
     owner,
     other,
     request,
@@ -113,7 +133,9 @@ const setup = Effect.fn(function* (next: string) {
 });
 
 const scenario = Effect.gen(function* () {
-  const { owner, verify, start, proof, next, prior, inbox } = yield* setup("new+only@example.test");
+  const { alice, bob, owner, verify, start, proof, next, prior, inbox } =
+    yield* setup("new+only@example.test");
+
   expect((yield* start()).status).toBe(200);
   expect((yield* start()).status).toBe(200);
   const code = yield* proof;
@@ -205,7 +227,7 @@ const changeSessionOrWork = Effect.fn(function* (failure: Failure, owner: Owner,
 const changeReservationOrAudit = Effect.fn(function* (
   failure: Failure,
   owner: Owner,
-  next: string
+  { next, bob }: Readonly<{ next: string; bob: Subject }>
 ) {
   if (failure === "foreign-owner") {
     yield* native(() =>
@@ -234,12 +256,14 @@ const changeReservationOrAudit = Effect.fn(function* (
 });
 
 const failedCompletion = Effect.fn(function* (failure: (typeof completionFailures)[number]) {
-  const { owner, start, proof, verify, prior, next, now } = yield* setup("candidate@example.test");
+  const { alice, bob, owner, start, proof, verify, prior, next, now } =
+    yield* setup("candidate@example.test");
+
   expect((yield* start()).status).toBe(200);
   const code = yield* proof;
   yield* changeAfterProof(failure, owner);
   yield* changeSessionOrWork(failure, owner, now);
-  yield* changeReservationOrAudit(failure, owner, next);
+  yield* changeReservationOrAudit(failure, owner, { next, bob });
   const response = yield* verify(alice, next, code);
   const credential = yield* owner.exec("SELECT normalized_address FROM verified_email_credentials");
   expect(credential).toEqual([{ normalized_address: failure === "lost-cleanup" ? next : prior }]);
@@ -273,13 +297,14 @@ const failedCompletion = Effect.fn(function* (failure: (typeof completionFailure
 
   yield* Effect.gen(function* () {
     expect((yield* verify(alice, next, code)).status).toBe(400);
+    yield* native(() => owner.directory.exec("DROP TRIGGER lose_retirement"));
   }).pipe(Effect.when(Effect.succeed(failure === "lost-cleanup")));
 });
 
 const sendOutcomes = ["accepted", "lost", "limited", "unsettled"] as const;
 
 const interruptedDelivery = Effect.fn(function* (outcome: (typeof sendOutcomes)[number]) {
-  const { owner, start, proof, verify, inbox, next, logs, runtime } = yield* setup(
+  const { alice, owner, start, proof, verify, inbox, next, logs, runtime } = yield* setup(
     outcome + "@example.test"
   );
 
@@ -311,7 +336,7 @@ const deliveryDecided = (owner: Pick<Owner, "user">): ReturnType<typeof settledR
   );
 
 const refusedDelivery = Effect.fn(function* (failure: "expiry" | "revocation") {
-  const { owner, start, next, inbox, runtime } = yield* setup("expired@example.test");
+  const { alice, owner, start, next, inbox, runtime } = yield* setup("expired@example.test");
 
   if (failure === "revocation") {
     yield* owner.exec(
@@ -337,7 +362,7 @@ const refusedDelivery = Effect.fn(function* (failure: "expiry" | "revocation") {
 });
 
 const rediscover = Effect.gen(function* () {
-  const { runtime, owner, now, next, prior, proof, verify, inbox } = yield* setup(
+  const { runtime, alice, owner, now, next, prior, proof, verify, inbox } = yield* setup(
     "rediscovered@example.test"
   );
 
@@ -361,7 +386,7 @@ const rediscover = Effect.gen(function* () {
 });
 
 const attempts = Effect.gen(function* () {
-  const { owner, start, verify, next, inbox } = yield* setup("bounded@example.test");
+  const { alice, owner, start, verify, next, inbox } = yield* setup("bounded@example.test");
 
   yield* Effect.forEach(
     Arr.range(0, 4),

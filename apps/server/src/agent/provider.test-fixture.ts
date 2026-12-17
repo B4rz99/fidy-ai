@@ -4,8 +4,6 @@ import { recording } from "~/test-support/recording.test-fixture";
 
 type Environment = { CONTROL: DurableObjectNamespace; INGRESS: Fetcher };
 
-const browserBearerLength = 43;
-
 const capacityTextLength = 2_000;
 
 class BrowserRequestAborted extends Data.TaggedError("BrowserRequestAborted")<{
@@ -150,6 +148,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private available: ReadonlyArray<string> = [];
   private system: ReadonlyArray<unknown> = [];
   private sends = 0;
+  private readonly sendsTo = new Map<string, number>();
   private readonly templates = recording<string>();
   private correlation = "";
   private readonly inference = Effect.fn({ self: this }, function* (request: Request) {
@@ -267,8 +266,8 @@ export class HostedProviderControl extends DurableObject<Environment> {
                   method: "POST",
                   headers: {
                     origin: "https://app.fidyapp.com",
-                    cookie: "__Host-fidy_session=" + "1".repeat(browserBearerLength),
-                    "Fidy-Session-Binding": "10000000-0000-4000-8000-000000000061",
+                    cookie: request.headers.get("fidy-fixture-cookie") ?? "",
+                    "Fidy-Session-Binding": request.headers.get("fidy-fixture-session") ?? "",
                     "content-type": "application/json",
                   },
                   body,
@@ -310,6 +309,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     const body = yield* Schema.decodeUnknownEffect(
       Schema.Struct({
         biz_opaque_callback_data: Schema.String,
+        recipient: Schema.optionalKey(Schema.String),
         template: Schema.optionalKey(Schema.Struct({ name: Schema.String })),
       })
     )(raw);
@@ -337,10 +337,20 @@ export class HostedProviderControl extends DurableObject<Environment> {
     }
 
     this.sends += 1;
+    this.sendsTo.set(body.recipient ?? "", (this.sendsTo.get(body.recipient ?? "") ?? 0) + 1);
     this.correlation = body.biz_opaque_callback_data;
 
     return new Response(null, { status: 503 });
   });
+  private sendsReport(recipient: Option.Option<string>): Response {
+    return Response.json({
+      sends: Option.match(recipient, {
+        onNone: () => this.sends,
+        onSome: (to) => this.sendsTo.get(to) ?? 0,
+      }),
+      correlation: this.correlation,
+    });
+  }
   private recordedSends(url: string): Option.Option<Promise<Response>> {
     if (url.split("?")[0] === "https://fixture.invalid/templates") {
       return Option.some(this.templates.answer(new URL(url)));
@@ -493,7 +503,9 @@ export class HostedProviderControl extends DurableObject<Environment> {
         }
 
         if (path === "/sends") {
-          return Response.json({ sends: this.sends, correlation: this.correlation });
+          return this.sendsReport(
+            Option.fromNullishOr(new URL(request.url).searchParams.get("recipient"))
+          );
         }
 
         if (new URL(request.url).hostname === "api.kapso.ai") {

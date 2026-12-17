@@ -2,79 +2,145 @@ import { erasureStoreHistory } from "~/erasure-store/erasure-store";
 import { maintenanceStoreHistory } from "~/maintenance/maintenance";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { expect } from "vitest";
-import { Config, Effect, Exit, FileSystem, Schema } from "effect";
+import { afterAll, beforeAll, expect } from "vitest";
+import { Config, Effect, Exit, FileSystem, Predicate, Schema, Scope } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
+import { newId } from "~/secret-material/secret-material";
 import { native } from "~/test-support/user-store.test-fixture";
+import { storeWorker, workerSource } from "~/test-support/worker-bundles.test-fixture";
 
 const criticalMigration = (message: string): boolean =>
   message.includes("component=sqlite operation=user state=migration-failed severity=critical");
 
-const probe = Effect.gen(function* () {
+const ReleaseJson = Schema.fromJsonString(
+  Schema.Struct({
+    mode: Schema.String,
+    release: Schema.String,
+    now: Schema.Finite,
+  })
+);
+
+const stoppedProbe = "it is not currently running";
+
+const sharedProbe = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
 
-  const build = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL("../store-migrations.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
+  const directory = yield* fs.makeTempDirectoryScoped({
+    prefix: "fidy-native-migrations-",
+  });
 
-  const output = build.outputs[0];
+  const contents = yield* workerSource(storeWorker("./runtime/store-migrations.test-fixture.ts"));
+  const logs: string[] = [];
 
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Native migration probe failed to build"));
-  }
-
-  const contents = yield* native(() => output.text());
-
-  const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
-    const messages: string[] = [];
-
-    const mf = localMiniflare({
-      handleStructuredLogs: (log): void => {
-        messages.push(log.message);
-      },
-      unsafeInspectDurableObjects: true,
-      resourcePersistencePath: directory,
-      workers: [
-        {
-          config: {
-            type: "worker",
-            name: "schema",
-            compatibilityDate: "2026-09-08",
-            exports: { MigrationProbe: { type: "durable-object", storage: "sqlite" } },
-            env: {
-              NOW: { type: "text", value: String(now) },
-              MODE: { type: "text", value: mode },
-              RELEASE: { type: "text", value: release },
-              PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
+  const mf = localMiniflare({
+    handleStructuredLogs: (log): void => {
+      logs.push(log.message);
+    },
+    unsafeInspectDurableObjects: true,
+    resourcePersistencePath: directory,
+    workers: [
+      {
+        config: {
+          type: "worker",
+          name: "schema",
+          compatibilityDate: "2026-09-08",
+          exports: {
+            MigrationProbe: { type: "durable-object", storage: "sqlite" },
+            MigrationRelease: { type: "durable-object", storage: "sqlite" },
+          },
+          env: {
+            PROBE: {
+              type: "durable-object",
+              worker: "schema",
+              exportName: "MigrationProbe",
             },
-            manifest: {
-              mainModule: "index.mjs",
-              modules: {
-                "index.mjs": { type: "esm", contents: contents + "\nexport default {};" },
+            RELEASES: {
+              type: "durable-object",
+              worker: "schema",
+              exportName: "MigrationRelease",
+            },
+          },
+          manifest: {
+            mainModule: "index.mjs",
+            modules: {
+              "index.mjs": {
+                type: "esm",
+                contents: contents + "\nexport default {};",
               },
             },
           },
         },
-      ],
+      },
+    ],
+  });
+
+  yield* Effect.addFinalizer(() => native(() => mf.dispose()));
+
+  return { mf, logs };
+});
+
+const probeScope = Scope.makeUnsafe();
+
+const probeRuntime = sharedProbe.pipe(Scope.provide(probeScope), Effect.cached, Effect.runSync);
+
+beforeAll(() =>
+  Effect.runPromise(
+    probeRuntime.pipe(
+      Effect.flatMap(({ mf }) => native(() => mf.ready)),
+      Effect.provide(NodeFileSystem.layer)
+    )
+  )
+);
+
+afterAll(() => Effect.runPromise(Scope.close(probeScope, Exit.void)));
+
+const probe = Effect.gen(function* () {
+  const { mf, logs } = yield* probeRuntime;
+  const name = newId();
+  const releases = yield* native(() => mf.getDurableObjectNamespace("RELEASES"));
+  const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
+  const opened = { previously: false };
+
+  const activate = Effect.fnUntraced(function* (mode: string, release: string, now: number = 1000) {
+    const offset = logs.length;
+
+    const body: string = yield* Schema.encodeEffect(ReleaseJson)({
+      mode,
+      release,
+      now,
     });
 
-    yield* Effect.addFinalizer(() => native(() => mf.dispose()));
-
-    const storage = yield* native(() =>
-      mf.unsafeGetDurableObjectStorage("schema", "MigrationProbe", { name: "retained" })
+    const published = yield* native(() =>
+      releases
+        .getByName("release")
+        .fetch("https://release.invalid/", { method: "PUT", body })
+        .then((reply) => reply.status)
     );
 
-    const namespace = yield* native(() => mf.getDurableObjectNamespace("PROBE"));
+    expect(published).toBe(204);
+
+    if (opened.previously) {
+      yield* native(() =>
+        mf
+          .unsafeEvictDurableObject("schema", "MigrationProbe", { name })
+          .catch((error: unknown) =>
+            Predicate.isError(error) && error.message.includes(stoppedProbe)
+              ? undefined
+              : Promise.reject(error)
+          )
+      );
+    }
+
+    opened.previously = true;
+
+    const storage = yield* native(() =>
+      mf.unsafeGetDurableObjectStorage("schema", "MigrationProbe", { name })
+    );
 
     const request = native(() =>
       namespace
-        .getByName("retained")
+        .getByName(name)
         .fetch("https://schema.test/read")
         .then(
           (reply) => reply.status,
@@ -87,12 +153,17 @@ const probe = Effect.gen(function* () {
 
     const measure = native(() =>
       namespace
-        .getByName("retained")
+        .getByName(name)
         .fetch("https://schema.test/metrics")
         .then((reply) => reply.json())
     );
 
-    return { request, exec, measure, messages };
+    return {
+      request,
+      exec,
+      measure,
+      messages: (): ReadonlyArray<string> => logs.slice(offset),
+    };
   });
 
   return activate;
@@ -274,7 +345,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const startBrokenRelease = Effect.fnUntraced(function* (startup: string) {
         const broken = yield* activate("invalid", "broken");
         expect(yield* broken.request, startup).toBe(503);
-        expect(broken.messages.some(criticalMigration)).toBe(true);
+        expect(broken.messages().some(criticalMigration)).toBe(true);
       }, Effect.scoped);
 
       const inspectBrokenRelease = Effect.fnUntraced(function* () {

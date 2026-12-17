@@ -2,9 +2,17 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import { oauthIssuer, oauthPaths, oauthResource } from "./declarations";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import {
+  type NativeSubject,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
 import { browserOrigins } from "~/runtime/runtime-contract";
-import { native, nativeOAuthPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeOAuthPlatform,
+  sharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import type { Miniflare } from "miniflare";
 
 type NativeResponse = Effect.Effect<Awaited<ReturnType<Miniflare["dispatchFetch"]>>>;
@@ -14,14 +22,30 @@ export const tokenPair = Schema.Struct({
   refresh_token: Schema.String,
 });
 
-const headers = { "content-type": "application/json", "cf-connecting-ip": "192.0.2.75" };
+const sourceDigits = 12;
+
+export const sourceOf = (subject: NativeSubject): string =>
+  "2001:db8::" + (subject.user.slice(-sourceDigits).match(/.{4}/gu) ?? []).join(":");
+
+type SourceHeaders = Readonly<{ "content-type": string; "cf-connecting-ip": string }>;
+
+const headersFrom = (source: string): SourceHeaders => ({
+  "content-type": "application/json",
+  "cf-connecting-ip": source,
+});
 
 const status = { created: 201, ok: 200, redirect: 302, invalid: 400 };
 
 const weekMs = 604800000,
   proofLength = 43;
 
-const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyArray<string>) {
+const publicClient = Effect.fn(function* (
+  runtime: Miniflare,
+  source: string,
+  scopes: ReadonlyArray<string>
+) {
+  const headers = headersFrom(source);
+
   const registration = yield* native(() =>
     runtime.dispatchFetch(oauthIssuer + oauthPaths.register, {
       method: "POST",
@@ -78,11 +102,17 @@ const publicClient = Effect.fn(function* (runtime: Miniflare, scopes: ReadonlyAr
   return { start, client_id, verifier };
 });
 
+type Subjects = Readonly<{ alice: NativeSubject; bob: NativeSubject }>;
+
 const approved = Effect.fn(function* (
   runtime: Miniflare,
-  start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>,
-  scopes: ReadonlyArray<string>
+  { alice, bob }: Subjects,
+  {
+    start,
+    scopes,
+  }: { start: Awaited<ReturnType<Miniflare["dispatchFetch"]>>; scopes: ReadonlyArray<string> }
 ) {
+  const headers = headersFrom(sourceOf(alice));
   const owner = yield* seed(runtime, alice);
   yield* seed(runtime, bob);
   yield* owner.exec(
@@ -92,7 +122,7 @@ const approved = Effect.fn(function* (
     owner.now
   );
 
-  const session = (path: string, subject: typeof alice, payload?: unknown): NativeResponse =>
+  const session = (path: string, subject: NativeSubject, payload?: unknown): NativeResponse =>
     native(() =>
       runtime.dispatchFetch(oauthIssuer + path, {
         method: payload === undefined ? "GET" : "POST",
@@ -137,16 +167,85 @@ const approved = Effect.fn(function* (
   return { owner, session, connectionId, code };
 });
 
-export const nativeGrantWithScopes = Effect.fn(function* (
-  scopes: ReadonlyArray<string>,
-  platform: typeof nativeOAuthPlatform = nativeOAuthPlatform,
-  deployment: Readonly<Record<string, string>> = {}
-) {
-  const create = yield* platform,
-    runtime = yield* create(undefined, [], deployment);
+type ToolCall = Readonly<{ name: string; args: unknown }>;
 
-  const { start, client_id, verifier } = yield* publicClient(runtime, scopes);
-  const { owner, session, code, connectionId } = yield* approved(runtime, start, scopes);
+type ContinuedToolCall = ToolCall & Readonly<{ continuation: string }>;
+
+type RetriedToolCall = ToolCall & Readonly<{ retryKey: string }>;
+
+const protocolFor =
+  (
+    runtime: Miniflare,
+    source: string
+  ): ((
+    bearer: string,
+    method: string,
+    input?: ToolCall | ContinuedToolCall | RetriedToolCall
+  ) => NativeResponse) =>
+  (bearer, method, input) => {
+    const name = input?.name,
+      args = input?.args,
+      continuation =
+        input !== undefined && "continuation" in input ? input.continuation : undefined,
+      retryKey = input !== undefined && "retryKey" in input ? input.retryKey : undefined;
+
+    return native(() =>
+      runtime.dispatchFetch(oauthResource, {
+        method: "POST",
+        headers: [
+          ["cf-connecting-ip", source],
+          ["authorization", "Bearer " + bearer],
+          ["content-type", "application/json"],
+          ["accept", "application/json, text/event-stream"],
+          ["mcp-protocol-version", "2026-07-28"],
+          ["mcp-method", method],
+          ...Option.fromUndefinedOr(name).pipe(
+            Option.map((value): [string, string] => ["mcp-name", value]),
+            Option.toArray
+          ),
+        ],
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: {
+            name,
+            arguments: name === undefined ? undefined : args,
+            requestState: continuation,
+            inputResponses:
+              continuation === undefined
+                ? undefined
+                : { review: { action: "accept", content: { confirm: true } } },
+            _meta: {
+              "co.fidy/retryKey": retryKey,
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+            },
+          },
+        }),
+      })
+    );
+  };
+
+type GrantRuntime = Readonly<{
+  platform: typeof nativeOAuthPlatform;
+  deployment: Readonly<Record<string, string>>;
+  subjects: Subjects;
+}>;
+
+export const nativeGrantFor = Effect.fn(function* (
+  scopes: ReadonlyArray<string>,
+  { platform, deployment, subjects }: GrantRuntime
+) {
+  const { runtime } = yield* sharedNativeRuntime(platform, deployment);
+  const source = sourceOf(subjects.alice);
+  const headers = headersFrom(source);
+  const { start, client_id, verifier } = yield* publicClient(runtime, source, scopes);
+
+  const { owner, session, code, connectionId } = yield* approved(runtime, subjects, {
+    start,
+    scopes,
+  });
 
   const exchange = (fields: Record<string, string>): NativeResponse =>
     native(() =>
@@ -180,66 +279,32 @@ export const nativeGrantWithScopes = Effect.fn(function* (
   expect(lost.status).toBe(status.invalid);
   expect(yield* native(() => lost.text())).not.toContain(credential.access_token);
 
-  return { runtime, owner, session, exchange, client_id, credential, connectionId };
+  return {
+    runtime,
+    owner,
+    session,
+    exchange,
+    client_id,
+    credential,
+    connectionId,
+    ...subjects,
+    source,
+    protocol: protocolFor(runtime, source),
+  };
 });
 
-export const nativeGrant = nativeGrantWithScopes(["read", "write"]);
+export type GrantProtocol = ReturnType<typeof protocolFor>;
 
-type ToolCall = Readonly<{ name: string; args: unknown }>;
+export const nativeGrantWithScopes = Effect.fn(function* (
+  scopes: ReadonlyArray<string>,
+  platform: typeof nativeOAuthPlatform = nativeOAuthPlatform,
+  deployment: Readonly<Record<string, string>> = {}
+) {
+  return yield* nativeGrantFor(scopes, {
+    platform,
+    deployment,
+    subjects: { alice: freshSubject(), bob: freshSubject() },
+  });
+});
 
-type ContinuedToolCall = ToolCall & Readonly<{ continuation: string }>;
-
-type RetriedToolCall = ToolCall & Readonly<{ retryKey: string }>;
-
-export const protocolFor =
-  (
-    runtime: Miniflare
-  ): ((
-    bearer: string,
-    method: string,
-    input?: ToolCall | ContinuedToolCall | RetriedToolCall
-  ) => NativeResponse) =>
-  (bearer, method, input) => {
-    const name = input?.name,
-      args = input?.args,
-      continuation =
-        input !== undefined && "continuation" in input ? input.continuation : undefined,
-      retryKey = input !== undefined && "retryKey" in input ? input.retryKey : undefined;
-
-    return native(() =>
-      runtime.dispatchFetch(oauthResource, {
-        method: "POST",
-        headers: [
-          ["cf-connecting-ip", "192.0.2.75"],
-          ["authorization", "Bearer " + bearer],
-          ["content-type", "application/json"],
-          ["accept", "application/json, text/event-stream"],
-          ["mcp-protocol-version", "2026-07-28"],
-          ["mcp-method", method],
-          ...Option.fromUndefinedOr(name).pipe(
-            Option.map((value): [string, string] => ["mcp-name", value]),
-            Option.toArray
-          ),
-        ],
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method,
-          params: {
-            name,
-            arguments: name === undefined ? undefined : args,
-            requestState: continuation,
-            inputResponses:
-              continuation === undefined
-                ? undefined
-                : { review: { action: "accept", content: { confirm: true } } },
-            _meta: {
-              "co.fidy/retryKey": retryKey,
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
-            },
-          },
-        }),
-      })
-    );
-  };
+export const nativeGrant = Effect.suspend(() => nativeGrantWithScopes(["read", "write"]));

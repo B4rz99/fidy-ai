@@ -1,14 +1,18 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import {
-  closeSharedNativeRuntimes,
   category as retainedCategory,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 import { KeywordRuleResponse, ListKeywordRulesResponse } from "./declarations";
 import { CreateTransactionResponse } from "~/transactions/declarations";
 
@@ -83,6 +87,8 @@ type Send = Readonly<{ path: string; method: "GET" | "POST" | "PUT" | "DELETE" }
       originless: boolean;
     }>
   >;
+
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

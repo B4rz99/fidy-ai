@@ -1,3 +1,6 @@
+import { Effect, Option } from "effect";
+import { recoverLocalRecurringSeries } from "~/recurring/recurring";
+import { createStoreRuntime } from "~/runtime/sqlite/sqlite";
 import {
   Directory as NativeDirectory,
   UserStore as NativeUser,
@@ -58,34 +61,88 @@ const heldBucket = (bucket: R2Bucket, storage: DurableObjectStorage): R2Bucket =
   list: bucket.list.bind(bucket),
 });
 
+const alarmed = 204;
+
+const alarmFailed = 503;
+
+const evaluationUnfinished = 508;
+
+const evaluationSteps = 30;
+
+const evaluatedAt = (storage: DurableObjectStorage, revision: number): boolean =>
+  storage.sql
+    .exec(
+      "SELECT 1 FROM recurring_evaluation_records WHERE kind='progress' AND phase='complete' AND evaluated_revision=?",
+      revision
+    )
+    .toArray().length > 0;
+
 export class UserStore extends NativeUser {
+  private alarmAt(instant: Option.Option<string>): Promise<number> {
+    const original = Date.now;
+
+    if (Option.isSome(instant)) Date.now = (): number => Number(instant.value);
+
+    return super
+      .alarm()
+      .then(
+        () => alarmed,
+        () => alarmFailed
+      )
+      .finally(() => {
+        Date.now = original;
+      });
+  }
+  private readonly recurring;
+  private evaluateUntil(instant: Option.Option<string>, revision: number): Promise<number> {
+    const original = Date.now;
+    const current = Option.match(instant, { onNone: original, onSome: Number });
+    const storage = this.ctx.storage;
+    const users = this.env.USER_STORE;
+
+    const owns = (user: string): boolean => this.ctx.id.equals(users.idFromName(user));
+
+    Date.now = (): number => current;
+
+    return this.recurring
+      .runPromise(
+        recoverLocalRecurringSeries(current, storage, owns).pipe(
+          Effect.map(() => evaluatedAt(storage, revision)),
+          Effect.repeat({ until: (done) => done, times: revision + evaluationSteps }),
+          Effect.map((done) => (done ? alarmed : evaluationUnfinished)),
+          Effect.catchCause(() => Effect.succeed(alarmFailed))
+        )
+      )
+      .finally(() => {
+        Date.now = original;
+      });
+  }
+
   constructor(state: DurableObjectState, env: UserEnvironment) {
     super(state, {
       ...env,
       EMAIL_BUCKET: heldBucket(env.EMAIL_BUCKET, state.storage),
       SAMPLE_BUCKET: heldBucket(env.SAMPLE_BUCKET, state.storage),
     });
+    this.recurring = createStoreRuntime({
+      storage: state.storage,
+      owner: "user",
+      ceilingBytes: env.SQLITE_STORE_CAPACITY_BYTES,
+    });
   }
   override fetch(request: Request): Promise<Response> {
     const store = this.ctx.storage;
 
     switch (request.url) {
-      case "https://fixture.invalid/user-alarm": {
-        const original = Date.now;
-        const instant = request.headers.get("fixture-clock");
-
-        if (instant !== null) Date.now = (): number => Number(instant);
-
-        return super
-          .alarm()
-          .then(
-            () => new Response(null, { status: 204 }),
-            () => new Response(null, { status: 503 })
-          )
-          .finally(() => {
-            Date.now = original;
-          });
-      }
+      case "https://fixture.invalid/user-alarm":
+        return this.alarmAt(Option.fromNullOr(request.headers.get("fixture-clock"))).then(
+          (status) => new Response(null, { status })
+        );
+      case "https://fixture.invalid/user-recurring-until-evaluated":
+        return this.evaluateUntil(
+          Option.fromNullOr(request.headers.get("fixture-clock")),
+          Number(request.headers.get("fixture-revision"))
+        ).then((status) => new Response(null, { status }));
 
       case "https://fixture.invalid/hold-sample":
         hold(store, "hold-sample");

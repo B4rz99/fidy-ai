@@ -1,16 +1,19 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
-import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
-  makeSharedNativeTransactionJourney,
-} from "~/test-support/financial-user-store.test-fixture";
-import { afterAll, expect } from "vitest";
+  nativePurgePlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import { makeSharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
+
+beforeAll(nativePurgePlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -228,13 +231,6 @@ const pagedSeriesJourney = Effect.gen(function* () {
       })
     ).pipe(Effect.map((reply) => reply.status));
 
-  const progress = (): Effect.Effect<Awaited<ReturnType<typeof db.exec>>> =>
-    fromPromise(() =>
-      db.exec(
-        "SELECT phase,revision,evaluated_revision FROM recurring_evaluation_records WHERE kind='progress'"
-      )
-    );
-
   const seed = Effect.fn(function* (first: number, last: number) {
     yield* fromPromise(() =>
       db.exec(
@@ -267,27 +263,20 @@ const pagedSeriesJourney = Effect.gen(function* () {
     );
   });
 
-  const finishStep = (revision: number, step: number): Effect.Effect<number, Schema.SchemaError> =>
-    Effect.gen(function* () {
-      if (step >= revision + 30) {
-        return yield* Effect.die("User alarm did not finish bounded recurring discovery");
-      }
-
-      const status = yield* advance();
-
-      if (status !== 204) return status;
-
-      const [record] = yield* Schema.decodeUnknownEffect(
-        Schema.Array(Schema.Struct({ phase: Schema.String, evaluated_revision: Schema.Int }))
-      )(yield* progress());
-
-      if (record?.phase === "complete" && record.evaluated_revision === revision) return status;
-
-      return yield* finishStep(revision, step + 1);
-    });
-
-  const finish = (revision: number): Effect.Effect<number, Schema.SchemaError> =>
-    finishStep(revision, 0);
+  const finish = (revision: number): Effect.Effect<number> =>
+    fromPromise(() =>
+      owner.fetch("https://fixture.invalid/user-recurring-until-evaluated", {
+        method: "POST",
+        headers: { "fixture-clock": String(fixed), "fixture-revision": String(revision) },
+      })
+    ).pipe(
+      Effect.map((reply) => reply.status),
+      Effect.tap((status) =>
+        status === 508
+          ? Effect.die("Recurring evaluation did not finish bounded discovery")
+          : Effect.void
+      )
+    );
 
   yield* seed(1, 33);
   expect(yield* advance()).toBe(204);
@@ -329,12 +318,10 @@ const pagedSeriesJourney = Effect.gen(function* () {
 it.layer(NodeFileSystem.layer)((nativeTest) => {
   nativeTest.effect(
     "public capture, correction and deletion invalidate and repair the same historical pattern",
-    () => historicalPatternJourney,
-    { timeout: 30_000 }
+    () => historicalPatternJourney
   );
   nativeTest.effect(
     "restarts a changed native evaluation, pages published series and withholds 129 proposals above its 128-series bound",
-    () => pagedSeriesJourney,
-    { timeout: 90_000 }
+    () => pagedSeriesJourney
   );
 });

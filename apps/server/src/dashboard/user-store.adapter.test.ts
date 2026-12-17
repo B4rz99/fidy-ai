@@ -18,10 +18,15 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { afterAll, expect, it as scenario } from "vitest";
-import { native, nativeCapacityPlatform } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect, it as scenario } from "vitest";
 import {
   closeSharedNativeRuntimes,
+  native,
+  nativeCapacityPlatform,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+import {
   makeNativeTransactionJourney,
   seedNativePAT,
   sharedNativeTransactionJourney,
@@ -59,6 +64,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 });
+
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -203,201 +210,193 @@ const initializedSetup = (): typeof sharedNativeTransactionJourney =>
     return owner;
   });
 
-scenario(
-  "finds a recent Transaction by its captured notes in a configured list Widget",
-  () =>
-    runNative(
-      Effect.gen(function* () {
-        const db = yield* setup();
-        const documentResponse10 = yield* Effect.tryPromise(() => initialize(db));
+scenario("finds a recent Transaction by its captured notes in a configured list Widget", () =>
+  runNative(
+    Effect.gen(function* () {
+      const db = yield* setup();
+      const documentResponse10 = yield* Effect.tryPromise(() => initialize(db));
 
-        const document = (yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ data: Schema.toCodecJson(DashboardDocument) })
-        )(yield* Effect.tryPromise(() => documentResponse10.json()))).data;
+      const document = (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ data: Schema.toCodecJson(DashboardDocument) })
+      )(yield* Effect.tryPromise(() => documentResponse10.json()))).data;
 
-        const leaves = (
-          node: DashboardDocument["layout"]
-        ): ReadonlyArray<DashboardDocument["layout"]> =>
-          node.kind === "leaf" ? [node] : node.children.flatMap((child) => leaves(child.node));
+      const leaves = (
+        node: DashboardDocument["layout"]
+      ): ReadonlyArray<DashboardDocument["layout"]> =>
+        node.kind === "leaf" ? [node] : node.children.flatMap((child) => leaves(child.node));
 
-        const list = leaves(document.layout).find(
-          (node) => node.kind === "leaf" && node.widget.type === "transaction-list"
-        );
+      const list = leaves(document.layout).find(
+        (node) => node.kind === "leaf" && node.widget.type === "transaction-list"
+      );
 
-        if (list?.kind !== "leaf" || list.widget.type !== "transaction-list") {
-          throw new Error("Missing list");
-        }
+      if (list?.kind !== "leaf" || list.widget.type !== "transaction-list") {
+        throw new Error("Missing list");
+      }
 
-        const edited = yield* Effect.tryPromise(() =>
+      const edited = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/dashboard/edits",
+          method: "POST",
+          body: {
+            op: "update-widget",
+            widget: { ...list.widget, search: "private note" },
+          },
+        })
+      );
+
+      expect(edited.status).toBe(200);
+
+      const created = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/transactions",
+          method: "POST",
+          body: {
+            money: { amount: "1.01", currency: "COP" },
+            categoryId: "10000000-0000-4000-8000-000000000001",
+            direction: "outflow",
+            occurredAt: DateTime.formatIso(DateTime.nowUnsafe()),
+            notes: "private note Café",
+          },
+        })
+      );
+
+      expect(created.status).toBe(201);
+      const viewResponse11 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+
+      const view = (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ data: Schema.toCodecJson(DashboardView) })
+      )(yield* Effect.tryPromise(() => viewResponse11.json()))).data;
+
+      const viewLeaves = (node: DashboardView["layout"]): ReadonlyArray<DashboardView["layout"]> =>
+        node.kind === "leaf" ? [node] : node.children.flatMap((child) => viewLeaves(child.node));
+
+      const row = viewLeaves(view.layout).find(
+        (node) => node.kind === "leaf" && node.widget.widget.id === list.widget.id
+      );
+
+      if (row?.kind !== "leaf" || !("transactions" in row.widget.result)) {
+        throw new Error("Missing list result");
+      }
+
+      expect(row.widget.result.transactions).toHaveLength(1);
+
+      const accented = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/dashboard/edits",
+          method: "POST",
+          body: { op: "update-widget", widget: { ...list.widget, search: "CAFÉ" } },
+        })
+      );
+
+      expect(accented.status).toBe(200);
+      const viewResponse12 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+      expect(yield* listIds(viewResponse12, list.widget.id)).toHaveLength(1);
+
+      const twoCharacters = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/dashboard/edits",
+          method: "POST",
+          body: { op: "update-widget", widget: { ...list.widget, search: "fé" } },
+        })
+      );
+
+      expect(twoCharacters.status).toBe(200);
+      const viewResponse13 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+      expect(yield* listIds(viewResponse13, list.widget.id)).toHaveLength(1);
+
+      const oneCharacter = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/dashboard/edits",
+          method: "POST",
+          body: { op: "update-widget", widget: { ...list.widget, search: "é" } },
+        })
+      );
+
+      expect(oneCharacter.status).toBe(200);
+      const viewResponse14 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+      expect(yield* listIds(viewResponse14, list.widget.id)).toHaveLength(1);
+
+      const captured = (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({
+          data: Schema.Struct({ id: Transaction.fields.id }),
+        })
+      )(yield* Effect.tryPromise(() => created.json()))).data;
+
+      expect(
+        (yield* Effect.tryPromise(() =>
           send(db, 0, {
-            path: "/dashboard/edits",
-            method: "POST",
-            body: {
-              op: "update-widget",
-              widget: { ...list.widget, search: "private note" },
-            },
+            path: `/transactions/${captured.id}`,
+            method: "PUT",
+            body: { expectedRevision: 0, changes: { notes: "unrelated" } },
           })
-        );
-
-        expect(edited.status).toBe(200);
-
-        const created = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/transactions",
-            method: "POST",
-            body: {
-              money: { amount: "1.01", currency: "COP" },
-              categoryId: "10000000-0000-4000-8000-000000000001",
-              direction: "outflow",
-              occurredAt: DateTime.formatIso(DateTime.nowUnsafe()),
-              notes: "private note Café",
-            },
-          })
-        );
-
-        expect(created.status).toBe(201);
-        const viewResponse11 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-
-        const view = (yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ data: Schema.toCodecJson(DashboardView) })
-        )(yield* Effect.tryPromise(() => viewResponse11.json()))).data;
-
-        const viewLeaves = (
-          node: DashboardView["layout"]
-        ): ReadonlyArray<DashboardView["layout"]> =>
-          node.kind === "leaf" ? [node] : node.children.flatMap((child) => viewLeaves(child.node));
-
-        const row = viewLeaves(view.layout).find(
-          (node) => node.kind === "leaf" && node.widget.widget.id === list.widget.id
-        );
-
-        if (row?.kind !== "leaf" || !("transactions" in row.widget.result)) {
-          throw new Error("Missing list result");
-        }
-
-        expect(row.widget.result.transactions).toHaveLength(1);
-
-        const accented = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/dashboard/edits",
-            method: "POST",
-            body: { op: "update-widget", widget: { ...list.widget, search: "CAFÉ" } },
-          })
-        );
-
-        expect(accented.status).toBe(200);
-        const viewResponse12 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-        expect(yield* listIds(viewResponse12, list.widget.id)).toHaveLength(1);
-
-        const twoCharacters = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/dashboard/edits",
-            method: "POST",
-            body: { op: "update-widget", widget: { ...list.widget, search: "fé" } },
-          })
-        );
-
-        expect(twoCharacters.status).toBe(200);
-        const viewResponse13 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-        expect(yield* listIds(viewResponse13, list.widget.id)).toHaveLength(1);
-
-        const oneCharacter = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/dashboard/edits",
-            method: "POST",
-            body: { op: "update-widget", widget: { ...list.widget, search: "é" } },
-          })
-        );
-
-        expect(oneCharacter.status).toBe(200);
-        const viewResponse14 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-        expect(yield* listIds(viewResponse14, list.widget.id)).toHaveLength(1);
-
-        const captured = (yield* Schema.decodeUnknownEffect(
-          Schema.Struct({
-            data: Schema.Struct({ id: Transaction.fields.id }),
-          })
-        )(yield* Effect.tryPromise(() => created.json()))).data;
-
-        expect(
-          (yield* Effect.tryPromise(() =>
-            send(db, 0, {
-              path: `/transactions/${captured.id}`,
-              method: "PUT",
-              body: { expectedRevision: 0, changes: { notes: "unrelated" } },
-            })
-          )).status
-        ).toBe(200);
-        const viewResponse15 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-        expect(yield* listIds(viewResponse15, list.widget.id)).toEqual([]);
-      })
-    ),
-  30_000
+        )).status
+      ).toBe(200);
+      const viewResponse15 = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+      expect(yield* listIds(viewResponse15, list.widget.id)).toEqual([]);
+    })
+  )
 );
 
-scenario(
-  "projects the current User's Budget with exact outflow spend and remaining Money",
-  () =>
-    runNative(
-      Effect.gen(function* () {
-        const db = yield* initializedSetup();
+scenario("projects the current User's Budget with exact outflow spend and remaining Money", () =>
+  runNative(
+    Effect.gen(function* () {
+      const db = yield* initializedSetup();
 
-        const budget = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/budgets",
-            method: "POST",
-            body: {
-              categoryId: "10000000-0000-4000-8000-000000000001",
-              cap: { amount: "100.00", currency: "COP" },
-            },
-          })
-        );
+      const budget = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/budgets",
+          method: "POST",
+          body: {
+            categoryId: "10000000-0000-4000-8000-000000000001",
+            cap: { amount: "100.00", currency: "COP" },
+          },
+        })
+      );
 
-        expect(budget.status).toBe(201);
+      expect(budget.status).toBe(201);
 
-        const captured = yield* Effect.tryPromise(() =>
-          send(db, 0, {
-            path: "/transactions",
-            method: "POST",
-            body: {
-              money: { amount: "25.02", currency: "COP" },
-              categoryId: "10000000-0000-4000-8000-000000000001",
-              direction: "outflow",
-              occurredAt: DateTime.formatIso(DateTime.nowUnsafe()),
-            },
-          })
-        );
+      const captured = yield* Effect.tryPromise(() =>
+        send(db, 0, {
+          path: "/transactions",
+          method: "POST",
+          body: {
+            money: { amount: "25.02", currency: "COP" },
+            categoryId: "10000000-0000-4000-8000-000000000001",
+            direction: "outflow",
+            occurredAt: DateTime.formatIso(DateTime.nowUnsafe()),
+          },
+        })
+      );
 
-        expect(captured.status).toBe(201);
-        const viewResponse = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
-        expect(viewResponse.status).toBe(200);
+      expect(captured.status).toBe(201);
+      const viewResponse = yield* Effect.tryPromise(() => send(db, 0, "/dashboard/view"));
+      expect(viewResponse.status).toBe(200);
 
-        const view = (yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ data: Schema.toCodecJson(DashboardView) })
-        )(yield* Effect.tryPromise(() => viewResponse.json()))).data;
+      const view = (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ data: Schema.toCodecJson(DashboardView) })
+      )(yield* Effect.tryPromise(() => viewResponse.json()))).data;
 
-        const leaves = (node: DashboardView["layout"]): ReadonlyArray<DashboardView["layout"]> =>
-          node.kind === "leaf" ? [node] : node.children.flatMap((child) => leaves(child.node));
+      const leaves = (node: DashboardView["layout"]): ReadonlyArray<DashboardView["layout"]> =>
+        node.kind === "leaf" ? [node] : node.children.flatMap((child) => leaves(child.node));
 
-        const bar = leaves(view.layout).find(
-          (node) => node.kind === "leaf" && node.widget.widget.type === "budget-bar"
-        );
+      const bar = leaves(view.layout).find(
+        (node) => node.kind === "leaf" && node.widget.widget.type === "budget-bar"
+      );
 
-        if (
-          bar?.kind !== "leaf" ||
-          !("availability" in bar.widget.result) ||
-          bar.widget.result.availability !== "available"
-        ) {
-          throw new Error("Missing Budget bar");
-        }
+      if (
+        bar?.kind !== "leaf" ||
+        !("availability" in bar.widget.result) ||
+        bar.widget.result.availability !== "available"
+      ) {
+        throw new Error("Missing Budget bar");
+      }
 
-        expect(BigDecimal.format(bar.widget.result.spent.amount)).toBe("25.02");
+      expect(BigDecimal.format(bar.widget.result.spent.amount)).toBe("25.02");
 
-        if (bar.widget.result.status.type !== "under") throw new Error("Expected remaining Budget");
-        expect(BigDecimal.format(bar.widget.result.status.remaining.amount)).toBe("74.98");
-      })
-    ),
-  30_000
+      if (bar.widget.result.status.type !== "under") throw new Error("Expected remaining Budget");
+      expect(BigDecimal.format(bar.widget.result.status.remaining.amount)).toBe("74.98");
+    })
+  )
 );
 
 scenario(
@@ -462,8 +461,7 @@ scenario(
           metric.widget.result.moneyGroups.map((group) => BigDecimal.format(group.outflow.amount))
         ).toEqual(["25.02"]);
       })
-    ),
-  30_000
+    )
 );
 
 scenario(
@@ -522,8 +520,7 @@ scenario(
         expect(yield* projected(later.name)).toEqual([]);
         expect(yield* projected(earlier.name)).toEqual(["3.04"]);
       })
-    ),
-  30_000
+    )
 );
 
 scenario(
@@ -603,8 +600,7 @@ scenario(
         ).toBe(200);
         expect(yield* total()).toBe("18014398509481986.03");
       })
-    ),
-  30_000
+    )
 );
 
 scenario(
@@ -663,8 +659,7 @@ scenario(
           ["USD", "5.5"],
         ]);
       })
-    ),
-  30_000
+    )
 );
 
 const viewWidgets = (
@@ -794,8 +789,7 @@ scenario(
         ]);
         expect(list.result.transactions).toHaveLength(2);
       })
-    ),
-  30000
+    )
 );
 
 scenario(
@@ -828,8 +822,7 @@ scenario(
         ).toEqual(before);
         expect((yield* native(() => send(store, 1, "/dashboard/view"))).status).toBe(404);
       })
-    ),
-  30000
+    )
 );
 
 scenario(
@@ -845,8 +838,7 @@ scenario(
           { discard: true }
         );
       })
-    ),
-  30000
+    )
 );
 
 scenario(
@@ -1112,8 +1104,7 @@ scenario.each(["/dashboard/view", "/dashboard/view?"])(
         );
         expect(yield* chart()).toEqual(after);
       })
-    ),
-  30000
+    )
 );
 
 const initializedDocument = Effect.fn(function* (store: Journey) {
@@ -1163,8 +1154,7 @@ scenario(
           yield* native(() => store.exec("SELECT revision,document_json FROM user_documents"))
         ).toEqual(before);
       })
-    ),
-  30000
+    )
 );
 
 scenario(
@@ -1261,8 +1251,7 @@ scenario(
 
         yield* check(data.id);
       })
-    ),
-  30000
+    )
 );
 
 scenario(
@@ -1303,8 +1292,7 @@ scenario(
         yield* native(() => store.exec("UPDATE transaction_projection_digit SET digit_sum=0"));
         expect((yield* native(() => send(store, 0, "/dashboard/view"))).status).toBe(503);
       })
-    ),
-  30000
+    )
 );
 
 scenario("removes a deleted Transaction from exact Dashboard and Budget totals", () =>

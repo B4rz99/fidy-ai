@@ -1,3 +1,4 @@
+import { newId } from "~/secret-material/secret-material";
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
@@ -28,6 +29,16 @@ export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], 
     subject: "fixture-alice",
   },
   bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob", subject: "fixture-bob" },
+};
+
+export const freshFixtureUser = (): AppFixtureUser => {
+  const userId = newId();
+
+  return {
+    userId,
+    caller: "CO." + userId.replaceAll("-", ""),
+    subject: "fixture-" + userId,
+  };
 };
 
 export const prepareFixtureUser = Effect.fn(function* (

@@ -2,8 +2,15 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
-import { native, nativeUserPlatform } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeUserPlatform,
+  restartSharedNativeRuntime,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
 const original = "22380000-0000-4000-8000-000000000001";
 
@@ -15,11 +22,15 @@ const other = "22380000-0000-4000-8000-000000000004";
 
 const registry = Effect.fn(function* (runtime: Miniflare) {
   const namespace = yield* native(() => runtime.getDurableObjectNamespace("MAINTENANCE", "core"));
+
   const owner = namespace.getByName("core-maintenance-v1");
   const now = yield* Clock.currentTimeMillis;
 
   const headers = (userId: string, issuedMs: number): Headers =>
-    new Headers({ "fidy-user-id": userId, "fidy-registration-issued-ms": String(issuedMs) });
+    new Headers({
+      "fidy-user-id": userId,
+      "fidy-registration-issued-ms": String(issuedMs),
+    });
 
   const erasureHeaders = (userId: string, erasure: string): Headers => {
     const fenced = headers(userId, now);
@@ -70,28 +81,28 @@ const seedErasure = Effect.fn(function* (runtime: Miniflare) {
   );
 });
 
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("retains idle owners and matches retirement to the exact durable erasure fence", () =>
     Effect.gen(function* () {
-      const create = yield* nativeUserPlatform;
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const runtime = yield* create();
-          const call = yield* registry(runtime);
-          expect(yield* call.register(fresh, 1)).toBe(409);
-          expect(yield* call.register(original)).toBe(204);
-          expect(yield* call.register(original)).toBe(204);
-          expect(yield* call.retire(original, erasure)).toBe(409);
-          expect(yield* call.fence(original, erasure)).toBe(409);
-          yield* seedErasure(runtime);
-          expect(yield* call.fence(original, erasure)).toBe(204);
-          expect(yield* call.fence(original, other)).toBe(409);
-          expect(yield* call.register(original)).toBe(409);
-        })
-      );
-      const runtime = yield* create();
+      const { runtime: fencing } = yield* sharedNativeRuntime(nativeUserPlatform);
+      const prior = yield* registry(fencing);
+      expect(yield* prior.register(fresh, 1)).toBe(409);
+      expect(yield* prior.register(original)).toBe(204);
+      expect(yield* prior.register(original)).toBe(204);
+      expect(yield* prior.retire(original, erasure)).toBe(409);
+      expect(yield* prior.fence(original, erasure)).toBe(409);
+      yield* seedErasure(fencing);
+      expect(yield* prior.fence(original, erasure)).toBe(204);
+      expect(yield* prior.fence(original, other)).toBe(409);
+      expect(yield* prior.register(original)).toBe(409);
+      const runtime = yield* restartSharedNativeRuntime(nativeUserPlatform);
       const call = yield* registry(runtime);
       expect(yield* call.register(fresh)).toBe(204);
+
       const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
       const inactive = yield* native(() =>
@@ -101,7 +112,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(inactive.status).toBe(401);
 
       const local = yield* native(() =>
-        runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: fresh })
+        runtime.unsafeGetDurableObjectStorage("core", "UserStore", {
+          name: fresh,
+        })
       );
 
       expect(yield* native(() => local.exec("SELECT id FROM users"))).toEqual([]);
@@ -145,7 +158,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* call.retire(original, erasure)).toBe(409);
 
       const independent = yield* native(() =>
-        runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: "erasure-registry-v1" })
+        runtime.unsafeGetDurableObjectStorage("core", "Erasure", {
+          name: "erasure-registry-v1",
+        })
       );
 
       yield* native(() =>

@@ -1,8 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Effect, Option, Schema } from "effect";
-import { CategoryId, CategoryReference } from "./model.pure";
-import { currentCategoryRelease, interpretCategory } from "./decisions.pure";
+import { CategoryId } from "./model.pure";
 import { UserId } from "~/identity/model.pure";
 import { createStoreRuntime } from "~/runtime/sqlite/sqlite";
 import { UserStore } from "~/user-store/user-store-runtime";
@@ -75,19 +74,6 @@ export class CategoryProbe extends DurableObject<ConstructorParameters<typeof Us
   }
 }
 
-export const observerWorker = {
-  fetch(request: Request): Promise<Response> {
-    if (new URL(request.url).pathname === "/release") {
-      return Promise.resolve(Response.json(currentCategoryRelease));
-    }
+export { observerWorker } from "./taxonomy-observer.test-fixture";
 
-    return request.json().then((raw) => {
-      const reference = Schema.decodeUnknownSync(CategoryReference)(raw);
-      const category = interpretCategory({ release: currentCategoryRelease, reference });
-
-      return Option.isNone(category)
-        ? new Response(null, { status: 409 })
-        : Response.json(category.value);
-    });
-  },
-};
+export { Directory, Erasure, Maintenance, Pricing } from "~/workers/core-worker";

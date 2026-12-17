@@ -2,19 +2,40 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Array as Arr, Effect, Schema } from "effect";
 import { it } from "@effect/vitest";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
-import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  browser,
+  browserFrom,
+  freshBrowserSource,
+  loginOnlyBrowser,
+  loginOnlyBrowserFrom,
+} from "~/test-support/browser-bootstrap.test-fixture";
 import {
   advanceTimers,
+  closeSharedNativeRuntimes,
   directoryOf,
   native,
   nativeBrowserPlatform,
   nativeLoginPlatform,
   scheduledTimers,
+  sharedNativeRuntime,
   virtualTimersDeployment,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+import { newId } from "~/secret-material/secret-material";
 import { webSignupDisclosure } from "~/consent/operations";
 import { UserId } from "~/identity/model.pure";
+
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
+const shared = nativeBrowserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
+
+const tagged = (label: string): string => label + "-" + newId();
 
 type Storage = Awaited<ReturnType<Miniflare["unsafeGetDurableObjectStorage"]>>;
 
@@ -101,8 +122,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       Effect.gen(function* () {
         const start = `/web/providers/${provider}/start`;
         const complete = `/web/providers/${provider}/complete`;
-        const runtime = yield* (yield* nativeBrowserPlatform)();
-        const { login, post, pair } = browser(runtime);
+        const runtime = yield* shared;
+        const { login, post, pair } = browserFrom(runtime, freshBrowserSource());
+        const stable = tagged("stable");
         const unsigned = yield* pair;
 
         const bad = yield* post(start, {
@@ -113,7 +135,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(bad.status).toBe(400);
         yield* native(() => bad.arrayBuffer());
-        const flow = yield* login("stable", { provider, scenario: "valid" });
+        const flow = yield* login(stable, { provider, scenario: "valid" });
         expect(flow.review).toEqual({ status: "verified" });
 
         const crossed = yield* post(complete, {
@@ -141,7 +163,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         const [owner] = yield* Schema.decodeUnknownEffect(
           Schema.Array(Schema.Struct({ user_id: UserId }))
-        )(yield* native(() => directory.exec("SELECT user_id FROM provider_routes")));
+        )(
+          yield* native(() =>
+            directory.exec("SELECT user_id FROM provider_routes WHERE subject=?", stable)
+          )
+        );
 
         if (owner === undefined) return yield* Effect.die("Missing signup");
 
@@ -165,7 +191,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             )
           )
         ).toEqual([{ revision: webSignupDisclosure().revision }]);
-        const next = yield* login("stable", { provider, scenario: "changedEmail" });
+        const next = yield* login(stable, { provider, scenario: "changedEmail" });
         const returning = yield* post(complete, next.proof);
         expect(yield* native(() => returning.json())).toEqual({ status: "approved" });
         expect(
@@ -181,11 +207,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const redeemed = yield* post("/web/pairings/redeem", next.proof);
         expect(redeemed.headers.get("set-cookie")).toContain("__Host-fidy_session=");
         yield* native(() => redeemed.arrayBuffer());
-        const missing = yield* login("stable", { provider, scenario: "missingEmail" });
+        const missing = yield* login(stable, { provider, scenario: "missingEmail" });
         const unchanged = yield* post(complete, missing.proof);
         expect(yield* native(() => unchanged.json())).toEqual({ status: "approved" });
 
-        const different = yield* login(provider === "microsoft" ? "stable" : "different", {
+        const other = provider === "microsoft" ? stable : tagged("different");
+
+        const different = yield* login(other, {
           provider,
           scenario: provider === "google" ? "valid" : "enterprise",
         });
@@ -194,7 +222,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* native(() => separate.json())).toMatchObject({ status: "created" });
         expect(
           yield* native(() =>
-            directory.exec("SELECT count(DISTINCT user_id) AS n FROM provider_routes")
+            directory.exec(
+              "SELECT count(DISTINCT user_id) AS n FROM provider_routes WHERE subject IN (?,?)",
+              stable,
+              other
+            )
           )
         ).toEqual([{ n: 2 }]);
       })
@@ -207,7 +239,7 @@ const verifyProviderDiagnostics = Effect.fn(function* (provider: "google" | "mic
   const runtime = yield* (yield* nativeBrowserPlatform)(
     "1000000000",
     logs,
-    virtualTimersDeployment
+    virtualTimersDeployment({ minDelay: 1000 })
   );
 
   const context = browser(runtime);
@@ -275,8 +307,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "%s rejects foreign or absent Origin on state-changing browser work",
     (provider) =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBrowserPlatform)();
-        const context = browser(runtime);
+        const runtime = yield* shared;
+        const context = browserFrom(runtime, freshBrowserSource());
         const proof = yield* context.pair;
 
         const refusals = yield* Effect.forEach(
@@ -299,12 +331,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("a verified login to a retained erased identity leaves its new pairing pending", () =>
     Effect.gen(function* () {
-      const runtime = yield* (yield* nativeBrowserPlatform)();
-      const { login, post } = browser(runtime);
-      const existing = loginOnlyBrowser(runtime);
-      const subject = "protected-erased-subject";
+      const runtime = yield* shared;
+      const { login, post } = browserFrom(runtime, freshBrowserSource());
+      const existing = loginOnlyBrowserFrom(runtime, freshBrowserSource());
+      const subject = tagged("protected-erased-subject");
       const complete = "/web/providers/google/complete";
       const joined = yield* login(subject, { provider: "google", scenario: "valid" });
+      const returningSubject = tagged("fenced-after-reservation");
       const created = yield* post(complete, joined.proof);
       expect(yield* native(() => created.json())).toMatchObject({ status: "created" });
 
@@ -320,7 +353,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(next.review).toEqual({ status: "verified" });
       yield* native(() =>
         directory.exec(
-          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) SELECT user_id,'20000000-0000-4000-8000-000000000001',1 FROM provider_routes WHERE established=1"
+          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) SELECT user_id,'20000000-0000-4000-8000-000000000001',1 FROM provider_routes WHERE established=1 AND subject=?",
+          subject
         )
       );
       const refused = yield* post(complete, next.proof);
@@ -333,12 +367,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       const held = yield* native(() =>
         directory.exec(
-          "SELECT count(*) AS count FROM provider_routes JOIN erasure_barriers USING(user_id)"
+          "SELECT count(*) AS count FROM provider_routes JOIN erasure_barriers USING(user_id) WHERE subject IN (?,?)",
+          subject,
+          returningSubject
         )
       );
 
       expect(held).toEqual([{ count: 1 }]);
-      const returningSubject = "fenced-after-reservation";
       const first = yield* login(returningSubject, { provider: "google", scenario: "valid" });
       const ready = yield* post(complete, first.proof);
       expect(yield* native(() => ready.json())).toMatchObject({ status: "created" });
@@ -362,9 +397,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "CREATE TRIGGER fail_pairing_bind BEFORE UPDATE OF user_id ON browser_pairings BEGIN SELECT RAISE(ABORT,'fixture_unavailable'); END"
         )
       );
-      const other = yield* login("unrelated", { provider: "google", scenario: "valid" });
+      const other = yield* login(tagged("unrelated"), { provider: "google", scenario: "valid" });
       const outage = yield* post(complete, other.proof);
       expect(outage.status).toBe(503);
+      yield* native(() => directory.exec("DROP TRIGGER fail_pairing_bind"));
     })
   );
 });

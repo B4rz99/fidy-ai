@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import type { DurableObjectStorageHandle } from "miniflare";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { pendingExecutionRecoveryMs } from "~/agent/agent-contract";
 import {
   type InboundContent,
@@ -10,15 +10,22 @@ import {
   signedWebhook,
 } from "~/test-support/signed-whatsapp.test-fixture";
 import {
+  closeSharedNativeRuntimes,
+  evictRunningObject,
   native,
   nativeHostedPlatform,
   settledCount,
   settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
+import { freshBsuid } from "~/test-support/financial-user-store.test-fixture";
+import { newId } from "~/secret-material/secret-material";
+import { hostedProviderControl } from "~/agent/turn-journey.test-fixture";
 
 const secret = "callback-fixture-secret";
 
-const caller = "CO.Activated";
+const weeklySummary = { WEEKLY_SUMMARY_ENABLED: "enabled" };
 
 const dayMs = 86_400_000;
 
@@ -71,8 +78,18 @@ const expense = (notes: string, amount: string, occurredMs: number): Tool => ({
   },
 });
 
-const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
-  const runtime = yield* (yield* nativeHostedPlatform)(undefined, [], deployment);
+type Deployment = Readonly<Record<string, string>>;
+
+const runtimeFor = Effect.fn(function* (deployment: Deployment, own: boolean) {
+  if (own) return yield* (yield* nativeHostedPlatform)(undefined, [], deployment);
+
+  return (yield* sharedNativeRuntime(nativeHostedPlatform, deployment)).runtime;
+});
+
+const activatedUser = Effect.fn(function* (deployment: Deployment = {}, own = false) {
+  const runtime = yield* runtimeFor(deployment, own);
+  const caller = freshBsuid();
+  yield* evictRunningObject(runtime, hostedProviderControl);
 
   const provider = (yield* native(() =>
     runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
@@ -116,7 +133,7 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
   expect(yield* send(acepto, { reply: invitation.id })).toBe(200);
 
   const [route] = yield* Schema.decodeUnknownEffect(Routes)(
-    yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes"))
+    yield* native(() => directory.exec("SELECT user_id FROM whatsapp_routes WHERE bsuid=?", caller))
   );
 
   if (route === undefined) return yield* Effect.die("Missing WhatsApp-created User");
@@ -198,7 +215,7 @@ const activatedUser = Effect.fn(function* (deployment: Readonly<Record<string, s
     );
     expect(yield* send(text(request))).toBe(202);
     answered += 1;
-    yield* delivered("wamid.answer-" + answered);
+    yield* delivered("wamid.answer-" + newId());
     const all = yield* answers(answered);
 
     const latest = all[answered - 1];
@@ -360,6 +377,15 @@ const nextDaytime = (start: number): number =>
     )
   );
 
+beforeAll(() =>
+  Promise.all([
+    nativeHostedPlatform.pipe(warmSharedNativeRuntime({}))(),
+    nativeHostedPlatform.pipe(warmSharedNativeRuntime(weeklySummary))(),
+  ])
+);
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "asks for email capture once, right after the User's first Transaction, and not again after a decline",
@@ -508,9 +534,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "offers the daily reminder when Gmail forwarding was confirmed but no Automatic forward has arrived",
     () =>
       Effect.gen(function* () {
-        const { turn, start, alarmAt, templates, store } = yield* activatedUser({
-          WEEKLY_SUMMARY_ENABLED: "enabled",
-        });
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser(weeklySummary);
 
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
         yield* confirmGmailForwarding(store, start);
@@ -524,9 +548,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "offers the weekly summary the next day instead when Automatic forwarding is active",
     () =>
       Effect.gen(function* () {
-        const { turn, start, alarmAt, templates, store } = yield* activatedUser({
-          WEEKLY_SUMMARY_ENABLED: "enabled",
-        });
+        const { turn, start, alarmAt, templates, store } = yield* activatedUser(weeklySummary);
 
         yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
         yield* receiveAutomaticForward(store, start);
@@ -573,8 +595,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("reschedules an unexpected next-day offer failure instead of settling it", () =>
     Effect.gen(function* () {
-      const { turn, start, alarmAt, scheduledAlarm, templates, store, user } =
-        yield* activatedUser();
+      const { turn, start, alarmAt, scheduledAlarm, templates, store, user } = yield* activatedUser(
+        {},
+        ownRuntimeOf
+      );
 
       yield* activateOutsideWhatsApp(store, start);
       yield* turn("hola", []);

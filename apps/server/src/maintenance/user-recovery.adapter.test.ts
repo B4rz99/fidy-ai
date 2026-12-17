@@ -2,12 +2,16 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Result } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
+  closeSharedNativeRuntimes,
   native,
   nativeFleetPlatform,
+  restartSharedNativeRuntime,
   settledCount,
+  sharedNativeRuntime,
   userStoreOf,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { maintenanceName, watchdogUrl } from "./maintenance-contract";
 
@@ -57,13 +61,17 @@ const prepareCrash = Effect.fn(function* (runtime: Miniflare) {
   ).toEqual([{ uncertain: 1 }]);
 });
 
+beforeAll(nativeFleetPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("recovers a committed receipt after an abort before its alarm was armed", () =>
     Effect.gen(function* () {
-      const start = yield* nativeFleetPlatform;
-      yield* start().pipe(Effect.flatMap(prepareCrash), Effect.scoped);
+      const { runtime: crashing } = yield* sharedNativeRuntime(nativeFleetPlatform);
+      yield* prepareCrash(crashing);
 
-      const runtime = yield* start();
+      const runtime = yield* restartSharedNativeRuntime(nativeFleetPlatform);
 
       const maintenance = yield* native(() =>
         runtime.getDurableObjectNamespace("MAINTENANCE", "core")

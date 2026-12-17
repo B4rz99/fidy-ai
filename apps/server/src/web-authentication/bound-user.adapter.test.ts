@@ -1,16 +1,20 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { afterAll, expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
+import { sharedNativeTransactionJourney } from "~/test-support/financial-user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
-  sharedNativeTransactionJourney,
-} from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+  native,
+  nativeUserPlatform,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
 const day = 86400000;
 
 const binding = "Fidy-Session-Binding";
+
+beforeAll(nativeUserPlatform.pipe(warmSharedNativeRuntime({})));
 
 afterAll(closeSharedNativeRuntimes);
 

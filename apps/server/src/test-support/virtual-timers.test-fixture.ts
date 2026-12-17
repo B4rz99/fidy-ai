@@ -1,8 +1,6 @@
 import { Option, Schema } from "effect";
 import { recording } from "./recording.test-fixture";
 
-const thresholdMs = 1000;
-
 const virtualTimersUrl = "https://fixture.invalid/virtual-timers";
 
 type VirtualTimer = Readonly<{ due: number; delay: number; run: () => void }>;
@@ -17,19 +15,23 @@ const runtimeClearTimeout = globalThis.clearTimeout.bind(globalThis);
 
 const timers = new Map<TimerHandle, VirtualTimer>();
 
-const scheduled = recording<number>();
+const changes = recording<number>();
 
 const pendingDelays = (): ReadonlyArray<number> =>
   Array.from(timers.values(), (timer) => timer.delay);
 
 const state = { installed: false, elapsed: 0, nextId: -1 };
 
-const VirtualTimersEnvironment = Schema.Struct({ FIXTURE_VIRTUAL_TIMERS: Schema.Literal("1") });
+const VirtualTimersEnvironment = Schema.Struct({
+  FIXTURE_VIRTUAL_TIMERS: Schema.FiniteFromString,
+});
 
-export const virtualTimersEnabled = (env: unknown): boolean =>
-  Schema.is(VirtualTimersEnvironment)(env);
+export const virtualTimersMinDelay = (env: unknown): Option.Option<number> =>
+  Schema.decodeUnknownOption(VirtualTimersEnvironment)(env).pipe(
+    Option.map((decoded) => decoded.FIXTURE_VIRTUAL_TIMERS)
+  );
 
-export const installVirtualTimers = (): void => {
+export const installVirtualTimers = (minDelay: number): void => {
   if (state.installed) return;
   state.installed = true;
 
@@ -39,17 +41,17 @@ export const installVirtualTimers = (): void => {
       delay = 0,
       ...args: ReadonlyArray<unknown>
     ): TimerHandle => {
-      if (delay < thresholdMs) return runtimeSetTimeout(handler, delay, ...args);
+      if (delay < minDelay) return runtimeSetTimeout(handler, delay, ...args);
       const id = state.nextId;
       state.nextId -= 1;
       timers.set(id, { due: state.elapsed + delay, delay, run: () => handler(...args) });
-      scheduled.push(delay);
+      changes.push(delay);
 
       return id;
     },
     clearTimeout: (id: TimerHandle): void => {
-      if (timers.delete(id)) return;
-      runtimeClearTimeout(id);
+      if (!timers.delete(id)) return runtimeClearTimeout(id);
+      changes.push(0);
     },
   });
 };
@@ -82,13 +84,18 @@ export const answerVirtualTimers = (request: Request): Option.Option<Promise<Res
   const minDelay = Number(url.searchParams.get("minDelay") ?? "0");
   const maxDelay = Number(url.searchParams.get("maxDelay") ?? String(Number.MAX_SAFE_INTEGER));
   const count = Number(url.searchParams.get("scheduled") ?? "0");
+  const exactly = url.searchParams.get("exactly") === "1";
 
   const matching = (delays: ReadonlyArray<number>): ReadonlyArray<number> =>
     delays.filter((delay) => delay >= minDelay && delay <= maxDelay);
 
   return Option.some(
-    scheduled
-      .until(() => matching(pendingDelays()).length >= count)
+    changes
+      .until(() => {
+        const pending = matching(pendingDelays()).length;
+
+        return exactly ? pending === count : pending >= count;
+      })
       .then(() => Response.json(matching(pendingDelays())))
   );
 };

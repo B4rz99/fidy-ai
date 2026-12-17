@@ -6,25 +6,38 @@ import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, DateTime, Effect, Option, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
+  type NativeSubject,
+  alice,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
   native,
   nativeBillingPlatform,
   providerStateOf,
+  restartSharedNativeRuntime,
   settledCount,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 
 const BillingWire = Data.taggedEnum<typeof LocalBillingCollection.Encoded>();
 
-const canonicalListing = Effect.fn(function* (runtime: Miniflare, path: string) {
+const canonicalListing = Effect.fn(function* (
+  runtime: Miniflare,
+  payer: NativeSubject,
+  path: string
+) {
   const response = yield* native(() =>
     runtime.dispatchFetch("https://" + productionTopology.ingress.hostname + path, {
       headers: {
         origin: browserOrigins.production,
-        "Fidy-Session-Binding": alice.session,
-        cookie: "__Host-fidy_session=" + alice.bearer,
+        "Fidy-Session-Binding": payer.session,
+        cookie: "__Host-fidy_session=" + payer.bearer,
       },
     })
   );
@@ -41,8 +54,15 @@ type PublishedPriceTerms = Readonly<{
 
 const assertRenewalTerms = Effect.fn(function* (
   runtime: Miniflare,
-  owner: Effect.Success<ReturnType<typeof seed>>,
-  later: PublishedPriceTerms
+  {
+    payer,
+    owner,
+    later,
+  }: Readonly<{
+    payer: NativeSubject;
+    owner: Effect.Success<ReturnType<typeof seed>>;
+    later: PublishedPriceTerms;
+  }>
 ) {
   const stores = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
   const pricing = yield* native(() => runtime.getDurableObjectNamespace("PRICING", "core"));
@@ -58,9 +78,9 @@ const assertRenewalTerms = Effect.fn(function* (
     "UPDATE subscriptions SET current_paid_attempt_id=(SELECT id FROM billing_attempts)"
   );
 
-  yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
+  yield* native(() => stores.getByName(payer.user).fetch(ownerCheckUrl, { method: "POST" }));
   yield* settledCount(1)(
-    stores.getByName(alice.user),
+    stores.getByName(payer.user),
     "SELECT price_terms FROM billing_attempts WHERE previous_paid_attempt_id IS NOT NULL"
   );
   expect(
@@ -100,9 +120,9 @@ const assertRenewalTerms = Effect.fn(function* (
     "UPDATE billing_attempts SET followup_due_at_ms=? WHERE previous_paid_attempt_id IS NULL",
     owner.now
   );
-  yield* native(() => stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
+  yield* native(() => stores.getByName(payer.user).fetch(ownerCheckUrl, { method: "POST" }));
   yield* settledCount(1)(
-    stores.getByName(alice.user),
+    stores.getByName(payer.user),
     "SELECT amount FROM billing_attempts WHERE renewal_attempt_number=2"
   );
   expect(
@@ -138,6 +158,7 @@ const awaitSubmission = (
 
 const recoverEnrollment = Effect.fn(function* (
   restarted: Miniflare,
+  payer: NativeSubject,
   { submission, report, operationId }: { submission: unknown; report: unknown; operationId: string }
 ) {
   const returned = yield* native(() =>
@@ -150,8 +171,8 @@ const recoverEnrollment = Effect.fn(function* (
         headers: {
           origin: browserOrigins.production,
           "content-type": "application/json",
-          "Fidy-Session-Binding": alice.session,
-          cookie: "__Host-fidy_session=" + alice.bearer,
+          "Fidy-Session-Binding": payer.session,
+          cookie: "__Host-fidy_session=" + payer.bearer,
         },
         body: JSON.stringify(submission),
       }
@@ -161,7 +182,7 @@ const recoverEnrollment = Effect.fn(function* (
   expect(yield* native(() => returned.json())).toEqual(report);
 
   const reopened = yield* native(() =>
-    restarted.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.user })
+    restarted.unsafeGetDurableObjectStorage("core", "UserStore", { name: payer.user })
   );
 
   const exec = (
@@ -176,14 +197,14 @@ const recoverEnrollment = Effect.fn(function* (
   const users = yield* native(() => restarted.getDurableObjectNamespace("USER_STORE", "core"));
 
   const work = BillingWire.CollectUserBillingAttempt({
-    userId: alice.user,
+    userId: payer.user,
     attemptId: operationId,
   });
 
   expect(
     (yield* native(() =>
       users
-        .getByName(alice.user)
+        .getByName(payer.user)
         .fetch(collectUserBillingUrl, { method: "POST", body: JSON.stringify(work) })
     )).status
   ).toBe(204);
@@ -194,17 +215,231 @@ const recoverEnrollment = Effect.fn(function* (
   return exec;
 });
 
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
+it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "keeps enrollment browser-only, requires verified wallet approval, and fences cancelled and expired work",
+    Effect.fnUntraced(function* () {
+      const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
+      const payer = freshSubject();
+      const owner = yield* seed(runtime, payer);
+      const stores = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
+
+      const headers = {
+        origin: browserOrigins.production,
+        "content-type": "application/json",
+        "Fidy-Session-Binding": payer.session,
+        cookie: "__Host-fidy_session=" + payer.bearer,
+      };
+
+      const api = "https://" + productionTopology.ingress.hostname;
+      const prefix = "/web/subscription/payment-enrollments/";
+
+      const dispatchWithHeaders = (
+        path: string,
+        method: string,
+        requestHeaders: Headers
+      ): Effect.Effect<MiniflareResponse> =>
+        native(() =>
+          runtime.dispatchFetch(api + path, {
+            method,
+            headers: Object.fromEntries(requestHeaders),
+          })
+        );
+
+      const send = (
+        path: string,
+        method: string,
+        body?: unknown
+      ): Effect.Effect<MiniflareResponse> =>
+        native(() =>
+          runtime.dispatchFetch(api + path, {
+            method,
+            headers,
+            ...Option.match(Option.fromUndefinedOr(body), {
+              onNone: () => ({}),
+              onSome: (body) => ({ body: JSON.stringify(body) }),
+            }),
+          })
+        );
+
+      expect((yield* send(prefix + "availability", "GET")).status).toBe(401);
+      yield* owner.exec(
+        "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",
+        payer.user,
+        owner.now
+      );
+
+      yield* Effect.forEach(
+        Object.values(SubscriptionEnrollmentGroup.endpoints),
+        Effect.fnUntraced(function* (endpoint) {
+          const path = endpoint.path.replace(/:[^/]+/u, "10000000-0000-4000-8000-000000000001");
+
+          const preflight = yield* native(() =>
+            runtime.dispatchFetch(api + path, {
+              method: "OPTIONS",
+              headers: {
+                origin: browserOrigins.production,
+                "Access-Control-Request-Method": endpoint.method,
+                "Access-Control-Request-Headers": "content-type",
+              },
+            })
+          );
+
+          expect(preflight.status).toBe(204);
+          expect(preflight.headers.get("access-control-allow-origin")).toBe(
+            browserOrigins.production
+          );
+          expect((yield* send(path, endpoint.method === "GET" ? "POST" : "GET")).status).toBe(405);
+
+          yield* Effect.forEach(
+            ["cookie", "origin", "binding"],
+            Effect.fnUntraced(function* (missing) {
+              const modified = new Headers(headers);
+              modified.delete(missing === "binding" ? "Fidy-Session-Binding" : missing);
+              modified.set("authorization", "Bearer unrelated");
+
+              const denied = yield* dispatchWithHeaders(path, endpoint.method, modified);
+
+              expect(denied.status).toBe(missing === "origin" ? 403 : 401);
+            }),
+            { discard: true }
+          );
+        }),
+        { discard: true }
+      );
+
+      const prepare = (): Effect.Effect<MiniflareResponse> =>
+        send(prefix + "prepare", "POST", {
+          priceId: "22700000-0000-4000-8000-000000000002",
+          method: "nequi",
+        });
+
+      const formId = Schema.decodeUnknownEffect(Schema.Struct({ enrollmentId: Schema.String }));
+      const opened = yield* prepare();
+      const first = yield* formId(yield* native(() => opened.json()));
+
+      const submit = (
+        enrollmentId: string,
+        token: string,
+        request: string
+      ): Effect.Effect<MiniflareResponse> =>
+        send(prefix + "submit", "POST", {
+          enrollmentId,
+          paymentRequestId: request,
+          method: "nequi",
+          paymentSourceMode: "create",
+          billingEmail: "payer@example.com",
+          nequiToken: token,
+          decisions: {
+            acceptedEndUserPolicy: true,
+            acceptedPersonalDataAuthorization: true,
+            authorizedRecurringCharges: true,
+          },
+        });
+
+      const request = "22480000-0000-4000-8000-000000000061";
+      expect((yield* submit(first.enrollmentId, "nequi_test_pending", request)).status).toBe(400);
+
+      const [row] = yield* owner.exec(
+        "SELECT request FROM billing_admissions WHERE subject_id=?",
+        first.enrollmentId
+      );
+
+      const pendingRequest = yield* Schema.decodeUnknownEffect(Schema.String)(row?.request);
+      yield* owner.exec(
+        "CREATE TRIGGER ignore_fence BEFORE UPDATE OF outcome ON billing_admissions WHEN NEW.outcome='cancelled' BEGIN SELECT RAISE(IGNORE); END"
+      );
+
+      const uncertain = yield* native(() =>
+        stores.getByName(payer.user).fetch("https://user.invalid/billing/registration-cancel", {
+          method: "POST",
+          body: pendingRequest,
+        })
+      );
+
+      expect(uncertain.status).toBe(503);
+      yield* owner.exec("DROP TRIGGER ignore_fence");
+
+      const cancel = yield* native(() =>
+        stores.getByName(payer.user).fetch("https://user.invalid/billing/registration-cancel", {
+          method: "POST",
+          body: pendingRequest,
+        })
+      );
+
+      expect(yield* native(() => cancel.json())).toMatchObject({ outcome: "cancelled" });
+      const late = yield* submit(first.enrollmentId, "nequi_test_pending", request);
+      expect(yield* native(() => late.json())).toMatchObject({ status: "refused" });
+      const second = yield* prepare();
+      const expired = yield* formId(yield* native(() => second.json()));
+      yield* owner.exec(
+        "UPDATE payment_enrollments SET deadline_ms=? WHERE id=?",
+        owner.now,
+        expired.enrollmentId
+      );
+
+      const after = yield* submit(
+        expired.enrollmentId,
+        "nequi_test_approved",
+        "22480000-0000-4000-8000-000000000062"
+      );
+
+      expect(yield* native(() => after.json())).toMatchObject({
+        status: "refused",
+        reason: "expired",
+      });
+      expect(yield* owner.exec("SELECT count(*) AS n FROM billing_attempts")).toEqual([{ n: 0 }]);
+      const status = yield* send(prefix + expired.enrollmentId, "GET");
+      expect(
+        yield* Schema.decodeUnknownEffect(PaymentEnrollment)(yield* native(() => status.json()))
+      ).toMatchObject({
+        status: "expired",
+        enrollmentId: expired.enrollmentId,
+      });
+      const third = yield* prepare();
+      const active = yield* formId(yield* native(() => third.json()));
+
+      const approve = yield* awaitSubmission(
+        owner,
+        submit(active.enrollmentId, "nequi_test_approved", "22480000-0000-4000-8000-000000000063")
+      );
+
+      expect(approve).toMatchObject({ status: "payment-pending" });
+      yield* owner.exec(
+        "UPDATE web_sessions SET created_at_ms=created_at_ms-600001,fresh_until_ms=fresh_until_ms-600001,hard_expires_at_ms=hard_expires_at_ms-600001"
+      );
+      expect((yield* send(prefix + "availability", "GET")).status).toBe(401);
+      yield* owner.exec("UPDATE web_sessions SET revoked_at_ms=?", owner.now);
+
+      const previous = yield* owner.exec(
+        "SELECT count(*) AS n FROM audit_entries WHERE operation='subscription.getSubscriptionStatus'"
+      );
+
+      expect((yield* send("/subscription/status", "GET")).status).toBe(401);
+      expect(
+        yield* owner.exec(
+          "SELECT count(*) AS n FROM audit_entries WHERE operation='subscription.getSubscriptionStatus'"
+        )
+      ).toEqual(previous);
+    })
+  );
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "enrolls and renews against registered terms after lost replies, atomic rollback and an uncertain charge",
     () =>
       Effect.gen(function* () {
-        const create = yield* nativeBillingPlatform;
-        const runtime = yield* create();
-        const owner = yield* seed(runtime, alice);
+        const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
+        const [payer, bob] = [freshSubject(), freshSubject()];
+        const owner = yield* seed(runtime, payer);
         yield* owner.exec(
           "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES ('grant',?,'processing_grant',?)",
-          alice.user,
+          payer.user,
           owner.now
         );
 
@@ -216,8 +451,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             {
               headers: {
                 origin: browserOrigins.production,
-                "Fidy-Session-Binding": alice.session,
-                cookie: "__Host-fidy_session=" + alice.bearer,
+                "Fidy-Session-Binding": payer.session,
+                cookie: "__Host-fidy_session=" + payer.bearer,
               },
             }
           )
@@ -236,8 +471,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
               headers: {
                 origin: browserOrigins.production,
                 "content-type": "application/json",
-                "Fidy-Session-Binding": alice.session,
-                cookie: "__Host-fidy_session=" + alice.bearer,
+                "Fidy-Session-Binding": payer.session,
+                cookie: "__Host-fidy_session=" + payer.bearer,
               },
               body: JSON.stringify({
                 method: "card",
@@ -268,9 +503,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "UPDATE users SET trial_started_at_ms=?,trial_ends_at_ms=? WHERE id=?",
           owner.now,
           owner.now + 604800000,
-          alice.user
+          payer.user
         );
-        expect(yield* canonicalListing(runtime, "/subscription/offers")).toEqual({
+        expect(yield* canonicalListing(runtime, payer, "/subscription/offers")).toEqual({
           data: [
             { suffix: "1", period: "weekly", amount: "9900" },
             { suffix: "2", period: "monthly", amount: "28900" },
@@ -291,7 +526,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })),
           next: [],
         });
-        expect(yield* canonicalListing(runtime, "/subscription/status")).toEqual({
+        expect(yield* canonicalListing(runtime, payer, "/subscription/status")).toEqual({
           data: {
             accessTier: "pro",
             hasProGrant: false,
@@ -355,8 +590,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
                 method: "POST",
                 headers: {
                   origin: browserOrigins.production,
-                  "Fidy-Session-Binding": alice.session,
-                  cookie: "__Host-fidy_session=" + alice.bearer,
+                  "Fidy-Session-Binding": payer.session,
+                  cookie: "__Host-fidy_session=" + payer.bearer,
                   "content-type": "application/json",
                 },
                 body: JSON.stringify(body),
@@ -468,7 +703,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           (yield* native(() =>
             stores
-              .getByName(alice.user)
+              .getByName(payer.user)
               .fetch("https://user.invalid/billing/registration-outcome", {
                 method: "POST",
                 body: registeredRequest,
@@ -500,7 +735,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* other.exec("SELECT count(*) AS n FROM billing_attempts")).toEqual([{ n: 0 }]);
 
         const terminal = yield* native(() =>
-          stores.getByName(alice.user).fetch("https://user.invalid/billing/registration-cancel", {
+          stores.getByName(payer.user).fetch("https://user.invalid/billing/registration-cancel", {
             method: "POST",
             body: registeredRequest,
           })
@@ -512,7 +747,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         });
         expect(
           (yield* native(() =>
-            stores.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" })
+            stores.getByName(payer.user).fetch(ownerCheckUrl, { method: "POST" })
           )).status
         ).toBe(204);
         yield* settledCount(1)(yield* providerStateOf(runtime), "SELECT 1 FROM charge_posts");
@@ -528,227 +763,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           },
         ]);
 
-        yield* native(() => runtime.dispose());
-        const restarted = yield* create();
+        const restarted = yield* restartSharedNativeRuntime(nativeBillingPlatform);
 
-        const exec = yield* recoverEnrollment(restarted, {
+        const exec = yield* recoverEnrollment(restarted, payer, {
           submission,
           report,
           operationId: register.operationId,
         });
 
-        yield* assertRenewalTerms(restarted, { ...owner, exec }, later);
+        yield* assertRenewalTerms(restarted, { payer, owner: { ...owner, exec }, later });
       })
-  );
-});
-
-it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect(
-    "keeps enrollment browser-only, requires verified wallet approval, and fences cancelled and expired work",
-    Effect.fnUntraced(function* () {
-      const create = yield* nativeBillingPlatform;
-      const runtime = yield* create();
-      const owner = yield* seed(runtime, alice);
-      const stores = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-
-      const headers = {
-        origin: browserOrigins.production,
-        "content-type": "application/json",
-        "Fidy-Session-Binding": alice.session,
-        cookie: "__Host-fidy_session=" + alice.bearer,
-      };
-
-      const api = "https://" + productionTopology.ingress.hostname;
-      const prefix = "/web/subscription/payment-enrollments/";
-
-      const dispatchWithHeaders = (
-        path: string,
-        method: string,
-        requestHeaders: Headers
-      ): Effect.Effect<MiniflareResponse> =>
-        native(() =>
-          runtime.dispatchFetch(api + path, {
-            method,
-            headers: Object.fromEntries(requestHeaders),
-          })
-        );
-
-      const send = (
-        path: string,
-        method: string,
-        body?: unknown
-      ): Effect.Effect<MiniflareResponse> =>
-        native(() =>
-          runtime.dispatchFetch(api + path, {
-            method,
-            headers,
-            ...Option.match(Option.fromUndefinedOr(body), {
-              onNone: () => ({}),
-              onSome: (body) => ({ body: JSON.stringify(body) }),
-            }),
-          })
-        );
-
-      expect((yield* send(prefix + "availability", "GET")).status).toBe(401);
-      yield* owner.exec(
-        "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",
-        alice.user,
-        owner.now
-      );
-
-      yield* Effect.forEach(
-        Object.values(SubscriptionEnrollmentGroup.endpoints),
-        Effect.fnUntraced(function* (endpoint) {
-          const path = endpoint.path.replace(/:[^/]+/u, "10000000-0000-4000-8000-000000000001");
-
-          const preflight = yield* native(() =>
-            runtime.dispatchFetch(api + path, {
-              method: "OPTIONS",
-              headers: {
-                origin: browserOrigins.production,
-                "Access-Control-Request-Method": endpoint.method,
-                "Access-Control-Request-Headers": "content-type",
-              },
-            })
-          );
-
-          expect(preflight.status).toBe(204);
-          expect(preflight.headers.get("access-control-allow-origin")).toBe(
-            browserOrigins.production
-          );
-          expect((yield* send(path, endpoint.method === "GET" ? "POST" : "GET")).status).toBe(405);
-
-          yield* Effect.forEach(
-            ["cookie", "origin", "binding"],
-            Effect.fnUntraced(function* (missing) {
-              const modified = new Headers(headers);
-              modified.delete(missing === "binding" ? "Fidy-Session-Binding" : missing);
-              modified.set("authorization", "Bearer unrelated");
-
-              const denied = yield* dispatchWithHeaders(path, endpoint.method, modified);
-
-              expect(denied.status).toBe(missing === "origin" ? 403 : 401);
-            }),
-            { discard: true }
-          );
-        }),
-        { discard: true }
-      );
-
-      const prepare = (): Effect.Effect<MiniflareResponse> =>
-        send(prefix + "prepare", "POST", {
-          priceId: "22700000-0000-4000-8000-000000000002",
-          method: "nequi",
-        });
-
-      const formId = Schema.decodeUnknownEffect(Schema.Struct({ enrollmentId: Schema.String }));
-      const opened = yield* prepare();
-      const first = yield* formId(yield* native(() => opened.json()));
-
-      const submit = (
-        enrollmentId: string,
-        token: string,
-        request: string
-      ): Effect.Effect<MiniflareResponse> =>
-        send(prefix + "submit", "POST", {
-          enrollmentId,
-          paymentRequestId: request,
-          method: "nequi",
-          paymentSourceMode: "create",
-          billingEmail: "payer@example.com",
-          nequiToken: token,
-          decisions: {
-            acceptedEndUserPolicy: true,
-            acceptedPersonalDataAuthorization: true,
-            authorizedRecurringCharges: true,
-          },
-        });
-
-      const request = "22480000-0000-4000-8000-000000000061";
-      expect((yield* submit(first.enrollmentId, "nequi_test_pending", request)).status).toBe(400);
-
-      const [row] = yield* owner.exec(
-        "SELECT request FROM billing_admissions WHERE subject_id=?",
-        first.enrollmentId
-      );
-
-      const pendingRequest = yield* Schema.decodeUnknownEffect(Schema.String)(row?.request);
-      yield* owner.exec(
-        "CREATE TRIGGER ignore_fence BEFORE UPDATE OF outcome ON billing_admissions WHEN NEW.outcome='cancelled' BEGIN SELECT RAISE(IGNORE); END"
-      );
-
-      const uncertain = yield* native(() =>
-        stores.getByName(alice.user).fetch("https://user.invalid/billing/registration-cancel", {
-          method: "POST",
-          body: pendingRequest,
-        })
-      );
-
-      expect(uncertain.status).toBe(503);
-      yield* owner.exec("DROP TRIGGER ignore_fence");
-
-      const cancel = yield* native(() =>
-        stores.getByName(alice.user).fetch("https://user.invalid/billing/registration-cancel", {
-          method: "POST",
-          body: pendingRequest,
-        })
-      );
-
-      expect(yield* native(() => cancel.json())).toMatchObject({ outcome: "cancelled" });
-      const late = yield* submit(first.enrollmentId, "nequi_test_pending", request);
-      expect(yield* native(() => late.json())).toMatchObject({ status: "refused" });
-      const second = yield* prepare();
-      const expired = yield* formId(yield* native(() => second.json()));
-      yield* owner.exec(
-        "UPDATE payment_enrollments SET deadline_ms=? WHERE id=?",
-        owner.now,
-        expired.enrollmentId
-      );
-
-      const after = yield* submit(
-        expired.enrollmentId,
-        "nequi_test_approved",
-        "22480000-0000-4000-8000-000000000062"
-      );
-
-      expect(yield* native(() => after.json())).toMatchObject({
-        status: "refused",
-        reason: "expired",
-      });
-      expect(yield* owner.exec("SELECT count(*) AS n FROM billing_attempts")).toEqual([{ n: 0 }]);
-      const status = yield* send(prefix + expired.enrollmentId, "GET");
-      expect(
-        yield* Schema.decodeUnknownEffect(PaymentEnrollment)(yield* native(() => status.json()))
-      ).toMatchObject({
-        status: "expired",
-        enrollmentId: expired.enrollmentId,
-      });
-      const third = yield* prepare();
-      const active = yield* formId(yield* native(() => third.json()));
-
-      const approve = yield* awaitSubmission(
-        owner,
-        submit(active.enrollmentId, "nequi_test_approved", "22480000-0000-4000-8000-000000000063")
-      );
-
-      expect(approve).toMatchObject({ status: "payment-pending" });
-      yield* owner.exec(
-        "UPDATE web_sessions SET created_at_ms=created_at_ms-600001,fresh_until_ms=fresh_until_ms-600001,hard_expires_at_ms=hard_expires_at_ms-600001"
-      );
-      expect((yield* send(prefix + "availability", "GET")).status).toBe(401);
-      yield* owner.exec("UPDATE web_sessions SET revoked_at_ms=?", owner.now);
-
-      const previous = yield* owner.exec(
-        "SELECT count(*) AS n FROM audit_entries WHERE operation='subscription.getSubscriptionStatus'"
-      );
-
-      expect((yield* send("/subscription/status", "GET")).status).toBe(401);
-      expect(
-        yield* owner.exec(
-          "SELECT count(*) AS n FROM audit_entries WHERE operation='subscription.getSubscriptionStatus'"
-        )
-      ).toEqual(previous);
-    })
   );
 });
 

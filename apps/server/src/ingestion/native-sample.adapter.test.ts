@@ -1,17 +1,35 @@
+import { newId } from "~/secret-material/secret-material";
 import type { Miniflare } from "miniflare";
 import { SampleReviewResult } from "./model.pure";
 import { it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBrowserPlatform, settledRows } from "~/test-support/user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import {
+  type NativeSubject,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  settledRows,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+
+const sharedRuntime = nativeBrowserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
 
 const scenario = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
+  const alice = freshSubject();
   const owner = yield* seed(runtime, alice, false);
-  const id = "10000000-0000-4000-8000-000000000096";
-  const receipt = "10000000-0000-4000-8000-000000000097";
+  const id = newId();
+  const receipt = newId();
   yield* owner.exec(
     "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",
     alice.user,
@@ -51,11 +69,12 @@ const scenario = Effect.fn(function* () {
       })
     );
 
-  return { runtime, owner, id, receipt, structure, post };
+  return { runtime, alice, owner, id, receipt, structure, post };
 });
 
 const previewCandidate = Effect.fn(function* (
-  post: Effect.Success<ReturnType<typeof scenario>>["post"]
+  post: Effect.Success<ReturnType<typeof scenario>>["post"],
+  alice: NativeSubject
 ) {
   const preview = yield* post({ action: "preview", userId: alice.user });
   expect(preview.status).toBe(200);
@@ -73,7 +92,8 @@ type Owner = Effect.Success<ReturnType<typeof scenario>>["owner"];
 
 const resumeSample = Effect.fn(function* (
   owner: Owner,
-  users: Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>
+  users: Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>,
+  alice: NativeSubject
 ) {
   yield* owner.exec("UPDATE ingest_sample_decisions SET due_ms=0 WHERE due_ms IS NOT NULL");
   yield* native(() =>
@@ -89,10 +109,14 @@ const waitPhase = Effect.fn(function* (owner: Owner, expected: string) {
   );
 });
 
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("requires the dedicated human reviewer Access capability at public ingress", () =>
     Effect.gen(function* () {
-      const runtime = yield* (yield* nativeBrowserPlatform)();
+      const runtime = yield* sharedRuntime;
 
       const { FIXTURE_PROVIDER: signer } = yield* native(() =>
         runtime.getBindings<{ FIXTURE_PROVIDER: Fetcher }>("core")
@@ -141,7 +165,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   const testInvalidReviewClaim = (invalidClaim: (typeof invalidReviewClaims)[number]): void => {
     test.effect(`refuses a signed review assertion with ${invalidClaim} authority`, () =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBrowserPlatform)();
+        const runtime = yield* sharedRuntime;
 
         const { FIXTURE_PROVIDER: signer } = yield* native(() =>
           runtime.getBindings<{ FIXTURE_PROVIDER: Fetcher }>("core")
@@ -171,8 +195,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "reviews and publishes only an exact structural revision from the originating User",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, id, receipt, structure, post } = yield* scenario();
-        const view = yield* previewCandidate(post);
+        const { runtime, alice, owner, id, receipt, structure, post } = yield* scenario();
+        const view = yield* previewCandidate(post, alice);
         expect(view).toMatchObject({
           status: "preview",
           candidateId: id,
@@ -255,7 +279,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "rejects the reviewed version, refuses identifying fields and enforces original expiry",
     () =>
       Effect.gen(function* () {
-        const { owner, post, structure, id } = yield* scenario();
+        const { alice, owner, post, structure, id } = yield* scenario();
         yield* owner.exec(
           "UPDATE ingest_sample_candidates SET structure=?",
           structure.replace("}", ',"sender":"private@example.test"}')
@@ -264,7 +288,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(invalid.status).toBe(503);
         expect(yield* native(() => invalid.text())).not.toContain("private@example.test");
         yield* owner.exec("UPDATE ingest_sample_candidates SET structure=?", structure);
-        const view = yield* previewCandidate(post);
+        const view = yield* previewCandidate(post, alice);
 
         const reject = {
           action: "reject",
@@ -294,8 +318,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "keeps the erasure drain pending on a missing object until the delayed reservation actually lands",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, post, id } = yield* scenario();
-        const view = yield* previewCandidate(post);
+        const { runtime, alice, owner, post, id } = yield* scenario();
+        const view = yield* previewCandidate(post, alice);
         yield* owner.exec(
           "CREATE TRIGGER stop_sample_reservation BEFORE DELETE ON ingest_sample_reservations BEGIN SELECT RAISE(ABORT,'fixture_lost_reply'); END"
         );
@@ -325,7 +349,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         yield* owner.exec("DROP TRIGGER stop_sample_reservation");
         expect((yield* post(decision)).status).toBe(403);
         const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-        yield* resumeSample(owner, users);
+        yield* resumeSample(owner, users, alice);
         yield* waitPhase(owner, "removing");
         expect(yield* owner.exec("SELECT nonce FROM ingest_sample_reservations")).toEqual([
           { nonce: writer.nonce },
@@ -339,7 +363,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(late).toBeDefined();
-        yield* resumeSample(owner, users);
+        yield* resumeSample(owner, users, alice);
         yield* waitPhase(owner, "withdrawn");
         expect(yield* native(() => bucket.head(key))).toBeNull();
         expect(

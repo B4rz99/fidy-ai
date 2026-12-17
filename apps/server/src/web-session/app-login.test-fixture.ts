@@ -1,3 +1,4 @@
+import { newId } from "~/secret-material/secret-material";
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
@@ -31,7 +32,7 @@ export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], 
 };
 
 export const freshFixtureUser = (): AppFixtureUser => {
-  const userId = crypto.randomUUID();
+  const userId = newId();
 
   return {
     userId,

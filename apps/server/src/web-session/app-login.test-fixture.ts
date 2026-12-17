@@ -30,6 +30,16 @@ export const appFixtureUsers: Readonly<Record<(typeof appFixtureNames)[number], 
   bob: { userId: "24000000-0000-4000-8000-000000000502", caller: "CO.Bob", subject: "fixture-bob" },
 };
 
+export const freshFixtureUser = (): AppFixtureUser => {
+  const userId = crypto.randomUUID();
+
+  return {
+    userId,
+    caller: "CO." + userId.replaceAll("-", ""),
+    subject: "fixture-" + userId,
+  };
+};
+
 export const prepareFixtureUser = Effect.fn(function* (
   runtime: Miniflare,
   { userId, caller }: FixtureUser

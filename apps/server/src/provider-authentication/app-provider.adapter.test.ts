@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Option, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { AuthenticatedAppPairing } from "~/browser-login/declarations";
 import {
@@ -16,11 +16,23 @@ import {
 import { webSignupDisclosure } from "~/consent/operations";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
-  appFixtureUsers,
+  type AppFixtureUser,
+  freshFixtureUser,
   linkFixtureProviders,
   prepareFixtureUser,
 } from "~/web-session/app-login.test-fixture";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
+
+const sharedRuntime = nativeBrowserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
 
 const api = `https://${productionTopology.ingress.hostname}`;
 
@@ -255,7 +267,7 @@ const complete = Effect.fn(function* (
 });
 
 const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
 
   const signup = yield* signIn(runtime, { provider, subject: "app-user", intent: "signup" });
 
@@ -289,10 +301,14 @@ const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
   yield* redeem(runtime, login.pairing);
 });
 
-const signsFixtureIn = Effect.fn(function* (runtime: Miniflare, provider: AuthenticationProvider) {
+const signsFixtureIn = Effect.fn(function* (
+  runtime: Miniflare,
+  fixtureUser: AppFixtureUser,
+  provider: AuthenticationProvider
+) {
   const login = yield* signIn(runtime, {
     provider,
-    subject: appFixtureUsers.alice.subject,
+    subject: fixtureUser.subject,
     intent: "login",
   });
 
@@ -308,7 +324,7 @@ const refused = Effect.fn(function* (status: number, sent: Effect.Effect<Respons
 });
 
 const keepsCarriersApart = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
 
   const app = yield* signIn(runtime, { provider: "google", subject: "separate", intent: "signup" });
 
@@ -358,7 +374,7 @@ const keepsCarriersApart = Effect.fn(function* () {
 });
 
 const refusesRelayedTickets = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
 
   const relayed = yield* signIn(runtime, {
     provider: "google",
@@ -381,7 +397,7 @@ const refusesRelayedTickets = Effect.fn(function* () {
 });
 
 const refusesSubstitutedTickets = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
   const { proof, ticket } = yield* startTicket(runtime, "google", "signup");
 
   const crossed = yield* get(runtime, authorizeUrl("microsoft", ticket));
@@ -406,7 +422,7 @@ const browserCarriers: ReadonlyArray<Readonly<Record<string, string>>> = [
 ];
 
 const refusesForeignBrowsers = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
   const { pairing, proof, ticket } = yield* startTicket(runtime, "google", "signup");
   const other = yield* appPairing(runtime);
 
@@ -453,6 +469,10 @@ const refusesForeignBrowsers = Effect.fn(function* () {
   );
 });
 
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
   "Fidy app provider authentication",
   (it) => {
@@ -463,13 +483,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
 
     it.effect("signs a provider-linked fixture User in", () =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBrowserPlatform)();
+        const runtime = yield* sharedRuntime;
+        const fixtureUser = freshFixtureUser();
 
-        yield* prepareFixtureUser(runtime, appFixtureUsers.alice);
-        yield* linkFixtureProviders(runtime, appFixtureUsers.alice);
-        yield* Effect.forEach(providers, (provider) => signsFixtureIn(runtime, provider), {
-          discard: true,
-        });
+        yield* prepareFixtureUser(runtime, fixtureUser);
+        yield* linkFixtureProviders(runtime, fixtureUser);
+        yield* Effect.forEach(
+          providers,
+          (provider) => signsFixtureIn(runtime, fixtureUser, provider),
+          { discard: true }
+        );
       })
     );
 

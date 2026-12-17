@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Option, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { StartedPATPairing } from "~/tokens/model.pure";
 import {
@@ -13,18 +13,20 @@ import { logoutEverywherePath } from "./declarations";
 import {
   type FixtureUser,
   appBearerAs,
-  appFixtureUsers,
   approvePairingAs,
+  freshFixtureUser,
   prepareFixtureUser,
 } from "./app-login.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
 const api = `https://${productionTopology.ingress.hostname}`;
-
-const alice = appFixtureUsers.alice;
-
-const bob = appFixtureUsers.bob;
 
 const hardLifetimeMs = 7776000000;
 
@@ -71,27 +73,31 @@ const call = (
 
 const bearer = (session: string): AppCarrier => ({ authorization: "Bearer " + session });
 
+const sharedRuntime = nativeBrowserPlatform.pipe(
+  sharedNativeRuntime,
+  Effect.map(({ runtime }) => runtime)
+);
+
 const signedIn = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
+  const alice = freshFixtureUser();
 
   yield* prepareFixtureUser(runtime, alice);
 
-  return { runtime, session: yield* appBearerAs(runtime, alice) };
+  return { runtime, alice, session: yield* appBearerAs(runtime, alice) };
 });
 
-const userStore = (runtime: Miniflare): ReturnType<Miniflare["unsafeGetDurableObjectStorage"]> =>
-  runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.userId });
-
-const exec = Effect.fn(function* (
-  runtime: Miniflare,
-  sql: string,
-  ...params: Array<string | number>
-) {
-  return yield* native(() => userStore(runtime).then((storage) => storage.exec(sql, ...params)));
-});
+const exec =
+  (runtime: Miniflare, user: FixtureUser) =>
+  (sql: string, ...params: Array<string | number>): Effect.Effect<unknown> =>
+    native(() =>
+      runtime
+        .unsafeGetDurableObjectStorage("core", "UserStore", { name: user.userId })
+        .then((storage) => storage.exec(sql, ...params))
+    );
 
 const canonicalReads = Effect.gen(function* () {
-  const { runtime, session } = yield* signedIn;
+  const { runtime, session, alice } = yield* signedIn;
   const user = yield* call(runtime, "/user", read(bearer(session)));
 
   expect(user.status).toBe(200);
@@ -111,12 +117,12 @@ const canonicalReads = Effect.gen(function* () {
 });
 
 const refusedAfter = Effect.fn(function* (
-  change: (runtime: Miniflare, session: string) => Effect.Effect<unknown>
+  change: (runtime: Miniflare, session: string, user: FixtureUser) => Effect.Effect<unknown>
 ) {
-  const { runtime, session } = yield* signedIn;
+  const { runtime, session, alice } = yield* signedIn;
 
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
-  yield* change(runtime, session);
+  yield* change(runtime, session, alice);
 
   const statuses = yield* Effect.forEach(["/user", "/categories"], (path) =>
     Effect.map(call(runtime, path, read(bearer(session))), ({ status }) => ({ path, status }))
@@ -128,18 +134,17 @@ const refusedAfter = Effect.fn(function* (
   ]);
 }, Effect.scoped);
 
-const idleExpiry = refusedAfter((runtime) =>
+const idleExpiry = refusedAfter((runtime, _session, user) =>
   Effect.flatMap(Clock.currentTimeMillis, (now) =>
-    exec(runtime, "UPDATE web_sessions SET idle_expires_at_ms=?", now - 1)
+    exec(runtime, user)("UPDATE web_sessions SET idle_expires_at_ms=?", now - 1)
   )
 );
 
-const hardExpiry = refusedAfter((runtime) =>
+const hardExpiry = refusedAfter((runtime, _session, user) =>
   Effect.gen(function* () {
     const created = (yield* Clock.currentTimeMillis) - hardLifetimeMs - 1;
 
-    yield* exec(
-      runtime,
+    yield* exec(runtime, user)(
       "UPDATE web_sessions SET created_at_ms=?,fresh_until_ms=?,idle_expires_at_ms=?,hard_expires_at_ms=?",
       created,
       created + freshLifetimeMs,
@@ -152,16 +157,19 @@ const hardExpiry = refusedAfter((runtime) =>
     );
 
     yield* native(() =>
-      routes.exec("UPDATE session_routes SET hard_expires_at_ms=?", created + hardLifetimeMs)
+      routes.exec(
+        "UPDATE session_routes SET hard_expires_at_ms=? WHERE user_id=?",
+        created + hardLifetimeMs,
+        user.userId
+      )
     );
   })
 );
 
-const erasure = refusedAfter((runtime) =>
-  exec(
-    runtime,
+const erasure = refusedAfter((runtime, _session, user) =>
+  exec(runtime, user)(
     "INSERT INTO erasure_requests(id,user_id,state) VALUES('fixture-erasure',?,'pending')",
-    alice.userId
+    user.userId
   )
 );
 
@@ -175,7 +183,7 @@ const appSessionRefusedAsCookie = Effect.gen(function* () {
   expect((yield* call(runtime, "/user", read(bearer(session)))).status).toBe(200);
 });
 
-const browserLogin = Effect.fn(function* (runtime: Miniflare, user: FixtureUser = alice) {
+const browserLogin = Effect.fn(function* (runtime: Miniflare, user: FixtureUser) {
   const browser = { origin: browserOrigins.production };
   const started = yield* call(runtime, "/web/pairings", { ...read(browser), method: "POST" });
 
@@ -200,11 +208,12 @@ const browserLogin = Effect.fn(function* (runtime: Miniflare, user: FixtureUser 
 });
 
 const browserSessionRefusedAsBearer = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
+  const alice = freshFixtureUser();
 
   yield* prepareFixtureUser(runtime, alice);
 
-  const browser = yield* browserLogin(runtime);
+  const browser = yield* browserLogin(runtime, alice);
 
   const replayed = bearer(browser.cookie.replace("__Host-fidy_session=", ""));
 
@@ -238,12 +247,11 @@ const consentStatuses = (
   );
 
 const consentWithdrawal = Effect.gen(function* () {
-  const { runtime, session } = yield* signedIn;
+  const { runtime, session, alice } = yield* signedIn;
 
   expect(yield* consentStatuses(runtime, session, consentChecked)).toEqual([200, 200, 400]);
 
-  yield* exec(
-    runtime,
+  yield* exec(runtime, alice)(
     "INSERT INTO consent_history(record_type,id,user_id,grant_record_id,session_id,occurred_at_ms) SELECT 'processing_withdrawal','fixture-withdrawal',user_id,'fixture-grant',id,? FROM web_sessions",
     yield* Clock.currentTimeMillis
   );
@@ -274,9 +282,9 @@ const bindingOf = Effect.fn(function* (runtime: Miniflare, browser: RequestHeade
   return (yield* Schema.decodeUnknownEffect(BindingResponse)(body).pipe(Effect.orDie)).binding;
 });
 
-const logoutEverywhere = refusedAfter((runtime) =>
+const logoutEverywhere = refusedAfter((runtime, _session, user) =>
   Effect.gen(function* () {
-    const browser = yield* browserLogin(runtime);
+    const browser = yield* browserLogin(runtime, user);
     const binding = (yield* bindingOf(runtime, browser)) ?? "";
 
     const revoked = yield* call(
@@ -292,8 +300,8 @@ const logoutEverywhere = refusedAfter((runtime) =>
 );
 
 const logoutEverywhereRefusesForgedRequests = Effect.gen(function* () {
-  const { runtime, session } = yield* signedIn;
-  const browser = yield* browserLogin(runtime);
+  const { runtime, session, alice } = yield* signedIn;
+  const browser = yield* browserLogin(runtime, alice);
   const binding = (yield* bindingOf(runtime, browser)) ?? "";
   const cookie = { cookie: browser.cookie };
 
@@ -314,7 +322,8 @@ const logoutEverywhereRefusesForgedRequests = Effect.gen(function* () {
 }).pipe(Effect.orDie);
 
 const logoutEverywhereKeepsOtherUsers = Effect.gen(function* () {
-  const { runtime, session } = yield* signedIn;
+  const { runtime, session, alice } = yield* signedIn;
+  const bob = freshFixtureUser();
 
   yield* prepareFixtureUser(runtime, bob);
 
@@ -463,7 +472,7 @@ const patManagementRefused = Effect.gen(function* () {
 });
 
 const fixtureSeamAbsent = Effect.gen(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const runtime = yield* sharedRuntime;
   const seams = ["/approve", "/fixtures/approve", "/app/fixtures/login"];
 
   const statuses = yield* Effect.forEach(seams, (path) =>
@@ -472,6 +481,10 @@ const fixtureSeamAbsent = Effect.gen(function* () {
 
   expect(statuses).toEqual([404, 404, 404]);
 });
+
+beforeAll(nativeBrowserPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(

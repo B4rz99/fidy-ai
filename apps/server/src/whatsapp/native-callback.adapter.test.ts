@@ -3,28 +3,29 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { Hex } from "effect/encoding";
-import { expect } from "vitest";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
+import { freshBsuid, freshSubject, seed } from "~/test-support/financial-user-store.test-fixture";
 import {
+  closeSharedNativeRuntimes,
   native,
   nativeBillingPlatform,
   settledRows,
+  sharedNativeRuntime,
   userStoreOf,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import { claimDeliveryUrl, replyDeliveryUrl, reserveDeliveryUrl } from "./whatsapp-contract";
 
 const portfolio = "123456789012345",
-  endpoint = "8444555566667",
-  bsuid = "CO.13491208655302741918",
-  token = "22430000-0000-4000-8000-000000000008",
-  operationId = "22430000-0000-4000-8000-000000000007";
+  endpoint = "8444555566667";
 
-const message = "wamid.verified-callback";
+type Delivery = Readonly<{ message: string; token: string; deliveryKey: string }>;
 
 const notifier = (
   runtime: Miniflare,
-  key: CryptoKey
+  key: CryptoKey,
+  { message, token, deliveryKey }: Delivery
 ): ((
   recipient: string,
   valid: boolean,
@@ -65,7 +66,7 @@ const notifier = (
           headers: {
             "x-webhook-signature": valid ? signed : "0".repeat(64),
             "x-webhook-event": "whatsapp.message.delivered",
-            "x-idempotency-key": "fixture-delivery",
+            "x-idempotency-key": deliveryKey,
           },
           body,
         }
@@ -73,13 +74,21 @@ const notifier = (
     );
   });
 
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect.each([false, true])(
     "retains exact signed delivery evidence across a lost send reply with erasure requested=%s",
     (erase) =>
       Effect.gen(function* () {
-        const create = yield* nativeBillingPlatform;
-        const runtime = yield* create();
+        const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
+        const [alice, bob] = [freshSubject(), freshSubject()];
+        const [bsuid, stranger] = [freshBsuid(), freshBsuid()];
+        const token = crypto.randomUUID();
+        const operationId = crypto.randomUUID();
+        const message = "wamid." + crypto.randomUUID();
         const owner = yield* seed(runtime, alice);
         const other = yield* seed(runtime, bob);
         yield* owner.exec(
@@ -169,7 +178,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
 
-        const notify = notifier(runtime, key);
+        const notify = notifier(runtime, key, { message, token, deliveryKey: crypto.randomUUID() });
         yield* native(() =>
           owner.directory.exec("ALTER TABLE external_event_routes RENAME TO offline")
         );
@@ -181,7 +190,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           owner.directory.exec("ALTER TABLE offline RENAME TO external_event_routes")
         );
         expect((yield* notify(bsuid, false, deliveredAt)).status).toBe(401);
-        expect((yield* notify("CO.13491208655302741919", true, deliveredAt)).status).toBe(200);
+        expect((yield* notify(stranger, true, deliveredAt)).status).toBe(200);
         expect((yield* notify(bsuid, true, deliveredAt - 60000)).status).toBe(200);
         expect((yield* notify(bsuid, true, deliveredAt)).status).toBe(200);
 
@@ -207,15 +216,12 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* other.exec("SELECT count(*) AS n FROM whatsapp_delivery_status")).toEqual([
           { n: 0 },
         ]);
-        yield* owner.exec(
-          "UPDATE users SET whatsapp_bsuid='CO.13491208655302741919' WHERE id=?",
-          alice.user
-        );
+        yield* owner.exec("UPDATE users SET whatsapp_bsuid=? WHERE id=?", stranger, alice.user);
         expect(
           (yield* privateCall(claimDeliveryUrl, {
             ...claim,
             operationId: "other",
-            correlation: "22430000-0000-4000-8000-000000000009",
+            correlation: crypto.randomUUID(),
           })).status
         ).toBe(409);
       })

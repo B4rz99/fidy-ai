@@ -2,12 +2,19 @@ import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Data, Effect, Schema } from "effect";
-import { expect } from "vitest";
-import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
+  type NativeSubject,
+  freshSubject,
+  seed,
+} from "~/test-support/financial-user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
   native,
   nativeBillingPlatform,
   settledCount,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
 } from "~/test-support/user-store.test-fixture";
 import {
   type LocalRefundWork,
@@ -27,8 +34,12 @@ const price = "40000000-0000-4000-8000-000000000003";
 
 const requestId = "50000000-0000-4000-8000-000000000001";
 
+type Payers = Readonly<{ alice: NativeSubject; bob: NativeSubject }>;
+
+const payers = (): Payers => ({ alice: freshSubject(), bob: freshSubject() });
+
 const submitTo =
-  (ns: Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>) =>
+  (ns: Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>, alice: NativeSubject) =>
   (
     target: string,
     expiresAtMs: number,
@@ -65,7 +76,8 @@ const submitTo =
 
 const runVoidStep = (
   users: Awaited<ReturnType<Miniflare["getDurableObjectNamespace"]>>,
-  id: string
+  id: string,
+  alice: NativeSubject
 ): ((verification: number, target?: string) => Effect.Effect<void>) =>
   Effect.fn(function* (verification: number, target: string = alice.user) {
     const response = yield* native(() =>
@@ -80,7 +92,7 @@ const runVoidStep = (
     expect(response.status).toBe(204);
   });
 
-const paidOwner = Effect.fn(function* (runtime: Miniflare) {
+const paidOwner = Effect.fn(function* (runtime: Miniflare, { alice, bob }: Payers) {
   const owner = yield* seed(runtime, alice, false);
   yield* seed(runtime, bob, false);
   yield* owner.exec("INSERT INTO subscriptions(id,user_id) VALUES(?,?)", subscription, alice.user);
@@ -107,11 +119,16 @@ const paidOwner = Effect.fn(function* (runtime: Miniflare) {
   return owner;
 });
 
+beforeAll(nativeBillingPlatform.pipe(warmSharedNativeRuntime({})));
+
+afterAll(closeSharedNativeRuntimes);
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "binds sandbox refund acceptance, exact replay and bounded reservations to the original paid User",
     Effect.fnUntraced(function* () {
-      const runtime = yield* (yield* nativeBillingPlatform)();
+      const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
+      const { alice, bob } = payers();
 
       const provider = yield* native(() =>
         runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", {
@@ -124,9 +141,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "CREATE TABLE refund_requests(reference TEXT NOT NULL,amount INTEGER NOT NULL)"
         )
       );
-      const owner = yield* paidOwner(runtime);
+      const owner = yield* paidOwner(runtime, { alice, bob });
       const ns = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-      const submit = submitTo(ns);
+      const submit = submitTo(ns, alice);
       const expires = owner.now + 600000;
       expect((yield* submit(bob.user, expires)).status).toBe(403);
       expect((yield* submit(alice.user, owner.now - 1)).status).toBe(403);
@@ -224,8 +241,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "a lost sandbox card-void response stays pending until exact read-only confirmation and never repeats the charge mutation",
     () =>
       Effect.gen(function* () {
-        const runtime = yield* (yield* nativeBillingPlatform)(),
-          owner = yield* paidOwner(runtime);
+        const { runtime } = yield* sharedNativeRuntime(nativeBillingPlatform);
+        const { alice, bob } = payers();
+        const owner = yield* paidOwner(runtime, { alice, bob });
 
         const provider = yield* native(() =>
           runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", {
@@ -239,7 +257,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         );
         const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
-        const receipt = yield* submitTo(users)(alice.user, owner.now + 600000, { voidCard: true });
+
+        const receipt = yield* submitTo(users, alice)(alice.user, owner.now + 600000, {
+          voidCard: true,
+        });
+
         expect(receipt.status).toBe(202);
 
         const accepted = yield* Schema.decodeUnknownEffect(
@@ -252,7 +274,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "SELECT id FROM refund_attempts WHERE id=? AND progress='outcome-unknown'",
           id
         );
-        const run = runVoidStep(users, id);
+        const run = runVoidStep(users, id, alice);
         yield* run(0);
         yield* run(1, bob.user);
         yield* run(1);

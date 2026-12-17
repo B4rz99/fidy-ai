@@ -14,6 +14,7 @@ import {
   appProviderReturnParameter,
 } from "./declarations";
 import { webSignupDisclosure } from "~/consent/operations";
+import { freshBrowserSource } from "~/test-support/browser-bootstrap.test-fixture";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
   type AppFixtureUser,
@@ -31,7 +32,7 @@ import {
 
 const sharedRuntime = nativeBrowserPlatform.pipe(
   sharedNativeRuntime,
-  Effect.map(({ runtime }) => runtime)
+  Effect.map(({ runtime }): AppRuntime => ({ miniflare: runtime, source: freshBrowserSource() }))
 );
 
 const api = `https://${productionTopology.ingress.hostname}`;
@@ -46,7 +47,7 @@ const redirectStatus = 303;
 
 type Response = Awaited<ReturnType<Miniflare["dispatchFetch"]>>;
 
-const appHeaders = { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.7" };
+type AppRuntime = Readonly<{ miniflare: Miniflare; source: string }>;
 
 type Sent = Readonly<{
   method: "GET" | "POST";
@@ -55,14 +56,18 @@ type Sent = Readonly<{
 }>;
 
 const send = (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   path: string,
   { method, body, headers }: Sent
 ): Effect.Effect<Response> =>
   native(() =>
-    runtime.dispatchFetch(api + path, {
+    runtime.miniflare.dispatchFetch(api + path, {
       method,
-      headers: { ...appHeaders, ...headers },
+      headers: {
+        "content-type": "application/json",
+        "CF-Connecting-IP": runtime.source,
+        ...headers,
+      },
       body: body.pipe(
         Option.map((value) => JSON.stringify(value)),
         Option.getOrUndefined
@@ -74,13 +79,13 @@ const send = (
 const noHeaders: Readonly<Record<string, string>> = {};
 
 const post = (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   path: string,
   body: Option.Option<unknown> = Option.none()
 ): Effect.Effect<Response> => send(runtime, path, { method: "POST", body, headers: noHeaders });
 
 const get = (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   path: string,
   headers: Readonly<Record<string, string>> = noHeaders
 ): Effect.Effect<Response> => send(runtime, path, { method: "GET", body: Option.none(), headers });
@@ -92,7 +97,7 @@ const json = Effect.fn(function* <A>(response: Response, schema: Schema.Codec<A,
 const drained = (response: Response): Effect.Effect<ArrayBuffer> =>
   native(() => response.arrayBuffer());
 
-const appPairing = Effect.fn(function* (runtime: Miniflare) {
+const appPairing = Effect.fn(function* (runtime: AppRuntime) {
   const started = yield* post(runtime, "/app/pairings");
   expect(started.status).toBe(okStatus);
   const pairing = yield* json(started, Schema.toCodecJson(StartedBrowserLoginPairing));
@@ -138,14 +143,14 @@ const callbackUrl = (
 };
 
 const returnFrom = (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   callback: string,
   headers: Readonly<Record<string, string>>
 ): Effect.Effect<Response> =>
-  native(() => runtime.dispatchFetch(callback, { headers, redirect: "manual" }));
+  native(() => runtime.miniflare.dispatchFetch(callback, { headers, redirect: "manual" }));
 
 const startTicket = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   provider: AuthenticationProvider,
   intent: Intent
 ) {
@@ -165,7 +170,7 @@ const startTicket = Effect.fn(function* (
 });
 
 const statusOf = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   provider: AuthenticationProvider,
   proof: typeof ProviderBrowserProof.Type
 ) {
@@ -175,7 +180,7 @@ const statusOf = Effect.fn(function* (
 });
 
 const pendingRedemption = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   pairing: StartedBrowserLoginPairing
 ) {
   const redeemed = yield* post(
@@ -190,7 +195,7 @@ const pendingRedemption = Effect.fn(function* (
 });
 
 const signIn = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   {
     provider,
     subject,
@@ -239,7 +244,7 @@ const signIn = Effect.fn(function* (
   return { pairing, proof: { ...proof, returnProof } };
 });
 
-const redeem = Effect.fn(function* (runtime: Miniflare, pairing: StartedBrowserLoginPairing) {
+const redeem = Effect.fn(function* (runtime: AppRuntime, pairing: StartedBrowserLoginPairing) {
   const redeemed = yield* post(
     runtime,
     "/app/pairings/redeem",
@@ -257,7 +262,7 @@ const providers = ["google", "microsoft"] as const;
 type CompletionProof = typeof ProviderBrowserProof.Type & Readonly<{ returnProof: string }>;
 
 const complete = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   provider: AuthenticationProvider,
   proof: CompletionProof
 ) {
@@ -284,7 +289,7 @@ const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
   const { data } = yield* json(user, Schema.Struct({ data: Schema.Struct({ id: Schema.String }) }));
 
   const store = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: data.id })
+    runtime.miniflare.unsafeGetDurableObjectStorage("core", "UserStore", { name: data.id })
   );
 
   expect(
@@ -302,7 +307,7 @@ const signsUpAndIn = Effect.fn(function* (provider: AuthenticationProvider) {
 });
 
 const signsFixtureIn = Effect.fn(function* (
-  runtime: Miniflare,
+  runtime: AppRuntime,
   fixtureUser: AppFixtureUser,
   provider: AuthenticationProvider
 ) {
@@ -486,8 +491,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })(
         const runtime = yield* sharedRuntime;
         const fixtureUser = freshFixtureUser();
 
-        yield* prepareFixtureUser(runtime, fixtureUser);
-        yield* linkFixtureProviders(runtime, fixtureUser);
+        yield* prepareFixtureUser(runtime.miniflare, fixtureUser);
+        yield* linkFixtureProviders(runtime.miniflare, fixtureUser);
         yield* Effect.forEach(
           providers,
           (provider) => signsFixtureIn(runtime, fixtureUser, provider),

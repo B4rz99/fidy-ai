@@ -1,20 +1,33 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
-import { expect } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { maxWhatsAppWebhookBytes } from "~/consent/declarations";
-import { browser, chatWith, signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
+import {
+  browserFrom,
+  chatWith,
+  freshBrowserSource,
+  signedWebhook,
+} from "~/test-support/browser-bootstrap.test-fixture";
+import { freshBsuid } from "~/test-support/financial-user-store.test-fixture";
 import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
-import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  closeSharedNativeRuntimes,
+  native,
+  nativeBrowserPlatform,
+  sharedNativeRuntime,
+  warmSharedNativeRuntime,
+} from "~/test-support/user-store.test-fixture";
 
-const caller = "CO.Original";
+const hostedDeployment = { OPENAI_API_KEY: "fixture-openai", HOSTED_AI_MODEL: "gpt-6-luna" };
 
 const evidence =
   "SELECT (SELECT count(*) FROM whatsapp_consent_exchanges) AS exchanges,(SELECT count(*) FROM provider_routes) AS providers,(SELECT count(*) FROM whatsapp_routes) AS channels,(SELECT count(*) FROM bootstrap_admissions WHERE scope='whatsapp-sends') AS sends";
 
 const setup = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
-  const runtime = yield* (yield* nativeBrowserPlatform)(undefined, [], deployment);
-  const web = browser(runtime);
+  const { runtime } = yield* sharedNativeRuntime(nativeBrowserPlatform, deployment);
+  const web = browserFrom(runtime, freshBrowserSource());
+  const caller = freshBsuid();
   yield* web.pair;
 
   const directory = yield* native(() =>
@@ -54,15 +67,24 @@ const setup = Effect.fn(function* (deployment: Readonly<Record<string, string>> 
 
     const [row] = yield* Schema.decodeUnknownEffect(
       Schema.Array(Schema.Struct({ user_id: Schema.String }))
-    )(yield* exec("SELECT user_id FROM whatsapp_routes WHERE established=1"));
+    )(yield* exec("SELECT user_id FROM whatsapp_routes WHERE established=1 AND bsuid=?", caller));
 
     if (row === undefined) return yield* Effect.die("Missing registered chat");
 
     return { userId: row.user_id, occurredMs: now + 2000 };
   });
 
-  return { runtime, web, exec, send, signup };
+  return { caller, runtime, web, exec, send, signup };
 });
+
+beforeAll(() =>
+  Promise.all([
+    nativeBrowserPlatform.pipe(warmSharedNativeRuntime({}))(),
+    nativeBrowserPlatform.pipe(warmSharedNativeRuntime(hostedDeployment))(),
+  ])
+);
+
+afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
@@ -70,24 +92,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const { runtime, exec, send } = yield* setup();
+        const before = yield* exec(evidence);
         expect(yield* send({ text: "Hola", secret: "incorrect" })).toBe(401);
         const bytes = new Uint8Array(maxWhatsAppWebhookBytes + 1);
         const tooLarge = yield* signedWebhook(runtime, bytes, "test-kapso-secret");
         expect(tooLarge.status).toBe(413);
         yield* native(() => tooLarge.arrayBuffer());
-        expect(yield* exec(evidence)).toEqual([
-          { exchanges: 0, providers: 0, channels: 0, sends: 0 },
-        ]);
+        expect(yield* exec(evidence)).toEqual(before);
       })
   );
   test.effect.each(["123456789012345", "8444555566667"])(
     "stores the contextual reply and limits the signed phone to the configured sandbox on endpoint %s",
     (endpoint) =>
       Effect.gen(function* () {
-        const { runtime, send, signup } = yield* setup({
-          OPENAI_API_KEY: "fixture-openai",
-          HOSTED_AI_MODEL: "gpt-6-luna",
-        });
+        const { runtime, send, signup } = yield* setup(hostedDeployment);
 
         const { userId, occurredMs } = yield* signup;
 
@@ -98,7 +116,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const request = {
           text: "¿Qué gasté hoy?",
           occurredMs,
-          message: "wamid.turn",
+          message: "wamid.turn." + endpoint,
           reply: "wamid.original",
           endpoint,
         };
@@ -123,7 +141,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "approves a Browser Login pairing only from the caller of an established WhatsApp-created User",
     () =>
       Effect.gen(function* () {
-        const { runtime, web, signup } = yield* setup();
+        const { caller, runtime, web, signup } = yield* setup();
         yield* signup;
         const created = yield* web.post("/web/pairings", {});
 
@@ -136,7 +154,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         )(yield* native(() => created.json()));
 
         const text = "Aprueba el código de inicio de sesión " + pairing.publicCode;
-        const foreign = yield* chatWith(runtime, { text, caller: "CO.Foreign" });
+        const foreign = yield* chatWith(runtime, { text, caller: freshBsuid() });
         expect(foreign.ok).toBe(false);
         yield* native(() => foreign.arrayBuffer());
         const approved = yield* chatWith(runtime, { text, caller });

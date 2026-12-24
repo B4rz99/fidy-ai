@@ -276,7 +276,10 @@ const AuthorizationNote = (): JSX.Element => (
       <span className="subscription-note-icon" aria-hidden="true">
         <HugeiconsIcon icon={InformationCircleIcon} size={26} strokeWidth={1.5} />
       </span>
-      <span>No cierres ni recargues esta página: la autorización no puede recuperarse.</span>
+      <span>
+        No cierres ni recargues esta página: la autorización no puede recuperarse. Fidy nunca
+        conserva tu documento, número de DaviPlata ni código.
+      </span>
     </p>
   </div>
 );

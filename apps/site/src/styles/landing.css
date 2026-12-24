@@ -1752,6 +1752,9 @@ html:has(.fidy-landing) {
   padding-top: 70px;
   padding-bottom: 64px;
 }
+.fidy-landing .detail-hero .actions {
+  margin-top: 44px;
+}
 .fidy-landing.variant-a .detail-hero h1 {
   font-size: var(--type-hero);
   line-height: 1.08;

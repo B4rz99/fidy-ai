@@ -47,7 +47,9 @@ const ReferenceHeader = ({
   onTheme,
 }: Readonly<{ theme: Theme; onTheme: (theme: Theme) => void }>): JSX.Element => (
   <header className="flex flex-col gap-6 border-b pb-8 sm:flex-row sm:items-end sm:justify-between">
-    <h1 className="font-heading text-3xl font-semibold tracking-tight">Referencia de interfaz</h1>
+    <h1 className="font-heading text-3xl font-semibold tracking-tight max-sm:pr-20">
+      Referencia de interfaz
+    </h1>
     <fieldset className="flex shrink-0 flex-wrap gap-2">
       <legend className="mb-2 text-sm font-semibold">Apariencia</legend>
       {themes.map((choice) => (

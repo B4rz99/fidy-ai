@@ -3,7 +3,7 @@ import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { browserLoginApprovalMessage } from "~/browser-login/declarations";
+import { browserLoginApprovalMessage } from "./declarations";
 import { browser, chatWith } from "~/test-support/browser-bootstrap.test-fixture";
 import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";

@@ -153,7 +153,10 @@ export {
   type WebAuthApiGroups,
 } from "~/web-authentication/declarations";
 
-export { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
+export {
+  StartedBrowserLoginPairing,
+  browserLoginPairingLifetime,
+} from "~/browser-login/model.pure";
 
 export { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 

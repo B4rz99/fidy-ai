@@ -21,6 +21,7 @@ export type BrowserLoginPairingViewState = Data.TaggedEnum<{
   Starting: {};
   AwaitingApproval: Readonly<{
     publicCode: string;
+    confirmationNumber: number;
     expiresAt: number;
     emailRetryAt: number;
     emailStep: "ready" | "sending" | "code" | "submitting" | "rejected";
@@ -254,6 +255,7 @@ const makeStartPairingCommand = (
         onCurrentStateChange(
           BrowserLoginPairingViewState.AwaitingApproval({
             publicCode: pairing.publicCode,
+            confirmationNumber: pairing.confirmationNumber,
             expiresAt: DateTime.toEpochMillis(pairing.expiresAt),
             emailRetryAt: secrets.emailRetryAt(),
             emailStep: "ready",
@@ -290,6 +292,7 @@ const makeRequestEmailCommand = (
         command.onStateChange(
           BrowserLoginPairingViewState.AwaitingApproval({
             publicCode: pairing.value.publicCode,
+            confirmationNumber: pairing.value.confirmationNumber,
             expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
             emailRetryAt: secrets.emailRetryAt(),
             emailStep: "sending",
@@ -318,6 +321,7 @@ const makeRequestEmailCommand = (
           command.onStateChange(
             BrowserLoginPairingViewState.AwaitingApproval({
               publicCode: pairing.value.publicCode,
+              confirmationNumber: pairing.value.confirmationNumber,
               expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
               emailStep: "code",
               emailRetryAt: secrets.emailRetryAt(),
@@ -343,6 +347,7 @@ const makeCompleteEmailCommand = (
         command.onStateChange(
           BrowserLoginPairingViewState.AwaitingApproval({
             publicCode: pairing.value.publicCode,
+            confirmationNumber: pairing.value.confirmationNumber,
             expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
             emailRetryAt: secrets.emailRetryAt(),
             emailStep: "submitting",
@@ -364,6 +369,7 @@ const makeCompleteEmailCommand = (
         command.onStateChange(
           BrowserLoginPairingViewState.AwaitingApproval({
             publicCode: pairing.value.publicCode,
+            confirmationNumber: pairing.value.confirmationNumber,
             expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
             emailRetryAt: secrets.emailRetryAt(),
             emailStep: "rejected",

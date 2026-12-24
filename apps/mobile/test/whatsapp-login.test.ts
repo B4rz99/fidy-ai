@@ -189,6 +189,7 @@ it.effect("the time left follows the code's expiry however long the app was away
     const leftAt = (instant: string): string =>
       validityLeft({ expiresAt, now: DateTime.makeUnsafe(instant) });
 
+    expect(leftAt("2026-12-24T11:59:58.600Z")).toBe("10:00");
     expect(leftAt("2026-12-24T12:00:00.000Z")).toBe("10:00");
     expect(leftAt("2026-12-24T12:00:01.400Z")).toBe("09:59");
     expect(leftAt("2026-12-24T12:09:51.000Z")).toBe("00:09");

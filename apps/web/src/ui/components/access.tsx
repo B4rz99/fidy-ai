@@ -1,15 +1,12 @@
 import {
   ArrowLeft01Icon,
-  Copy01Icon,
   Mail01Icon,
   Moon02Icon,
   Sun03Icon,
   WhatsappIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { type ComponentProps, type JSX, type ReactNode, type RefCallback, useState } from "react";
-import { Effect, Option, Predicate } from "effect";
-import { writeClipboardText } from "@/browser/clipboard";
+import { type ComponentProps, type JSX, type ReactNode, type RefCallback } from "react";
 import { fidyLogoUrl } from "@/ui/brand";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -153,39 +150,25 @@ export const AccessAlternatives = ({
   </nav>
 );
 
-export const AccessCode = ({
+export const AccessExpiredCode = ({ code }: Readonly<{ code: string }>): JSX.Element => (
+  <div data-access-code="">{code}</div>
+);
+
+export const AccessNumber = ({
+  number,
   code,
-  expired,
-}: Readonly<{ code: string; expired: boolean }>): JSX.Element => {
-  const [feedback, setFeedback] = useState("");
-
-  const copy = (): void => {
-    Effect.runCallback(writeClipboardText(Option.fromUndefinedOr(navigator.clipboard), code), {
-      onExit: (outcome): void =>
-        setFeedback(
-          Predicate.isTagged(outcome, "Success")
-            ? "Código copiado"
-            : "No pudimos copiarlo. Selecciona el código para copiarlo."
-        ),
-    });
-  };
-
-  return (
-    <>
-      <div data-access-code="" data-expired={expired}>
-        <span>{code}</span>
-        {expired ? null : (
-          <AccessAction kind="icon" aria-label="Copiar código" title="Copiar código" onClick={copy}>
-            <HugeiconsIcon aria-hidden="true" icon={Copy01Icon} strokeWidth={1.5} />
-          </AccessAction>
-        )}
-      </div>
-      <output data-access-copy-status="" aria-live="polite">
-        {feedback}
-      </output>
-    </>
-  );
-};
+  remaining,
+}: Readonly<{ number: number; code: string; remaining: ReactNode }>): JSX.Element => (
+  <>
+    <p data-access-number="">
+      Toca este número en WhatsApp <strong>{number}</strong>
+    </p>
+    <div data-access-meta="">
+      <span>Código {code}</span>
+      <span>Válido durante {remaining}</span>
+    </div>
+  </>
+);
 
 const AccessBackground = (): JSX.Element => (
   <>

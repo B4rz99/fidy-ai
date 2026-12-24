@@ -101,7 +101,8 @@ const ReviewRow = ({ item, props }: Readonly<{ item: Item; props: InboxProps }>)
   const excerpt = sourceExcerpt({ item, context });
 
   const evidenceLabel = contextState({
-    expired: originalContextExpired(item, context),
+    itemExpired: expired,
+    originalExpired: originalContextExpired(item, context),
     loading: props.contextLoading,
   });
 
@@ -136,7 +137,7 @@ const ReviewRow = ({ item, props }: Readonly<{ item: Item; props: InboxProps }>)
             {item.status === "pending" ? "" : ` · ${statuses[item.status]}`}
           </span>
           <span data-review="row-title">{reviewTitle(item)}</span>
-          <span data-review="row-amount">{reviewAmount(item)}</span>
+          {expired ? null : <span data-review="row-amount">{reviewAmount(item)}</span>}
           <RowContext
             description={description}
             position={position}
@@ -158,14 +159,19 @@ const originalContextExpired = (item: Item, context: Option.Option<SourceContext
   Option.exists(context, (entry) => reviewHasExpired({ ...item, expiresAt: entry.expiresAt }));
 
 const contextState = ({
-  expired,
+  itemExpired,
+  originalExpired,
   loading,
-}: Readonly<{ expired: boolean; loading: boolean }>): string => {
-  if (expired) return "Original vencido";
+}: Readonly<{
+  itemExpired: boolean;
+  originalExpired: boolean;
+  loading: boolean;
+}>): Option.Option<string> => {
+  if (itemExpired) return Option.none();
 
-  if (loading) return "Cargando contexto…";
+  if (originalExpired) return Option.some("Original vencido");
 
-  return "Sin fragmento disponible";
+  return loading ? Option.some("Cargando contexto…") : Option.none();
 };
 
 const RowContext = ({
@@ -179,14 +185,18 @@ const RowContext = ({
   position: number;
   item: Item;
   excerpt: Option.Option<string>;
-  evidenceLabel: string;
+  evidenceLabel: Option.Option<string>;
 }>): JSX.Element => (
   <span id={description} data-review="row-context">
     <span className="sr-only">
       Elemento {position}. {reviewTitle(item)}.{" "}
     </span>
     {Option.match(excerpt, {
-      onNone: () => <span data-review="context-state">{evidenceLabel}</span>,
+      onNone: () =>
+        Option.match(evidenceLabel, {
+          onNone: () => null,
+          onSome: (label) => <span data-review="context-state">{label}</span>,
+        }),
       onSome: (text) => (
         <>
           <span data-review="context-state">Original sin confirmar: </span>

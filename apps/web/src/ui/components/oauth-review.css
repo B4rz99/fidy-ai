@@ -1,17 +1,12 @@
 .oauth-client {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 0 28px;
   padding-top: 28px;
   min-width: 0;
 }
 .oauth-client > h2 {
-  align-self: center;
   overflow-wrap: anywhere;
 }
 .oauth-client-body {
-  grid-column: 2;
-  margin-top: -5px;
+  margin-top: 16px;
   min-width: 0;
 }
 .oauth-workspace .oauth-notice {
@@ -105,36 +100,15 @@
 .oauth-state {
   padding: 28px 42px;
   max-width: 900px;
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 8px 28px;
-  align-content: start;
-  align-items: center;
-}
-.oauth-state-icon {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: var(--fidy-semantic-warning-subtle-background);
-  color: var(--fidy-semantic-warning-foreground);
-}
-.oauth-state[data-kind="success"] .oauth-state-icon {
-  background: var(--fidy-semantic-success-subtle-background);
-  color: var(--fidy-semantic-success-foreground);
-}
-.oauth-state[data-kind="information"] .oauth-state-icon {
-  background: var(--fidy-semantic-info-subtle-background);
-  color: var(--fidy-semantic-info-foreground);
+  flex-direction: column;
+  gap: 16px;
 }
 .oauth-state h2 {
   font-size: 28px;
   font-weight: 600;
 }
 .oauth-state-body {
-  grid-column: 2;
   color: var(--fidy-text-muted);
   line-height: 1.7;
   display: flex;
@@ -203,17 +177,7 @@
   }
 }
 @media (max-width: 900px) {
-  .oauth-client {
-    grid-template-columns: 42px minmax(0, 1fr);
-    gap: 0 16px;
-    padding-top: 28px;
-  }
-  .oauth-client .settings-section-icon {
-    width: 42px;
-    height: 42px;
-  }
   .oauth-client-body {
-    grid-column: 1 / -1;
     margin-top: 20px;
   }
   .oauth-workspace .oauth-notice {
@@ -234,19 +198,9 @@
   }
   .oauth-state {
     padding: 28px 24px;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .oauth-state-icon {
-    width: 42px;
-    height: 42px;
   }
   .oauth-state h2 {
     font-size: 23px;
-  }
-  .oauth-state-body {
-    grid-column: 1;
-    margin-top: 12px;
   }
   .oauth-input {
     font-size: 12px;

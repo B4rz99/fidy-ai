@@ -43,7 +43,7 @@ export const ReviewNavigation = (props: Props): JSX.Element => {
             onClick={() => props.select("pending", 0)}
           >
             Pendientes{" "}
-            {Option.isSome(props.count) ? (
+            {Option.isSome(props.count) && props.count.value > 0 ? (
               <Badge variant="secondary">{props.count.value}</Badge>
             ) : null}
           </Button>

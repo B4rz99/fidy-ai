@@ -1,5 +1,3 @@
-import { Logout02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useRouter } from "@tanstack/react-router";
 import type { JSX } from "react";
 import { useLogoutAction } from "@/session/logout";
@@ -36,9 +34,6 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
 
   return (
     <section aria-label="Sesiones" className="settings-section">
-      <div className="settings-section-icon" aria-hidden="true">
-        <HugeiconsIcon icon={Logout02Icon} size={30} strokeWidth={1.5} />
-      </div>
       <div className="settings-section-body">
         <h2 className="settings-section-title">Sesiones</h2>
         <div className="settings-section-actions">

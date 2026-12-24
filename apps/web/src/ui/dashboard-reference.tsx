@@ -77,7 +77,7 @@ const SpendingReference = (): JSX.Element => (
           <Bar dataKey="outflow" radius={4} maxBarSize={52} />
         </BarChart>
       </DashboardChart>
-      <div className="dashboard-chart-footer">noviembre de 2026 · COP</div>
+      <div className="dashboard-chart-footer">noviembre de 2026</div>
     </section>
   </DashboardCard>
 );

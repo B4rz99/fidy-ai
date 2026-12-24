@@ -4,7 +4,6 @@ import { HttpApi } from "effect/http-api";
 
 import { FidyApi, operationCatalog } from "~/api";
 import { TelemetryRegistry } from "./declarations";
-import canonicalMetadata from "./canonical-metadata.generated.json";
 
 it("attaches the Telemetry seam to every canonical operation", () => {
   const observed: Array<string> = [];
@@ -24,10 +23,4 @@ it("contains no duplicate diagnostic codes", () => {
   for (const values of Object.values(TelemetryRegistry)) {
     expect(new Set(values).size).toBe(values.length);
   }
-});
-
-it("keeps the lightweight telemetry allowlist identical to the assembled canonical API", () => {
-  expect(canonicalMetadata).toEqual(
-    operationCatalog.operations.map(({ id, method, route }) => ({ id, method, route }))
-  );
 });

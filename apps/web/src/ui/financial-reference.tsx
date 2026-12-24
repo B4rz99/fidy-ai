@@ -96,10 +96,6 @@ const LocalizedAmountReference = (): JSX.Element => {
         value={amount}
         onValueChange={setAmount}
       />
-      <p className="text-sm text-muted-foreground">
-        Admite puntos de miles y coma decimal. La función que guarda valida la moneda y su
-        precisión.
-      </p>
     </div>
   );
 };

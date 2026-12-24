@@ -144,9 +144,6 @@ const ReferenceFields = ({
         ]}
       />
     </Field>
-    <p className="text-xs text-muted-foreground">
-      Cuenta: sin cuentas disponibles. Puedes planear sin seleccionar una cuenta.
-    </p>
   </>
 );
 
@@ -156,10 +153,6 @@ const MonthDays = ({ initial }: Readonly<{ initial: Partial<PlanInput> }>): JSX.
 
   return (
     <>
-      <p className="text-xs text-muted-foreground">
-        Para dos veces al mes, elige dos días. Los meses cortos usan su último día y conservan el
-        día original.
-      </p>
       <div data-recurring-slot="date-fields" className="grid min-w-0 gap-5">
         <Field label="Primer día del mes" name="day1">
           <Input

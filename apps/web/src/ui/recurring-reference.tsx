@@ -55,7 +55,6 @@ export const RecurringReference = ({
               open={open}
               onClose={() => setOpen(false)}
             >
-              <p>Panel contextual de ejemplo. No crea un plan ni mueve dinero.</p>
               <PlanStatusExample />
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancelar

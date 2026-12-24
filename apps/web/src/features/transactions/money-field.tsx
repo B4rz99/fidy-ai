@@ -2,7 +2,7 @@ import { Option } from "effect";
 import { type JSX, useState } from "react";
 import { AmountInput } from "@/ui/components/amount-input";
 import { Label } from "@/ui/components/label";
-import { moneyInputError, moneyInputHint } from "@/transport/money-input";
+import { moneyInputError } from "@/transport/money-input";
 import type { Transaction } from "./presentation";
 
 type MoneyFieldProps = Readonly<{
@@ -44,15 +44,15 @@ export const MoneyField = ({
         required={required}
         placeholder={moneyPlaceholder(required)}
         disabled={disabled}
-        aria-describedby={`${id}-help`}
+        aria-describedby={disabled ? undefined : `${id}-help`}
         aria-invalid={invalid}
         value={value}
         onBlur={() => setVisited(true)}
         onValueChange={onChange}
       />
       {!disabled ? (
-        <p id={`${id}-help`} aria-live="polite" className="text-sm text-muted-foreground">
-          {Option.getOrElse(error, () => moneyInputHint(currency))}
+        <p id={`${id}-help`} aria-live="polite" className="text-sm text-error-foreground">
+          {Option.getOrElse(error, () => "")}
         </p>
       ) : null}
     </div>

@@ -14,9 +14,6 @@ export const CreationCorrection = ({
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        Si no esperas otro pago o ingreso para esta fecha, cambia la primera fecha del nuevo plan.
-      </p>
       <Button variant="outline" disabled={disabled} onClick={() => setEditing(!editing)}>
         Cambiar primera fecha
       </Button>

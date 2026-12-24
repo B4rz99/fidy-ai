@@ -46,15 +46,10 @@ export const DashboardStory = (): React.JSX.Element => {
           {"\n    "}
           <div className="story-heading">
             <h2>
-              {"Una transacción."}
+              {"Registra en WhatsApp."}
               <br />
-              {"Un mismo contexto."}
+              {"Revísalo en la web."}
             </h2>
-            <p>
-              {
-                "Registra con el asistente y revisa el resultado en la web. Tus agentes autorizados pueden consultar esa misma transacción y su efecto en el presupuesto."
-              }
-            </p>
           </div>
           {"\n    "}
           <div
@@ -123,8 +118,6 @@ const StoryChat = ({
     >
       {storyStages[stage].action}
     </button>
-    {"\n        "}
-    <small className="story-note">{"Pruébalo. Solo cambia esta demostración."}</small>
     {"\n      "}
   </div>
 );

@@ -886,10 +886,7 @@ const CatalogDragSources = ({
         className="flex min-w-0 items-center justify-between gap-3 rounded-lg border bg-card p-3"
         key={entry.id}
       >
-        <span className="min-w-0 wrap-anywhere">
-          <span className="block text-sm font-medium">{entry.name}</span>
-          <span className="block text-xs text-muted-foreground">{entry.description}</span>
-        </span>
+        <span className="min-w-0 text-sm font-medium wrap-anywhere">{entry.name}</span>
         <DashboardDragHandle
           disabled={disabled}
           label={`Arrastrar ${entry.name}`}

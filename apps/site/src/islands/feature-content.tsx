@@ -43,7 +43,6 @@ export const features = [
               </span>
               <strong>{"− $12.000"}</strong>
             </div>
-            <div className="feature-foot">{"Los detalles hacen la diferencia."}</div>
           </div>
         </div>{" "}
       </>
@@ -119,7 +118,6 @@ export const features = [
                 <b>{"Vamos a verlo."}</b>
                 <p>{"Has registrado $384.000 este mes. Te quedan $216.000 de tu presupuesto."}</p>
               </div>
-              <span>{"Todo empieza con una pregunta."}</span>
             </div>
           </div>
         </div>{" "}
@@ -236,9 +234,6 @@ export const features = [
                 <br />
                 {"Acceso autorizado por ti."}
               </p>
-            </div>
-            <div className="feature-foot">
-              {"La misma información. Los permisos que tú defines."}
             </div>
           </div>
         </div>{" "}

@@ -49,20 +49,9 @@
   padding-left: 10px;
   align-self: center;
 }
-[data-access-slogan] {
-  font-size: 48px;
-  font-weight: 600;
-  line-height: 1.14;
-  letter-spacing: -1.8px;
-  margin: 0;
-}
-[data-access-slogan] span {
-  color: var(--fidy-lime);
-}
 [data-access-mascot-scene] {
   position: relative;
   height: 345px;
-  margin-top: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -281,12 +270,6 @@
   display: block;
   font-size: 14px;
   margin-bottom: 10px;
-}
-[data-access-helper] {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--access-muted);
-  margin: 14px 0 26px;
 }
 [data-access-root] [data-access-input][name="combinedCode"] {
   font-family: var(--fidy-font-family);
@@ -597,9 +580,6 @@
 }
 [data-access-flow] label {
   margin: 24px 0 10px;
-}
-[data-access-flow] [data-access-helper] {
-  margin: 14px 0;
 }
 [data-access-flow] [data-access-action="primary"] {
   margin-top: 12px;

@@ -374,10 +374,6 @@
   font-size: 12px;
   margin: 0 0 16px;
 }
-.reference-catalog > p,
-.schema-catalog > p {
-  margin: 0;
-}
 .reference-catalog section {
   margin-bottom: 27px;
 }

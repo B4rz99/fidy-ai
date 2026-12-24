@@ -22,14 +22,9 @@ export const Pricing = (): React.JSX.Element => {
         <div className="wrap pricing-layout">
           <div className="pricing-copy">
             <h2>
-              {"Más claridad."} <br />
-              {"A tu ritmo."}
+              {"Prueba Fidy Pro"} <br />
+              {"7 días sin tarjeta."}
             </h2>
-            <p>
-              {
-                "Prueba Fidy Pro 7 días sin tarjeta. Después, elige un plan semanal, mensual o anual."
-              }
-            </p>
             <ul>
               <li>{"Conversa con tu asistente de finanzas."}</li>
               <li>{"Organiza y consulta tus transacciones."}</li>

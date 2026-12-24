@@ -7,7 +7,6 @@ import "../styles/reference.css";
 ---
 
 <div class="schema-catalog" data-reference-catalog>
-  <p>Los nombres de esquema corresponden al OpenAPI público.</p>
   <div id="explorar-esquemas">
     <ReferenceFilter
       label="Buscar por nombre de esquema"
@@ -27,7 +26,6 @@ import "../styles/reference.css";
       <div class="schema-entry-content">
         <p class="schema-kind">
           <span class="reference-chip">{schemaType(schema)}</span>
-          <span>Esquema del contrato</span>
         </p>
         <div
           id={index === 0 ? "propiedades" : `schema-${name}-propiedades`}

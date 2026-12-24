@@ -34,16 +34,15 @@ const patExpirationFormatter = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
 });
 
-const scopeDescriptions = {
-  read: "Consultar tus datos financieros.",
-  write: "Crear y modificar tus datos.",
-  dashboard: "Ver y editar tu tablero.",
+const scopeLabels = {
+  read: "Consultar tus datos financieros",
+  write: "Crear y modificar tus datos",
+  dashboard: "Ver y editar tu tablero",
 } as const;
 
 const scopeOptions = (["read", "write", "dashboard"] as const).map((scope) => ({
   scope: PATScope.make(scope),
-  ...patScopeCopy[scope],
-  description: scopeDescriptions[scope],
+  label: scopeLabels[scope],
 }));
 
 const toggleScope = (
@@ -99,17 +98,13 @@ const ScopeSelector = ({
           key={option.scope}
         >
           <Checkbox
-            aria-label={`${option.label}: ${option.description}`}
             id={`pat-scope-${option.scope}`}
             checked={selectedScopes.has(option.scope)}
             onCheckedChange={(checked) =>
               update({ ...state, scopes: toggleScope(state.scopes, option.scope, checked) })
             }
           />
-          <span>
-            <span className="block font-medium">{option.label}</span>
-            <span className="text-sm text-muted-foreground">{option.description}</span>
-          </span>
+          <span className="font-medium">{option.label}</span>
         </label>
       ))}
     </fieldset>
@@ -146,14 +141,10 @@ const GrantEditor = ({
         <Input
           id="pat-recipient"
           onChange={(event) => update({ ...state, recipientLabel: event.target.value })}
-          aria-describedby="pat-recipient-hint"
           autoComplete="off"
           placeholder="Mi agente personal"
           value={state.recipientLabel}
         />
-        <p id="pat-recipient-hint" className="text-sm text-muted-foreground">
-          Un nombre visible de 1 a 80 caracteres.
-        </p>
       </div>
       <ScopeSelector state={state} update={update} />
       <LifetimeSelector state={state} update={update} />
@@ -161,7 +152,6 @@ const GrantEditor = ({
         <Button disabled={!valid} type="submit">
           Crear token
         </Button>
-        <p className="text-sm text-muted-foreground">Revisarás el acceso antes de confirmarlo.</p>
       </div>
     </form>
   );
@@ -199,9 +189,6 @@ const GrantReview = ({
           <time dateTime={DateTime.formatIso(grant.reviewExpiresAt)}>
             {patExpirationFormatter.format(DateTime.toDate(grant.reviewExpiresAt))}
           </time>
-          <span className="block text-sm text-muted-foreground">
-            El vencimiento exacto se calculará al crear el token, {grant.lifetimeDays} días después.
-          </span>
         </dd>
       </dl>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -232,8 +219,7 @@ const IssuedGrant = ({
       <Alert>
         <AlertTitle>Token creado</AlertTitle>
         <AlertDescription>
-          Guárdalo ahora en tu agente. Al salir de esta vista no podrás volver a consultar el token
-          completo.
+          Guárdalo ahora: al salir de esta vista no podrás volver a verlo completo.
         </AlertDescription>
       </Alert>
       <code className="break-all rounded-lg border bg-muted p-4 text-sm">
@@ -375,10 +361,7 @@ const IdentityConfirmationState = ({
   <div className="flex flex-col gap-4">
     <Alert>
       <AlertTitle>Confirma tu identidad</AlertTitle>
-      <AlertDescription>
-        Para crear este token, confirma tu identidad con la misma cuenta. Conservaremos el nombre,
-        los permisos y la duración para volver a la revisión.
-      </AlertDescription>
+      <AlertDescription>Usa la misma cuenta para crear este token.</AlertDescription>
     </Alert>
     {state.preservationFailed && (
       <p role="alert">

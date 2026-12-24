@@ -46,7 +46,6 @@ const ChoiceExamples = (): JSX.Element => {
         <CardTitle>Desplegables</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <p>Una lista corta usa selección simple. Una lista larga permite buscar.</p>
         <ChoiceDropdown
           id="pattern-category"
           label="Categoría del patrón"
@@ -92,7 +91,6 @@ const CalendarExample = (): JSX.Element => {
         <CardTitle>Fecha</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <p>El mismo calendario en formularios y filtros; día, mes y año en español.</p>
         <CalendarField
           id="pattern-date"
           label="Fecha del patrón"
@@ -127,7 +125,7 @@ const isRowClick = (event: MouseEvent<HTMLTableRowElement>): boolean =>
 
 const RowExample = (): JSX.Element => {
   const [category, setCategory] = useState("home");
-  const [message, setMessage] = useState("Selecciona la fila para editar el ejemplo.");
+  const [message, setMessage] = useState("");
   const edit = (): void => setMessage("Edición abierta: Arriendo de ejemplo.");
 
   return (
@@ -136,7 +134,6 @@ const RowExample = (): JSX.Element => {
         <CardTitle>Filas</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <p>La fila completa abre la edición. La categoría se cambia por separado.</p>
         <Table>
           <TableHeader>
             <TableRow>
@@ -191,7 +188,6 @@ const StatusExamples = (): JSX.Element => (
       <CardTitle>Estados</CardTitle>
     </CardHeader>
     <CardContent className="grid gap-4">
-      <p>El texto y el icono explican el estado, además del color.</p>
       <div className="flex flex-wrap gap-3">
         {statuses.map(({ label, variant, icon }) => (
           <Badge key={label} variant={variant}>
@@ -205,7 +201,7 @@ const StatusExamples = (): JSX.Element => (
 );
 
 const FocusExamples = (): JSX.Element => {
-  const [message, setMessage] = useState("Prueba con el ratón y luego con Tab, Enter y Escape.");
+  const [message, setMessage] = useState("");
 
   return (
     <Card>
@@ -213,7 +209,6 @@ const FocusExamples = (): JSX.Element => {
         <CardTitle>Foco e interacción</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <p>El teclado mantiene una señal visible. El clic no deja un anillo verde persistente.</p>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => setMessage("Acción principal activada.")}>Acción principal</Button>
           <Button
@@ -303,12 +298,9 @@ const SelectionExample = (): JSX.Element => {
 
 export const PatternReference = (): JSX.Element => (
   <section id="patterns" aria-labelledby="patterns-heading" className="grid gap-6">
-    <div className="grid gap-2">
-      <h2 id="patterns-heading" className="text-2xl font-semibold">
-        Patrones compartidos
-      </h2>
-      <p>Ejemplos interactivos locales. No consultan ni guardan datos de tu cuenta.</p>
-    </div>
+    <h2 id="patterns-heading" className="text-2xl font-semibold">
+      Patrones compartidos
+    </h2>
     <div className="grid gap-6 md:grid-cols-2">
       <ChoiceExamples />
       <CalendarExample />

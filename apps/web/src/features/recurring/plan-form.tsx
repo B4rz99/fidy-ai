@@ -55,12 +55,7 @@ export const PlanForm = ({
       <PlanFeedbackContext value={{ problems, edited }}>
         <fieldset disabled={disabled} className="grid gap-4">
           <IdentityFields initial={initial} currency={currency} onCurrencyChange={setCurrency} />
-          <AmountFields
-            initial={initial}
-            currency={currency}
-            amountMode={amountMode}
-            setAmountMode={setAmountMode}
-          />
+          <AmountFields initial={initial} amountMode={amountMode} setAmountMode={setAmountMode} />
           <ScheduleFields initial={initial} categories={categories} />
           {invalid ? (
             <p role="alert">
@@ -78,12 +73,10 @@ export const PlanForm = ({
 
 const AmountFields = ({
   initial,
-  currency,
   amountMode,
   setAmountMode,
 }: Readonly<{
   initial: Partial<PlanInput>;
-  currency: string;
   amountMode: PlanInput["amountMode"];
   setAmountMode: (value: PlanInput["amountMode"]) => void;
 }>): JSX.Element => (
@@ -109,7 +102,6 @@ const AmountFields = ({
       <Field label="Importe" name="amount">
         <AmountDraftInput
           field="amount"
-          currency={currency}
           initial={initial.money === undefined ? "" : formatMoneyInput(initial.money)}
         />
       </Field>

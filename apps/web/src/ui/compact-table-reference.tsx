@@ -19,10 +19,6 @@ export const CompactTableReference = (): JSX.Element => (
     <h2 id="compact-table-heading" className="text-2xl font-semibold tracking-tight">
       Tablas de administración
     </h2>
-    <p className="text-sm text-muted-foreground">
-      Nombres largos se ajustan; las fechas permanecen legibles. En pantallas pequeñas, desplaza
-      solo la tabla.
-    </p>
     <Table className="min-w-96 table-fixed">
       <TableHeader>
         <TableRow>

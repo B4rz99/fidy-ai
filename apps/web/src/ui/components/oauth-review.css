@@ -50,12 +50,6 @@
 .oauth-permission-label {
   display: block;
   font-weight: 600;
-  margin-bottom: 6px;
-}
-.oauth-permission-description {
-  font-size: 15px;
-  color: var(--fidy-text-muted);
-  line-height: 1.6;
 }
 .oauth-panel {
   display: flex;
@@ -70,9 +64,6 @@
   font-size: 14px;
   color: var(--fidy-text-muted);
   line-height: 1.6;
-}
-.oauth-panel-heading > p {
-  margin-top: 6px;
 }
 .oauth-duration {
   display: grid;
@@ -100,8 +91,7 @@
 .oauth-expiration time {
   font-weight: 600;
 }
-.oauth-request-expiration,
-.oauth-renewal {
+.oauth-request-expiration {
   font-size: 13px;
   line-height: 1.7;
   color: var(--fidy-text-muted);
@@ -235,9 +225,6 @@
   }
   .oauth-permission-label {
     font-size: 15px;
-  }
-  .oauth-permission-description {
-    font-size: 13px;
   }
   .oauth-panel h2 {
     font-size: 20px;

@@ -39,9 +39,6 @@ export const TransactionReview = ({ item, transaction, disabled, save }: Props):
         disabled={disabled || linked}
       />
       <LinkAction {...{ item, transaction, disabled, save, association, linked }} />
-      <p className="text-xs text-muted-foreground">
-        Asociarás un registro existente. No se crea otra transacción ni se suma el gasto de nuevo.
-      </p>
     </>
   );
 };
@@ -78,11 +75,6 @@ const AssociationForm = ({
         options={settlementOptions}
       />
     </Field>
-    <p className="text-xs text-muted-foreground">
-      {association.settled
-        ? "Marcarás esta ocurrencia como completa, aunque el importe sea diferente al esperado."
-        : "Registrarás este importe sin marcar la ocurrencia como completa."}
-    </p>
   </fieldset>
 );
 
@@ -141,8 +133,7 @@ const CandidateDetails = ({
   timeZone,
 }: Readonly<{ transaction: Transaction; timeZone: string }>): JSX.Element => (
   <div className="min-w-0 border-b pb-5 [overflow-wrap:anywhere]">
-    <p className="text-xs text-muted-foreground">Transacción seleccionada</p>
-    <h3 className="mt-3 font-semibold">
+    <h3 className="font-semibold">
       {Option.getOrElse(transaction.counterparty, () => "Contraparte no identificada")}
     </h3>
     <p className="my-3 min-w-0 text-2xl font-semibold tabular-nums">

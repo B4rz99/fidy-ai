@@ -228,11 +228,6 @@ export const EmailReplacementView = ({
     </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Correo verificado</h2>
-      <p className="settings-section-description">
-        Si ya tienes un correo verificado, seguirá activo hasta verificar el nuevo.
-        <br />
-        Iniciar sesión con Google o Microsoft no establece este correo.
-      </p>
       <div className="settings-section-actions">{replacementContent(props)}</div>
     </div>
   </section>

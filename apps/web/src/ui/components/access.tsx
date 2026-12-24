@@ -220,17 +220,6 @@ export const AccessLayout = ({ children }: Readonly<{ children: ReactNode }>): J
         </header>
         <div data-access-layout="">
           <section data-access-brand="" aria-label="Fidy">
-            <p data-access-slogan="">
-              Tu plata,
-              <br />
-              más clara.
-              <br />
-              <span>
-                Tu vida,
-                <br />
-                más tranquila.
-              </span>
-            </p>
             <div data-access-mascot-scene="">
               <img data-access-mascot="" src={mascot} alt="Fidy, el tití cabeciblanco" />
             </div>

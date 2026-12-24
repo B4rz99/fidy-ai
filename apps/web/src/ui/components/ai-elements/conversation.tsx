@@ -33,7 +33,6 @@ export const ConversationContent = ({
 export const ConversationEmptyState = (): JSX.Element => (
   <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
     <h3 className="text-sm font-medium">¿En qué te ayudo?</h3>
-    <p className="text-sm text-muted-foreground">Conversa con Fidy sobre tus finanzas.</p>
   </div>
 );
 

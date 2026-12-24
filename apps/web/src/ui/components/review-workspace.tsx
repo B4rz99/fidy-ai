@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "./alert";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "./empty";
 import "./review-workspace.css";
 
 export const ReviewWorkspaceLayout = ({
@@ -32,12 +32,10 @@ export const ReviewNotice = ({
 
 export const ReviewFullState = ({
   title,
-  description,
   state,
   children,
 }: Readonly<{
   title: string;
-  description: string;
   state: "empty" | "loading" | "error";
   children: ReactNode;
 }>): JSX.Element =>
@@ -61,7 +59,6 @@ export const ReviewFullState = ({
           <EmptyTitle>
             <h2>{title}</h2>
           </EmptyTitle>
-          {description === "" ? null : <EmptyDescription>{description}</EmptyDescription>}
         </EmptyHeader>
         {children}
       </Empty>
@@ -80,6 +77,5 @@ export const ReviewDraftFooter = ({
       <div data-review="save-state">{feedback}</div>
       <div data-review="footer-actions">{actions}</div>
     </div>
-    <p>Los datos que completes se registrarán como proporcionados por ti.</p>
   </footer>
 );

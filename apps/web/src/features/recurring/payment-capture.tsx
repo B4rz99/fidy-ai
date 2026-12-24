@@ -49,12 +49,7 @@ type Props = Readonly<{
 }>;
 
 export const PaymentCapture = (props: Props): JSX.Element => (
-  <DeferredDisclosure title="Crear y vincular transacción">
-    <p className="my-3 text-sm text-muted-foreground">
-      Primero crea la transacción y luego vincúlala a este recurrente. Se añadirá a tu historial y,
-      si es un gasto, contará en los presupuestos de su categoría, moneda y mes. Si ya está en tu
-      historial, vincula la existente para evitar duplicados.
-    </p>
+  <DeferredDisclosure title="Crear y vincular transacción nueva">
     <CapturePayment {...props} />
   </DeferredDisclosure>
 );
@@ -288,12 +283,6 @@ const CreatedPayment = ({
           Registrar otro pago o ingreso
         </Button>
       ) : null}
-      {linked ? null : (
-        <p className="text-sm text-muted-foreground">
-          La transacción ya está en tu historial. Si el vínculo falla, actualiza los recurrentes y
-          vuelve a vincularla; no necesitas crear otra.
-        </p>
-      )}
     </div>
   );
 };

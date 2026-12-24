@@ -41,10 +41,6 @@ export const LogoutEverywhereFeature = (): JSX.Element => {
       </div>
       <div className="settings-section-body">
         <h2 className="settings-section-title">Sesiones</h2>
-        <p className="settings-section-description">
-          Cierra tu sesión en este navegador, en otros navegadores y en la app de Fidy de todos tus
-          dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.
-        </p>
         <div className="settings-section-actions">
           {failed ? <LogoutEverywhereFailed /> : null}
           <div>

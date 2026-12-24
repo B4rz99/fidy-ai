@@ -50,9 +50,7 @@ const FloatingExample = (): JSX.Element => {
           <ChatContent>
             <Message from="assistant">
               <MessageContent>
-                Esta ventana es una demostración local. La confirmación no representa una operación
-                pendiente; Confirmar está deshabilitado y Descartar solo muestra el estado
-                descartado aquí.
+                ¿Cambio la categoría de La Cocina de Mercado a Restaurantes?
               </MessageContent>
               {!discarded && (
                 <ChatConfirmation
@@ -89,16 +87,6 @@ export const ChatReference = (): JSX.Element => (
     <h2 id="chat-reference-heading" className="text-2xl font-semibold">
       Chat de Fidy
     </h2>
-    <p className="text-muted-foreground">
-      Ejemplo local sin conexión al agente. Las sugerencias solo rellenan el borrador; Enviar
-      muestra el texto aquí, sin enviarlo ni cambiar datos. Prueba Tab, Enter y Shift+Enter. En la
-      aplicación, la ventana flotante conserva 8px de margen en pantallas de hasta 500px de alto; la
-      explicación, la confirmación y el compositor permanecen accesibles sin reducir la tipografía.
-    </p>
-    <p className="text-sm text-muted-foreground">
-      Abre el botón flotante del agente para probar la ventana real. Reduce la altura, navega con
-      Tab y cierra con Escape; el texto del ejemplo no se envía a ningún servicio.
-    </p>
     <FloatingExample />
     <div className="grid gap-6 lg:grid-cols-2">
       <DraftExample />
@@ -108,9 +96,7 @@ export const ChatReference = (): JSX.Element => (
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Message from="assistant">
-            <MessageContent>
-              Las respuestas del agente se presentan como texto, sin una burbuja.
-            </MessageContent>
+            <MessageContent>En octubre gastaste $ 1.250.000,00 en Restaurantes.</MessageContent>
           </Message>
           <ChatStatus kind="waiting" text="Esperando respuesta…" />
           <ChatStatus
@@ -121,9 +107,6 @@ export const ChatReference = (): JSX.Element => (
             kind="information"
             text="No pudimos guardar la respuesta. Reintenta la conexión para continuar."
           />
-          <p className="text-sm text-muted-foreground">
-            Muestra de confirmación deshabilitada. No representa una operación pendiente.
-          </p>
           <ChatConfirmation
             disabled
             discardDisabled

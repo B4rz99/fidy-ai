@@ -26,15 +26,18 @@ const expirationFormatter = new Intl.DateTimeFormat("es-CO", {
 });
 
 const preparationMessage: Readonly<
-  Record<(typeof ConnectionContinuationReview.Type)["phase"], string>
+  Record<Exclude<(typeof ConnectionContinuationReview.Type)["phase"], "ready">, string>
 > = {
-  ready:
-    "Prepararemos la solicitud. Después podrás revisar y decidir qué autorizas directamente en Bancolombia.",
   preparing: "Estamos preparando la autorización. Consulta el estado; no repitas la solicitud.",
   prepared: "La conexión sigue pendiente. Solo Bancolombia puede confirmar tu autorización.",
   failed:
     "No pudimos completar esta solicitud. Inicia una nueva conexión; esta solicitud no se volverá a enviar.",
 };
+
+const PreparationNotice = ({
+  phase,
+}: Readonly<{ phase: (typeof ConnectionContinuationReview.Type)["phase"] }>): JSX.Element =>
+  phase === "ready" ? <></> : <CardDescription>{preparationMessage[phase]}</CardDescription>;
 
 const Unavailable = ({ attempt }: Readonly<{ attempt: AttemptReference }>): JSX.Element => (
   <Card className="w-full max-w-md">
@@ -147,7 +150,7 @@ const ExpiringReview = ({
               : `Conectar ${review.institutionName}`}
           </h1>
         </CardTitle>
-        {expired ? null : <CardDescription>{preparationMessage[review.phase]}</CardDescription>}
+        {expired ? null : <PreparationNotice phase={review.phase} />}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p>No compartas claves bancarias, documentos de identidad ni números de cuenta en Fidy.</p>

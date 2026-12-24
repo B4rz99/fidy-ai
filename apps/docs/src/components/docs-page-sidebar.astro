@@ -17,7 +17,6 @@ const operationHeadings = [
 const catalogHeadings = [
   { slug: "operaciones", text: "Operaciones" },
   { slug: "por-dominio", text: "Por dominio" },
-  { slug: "permisos-y-acceso", text: "Permisos y acceso" },
 ];
 
 const schemaHeadings = [
@@ -81,12 +80,7 @@ const links = selectLinks();
     </ul>
   </nav>
   <div class="docs-agent-context">
-    <strong>Llévalo a tu agente</strong>
-    <p>
-      Abre o copia el contenido
-      <br />
-      en formato Markdown.
-    </p>
+    <strong>Markdown para tu agente</strong>
     {id === "" ? (
       <MarkdownActions />
     ) : (

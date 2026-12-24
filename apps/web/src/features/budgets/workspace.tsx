@@ -86,9 +86,7 @@ const BudgetFeedback = ({ props, controller }: ViewProps): JSX.Element => (
     <BudgetInlineRecovery controller={controller} />
     {props.report.initialized === false && props.report.statuses.length > 0 ? (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-muted-foreground">
-          Plan heredado del mes anterior. Sin acumulación de saldos.
-        </p>
+        <p className="text-sm text-muted-foreground">Plan heredado del mes anterior.</p>
         <Button
           contentLayout="wrap"
           variant="outline"
@@ -153,7 +151,6 @@ const BudgetPanel = ({
     }
     onClose={controller.closeEditor}
     title="Configurar presupuesto"
-    description="Categoría, importe y grupo del plan mensual."
   >
     {Option.match(controller.draft, {
       onNone: () => <BudgetSummary report={props.report} user={props.user} />,
@@ -399,10 +396,6 @@ export const BudgetWorkspace = (props: WorkspaceProps): JSX.Element => {
           <BudgetToolbar props={props} controller={controller} />
           <div className="budget-table-container">
             <div className="budget-table gap-4">
-              <p className="col-span-full text-sm text-muted-foreground">
-                Los grupos muestran solo categorías con presupuesto en la moneda del plan. El total
-                del mes incluye también los gastos sin presupuesto.
-              </p>
               <BudgetHead />
               {groups.map((group) => (
                 <BudgetGroup key={group} group={group} props={props} controller={controller} />

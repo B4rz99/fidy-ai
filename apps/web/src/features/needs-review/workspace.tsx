@@ -299,11 +299,7 @@ const ReviewUnavailable = ({
       {loading ? (
         <PendingRead label="Cargando elementos" />
       ) : (
-        <ReviewFullState
-          state="error"
-          title="No pudimos cargar los elementos"
-          description="Intenta cargar la bandeja de nuevo."
-        >
+        <ReviewFullState state="error" title="No pudimos cargar los elementos">
           <Button onClick={refresh}>Reintentar</Button>
         </ReviewFullState>
       )}
@@ -474,18 +470,10 @@ const ReadyInboxView = ({
   );
 };
 
-const emptyView = (filter: Filter): Readonly<{ title: string; description: string }> =>
+const emptyTitle = (filter: Filter): string =>
   filter === "pending"
-    ? {
-        title: "Sin pendientes en esta página",
-        description:
-          "Prueba con otros filtros o búsquedas para encontrar pendientes en esta página.",
-      }
-    : {
-        title: "Sin elementos del historial en esta página",
-        description:
-          "Prueba con otros filtros o búsquedas para encontrar elementos del historial en esta página.",
-      };
+    ? "Sin pendientes en esta página"
+    : "Sin elementos del historial en esta página";
 
 const EmptyInbox = ({
   filter,
@@ -501,12 +489,7 @@ const EmptyInbox = ({
   ) : (
     <ReviewFullState
       state={freshness === "refreshing" ? "loading" : "empty"}
-      title={caughtUp ? "Todo al día" : emptyView(filter).title}
-      description={
-        caughtUp
-          ? "Cuando haya material por completar, aparecerá aquí."
-          : emptyView(filter).description
-      }
+      title={caughtUp ? "Todo al día" : emptyTitle(filter)}
     >
       {null}
     </ReviewFullState>

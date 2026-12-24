@@ -177,11 +177,6 @@ actual foreground/background pair in both themes. Pastel indicators use dark
 text; alerts and status badges use their paired semantic foreground and subtle
 background. Pair state colors with labels or meaningful icons.
 
-The homepage slogan “Tu vida, más tranquila” retains its approved lime-on-peach
-treatment without a backing band. That pair is approximately 1.59:1 and is an
-accepted contrast debt, limited to the light homepage slogan. It does not relax
-contrast requirements for other text, controls, pages, or themes.
-
 | Role        | Treatment               | Meaning                      |
 | ----------- | ----------------------- | ---------------------------- |
 | Success     | Sage / semantic green   | Confirmed successful outcome |
@@ -219,7 +214,9 @@ relying on color or hover alone.
 Use Poppins with Arial and sans-serif fallbacks. Headings and action labels use
 600; body text uses 400. Keep headline tracking tight and body tracking neutral.
 Use the small set of roles consistently rather than accumulating one-off sizes.
-Lead sections with their actual heading; decorative eyebrows are not a default.
+Lead sections with their actual heading. Interfaces carry no taglines, helper text,
+eyebrows, subtitles or secondary labels; when a screen needs them to make sense, fix
+the layout, heading or label instead.
 
 The public-site display scale is:
 
@@ -305,7 +302,7 @@ These exceptions do not redefine all destructive controls.
 
 ### Inputs, choices, and calendars
 
-Use persistent labels, nearby helper text, and field-local errors. Placeholders
+Use persistent labels and field-local errors. Placeholders
 provide examples. Preserve entered values on failure and offer useful recovery.
 Short single-choice menus show the selected option; long lists add search and an
 explicit empty result. Multi-choice controls remain visibly distinct.
@@ -360,6 +357,8 @@ Avoid continuous decorative loops and preserve focus through state changes.
 
 - Reuse the shared palette, type roles, shapes, and interaction states across screens.
 - Keep financial meaning explicit in labels, Currency, and exact figures.
+- Let headings, labels and layout explain a screen; never add taglines, helper text
+  or secondary labels.
 - Use flat workspace planes; reserve cards and elevation for their defined roles.
 - Preserve readable text, contrast, focus, and reachable actions in both themes and
   at narrow widths, intermediate widths, and enlarged text.

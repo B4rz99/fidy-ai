@@ -14,7 +14,6 @@ export const ConnectionRecovery = ({
     <div ref={mounted} className="connection-recovery">
       <header className="connection-recovery-header">
         <FidyWordmark />
-        <span>Conexión con tu banco</span>
       </header>
       <main className="connection-recovery-content">
         <div className="connection-recovery-layout">
@@ -43,13 +42,9 @@ export const ConnectionRecovery = ({
             <ol>
               <li>
                 <strong>Vuelve a tu conversación con Fidy.</strong>
-                <br />
-                Busca donde solicitaste conectar tu banco.
               </li>
               <li>
                 <strong>Pide un nuevo enlace de conexión.</strong>
-                <br />
-                Abre el enlace completo cuando lo recibas.
               </li>
             </ol>
           </aside>

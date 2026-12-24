@@ -6,7 +6,7 @@
       "name": "fidy-ai-mutation-tools",
       "dependencies": {
         "fast-uri": "4.2.4",
-        "qs": "6.17.1",
+        "qs": "6.17.2",
       },
       "devDependencies": {
         "@stryker-mutator/api": "10.1.1",
@@ -32,7 +32,7 @@
     "minimatch": "11.0.10",
     "nanoid": "6.0.2",
     "postcss": "8.5.33",
-    "qs": "6.17.1",
+    "qs": "6.17.2",
     "vite": "8.3.8",
     "zod": "4.6.7",
   },
@@ -421,7 +421,7 @@
 
     "progress": ["progress@2.0.3", "", {}, "sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA=="],
 
-    "qs": ["qs@6.17.1", "", { "dependencies": { "es-define-property": "^1.0.1", "side-channel": "^1.1.1" } }, "sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA=="],
+    "qs": ["qs@6.17.2", "", { "dependencies": { "es-define-property": "^1.0.1", "side-channel": "^1.1.1" } }, "sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 

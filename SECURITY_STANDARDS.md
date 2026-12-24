@@ -183,8 +183,11 @@ uncertain code exchange. Provider tokens are used transiently and never persiste
 Request only `openid email`. Provider verification approves the initiating pairing; only Browser
 Login mints a session. Signup commits all owner records and proof consumption together; concurrent
 or stale consumption rejects. Returning authentication does not reinstate withdrawn Consent.
-Authorization codes cross only their exact `/providers/google/callback` or `/providers/microsoft/callback`; the callback immediately returns a
-no-store/no-referrer 303 to a parameter-free first-party page. Automatic Worker invocation logs are
+Authorization codes cross only their exact `/providers/google/callback`, `/providers/microsoft/callback` or `/providers/apple/callback`; the callback immediately returns a
+no-store/no-referrer 303 to a parameter-free first-party page. Apple posts its callback cross-site;
+that POST only returns a no-store/no-referrer 303 to its own GET with `state`, `code` and `error`.
+The native Apple sheet issues an identity token to the app without a redirect or authorization code,
+so PKCE does not apply there; the one-use nonce and the app's private pairing verifier bind it. Automatic Worker invocation logs are
 disabled; application/provider telemetry must exclude URLs, bodies, tokens and claims. Edge log
 products and tail consumers must also exclude callback query strings before real provider use.
 Lost recovery responses cannot be redisclosed or recreated through completion replay. A fresh provider

@@ -224,7 +224,7 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
 ) {
   static readonly make = (
     input: Readonly<{
-      provider: "google" | "microsoft";
+      provider: Parameters<typeof oidcHttp>[0]["provider"];
       clientId: string;
       clientSecret: Redacted.Redacted<string>;
       redirectUri: string;

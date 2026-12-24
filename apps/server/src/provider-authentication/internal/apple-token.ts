@@ -1,8 +1,11 @@
-import { Clock, DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { Clock, ConfigProvider, DateTime, Effect, Option, Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
-import { jwtVerify } from "jose";
-import { AppleSigningKeysHttp } from "~/outbound-http/operations";
+import { SignJWT, importPKCS8, jwtVerify } from "jose";
+import { AppleSigningKeysHttp, ProviderOidcHttp } from "~/outbound-http/operations";
 import { AppleIdentityToken } from "~/provider-authentication/declarations";
+import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
+import { loadApplePrivateKey } from "~/secret-material/operations";
+import { exchangeToken } from "./code-exchange";
 import { providerConfiguration } from "./configuration";
 import {
   issuanceRefusal,
@@ -92,21 +95,69 @@ export const verifyAppleIdentityToken = Effect.fn("verifyAppleIdentityToken")(fu
   };
 });
 
-export const validateAppleToken = (
-  input: Validation
-): Effect.Effect<
+const clientSecretLifetimeSeconds = 300;
+
+const signingAlgorithm = "ES256";
+
+const appleClientSecret = Effect.fn("appleClientSecret")(
+  function* (environment: ProviderConfiguration, clientId: string) {
+    const privateKey = yield* loadApplePrivateKey.pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(environment))
+    );
+
+    const key = yield* Effect.tryPromise(() =>
+      importPKCS8(Redacted.value(privateKey), signingAlgorithm)
+    );
+
+    const issuedAt = Math.floor((yield* Clock.currentTimeMillis) / millisecondsPerSecond);
+
+    const secret = yield* Effect.tryPromise(() =>
+      new SignJWT()
+        .setProtectedHeader({ alg: signingAlgorithm, kid: environment.APPLE_KEY_ID ?? "" })
+        .setIssuer(environment.APPLE_TEAM_ID ?? "")
+        .setSubject(clientId)
+        .setAudience(appleIssuer)
+        .setIssuedAt(issuedAt)
+        .setExpirationTime(issuedAt + clientSecretLifetimeSeconds)
+        .sign(key)
+    );
+
+    return Redacted.make(secret);
+  },
+  Effect.mapError(() => verificationRefusal("configuration_invalid"))
+);
+
+export const validateAppleToken = Effect.fn("validateAppleToken")(function* ({
+  environment,
+  query,
+  verifier,
+  attempt,
+}: Validation): Effect.fn.Return<
   VerifiedProviderIdentity,
   ProviderVerificationFailure | "invalid",
   HttpClient.HttpClient
-> => {
-  const token = Schema.decodeOption(AppleIdentityToken)(input.query.get("id_token") ?? "");
+> {
+  const code = query.get("code");
 
-  return Option.isNone(token)
-    ? Effect.fail("invalid" as const)
-    : verifyAppleIdentityToken({
-        token: Redacted.make(token.value),
-        audience: providerConfiguration({ environment: input.environment, provider: "apple" })
-          .clientId,
-        nonce: input.attempt.nonce,
-      });
-};
+  if (code === null) return yield* Effect.fail("invalid" as const);
+  const { clientId, redirectUri } = providerConfiguration({ environment, provider: "apple" });
+
+  const http = yield* ProviderOidcHttp.make({
+    provider: "apple",
+    clientId,
+    clientSecret: yield* appleClientSecret(environment, clientId),
+    redirectUri,
+  });
+
+  const { id_token: idToken } = yield* exchangeToken({ http, code, verifier });
+
+  const token = yield* Schema.decodeEffect(AppleIdentityToken)(idToken).pipe(
+    Effect.mapError(() => verificationRefusal("token_response_invalid"))
+  );
+
+  return yield* verifyAppleIdentityToken({
+    token: Redacted.make(token),
+    audience: clientId,
+    nonce: attempt.nonce,
+  });
+});

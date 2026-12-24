@@ -21,6 +21,12 @@ export const providerJson = ({
   return Response.json(body, { status, headers: result });
 };
 
+const authorizationEndpoints = {
+  google: "https://accounts.google.com/o/oauth2/v2/auth",
+  microsoft: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+  apple: "https://appleid.apple.com/auth/authorize",
+} as const;
+
 export const authorizationUrl = ({
   environment,
   provider,
@@ -36,26 +42,7 @@ export const authorizationUrl = ({
 }>): string => {
   const configuration = providerConfiguration({ environment, provider });
 
-  if (provider === "apple") {
-    const apple = new URL("https://appleid.apple.com/auth/authorize");
-    apple.search = new URLSearchParams({
-      client_id: configuration.clientId,
-      redirect_uri: configuration.redirectUri,
-      response_type: "code id_token",
-      response_mode: "form_post",
-      scope: "email",
-      state,
-      nonce,
-    }).toString();
-
-    return apple.href;
-  }
-
-  const authorization = new URL(
-    provider === "google"
-      ? "https://accounts.google.com/o/oauth2/v2/auth"
-      : "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
-  );
+  const authorization = new URL(authorizationEndpoints[provider]);
 
   authorization.search = new URLSearchParams({
     client_id: configuration.clientId,
@@ -66,6 +53,7 @@ export const authorizationUrl = ({
     nonce,
     code_challenge: Base64Url.encode(challenge),
     code_challenge_method: "S256",
+    ...(provider === "apple" ? { response_mode: "form_post" } : {}),
   }).toString();
 
   return authorization.href;
@@ -136,9 +124,9 @@ export const verifierCookie = ({
   provider: AuthenticationProvider;
   verifier: string;
 }>): string => {
-  const { cookieName, cookieSameSite } = providerConfiguration({ environment, provider });
+  const { cookieName } = providerConfiguration({ environment, provider });
 
-  return `${cookieName}=${verifier}; Path=/; HttpOnly; Secure; SameSite=${cookieSameSite}; Max-Age=600`;
+  return `${cookieName}=${verifier}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
 };
 
 export const appTicketResponse = (ticket: string): Response =>

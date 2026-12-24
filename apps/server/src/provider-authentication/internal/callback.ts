@@ -73,14 +73,36 @@ const redirectHeaders = ({
     "referrer-policy": "no-referrer",
   };
 
-  const { cookieName, cookieSameSite } = providerConfiguration({ environment, provider });
+  const { cookieName } = providerConfiguration({ environment, provider });
 
   return clearCookie
     ? {
         ...headers,
-        "set-cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=${cookieSameSite}; Max-Age=0`,
+        "set-cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
       }
     : headers;
+};
+
+const formPostParameters = ["state", "code", "error"] as const;
+
+export const formPostRedirect = ({
+  environment,
+  provider,
+  form,
+}: Omit<ProviderReturn, "carrier"> & Readonly<{ form: URLSearchParams }>): Response => {
+  const location = new URL(providerConfiguration({ environment, provider }).redirectUri);
+  location.search = new URLSearchParams(
+    formPostParameters.flatMap((name) => form.getAll(name).map((value) => [name, value]))
+  ).toString();
+
+  return new Response(null, {
+    status: redirectStatus,
+    headers: {
+      location: location.href,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });
 };
 
 export const callbackRedirect = (

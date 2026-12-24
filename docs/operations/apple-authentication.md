@@ -15,19 +15,37 @@ sets `usesAppleSignIn`.
 ## Web
 
 Create a Services ID with Sign in with Apple, domain `api.fidyapp.com` and return URL
-`https://api.fidyapp.com/providers/apple/callback`. Store it as the `APPLE_SERVICES_ID` workflow
-secret; Alchemy fixes `APPLE_REDIRECT_URI` to that callback. The web flow requests `code id_token`
-with `form_post` and verifies the posted identity token with the Services ID as audience, so no
-client secret or signing key is needed for login. A missing Services ID or mismatched callback
-fails closed and the web Apple button reports the provider as unavailable.
+`https://api.fidyapp.com/providers/apple/callback`, and a Sign in with Apple private key. Supply
+these Production workflow secrets:
+
+| Secret              | Value                                      |
+| ------------------- | ------------------------------------------ |
+| `APPLE_SERVICES_ID` | Services ID, the web client ID             |
+| `APPLE_TEAM_ID`     | Apple Developer Team ID                    |
+| `APPLE_KEY_ID`      | Key ID of the private key                  |
+| `APPLE_PRIVATE_KEY` | Full contents of the downloaded `.p8` file |
+
+Alchemy passes the key as a redacted Core secret binding and fixes `APPLE_REDIRECT_URI` to that
+callback. Any missing value or mismatched callback fails closed: the web Apple button reports the
+provider as unavailable, and the iOS app keeps working.
+
+The web flow is a server code flow with S256 PKCE. Apple returns the code with `form_post` because
+Fidy requests the email scope. That cross-site POST carries no `SameSite=Lax` cookie, so the callback
+answers it with a 303 to its own GET, which carries only `state`, `code` and `error`. The GET
+exchanges the code with the cookie's verifier and a five-minute client secret signed with the key,
+then verifies the returned identity token with the Services ID as audience.
+
+Apple's documentation does not mention PKCE. An
+[independent test with a real account](https://github.com/polhem-dev/polhem-oauth2/blob/main/docs/adr/adr-009-sign-in-with-apple.md)
+on 2026-10-20 found that Apple refuses a mismatched verifier with `invalid_grant`.
 
 ## Pending Apple Developer account
 
 - [ ] Confirm the Apple Team, the App ID capability and the bundle ID audience.
-- [ ] Create the Services ID and verify the domain and return URL.
+- [ ] Create the Services ID and private key, and verify the domain and return URL.
+- [ ] Confirm that Apple refuses a code exchange with the wrong PKCE verifier.
 - [ ] Exercise real Apple signup and login on a device and on the web, including Hide My Email.
-- [ ] Add Apple token revocation at erasure and Apple account-deletion notifications; both need a
-      Sign in with Apple key.
+- [ ] Add Apple token revocation at erasure and Apple account-deletion notifications.
 
 Protocol references:
 [Authenticating users with Sign in with Apple](https://developer.apple.com/documentation/signinwithapple/authenticating-users-with-sign-in-with-apple),

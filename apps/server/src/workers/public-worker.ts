@@ -285,7 +285,6 @@ const postPaths = new Set<string>([
   betaProPath,
   pricePublicationPath,
   "/web/privacy/erasure",
-  appleProviderPaths.callback,
   microsoftProviderPaths.start,
   microsoftProviderPaths.status,
   microsoftProviderPaths.complete,
@@ -342,6 +341,7 @@ const ownedPaths = new Set<string>([
   browserSessionBindingPath,
   providerPaths.disclosure,
   microsoftProviderPaths.callback,
+  appleProviderPaths.callback,
   providerPaths.callback,
   "/health",
   listCategoriesPath,
@@ -390,6 +390,8 @@ const specialMethods = (path: string): Option.Option<ReadonlyArray<string>> => {
   if (Option.isSome(browserTransport)) return Option.some([browserTransport.value.method]);
 
   if (oauthPath(path)) return Option.some(oauthMethods(path));
+
+  if (path === appleProviderPaths.callback) return Option.some(["GET", "POST"]);
 
   if (refundSupportPath(path)) return Option.some(refundMethods(path));
 
@@ -642,6 +644,7 @@ const preservesCoreQuery = (path: string): boolean =>
   dedicatedBrowserPath(path) ||
   path === providerPaths.callback ||
   path === microsoftProviderPaths.callback ||
+  path === appleProviderPaths.callback ||
   appProviderAuthorizations.includes(path);
 
 const patSourcePath = (path: string): boolean =>

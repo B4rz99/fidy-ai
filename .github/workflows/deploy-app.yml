@@ -61,6 +61,9 @@ jobs:
       MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
       MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
       APPLE_SERVICES_ID: ${{ secrets.APPLE_SERVICES_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
       WOMPI_ENVIRONMENT: ${{ secrets.WOMPI_ENVIRONMENT }}
       WOMPI_PUBLIC_KEY: ${{ secrets.WOMPI_PUBLIC_KEY }}
       WOMPI_PRIVATE_KEY: ${{ secrets.WOMPI_PRIVATE_KEY }}

@@ -24,6 +24,12 @@ const credentialEvidence = [
     testName: "keeps configured Google credentials and protocol proofs out of exported diagnostics",
   },
   {
+    configuration: "APPLE_PRIVATE_KEY",
+    testFile: "apps/server/src/provider-authentication/apple.adapter.test.ts",
+    testName:
+      "keeps the configured Apple private key and protocol proofs out of exported diagnostics",
+  },
+  {
     configuration: "RESEND_API_KEY",
     testFile: "apps/server/src/outbound-http/operations.test.ts",
     testName: "owns the Resend delivery destination, authorization, and idempotency",

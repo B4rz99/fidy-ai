@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 export const fixtureTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 export const issuerOf = (company: string): string =>
@@ -10,3 +12,14 @@ export const fixtureProviderIssuers = {
 } as const;
 
 export const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-token";
+
+export const appleSigningIdentity = { teamId: "FIXTURETEAM", keyId: "FIXTUREKEY" } as const;
+
+export const AppleFixtureCode = Schema.Struct({
+  nonce: Schema.String,
+  subject: Schema.String,
+  audience: Schema.String,
+  scenario: Schema.String,
+  challenge: Schema.String,
+  redirectUri: Schema.String,
+}).pipe(Schema.fromJsonString);

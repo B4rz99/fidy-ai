@@ -32,6 +32,7 @@ import {
   authorizationUrl,
   callbackRedirect,
   cookieVerifier,
+  formPostRedirect,
   prepareAttempt,
   providerConfiguration,
   providerRejectionReason,
@@ -547,7 +548,7 @@ const handOff = Effect.fn(function* (
 const getProvider = Effect.fn(function* (
   request: Request,
   environment: Environment,
-  provider: SheetProvider
+  provider: AuthenticationProvider
 ) {
   const url = new URL(request.url);
 
@@ -568,6 +569,7 @@ const formContentType = "application/x-www-form-urlencoded";
 
 const appleFormCallback = Effect.fn(function* (request: Request, environment: Environment) {
   if (
+    !providerConfiguration({ environment, provider: "apple" }).configured ||
     request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== formContentType
   ) {
     return invalidProvider();
@@ -587,9 +589,10 @@ const appleFormCallback = Effect.fn(function* (request: Request, environment: En
 
   if (Option.isNone(body)) return invalidProvider();
 
-  return yield* callback(request, environment, {
+  return formPostRedirect({
+    environment,
     provider: "apple",
-    query: new URLSearchParams(new TextDecoder().decode(body.value)),
+    form: new URLSearchParams(new TextDecoder().decode(body.value)),
   });
 });
 
@@ -723,10 +726,8 @@ export const providerRequest = Effect.fn(function* (request: Request, environmen
     return yield* nativeAppleRequest(request, environment);
   }
 
-  if (path === appleProviderPaths.callback) {
-    return request.method === "POST"
-      ? yield* appleFormCallback(request, environment)
-      : invalidProvider();
+  if (path === appleProviderPaths.callback && request.method === "POST") {
+    return yield* appleFormCallback(request, environment);
   }
 
   const web = webProvider(path);
@@ -737,9 +738,7 @@ export const providerRequest = Effect.fn(function* (request: Request, environmen
   const paths = webProviderPaths[provider];
 
   if (request.method === "GET") {
-    return provider === "apple"
-      ? invalidProvider()
-      : yield* getProvider(request, environment, provider);
+    return yield* getProvider(request, environment, provider);
   }
 
   return yield* postProvider(request, environment, { provider, carrier: "browser", paths });

@@ -11,7 +11,7 @@ import {
   linkFixtureProviders,
   prepareFixtureUser,
 } from "~/web-session/app-login.test-fixture";
-import { appleIdentityTokenUrl } from "~/directory/oidc-issuers.test-fixture";
+import { AppleFixtureCode, appleIdentityTokenUrl } from "~/directory/oidc-issuers.test-fixture";
 import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import { appPairings, drained } from "./app-pairing.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
@@ -249,12 +249,54 @@ const providerRoutes = Effect.fn(function* (runtime: Miniflare) {
   return yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"));
 });
 
-const formCallback = (
+const formCallback = Effect.fn(function* (
   runtime: Miniflare,
   form: Readonly<Record<string, string>>,
   cookie: string
-): Effect.Effect<Response> =>
-  formPost({ runtime, path: appleProviderPaths.callback, origin: appleOrigin, form, cookie });
+) {
+  const posted = yield* formPost({
+    runtime,
+    path: appleProviderPaths.callback,
+    origin: appleOrigin,
+    form,
+    cookie: "",
+  });
+
+  expect(posted.status).toBe(redirectStatus);
+  expect(posted.headers.get("set-cookie")).toBeNull();
+  yield* drained(posted);
+  const location = new URL(posted.headers.get("location") ?? "");
+  expect(location.origin + location.pathname).toBe(api + appleProviderPaths.callback);
+  expect([...location.searchParams.keys()].toSorted()).toEqual(["code", "state"]);
+
+  return yield* native(() =>
+    runtime.dispatchFetch(location.href, {
+      headers: { "CF-Connecting-IP": "192.0.2.9", cookie },
+      redirect: "manual",
+    })
+  );
+});
+
+const webAudience = "test-browser-client";
+
+type Grant = Identity & Partial<Readonly<{ challenge: string }>>;
+
+const appleCode = (authorization: URL, identity: Grant): string =>
+  Schema.encodeSync(AppleFixtureCode)({
+    nonce: authorization.searchParams.get("nonce") ?? "",
+    challenge: authorization.searchParams.get("code_challenge") ?? "",
+    redirectUri: authorization.searchParams.get("redirect_uri") ?? "",
+    ...identity,
+  });
+
+const appleForm = (
+  authorization: URL,
+  identity: Grant
+): Readonly<{ state: string; code: string; user: string }> => ({
+  state: authorization.searchParams.get("state") ?? "",
+  code: appleCode(authorization, identity),
+  user: JSON.stringify({ email: "private@example.test" }),
+});
 
 const signsUpOnTheWeb = Effect.fn(function* () {
   const runtime = yield* (yield* nativeBrowserPlatform)();
@@ -265,20 +307,18 @@ const signsUpOnTheWeb = Effect.fn(function* () {
     "https://appleid.apple.com/auth/authorize"
   );
   expect(authorization.searchParams.get("response_mode")).toBe("form_post");
-  expect(authorization.searchParams.get("response_type")).toBe("code id_token");
-  expect(authorization.searchParams.get("scope")).toBe("email");
+  expect(authorization.searchParams.get("response_type")).toBe("code");
+  expect(authorization.searchParams.get("scope")).toBe("openid email");
   expect(authorization.searchParams.get("redirect_uri")).toBe(api + appleProviderPaths.callback);
-  expect(authorization.searchParams.has("code_challenge")).toBe(false);
+  expect(authorization.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(authorization.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/u);
   expect(cookie).toMatch(/^__Host-fidy_apple=[A-Za-z0-9_-]{43}$/u);
 
-  const state = authorization.searchParams.get("state") ?? "";
-
-  const idToken = yield* appleToken(runtime, authorization.searchParams.get("nonce") ?? "", {
+  const form = appleForm(authorization, {
     ...appleUser("001234.web-user"),
-    audience: "test-browser-client",
+    audience: webAudience,
   });
 
-  const form = { state, code: "c0de", id_token: idToken };
   const foreign = yield* formCallback(runtime, form, "");
   expect(foreign.status).toBe(redirectStatus);
   yield* drained(foreign);
@@ -305,31 +345,24 @@ const signsUpOnTheWeb = Effect.fn(function* () {
   expect(yield* providerRoutes(runtime)).toEqual([{ n: 1 }]);
 });
 
-const webAudience = "test-browser-client";
-
 const webRefusals = [
   ["a bad signature", { scenario: "signature", audience: webAudience }],
   ["the app bundle audience", { scenario: "valid", audience: appleAppAudience }],
   ["another nonce", { scenario: "nonce", audience: webAudience }],
+  [
+    "a code issued for another verifier",
+    { scenario: "valid", audience: webAudience, challenge: "A".repeat(43) },
+  ],
 ] as const;
 
-const refusesOnTheWeb = Effect.fn(function* (
-  _: string,
-  { scenario, audience }: (typeof webRefusals)[number][1]
-) {
+const refusesOnTheWeb = Effect.fn(function* (_: string, identity: Omit<Grant, "subject">) {
   const runtime = yield* (yield* nativeBrowserPlatform)();
   const { post: browserPost, begin } = browser(runtime);
   const { proof, authorization, cookie } = yield* begin("apple");
 
-  const idToken = yield* appleToken(runtime, authorization.searchParams.get("nonce") ?? "", {
-    subject: "001234.web-refused",
-    scenario,
-    audience,
-  });
-
   const returned = yield* formCallback(
     runtime,
-    { state: authorization.searchParams.get("state") ?? "", code: "c0de", id_token: idToken },
+    appleForm(authorization, { subject: "001234.web-refused", ...identity }),
     cookie
   );
 
@@ -355,15 +388,9 @@ const logsInOnTheWebAfterSigningUpOnIphone = Effect.fn(function* () {
   const { post: browserPost, begin } = loginOnlyBrowser(runtime);
   const { proof, authorization, cookie } = yield* begin("apple");
 
-  const idToken = yield* appleToken(runtime, authorization.searchParams.get("nonce") ?? "", {
-    subject,
-    scenario: "valid",
-    audience: webAudience,
-  });
-
   const returned = yield* formCallback(
     runtime,
-    { state: authorization.searchParams.get("state") ?? "", code: "c0de", id_token: idToken },
+    appleForm(authorization, { subject, scenario: "valid", audience: webAudience }),
     cookie
   );
 
@@ -387,7 +414,7 @@ const startedWebCookie = Effect.fn(function* () {
 
   expect(started.status).toBe(okStatus);
   expect(started.headers.get("set-cookie")).toMatch(
-    /^__Host-fidy_apple=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=None; Max-Age=600$/u
+    /^__Host-fidy_apple=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/u
   );
   yield* drained(started);
 });
@@ -424,6 +451,46 @@ const refusesOtherCrossSiteOrigins = Effect.fn(function* () {
   ]);
 });
 
+const keepsAppleSecretsOutOfDiagnostics = Effect.fn(function* () {
+  const logs: Array<string> = [];
+  const runtime = yield* (yield* nativeBrowserPlatform)("1000000000", logs);
+  const { post: browserPost, begin } = browser(runtime);
+
+  const { APPLE_PRIVATE_KEY } = yield* native(() =>
+    runtime.getBindings<{ APPLE_PRIVATE_KEY: string }>("core")
+  );
+
+  const attempt = Effect.fn(function* (identity: Grant) {
+    const { proof, authorization, cookie } = yield* begin("apple");
+    const form = appleForm(authorization, identity);
+    yield* drained(yield* formCallback(runtime, form, cookie));
+    const status = yield* browserPost(appleProviderPaths.status, proof);
+    const secrets = [form.state, form.code, cookie.split("=")[1] ?? "", identity.subject];
+
+    return { status: yield* native(() => status.json()), secrets };
+  });
+
+  const identity = { scenario: "valid", audience: webAudience };
+  const verified = yield* attempt({ ...identity, subject: "001234.private-verified" });
+
+  const refused = yield* attempt({
+    ...identity,
+    subject: "001234.private-refused",
+    challenge: "A".repeat(43),
+  });
+
+  expect(verified.status).toEqual({ status: "verified" });
+  expect(refused.status).toEqual({ status: "rejected" });
+  const diagnostics = logs.join("\n");
+  expect(diagnostics).toContain("token_invalid_grant");
+  const keyBody = APPLE_PRIVATE_KEY.split("\n")[1] ?? "";
+  expect(keyBody).not.toBe("");
+
+  for (const secret of [keyBody, ...verified.secrets, ...refused.secrets]) {
+    expect(diagnostics).not.toContain(secret);
+  }
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Apple", (it) => {
   it.effect(
     "signs the app up and in with an Apple identity token bound by issuer and subject, accepting a private relay address",
@@ -442,10 +509,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
     signsUpOnTheWeb
   );
 
-  it.effect(
-    "sends the web browser-binding cookie on Apple's cross-site form post",
-    startedWebCookie
-  );
+  it.effect("confines the web PKCE verifier to a SameSite=Lax cookie", startedWebCookie);
 
   it.effect.each(webRefusals)(
     "refuses an Apple web callback carrying %s before any User or session exists",
@@ -460,5 +524,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
   it.effect(
     "refuses Apple's origin on every route but its callback, and any other cross-site origin on the callback",
     refusesOtherCrossSiteOrigins
+  );
+
+  it.effect(
+    "keeps the configured Apple private key and protocol proofs out of exported diagnostics",
+    keepsAppleSecretsOutOfDiagnostics
   );
 });

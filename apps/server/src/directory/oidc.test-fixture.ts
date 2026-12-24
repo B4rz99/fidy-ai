@@ -1,9 +1,13 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { SignJWT, exportJWK, generateKeyPair } from "jose";
+import { type JWK, SignJWT, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
+import { Base64Url } from "effect/encoding";
+import { digestBytes } from "~/secret-material/secret-material";
 import { answerEntries, recordEntry } from "~/test-support/fixture-ledger.test-fixture";
 import {
+  AppleFixtureCode,
   appleIdentityTokenUrl,
+  appleSigningIdentity,
   issuerOf,
   fixtureTenant as tenant,
 } from "./oidc-issuers.test-fixture";
@@ -39,7 +43,7 @@ let jwksTenant = "{tenantid}";
 
 export { FixtureLedger } from "~/test-support/fixture-ledger.test-fixture";
 
-type OidcEnvironment = Readonly<{ LEDGER: DurableObjectNamespace }>;
+type OidcEnvironment = Readonly<{ LEDGER: DurableObjectNamespace; APPLE_PUBLIC_KEY: JWK }>;
 
 const mailbox = (address: string): string => "mailbox:" + address;
 
@@ -152,11 +156,12 @@ const appleEmail = (scenario: string): Readonly<Record<string, string>> => {
     : { email: "shared@example.test" };
 };
 
-const appleIdentityToken = Effect.fn(function* (request: Request) {
-  const { nonce, subject, audience, scenario } = yield* Schema.decodeUnknownEffect(
-    AppleIdentityRequest
-  )(yield* Effect.tryPromise(() => request.json()));
-
+const appleIdentityToken = Effect.fn(function* ({
+  nonce,
+  subject,
+  audience,
+  scenario,
+}: typeof AppleIdentityRequest.Type) {
   const now = Math.floor((yield* Clock.currentTimeMillis) / millisecondsPerSecond);
 
   const keys = yield* Effect.tryPromise(() =>
@@ -176,7 +181,46 @@ const appleIdentityToken = Effect.fn(function* (request: Request) {
     .setIssuedAt(scenario === "future" ? futureIssuedAt : now)
     .setExpirationTime(scenario === "expiry" ? now - 100 : now + tokenLifetimeSeconds);
 
-  return new Response(yield* Effect.tryPromise(() => token.sign(keys.privateKey)));
+  return yield* Effect.tryPromise(() => token.sign(keys.privateKey));
+});
+
+const appleClientAuthenticated = (form: URLSearchParams, publicKey: JWK): Effect.Effect<boolean> =>
+  Effect.tryPromise(() =>
+    importJWK(publicKey, "ES256").then((key) =>
+      jwtVerify(form.get("client_secret") ?? "", key, {
+        algorithms: ["ES256"],
+        issuer: appleSigningIdentity.teamId,
+        subject: form.get("client_id") ?? "",
+        audience: "https://appleid.apple.com",
+        requiredClaims: ["iat", "exp"],
+      })
+    )
+  ).pipe(
+    Effect.map(({ protectedHeader }) => protectedHeader.kid === appleSigningIdentity.keyId),
+    Effect.orElseSucceed(() => false)
+  );
+
+const appleExchange = Effect.fn(function* (request: Request, publicKey: JWK) {
+  const form = new URLSearchParams(yield* Effect.tryPromise(() => request.text()));
+
+  if (!(yield* appleClientAuthenticated(form, publicKey))) {
+    return Response.json({ error: "invalid_client" }, { status: 400 });
+  }
+
+  const code = Schema.decodeUnknownOption(AppleFixtureCode)(form.get("code"));
+  const verifier = new TextEncoder().encode(form.get("code_verifier") ?? "");
+  const challenge = Base64Url.encode(yield* digestBytes(verifier));
+
+  if (
+    Option.isNone(code) ||
+    code.value.challenge !== challenge ||
+    code.value.redirectUri !== form.get("redirect_uri") ||
+    form.get("grant_type") !== "authorization_code"
+  ) {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+
+  return Response.json({ id_token: yield* appleIdentityToken(code.value) });
 });
 
 const acceptMail = Effect.fn(function* (request: Request, ledger: DurableObjectNamespace) {
@@ -292,19 +336,27 @@ const redirectedIssuerResponse = (url: string): Option.Option<Response> => {
   return Option.none();
 };
 
-const mintedToken = Effect.fn(function* (request: Request) {
+const mintedToken = Effect.fn(function* (request: Request, applePublicKey: JWK) {
   if (tokens.has(request.url) && request.method === "POST") {
     return Option.some(yield* makeToken(request));
   }
 
-  return request.url === appleIdentityTokenUrl
-    ? Option.some(yield* appleIdentityToken(request))
-    : Option.none<Response>();
+  if (request.url === "https://appleid.apple.com/auth/token" && request.method === "POST") {
+    return Option.some(yield* appleExchange(request, applePublicKey));
+  }
+
+  if (request.url !== appleIdentityTokenUrl) return Option.none<Response>();
+
+  const identity = yield* Schema.decodeUnknownEffect(AppleIdentityRequest)(
+    yield* Effect.tryPromise(() => request.json())
+  );
+
+  return Option.some(new Response(yield* appleIdentityToken(identity)));
 });
 
 export class BrowserOidcFixture extends WorkerEntrypoint<OidcEnvironment> {
   override fetch(request: Request): Promise<Response> {
-    const ledger = this.env.LEDGER;
+    const { LEDGER: ledger, APPLE_PUBLIC_KEY: applePublicKey } = this.env;
 
     return Effect.runPromise(
       Effect.gen(function* () {
@@ -319,7 +371,7 @@ export class BrowserOidcFixture extends WorkerEntrypoint<OidcEnvironment> {
 
         if (Option.isSome(kapso)) return kapso.value;
 
-        const issued = yield* mintedToken(request);
+        const issued = yield* mintedToken(request, applePublicKey);
 
         if (Option.isSome(issued)) return issued.value;
 

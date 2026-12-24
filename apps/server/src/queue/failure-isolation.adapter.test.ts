@@ -127,17 +127,20 @@ const seed = Effect.fn(function* () {
 
   const namespace = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
+  const inFlightStubs = new Set<ReturnType<typeof namespace.getByName>>();
+
   const users: NonNullable<CoreQueueEnvironment["USER_STORE"]> = {
     getByName: (name) => ({
       fetch: (input, init): Promise<Response> => {
         const request = new Request(input, init);
+        const stub = namespace.getByName(name);
+        inFlightStubs.add(stub);
 
         return request
           .text()
-          .then((body) =>
-            namespace.getByName(name).fetch(request.url, { method: request.method, body })
-          )
-          .then((response) => new Response(null, { status: response.status }));
+          .then((body) => stub.fetch(request.url, { method: request.method, body }))
+          .then((response) => new Response(null, { status: response.status }))
+          .finally(() => inFlightStubs.delete(stub));
       },
     }),
   };

@@ -1,7 +1,5 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
-import { Key01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { DateTime, Match, Option, Predicate } from "effect";
 import { type JSX, type ReactNode, type RefCallback } from "react";
 import { type ActivePATList, type ActivePATMetadata, patScopeCopy } from "@/transport/client";
@@ -351,9 +349,6 @@ const ActivePATHeading = ({
   controller: RevocationController;
 }>): JSX.Element => (
   <div className="settings-access-heading">
-    <span className="settings-section-icon">
-      <HugeiconsIcon icon={Key01Icon} size={28} strokeWidth={1.5} aria-hidden="true" />
-    </span>
     <h2 className="settings-section-title" id="active-pats-title">
       Tokens activos
     </h2>

@@ -93,7 +93,7 @@
 }
 [data-access-principal] [data-access-heading] {
   font-size: 34px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 [data-access-intro] {
   font-size: 14px;
@@ -511,9 +511,6 @@
   opacity: 1;
 }
 
-[data-access-signup] [data-access-intro] {
-  margin-bottom: 0;
-}
 [data-access-consent] {
   margin: 26px 0 24px;
   padding: 0;
@@ -605,6 +602,9 @@
 }
 [data-access-flow] [data-access-action="primary"] {
   margin-top: 12px;
+}
+[data-access-flow] [data-access-input] + [data-access-action="primary"] {
+  margin-top: 24px;
 }
 [data-access-flow] [data-access-code] {
   margin: 24px 0 10px;

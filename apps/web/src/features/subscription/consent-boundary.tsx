@@ -7,7 +7,7 @@ import { type JSX, type ReactNode, useState } from "react";
 import { useSession } from "@/session/session-context";
 import { type CanonicalQueryState, presentCanonicalQuery } from "@/transport/canonical-query";
 import type { ProcessingConsentStatus } from "@/transport/client";
-import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { Alert, AlertActions, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 
 const ConsentRequired = ({ revoked }: Readonly<{ revoked: boolean }>): JSX.Element => (
@@ -17,11 +17,11 @@ const ConsentRequired = ({ revoked }: Readonly<{ revoked: boolean }>): JSX.Eleme
         ? "Autoriza de nuevo el tratamiento de datos para activar Pro"
         : "Autoriza el tratamiento de datos para activar Pro"}
     </AlertTitle>
-    <AlertDescription>
+    <AlertActions>
       <Button render={<Link to="/settings/privacy" />} size="sm">
         Revisar privacidad
       </Button>
-    </AlertDescription>
+    </AlertActions>
   </Alert>
 );
 

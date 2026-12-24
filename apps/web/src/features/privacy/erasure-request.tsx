@@ -1,5 +1,3 @@
-import { Delete02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Effect, Predicate } from "effect";
 import { type JSX, type ReactNode, useState } from "react";
@@ -10,13 +8,11 @@ import { Checkbox } from "@/ui/components/checkbox";
 
 const ErasureSection = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
   <section className="settings-section" aria-label="Solicitud de eliminación">
-    <div className="settings-section-icon">
-      <HugeiconsIcon icon={Delete02Icon} size={32} aria-hidden="true" />
-    </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Eliminar tus datos</h2>
       <p className="settings-section-description">
-        Al confirmar se bloquean nuevas operaciones y comienza la eliminación.
+        Al confirmar se bloquean nuevas operaciones y comienza la eliminación; las copias de
+        respaldo y los proveedores pueden tardar más.
       </p>
       <div className="settings-section-actions">{children}</div>
     </div>

@@ -73,7 +73,7 @@ const CurrencySpendingChart = ({
         </BarChart>
       </DashboardChart>
       <div className="dashboard-chart-footer">
-        {periodLabel({ period: data.appliedPeriod, locale })} · {currency}
+        {periodLabel({ period: data.appliedPeriod, locale })}
       </div>
     </section>
   );
@@ -96,7 +96,7 @@ export const SpendingChart = ({
 
   if (currencies.length === 0) {
     return (
-      <Empty className="border">
+      <Empty>
         <EmptyHeader>
           <EmptyTitle>No hay transacciones en este periodo</EmptyTitle>
         </EmptyHeader>

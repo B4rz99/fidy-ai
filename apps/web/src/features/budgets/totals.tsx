@@ -14,12 +14,7 @@ export const BudgetTotals = ({
         aria-label={`Gasto total del mes ${figure.currency}`}
         className="budget-tracks mt-3 gap-3 border-t pt-3"
       >
-        <p className="col-span-full font-medium">{figure.currency}</p>
-        <p className="col-span-full text-sm">
-          Con presupuesto: {figure.budgetedExpenses} + sin presupuesto: {figure.unbudgetedExpenses}{" "}
-          = {figure.expenses}
-        </p>
-        <span>Total del mes</span>
+        <h3 className="font-medium">{figure.currency}</h3>
         <span className="budget-value text-right tabular-nums">
           <span className="budget-value-label">Presupuesto</span>
           {figure.budgeted}

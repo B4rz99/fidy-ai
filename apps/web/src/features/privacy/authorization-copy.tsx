@@ -1,5 +1,3 @@
-import { File01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Disclosure } from "@/ui/components/disclosure";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { DateTime, Effect, Predicate } from "effect";
@@ -47,9 +45,6 @@ export const AuthorizationCopy = ({ client }: Readonly<{ client: WebAuthClient }
 
   return (
     <section className="settings-section">
-      <div className="settings-section-icon">
-        <HugeiconsIcon icon={File01Icon} size={32} aria-hidden="true" />
-      </div>
       <div className="settings-section-body">
         <h2 className="settings-section-title">Prueba de tu autorización</h2>
         <div className="settings-section-actions">

@@ -44,7 +44,9 @@ export const AccessReference = ({ dark }: Readonly<{ dark: boolean }>): JSX.Elem
         <AccessHeading method={method}>Acceso de ejemplo</AccessHeading>
         <label htmlFor="access-reference-email">Correo verificado</label>
         <AccessInput id="access-reference-email" type="email" placeholder="tu@correo.com" />
-        <AccessCode code="BCDF-GHJK" expired={false} />
+        <div className="mt-6">
+          <AccessCode code="BCDF-GHJK" expired={false} />
+        </div>
         <AccessAction kind="primary" disabled>
           Confirmar y entrar
         </AccessAction>

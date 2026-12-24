@@ -233,7 +233,7 @@ const OccurrenceEditor = ({
           <Button
             contentLayout="wrap"
             focusAppearance="subtle"
-            variant="outline"
+            variant={scope === "once" ? "default" : "outline"}
             aria-pressed={scope === "once"}
             onClick={() => setScope("once")}
           >
@@ -242,7 +242,7 @@ const OccurrenceEditor = ({
           <Button
             contentLayout="wrap"
             focusAppearance="subtle"
-            variant="outline"
+            variant={scope === "forward" ? "default" : "outline"}
             aria-pressed={scope === "forward"}
             onClick={() => setScope("forward")}
           >

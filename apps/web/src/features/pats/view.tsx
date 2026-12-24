@@ -15,7 +15,6 @@ import {
   type ReviewedManualPATGrant,
 } from "./issuance";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
-import { Badge } from "@/ui/components/badge";
 import { Button } from "@/ui/components/button";
 import { Checkbox } from "@/ui/components/checkbox";
 import { Label } from "@/ui/components/label";
@@ -171,15 +170,13 @@ const GrantReview = ({
   <section className="flex min-w-0 flex-col gap-5" aria-label="Revisión del token">
     <h3 className="text-lg font-semibold">Revisa el acceso</h3>
     <div className="flex min-w-0 flex-col gap-5">
-      <dl className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+      <dl className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
         <dt className="text-muted-foreground">Nombre</dt>
         <dd className="font-medium">{grant.recipientLabel}</dd>
         <dt className="text-muted-foreground">Permisos</dt>
-        <dd className="flex flex-wrap gap-2">
+        <dd className="flex flex-col gap-1 font-medium">
           {grant.scopes.map((scope) => (
-            <Badge key={scope} variant="secondary">
-              {scopeOptions.find((option) => option.scope === scope)?.label}
-            </Badge>
+            <span key={scope}>{scopeOptions.find((option) => option.scope === scope)?.label}</span>
           ))}
         </dd>
         <dt className="text-muted-foreground">Duración</dt>

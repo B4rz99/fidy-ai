@@ -75,7 +75,10 @@ const ApprovedPairingCard = (): JSX.Element => (
     <CardContent>
       <Alert>
         <AlertTitle>Acceso autorizado</AlertTitle>
-        <AlertDescription>Vuelve a la terminal para completar la conexión.</AlertDescription>
+        <AlertDescription>
+          Vuelve a la terminal para completar la conexión. Este navegador no recibe ni muestra la
+          clave de acceso.
+        </AlertDescription>
       </Alert>
     </CardContent>
   </Card>

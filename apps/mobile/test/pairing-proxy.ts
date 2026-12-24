@@ -20,6 +20,9 @@ export const noAnswer: Answer = () => Effect.never;
 export const unavailable: Answer = () =>
   Effect.sync(() => Response.json({ status: "unavailable" }, { status: 503 }));
 
+export const badGateway: Answer = () =>
+  Effect.sync(() => new Response("Bad gateway", { status: 502 }));
+
 export const limited: Answer = () =>
   Effect.sync(() =>
     Response.json({ status: "limited" }, { status: 429, headers: { "retry-after": "60" } })

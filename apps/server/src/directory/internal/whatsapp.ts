@@ -20,7 +20,7 @@ export const whatsappCallerRequest = Effect.fn(function* (
     yield* Effect.tryPromise(() => request.text())
   );
 
-  if (Predicate.isTagged(inbound.content, "LoginNumber")) {
+  if (Predicate.isTagged(inbound.content, "ConfirmationNumberTap")) {
     return yield* answerChannelConfirmation(inbound, inbound.content, users);
   }
 

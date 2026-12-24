@@ -3,7 +3,8 @@ import {
   BrowserLoginPublicCode,
   type BrowserLoginPublicCodeSymbols,
   BrowserLoginRedemptionDecision,
-  LoginNumberChallenge,
+  ConfirmationNumberChallenge,
+  type LoginConfirmationNumbers,
   PendingBrowserLoginProofDecision,
   type PendingBrowserLoginProofInput,
   type RedemptionInput,
@@ -42,26 +43,41 @@ export const selectPublicCodeSymbols = (
 const unbiasedRemainders = (bytes: ReadonlyArray<number>, size: number): ReadonlyArray<number> =>
   bytes.flatMap((byte) => (byte < byteValues - (byteValues % size) ? [byte % size] : []));
 
-const decodeChallenge = Schema.decodeUnknownOption(LoginNumberChallenge);
+const decodeChallenge = Schema.decodeUnknownOption(ConfirmationNumberChallenge);
 
-export const selectLoginNumberChallenge = ({
-  numberBytes,
-  positionBytes,
-}: Readonly<{
-  numberBytes: ReadonlyArray<number>;
-  positionBytes: ReadonlyArray<number>;
-}>): Option.Option<LoginNumberChallenge> => {
+export const selectConfirmationNumberChallenge = (
+  bytes: ReadonlyArray<number>
+): Option.Option<ConfirmationNumberChallenge> => {
   const numbers = unbiasedRemainders(
-    numberBytes,
+    bytes,
     largestConfirmationNumber - smallestConfirmationNumber + 1
   ).map((remainder) => smallestConfirmationNumber + remainder);
 
   const offered = [...new Set(numbers)].slice(0, offeredNumbers);
-  const [position] = unbiasedRemainders(positionBytes, offeredNumbers);
 
-  return position === undefined
-    ? Option.none()
-    : decodeChallenge({ matching: offered[position], offered });
+  return decodeChallenge({ matching: offered[0], offered });
+};
+
+export const orderConfirmationNumbers = ({
+  numbers: [first, second, third],
+  bytes,
+}: Readonly<{
+  numbers: LoginConfirmationNumbers;
+  bytes: ReadonlyArray<number>;
+}>): Option.Option<LoginConfirmationNumbers> => {
+  const orders: ReadonlyArray<LoginConfirmationNumbers> = [
+    [first, second, third],
+    [first, third, second],
+    [second, first, third],
+    [second, third, first],
+    [third, first, second],
+    [third, second, first],
+  ];
+
+  return Option.flatMap(
+    Option.fromNullishOr(unbiasedRemainders(bytes, orders.length)[0]),
+    (order) => Option.fromNullishOr(orders[order])
+  );
 };
 
 export const formatPublicCode = (symbols: BrowserLoginPublicCodeSymbols): BrowserLoginPublicCode =>

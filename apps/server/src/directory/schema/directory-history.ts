@@ -309,7 +309,7 @@ export const directoryHistory: StoreHistory = {
       version: 22,
       id: "channel-confirmations",
       statements: [
-        "ALTER TABLE browser_pairings ADD COLUMN login_number_challenge TEXT",
+        "ALTER TABLE browser_pairings ADD COLUMN confirmation_number_challenge TEXT",
         "CREATE TABLE channel_confirmations(id TEXT PRIMARY KEY,pairing_id TEXT NOT NULL REFERENCES browser_pairings(id) ON DELETE CASCADE,user_id TEXT NOT NULL,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,endpoint TEXT NOT NULL,message TEXT NOT NULL,answered_ms INTEGER,UNIQUE(portfolio,message)) STRICT",
         "CREATE INDEX channel_confirmation_pairing ON channel_confirmations(pairing_id)",
         "CREATE INDEX channel_confirmation_user ON channel_confirmations(user_id)",
@@ -318,6 +318,13 @@ export const directoryHistory: StoreHistory = {
           table: "channel_confirmations",
           deadline: "0",
           owner: "OLD.user_id",
+        }),
+        "DROP TRIGGER erasure_removed_bootstrap_admissions",
+        deletionWitness({
+          table: "bootstrap_admissions",
+          deadline: "OLD.expires_at_ms",
+          owner:
+            "coalesce((SELECT user_id FROM whatsapp_routes WHERE OLD.scope='wa:'||length(portfolio)||':'||portfolio||bsuid),(SELECT user_id FROM browser_pairings WHERE OLD.scope='poll:'||verifier_digest),CASE WHEN OLD.scope LIKE 'login:%' THEN substr(OLD.scope,7) END)",
         }),
       ],
     },

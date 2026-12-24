@@ -176,8 +176,8 @@ change WhatsAppIdentity. The pairing's browser-private verifier remains independ
 
 A WhatsApp message carrying a pairing's public code never approves it. It records a request bound to
 the caller, the endpoint and the pairing, and Fidy answers with three numbers. Only the starting
-browser or app receives the matching number; WhatsApp shows the three in a random order that is
-independent of their values, without marking the matching one. Only the matching button, tapped by the
+browser or app receives the matching number; WhatsApp shows the three in an order drawn at
+random for each request, so nobody can learn it from another request, without marking the matching one. Only the matching button, tapped by the
 same caller at the same endpoint before the pairing expires, approves; another number ends the
 pairing. Each request charges a window of five per User in ten minutes and the global WhatsApp send
 window, and allows one result message. A redelivered message sends nothing again, and requests are

@@ -43,6 +43,7 @@ import { nativeHttpClient } from "@/runtime";
 import { localApp, storedBearer, userStatus } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
+  badGateway,
   cutConnection,
   invalid,
   limited,
@@ -247,7 +248,7 @@ it.layer(
   ),
   { excludeTestServices: true }
 )("WhatsApp approval login against the local server", (it) => {
-  it.effect("approving the message in WhatsApp signs the User in", () =>
+  it.effect("tapping the confirmation number in WhatsApp signs the User in", () =>
     Effect.gen(function* () {
       const server = yield* localServer;
       const inApp = yield* localApp(server);
@@ -296,7 +297,8 @@ it.layer(
         )
       );
 
-      expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(3);
+      expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(2);
+      expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(1);
 
       yield* Fiber.join(attempt);
 
@@ -307,16 +309,36 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
+  it.effect("an approval given in the last seconds still signs the User in", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, time, waiting } = yield* waitingApp;
+      proxy.answerNext(redeemPath, pending);
+
+      const attempt = yield* opening(
+        Effect.flatMap(waiting, ({ expiresAt }) =>
+          time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
+        )
+      );
+
+      yield* approve;
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
+
+      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
+    }).pipe(Effect.scoped)
+  );
+
   it.effect("polls that fail while the User is in WhatsApp do not end the login", () =>
     Effect.gen(function* () {
       const { approve, inApp, opening, proxy, server, time, waiting } = yield* waitingApp;
 
-      proxy.answerNext(redeemPath, cutConnection, unavailable);
+      proxy.answerNext(redeemPath, cutConnection, unavailable, badGateway);
 
       const attempt = yield* opening(approve);
 
       yield* time.nextPoll;
       yield* waiting;
+      yield* time.nextPoll;
       yield* time.nextPoll;
       yield* Fiber.join(attempt);
 
@@ -324,7 +346,7 @@ it.layer(
 
       expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
       expect(signedIn.authentication).toEqual(choosingLogin);
-      expect(proxy.requests(redeemPath)).toBe(3);
+      expect(proxy.requests(redeemPath)).toBe(4);
     }).pipe(Effect.scoped)
   );
 

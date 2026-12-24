@@ -4,7 +4,7 @@ export class ClipboardAccessFailed extends Data.TaggedError("ClipboardAccessFail
 
 export type ClipboardReader = Readonly<{ readText: () => Promise<string> }>;
 
-export type ClipboardWriter = Readonly<{ writeText: (text: string) => Promise<void> }>;
+type ClipboardWriter = Readonly<{ writeText: (text: string) => Promise<void> }>;
 
 export type BrowserClipboard = ClipboardReader & ClipboardWriter;
 

@@ -6,7 +6,7 @@ import {
   type WhatsAppDirectMessage,
   type WhatsAppDirectSender,
   type WhatsAppInboundContent,
-  WhatsAppLoginConfirmation,
+  WhatsAppLoginConfirmationPrompt,
 } from "~/whatsapp/declarations";
 import { PhoneSuffix } from "~/onboarding/declarations";
 import { directoryName } from "~/directory/directory-contract";
@@ -66,8 +66,8 @@ const inboundContent = (content: WhatsAppInboundContent): typeof CallerInboundCo
     Match.tagsExhaustive({
       Text: ({ text }) => CallerInboundContent.cases.Text.make({ text }),
       ConsentChoice: () => CallerInboundContent.cases.Accept.make({}),
-      LoginNumber: ({ confirmation, number }) =>
-        CallerInboundContent.cases.LoginNumber.make({ confirmation, number }),
+      ConfirmationNumberTap: ({ confirmation, number }) =>
+        CallerInboundContent.cases.ConfirmationNumberTap.make({ confirmation, number }),
       Document: other,
       VoiceTranscript: other,
       UnusableVoiceTranscript: other,
@@ -177,7 +177,7 @@ const sendReply = Effect.fn(function* (
 const memberAdmission = (inbound: WhatsAppAuthenticatedInbound, user: UserId): CallerAdmission =>
   Match.value(inbound.event.content).pipe(
     Match.tag("ConsentChoice", () => settled),
-    Match.tag("LoginNumber", () => settled),
+    Match.tag("ConfirmationNumberTap", () => settled),
     Match.tag("Other", () => settled),
     Match.orElse((content) => CallerAdmission.Member({ user, content }))
   );
@@ -225,7 +225,9 @@ export const admitWhatsAppCaller = Effect.fn(
         sendOnce(send, {
           contact: contactOf(inbound),
           text: loginConfirmationText(publicCode),
-          confirmation: Option.some(WhatsAppLoginConfirmation.make({ confirmation, numbers })),
+          confirmation: Option.some(
+            WhatsAppLoginConfirmationPrompt.make({ confirmation, numbers })
+          ),
         }),
       LoginDecided: ({ decision }) =>
         sendOnce(send, {

@@ -1,6 +1,9 @@
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { LoginNumberChallenge, StartedBrowserLoginPairing } from "~/browser-login/model.pure";
+import {
+  ConfirmationNumberChallenge,
+  StartedBrowserLoginPairing,
+} from "~/browser-login/model.pure";
 import { categoryIds } from "~/categories/model.pure";
 import type { Direction } from "~/transactions/model.pure";
 import { AuthenticatedAppPairing, browserLoginApprovalMessage } from "~/browser-login/declarations";
@@ -125,7 +128,9 @@ export const linkFixtureProviders = Effect.fn(function* (
 });
 
 const StoredChallenge = Schema.Tuple([
-  Schema.Struct({ login_number_challenge: Schema.fromJsonString(LoginNumberChallenge) }),
+  Schema.Struct({
+    confirmation_number_challenge: Schema.fromJsonString(ConfirmationNumberChallenge),
+  }),
 ]);
 
 const SentButton = Schema.Struct({ id: Schema.String, title: Schema.String });
@@ -196,12 +201,12 @@ export const answerPairingAs = Effect.fn(function* (
     runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
   );
 
-  const [{ login_number_challenge: challenge }] = yield* Schema.decodeUnknownEffect(
+  const [{ confirmation_number_challenge: challenge }] = yield* Schema.decodeUnknownEffect(
     StoredChallenge
   )(
     yield* native(() =>
       directory.exec(
-        "SELECT login_number_challenge FROM browser_pairings WHERE public_code=?",
+        "SELECT confirmation_number_challenge FROM browser_pairings WHERE public_code=?",
         publicCode
       )
     )

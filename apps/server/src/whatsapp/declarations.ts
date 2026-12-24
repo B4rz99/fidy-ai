@@ -279,12 +279,12 @@ export const WhatsAppConsentChoice = Schema.TaggedStruct("ConsentChoice", {
 
 export const WhatsAppConsentAcceptance = Schema.TaggedStruct("ConsentAcceptance", {});
 
-export const WhatsAppLoginNumber = Schema.TaggedStruct("LoginNumber", {
+export const WhatsAppConfirmationNumberTap = Schema.TaggedStruct("ConfirmationNumberTap", {
   confirmation: LoginConfirmationId,
   number: LoginConfirmationNumber,
 });
 
-export const WhatsAppLoginConfirmation = Schema.TaggedStruct("LoginConfirmation", {
+export const WhatsAppLoginConfirmationPrompt = Schema.TaggedStruct("LoginConfirmationPrompt", {
   confirmation: LoginConfirmationId,
   numbers: LoginConfirmationNumbers,
 });
@@ -298,7 +298,7 @@ export type WhatsAppInboundContent =
   | typeof WhatsAppUnusableVoiceTranscript.Type
   | typeof WhatsAppImage.Type
   | typeof WhatsAppConsentChoice.Type
-  | typeof WhatsAppLoginNumber.Type
+  | typeof WhatsAppConfirmationNumberTap.Type
   | typeof WhatsAppOther.Type;
 
 export const HostedDeliveryCorrelationToken = Schema.String.check(Schema.isUUID()).pipe(
@@ -369,7 +369,7 @@ export type WhatsAppDirectMessage = Readonly<{
   contact: WhatsAppDirectContact;
   text: TranscriptText;
   confirmation: Option.Option<
-    typeof WhatsAppConsentAcceptance.Type | typeof WhatsAppLoginConfirmation.Type
+    typeof WhatsAppConsentAcceptance.Type | typeof WhatsAppLoginConfirmationPrompt.Type
   >;
 }>;
 
@@ -385,7 +385,7 @@ export type WhatsAppDelivery = {
     readonly confirmation: Option.Option<
       | typeof HostedTurnConfirmation.Type
       | typeof WhatsAppConsentAcceptance.Type
-      | typeof WhatsAppLoginConfirmation.Type
+      | typeof WhatsAppLoginConfirmationPrompt.Type
     >;
     readonly opaqueCallbackData: Option.Option<
       DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken

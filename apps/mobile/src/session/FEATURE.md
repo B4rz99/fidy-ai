@@ -11,15 +11,15 @@ through `BearerSource`.
   brings no session: `failFast`, used by Apple, Google, Microsoft and `login --as`, ends the login
   at the first refused or unanswered poll.
 - `tolerant`, used by WhatsApp, keeps polling at the server's interval until the pairing expires
-  after a transport failure, a timeout, a `503` or the `429` the server gives a network that sends
-  too many requests, because the app may be in the background while the User approves. These polls
-  count as unanswered. Any other answer, such as one that does not decode or is over the size bound,
-  fails as `Unavailable` at once.
-- The server gives expired, refused, redeemed and unknown pairings one answer, and gives it briefly
-  while an approval is being recorded. A `tolerant` first refusal is asked again after one interval:
-  if the pairing has expired by the phone's clock it reads as expired, and a second refusal is
-  final. A phone clock several seconds behind the server can therefore show an expired code as
-  refused.
+  after a transport failure, a timeout, a server error or the `429` the server gives a network that
+  sends too many requests, because the app may be in the background while the User approves. These
+  polls count as unanswered. It asks once more a second before expiry, so an approval given at the
+  last moment still signs the User in. Any other answer, such as one that does not decode or is over
+  the size bound, fails as `Unavailable` at once.
+- The server gives expired, refused, redeemed and unknown pairings one answer. A `tolerant` first
+  refusal is asked again after one interval: if the pairing has expired by the phone's clock it reads
+  as expired, and a second refusal is final. A phone clock several seconds behind the server can
+  therefore show an expired code as refused.
 - The server consumes a pairing when it answers. If that answer is lost, later polls are refused, so
   a final refusal after an unanswered poll fails as `Unavailable`, unless the server has since said
   the pairing is still pending. The bearer never reached the app, so the app cannot end that

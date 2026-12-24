@@ -1,28 +1,31 @@
-import { Clock, Effect, Option, Predicate, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Predicate, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { FrozenChannelApproval, localChannelApprovalUrl } from "~/directory/directory-contract";
 import {
   type BrowserLoginPublicCode,
+  ConfirmationNumberChallenge,
   LoginConfirmationId,
-  type LoginConfirmationNumber,
-  LoginNumberChallenge,
+  browserLoginPairingLifetime,
   maximumWrongVerifierAttempts,
 } from "~/browser-login/model.pure";
-import { CallerAnswer, type CallerInbound } from "~/onboarding/onboarding-contract";
+import { shuffleConfirmationNumbers } from "~/browser-login/browser-login";
+import {
+  CallerAnswer,
+  type CallerInbound,
+  type CallerInboundContent,
+} from "~/onboarding/onboarding-contract";
 import { newId } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { UserId } from "~/identity/model.pure";
-import { chargeBootstrapWindows } from "./admission";
+import { chargeBootstrapWindows, whatsAppSendWindow } from "./admission";
 
 const unavailableStatus = 500;
 
 const requestsPerUser = 5;
 
-const requestWindowMs = 600_000;
+const pairingLifetimeMs = Duration.toMillis(browserLoginPairingLifetime);
 
-const sendsPerHour = 1000;
-
-const hourMs = 3_600_000;
+const messageTimePrecisionMs = 1000;
 
 const answer = (value: CallerAnswer): Effect.Effect<Response, Schema.SchemaError> =>
   Effect.map(Schema.encodeEffect(CallerAnswer)(value), (body) => Response.json(body));
@@ -33,7 +36,7 @@ const conflict = CallerAnswer.cases.Answered.make({ outcome: "conflict" });
 
 const limited = CallerAnswer.cases.Answered.make({ outcome: "limited" });
 
-const StoredChallenge = Schema.fromJsonString(LoginNumberChallenge);
+const StoredChallenge = Schema.fromJsonString(ConfirmationNumberChallenge);
 
 export const channelApprovalEvidence = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
@@ -47,7 +50,7 @@ export const channelApprovalEvidence = Effect.fn(function* (id: string) {
 const RequestedPairing = Schema.Struct({
   id: Schema.String,
   user_id: UserId,
-  login_number_challenge: StoredChallenge,
+  confirmation_number_challenge: StoredChallenge,
 });
 
 export const requestChannelConfirmation = Effect.fn(function* (
@@ -66,14 +69,14 @@ export const requestChannelConfirmation = Effect.fn(function* (
     if (repeated.length > 0) return settled;
 
     const [raw] =
-      yield* sql`SELECT p.id,r.user_id,p.login_number_challenge FROM browser_pairings p JOIN whatsapp_routes r ON r.portfolio=${portfolio} AND r.bsuid=${bsuid} AND r.established=1 WHERE p.public_code=${code} AND p.login_number_challenge IS NOT NULL AND p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt} AND ((p.expires_at_ms-600000)/1000)*1000<=${inbound.occurredAt}`;
+      yield* sql`SELECT p.id,r.user_id,p.confirmation_number_challenge FROM browser_pairings p JOIN whatsapp_routes r ON r.portfolio=${portfolio} AND r.bsuid=${bsuid} AND r.established=1 WHERE p.public_code=${code} AND p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt} AND p.expires_at_ms<${inbound.occurredAt + pairingLifetimeMs + messageTimePrecisionMs}`;
 
     if (raw === undefined) return conflict;
     const pairing = yield* Schema.decodeUnknownEffect(RequestedPairing)(raw);
 
     const refusal = yield* chargeBootstrapWindows([
-      { scope: "whatsapp-sends", limit: sendsPerHour, duration: hourMs },
-      { scope: "login:" + pairing.user_id, limit: requestsPerUser, duration: requestWindowMs },
+      whatsAppSendWindow,
+      { scope: "login:" + pairing.user_id, limit: requestsPerUser, duration: pairingLifetimeMs },
     ]);
 
     if (Option.isSome(refusal)) return limited;
@@ -83,7 +86,7 @@ export const requestChannelConfirmation = Effect.fn(function* (
     return CallerAnswer.cases.ConfirmLogin.make({
       confirmation,
       publicCode: code,
-      numbers: pairing.login_number_challenge.offered,
+      numbers: shuffleConfirmationNumbers(pairing.confirmation_number_challenge.offered),
     });
   }).pipe(withStoreCapacity("growth"));
 
@@ -96,15 +99,10 @@ const ConfirmableRequest = Schema.Struct({
   answered: Schema.Literals([0, 1]),
   live: Schema.Literals([0, 1]),
   approval_id: Schema.NullOr(Schema.String),
-  login_number_challenge: StoredChallenge,
+  confirmation_number_challenge: StoredChallenge,
 });
 
 const Approving = Schema.TaggedStruct("Approving", { id: Schema.String, user: UserId });
-
-type LoginNumberAnswer = Readonly<{
-  confirmation: LoginConfirmationId;
-  number: LoginConfirmationNumber;
-}>;
 
 const claimAnswer = Effect.fn(function* (confirmation: LoginConfirmationId) {
   const sql = yield* SqliteClient;
@@ -117,7 +115,7 @@ const claimAnswer = Effect.fn(function* (confirmation: LoginConfirmationId) {
 
 export const answerChannelConfirmation = Effect.fn(function* (
   inbound: CallerInbound,
-  { confirmation, number }: LoginNumberAnswer,
+  { confirmation, number }: typeof CallerInboundContent.cases.ConfirmationNumberTap.Type,
   users: Pick<DurableObjectNamespace, "getByName">
 ) {
   const sql = yield* SqliteClient;
@@ -127,7 +125,7 @@ export const answerChannelConfirmation = Effect.fn(function* (
     const current = yield* Clock.currentTimeMillis;
 
     const [raw] =
-      yield* sql`SELECT c.pairing_id,c.user_id,c.answered_ms IS NOT NULL AS answered,p.login_number_challenge,(p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt}) AS live,(SELECT a.id FROM channel_approvals a WHERE a.pairing_id=p.id AND a.portfolio=${portfolio} AND a.message=${inbound.message}) AS approval_id FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id JOIN whatsapp_routes r ON r.portfolio=c.portfolio AND r.bsuid=c.bsuid AND r.user_id=c.user_id AND r.established=1 WHERE c.id=${confirmation} AND c.portfolio=${portfolio} AND c.bsuid=${bsuid} AND c.endpoint=${endpoint}`;
+      yield* sql`SELECT c.pairing_id,c.user_id,c.answered_ms IS NOT NULL AS answered,p.confirmation_number_challenge,(p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt}) AS live,(SELECT a.id FROM channel_approvals a WHERE a.pairing_id=p.id AND a.portfolio=${portfolio} AND a.message=${inbound.message}) AS approval_id FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id JOIN whatsapp_routes r ON r.portfolio=c.portfolio AND r.bsuid=c.bsuid AND r.user_id=c.user_id AND r.established=1 WHERE c.id=${confirmation} AND c.portfolio=${portfolio} AND c.bsuid=${bsuid} AND c.endpoint=${endpoint}`;
 
     if (raw === undefined) return conflict;
     const request = yield* Schema.decodeUnknownEffect(ConfirmableRequest)(raw);
@@ -140,7 +138,7 @@ export const answerChannelConfirmation = Effect.fn(function* (
 
     if (request.live === 0) return conflict;
 
-    if (number !== request.login_number_challenge.matching) {
+    if (number !== request.confirmation_number_challenge.matching) {
       yield* sql`UPDATE browser_pairings SET wrong_attempts=${maximumWrongVerifierAttempts} WHERE id=${request.pairing_id}`;
       yield* claimAnswer(confirmation);
 
@@ -164,9 +162,9 @@ export const answerChannelConfirmation = Effect.fn(function* (
 
   if (approval.status >= unavailableStatus) return approval;
 
-  if (!approval.ok) return yield* answer(conflict);
-
   const first = yield* claimAnswer(confirmation).pipe(withStoreCapacity("required"));
+
+  if (!approval.ok) return yield* answer(conflict);
 
   return yield* answer(
     first ? CallerAnswer.cases.LoginDecided.make({ decision: "approved" }) : settled

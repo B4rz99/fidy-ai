@@ -22,6 +22,7 @@ import {
   type LoginMethod,
   type Provider,
   type SheetProvider,
+  type WaitingForWhatsApp,
   loginChoice,
 } from "./contract";
 
@@ -609,11 +610,8 @@ const WaitingView = ({
   );
 };
 
-type ApprovalCode = Readonly<{
-  publicCode: string;
-  confirmationNumber: number;
-  validity: Option.Option<string>;
-}>;
+type ApprovalCode = Pick<WaitingForWhatsApp, "publicCode" | "confirmationNumber"> &
+  Readonly<{ validity: Option.Option<string> }>;
 
 const WhatsAppWaitingView = ({
   code,

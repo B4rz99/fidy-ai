@@ -19,13 +19,12 @@ export const invalidPairingMessage = "Esta vinculación ya no es válida. Inicia
 export type BrowserLoginPairingViewState = Data.TaggedEnum<{
   Idle: {};
   Starting: {};
-  AwaitingApproval: Readonly<{
-    publicCode: string;
-    confirmationNumber: number;
-    expiresAt: number;
-    emailRetryAt: number;
-    emailStep: "ready" | "sending" | "code" | "submitting" | "rejected";
-  }>;
+  AwaitingApproval: Pick<StartedPairing, "publicCode" | "confirmationNumber"> &
+    Readonly<{
+      expiresAt: number;
+      emailRetryAt: number;
+      emailStep: "ready" | "sending" | "code" | "submitting" | "rejected";
+    }>;
   Authenticated: {};
   Invalid: {};
   Uncertain: {};

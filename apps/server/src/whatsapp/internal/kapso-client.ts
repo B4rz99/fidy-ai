@@ -27,7 +27,7 @@ import {
 } from "~/public-http/declarations";
 import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";
-import { loginNumberButtonId } from "./login-number-button";
+import { confirmationNumberButtonId } from "./confirmation-number-button";
 
 const maximumReplyButtonBodyLength = 1024;
 
@@ -161,10 +161,10 @@ const replyButtonsOf = (
     return Effect.succeed([{ id: consentAcceptanceButtonId, title: "Acepto" }]);
   }
 
-  if (Predicate.isTagged(button, "LoginConfirmation")) {
+  if (Predicate.isTagged(button, "LoginConfirmationPrompt")) {
     return Effect.succeed(
       button.numbers.map((number) => ({
-        id: loginNumberButtonId({ confirmation: button.confirmation, number }),
+        id: confirmationNumberButtonId({ confirmation: button.confirmation, number }),
         title: String(number),
       }))
     );

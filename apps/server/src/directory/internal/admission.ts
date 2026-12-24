@@ -5,6 +5,8 @@ import { unavailable } from "~/browser-login/browser-login";
 
 const minute = 60000;
 
+const hour = 3_600_000;
+
 const limitReply = (): Response =>
   Response.json(
     { status: "limited" },
@@ -12,6 +14,12 @@ const limitReply = (): Response =>
   );
 
 type Window = Readonly<{ scope: string; limit: number; duration: number }>;
+
+export const whatsAppSendWindow: Window = {
+  scope: "whatsapp-sends",
+  limit: 1000,
+  duration: hour,
+};
 
 const windowFull = Effect.fn(function* (window: Window, now: number) {
   const sql = yield* SqliteClient;

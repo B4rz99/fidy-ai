@@ -27,7 +27,9 @@ export type RedemptionPolling = "failFast" | "tolerant";
 
 const limitedStatus = 429;
 
-const unavailableStatus = 503;
+const firstServerFailureStatus = 500;
+
+const lastPollMargin = Duration.seconds(1);
 
 const failed = (reason: SessionFailure["reason"]): SessionFailure =>
   SessionFailure.make({ reason });
@@ -36,7 +38,7 @@ const canRecover = (failure: unknown): boolean =>
   HttpClientError.isHttpClientError(failure) &&
   (Predicate.isTagged(failure.reason, "TransportError") ||
     failure.response?.status === limitedStatus ||
-    failure.response?.status === unavailableStatus);
+    (failure.response?.status ?? 0) >= firstServerFailureStatus);
 
 const redeemOnce = (
   client: AppLoginClient,
@@ -97,7 +99,12 @@ export const redeemApprovedPairing = ({
     Effect.gen(function* () {
       const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
 
-      yield* Effect.sleep(tolerant ? Duration.min(delay, lifeLeft) : delay);
+      const longestWait =
+        !earlier.refused && Duration.isGreaterThan(lifeLeft, lastPollMargin)
+          ? Duration.subtract(lifeLeft, lastPollMargin)
+          : lifeLeft;
+
+      yield* Effect.sleep(tolerant ? Duration.min(delay, longestWait) : delay);
 
       if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) {
         return yield* failed("PairingExpired");

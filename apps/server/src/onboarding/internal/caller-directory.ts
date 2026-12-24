@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Duration, Effect, Option, Predicate, Result, Schema } from "effect";
-import { dayMs, hourMs } from "~/kernel/time.pure";
+import { dayMs } from "~/kernel/time.pure";
 import {
   ConsentInboundContent,
   DisclosureRevision,
@@ -43,6 +43,7 @@ import {
   releaseCommittedWhatsAppRoute,
   releaseWhatsAppRoute,
   reserveWhatsAppRoute,
+  whatsAppSendWindow,
 } from "~/directory/directory";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { newId } from "~/secret-material/secret-material";
@@ -163,7 +164,7 @@ const contentOf = (
 ): Effect.Effect<CallerContent, Effect.Error<ReturnType<typeof textContent>>, SqliteClient> =>
   CallerInboundContent.match(inbound.content, {
     Accept: () => Effect.succeed(CallerContent.Accept()),
-    LoginNumber: () => Effect.succeed(CallerContent.Other()),
+    ConfirmationNumberTap: () => Effect.succeed(CallerContent.Other()),
     Other: () => Effect.succeed(CallerContent.Other()),
     Text: ({ text }) => textContent(inbound, text, now),
   });
@@ -276,7 +277,7 @@ const recordReply = Effect.fn(function* (
 
 const chargeReply = (inbound: CallerInbound): ReturnType<typeof chargeBootstrapWindows> =>
   chargeBootstrapWindows([
-    { scope: "whatsapp-sends", limit: 1000, duration: hourMs },
+    whatsAppSendWindow,
     { scope: callerScope(inbound), limit: 6, duration: dayMs },
   ]);
 

@@ -66,7 +66,7 @@ export const localConnectionSetbackUrl = "https://user.invalid/onboarding/connec
 export const CallerInboundContent = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Accept: {},
-  LoginNumber: { confirmation: LoginConfirmationId, number: LoginConfirmationNumber },
+  ConfirmationNumberTap: { confirmation: LoginConfirmationId, number: LoginConfirmationNumber },
   Other: {},
 });
 
@@ -113,7 +113,7 @@ export type CallerAnswer = typeof CallerAnswer.Type;
 
 export type MemberContent = Types.ExcludeTag<
   WhatsAppInboundContent,
-  "ConsentChoice" | "LoginNumber" | "Other"
+  "ConsentChoice" | "ConfirmationNumberTap" | "Other"
 >;
 
 export type CallerAdmission = Data.TaggedEnum<{

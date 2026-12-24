@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Order, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserLoginApprovalMessage } from "./declarations";
@@ -24,9 +24,6 @@ const Pairing = Schema.Struct({
   publicCode: Schema.String,
   confirmationNumber: Schema.Int,
 });
-
-const offeredNumbers = ({ buttons }: Readonly<{ buttons: ReadonlyArray<SentButton> }>): string =>
-  buttons.map(({ title }) => title).join(" ");
 
 const setup = Effect.gen(function* () {
   const runtime: Miniflare = yield* (yield* nativeBrowserPlatform)();
@@ -96,6 +93,54 @@ const setup = Effect.gen(function* () {
 
   return { runtime, directory, start, ask, asked, tap, sent, redeem };
 });
+
+const eraseFromDirectory = Effect.fn(function* (runtime: Miniflare, userId: string) {
+  const reference = "20000000-0000-4000-8000-000000000902";
+
+  const erasure = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
+  );
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  yield* native(() =>
+    erasure.exec(
+      "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
+      userId,
+      reference
+    )
+  );
+  yield* native(() =>
+    directory.exec(
+      "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
+      userId,
+      reference
+    )
+  );
+
+  const owner = (yield* native(() =>
+    runtime.getDurableObjectNamespace("DIRECTORY", "core")
+  )).getByName("directory-v1");
+
+  return yield* native(() =>
+    owner.fetch(participantCleanupUrl, {
+      method: "POST",
+      body: JSON.stringify({ userId, reference, requestedAtMs: 1, action: "clean" }),
+    })
+  );
+});
+
+const titlesOf = ({
+  buttons,
+}: Readonly<{ buttons: ReadonlyArray<SentButton> }>): ReadonlyArray<string> =>
+  buttons.map(({ title }) => title);
+
+const orderedText = (titles: ReadonlyArray<string>): string => titles.join(" ");
+
+const sortedText = (titles: ReadonlyArray<string>): string =>
+  orderedText(titles.toSorted(Order.String));
 
 const pendingLogin = { status: 202, session: false };
 
@@ -199,28 +244,60 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
-    "offers the numbers in the order drawn each time the message is sent and stops after five requests",
+    "offers the same three numbers in an order drawn for each request and stops after five",
     () =>
       Effect.gen(function* () {
-        const { directory, start, ask, sent } = yield* setup;
+        const { start, ask, sent } = yield* setup;
         const pairing = yield* start;
 
-        yield* native(() =>
-          directory.exec(
-            "UPDATE browser_pairings SET login_number_challenge=?",
-            JSON.stringify({ matching: 12, offered: [83, 12, 47] })
-          )
+        const askSixTimes = Effect.replicateEffect(ask(pairing.publicCode), 6);
+
+        const askSixTimesAsBob = Effect.replicateEffect(
+          ask(pairing.publicCode, { caller: bob.caller }),
+          6
         );
 
-        const statuses = yield* Effect.forEach(Array.from({ length: 6 }), () =>
-          ask(pairing.publicCode)
-        );
+        expect(yield* askSixTimes).toEqual([200, 200, 200, 200, 200, 429]);
+        expect(yield* askSixTimesAsBob).toEqual([200, 200, 200, 200, 200, 429]);
 
-        const offered = (yield* sent).map(offeredNumbers);
+        const offered = (yield* sent).map(titlesOf);
 
-        expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-        expect(offered).toEqual(Array.from({ length: 5 }, () => "83 12 47"));
+        expect(offered).toHaveLength(10);
+        expect(new Set(offered.map(sortedText)).size).toBe(1);
+        expect(new Set(offered.map(orderedText)).size).toBeGreaterThan(1);
       })
+  );
+
+  test.effect("asks nothing for a code that expired before the message was sent", () =>
+    Effect.gen(function* () {
+      const { start, ask, directory, sent } = yield* setup;
+      const pairing = yield* start;
+      const now = yield* Clock.currentTimeMillis;
+      yield* native(() => directory.exec("UPDATE browser_pairings SET expires_at_ms=?", now - 1));
+
+      expect(yield* ask(pairing.publicCode)).toBe(409);
+      expect(yield* sent).toEqual([]);
+    })
+  );
+
+  test.effect("asks nothing once the global WhatsApp send limit is spent", () =>
+    Effect.gen(function* () {
+      const { start, ask, directory, sent } = yield* setup;
+      const pairing = yield* start;
+      yield* native(() =>
+        directory.exec(
+          "WITH RECURSIVE n(i) AS(VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<1000) INSERT INTO bootstrap_admissions(scope,expires_at_ms) SELECT 'whatsapp-sends',4102444800000 FROM n"
+        )
+      );
+
+      expect(yield* ask(pairing.publicCode)).toBe(429);
+      expect(yield* sent).toEqual([]);
+      expect(
+        yield* native(() =>
+          directory.exec("SELECT count(*) AS requests FROM channel_confirmations")
+        )
+      ).toEqual([{ requests: 0 }]);
+    })
   );
 
   test.effect("counts requests for codes that already expired against the User's limit", () =>
@@ -237,18 +314,19 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
-  test.effect("never approves when the matching number and another are tapped together", () =>
+  test.effect("lets only the first of two numbers tapped together decide the login", () =>
     Effect.gen(function* () {
-      const { asked, tap, redeem } = yield* setup;
+      const { asked, tap, sent, redeem } = yield* setup;
       const { pairing, right, wrong } = yield* asked;
+      const asking = (yield* sent).length;
 
       yield* Effect.all([tap(wrong), tap(right)], { concurrency: "unbounded" });
-      const outcome = yield* redeem(pairing);
-      yield* tap(right);
-      yield* tap(wrong);
+      const [decision, ...others] = (yield* sent).slice(asking);
 
-      expect([refusedLogin, completedLogin]).toContainEqual(outcome);
-      expect(yield* redeem(pairing)).toEqual(refusedLogin);
+      expect(others).toEqual([]);
+      expect(yield* redeem(pairing)).toEqual(
+        decision?.body === "Listo. Ya puedes volver a Fidy." ? completedLogin : refusedLogin
+      );
     })
   );
 
@@ -256,44 +334,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     Effect.gen(function* () {
       const { runtime, directory, start, ask } = yield* setup;
       const pairing = yield* start;
-      const reference = "20000000-0000-4000-8000-000000000902";
       expect(yield* ask(pairing.publicCode)).toBe(200);
       expect(yield* ask(pairing.publicCode, { caller: bob.caller })).toBe(200);
 
-      const erasure = yield* native(() =>
-        runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
-      );
-
-      yield* native(() =>
-        erasure.exec(
-          "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
-          alice.userId,
-          reference
-        )
-      );
-      yield* native(() =>
-        directory.exec(
-          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
-          alice.userId,
-          reference
-        )
-      );
-
-      const owner = (yield* native(() =>
-        runtime.getDurableObjectNamespace("DIRECTORY", "core")
-      )).getByName("directory-v1");
-
-      const cleaned = yield* native(() =>
-        owner.fetch(participantCleanupUrl, {
-          method: "POST",
-          body: JSON.stringify({
-            userId: alice.userId,
-            reference,
-            requestedAtMs: 1,
-            action: "clean",
-          }),
-        })
-      );
+      const cleaned = yield* eraseFromDirectory(runtime, alice.userId);
 
       expect(cleaned.status).toBe(200);
       expect(yield* ask(pairing.publicCode)).not.toBe(200);
@@ -325,11 +369,33 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
       expect(yield* tap(right, { message: "wamid.tap" })).toBe(503);
       expect(yield* sent).toHaveLength(replies);
+      expect(yield* redeem(pairing)).toEqual(pendingLogin);
 
       yield* native(() => store.exec("DROP TRIGGER fail_handoff"));
       expect(yield* tap(right, { message: "wamid.tap" })).toBe(200);
       expect((yield* sent).at(-1)?.body).toBe("Listo. Ya puedes volver a Fidy.");
       expect(yield* redeem(pairing)).toEqual(completedLogin);
+    })
+  );
+
+  test.effect("records when it deleted the last trace of an erased User's login requests", () =>
+    Effect.gen(function* () {
+      const { runtime, directory, start, ask } = yield* setup;
+      const { publicCode } = yield* start;
+      expect(yield* ask(publicCode)).toBe(200);
+      yield* native(() => directory.exec("DELETE FROM channel_confirmations"));
+      const before = yield* Clock.currentTimeMillis;
+
+      expect((yield* eraseFromDirectory(runtime, alice.userId)).status).toBe(200);
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT last_erased_at_ms>=? AS recorded FROM erasure_barriers WHERE user_id=?",
+            before,
+            alice.userId
+          )
+        )
+      ).toEqual([{ recorded: 1 }]);
     })
   );
 });

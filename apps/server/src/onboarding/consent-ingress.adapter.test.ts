@@ -122,7 +122,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "approves a Browser Login pairing with the published message only from the caller of an established WhatsApp-created User",
+    "approves a Browser Login pairing by tapping its confirmation number only from the caller of an established WhatsApp-created User",
     () =>
       Effect.gen(function* () {
         const { runtime, web, signup } = yield* setup();

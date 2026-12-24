@@ -130,12 +130,12 @@ export const LoginConfirmationNumbers = Schema.Tuple([
 
 export type LoginConfirmationNumbers = typeof LoginConfirmationNumbers.Type;
 
-export const LoginNumberChallenge = Schema.Struct({
+export const ConfirmationNumberChallenge = Schema.Struct({
   matching: LoginConfirmationNumber,
   offered: LoginConfirmationNumbers,
 }).check(Schema.makeFilter(({ matching, offered }) => offered.includes(matching)));
 
-export type LoginNumberChallenge = typeof LoginNumberChallenge.Type;
+export type ConfirmationNumberChallenge = typeof ConfirmationNumberChallenge.Type;
 
 export const LoginConfirmationId = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("LoginConfirmationId")

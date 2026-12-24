@@ -44,7 +44,7 @@ import {
 import { TranscriptText } from "~/agent/model.pure";
 import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";
-import { readLoginNumberButton } from "./login-number-button";
+import { readConfirmationNumberButton } from "./confirmation-number-button";
 import { type OutboundHttpService } from "~/outbound-http/operations";
 import { okStatus } from "~/public-http/declarations";
 
@@ -117,14 +117,14 @@ const RawConsentChoiceMessage = Schema.Struct({
   }),
 });
 
-const RawLoginNumberMessage = Schema.Struct({
+const RawConfirmationNumberMessage = Schema.Struct({
   ...rawMessageFields,
   type: Schema.Literal(messageType.interactive),
   interactive: Schema.Struct({
     type: Schema.Literal("button_reply"),
     button_reply: Schema.Struct({
       id: Schema.String.check(
-        Schema.makeFilter((id: string) => Option.isSome(readLoginNumberButton(id)))
+        Schema.makeFilter((id: string) => Option.isSome(readConfirmationNumberButton(id)))
       ),
       title: Schema.String.check(Schema.isMaxLength(maximumReplyButtonTitleLength)),
     }),
@@ -161,7 +161,7 @@ const RawKnownMessage = Schema.Union([
   RawTextMessage,
   RawConfirmationMessage,
   RawConsentChoiceMessage,
-  RawLoginNumberMessage,
+  RawConfirmationNumberMessage,
   RawVoiceMessage,
   RawImageMessage,
   RawDocumentMessage,
@@ -370,7 +370,7 @@ const parseOccurredAt = Effect.fn(function* (timestamp: string, receivedAt: Date
 const projectButtonReply = (id: string): WhatsAppInboundContent =>
   id === consentAcceptanceButtonId
     ? WhatsAppConsentChoice.make({ choice: "accept" })
-    : Option.getOrElse(readLoginNumberButton(id), (): WhatsAppInboundContent =>
+    : Option.getOrElse(readConfirmationNumberButton(id), (): WhatsAppInboundContent =>
         WhatsAppText.make({ text: TranscriptText.make(id) })
       );
 

@@ -15,7 +15,8 @@ import {
   decideBrowserLoginRedemption,
   decidePendingBrowserLoginProof,
   formatPublicCode,
-  selectLoginNumberChallenge,
+  orderConfirmationNumbers,
+  selectConfirmationNumberChallenge,
   selectPublicCodeSymbols,
 } from "./decisions.pure";
 
@@ -303,16 +304,26 @@ it("encodes a decoded public code back to its canonical wire spelling", () => {
   expect(Schema.encodeSync(BrowserLoginPublicCodeInput)(decoded)).toBe("BCDF-GHJK");
 });
 
-it("offers three distinct numbers as drawn and places the matching one independently of its value", () => {
-  const numberBytes = [255, 180, 179, 89, 0, 45];
-
-  expect(
-    [0, 1, 2].map((position) =>
-      selectLoginNumberChallenge({ numberBytes, positionBytes: [255, position] })
-    )
-  ).toEqual([99, 10, 55].map((matching) => Option.some({ matching, offered: [99, 10, 55] })));
-  expect(selectLoginNumberChallenge({ numberBytes: [0, 90, 1], positionBytes: [0] })).toEqual(
-    Option.none()
+it("draws three distinct confirmation numbers and matches the first one drawn", () => {
+  expect(selectConfirmationNumberChallenge([255, 180, 179, 89, 0, 45])).toEqual(
+    Option.some({ matching: 99, offered: [99, 10, 55] })
   );
-  expect(selectLoginNumberChallenge({ numberBytes, positionBytes: [255] })).toEqual(Option.none());
+  expect(selectConfirmationNumberChallenge([0, 90, 1])).toEqual(Option.none());
+});
+
+it("can offer the confirmation numbers in each of their six orders and drops biased bytes", () => {
+  const orders = [252, 253, 254, 255].map((byte) =>
+    orderConfirmationNumbers({ numbers: [83, 12, 47], bytes: [byte] })
+  );
+
+  expect(orders).toEqual(Array.from({ length: 4 }, () => Option.none()));
+  expect(
+    new Set(
+      Array.from({ length: 6 }, (_, byte) =>
+        Option.getOrThrow(
+          orderConfirmationNumbers({ numbers: [83, 12, 47], bytes: [255, byte] })
+        ).join(" ")
+      )
+    )
+  ).toEqual(new Set(["83 12 47", "83 47 12", "12 83 47", "12 47 83", "47 83 12", "47 12 83"]));
 });

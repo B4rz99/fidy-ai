@@ -240,6 +240,7 @@
 .settings-table [data-slot="button"] {
   min-height: 44px;
   font-size: 14px;
+  overflow-wrap: normal;
 }
 .settings-access-section [data-slot="badge"] {
   height: 36px;

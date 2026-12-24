@@ -1764,13 +1764,13 @@ html:has(.fidy-landing) {
   padding: 64px 0;
   background: light-dark(#e8eddf, var(--night-raised));
 }
-.fidy-landing .detail-budgets .detail-showcase {
+.fidy-landing .page-budgets .detail-showcase {
   background: light-dark(#fae3d9, var(--night-surface));
 }
-.fidy-landing .detail-assistant .detail-showcase {
+.fidy-landing .page-assistant .detail-showcase {
   background: light-dark(#000, var(--night-deep));
 }
-.fidy-landing .detail-dashboard .detail-showcase {
+.fidy-landing .page-dashboard .detail-showcase {
   background: light-dark(#ebe8e0, var(--night-raised));
 }
 .fidy-landing .detail-app-title {
@@ -1859,7 +1859,7 @@ html:has(.fidy-landing) {
   margin-top: 20px;
   color: light-dark(#625e57, var(--night-muted));
 }
-.fidy-landing .detail-assistant .detail-disclosure {
+.fidy-landing .page-assistant .detail-disclosure {
   color: light-dark(#b5b5a9, var(--night-muted));
 }
 .fidy-landing .detail-budget-grid {
@@ -2154,10 +2154,10 @@ html:has(.fidy-landing) {
 .fidy-landing .insight-compare span {
   font-size: var(--type-secondary);
 }
-.fidy-landing .detail-insights .detail-showcase {
+.fidy-landing .page-insights .detail-showcase {
   background: light-dark(#fae3d9, var(--night-surface));
 }
-.fidy-landing .detail-agents .detail-showcase {
+.fidy-landing .page-agents .detail-showcase {
   background: light-dark(#000, var(--night-deep));
 }
 .fidy-landing .own-agent-layout {
@@ -2210,7 +2210,7 @@ html:has(.fidy-landing) {
   padding: 18px;
   font-size: var(--type-body);
 }
-.fidy-landing .detail-agents .detail-disclosure {
+.fidy-landing .page-agents .detail-disclosure {
   color: light-dark(#c4c4b8, var(--night-text));
 }
 @media (max-width: 700px) {

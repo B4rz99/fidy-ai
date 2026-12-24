@@ -17,8 +17,7 @@ const RotationFeedback = ({ state }: { state: RotationState }): JSX.Element => (
       <Alert>
         <AlertTitle>Revisa antes de continuar</AlertTitle>
         <AlertDescription>
-          Confirmar invalida el código anterior de inmediato. El código nuevo se mostrará una sola
-          vez. Guárdalo fuera de Fidy antes de salir de esta página.
+          Confirmar invalida el código anterior de inmediato; el nuevo se mostrará una sola vez.
         </AlertDescription>
       </Alert>
     ) : null}
@@ -138,11 +137,6 @@ export const BackupRecoveryRotationPresentation = ({
     </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Código de recuperación</h2>
-      <p className="settings-section-description">
-        Al crear uno nuevo, el código anterior deja de funcionar de inmediato.
-        <br />
-        Se mostrará una sola vez. Guárdalo fuera de Fidy.
-      </p>
       <div className="settings-section-actions">
         <RotationFeedback state={state} />
         {disclosure}

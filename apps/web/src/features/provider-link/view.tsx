@@ -15,7 +15,7 @@ import {
 import { focusAlert } from "@/ui/components/focus-alert";
 import { Button } from "@/ui/components/button";
 import { AccountProtectionControl } from "@/ui/components/application";
-import { PopoverDescription, PopoverHeader, PopoverTitle } from "@/ui/components/popover";
+import { PopoverHeader, PopoverTitle } from "@/ui/components/popover";
 import { ProviderIcon } from "@/ui/components/provider-icon";
 
 export type FeedbackStatus =
@@ -89,10 +89,7 @@ export const RecoveryCodeDisclosure = ({
           <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} aria-hidden="true" />
           <AlertTitle>Cuenta vinculada</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
-            <span>
-              Este es tu código de recuperación. Se muestra una sola vez: guárdalo fuera de Fidy y
-              no lo compartas.
-            </span>
+            <span>Tu código de recuperación se muestra una sola vez: guárdalo fuera de Fidy.</span>
             <code className="break-all text-base font-semibold">{Redacted.value(code)}</code>
           </AlertDescription>
           <AlertActions>
@@ -214,7 +211,6 @@ export const LinkOffer = ({
   return (
     <Alert aria-labelledby={title} role="note">
       <AlertTitle id={title}>{offerTitle}</AlertTitle>
-      <AlertDescription>{offerDescription}</AlertDescription>
       {status === "idle" ? null : (
         <div className="lg:order-last lg:basis-full">
           <LinkFeedback key={status} status={status} />
@@ -230,9 +226,7 @@ export const LinkOffer = ({
   );
 };
 
-const offerTitle = "Protege tu cuenta";
-
-const offerDescription = "Vincula Google o Microsoft para recuperarla si pierdes tu WhatsApp.";
+const offerTitle = "Protege tu cuenta con Google o Microsoft";
 
 export const LinkOfferControl = ({
   status,
@@ -248,7 +242,6 @@ export const LinkOfferControl = ({
   <AccountProtectionControl label={offerTitle}>
     <PopoverHeader>
       <PopoverTitle>{offerTitle}</PopoverTitle>
-      <PopoverDescription>{offerDescription}</PopoverDescription>
     </PopoverHeader>
     {status === "idle" ? null : <LinkFeedback key={status} status={status} />}
     <LinkActions

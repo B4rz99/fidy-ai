@@ -36,7 +36,7 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   and its recovery code is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
   web, returns the User to login with "Tu sesión terminó".
-- "¿Perdiste el acceso a tu cuenta?" opens web recovery at `app.fidyapp.com/login` through the
+- "Recupera tu cuenta en app.fidyapp.com" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
   system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet and `external.adapter.ts` opens external pages and copies recovery

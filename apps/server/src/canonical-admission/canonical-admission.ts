@@ -112,7 +112,9 @@ export const settleLocalPlan = (
   preparation: LocalMutationPlan
 ): Effect.Effect<CanonicalWireOutcome, CanonicalAdmissionUnavailable, SqliteClient> =>
   commitLocalPlan(preparation).pipe(
-    Effect.catchIf(isCanonicalRejection, (rejection) => Effect.succeed(encodeRejection(rejection)))
+    Effect.catchIf(isCanonicalRejection, (rejection) =>
+      rejection.pipe(encodeRejection, Effect.succeed)
+    )
   );
 
 export const repairReceiptAlarm = Effect.fnUntraced(function* (

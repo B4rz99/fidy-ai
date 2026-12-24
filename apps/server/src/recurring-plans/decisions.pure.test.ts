@@ -1546,18 +1546,21 @@ it("observes missing, scheduled, active and paused plans on exact calendar bound
     )
   ).toBe(true);
   expect(
-    Option.getOrThrow(
-      Effect.runSync(observeRecurringPlan({ document: base, planId, date: "2026-01-30" }))
+    observeRecurringPlan({ document: base, planId, date: "2026-01-30" }).pipe(
+      Effect.runSync,
+      Option.getOrThrow
     ).status
   ).toBe("scheduled");
   expect(
-    Option.getOrThrow(
-      Effect.runSync(observeRecurringPlan({ document: base, planId, date: "2026-01-31" }))
+    observeRecurringPlan({ document: base, planId, date: "2026-01-31" }).pipe(
+      Effect.runSync,
+      Option.getOrThrow
     ).status
   ).toBe("active");
   expect(
-    Option.getOrThrow(
-      Effect.runSync(observeRecurringPlan({ document: paused, planId, date: "2026-02-15" }))
+    observeRecurringPlan({ document: paused, planId, date: "2026-02-15" }).pipe(
+      Effect.runSync,
+      Option.getOrThrow
     ).status
   ).toBe("paused");
 });

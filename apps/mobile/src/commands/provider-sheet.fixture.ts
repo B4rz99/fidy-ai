@@ -61,10 +61,10 @@ export class ProviderSheets extends Context.Service<
   ProviderSheets,
   { readonly as: (identity: FixtureName) => ProviderSheet["Service"] }
 >()("@fidy/mobile/commands/provider-sheet.fixture/ProviderSheets") {
-  static readonly fixture: Layer.Layer<ProviderSheets, never, HttpClient.HttpClient> = Layer.effect(
-    this,
-    Effect.map(Effect.service(HttpClient.HttpClient), (client) =>
-      ProviderSheets.of({ as: fixtureSheets(client) })
-    )
-  );
+  static readonly fixture: Layer.Layer<ProviderSheets, never, HttpClient.HttpClient> =
+    HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.map((client) => ProviderSheets.of({ as: fixtureSheets(client) })),
+      Layer.effect(this)
+    );
 }

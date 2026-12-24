@@ -29,7 +29,7 @@ it.each([
             clearPhone,
             onAwaiting: () => undefined,
           },
-          (token) => Effect.succeed(Redacted.value(token))
+          (token) => token.pipe(Redacted.value, Effect.succeed)
         )
       );
 
@@ -78,7 +78,7 @@ it.each([
             clearPhone: () => undefined,
             onAwaiting: awaiting,
           },
-          (token) => Effect.succeed(Redacted.value(token))
+          (token) => token.pipe(Redacted.value, Effect.succeed)
         )
       );
 
@@ -114,7 +114,7 @@ it("binds Production authorization to its fixed origin and token environment", (
           clearPhone: () => undefined,
           onAwaiting: () => undefined,
         },
-        (token) => Effect.succeed(Redacted.value(token))
+        (token) => token.pipe(Redacted.value, Effect.succeed)
       );
 
       expect(token).toBe("nequi_prod_example");
@@ -150,7 +150,7 @@ it("binds Production authorization to its fixed origin and token environment", (
               clearPhone: () => undefined,
               onAwaiting: () => awaiting.resolve(),
             },
-            (token) => Effect.succeed(Redacted.value(token))
+            (token) => token.pipe(Redacted.value, Effect.succeed)
           ),
           { startImmediately: true }
         );
@@ -187,7 +187,7 @@ effectIt.effect("stops a pending authorization at the bounded approval deadline"
           clearPhone: () => undefined,
           onAwaiting: () => awaiting.resolve(),
         },
-        (token) => Effect.succeed(Redacted.value(token))
+        (token) => token.pipe(Redacted.value, Effect.succeed)
       ),
       { startImmediately: true }
     );
@@ -223,7 +223,7 @@ effectIt.effect("aborts the in-flight provider request when authorization is int
           clearPhone: () => undefined,
           onAwaiting: () => undefined,
         },
-        (token) => Effect.succeed(Redacted.value(token))
+        (token) => token.pipe(Redacted.value, Effect.succeed)
       ),
       { startImmediately: true }
     );

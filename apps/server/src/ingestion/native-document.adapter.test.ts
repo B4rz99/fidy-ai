@@ -5,10 +5,15 @@ import { whatsappSignupDisclosure } from "~/consent/operations";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Data, Effect, Option, Schedule, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 
 import { batchCallId } from "./statement-batch.test-fixture";
 import { type StatementCoordinatorActivity } from "./ingestion-contract";
@@ -106,7 +111,11 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
     yield* owner.exec("INSERT INTO statement_backfill VALUES(?,?,NULL)", alice.user, id);
   });
 
-  return { runtime, owner, deliver, holdUnboundStage };
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(alice.user);
+
+  return { runtime, owner, user, deliver, holdUnboundStage };
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -114,20 +123,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "resumes an unbound private statement stage and resolves its review through published entrypoints",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, holdUnboundStage } = yield* documentJourney();
+        const { runtime, owner, deliver, holdUnboundStage, user } = yield* documentJourney();
         yield* holdUnboundStage();
         expect((yield* deliver()).status).toBe(202);
         expect((yield* deliver()).status).toBe(202);
 
-        const rows = yield* owner
-          .exec("SELECT status,processed_review_rows FROM statement_submissions")
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows[0]?.status === "completed",
-              () => "pending" as const
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-          );
+        const rows = yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT status,processed_review_rows FROM statement_submissions) WHERE (SELECT status FROM (SELECT status,processed_review_rows FROM statement_submissions) LIMIT 1)='completed'"
+        );
 
         expect(rows).toEqual([{ status: "completed", processed_review_rows: 2 }]);
         yield* owner.exec(
@@ -275,7 +279,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "erases unadmitted statement bytes and releases the Free grant after withdrawal",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver } = yield* documentJourney();
+        const { runtime, owner, deliver, user } = yield* documentJourney();
         yield* owner.exec(
           "CREATE TRIGGER stop_publication BEFORE INSERT ON statement_submissions BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
@@ -300,12 +304,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
               .fetch("https://owner.internal/work/check", { method: "POST" })
           )).status
         ).toBe(204);
-        yield* owner.exec("SELECT disposition FROM statement_documents").pipe(
-          Effect.filterOrFail(
-            (rows) => rows[0]?.disposition === 2,
-            () => "undisposed" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT disposition FROM statement_documents) WHERE (SELECT disposition FROM (SELECT disposition FROM statement_documents) LIMIT 1)=2"
         );
         expect(yield* native(() => bucket.head(key))).toBeNull();
         expect(yield* owner.exec("SELECT id FROM statement_submissions")).toEqual([]);
@@ -314,7 +315,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
   test.effect("recovers a retained statement after its first Queue handoffs exhaust retries", () =>
     Effect.gen(function* () {
-      const { runtime, owner, deliver } = yield* documentJourney();
+      const { runtime, owner, deliver, user } = yield* documentJourney();
       yield* owner.exec(
         "CREATE TRIGGER interrupt_lookup AFTER INSERT ON statement_submissions BEGIN UPDATE statement_submissions SET service_market='unavailable' WHERE id=NEW.id; END"
       );
@@ -326,13 +327,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         runtime.getR2Bucket("QUEUE_DIAGNOSTICS", "private-email-fixture")
       );
 
-      yield* native(() => dead.head(id)).pipe(
-        Effect.filterOrFail(
-          (object) => object !== null,
-          () => "handoff not exhausted" as const
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-      );
+      const fixture = yield* native(() => runtime.getWorker("private-email-fixture"));
+      expect(
+        (yield* native(() =>
+          fixture.fetch("https://fixture.invalid/?dead-lettered=" + encodeURIComponent(id))
+        )).status
+      ).toBe(204);
+      expect(yield* native(() => dead.head(id))).not.toBeNull();
       expect(
         yield* owner.exec(
           "SELECT status,work_published_at_ms IS NOT NULL AS pending FROM statement_submissions"
@@ -348,12 +349,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           users.getByName(alice.user).fetch("https://owner.internal/work/check", { method: "POST" })
         )).status
       ).toBe(204);
-      yield* owner.exec("SELECT status FROM statement_submissions").pipe(
-        Effect.filterOrFail(
-          (rows) => rows[0]?.status === "completed",
-          () => "not recovered" as const
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+      yield* settledRows(
+        user,
+        "SELECT * FROM (SELECT status FROM statement_submissions) WHERE (SELECT status FROM (SELECT status FROM statement_submissions) LIMIT 1)='completed'"
       );
       expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
         { n: 2 },
@@ -364,7 +362,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "resumes interrupted publication and extraction at the original deadline with exact queued authority",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver } = yield* documentJourney();
+        const { runtime, owner, deliver, user } = yield* documentJourney();
         yield* owner.exec(
           "CREATE TRIGGER stop_publication BEFORE INSERT ON statement_submissions BEGIN SELECT RAISE(ABORT,'fixture'); END"
         );
@@ -391,12 +389,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         );
 
         expect(maintenance.status).toBe(204);
-        yield* owner.exec("SELECT materialized_rows FROM statement_submissions").pipe(
-          Effect.filterOrFail(
-            (rows) => rows[0]?.materialized_rows === 2,
-            () => "waiting" as const
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+        yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT materialized_rows FROM statement_submissions) WHERE (SELECT materialized_rows FROM (SELECT materialized_rows FROM statement_submissions) LIMIT 1)=2"
         );
         expect(yield* owner.exec("SELECT count(*) AS n FROM ingestion_review_items")).toEqual([
           { n: 0 },
@@ -470,32 +465,20 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   const verifyHostedOrigin = Effect.fnUntraced(function* (batched: boolean) {
-    const { owner, runtime, deliver } = yield* documentJourney();
+    const { owner, runtime, deliver, user } = yield* documentJourney();
     expect((yield* deliver()).status).toBe(202);
 
-    const [item] = yield* owner
-      .exec(
-        "SELECT r.id,s.id AS submission,s.hosted_session_id,s.hosted_turn_id,s.hosted_expires_at_ms FROM ingestion_review_items r JOIN statement_submissions s ON s.id=r.statement_submission_id"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 2,
-          () => "pending" as const
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-      );
+    const [item] = yield* settledCount(2)(
+      user,
+      "SELECT r.id,s.id AS submission,s.hosted_session_id,s.hosted_turn_id,s.hosted_expires_at_ms FROM ingestion_review_items r JOIN statement_submissions s ON s.id=r.statement_submission_id"
+    );
 
     if (item === undefined) return yield* Effect.die("Missing hosted row");
 
-    const [reply] = yield* owner
-      .exec("SELECT answer FROM hosted_turns WHERE answer IS NOT NULL")
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for exact statement"
-        ),
-        Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-      );
+    const [reply] = yield* settledCount(1)(
+      user,
+      "SELECT answer FROM hosted_turns WHERE answer IS NOT NULL"
+    );
 
     expect(reply?.answer).toContain("fila 1");
     expect(yield* owner.exec("SELECT operation,outcome FROM hosted_tool_calls")).toEqual([
@@ -563,23 +546,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "captures a clean line once and retains its consumed Free grant when the ambiguous line is skipped",
     () =>
       Effect.gen(function* () {
-        const { owner, runtime, deliver, holdUnboundStage } =
+        const { owner, runtime, deliver, holdUnboundStage, user } =
           yield* documentJourney("media_statement_mixed");
 
         yield* holdUnboundStage();
         expect((yield* deliver()).status).toBe(202);
 
-        const [record] = yield* owner
-          .exec(
-            "SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions"
-          )
-          .pipe(
-            Effect.filterOrFail(
-              (xs) => xs[0]?.status === "completed",
-              () => "pending" as const
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-          );
+        const [record] = yield* settledRows(
+          user,
+          "SELECT * FROM (SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions) WHERE (SELECT status FROM (SELECT id,status,processed_accepted_rows,processed_review_rows FROM statement_submissions) LIMIT 1)='completed'"
+        );
 
         expect(record).toMatchObject({ processed_accepted_rows: 1, processed_review_rows: 1 });
         expect((yield* deliver()).status).toBe(202);
@@ -620,21 +596,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "composes fresh statement review, skip, and resolution owners in the atomic batch",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver, holdUnboundStage } = yield* documentJourney();
+        const { runtime, owner, deliver, holdUnboundStage, user } = yield* documentJourney();
         yield* holdUnboundStage();
         expect((yield* deliver()).status).toBe(202);
 
-        const reviews = yield* owner
-          .exec(
-            "SELECT id,statement_submission_id FROM ingestion_review_items ORDER BY record_number"
-          )
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows.length === 2,
-              () => "pending" as const
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-          );
+        const reviews = yield* settledCount(2)(
+          user,
+          "SELECT id,statement_submission_id FROM ingestion_review_items ORDER BY record_number"
+        );
 
         const [first, second] = reviews;
 
@@ -734,7 +703,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "refuses unsupported file signatures without holding the Free backfill or staging bytes",
     () =>
       Effect.gen(function* () {
-        const { runtime, owner, deliver } = yield* documentJourney("media_statement_pdf");
+        const { runtime, owner, deliver, user } = yield* documentJourney("media_statement_pdf");
         expect((yield* deliver()).status).toBe(422);
         expect((yield* deliver()).status).toBe(422);
         expect(yield* owner.exec("SELECT submission_id FROM statement_backfill")).toEqual([]);

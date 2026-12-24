@@ -52,11 +52,12 @@ export const present = (candidate: unknown): Effect.Effect<Response, Schema.Sche
           )
         : Option.none();
 
-    const review = yield* Schema.decodeUnknownEffect(Schema.toType(ConnectionContinuationReview))(
-      Option.match(handoff, {
+    const review = yield* handoff.pipe(
+      Option.match({
         onNone: () => fields,
         onSome: (authorization) => ({ ...fields, authorization }),
-      })
+      }),
+      Schema.decodeUnknownEffect(Schema.toType(ConnectionContinuationReview))
     );
 
     const body = yield* Schema.encodeEffect(Schema.toCodecJson(ConnectionContinuationReview))(

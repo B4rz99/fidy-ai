@@ -244,14 +244,10 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
       Effect.gen(function* () {
         const server = yield* localServer;
 
-        const pending = yield* Effect.forkChild(
-          Effect.scoped(
-            sendRemoteCommand(State.make({}), {
-              fixtureOrigin: server.fixtures,
-              port: guardedBridgePort,
-            })
-          )
-        );
+        const pending = yield* sendRemoteCommand(State.make({}), {
+          fixtureOrigin: server.fixtures,
+          port: guardedBridgePort,
+        }).pipe(Effect.scoped, Effect.forkChild);
 
         yield* (yield* HttpClient.HttpClient).get(`http://127.0.0.1:${guardedBridgePort}`).pipe(
           Effect.filterOrFail((response) => response.status === upgradeRequired),

@@ -51,7 +51,7 @@ const compare = (current: ReadonlyMoney, previous: ReadonlyMoney): WeeklyCompari
     change,
     absoluteDelta: {
       currency: current.currency,
-      amount: BigDecimal.abs(BigDecimal.subtract(current.amount, previous.amount)),
+      amount: current.amount.pipe(BigDecimal.subtract(previous.amount), BigDecimal.abs),
     },
   };
 };
@@ -131,7 +131,7 @@ export const summarizeWeek = (
 };
 
 const localCutoff = (at: DateTime.Utc, timeZone: IanaTimeZone): string => {
-  const parts = DateTime.toParts(DateTime.setZone(at, DateTime.zoneMakeNamedUnsafe(timeZone)));
+  const parts = at.pipe(DateTime.setZone(DateTime.zoneMakeNamedUnsafe(timeZone)), DateTime.toParts);
 
   return `${parts.day}/${parts.month}/${parts.year} ${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
 };

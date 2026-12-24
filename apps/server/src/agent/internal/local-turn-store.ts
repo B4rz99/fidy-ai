@@ -82,7 +82,7 @@ export const appendEntry = Effect.fn(function* (session: string, entry: Transcri
   const sql = yield* SqliteClient;
 
   const body = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(TranscriptEntry))
+    TranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(entry);
 
   yield* sql`INSERT INTO hosted_transcript(session_id,turn_id,entry_json) VALUES(${session},${entry.turnId},${body})`;

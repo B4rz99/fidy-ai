@@ -22,9 +22,9 @@ export const findField: {
   (labels: ReadonlyArray<string>): (document: EmailDocument) => Option.Option<string>;
   (document: EmailDocument, labels: ReadonlyArray<string>): Option.Option<string>;
 } = Function.dual(2, (document: EmailDocument, labels: ReadonlyArray<string>) =>
-  Option.filter(
-    Option.map(onlyValue(labelledValues(document, labels)), (value) => value.normalized),
-    (value) => value !== ""
+  onlyValue(labelledValues(document, labels)).pipe(
+    Option.map((value) => value.normalized),
+    Option.filter((value) => value !== "")
   )
 );
 
@@ -161,7 +161,7 @@ const parseOccurredAt = (input: OccurredAtInput): Option.Option<DateTime.Utc> =>
     ];
 
     return actualValues.every((part, index) => part === Object.values(parts)[index])
-      ? Option.some(DateTime.toUtc(value))
+      ? value.pipe(DateTime.toUtc, Option.some)
       : Option.none();
   });
 };

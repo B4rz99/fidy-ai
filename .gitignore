@@ -57,3 +57,7 @@ apps/site/playwright-report/
 apps/docs/.astro/
 apps/docs/test-results/
 apps/docs/playwright-report/
+
+# Amp orb state
+.amp/portals/
+.amp/in/

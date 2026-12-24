@@ -114,12 +114,19 @@ const boundedBody = Effect.fnUntraced(function* (
     );
   }
 
-  if (Option.exists(declaredLength(response), (length) => length > maximumResponseBytes)) {
+  if (
+    response.pipe(
+      declaredLength,
+      Option.exists((length) => length > maximumResponseBytes)
+    )
+  ) {
     return yield* refused(request, "response body too large");
   }
 
-  const streams = Option.isSome(
-    Option.flatMapNullishOr(HttpClientResponse.toWeb(response), (source) => source.body)
+  const streams = response.pipe(
+    HttpClientResponse.toWeb,
+    Option.flatMapNullishOr((source) => source.body),
+    Option.isSome
   );
 
   const body = yield* streams ? streamedBytes(request, response) : bufferedText(request, response);
@@ -158,7 +165,7 @@ export class BearerTransport extends Context.Service<
       Effect.flatMap(source.read, (stored) =>
         Option.match(stored, {
           onNone: () => Effect.fail(BearerMissing.make({})),
-          onSome: (bearer) => Effect.succeed(HttpClientRequest.bearerToken(request, bearer)),
+          onSome: (bearer) => request.pipe(HttpClientRequest.bearerToken(bearer), Effect.succeed),
         })
       );
 

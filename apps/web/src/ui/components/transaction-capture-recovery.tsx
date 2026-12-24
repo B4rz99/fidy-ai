@@ -28,8 +28,7 @@ export const TransactionCaptureRecovery = ({
       <Alert variant="warning">
         <AlertTitle>Guardado sin confirmar</AlertTitle>
         <AlertDescription>
-          No pudimos confirmar si la transacción se guardó. Conservamos los datos del intento; este
-          borrador no confirma una transacción guardada.
+          No pudimos confirmar si la transacción se guardó. Conservamos los datos del intento.
         </AlertDescription>
       </Alert>
       <section aria-label="Datos del intento">
@@ -42,11 +41,6 @@ export const TransactionCaptureRecovery = ({
           ))}
         </dl>
       </section>
-      <p className="text-sm text-muted-foreground">
-        {checked
-          ? "Compara estos datos con el historial. No encontrar una coincidencia no confirma que el intento haya fallado."
-          : "Actualiza el historial antes de preparar un nuevo registro. Si la actualización falla, el borrador se conserva y el nuevo registro sigue bloqueado."}
-      </p>
       <div className="flex flex-col gap-3">
         <Button variant="outline" disabled={waiting} onClick={onCheck}>
           Actualizar historial
@@ -73,10 +67,7 @@ const DiscardCapture = ({
   onCancel,
 }: Readonly<{ onDiscard: () => void; onCancel: () => void }>): JSX.Element => (
   <section aria-label="Confirmar descarte del borrador" className="flex flex-col gap-3">
-    <p>
-      ¿Descartar este borrador? Se quitarán los datos conservados de este intento. Esto no elimina
-      ninguna transacción del historial ni confirma el resultado original.
-    </p>
+    <p>¿Descartar este borrador? No elimina ninguna transacción del historial.</p>
     <Button variant="destructive" onClick={onDiscard}>
       Descartar borrador
     </Button>

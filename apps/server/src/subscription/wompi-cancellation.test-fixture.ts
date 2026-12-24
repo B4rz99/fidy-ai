@@ -1,6 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { Clock, DateTime, Effect, Option, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { Hex } from "effect/encoding";
+import { settledRowsOf, untilRows } from "~/test-support/settled-rows.test-fixture";
 import { emailProviderResponse } from "./email-provider.test-fixture";
 import { breaksModelSafety } from "./model-safety.test-fixture";
 
@@ -60,13 +61,7 @@ const chargeFixture = Effect.fn(function* (request: Request, db: SqlStorage, pat
       )
     );
 
-    const released = Effect.sync(
-      () => db.exec("SELECT released FROM charge_control").toArray()[0]
-    ).pipe(
-      Effect.flatMap((row) => (row?.released === 1 ? Effect.void : Effect.fail("waiting" as const)))
-    );
-
-    yield* released.pipe(Effect.retry({ times: 180, schedule: Schedule.spaced("50 millis") }));
+    yield* Effect.tryPromise(() => untilRows(db, "SELECT 1 FROM charge_control WHERE released=1"));
 
     return new Response(null, { status: 503 });
   }
@@ -110,13 +105,7 @@ const createSource = Effect.fn(function* (request: Request, db: SqlStorage) {
 
   if (charge.token === "tok_test_held_source") {
     yield* Effect.sync(() => db.exec("UPDATE held_source SET issued=issued+1"));
-    yield* Effect.sync(() => db.exec("SELECT released FROM held_source").one().released).pipe(
-      Effect.repeat({
-        while: (released) => released === 0,
-        schedule: Schedule.spaced("30 millis"),
-      }),
-      Effect.timeout("12 seconds")
-    );
+    yield* Effect.tryPromise(() => untilRows(db, "SELECT 1 FROM held_source WHERE released=1"));
 
     return Response.json({ data: { id: syntheticSources[charge.type], status: "DECLINED" } });
   }
@@ -247,9 +236,27 @@ export class CancellationProviderFixture extends WorkerEntrypoint<Environment> {
 
 export default CancellationProviderFixture;
 
+const providerReleaseUrl = "https://fixture.invalid/release";
+
+const releasable = new Set(["charge_control", "held_source"]);
+
 export class ProviderState extends DurableObject {
+  private readonly settledRows = settledRowsOf(this.ctx.storage);
+
   override fetch(request: Request): Promise<Response> {
+    const settled = this.settledRows.answer(request);
+
+    if (Option.isSome(settled)) return settled.value;
     const db = this.ctx.storage.sql;
+
+    if (request.url === providerReleaseUrl) {
+      return request.text().then((table) => {
+        if (!releasable.has(table)) return new Response(null, { status: 400 });
+        db.exec(`UPDATE ${table} SET released=1`);
+
+        return new Response(null, { status: 204 });
+      });
+    }
 
     return Effect.runPromise(
       Effect.gen(function* () {

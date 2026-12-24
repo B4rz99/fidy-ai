@@ -9,13 +9,15 @@ import { type AuthenticationActions, AuthenticationScreen } from "./screen";
 const withModel = <A,>(
   use: (model: AuthenticationModel["Service"]) => Effect.Effect<A>
 ): Effect.Effect<A, never, AuthenticationModel> =>
-  Effect.flatMap(Effect.service(AuthenticationModel), use);
+  AuthenticationModel.pipe(Effect.service, Effect.flatMap(use));
 
 const continueWith = (provider: Provider): void =>
-  run(
-    Effect.all({ sheet: Effect.service(ProviderSheet), apple: Effect.service(AppleSignIn) }).pipe(
-      Effect.flatMap((surfaces) => withModel((model) => model.continueWith(provider, surfaces)))
-    )
+  Effect.all({
+    sheet: Effect.service(ProviderSheet),
+    apple: Effect.service(AppleSignIn),
+  }).pipe(
+    Effect.flatMap((surfaces) => withModel((model) => model.continueWith(provider, surfaces))),
+    run
   );
 
 const actions: AuthenticationActions = {

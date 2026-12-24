@@ -19,7 +19,6 @@ const SignupReference = (): JSX.Element => {
   return (
     <div data-access-principal="" data-access-signup="" className="mx-auto max-w-md p-6">
       <h2 data-access-heading="">Crea tu cuenta</h2>
-      <p data-access-intro="">Elige cómo crear tu cuenta.</p>
       <div data-access-consent="">
         <AccessConsent
           accepted={accepted}
@@ -43,7 +42,6 @@ const SignupReference = (): JSX.Element => {
           ))}
         </div>
       </div>
-      <p data-access-helper="">Ejemplo local; no acepta acuerdos ni crea cuentas.</p>
     </div>
   );
 };
@@ -63,7 +61,6 @@ export const AccessReference = ({ dark }: Readonly<{ dark: boolean }>): JSX.Elem
         <AccessHeading method={method}>Acceso de ejemplo</AccessHeading>
         <label htmlFor="access-reference-email">Correo verificado</label>
         <AccessInput id="access-reference-email" type="email" placeholder="tu@correo.com" />
-        <p data-access-helper="">Ejemplo local de controles; no inicia sesión ni envía mensajes.</p>
         <AccessCode code="BCDF-GHJK" expired={false} />
         <AccessAction kind="primary" disabled>
           Confirmar y entrar

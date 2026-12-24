@@ -148,21 +148,19 @@ export class OutboundHttp extends Context.Service<OutboundHttp, OutboundHttpServ
   static readonly kapsoLayer = (
     apiKey: Redacted.Redacted<string>
   ): Layer.Layer<OutboundHttp, never, HttpClient.HttpClient> =>
-    Layer.effect(
-      OutboundHttp,
-      Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
-        makeKapsoOutboundHttp({ apiKey, httpClient })
-      )
+    HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.map((httpClient) => makeKapsoOutboundHttp({ apiKey, httpClient })),
+      Layer.effect(OutboundHttp)
     );
 
   static readonly resendLayer = (
     apiKey: Redacted.Redacted<string>
   ): Layer.Layer<OutboundHttp, never, HttpClient.HttpClient> =>
-    Layer.effect(
-      OutboundHttp,
-      Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
-        makeResendOutboundHttp({ apiKey, httpClient })
-      )
+    HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.map((httpClient) => makeResendOutboundHttp({ apiKey, httpClient })),
+      Layer.effect(OutboundHttp)
     );
 }
 
@@ -232,8 +230,9 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
       redirectUri: string;
     }>
   ): Effect.Effect<ProviderOidcHttpService, never, HttpClient.HttpClient> =>
-    Effect.map(Effect.service(HttpClient.HttpClient), (httpClient) =>
-      oidcHttp({ ...input, httpClient })
+    HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.map((httpClient) => oidcHttp({ ...input, httpClient }))
     );
 
   static readonly layer = (
@@ -246,7 +245,10 @@ export class AppleSigningKeysHttp extends Context.Service<
   AppleSigningKeysHttp,
   AppleSigningKeysHttpService
 >()("@fidy/server/outbound-http/operations/AppleSigningKeysHttp") {
-  static readonly make = Effect.map(Effect.service(HttpClient.HttpClient), appleSigningKeysHttp);
+  static readonly make = HttpClient.HttpClient.pipe(
+    Effect.service,
+    Effect.map(appleSigningKeysHttp)
+  );
 
   static readonly layer = Layer.effect(this, this.make);
 }
@@ -254,7 +256,7 @@ export class AppleSigningKeysHttp extends Context.Service<
 export class DkimKeyLookup extends Context.Service<DkimKeyLookup, DkimKeyLookupService>()(
   "@fidy/server/outbound-http/operations/DkimKeyLookup"
 ) {
-  static readonly make = Effect.map(Effect.service(HttpClient.HttpClient), dnsTxtHttp);
+  static readonly make = HttpClient.HttpClient.pipe(Effect.service, Effect.map(dnsTxtHttp));
 
   static readonly layer = Layer.effect(this, this.make);
 }
@@ -263,7 +265,10 @@ export class GmailForwardingHttp extends Context.Service<
   GmailForwardingHttp,
   GmailForwardingHttpService
 >()("@fidy/server/outbound-http/operations/GmailForwardingHttp") {
-  static readonly make = Effect.map(Effect.service(HttpClient.HttpClient), gmailForwardingHttp);
+  static readonly make = HttpClient.HttpClient.pipe(
+    Effect.service,
+    Effect.map(gmailForwardingHttp)
+  );
 
   static readonly layer = Layer.effect(this, this.make);
 }

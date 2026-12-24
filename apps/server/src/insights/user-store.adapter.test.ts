@@ -227,7 +227,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(yield* native(() => dismissed.json())).toMatchObject({
           data: { scheduleVersion: 1, lifecycleState: "dismissed" },
         });
-        yield* Effect.sleep("350 millis");
+        yield* native(() => journey.refillRequestBurst(alice.user));
         expect((yield* send(alice, "/insights/" + occurrence + "/dismissed")).status).toBe(400);
         expect(
           (yield* send(alice, "/insights/" + occurrence + "/delivered", evidence)).status

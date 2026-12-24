@@ -82,8 +82,8 @@ const registerAddress = Effect.fn(function* (
   user: Option.Option<UserId>,
   directory: UserStoreBindings["DIRECTORY"]
 ) {
-  return yield* Effect.transposeOption(
-    Option.map(user, (userId) =>
+  return yield* user.pipe(
+    Option.map((userId) =>
       Effect.gen(function* () {
         const address = yield* addressFor(userId);
         yield* reserveExternalEventRoute(directory, {
@@ -100,7 +100,8 @@ const registerAddress = Effect.fn(function* (
 
         return address;
       })
-    )
+    ),
+    Effect.transposeOption
   );
 });
 

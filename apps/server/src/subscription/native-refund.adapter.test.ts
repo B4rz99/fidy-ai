@@ -1,10 +1,14 @@
 import type { Miniflare } from "miniflare";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Data, Effect, Schedule, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeBillingPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeBillingPlatform,
+  settledCount,
+} from "~/test-support/user-store.test-fixture";
 import {
   type LocalRefundWork,
   type RefundRead,
@@ -151,18 +155,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           "SELECT user_id,request_id,amount_in_cents FROM refund_attempts WHERE request_id IS NOT NULL"
         )
       ).toEqual([{ user_id: alice.user, request_id: requestId, amount_in_cents: 400000 }]);
-      yield* owner
-        .exec(
-          "SELECT status FROM refund_attempts WHERE id=? AND status='succeeded'",
-          accepted.data.id
-        )
-        .pipe(
-          Effect.filterOrFail(
-            (rows) => rows.length === 1,
-            () => "waiting for verification"
-          ),
-          Effect.retry({ times: 100, schedule: Schedule.spaced("60 millis") })
-        );
+      yield* settledCount(1)(
+        ns.getByName(alice.user),
+        "SELECT status FROM refund_attempts WHERE id=? AND status='succeeded'",
+        accepted.data.id
+      );
       expect(
         yield* native(() => provider.exec("SELECT count(*) AS count FROM refund_requests"))
       ).toEqual([{ count: 1 }]);
@@ -250,15 +247,11 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         )(yield* native(() => receipt.json()));
 
         const id = accepted.data.id;
-        yield* owner
-          .exec("SELECT id FROM refund_attempts WHERE id=? AND progress='outcome-unknown'", id)
-          .pipe(
-            Effect.filterOrFail(
-              (rows) => rows.length === 1,
-              () => "pending"
-            ),
-            Effect.retry({ times: 100, schedule: Schedule.spaced("60 millis") })
-          );
+        yield* settledCount(1)(
+          users.getByName(alice.user),
+          "SELECT id FROM refund_attempts WHERE id=? AND progress='outcome-unknown'",
+          id
+        );
         const run = runVoidStep(users, id);
         yield* run(0);
         yield* run(1, bob.user);

@@ -194,7 +194,7 @@ export const useRecurringNavigation = (workspace: WorkspaceScope): RecurringNavi
     selection,
     open: (item) => save(Option.some({ ...item, kind: "occurrence" }), false),
     link,
-    browser: Option.map(linkSelection(selection), (value) => ({
+    browser: Option.map(selection.pipe(linkSelection), (value) => ({
       state: value.browser,
       change: (browser) => changeBrowser(browser, true),
       select: (selectedId) =>

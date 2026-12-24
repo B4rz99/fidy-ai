@@ -30,11 +30,7 @@ export const ReviewReference = (): JSX.Element => {
             onChange={setDate}
           />
         </div>
-        <ReviewFullState
-          state="empty"
-          title="Todo al día"
-          description="Cuando haya material por completar, aparecerá aquí."
-        >
+        <ReviewFullState state="empty" title="Todo al día">
           {null}
         </ReviewFullState>
         <ReviewDraftFooter

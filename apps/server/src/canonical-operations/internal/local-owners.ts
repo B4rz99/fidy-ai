@@ -109,7 +109,7 @@ const groupReview = Effect.fn(function* (plans: ReadonlyArray<LocalMutationPlan>
 
   return {
     effect: facts.map((fact) => fact.effect).join("\n"),
-    revision: yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+    revision: yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(
       facts.map((fact) => fact.revision)
     ),
   };

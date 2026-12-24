@@ -17,8 +17,9 @@ export const nativeRecoveryClipboard: Layer.Layer<RecoveryClipboard> = Layer.suc
   RecoveryClipboard,
   RecoveryClipboard.of({
     copy: (code) =>
-      Effect.tryPromise({ try: () => setStringAsync(Redacted.value(code)), catch: failed }).pipe(
-        Effect.asVoid
-      ),
+      Effect.tryPromise({
+        try: () => code.pipe(Redacted.value, setStringAsync),
+        catch: failed,
+      }).pipe(Effect.asVoid),
   })
 );

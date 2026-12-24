@@ -51,11 +51,12 @@ const recordFacts = ({ item, invalidMarks, transactions }: Props): ReadonlyArray
     return {
       mark,
       transaction,
-      amount: money(
-        Option.match(transaction, {
+      amount: transaction.pipe(
+        Option.match({
           onNone: () => mark.money,
           onSome: (entry) => entry.money,
-        })
+        }),
+        money
       ),
     };
   });
@@ -181,15 +182,9 @@ const FulfillmentRecord = ({
 };
 
 const ManualMark = ({ mark, amount }: Readonly<{ mark: Mark; amount: string }>): JSX.Element => (
-  <>
-    <p>
-      {mark.actualDate} · {amount} · Sin transacción vinculada
-    </p>
-    <p className="text-sm text-muted-foreground">
-      Esta marca no modifica tus gastos o presupuestos. Si la transacción ya está en tu historial,
-      vincúlala; si falta, créala y vincúlala.
-    </p>
-  </>
+  <p>
+    {mark.actualDate} · {amount} · Sin transacción vinculada
+  </p>
 );
 
 const LinkedFacts = ({
@@ -235,12 +230,9 @@ const LinkedFacts = ({
           {Option.isNone(transaction)
             ? "No encontramos esta transacción o ya no tienes acceso a ella."
             : "La transacción cambió y este vínculo requiere revisión."}{" "}
-          Este registro no se incluye como completado. Puedes retirar la asociación.
+          No se incluye como completado.
         </p>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        Desvincular solo retira el seguimiento de esta fecha; no elimina la transacción.
-      </p>
     </>
   );
 };
@@ -340,7 +332,10 @@ const FulfillmentAction = ({
           contentLayout="wrap"
           variant="destructive"
           disabled={disabled}
-          aria-label={Option.getOrUndefined(Option.map(labels, (label) => label.accessibleUnlink))}
+          aria-label={labels.pipe(
+            Option.map((label) => label.accessibleUnlink),
+            Option.getOrUndefined
+          )}
           aria-expanded={Option.isSome(labels) ? reviewing : undefined}
           onClick={() =>
             Option.isSome(labels)
@@ -382,10 +377,7 @@ const UnlinkConfirmation = ({
     aria-label={`Confirmar desvinculación de ${target}`}
   >
     <legend className="pt-3">¿Desvincular {target}?</legend>
-    <p className="text-sm text-muted-foreground">
-      Se retirará este registro del seguimiento de esta fecha. La transacción no se elimina de tu
-      historial.
-    </p>
+    <p className="text-sm text-muted-foreground">La transacción no se elimina de tu historial.</p>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={disabled} onClick={onCancel}>
         Volver

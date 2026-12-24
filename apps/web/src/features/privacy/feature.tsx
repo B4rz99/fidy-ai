@@ -91,7 +91,7 @@ const ConsentReceipt = ({
         {formatPrivacyTime(value.withdrawal.occurredAtMs)}
       </time>
     </p>
-    <p>El retiro está registrado. La eliminación de datos requiere una solicitud separada.</p>
+    <p>La eliminación de datos requiere una solicitud separada.</p>
   </section>
 );
 
@@ -147,12 +147,9 @@ const PrivacyExplanation = ({
         </output>
       ) : null}
     </div>
-    <div className="settings-section-description">
-      <p>
-        Retirarla detiene nuevas solicitudes. Las que ya están en espera o en curso pueden terminar.
-      </p>
-      <p>No elimina tus datos, cancela tu suscripción ni revoca por separado un token.</p>
-    </div>
+    <p className="settings-section-description">
+      Retirarla detiene nuevas solicitudes; no elimina tus datos ni cancela tu suscripción.
+    </p>
   </>
 );
 
@@ -165,9 +162,6 @@ const RightsContact = (): JSX.Element => (
       <h2 id="privacy-rights-contact-title" className="settings-section-title">
         Solicitudes sobre tus datos
       </h2>
-      <p className="settings-section-description">
-        Puedes escribirnos incluso sin iniciar sesión ni aceptar de nuevo el tratamiento.
-      </p>
       <a className="underline" href="mailto:obarboza@fidyapp.com">
         obarboza@fidyapp.com
       </a>
@@ -222,10 +216,6 @@ const SavedTransactionsLink = (): JSX.Element => (
     </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Tus transacciones guardadas</h2>
-      <div className="settings-section-description">
-        <p>Puedes consultarlas gratis tras retirar la autorización, en modo de solo lectura.</p>
-        <p>Requiere un inicio de sesión reciente. No reactiva el tratamiento.</p>
-      </div>
       <div className="settings-section-actions">
         <div>
           <Button

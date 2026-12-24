@@ -54,19 +54,15 @@ export const replaceFacts = ({
       retain(Option.fromUndefinedOr(changes.occurredAt), previous.occurredAt)
     ),
     createdAt: DateTime.formatIso(previous.createdAt),
-    ...Option.match(
-      Option.getOrElse(
-        Option.map(Option.fromUndefinedOr(changes.counterparty), Option.fromNullishOr),
-        () => previous.counterparty
-      ),
-      { onNone: () => ({}), onSome: (counterparty) => ({ counterparty }) }
+    ...Option.fromUndefinedOr(changes.counterparty).pipe(
+      Option.map(Option.fromNullishOr),
+      Option.getOrElse(() => previous.counterparty),
+      Option.match({ onNone: () => ({}), onSome: (counterparty) => ({ counterparty }) })
     ),
-    ...Option.match(
-      Option.getOrElse(
-        Option.map(Option.fromUndefinedOr(changes.notes), Option.fromNullishOr),
-        () => previous.notes
-      ),
-      { onNone: () => ({}), onSome: (notes) => ({ notes }) }
+    ...Option.fromUndefinedOr(changes.notes).pipe(
+      Option.map(Option.fromNullishOr),
+      Option.getOrElse(() => previous.notes),
+      Option.match({ onNone: () => ({}), onSome: (notes) => ({ notes }) })
     ),
     revision: previous.revision + 1,
   });

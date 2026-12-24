@@ -5,7 +5,13 @@ import { Base64Url } from "effect/encoding";
 import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
-import { native, nativeHostedPlatform, nativeUserPlatform } from "./user-store.test-fixture";
+import {
+  type SettledOwner,
+  native,
+  nativeHostedPlatform,
+  nativeUserPlatform,
+  userStoreOf,
+} from "./user-store.test-fixture";
 
 const bearerLength = 43;
 
@@ -157,7 +163,9 @@ export const seed = Effect.fn(function* (
     );
   }
 
-  return { exec, digest, directory, now, local };
+  const user: SettledOwner = yield* userStoreOf(runtime)(subject.user);
+
+  return { exec, digest, directory, now, local, user };
 });
 
 const nativeWorkCheck = (
@@ -242,6 +250,10 @@ const journeyOn = Effect.fn(function* (runtime: Miniflare, subjects: NativeSubje
     browser,
     directory: first.directory,
     checkWork: (user: string): ReturnType<typeof nativeWorkCheck> => nativeWorkCheck(runtime, user),
+    refillRequestBurst: (user: string): Promise<void> =>
+      owner(user)
+        .exec("DELETE FROM canonical_request_buckets")
+        .then(() => undefined),
   };
 });
 
@@ -270,8 +282,9 @@ const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, 
 
   if (existing !== undefined) return existing;
 
-  const runtime = yield* Scope.provide(sharedScope)(
-    Effect.flatMap(platform, (create) => create(ceiling))
+  const runtime = yield* platform.pipe(
+    Effect.flatMap((create) => create(ceiling)),
+    Scope.provide(sharedScope)
   );
 
   byCeiling.set(ceiling, runtime);

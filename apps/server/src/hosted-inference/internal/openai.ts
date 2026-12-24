@@ -112,8 +112,8 @@ const ProviderResponse = Schema.Struct({
       message: Schema.Struct({
         role: Schema.Literal("assistant"),
         content: Schema.NullOr(Schema.String),
-        refusal: Schema.optionalKey(Schema.NullOr(Schema.String)),
-        tool_calls: Schema.optionalKey(Schema.Array(ProviderFunctionCall)),
+        refusal: Schema.String.pipe(Schema.NullOr, Schema.optionalKey),
+        tool_calls: ProviderFunctionCall.pipe(Schema.Array, Schema.optionalKey),
       }),
       finish_reason: Schema.Literals([
         "stop",

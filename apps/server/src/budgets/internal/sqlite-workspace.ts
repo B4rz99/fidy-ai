@@ -59,7 +59,7 @@ export const queryLocalBudget = Effect.fn(function* (
 
   if (Option.isNone(parameters.id)) {
     return budgetSuccess(
-      yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(Budget)))(budgets)
+      yield* Schema.encodeEffect(Budget.pipe(Schema.Array, Schema.toCodecJson))(budgets)
     );
   }
 

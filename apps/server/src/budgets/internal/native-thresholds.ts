@@ -15,9 +15,9 @@ import { assembleBudgetReport } from "./budget-report";
 import { budgetPeriod } from "./budget-queries";
 import { localMonth, plannedBudgets } from "./sqlite-planning";
 
-const crossingCodec = Schema.fromJsonString(Schema.toCodecJson(BudgetCrossing));
+const crossingCodec = BudgetCrossing.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
-const eventCodec = Schema.fromJsonString(Schema.toCodecJson(InsightEvent));
+const eventCodec = InsightEvent.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 const currentCaps = Effect.fn(function* (user: UserId, now: DateTime.Utc) {
   const sql = yield* SqliteClient;

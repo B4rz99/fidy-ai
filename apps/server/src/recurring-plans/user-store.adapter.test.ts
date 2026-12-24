@@ -1,6 +1,6 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { BigDecimal, Clock, Effect, Schedule, Schema } from "effect";
+import { BigDecimal, Clock, Effect, Schema } from "effect";
 import { afterAll, expect } from "vitest";
 import type { RecurringEdit, RecurringFulfillment, RecurringPlanInput } from "./model.pure";
 import { RecurringWorkspace } from "./declarations";
@@ -11,7 +11,7 @@ import {
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, settledCount, userStoreOf } from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -342,12 +342,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
       yield* native(() => db.exec("UPDATE canonical_request_receipts SET accepted_at_ms=0"));
       expect((yield* native(() => db.checkWork(alice.user))).status).toBe(204);
-      yield* native(() => db.exec("SELECT 1 FROM canonical_receipt_parts LIMIT 1")).pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 0,
-          schedule: Schedule.spaced("50 millis"),
-        }),
-        Effect.timeout("5 seconds")
+      yield* settledCount(0)(
+        yield* userStoreOf(db.runtime)(alice.user),
+        "SELECT 1 FROM canonical_receipt_parts LIMIT 1"
       );
       expect(
         yield* native(() => db.exec("SELECT count(*) AS receipts FROM canonical_request_receipts"))

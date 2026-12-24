@@ -51,7 +51,7 @@ it.layer(bufferingTransport)((test) => {
         anonymous.execute(HttpClientRequest.get("http://127.0.0.1:9/"))
       );
 
-      const { reason } = Option.getOrThrow(Exit.findErrorOption(exit));
+      const { reason } = exit.pipe(Exit.findErrorOption, Option.getOrThrow);
 
       expect(reason).toBeInstanceOf(HttpClientError.TransportError);
       expect(reason.message).toContain("response body too large");
@@ -67,7 +67,7 @@ it.layer(transport)((test) => {
 
       const exit = yield* Effect.exit(anonymous.execute(HttpClientRequest.get(server.url)));
 
-      const { reason } = Option.getOrThrow(Exit.findErrorOption(exit));
+      const { reason } = exit.pipe(Exit.findErrorOption, Option.getOrThrow);
 
       expect(reason).toBeInstanceOf(HttpClientError.TransportError);
       expect(reason.message).toContain("response body too large");

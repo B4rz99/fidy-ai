@@ -2,10 +2,15 @@ import { HostedTurnProcessing, HostedTurnProposal } from "~/agent/declarations";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, DateTime, Effect, Schedule, Schema } from "effect";
+import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, category, seed } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativeHostedPlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeHostedPlatform,
+  settledCount,
+  settledRows,
+} from "~/test-support/user-store.test-fixture";
 import { DisclosureSnapshot, type ProactivityOptInKind } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
 
@@ -41,6 +46,10 @@ const signedReminderJourney = Effect.fnUntraced(function* (
 ) {
   const runtime = yield* (yield* nativeHostedPlatform)(undefined, [], launchFor(kind)),
     owner = yield* seed(runtime, alice);
+
+  const user = (yield* native(() =>
+    runtime.getDurableObjectNamespace("USER_STORE", "core")
+  )).getByName(alice.user);
 
   const portfolio = "123456789012345",
     bsuid = "CO.13491208655302741918",
@@ -109,17 +118,10 @@ const signedReminderJourney = Effect.fnUntraced(function* (
 
   expect((yield* say("wamid.request", commands[kind])).status).toBe(202);
 
-  const [claim] = yield* owner
-    .exec(
-      "SELECT correlation,operation_id FROM whatsapp_deliveries WHERE family='disclosure' AND started_ms IS NOT NULL"
-    )
-    .pipe(
-      Effect.filterOrFail(
-        (rows) => rows.length === 1,
-        () => "waiting"
-      ),
-      Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-    );
+  const [claim] = yield* settledCount(1)(
+    user,
+    "SELECT correlation,operation_id FROM whatsapp_deliveries WHERE family='disclosure' AND started_ms IS NOT NULL"
+  );
 
   if (claim === undefined) return yield* Effect.die("missing disclosure claim");
 
@@ -152,13 +154,7 @@ const signedReminderJourney = Effect.fnUntraced(function* (
   });
 
   expect((yield* settle(providerMessage, claim.correlation)).status).toBe(200);
-  yield* owner.exec("SELECT 1 FROM whatsapp_deliveries WHERE state='delivered'").pipe(
-    Effect.filterOrFail(
-      (rows) => rows.length === 1,
-      () => "pending"
-    ),
-    Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-  );
+  yield* settledCount(1)(user, "SELECT 1 FROM whatsapp_deliveries WHERE state='delivered'");
   expect((yield* say("wamid.optin", "Sí", providerMessage)).status).toBe(200);
   expect((yield* say("wamid.optin", "Sí", providerMessage)).status).toBe(200);
 
@@ -222,32 +218,18 @@ const signedReminderJourney = Effect.fnUntraced(function* (
       })).status
     ).toBe(201);
 
-    const [message] = yield* owner
-      .exec(
-        "SELECT correlation,operation_id FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for the Budget delivery"
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("60 millis") })
-      );
+    const [message] = yield* settledCount(1)(
+      user,
+      "SELECT correlation,operation_id FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL"
+    );
 
     if (message === undefined) return yield* Effect.die("Missing claimed Budget delivery");
     expect((yield* settle("wamid.thresholds", message.correlation)).status).toBe(200);
 
-    const delivered = yield* owner
-      .exec(
-        "SELECT json_extract(receipt_json,'$.providerMessageId') AS provider FROM insight_events WHERE json_extract(event_json,'$.kind')='budget-threshold' AND receipt_json IS NOT NULL"
-      )
-      .pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 2,
-          times: 100,
-          schedule: Schedule.spaced("60 millis"),
-        })
-      );
+    const delivered = yield* settledCount(2)(
+      user,
+      "SELECT json_extract(receipt_json,'$.providerMessageId') AS provider FROM insight_events WHERE json_extract(event_json,'$.kind')='budget-threshold' AND receipt_json IS NOT NULL"
+    );
 
     expect(delivered).toEqual([{ provider: "wamid.thresholds" }, { provider: "wamid.thresholds" }]);
     expect(yield* owner.exec("SELECT count(*) n FROM proactive_transcript")).toEqual([{ n: 1 }]);
@@ -325,53 +307,32 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
     yield* native(() => users.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
 
-    const [frozen] = yield* owner
-      .exec(
-        "SELECT event_id,json_extract(report_json,'$.payload.items') AS items FROM recurring_digest_reports"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for recurring digest"
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("60 millis") })
-      );
+    const [frozen] = yield* settledCount(1)(
+      user,
+      "SELECT event_id,json_extract(report_json,'$.payload.items') AS items FROM recurring_digest_reports"
+    );
 
     if (frozen === undefined) return yield* Effect.die("Missing frozen digest report");
 
     const items = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Schema.Array(Schema.Struct({ counterparty: Schema.String })))
+      Schema.Struct({ counterparty: Schema.String }).pipe(Schema.Array, Schema.fromJsonString)
     )(frozen.items);
 
     expect(items.map((item) => item.counterparty)).toEqual(["Banco", "Café"]);
 
-    const [claim] = yield* owner
-      .exec(
-        "SELECT correlation FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL AND operation_id=?",
-        frozen.event_id
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for digest delivery"
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("60 millis") })
-      );
+    const [claim] = yield* settledCount(1)(
+      user,
+      "SELECT correlation FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL AND operation_id=?",
+      String(frozen.event_id)
+    );
 
     if (claim === undefined) return yield* Effect.die("Missing digest claim");
     expect((yield* settle("wamid.recurring-digest", claim.correlation)).status).toBe(200);
 
-    const receipts = yield* owner
-      .exec(
-        "SELECT id FROM insight_events WHERE receipt_json IS NOT NULL AND json_extract(receipt_json,'$.providerMessageId')='wamid.recurring-digest'"
-      )
-      .pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          times: 100,
-          schedule: Schedule.spaced("60 millis"),
-        })
-      );
+    const receipts = yield* settledCount(1)(
+      user,
+      "SELECT id FROM insight_events WHERE receipt_json IS NOT NULL AND json_extract(receipt_json,'$.providerMessageId')='wamid.recurring-digest'"
+    );
 
     expect(receipts).toEqual([{ id: frozen.event_id }]);
   });
@@ -427,17 +388,10 @@ const signedReminderJourney = Effect.fnUntraced(function* (
         .status
     ).toBe(204);
 
-    const [work] = yield* owner
-      .exec(
-        "SELECT w.correlation,w.operation_id,r.presentation FROM whatsapp_deliveries w JOIN weekly_summary_reports r ON r.id=w.operation_id WHERE w.family='proactivity' AND w.started_ms IS NOT NULL"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "weekly summary not delivered"
-        ),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-      );
+    const [work] = yield* settledCount(1)(
+      user,
+      "SELECT w.correlation,w.operation_id,r.presentation FROM whatsapp_deliveries w JOIN weekly_summary_reports r ON r.id=w.operation_id WHERE w.family='proactivity' AND w.started_ms IS NOT NULL"
+    );
 
     if (work === undefined) return yield* Effect.die("missing weekly report");
 
@@ -448,32 +402,18 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     expect(presentation.currencies).toEqual(["COP", "USD"]);
     expect((yield* settle("wamid.weekly-summary", work.correlation)).status).toBe(200);
 
-    const receipt = yield* owner
-      .exec(
-        "SELECT json_extract(receipt_json,'$.providerMessageId') AS provider FROM insight_events WHERE id=? AND receipt_json IS NOT NULL",
-        work.operation_id
-      )
-      .pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          times: 100,
-          schedule: Schedule.spaced("50 millis"),
-        })
-      );
+    const receipt = yield* settledCount(1)(
+      user,
+      "SELECT json_extract(receipt_json,'$.providerMessageId') AS provider FROM insight_events WHERE id=? AND receipt_json IS NOT NULL",
+      String(work.operation_id)
+    );
 
     expect(receipt).toEqual([{ provider: "wamid.weekly-summary" }]);
 
-    const [question] = yield* owner
-      .exec(
-        "SELECT a.unanswered,a.question_delivered_ms,w.correlation FROM weekly_attention a JOIN whatsapp_deliveries w ON w.operation_id=a.question_id AND w.started_ms IS NOT NULL"
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for governor question"
-        ),
-        Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-      );
+    const [question] = yield* settledCount(1)(
+      user,
+      "SELECT a.unanswered,a.question_delivered_ms,w.correlation FROM weekly_attention a JOIN whatsapp_deliveries w ON w.operation_id=a.question_id AND w.started_ms IS NOT NULL"
+    );
 
     if (question === undefined) return yield* Effect.die("Missing question");
     expect(question.unanswered).toBe(1);
@@ -482,18 +422,15 @@ const signedReminderJourney = Effect.fnUntraced(function* (
       200
     );
 
-    const seen = yield* owner
-      .exec("SELECT 1 AS yes FROM weekly_attention WHERE question_delivered_ms IS NOT NULL")
-      .pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          times: 80,
-          schedule: Schedule.spaced("50 millis"),
-        })
-      );
+    const seen = yield* settledCount(1)(
+      user,
+      "SELECT 1 AS yes FROM weekly_attention WHERE question_delivered_ms IS NOT NULL"
+    );
 
     expect(seen).toEqual([{ yes: 1 }]);
-    yield* Effect.sleep("1100 millis");
+    yield* owner.exec(
+      "UPDATE weekly_attention SET question_delivered_ms=question_delivered_ms-1100 WHERE question_delivered_ms IS NOT NULL"
+    );
 
     const after = DateTime.subtract(now, { minutes: 1 }),
       later = DateTime.setZoneNamedUnsafe(after, zone);
@@ -507,28 +444,18 @@ const signedReminderJourney = Effect.fnUntraced(function* (
     );
     yield* native(() => users.getByName(alice.user).fetch(ownerCheckUrl, { method: "POST" }));
 
-    const [last] = yield* owner
-      .exec(
-        "SELECT correlation FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL AND operation_id<>?",
-        work.operation_id
-      )
-      .pipe(
-        Effect.filterOrFail(
-          (rows) => rows.length === 1,
-          () => "waiting for second occurrence"
-        ),
-        Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-      );
+    const [last] = yield* settledCount(1)(
+      user,
+      "SELECT correlation FROM whatsapp_deliveries WHERE family='proactivity' AND started_ms IS NOT NULL AND operation_id<>?",
+      String(work.operation_id)
+    );
 
     if (last === undefined) return yield* Effect.die("Missing second occurrence");
     expect((yield* settle("wamid.weekly-second", last.correlation)).status).toBe(200);
     expect(
-      yield* owner.exec("SELECT unanswered FROM weekly_attention WHERE paused_ms IS NOT NULL").pipe(
-        Effect.repeat({
-          until: (rows) => rows.length === 1,
-          times: 80,
-          schedule: Schedule.spaced("50 millis"),
-        })
+      yield* settledCount(1)(
+        user,
+        "SELECT unanswered FROM weekly_attention WHERE paused_ms IS NOT NULL"
       )
     ).toEqual([{ unanswered: 2 }]);
 
@@ -572,15 +499,11 @@ const signedReminderJourney = Effect.fnUntraced(function* (
 
     yield* native(() => provider.fetch("https://fixture.invalid/release"));
 
-    const notice = yield* Effect.retry(
-      Effect.gen(function* () {
-        const response = yield* browserTurn("/progress", { turnId });
+    yield* settledRows(user, "SELECT 1 FROM hosted_turns WHERE id=? AND state='proposed'", turnId);
+    const response = yield* browserTurn("/progress", { turnId });
 
-        return yield* Schema.decodeUnknownEffect(HostedTurnProposal)(
-          yield* native(() => response.json())
-        );
-      }),
-      { times: 80, schedule: Schedule.spaced("50 millis") }
+    const notice = yield* Schema.decodeUnknownEffect(HostedTurnProposal)(
+      yield* native(() => response.json())
     );
 
     expect(notice.text).toContain("Pausé tus resúmenes semanales");
@@ -617,17 +540,10 @@ const signedReminderJourney = Effect.fnUntraced(function* (
 
   yield* native(() => controls.getByName("provider").fetch("https://fixture.invalid/release"));
 
-  const [sent] = yield* owner
-    .exec(
-      "SELECT correlation,original_deadline_ms FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous'"
-    )
-    .pipe(
-      Effect.filterOrFail(
-        (rows) => rows.length === 1,
-        () => "still working"
-      ),
-      Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
-    );
+  const [sent] = yield* settledCount(1)(
+    user,
+    "SELECT correlation,original_deadline_ms FROM whatsapp_deliveries WHERE family='hosted' AND state='ambiguous'"
+  );
 
   if (sent === undefined) return yield* Effect.die("missing hosted reply");
   expect(
@@ -659,13 +575,7 @@ const signedReminderJourney = Effect.fnUntraced(function* (
 
   expect((yield* webhook("whatsapp.message.delivered", proof)).status).toBe(200);
   expect((yield* webhook("whatsapp.message.delivered", proof)).status).toBe(200);
-  yield* owner.exec("SELECT id FROM hosted_turns WHERE state='completed'").pipe(
-    Effect.filterOrFail(
-      (rows) => rows.length === 1,
-      () => "awaiting delivery"
-    ),
-    Effect.retry({ times: 80, schedule: Schedule.spaced("50 millis") })
-  );
+  yield* settledCount(1)(user, "SELECT id FROM hosted_turns WHERE state='completed'");
   expect(
     yield* owner.exec(
       "SELECT count(*) AS n FROM hosted_transcript WHERE json_extract(entry_json,'$._tag')='AssistantTranscriptEntry'"

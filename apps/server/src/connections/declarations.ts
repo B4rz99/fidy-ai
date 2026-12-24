@@ -36,7 +36,7 @@ const write = operationPolicy({
 export const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
     HttpApiEndpoint.get("listInstitutions", "/institutions", {
-      success: OperationResponse(Schema.Array(InstitutionSummary)),
+      success: InstitutionSummary.pipe(Schema.Array, OperationResponse),
     })
       .annotate(
         OpenApi.Description,
@@ -58,7 +58,7 @@ export const ConnectionsGroup = HttpApiGroup.make("connections")
   )
   .add(
     HttpApiEndpoint.get("listConnections", "/connections", {
-      success: OperationResponse(Schema.Array(Connection)),
+      success: Connection.pipe(Schema.Array, OperationResponse),
     })
       .annotate(OpenApi.Description, "List your Connections and their product lifecycle states.")
       .annotateMerge(read)
@@ -75,7 +75,7 @@ export const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
     HttpApiEndpoint.get("listAccounts", "/connections/:id/accounts", {
       params: Schema.Struct({ id: ConnectionId }),
-      success: OperationResponse(Schema.Array(Account)),
+      success: Account.pipe(Schema.Array, OperationResponse),
       error: NotFound,
     })
       .annotate(

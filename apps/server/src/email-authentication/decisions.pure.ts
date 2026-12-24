@@ -36,10 +36,10 @@ export const decideEmailReplacementRequest = (input: {
   >;
   readonly requestedAt: DateTime.Utc;
 }): Effect.Effect<EmailReplacementRequestDecision> =>
-  Effect.succeed(
-    Option.match(input.existing, {
-      onNone: () => "Start",
-      onSome: (existing) => {
+  input.existing.pipe(
+    Option.match({
+      onNone: (): EmailReplacementRequestDecision => "Start",
+      onSome: (existing): EmailReplacementRequestDecision => {
         if (DateTime.isGreaterThanOrEqualTo(input.requestedAt, existing.expiresAt)) {
           return "ReplaceExpired";
         }
@@ -55,7 +55,8 @@ export const decideEmailReplacementRequest = (input: {
 
         return "UseExisting";
       },
-    })
+    }),
+    Effect.succeed
   );
 
 export const decideBrowserPairingEmailRequest = (input: {

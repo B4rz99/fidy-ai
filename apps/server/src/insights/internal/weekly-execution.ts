@@ -21,13 +21,16 @@ export const sendEvidence = (
     };
   }
 
-  const certainty = Option.match(Cause.findErrorOption(sent.cause), {
-    onNone: () => "ambiguous" as const,
-    onSome: (failure) =>
-      Predicate.isTagged(failure, "WhatsAppSendFailed")
-        ? failure.deliveryCertainty
-        : ("rejected" as const),
-  });
+  const certainty = sent.cause.pipe(
+    Cause.findErrorOption,
+    Option.match({
+      onNone: () => "ambiguous" as const,
+      onSome: (failure) =>
+        Predicate.isTagged(failure, "WhatsAppSendFailed")
+          ? failure.deliveryCertainty
+          : ("rejected" as const),
+    })
+  );
 
   return { certainty, providerMessageId: Option.none() };
 };

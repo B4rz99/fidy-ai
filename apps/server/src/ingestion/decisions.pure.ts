@@ -107,7 +107,7 @@ const localCaptureOccurrence = (
   if (Option.isNone(date)) return Option.none();
 
   return sameCalendarParts(DateTime.toParts(date.value), parts)
-    ? Option.some(DateTime.toUtc(date.value))
+    ? date.value.pipe(DateTime.toUtc, Option.some)
     : Option.none();
 };
 
@@ -516,7 +516,7 @@ const parsedDate: ParseDate = (value, format, timeZone) => {
   const actualDateKey = [actual.year, actual.month, actual.day].join("-");
 
   return actualDateKey === expectedDateKey
-    ? Option.some(DateTime.toUtc(date.value))
+    ? date.value.pipe(DateTime.toUtc, Option.some)
     : Option.none();
 };
 
@@ -749,11 +749,9 @@ const reviewText = (value: string): string =>
   Option.getOrElse(Schema.decodeOption(ReviewDraft.fields.amount)(value), () => "");
 
 const reviewCounterparty = (row: ParsedStatementRow, mapping: StatementColumnMapping): string =>
-  Option.getOrElse(
-    Option.flatMap(safeReviewColumn(row, mapping.counterpartyColumn), (index) =>
-      Schema.decodeOption(Counterparty)((row.fields[index] ?? "").trim())
-    ),
-    () => ""
+  safeReviewColumn(row, mapping.counterpartyColumn).pipe(
+    Option.flatMap((index) => Schema.decodeOption(Counterparty)((row.fields[index] ?? "").trim())),
+    Option.getOrElse(() => "")
   );
 
 const statementReviewDraft = ({
@@ -793,7 +791,13 @@ const statementReviewDraft = ({
   return {
     amount: Option.match(knownMoney, {
       onSome: (money: ReadonlyMoney) => money.amount.pipe(encodeMoneyAmount, reviewText),
-      onNone: () => (Option.isNone(currency) ? reviewText(Option.getOrElse(amount, () => "")) : ""),
+      onNone: () =>
+        Option.isNone(currency)
+          ? amount.pipe(
+              Option.getOrElse(() => ""),
+              reviewText
+            )
+          : "",
     }),
     currency,
     direction: directionSafe ? mappedDirection(row.fields, amountSource, mapping) : Option.none(),

@@ -25,7 +25,7 @@ const ResumeTracking = ({
       <span className="text-xs text-muted-foreground">
         {scheduled
           ? `Detiene las fechas a partir del ${dayLabel(stoppedOn)}.`
-          : `No generó fechas desde el ${dayLabel(since)}. Al reanudar, sigue desde hoy.`}
+          : `No generó fechas desde el ${dayLabel(since)}.`}
       </span>
       <Button
         contentLayout="wrap"

@@ -4,10 +4,13 @@ import { Cause, Effect, Exit, Option, Schema } from "effect";
 
 export const exitFailure = <A, E>(exit: Exit.Exit<A, E>): Effect.Effect<E> =>
   Exit.isFailure(exit)
-    ? Option.match(Cause.findErrorOption(exit.cause), {
-        onNone: () => Effect.die("expected the effect to fail with an error"),
-        onSome: Effect.succeed,
-      })
+    ? exit.cause.pipe(
+        Cause.findErrorOption,
+        Option.match({
+          onNone: () => Effect.die("expected the effect to fail with an error"),
+          onSome: Effect.succeed,
+        })
+      )
     : Effect.die("expected the effect to fail");
 
 export const renderedFailure = (failure: unknown): Effect.Effect<string, Schema.SchemaError> =>

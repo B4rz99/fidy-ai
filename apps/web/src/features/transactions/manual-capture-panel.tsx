@@ -61,8 +61,7 @@ const PreviousAttempt = ({
         <Alert variant="warning">
           <AlertTitle>Nuevo registro a partir del borrador</AlertTitle>
           <AlertDescription>
-            El guardado del intento original sigue sin confirmar. Registrar creará una transacción
-            nueva; si el primer intento se guardó, podría quedar duplicada.
+            Si el intento original se guardó, esta transacción quedará duplicada.
           </AlertDescription>
         </Alert>
         <section aria-label="Datos del intento original">

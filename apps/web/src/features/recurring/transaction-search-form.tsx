@@ -65,9 +65,6 @@ export const TransactionSearchForm = ({ draft, setDraft, timeZone, apply }: Prop
           placeholder="Contraparte o nota"
           onChange={(event) => change("text")(event.target.value)}
         />
-        <p className="text-xs text-muted-foreground">
-          Busca en todo tu historial registrado. Aplica los filtros con Buscar.
-        </p>
       </div>
       <DirectionCurrencyFields {...{ draft, change, id }} />
       <DateAmountFields {...{ draft, change, id, timeZone }} />

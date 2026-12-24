@@ -140,12 +140,7 @@ export const TransactionSummary = (props: SummaryProps): JSX.Element => {
 
   return (
     <section aria-label="Resumen de transacciones" data-transaction-slot="transaction-summary">
-      <h2>Resumen</h2>
-      {props.partial ? (
-        <p className="text-sm text-muted-foreground">
-          Solo transacciones cargadas que coinciden con los filtros.
-        </p>
-      ) : null}
+      <h2>{props.partial ? "Resumen de transacciones cargadas" : "Resumen"}</h2>
       <p className="text-sm text-muted-foreground">
         {props.transactions.length}{" "}
         {props.transactions.length === 1 ? "transacción" : "transacciones"} · {props.scope}

@@ -208,11 +208,13 @@ export const settleEmail = Effect.fn(function* (
     Captured: (captured) => captureEmail(recorded, captured),
   });
 
-  yield* Effect.forEach(
-    Option.toArray(settlement.sample),
-    (structure) =>
-      sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${user},${receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${structure},${receipt.expires_at_ms},'CO')`,
-    { discard: true }
+  yield* settlement.sample.pipe(
+    Option.toArray,
+    Effect.forEach(
+      (structure) =>
+        sql`INSERT INTO ingest_sample_candidates(id,user_id,receipt_id,source_format,source_provider,parser_revision,anonymization_revision,structure,expires_at_ms,service_market) VALUES(${newId()},${user},${receipt.id},'notification-email','cloudflare-email','cloudflare-mime-v1','structural-tags-v1',${structure},${receipt.expires_at_ms},'CO')`,
+      { discard: true }
+    )
   );
 
   if (receipt.admission === "manual") {

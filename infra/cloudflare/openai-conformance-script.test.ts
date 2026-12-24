@@ -15,13 +15,6 @@ const conforming = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
   outcome: "conforming",
 });
 
-const workerReady = (path: string): Promise<void> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      while (!(yield* wait(() => Bun.file(path).exists()))) yield* Effect.sleep("10 millis");
-    }).pipe(Effect.timeout("5 seconds"))
-  );
-
 type Scenario = "readiness-headers" | "post-headers" | "post-body" | "healthy" | "refused";
 
 const strictReport = {
@@ -155,7 +148,7 @@ const exercise = Effect.fn(function* (
         await Bun.write(${marker}, "settled");
         process.exit(0);
       });
-      await Bun.write(${marker} + ".ready", "ready");
+      await fetch("http://127.0.0.1:" + process.env.OPENAI_CONFORMANCE_PORT + "/fixture-worker-ready", { method: "PUT" });
       setInterval(() => {}, 1000);
     `
   );
@@ -164,6 +157,7 @@ const exercise = Effect.fn(function* (
   let gets = 0;
   let posts = 0;
   const held = Promise.withResolvers<Response>();
+  const workerReady = Promise.withResolvers<void>();
 
   const body = new ReadableStream<Uint8Array>({
     start: (controller): void => controller.enqueue(new TextEncoder().encode(conforming)),
@@ -176,10 +170,16 @@ const exercise = Effect.fn(function* (
         port: 0,
         idleTimeout: 0,
         fetch: (request): Response | Promise<Response> => {
+          if (request.method === "PUT") {
+            workerReady.resolve();
+
+            return new Response(null, { status: 204 });
+          }
+
           if (request.method === "GET") {
             gets += 1;
 
-            return workerReady(`${directory}/worker.settled.ready`).then(() =>
+            return workerReady.promise.then(() =>
               scenario === "readiness-headers" ? held.promise : new Response(null, { status: 404 })
             );
           }
@@ -259,7 +259,7 @@ const exercise = Effect.fn(function* (
 
   const { child, stdout, stderr } = owned;
 
-  const result = yield* wait(() => child.exited).pipe(Effect.timeout("20 seconds"));
+  const result = yield* wait(() => child.exited);
   const output = yield* wait(() => stdout);
   const diagnostic = yield* wait(() => stderr);
   yield* assertOutcome(
@@ -395,8 +395,8 @@ describe.concurrent("native conformance lifecycle", () => {
           const result = yield* Effect.all(
             {
               status: child.exitCode,
-              stdout: Stream.mkString(Stream.decodeText(child.stdout)),
-              stderr: Stream.mkString(Stream.decodeText(child.stderr)),
+              stdout: child.stdout.pipe(Stream.decodeText, Stream.mkString),
+              stderr: child.stderr.pipe(Stream.decodeText, Stream.mkString),
             },
             { concurrency: "unbounded" }
           );
@@ -408,7 +408,7 @@ describe.concurrent("native conformance lifecycle", () => {
           expect(result.stdout).toBe("");
         }),
         { discard: true }
-      ).pipe(Effect.scoped, Effect.timeout("5 seconds"))
+      ).pipe(Effect.scoped)
     );
   });
 });

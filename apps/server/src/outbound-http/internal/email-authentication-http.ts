@@ -27,8 +27,9 @@ const redirectStatus = 300;
 const DnsTxtResponse = Schema.fromJsonString(
   Schema.Struct({
     Status: Schema.Int,
-    Answer: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ type: Schema.Int, data: Schema.String }))
+    Answer: Schema.Struct({ type: Schema.Int, data: Schema.String }).pipe(
+      Schema.Array,
+      Schema.optionalKey
     ),
   })
 );

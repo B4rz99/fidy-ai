@@ -149,12 +149,13 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
       Effect.catch((failure) =>
         Effect.logWarning("Dashboard summary read failed", failureDiagnostic(failure)).pipe(
           Effect.andThen(
-            project(
-              Option.match(previous, {
+            previous.pipe(
+              Option.match({
                 onNone: () => DashboardFailed.make({ period }),
                 onSome: (summary) =>
                   DashboardReady.make({ period: summary.requested, summary, refreshFailed: true }),
-              })
+              }),
+              project
             )
           )
         )

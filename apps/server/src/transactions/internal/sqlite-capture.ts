@@ -70,7 +70,7 @@ const sourceFields = Effect.fnUntraced(function* (
       return {
         review_item_id: value.reviewId,
         user_provided_fields: yield* Schema.encodeEffect(
-          Schema.fromJsonString(Schema.Array(Schema.String))
+          Schema.String.pipe(Schema.Array, Schema.fromJsonString)
         )(captureDecisionKeys(input)),
       };
     case "statement-line":
@@ -116,12 +116,13 @@ const captureProvenance = (
   source: Option.Option<CaptureSource>,
   movementId: Option.Option<string>
 ): { kind: string; revision: string } =>
-  Option.getOrElse(
-    Option.map(source, (value) => ({ kind: value.kind, revision: value.revision })),
-    () =>
+  source.pipe(
+    Option.map((value) => ({ kind: value.kind, revision: value.revision })),
+    Option.getOrElse(() =>
       Option.isNone(movementId)
         ? { kind: "manual" as const, revision: "manual-v1" }
         : { kind: "connection-movement" as const, revision: "connection-v1" }
+    )
   );
 
 const prepareCapture = Effect.fn(function* (

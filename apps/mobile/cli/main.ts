@@ -215,14 +215,15 @@ const client = Effect.gen(function* () {
   yield* Console.log(yield* Schema.encodeEffect(CommandOutput)(output));
 });
 
-const hostTransport = Layer.unwrap(
-  Effect.map(socket, (unix) => {
+const hostTransport = socket.pipe(
+  Effect.map((unix) => {
     const init: BunFetchRequestInit = { unix };
 
     return FetchHttpClient.layer.pipe(
       Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, init))
     );
-  })
+  }),
+  Layer.unwrap
 );
 
 const program = Effect.gen(function* () {

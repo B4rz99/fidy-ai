@@ -73,8 +73,11 @@ export const reviewItemQuery = ({
     (get) => {
       const state = get(workspace);
 
-      const selected = Option.flatMap(AsyncResult.value(state), ({ data }) =>
-        Option.filter(data.selectedDetail, (detail) => detail.item.id === id)
+      const selected = state.pipe(
+        AsyncResult.value,
+        Option.flatMap(({ data }) =>
+          Option.filter(data.selectedDetail, (detail) => detail.item.id === id)
+        )
       );
 
       return Option.isSome(selected)

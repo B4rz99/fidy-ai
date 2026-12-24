@@ -73,15 +73,4 @@ const PopoverTitle = ({ className, ...props }: PopoverPrimitive.Title.Props): Re
   />
 );
 
-const PopoverDescription = ({
-  className,
-  ...props
-}: PopoverPrimitive.Description.Props): React.JSX.Element => (
-  <PopoverPrimitive.Description
-    data-slot="popover-description"
-    className={cn("text-muted-foreground", className)}
-    {...props}
-  />
-);
-
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger };
+export { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger };

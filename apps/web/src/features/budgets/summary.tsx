@@ -105,9 +105,6 @@ const ExpenseSummary = ({ figure }: Readonly<{ figure: SummaryFigure }>): JSX.El
         Plan de gastos: {figure.budgeted}
       </span>
     </div>
-    <p className="text-xs text-muted-foreground">
-      Incluye categorías con y sin presupuesto en esta moneda.
-    </p>
     <BudgetMeter
       variant="summary"
       value={figure.percentage}

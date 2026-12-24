@@ -138,7 +138,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const query = freshQuery({
-        runtime: Atom.runtime(Layer.effectDiscard(Effect.fail("unavailable"))),
+        runtime: Effect.fail("unavailable").pipe(Layer.effectDiscard, Atom.runtime),
         load: Effect.succeed("facts"),
       });
 

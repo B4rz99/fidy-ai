@@ -3,7 +3,6 @@ import {
   Clock,
   DateTime,
   Deferred,
-  Duration,
   Effect,
   Exit,
   Fiber,
@@ -128,17 +127,20 @@ const seed = Effect.fn(function* () {
 
   const namespace = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
+  const inFlightStubs = new Set<ReturnType<typeof namespace.getByName>>();
+
   const users: NonNullable<CoreQueueEnvironment["USER_STORE"]> = {
     getByName: (name) => ({
       fetch: (input, init): Promise<Response> => {
         const request = new Request(input, init);
+        const stub = namespace.getByName(name);
+        inFlightStubs.add(stub);
 
         return request
           .text()
-          .then((body) =>
-            namespace.getByName(name).fetch(request.url, { method: request.method, body })
-          )
-          .then((response) => new Response(null, { status: response.status }));
+          .then((body) => stub.fetch(request.url, { method: request.method, body }))
+          .then((response) => new Response(null, { status: response.status }))
+          .finally(() => inFlightStubs.delete(stub));
       },
     }),
   };
@@ -443,7 +445,7 @@ it("contains a defective acknowledgement and an ordinary handoff failure in one 
       ]);
 
       const exported = yield* Schema.encodeEffect(
-        Schema.fromJsonString(Schema.Array(TelemetryWorkRecord))
+        TelemetryWorkRecord.pipe(Schema.Array, Schema.fromJsonString)
       )(records);
 
       expect(exported).not.toContain(privateFailure);
@@ -530,7 +532,7 @@ it.each(independentHandoffs)(
 
             if (active === limit) Deferred.doneUnsafe(ready, Effect.void);
 
-            return run(Deferred.await(release)).then(() => {
+            return release.pipe(Deferred.await, run).then(() => {
               active -= 1;
 
               return instance(id);
@@ -556,7 +558,6 @@ it.each(independentHandoffs)(
         );
 
         yield* Deferred.await(ready).pipe(
-          Effect.timeout(Duration.seconds(5)),
           Effect.tap(() => Effect.sync(() => expect(creates).toBe(limit))),
           Effect.ensuring(Deferred.succeed(release, undefined)),
           Effect.onError(() => Effect.tryPromise(() => pending).pipe(Effect.ignoreCause))
@@ -605,7 +606,7 @@ it("retains input-order failure selection when independent handoffs fail in reve
           if (id === undefined) return unused();
 
           if (id === identity(0)) {
-            return run(Deferred.await(release)).then(() => Promise.reject(first));
+            return release.pipe(Deferred.await, run).then(() => Promise.reject(first));
           }
 
           return id === identity(1) ? Promise.reject(second) : Promise.resolve(instance(id));
@@ -657,7 +658,7 @@ it.each(independentHandoffs)(
 
             if (creates === limit) Deferred.doneUnsafe(started, Effect.void);
 
-            return run(Deferred.await(release)).then(() => instance(id));
+            return release.pipe(Deferred.await, run).then(() => instance(id));
           },
           get: unused,
           createBatch: unused,

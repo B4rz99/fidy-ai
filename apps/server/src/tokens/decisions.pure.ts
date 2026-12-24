@@ -25,7 +25,7 @@ export const computePATExpiration = ({
   createdAt: DateTime.Utc;
   lifetimeDays: PATLifetimeDays;
 }>): Effect.Effect<DateTime.Utc, never, never> =>
-  Effect.succeed(DateTime.addDuration(createdAt, Duration.days(lifetimeDays)));
+  createdAt.pipe(DateTime.addDuration(Duration.days(lifetimeDays)), Effect.succeed);
 
 export const patScopeCopy: Record<
   PATScopes[number],

@@ -15,7 +15,7 @@ const Message = Schema.Union([
   Schema.Struct({
     role: Schema.Literal("assistant"),
     content: Schema.NullOr(Schema.String),
-    tool_calls: Schema.optionalKey(Schema.Array(FunctionCall)),
+    tool_calls: FunctionCall.pipe(Schema.Array, Schema.optionalKey),
   }),
   Schema.Struct({
     role: Schema.Literal("tool"),

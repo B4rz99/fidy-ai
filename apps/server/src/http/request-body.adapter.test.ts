@@ -76,14 +76,14 @@ it.each(["held", "throws", "rejects"])(
 
         yield* Effect.tryPromise(() => ready.promise);
         requestAbort.abort();
-        yield* Effect.tryPromise(() => cancelled.promise).pipe(Effect.timeout("250 millis"));
+        yield* Effect.tryPromise(() => cancelled.promise);
         const exit = yield* Effect.tryPromise(() => pending);
         expect(Exit.isFailure(exit)).toBe(true);
 
         if (Exit.isFailure(exit)) {
           deepStrictEqual(
             exit,
-            Exit.failCause(Cause.annotate(Cause.interrupt(), Cause.annotations(exit.cause)))
+            Cause.interrupt().pipe(Cause.annotate(Cause.annotations(exit.cause)), Exit.failCause)
           );
         }
 

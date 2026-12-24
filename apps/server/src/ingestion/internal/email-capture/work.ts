@@ -139,7 +139,11 @@ const sampleOf = (
 ): Option.Option<string> =>
   EmailReading.$is("Unread")(reading) && isInterpretationReason(reading.reason)
     ? Option.none()
-    : Option.some(anonymizeStructure(Option.flatMap(email, ({ html }) => html)));
+    : email.pipe(
+        Option.flatMap(({ html }) => html),
+        anonymizeStructure,
+        Option.some
+      );
 
 export const processEmail = Effect.fn(function* ({
   request,

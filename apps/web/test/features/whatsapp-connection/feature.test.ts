@@ -21,7 +21,7 @@ const apiOrigin = "https://api.test.fidyapp.com";
 
 const code = "ABCDEFGHJKMNPQRSTVWXYZ2345";
 
-const prompt = "Conecta tu WhatsApp";
+const prompt = "Registra tus gastos por WhatsApp";
 
 type Standing =
   | Readonly<{ status: "connected" | "missing" }>
@@ -103,7 +103,7 @@ const click = (container: HTMLElement, label: string): Effect.Effect<void, Cause
 
 const pageHeading = "Inicio";
 
-const otherPrompt = "Protege tu cuenta";
+const otherPrompt = "Protege tu cuenta con Google o Microsoft";
 
 const workspace = (): ReactElement =>
   createElement(
@@ -182,7 +182,7 @@ const renderPrompt = Effect.fn(function* (standing: Standing, replies: Replies =
 });
 
 const scenario = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
-  Effect.runPromise(Effect.scoped(body));
+  body.pipe(Effect.scoped, Effect.runPromise);
 
 it("offers Conectar WhatsApp to a User without WhatsApp, and shows the next prompt only to one who has it", () =>
   scenario(

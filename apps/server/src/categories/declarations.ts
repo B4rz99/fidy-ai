@@ -25,9 +25,9 @@ export const retainedKeywordRulePath = `${keywordRulesPath}/:id`;
 export const keywordRulePath = (path: string): boolean =>
   path === keywordRulesPath || path.startsWith(`${keywordRulesPath}/`);
 
-export const ListCategoriesResponse = OperationResponse(Schema.Array(Category));
+export const ListCategoriesResponse = Category.pipe(Schema.Array, OperationResponse);
 
-export const ListKeywordRulesResponse = OperationResponse(Schema.Array(KeywordRule));
+export const ListKeywordRulesResponse = KeywordRule.pipe(Schema.Array, OperationResponse);
 
 export const KeywordRuleResponse = OperationResponse(KeywordRule);
 

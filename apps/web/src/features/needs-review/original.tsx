@@ -11,7 +11,7 @@ import type { AsyncResult, Atom } from "effect/reactivity";
 import type { CanonicalSuccess } from "@/transport/client";
 import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
-import { type JSX, useId, useState } from "react";
+import { type JSX, useState } from "react";
 import { presentCanonicalQuery } from "@/transport/canonical-query";
 import { Button } from "@/ui/components/button";
 import type { Item } from "./model";
@@ -125,11 +125,6 @@ const RetainedMaterial = ({
           </Button>
         ) : null}
       </div>
-      <p data-review="original-footer">
-        {item.status === "created"
-          ? "Este material dio origen a una transacción."
-          : "Este material aún no es una transacción."}
-      </p>
     </details>
   );
 };
@@ -148,8 +143,7 @@ const MaterialBody = ({
 
     return (
       <p className="text-sm text-muted-foreground">
-        El original no está disponible. Puedes completar los datos manualmente mientras el elemento
-        siga vigente. Una imagen puede conservar solo su descripción.
+        El original no está disponible. Completa los datos manualmente.
       </p>
     );
   }
@@ -176,7 +170,6 @@ const OriginalText = ({ text }: Readonly<{ text: string }>): JSX.Element => (
 
 const SearchableOriginal = ({ text }: Readonly<{ text: string }>): JSX.Element => {
   const [search, setSearch] = useState("");
-  const help = useId();
   const query = search.trim().toLocaleLowerCase("es-CO");
 
   const matches = text
@@ -187,12 +180,10 @@ const SearchableOriginal = ({ text }: Readonly<{ text: string }>): JSX.Element =
     <div data-review="original-search">
       <Input
         aria-label="Buscar en este original"
-        aria-describedby={help}
         placeholder="Buscar en este original"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      <p id={help}>Busca solo en el texto cargado de este original.</p>
       {query === "" ? (
         <OriginalText text={text} />
       ) : (

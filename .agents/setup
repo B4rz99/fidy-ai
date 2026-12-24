@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: pinned Bun, frozen workspace dependencies, and trusted local HTTPS.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { printf '\n== %s (%(%T)T)\n' "$1" -1; }
+
+step "System packages"
+missing=()
+for package in mkcert libnss3-tools lsof unzip; do
+  dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
+done
+if ((${#missing[@]})); then
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+fi
+
+step "Pinned Bun"
+bun_directory="$HOME/.fidy/bun-a7733435c"
+if [[ "$("$bun_directory/bun" --revision 2>/dev/null)" != '1.4.5+a7733435c' ]]; then
+  bash scripts/install-bun.sh "$bun_directory"
+fi
+sudo ln -sf "$bun_directory/bun" /usr/local/bin/bun
+sudo ln -sf "$bun_directory/bun" /usr/local/bin/bunx
+
+step "Workspace dependencies"
+# The orb's global core.hooksPath (Amp's commit trailer hook) makes `lefthook install` refuse.
+# Hiding global config from this command only lets lefthook write .git/hooks and leaves Amp's hook in charge.
+GIT_CONFIG_GLOBAL=/dev/null bash scripts/install-workspace.sh
+
+step "Local HTTPS for bun run dev:browser"
+bun run dev:browser setup
+
+step "Done"

@@ -90,9 +90,9 @@ export const serveHost = Effect.fn(function* (socket: string, config: HeadlessCo
   });
 
   yield* Effect.addFinalizer(() =>
-    Effect.andThen(
-      reportedShutdown(Effect.tryPromise(() => server.stop(true))),
-      reportedShutdown(fs.remove(socket, { force: true }))
+    Effect.tryPromise(() => server.stop(true)).pipe(
+      reportedShutdown,
+      Effect.andThen(reportedShutdown(fs.remove(socket, { force: true })))
     )
   );
   yield* fs.chmod(socket, ownerOnly);

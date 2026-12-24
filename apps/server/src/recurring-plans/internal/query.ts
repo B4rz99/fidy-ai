@@ -31,9 +31,9 @@ type Query = typeof RecurringWorkspaceQuery.Type;
 const monthLength = 7;
 
 export const previousMonth = (month: string): string =>
-  DateTime.formatIsoDateUtc(
-    DateTime.subtract(DateTime.makeUnsafe(`${month}-01`), { months: 1 })
-  ).slice(0, monthLength);
+  DateTime.makeUnsafe(`${month}-01`)
+    .pipe(DateTime.subtract({ months: 1 }), DateTime.formatIsoDateUtc)
+    .slice(0, monthLength);
 
 type CheckedSchedule = Readonly<{
   document: RecurringSchedule;
@@ -83,8 +83,8 @@ export const matchingRange = (month: string): PlanningTransactionRange => {
   const start = DateTime.makeUnsafe(`${month}-01`);
 
   return {
-    from: DateTime.formatIso(DateTime.subtract(start, { days: 4 })),
-    through: DateTime.formatIso(DateTime.add(start, { months: 1, days: 4 })),
+    from: start.pipe(DateTime.subtract({ days: 4 }), DateTime.formatIso),
+    through: start.pipe(DateTime.add({ months: 1, days: 4 }), DateTime.formatIso),
   };
 };
 
@@ -111,10 +111,9 @@ export const automaticFromFacts = ({
 
   const start = DateTime.makeUnsafe(`${month}-01`);
 
-  const nextMonth = DateTime.formatIsoDateUtc(DateTime.add(start, { months: 1 })).slice(
-    0,
-    monthLength
-  );
+  const nextMonth = start
+    .pipe(DateTime.add({ months: 1 }), DateTime.formatIsoDateUtc)
+    .slice(0, monthLength);
 
   const items = [previousMonth(month), month, nextMonth].flatMap((selected) =>
     projectRecurringMonth({ document, month: selected, now })

@@ -31,8 +31,7 @@ export const SelectionScopeDialog = ({
           ¿Limpiar la selección para cambiar de vista?
         </Dialog.Title>
         <Dialog.Description>
-          Al cambiar de vista se limpiará tu selección de {count} registros. Puedes conservarla y
-          seguir en esta vista. No se modificará ningún registro.
+          Se limpiará tu selección de {count} registros sin modificarlos.
         </Dialog.Description>
         <div className="flex flex-wrap gap-3">
           <Button contentLayout="wrap" onClick={onKeep}>

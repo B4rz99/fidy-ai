@@ -83,8 +83,9 @@ const remove = (node: PlacementLayout, id: string): Option.Option<PlacementLayou
   if (node.kind === "leaf") return node.widget.widget.id === id ? Option.none() : Option.some(node);
 
   const children = node.children.flatMap((child) =>
-    Option.toArray(
-      Option.map(remove(child.node, id), (remaining) => ({ ...child, node: remaining }))
+    remove(child.node, id).pipe(
+      Option.map((remaining) => ({ ...child, node: remaining })),
+      Option.toArray
     )
   );
 

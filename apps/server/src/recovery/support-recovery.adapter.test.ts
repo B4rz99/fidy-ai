@@ -217,7 +217,7 @@ it.each(["owning Effect", "native Request"])(
         if (source === "owning Effect") yield* Fiber.interrupt(pending);
         else {
           requestAbort.abort();
-          yield* wait(() => cancelled.promise).pipe(Effect.timeout("250 millis"));
+          yield* wait(() => cancelled.promise);
         }
 
         const exit = yield* Fiber.await(pending);
@@ -373,10 +373,7 @@ it.each(["settled", "pending"] as const)(
         const response = yield* checkProof({
           request,
           fixture,
-        }).pipe(
-          Effect.provideService(HttpClient.HttpClient, fixture.httpClient),
-          Effect.timeout("1 second")
-        );
+        }).pipe(Effect.provideService(HttpClient.HttpClient, fixture.httpClient));
 
         expect(response.status).toBe(401);
         expect(cancelled).toBe(true);

@@ -14,11 +14,6 @@
   gap: 28px;
   margin-bottom: 32px;
 }
-.recurring-report-desktop-description {
-  margin-top: 6px;
-  font-size: 14px;
-  color: var(--fidy-text-muted);
-}
 .recurring-report-mobile-date {
   display: none;
 }
@@ -84,14 +79,6 @@
 .recurring-report-day dd {
   font-weight: 600;
 }
-.recurring-report-footer {
-  margin-top: 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--fidy-border-decorative-divider);
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--fidy-text-muted);
-}
 .recurring-report-workspace {
   display: flex;
   flex-direction: column;
@@ -117,12 +104,6 @@
   .recurring-report-items {
     order: 2;
   }
-  .recurring-report-footer {
-    order: 3;
-    border: 0;
-    margin-top: 22px;
-    padding: 0;
-  }
   .recurring-report-metadata h2,
   .recurring-report-day {
     display: none;
@@ -132,9 +113,6 @@
     margin-top: 6px;
     font-size: 14px;
     color: var(--fidy-text-muted);
-  }
-  .recurring-report-desktop-description {
-    display: none;
   }
 }
 @media (max-width: 900px) {

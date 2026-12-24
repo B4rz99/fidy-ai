@@ -328,7 +328,7 @@ const routeActions = ({
 const queryFailure = Data.taggedEnum<CanonicalQueryFailure<unknown>>();
 
 const shouldRetryLookup = (result: AsyncResult.AsyncResult<Page, unknown>): boolean =>
-  Predicate.isTagged(presentCanonicalQuery(result), "Failure");
+  result.pipe(presentCanonicalQuery, Predicate.isTagged("Failure"));
 
 const retainHistoryDisplay = (
   current: RouteHistoryState,

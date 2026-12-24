@@ -1,17 +1,7 @@
 import { SecureRandom } from "effect/crypto";
 import { BunServices } from "@effect/platform-bun";
 import { layer } from "@effect/vitest";
-import {
-  Clock,
-  Data,
-  Deferred,
-  Effect,
-  FileSystem,
-  Layer,
-  Schedule,
-  type Scope,
-  Stream,
-} from "effect";
+import { Clock, Data, Deferred, Effect, FileSystem, Layer, type Scope, Stream } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -48,7 +38,7 @@ class UnexpectedHttpStatus extends Data.TaggedError("UnexpectedHttpStatus")<{
   readonly url: string;
 }> {}
 
-const fetchWhenReady = (
+const fetchOk = (
   url: string
 ): Effect.Effect<
   HttpClientResponse.HttpClientResponse,
@@ -59,40 +49,63 @@ const fetchWhenReady = (
     Effect.filterOrFail(
       (response) => response.status === HTTP_OK,
       (response) => new UnexpectedHttpStatus({ actual: response.status, url })
-    ),
-    Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 80 })
+    )
   );
 
-const reportPlanLine = (
-  planApplied: Deferred.Deferred<void, DevelopmentPlanFailed>,
-  line: string
-): Effect.Effect<void> =>
+type Readiness = Readonly<{
+  plan: Deferred.Deferred<void, DevelopmentPlanFailed>;
+  ingress: Deferred.Deferred<void, DevelopmentPlanFailed>;
+  web: Deferred.Deferred<void, DevelopmentPlanFailed>;
+}>;
+
+const signals = (readiness: Readiness): ReadonlyArray<readonly [RegExp, Readiness["plan"]]> => [
+  [/\bDone: \d+ succeeded/u, readiness.plan],
+  [/\[Ingress\] ready at /u, readiness.ingress],
+  [/\[Web\] ready at /u, readiness.web],
+];
+
+const reportPlanLine = (readiness: Readiness, line: string): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* Effect.sync(() => process.stdout.write(line + "\n"));
     const plain = line.replaceAll(ansiStyle, "");
 
-    if (/\bDone: \d+ succeeded/u.test(plain)) yield* Deferred.succeed(planApplied, undefined);
+    yield* Effect.forEach(
+      signals(readiness).filter(([pattern]) => pattern.test(plain)),
+      ([, signal]) => Deferred.succeed(signal, undefined),
+      { discard: true }
+    );
 
     if (/\bFailed: /u.test(plain)) {
-      yield* Deferred.fail(planApplied, new DevelopmentPlanFailed());
+      yield* Deferred.fail(readiness.plan, new DevelopmentPlanFailed());
     }
   });
 
-const awaitAppliedPlan = <E>(
+const failAll = (readiness: Readiness): Effect.Effect<void> =>
+  Effect.forEach(
+    [readiness.plan, readiness.ingress, readiness.web],
+    (signal) => Deferred.fail(signal, new DevelopmentPlanFailed()),
+    { discard: true }
+  );
+
+const watchReadiness = <E>(
   output: Stream.Stream<Uint8Array, E>
-): Effect.Effect<void, DevelopmentPlanFailed, Scope.Scope> =>
+): Effect.Effect<Readiness, never, Scope.Scope> =>
   Effect.gen(function* () {
-    const planApplied = yield* Deferred.make<void, DevelopmentPlanFailed>();
+    const readiness = {
+      plan: yield* Deferred.make<void, DevelopmentPlanFailed>(),
+      ingress: yield* Deferred.make<void, DevelopmentPlanFailed>(),
+      web: yield* Deferred.make<void, DevelopmentPlanFailed>(),
+    };
 
     yield* output.pipe(
       Stream.decodeText(),
       Stream.splitLines,
-      Stream.runForEach((line) => reportPlanLine(planApplied, line)),
-      Effect.ensuring(Deferred.fail(planApplied, new DevelopmentPlanFailed())),
+      Stream.runForEach((line) => reportPlanLine(readiness, line)),
+      Effect.ensuring(failAll(readiness)),
       Effect.forkScoped
     );
 
-    yield* Deferred.await(planApplied);
+    return readiness;
   });
 
 const LocalEmulationServices = Layer.mergeAll(
@@ -128,9 +141,11 @@ layer(LocalEmulationServices, {
         developmentProcess.kill({ killSignal: "SIGINT" }).pipe(Effect.ignore)
       );
 
-      yield* awaitAppliedPlan(developmentProcess.all);
+      const readiness = yield* watchReadiness(developmentProcess.all);
+      yield* Deferred.await(readiness.plan);
+      yield* Deferred.await(readiness.ingress);
 
-      const healthResponse = yield* fetchWhenReady(`${ingressOrigin}/health`);
+      const healthResponse = yield* fetchOk(`${ingressOrigin}/health`);
       expect(yield* healthResponse.json).toEqual({
         contractDigest: "0000000000000000000000000000000000000000000000000000000000000000",
         gitRevision: "0000000000000000000000000000000000000000",
@@ -152,7 +167,8 @@ layer(LocalEmulationServices, {
         next: [],
       });
 
-      const browserModule = yield* fetchWhenReady(`${webOrigin}/src/app/application.tsx`);
+      yield* Deferred.await(readiness.web);
+      const browserModule = yield* fetchOk(`${webOrigin}/src/app/application.tsx`);
       expect(yield* browserModule.text).toContain(ingressOrigin);
     })
   );

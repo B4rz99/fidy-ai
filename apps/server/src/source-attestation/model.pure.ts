@@ -39,11 +39,13 @@ const ManualSourceAttestation = Schema.Struct({
   ...SourceAttestationCommon.fields,
   kind: Schema.Literal("manual"),
   reviewItemId: Schema.OptionFromOptionalKey(Schema.String.check(Schema.isUUID())),
-  userProvidedFields: Schema.OptionFromOptionalKey(
-    Schema.Array(
-      Schema.Literals(["money", "direction", "counterparty", "occurredAt", "categoryId"])
-    )
-  ),
+  userProvidedFields: Schema.Literals([
+    "money",
+    "direction",
+    "counterparty",
+    "occurredAt",
+    "categoryId",
+  ]).pipe(Schema.Array, Schema.OptionFromOptionalKey),
 });
 
 export const StatementLineSourceAttestation = Schema.Struct({

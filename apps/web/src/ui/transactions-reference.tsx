@@ -11,19 +11,7 @@ import {
   TransactionTypeToggle,
 } from "@/ui/components/transactions";
 
-const currencyExamples = [
-  {
-    value: "COP",
-    label: "COP",
-    hint: "Usa punto para miles y coma para decimales. Máximo 2 decimales.",
-  },
-  {
-    value: "USD",
-    label: "USD",
-    hint: "Usa punto para miles y coma para decimales. Máximo 2 decimales.",
-  },
-  { value: "JPY", label: "JPY", hint: "Usa punto para miles. JPY no admite decimales." },
-];
+const currencyExamples = ["COP", "USD", "JPY"].map((value) => ({ value, label: value }));
 
 export const TransactionsReference = (): JSX.Element => {
   const [amount, setAmount] = useState("");
@@ -104,14 +92,7 @@ const ReferenceMoneyFields = ({
       onChange={(event) => setAmount(event.target.value)}
       width="full"
       placeholder="0,00"
-      aria-describedby="reference-transaction-amount-help"
     />
-    <p id="reference-transaction-amount-help" className="text-sm text-muted-foreground">
-      {currencyExamples.find((example) => example.value === currency)?.hint}
-    </p>
-    <p className="text-sm text-muted-foreground">
-      El monto se registra en la moneda elegida, sin conversión.
-    </p>
   </>
 );
 
@@ -125,7 +106,6 @@ const CaptureRecoveryReference = (): JSX.Element => {
       className="mt-6 flex max-w-sm flex-col gap-4"
     >
       <h2>Borrador por revisar</h2>
-      <p>Ejemplo local con datos ficticios. Ninguna acción crea o elimina transacciones.</p>
       <TransactionCaptureRecovery
         fields={[
           { label: "Monto", value: "COP 12.345,67" },
@@ -141,16 +121,12 @@ const CaptureRecoveryReference = (): JSX.Element => {
           setChecked(true);
           setMessage("Historial de ejemplo actualizado. Compara antes de continuar.");
         }}
-        onResume={() =>
-          setMessage(
-            "La aplicación abre los datos conservados para editarlos antes de un nuevo registro explícito."
-          )
-        }
+        onResume={() => setMessage("Borrador abierto para editar.")}
         onDiscard={() => {
           setChecked(false);
           setMessage("Borrador de ejemplo descartado. El historial no cambia.");
         }}
-        onHistory={() => setMessage("Puedes revisar el historial y volver al borrador conservado.")}
+        onHistory={() => setMessage("Historial abierto. El borrador se conserva.")}
       />
       <output>{message}</output>
     </section>

@@ -1,4 +1,4 @@
-import { type Cause, Config, Duration, Effect, Schema, type Scope } from "effect";
+import { type Cause, Config, Effect, Schema, type Scope } from "effect";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { expect, it } from "vitest";
@@ -27,7 +27,13 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
               env: {
                 RESULT: { type: "kv", id: "sparse-queue-timing" },
                 WORK: { type: "queue", name: "sparse-work" },
+                DELIVERED: {
+                  type: "durable-object",
+                  worker: "sparse-queue-proof",
+                  exportName: "Delivered",
+                },
               },
+              exports: { Delivered: { type: "durable-object", storage: "sqlite" } },
               triggers: [
                 {
                   type: "queue",
@@ -42,11 +48,23 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
                 modules: {
                   "index.mjs": {
                     type: "esm",
-                    contents: `export default {
-    async fetch(request, env) { await env.WORK.send({version:1}); return new Response(null,{status:202}); },
+                    contents: `import { DurableObject } from "cloudflare:workers";
+  export class Delivered extends DurableObject {
+    delivered = Promise.withResolvers();
+    async fetch(request) {
+      if (request.method === "PUT") { this.delivered.resolve(); return new Response(null,{status:204}); }
+      await this.delivered.promise; return new Response(null,{status:200});
+    }
+  }
+  export default {
+    async fetch(request, env) {
+      if (new URL(request.url).pathname === "/delivered") return env.DELIVERED.getByName("proof").fetch("https://proof/delivered");
+      await env.WORK.send({version:1}); return new Response(null,{status:202});
+    },
     async queue(batch, env) {
       await Promise.all(batch.messages.map(message => env.RESULT.put(message.id,'delivered')));
       batch.ackAll();
+      await env.DELIVERED.getByName("proof").fetch("https://proof/delivered", { method: "PUT" });
     }
   };`,
                   },
@@ -60,20 +78,13 @@ const sparseRuntime = (batchTimeoutSeconds: number): Effect.Effect<Miniflare, ne
     (runtime) => Effect.tryPromise(() => runtime.dispose()).pipe(Effect.orDie)
   );
 
-const pollDeliveries = (
-  result: Awaited<ReturnType<Miniflare["getKVNamespace"]>>,
-  remaining: number
+const awaitDelivery = (
+  runtime: Miniflare,
+  result: Awaited<ReturnType<Miniflare["getKVNamespace"]>>
 ): Effect.Effect<number, Cause.UnknownError> =>
-  Effect.tryPromise(() => result.list()).pipe(
-    Effect.flatMap(({ keys }) =>
-      keys.length === 1
-        ? Effect.succeed(keys.length)
-        : Effect.sleep(Duration.millis(50)).pipe(
-            Effect.andThen(
-              remaining <= 1 ? Effect.succeed(keys.length) : pollDeliveries(result, remaining - 1)
-            )
-          )
-    )
+  Effect.tryPromise(() => runtime.dispatchFetch("http://proof/delivered")).pipe(
+    Effect.andThen(Effect.tryPromise(() => result.list())),
+    Effect.map(({ keys }) => keys.length)
   );
 
 const measureDelivery = Effect.fnUntraced(function* (batchTimeoutSeconds: number) {
@@ -84,7 +95,7 @@ const measureDelivery = Effect.fnUntraced(function* (batchTimeoutSeconds: number
     (yield* Effect.tryPromise(() => runtime.dispatchFetch("http://proof/", { method: "POST" })))
       .status
   ).toBe(202);
-  const deliveries = yield* pollDeliveries(result, 200);
+  const deliveries = yield* awaitDelivery(runtime, result);
   const elapsedMs = performance.now() - started;
 
   const encoded = yield* Schema.encodeEffect(measurement)({

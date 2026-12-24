@@ -33,7 +33,7 @@ export const continuity = Effect.fn(function* (turn: LocalTurn, mode: "full" | "
     Schema.Array(
       Schema.Struct({
         sequence: Schema.Int,
-        entry_json: Schema.fromJsonString(Schema.toCodecJson(TranscriptEntry)),
+        entry_json: TranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString),
       })
     )
   )(
@@ -108,7 +108,7 @@ export const compact = Effect.fn(function* (
     const sql = yield* SqliteClient;
 
     const selected = yield* Schema.encodeEffect(
-      Schema.fromJsonString(Schema.Array(Schema.Tuple([Schema.Int, Schema.String])))
+      Schema.Tuple([Schema.Int, Schema.String]).pipe(Schema.Array, Schema.fromJsonString)
     )(snapshot.rows.map(({ sequence, entry_json }) => [sequence, entry_json.id] as const));
 
     const written =

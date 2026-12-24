@@ -5,7 +5,7 @@ import { CalendarField } from "@/ui/components/calendar-field";
 import { Currency } from "@/transport/client";
 import { SearchableChoiceDropdown } from "@/ui/components/searchable-choice-dropdown";
 import { Option } from "effect";
-import { moneyInputError, moneyInputHint } from "@/transport/money-input";
+import { moneyInputError } from "@/transport/money-input";
 import { type JSX, memo, useState } from "react";
 import { useDismissedPickerScope } from "@/ui/use-dismissed-picker-scope";
 import { Input } from "@/ui/components/input";
@@ -67,11 +67,6 @@ const ReviewMoney = ({ draft, change, locked }: Props): JSX.Element => {
       })
     : Option.none();
 
-  const hint = Option.match(draft.currency, {
-    onNone: () => "Selecciona una moneda para validar el monto.",
-    onSome: moneyInputHint,
-  });
-
   const reveal = useReviewAmountVisibility(error);
 
   return (
@@ -112,11 +107,9 @@ const ReviewMoney = ({ draft, change, locked }: Props): JSX.Element => {
         data-review="amount-help"
         id="review-amount-help"
         aria-live="polite"
-        className={
-          Option.isSome(error) ? "text-sm text-error-foreground" : "text-sm text-muted-foreground"
-        }
+        className="text-sm text-error-foreground"
       >
-        {visited ? Option.getOrElse(error, () => hint) : ""}
+        {Option.getOrElse(error, () => "")}
       </p>
     </div>
   );
@@ -152,11 +145,12 @@ const ReviewDirection = ({ draft, change, locked }: Props): JSX.Element => (
       id="review-direction"
       label="Tipo de transacción"
       value={Option.getOrElse(draft.direction, () => "")}
-      triggerLabel={Option.some(
-        Option.match(draft.direction, {
+      triggerLabel={draft.direction.pipe(
+        Option.match({
           onNone: () => "Selecciona el tipo",
           onSome: (value) => (value === "outflow" ? "Salida" : "Entrada"),
-        })
+        }),
+        Option.some
       )}
       leading={null}
       width="full"

@@ -5,7 +5,10 @@ const { chromium } = await import("@playwright/test");
 
 const css = Bun.fileURLToPath(new URL("../src/ui/components/transactions.css", import.meta.url));
 
-const executable = await Effect.runPromise(Config.option(Config.String("ASSESSMENT_CHROMIUM")));
+const executable = await Config.String("ASSESSMENT_CHROMIUM").pipe(
+  Config.option,
+  Effect.runPromise
+);
 
 const browser = await chromium.launch({ executablePath: Option.getOrUndefined(executable) });
 

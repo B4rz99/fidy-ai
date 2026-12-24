@@ -628,12 +628,11 @@ const completeNativeApple = Effect.fn(function* (request: Request, environment: 
   if (Option.isSome(claimed)) {
     const { id, nonce } = claimed.value;
 
-    const verified = yield* Effect.result(
-      Effect.timeout(
-        verifyAppleIdentityToken({ token: identityToken, audience: appleAppAudience, nonce }),
-        "10 seconds"
-      )
-    );
+    const verified = yield* verifyAppleIdentityToken({
+      token: identityToken,
+      audience: appleAppAudience,
+      nonce,
+    }).pipe(Effect.timeout("10 seconds"), Effect.result);
 
     yield* Result.isSuccess(verified)
       ? settleVerified(id, verified.success, Option.some(returnDigest))

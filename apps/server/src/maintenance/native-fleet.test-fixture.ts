@@ -1,11 +1,14 @@
 import { Clock, Effect } from "effect";
-import { Directory as NativeDirectory, UserStore as NativeUserStore } from "~/workers/core-worker";
+import {
+  Directory as NativeDirectory,
+  Maintenance as NativeMaintenance,
+  UserStore as NativeUserStore,
+} from "~/test-support/settled-worker.test-fixture";
 import { OwnerWorkRecovery } from "~/runtime/sqlite/sqlite";
-import { Maintenance as NativeMaintenance } from "./maintenance-runtime";
 
-export * from "~/workers/core-worker";
+export * from "~/test-support/settled-worker.test-fixture";
 
-export { default } from "~/workers/core-worker";
+export { default } from "~/test-support/settled-worker.test-fixture";
 
 type Environment = ConstructorParameters<typeof NativeMaintenance>[1];
 

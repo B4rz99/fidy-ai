@@ -9,7 +9,10 @@ const timeFormatter = new Intl.DateTimeFormat("es-CO", {
 });
 
 export const formatExpiration = (value: DateTime.Utc): string => {
-  const localDate = DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(value, "America/Bogota"));
+  const localDate = value.pipe(
+    DateTime.setZoneNamedUnsafe("America/Bogota"),
+    DateTime.formatIsoDate
+  );
 
   return `${compactDateFormatter(localDate)} · ${timeFormatter.format(DateTime.toDate(value))}`;
 };

@@ -447,15 +447,10 @@ const Screen = ({ id, children }: Readonly<{ id: string; children: ReactNode }>)
   );
 };
 
-const Heading = ({ title, intro }: Readonly<{ title: string; intro: string }>): JSX.Element => (
-  <View style={{ gap: spacing.xs }}>
-    <Text variant="screenTitle" tone="primary" accessibilityRole="header">
-      {title}
-    </Text>
-    <Text variant="body" tone="secondary">
-      {intro}
-    </Text>
-  </View>
+const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
+  <Text variant="screenTitle" tone="primary" accessibilityRole="header">
+    {title}
+  </Text>
 );
 
 const Mascot = (): JSX.Element => (
@@ -465,13 +460,8 @@ const Mascot = (): JSX.Element => (
 );
 
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
-  <View
-    style={{ marginTop: "auto", alignItems: "center", gap: spacing.xs, paddingTop: spacing.lg }}
-  >
-    <Text variant="body" tone="secondary" style={{ textAlign: "center" }}>
-      ¿Perdiste el acceso a tu cuenta?
-    </Text>
-    <Link onPress={onOpen}>Recupérala en app.fidyapp.com</Link>
+  <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
+    <Link onPress={onOpen}>Recupera tu cuenta en app.fidyapp.com</Link>
   </View>
 );
 
@@ -479,18 +469,7 @@ const IntentSwitch = ({
   intent,
   onIntent,
 }: Readonly<{ intent: Intent; onIntent: (intent: Intent) => void }>): JSX.Element => (
-  <View
-    style={{
-      flexDirection: "row",
-      flexWrap: "wrap",
-      justifyContent: "center",
-      alignItems: "center",
-      gap: spacing.xs,
-    }}
-  >
-    <Text variant="body" tone="secondary">
-      {intent === "signup" ? "¿Ya tienes cuenta?" : "¿Es tu primera vez?"}
-    </Text>
+  <View style={{ alignItems: "center" }}>
     {intent === "signup" ? (
       <Link onPress={() => onIntent("login")}>Inicia sesión</Link>
     ) : (
@@ -532,9 +511,9 @@ const Providers = ({
     </View>
   );
 
-const headings: Readonly<Record<Intent, Readonly<{ title: string; intro: string }>>> = {
-  login: { title: "Inicia sesión", intro: "Elige cómo iniciar sesión." },
-  signup: { title: "Crea tu cuenta", intro: "Elige cómo crear tu cuenta." },
+const titles: Readonly<Record<Intent, string>> = {
+  login: "Inicia sesión",
+  signup: "Crea tu cuenta",
 };
 
 const SignupConsent = ({
@@ -577,7 +556,7 @@ const ChoosingView = ({
   return (
     <Screen id={signup ? "signup" : "login"}>
       <Mascot />
-      <Heading {...headings[state.intent]} />
+      <Heading title={titles[state.intent]} />
       {state.notice === undefined ? null : (
         <NoticeView {...noticeCopy(state.notice, state.intent)} />
       )}
@@ -600,10 +579,7 @@ const WaitingView = ({
   return (
     <Screen id="waiting">
       <Mascot />
-      <Heading
-        title={headings[intent].title}
-        intro={`Completa el acceso en la ventana de ${name}.`}
-      />
+      <Heading title={titles[intent]} />
       <View
         accessibilityRole="progressbar"
         accessibilityLabel={`Esperando confirmación de ${name}`}
@@ -647,10 +623,12 @@ const RecoveryCodeView = ({
 
   return (
     <Screen id="recovery-code">
-      <Heading
-        title="Guarda tu código de recuperación"
-        intro="Se muestra una sola vez. Guárdalo fuera de Fidy; no lo compartas por WhatsApp ni con soporte."
-      />
+      <View style={{ gap: spacing.xs }}>
+        <Heading title="Guarda tu código de recuperación" />
+        <Text variant="body" tone="secondary">
+          Se muestra una sola vez. Guárdalo fuera de Fidy y no lo compartas, ni con soporte.
+        </Text>
+      </View>
       <View
         style={{
           padding: spacing.md,

@@ -69,21 +69,16 @@ const CaptureInputs = ({
         ),
       })}
     </div>
-    <div className="flex flex-col gap-2">
-      <MoneyField
-        revealErrors={revealErrors}
-        id="transaction-amount"
-        currency={currency}
-        label="Monto"
-        required
-        disabled={false}
-        value={amount}
-        onChange={onAmount}
-      />
-      <p className="text-sm text-muted-foreground">
-        El monto se registra en la moneda elegida, sin conversión.
-      </p>
-    </div>
+    <MoneyField
+      revealErrors={revealErrors}
+      id="transaction-amount"
+      currency={currency}
+      label="Monto"
+      required
+      disabled={false}
+      value={amount}
+      onChange={onAmount}
+    />
     <div className="flex flex-col gap-2">
       <Label htmlFor="transaction-counterparty">Contraparte (opcional)</Label>
       <Input

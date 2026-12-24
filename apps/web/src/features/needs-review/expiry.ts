@@ -35,7 +35,7 @@ export const reviewHasExpired = (item: Item): boolean =>
   DateTime.toEpochMillis(item.expiresAt) <= DateTime.toEpochMillis(DateTime.nowUnsafe());
 
 export const useReviewExpired = (item: Item): boolean => {
-  const expired = useAtomValue(deadlineSnapshot(DateTime.toEpochMillis(item.expiresAt)));
+  const expired = useAtomValue(item.expiresAt.pipe(DateTime.toEpochMillis, deadlineSnapshot));
 
   return expired === 0 || reviewHasExpired(item);
 };

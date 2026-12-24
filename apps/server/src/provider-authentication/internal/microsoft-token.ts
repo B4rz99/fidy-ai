@@ -66,7 +66,7 @@ const SigningKeys = Schema.Struct({
       issuer: Schema.String,
       alg: Schema.optionalKey(Schema.String),
       use: Schema.optionalKey(Schema.String),
-      key_ops: Schema.optionalKey(Schema.Array(Schema.String)),
+      key_ops: Schema.String.pipe(Schema.Array, Schema.optionalKey),
     })
   ),
 });

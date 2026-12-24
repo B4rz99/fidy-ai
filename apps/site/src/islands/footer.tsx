@@ -5,7 +5,6 @@ export const Footer = (): React.JSX.Element => (
         <a className="logo" href="/" aria-label="Fidy, inicio">
           <img src="/fidy-logo.webp" alt="fidy" width={160} height={102} />
         </a>
-        <p>Finanzas personales para ti y tus agentes.</p>
       </div>
       <nav className="footer-links" aria-label="Información y ayuda">
         <a href="/politica">Política de privacidad</a>

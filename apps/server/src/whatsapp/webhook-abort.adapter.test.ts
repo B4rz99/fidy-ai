@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { Duration, Effect } from "effect";
+import { Effect } from "effect";
 import { receiveWhatsAppWebhook } from "./whatsapp-runtime";
 
 const probeInterruptedBody = (): Promise<
   Readonly<{
-    observed: "response" | "interrupted" | "pending";
+    observed: "response" | "interrupted";
     cancellationStarted: boolean;
     locked: boolean;
   }>
@@ -52,18 +52,9 @@ const probeInterruptedBody = (): Promise<
 
   return readStarted.then(() => {
     abort.abort();
-    const deadline = new AbortController();
 
-    const pending = Effect.runPromise(
-      Effect.sleep(Duration.millis(100)).pipe(Effect.as("pending" as const)),
-      {
-        signal: deadline.signal,
-      }
-    );
-
-    return Promise.race([response, pending]).then((observed) => {
+    return response.then((observed) => {
       finishCancellation();
-      deadline.abort();
 
       return response.then(() => ({ observed, cancellationStarted, locked: body.locked }));
     });

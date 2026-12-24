@@ -7,9 +7,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Verify archive refusal and credential isolation
+    - name: Verify archive refusal, credential isolation and published transfers
       shell: bash
-      run: python3 scripts/cli-release/test-packaged.py
+      run: |
+        python3 scripts/cli-release/test-packaged.py
+        python3 scripts/cli-release/test-published.py
     - name: Select Linux native package cache identity
       if: runner.os == 'Linux'
       id: native-packages

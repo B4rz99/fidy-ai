@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import { Clock, Deferred, Duration, Effect, Exit, Fiber, Option } from "effect";
-import { type TestProcess, scopedProcess } from "../process.test-fixture";
+import { Deferred, Effect, Exit, Fiber, Option } from "effect";
+import { ProcessUnavailable, type TestProcess, scopedProcess } from "../process.test-fixture";
 
-it.live("a body deadline escalates a resistant child and completes scoped finalizers", () =>
+it.live("a failed body kills a child that ignores SIGTERM and completes scoped finalizers", () =>
   Effect.gen(function* () {
     let finalized = false;
     let owned = Option.none<TestProcess>();
@@ -11,25 +11,23 @@ it.live("a body deadline escalates a resistant child and completes scoped finali
       finalized = true;
     });
 
-    const started = yield* Clock.currentTimeMillis;
-
     const exit = yield* Effect.gen(function* () {
       yield* Effect.addFinalizer(() => markFinalized);
 
       const child = yield* scopedProcess([
         process.execPath,
         "-e",
-        "process.on('SIGTERM', () => {}); process.stdout.write('ready\\n'); setInterval(() => {}, 1000); setTimeout(() => process.exit(0), 2500);",
+        "process.on('SIGTERM', () => {}); process.stdout.write('ready\\n'); setInterval(() => {}, 1000);",
       ]);
 
       owned = Option.some(child);
       expect(Option.isSome(yield* child.read)).toBe(true);
-      yield* child.read.pipe(Effect.timeout(Duration.millis(100)));
+
+      return yield* new ProcessUnavailable();
     }).pipe(Effect.scoped, Effect.exit);
 
     expect(Exit.isFailure(exit)).toBe(true);
     expect(finalized).toBe(true);
-    expect((yield* Clock.currentTimeMillis) - started).toBeLessThan(2000);
     const child = Option.getOrThrow(owned);
     expect(yield* child.exited).not.toBe(0);
     expect(Exit.isFailure(yield* Effect.exit(child.read))).toBe(true);

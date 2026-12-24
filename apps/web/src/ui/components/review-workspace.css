@@ -390,13 +390,6 @@
   max-height: 310px;
   overflow: auto;
 }
-[data-review="original-footer"] {
-  padding: 15px 0;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: 11px;
-  line-height: 1.65;
-}
 [data-review="footer"] {
   margin-top: 28px;
   padding-top: 20px;
@@ -427,12 +420,6 @@
 [data-review="footer-actions"] button {
   font-size: 13px;
   font-weight: 400;
-}
-[data-review="footer"] > p {
-  font-size: 10px;
-  color: var(--muted-foreground);
-  line-height: 1.6;
-  margin-top: 12px;
 }
 [data-review="history"] {
   border: 0;
@@ -674,9 +661,6 @@
   }
   [data-review="footer-actions"] button:last-child {
     flex: 1;
-  }
-  [data-review="footer"] > p {
-    font-size: 11px;
   }
   [data-review="empty"] {
     padding: 36px 20px;

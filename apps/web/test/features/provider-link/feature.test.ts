@@ -21,7 +21,7 @@ const apiOrigin = "https://api.test.fidyapp.com";
 
 const recoveryCode = "ABCDE-FGHJK-LMNPQ-RSTUV-WXY23";
 
-const prompt = "Protege tu cuenta";
+const prompt = "Protege tu cuenta con Google o Microsoft";
 
 type Standing = "established" | "missing";
 
@@ -113,7 +113,7 @@ const providerReplies = (
           pairingId: "30000000-0000-4000-8000-000000000001",
           privateVerifier: "v".repeat(43),
           publicCode: "BCDF-GHJK",
-          expiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 10 })),
+          expiresAt: now.pipe(DateTime.add({ minutes: 10 }), DateTime.formatIso),
           pollingIntervalSeconds: 5,
         },
       }),
@@ -289,7 +289,7 @@ const renderPrompt = Effect.fn(function* (
 });
 
 const scenario = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
-  Effect.runPromise(Effect.scoped(body));
+  body.pipe(Effect.scoped, Effect.runPromise);
 
 it("prompts a User without a ProviderCredential to link on first web access, and not one who has one", () =>
   scenario(
@@ -320,9 +320,7 @@ it("keeps the desktop layout in place and offers linking from a header control",
       expect(container.querySelector('[role="note"]')).toBeNull();
       yield* click(container, prompt);
 
-      yield* reactAssertion(() =>
-        expect(document.body.textContent).toContain("Vincula Google o Microsoft")
-      );
+      yield* reactAssertion(() => expect(document.body.textContent).toContain(prompt));
       expect(
         Array.from(document.querySelectorAll("button")).map((button) =>
           button.getAttribute("aria-label")

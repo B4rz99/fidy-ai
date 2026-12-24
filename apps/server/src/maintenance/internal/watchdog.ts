@@ -292,7 +292,7 @@ const saveUserObservations = Effect.fnUntraced(function* (
   );
 
   if (successfulUsers.length > 0) {
-    const ids = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+    const ids = yield* Schema.encodeEffect(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(
       successfulUsers
     );
 

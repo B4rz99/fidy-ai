@@ -91,10 +91,7 @@ const OtpForm = ({
   resend: () => void;
 }>): JSX.Element => (
   <>
-    <div>
-      <h3 className="subscription-form-heading">Verificar código</h3>
-      <p className="subscription-form-description">Ingresa el código para continuar.</p>
-    </div>
+    <h3 className="subscription-form-heading">Verificar código</h3>
     <label className="subscription-field" htmlFor="daviplata-otp">
       Código de verificación
       <span className="subscription-otp">
@@ -141,7 +138,6 @@ const OutcomeMessage = ({
     {stage === "uncertain" || stage === "submission-retry" ? (
       <PaymentFeedback tone="uncertain" title="Resultado sin confirmar">
         <p role="alert">No pudimos confirmar el resultado. No vuelvas a iniciar la autorización.</p>
-        <p>No se presenta como pago fallido.</p>
       </PaymentFeedback>
     ) : null}
     {stage === "submission-retry" ? (
@@ -274,22 +270,13 @@ const AuthorizationProgress = ({ stage }: Readonly<{ stage: Stage }>): JSX.Eleme
   </>
 );
 
-const AuthorizationNotes = (): JSX.Element => (
+const AuthorizationNote = (): JSX.Element => (
   <div className="subscription-authorization-notes">
     <p className="subscription-authorization-note">
       <span className="subscription-note-icon" aria-hidden="true">
         <HugeiconsIcon icon={InformationCircleIcon} size={26} strokeWidth={1.5} />
       </span>
-      <span>
-        <strong>No cierres ni recargues esta página:</strong> el código y la autorización no pueden
-        recuperarse al volver.
-      </span>
-    </p>
-    <p className="subscription-authorization-note">
-      <span className="subscription-note-icon" aria-hidden="true">
-        <HugeiconsIcon icon={SquareLock02Icon} size={26} strokeWidth={1.5} />
-      </span>
-      <span>Fidy nunca conserva tu documento, número de DaviPlata ni código.</span>
+      <span>No cierres ni recargues esta página: la autorización no puede recuperarse.</span>
     </p>
   </div>
 );
@@ -350,7 +337,7 @@ export const DaviplataEnrollmentForm = (props: FormProps): JSX.Element => {
         </Button>
       ) : null}
       <OutcomeMessage stage={stage} retry={interaction.retry} />
-      <AuthorizationNotes />
+      <AuthorizationNote />
     </form>
   );
 };

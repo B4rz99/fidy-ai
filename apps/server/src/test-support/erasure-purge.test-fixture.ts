@@ -1,7 +1,7 @@
 import type { Miniflare } from "miniflare";
-import { Effect, Schedule } from "effect";
+import { Effect } from "effect";
 import { alice } from "./financial-user-store.test-fixture";
-import { native } from "./user-store.test-fixture";
+import { native, settledCount, settledRows } from "./user-store.test-fixture";
 import { caseAlarmTable } from "~/erasure-store/case-alarm-marker.test-fixture";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
@@ -35,23 +35,10 @@ export const caseDriver = Effect.fn(function* (runtime: Miniflare) {
   )).getByName(erasureRegistryName);
 
   const awaitEmpty = (query: string): Effect.Effect<void> =>
-    native(() => storage.exec(query)).pipe(
-      Effect.repeat({
-        until: (rows) => rows.length === 0,
-        times: 750,
-        schedule: Schedule.spaced("20 millis"),
-      }),
-      Effect.asVoid
-    );
+    settledCount(0)(cases, query).pipe(Effect.asVoid);
 
   const step = Effect.fn(function* () {
-    yield* native(() => storage.exec("SELECT 1 FROM erasure_cases")).pipe(
-      Effect.repeat({
-        until: (rows) => rows.length > 0,
-        times: 750,
-        schedule: Schedule.spaced("20 millis"),
-      })
-    );
+    yield* settledRows(cases, "SELECT 1 FROM erasure_cases");
     yield* native(() =>
       storage.exec("UPDATE erasure_cases SET next_check_ms=1 WHERE state<>'ExternalPending'")
     );

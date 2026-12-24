@@ -2,7 +2,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { type JSX, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { DateTime, Option } from "effect";
+import { Option } from "effect";
 import { Button } from "@/ui/components/button";
 import { Badge } from "@/ui/components/badge";
 import { WorkspaceColumns, WorkspaceHeader } from "@/ui/components/workspace-layout";
@@ -61,7 +61,6 @@ export const TransactionLink = ({
                   locked={disabled}
                   onClose={view.clear}
                   title="Revisar vínculo"
-                  description="Revisa la fecha y el importe antes de vincular la transacción."
                 >
                   <LinkReview
                     key={Option.match(view.selected, {
@@ -76,9 +75,6 @@ export const TransactionLink = ({
                 </WorkspacePanel>
               }
             >
-              <p className="mb-6 text-sm text-muted-foreground">
-                Encuentra el registro que corresponde a esta ocurrencia.
-              </p>
               {view.filters}
               {view.results}
             </WorkspaceColumns>
@@ -143,13 +139,7 @@ const LinkReview = ({
     <OccurrenceSummary item={item} />
     {notice}
     {Option.isNone(selected) ? (
-      <div className="grid gap-3 py-5">
-        <h3 className="font-semibold">Elige una transacción</h3>
-        <p className="text-sm text-muted-foreground">
-          Revisa su fecha e importe antes de vincularla a esta ocurrencia. Seleccionar un resultado
-          todavía no lo vincula.
-        </p>
-      </div>
+      <h3 className="py-5 font-semibold">Elige una transacción</h3>
     ) : (
       <TransactionReview item={item} transaction={selected.value} disabled={disabled} save={save} />
     )}
@@ -158,14 +148,6 @@ const LinkReview = ({
 
 const OccurrenceSummary = ({ item }: Pick<Props, "item">): JSX.Element => (
   <div className="grid min-w-0 gap-2 bg-secondary p-5 dark:bg-muted">
-    <p className="text-xs text-muted-foreground">
-      Ocurrencia de{" "}
-      {DateTime.format(DateTime.makeUnsafe(`${item.date}T12:00:00Z`), {
-        locale: "es-CO",
-        month: "long",
-        timeZone: "UTC",
-      })}
-    </p>
     <h3 className="text-lg font-semibold">{item.plan.name}</h3>
     <p className="text-sm text-muted-foreground">
       {item.expectedDate.split("-").toReversed().join("-")}

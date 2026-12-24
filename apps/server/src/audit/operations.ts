@@ -55,16 +55,12 @@ export const prepareOAuthActivityPage = (
         Schema.Array(
           Schema.Struct({
             connectionId: Schema.String,
-            activity: Schema.fromJsonString(
-              Schema.Array(
-                Schema.Struct({
-                  id: Schema.String,
-                  operation: Schema.String,
-                  outcome: Schema.Literals(["accepted", "rejected"]),
-                  occurred_at_ms: Schema.Int,
-                })
-              )
-            ),
+            activity: Schema.Struct({
+              id: Schema.String,
+              operation: Schema.String,
+              outcome: Schema.Literals(["accepted", "rejected"]),
+              occurred_at_ms: Schema.Int,
+            }).pipe(Schema.Array, Schema.fromJsonString),
           })
         )
       )(raw);

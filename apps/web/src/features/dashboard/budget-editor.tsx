@@ -15,7 +15,7 @@ import {
 } from "@/transport/workspace-query";
 import { Button } from "@/ui/components/button";
 import { ChoiceDropdown } from "@/ui/components/choice-dropdown";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
 import { Label } from "@/ui/components/label";
 import { CanonicalQueryRetry } from "@/ui/canonical-query-feedback";
 import type { BudgetTarget, BudgetWidget } from "./editor-model";
@@ -128,7 +128,7 @@ const BudgetConfigurationForm = ({
         selection={
           <ChoiceDropdown
             id={id}
-            label="Presupuesto"
+            label="Presupuesto del mes actual"
             value={selectedId}
             options={choices}
             disabled={disabled}
@@ -158,15 +158,9 @@ export const BudgetConfigurationFields = ({
 }>): JSX.Element => (
   <>
     <div className="grid gap-3">
-      <Label htmlFor={id}>Presupuesto</Label>
+      <Label htmlFor={id}>Presupuesto del mes actual</Label>
       {selection}
-      <p className="text-sm text-muted-foreground">
-        Solo aparecen presupuestos existentes para el mes actual.
-      </p>
     </div>
-    <p className="text-sm text-muted-foreground">
-      Verás el presupuesto y los gastos del mes actual en su moneda original.
-    </p>
     <div className="flex flex-wrap justify-end gap-2">
       <Button type="button" variant="outline" onClick={onClose}>
         Cancelar
@@ -182,9 +176,6 @@ export const NoBudgetChoices = ({ onClose }: Readonly<{ onClose: () => void }>):
   <Empty>
     <EmptyHeader>
       <EmptyTitle>No tienes presupuestos para este mes</EmptyTitle>
-      <EmptyDescription>
-        Crea un presupuesto en Presupuestos y vuelve para elegirlo.
-      </EmptyDescription>
     </EmptyHeader>
     <Link to="/app/budgets" onClick={onClose}>
       Ir a Presupuestos

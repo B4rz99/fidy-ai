@@ -284,11 +284,6 @@ export const fixtureCatalog = ({
           name: DashboardCatalogEntry.fields.name.make(
             catalogNames[index % catalogNames.length] ?? entry.name
           ),
-          description: DashboardCatalogEntry.fields.description.make(
-            index === 0
-              ? "Resumen mensual de los movimientos consolidados en monedas internacionales para todas las propiedades familiares"
-              : entry.description
-          ),
         })
       )
     : catalog;

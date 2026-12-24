@@ -43,10 +43,13 @@ const identityTokenOf = Option.liftThrowable((url: string) =>
 );
 
 const appleOutcome = (returned: string): AppleOutcome =>
-  Option.match(Option.flatMap(identityTokenOf(returned), Option.fromNullishOr), {
-    onNone: () => SheetDismissed.make({}),
-    onSome: (token) => AppleSigned.make({ identityToken: Redacted.make(token) }),
-  });
+  identityTokenOf(returned).pipe(
+    Option.flatMap(Option.fromNullishOr),
+    Option.match({
+      onNone: () => SheetDismissed.make({}),
+      onSome: (token) => AppleSigned.make({ identityToken: Redacted.make(token) }),
+    })
+  );
 
 const failed = (cause: unknown): Effect.Effect<never, NativeActionFailed> =>
   Effect.logWarning("The fixture Apple sign-in failed", failureDiagnostic(cause)).pipe(
@@ -88,8 +91,9 @@ export class AppleSignIns extends Context.Service<
   static readonly make = (
     fixtureOrigin: string
   ): Effect.Effect<AppleSignIns["Service"], never, HttpClient.HttpClient> =>
-    Effect.map(Effect.service(HttpClient.HttpClient), (client) =>
-      AppleSignIns.of({ as: fixtureApple(client, fixtureOrigin) })
+    HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.map((client) => AppleSignIns.of({ as: fixtureApple(client, fixtureOrigin) }))
     );
 
   static readonly layer = (

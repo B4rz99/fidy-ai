@@ -161,11 +161,11 @@ export const sourceReference = ({
 
   if (item.source !== "email") return reference;
 
-  return Option.match(
-    Option.flatMap(context, (entry) => entry.receivedAt),
-    {
+  return context.pipe(
+    Option.flatMap((entry) => entry.receivedAt),
+    Option.match({
       onNone: () => reference,
       onSome: (time) => `${reference} · Recibido ${received({ item, time })}`,
-    }
+    })
   );
 };

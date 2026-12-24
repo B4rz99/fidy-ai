@@ -112,7 +112,7 @@ const approveWithApple = Effect.fn("approveWithApple")(function* (
 
   if (!Predicate.isTagged(outcome, "Signed")) return yield* failure("ApprovalCancelled");
 
-  const identityToken = decodeIdentityToken(Redacted.value(outcome.identityToken));
+  const identityToken = outcome.identityToken.pipe(Redacted.value, decodeIdentityToken);
 
   if (Option.isNone(identityToken)) return yield* failure("ApprovalRefused");
 

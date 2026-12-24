@@ -430,7 +430,7 @@ export const manual = Effect.fn(function* (
   if (Option.isNone(expiry)) return refuse(expiredReviewRejection());
 
   const encoded = yield* Schema.encodeEffect(
-    Schema.fromJsonString(Schema.toCodecJson(CreateManualPATPayload))
+    CreateManualPATPayload.pipe(Schema.toCodecJson, Schema.fromJsonString)
   )(input.value);
 
   const context = Hex.encode(yield* Effect.tryPromise(() => digest(encoded)));

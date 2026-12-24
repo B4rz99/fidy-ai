@@ -407,9 +407,6 @@
 .subscription-history th {
   color: var(--fidy-text-muted);
 }
-.subscription-history .subscription-muted {
-  margin-top: 24px;
-}
 .subscription-attempt-status {
   display: inline-flex;
   align-items: center;

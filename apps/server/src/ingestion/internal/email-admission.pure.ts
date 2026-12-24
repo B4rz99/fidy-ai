@@ -30,14 +30,14 @@ const singleAddress = (words: ReadonlyArray<string>): Option.Option<string> =>
   Option.filter(Arr.head(words), (word) => words.length === 1 && addrSpec.test(word));
 
 const angleAddress = (words: ReadonlyArray<string>): Option.Option<string> =>
-  Option.filter(
-    Option.map(
-      Option.filter(Arr.last(words), (word) => word.startsWith("<")),
-      (word) => word.slice(1, -1)
-    ),
-    (address) =>
-      addrSpec.test(address) &&
-      words.slice(0, -1).every((word) => word.startsWith('"') || !/[<@]/u.test(word))
+  Arr.last(words).pipe(
+    Option.filter((word) => word.startsWith("<")),
+    Option.map((word) => word.slice(1, -1)),
+    Option.filter(
+      (address) =>
+        addrSpec.test(address) &&
+        words.slice(0, -1).every((word) => word.startsWith('"') || !/[<@]/u.test(word))
+    )
   );
 
 const mailboxIn = (words: ReadonlyArray<string>): Option.Option<string> => {
@@ -49,12 +49,9 @@ const mailboxIn = (words: ReadonlyArray<string>): Option.Option<string> => {
 };
 
 export const parseMailbox = (value: string): Option.Option<string> =>
-  Option.flatMap(
-    Option.filter(
-      Option.fromNullishOr(value.match(mailboxToken)),
-      (tokens: ReadonlyArray<string>) => tokens.join("") === value
-    ),
-    (tokens: ReadonlyArray<string>) => mailboxIn(tokens.filter(meaningful))
+  Option.fromNullishOr(value.match(mailboxToken)).pipe(
+    Option.filter((tokens: ReadonlyArray<string>) => tokens.join("") === value),
+    Option.flatMap((tokens: ReadonlyArray<string>) => mailboxIn(tokens.filter(meaningful)))
   );
 
 const contentLines = (text: string): ReadonlyArray<string> =>
@@ -91,8 +88,9 @@ export const findSupportedSender = (address: string): Option.Option<SupportedSen
 export const findQuotedSender = (
   email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
 ): Option.Option<string> =>
-  Option.orElse(Option.flatMap(email.text, quotedSenderIn), () =>
-    Option.flatMap(email.html, (html) => quotedSenderIn(htmlLines(html)))
+  email.text.pipe(
+    Option.flatMap(quotedSenderIn),
+    Option.orElse(() => Option.flatMap(email.html, (html) => quotedSenderIn(htmlLines(html))))
   );
 
 const confirmationLink = /https:\/\/(?:mail-settings|mail)\.google\.com\/mail\/vf-[^\s"'<>]+/giu;
@@ -123,6 +121,9 @@ const confirmationIn = (content: string): Option.Option<URL> => {
 export const findGmailConfirmation = (
   email: Readonly<{ text: Option.Option<string>; html: Option.Option<string> }>
 ): Option.Option<URL> =>
-  Option.orElse(Option.flatMap(email.text, confirmationIn), () =>
-    Option.flatMap(email.html, (html) => confirmationIn(html.replaceAll(/&amp;/giu, "&")))
+  email.text.pipe(
+    Option.flatMap(confirmationIn),
+    Option.orElse(() =>
+      Option.flatMap(email.html, (html) => confirmationIn(html.replaceAll(/&amp;/giu, "&")))
+    )
   );

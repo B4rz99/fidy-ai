@@ -146,7 +146,7 @@ export const requestLocalConfirmationBridge = <A>({
       (cause) =>
         new LocalProofFailure({
           message: "Local fixture bridge unavailable",
-          cause: Option.some(Redacted.make(cause)),
+          cause: cause.pipe(Redacted.make, Option.some),
         })
     ),
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),

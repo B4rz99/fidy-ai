@@ -102,14 +102,14 @@ const maximumTimerMilliseconds = 2_147_483_647;
 const now = (): number => DateTime.toEpochMillis(DateTime.nowUnsafe());
 
 const draftFor = (detail: Detail): Draft =>
-  Option.getOrElse(
-    Option.orElse(detail.draft, () =>
+  detail.draft.pipe(
+    Option.orElse(() =>
       Option.map(detail.suggestions, (draft) => ({
         ...draft,
         amount: draft.amount.replace(".", ","),
       }))
     ),
-    emptyDraft
+    Option.getOrElse(emptyDraft)
   );
 
 const makeEntry = (detail: Detail): Entry => ({
@@ -372,8 +372,9 @@ const reject = (entry: Entry, cause: Cause.Cause<unknown>): void => {
   const refused =
     !Cause.hasDies(cause) &&
     !Cause.hasInterrupts(cause) &&
-    Option.exists(Cause.findErrorOption(cause), (failure) =>
-      Predicate.isTagged(failure, "ValidationFailed")
+    cause.pipe(
+      Cause.findErrorOption,
+      Option.exists((failure) => Predicate.isTagged(failure, "ValidationFailed"))
     );
 
   entry.feedback = refused ? "failed" : "uncertain";

@@ -46,8 +46,8 @@ const json = <Body>(body: Body, status = 200): Response =>
 
 const initialPage = Effect.fn(function* (user: UserId, zone: string, now: number) {
   const local = DateTime.setZone(DateTime.makeUnsafe(now), DateTime.zoneMakeNamedUnsafe(zone));
-  const from = DateTime.toUtc(DateTime.startOf(local, "month"));
-  const to = DateTime.toUtc(DateTime.add(DateTime.startOf(local, "month"), { months: 1 }));
+  const from = local.pipe(DateTime.startOf("month"), DateTime.toUtc);
+  const to = local.pipe(DateTime.startOf("month"), DateTime.add({ months: 1 }), DateTime.toUtc);
   const url = new URL("https://user.invalid/transactions");
   url.search = new URLSearchParams({
     from: DateTime.formatIso(from),
@@ -71,7 +71,7 @@ const profileRead = Effect.fn(function* ({ session, now }: Observation) {
   const sql = yield* SqliteClient;
 
   const renewed =
-    yield* sql`UPDATE web_sessions SET idle_expires_at_ms=min(hard_expires_at_ms,max(idle_expires_at_ms,${DateTime.toEpochMillis(webSessionIdleRenewalCandidate(DateTime.makeUnsafe(now)))})) WHERE id=${session.id} AND user_id=${session.user_id} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} RETURNING id`;
+    yield* sql`UPDATE web_sessions SET idle_expires_at_ms=min(hard_expires_at_ms,max(idle_expires_at_ms,${DateTime.makeUnsafe(now).pipe(webSessionIdleRenewalCandidate, DateTime.toEpochMillis)})) WHERE id=${session.id} AND user_id=${session.user_id} AND revoked_at_ms IS NULL AND idle_expires_at_ms>${now} AND hard_expires_at_ms>${now} RETURNING id`;
 
   if (renewed.length !== 1) return yield* new SessionWriteUnavailable();
 

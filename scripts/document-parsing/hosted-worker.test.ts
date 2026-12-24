@@ -207,7 +207,7 @@ layer(providerLayer, { concurrent: false })("hosted proof Worker deletion securi
         const body = new ReadableStream<Uint8Array>(
           {
             pull: (): Promise<void> => {
-              runPromise(Deferred.succeed(started, undefined)).catch(() => undefined);
+              started.pipe(Deferred.succeed<void>(undefined), runPromise).catch(() => undefined);
 
               return Promise.withResolvers<void>().promise;
             },

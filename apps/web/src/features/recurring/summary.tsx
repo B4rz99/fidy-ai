@@ -22,7 +22,7 @@ const progress = (group: SummaryGroup): number => {
 
   return Math.min(
     percentageScale,
-    BigDecimal.toNumberUnsafe(BigDecimal.divideUnsafe(group.completed.amount, total)) *
+    group.completed.amount.pipe(BigDecimal.divideUnsafe(total), BigDecimal.toNumberUnsafe) *
       percentageScale
   );
 };

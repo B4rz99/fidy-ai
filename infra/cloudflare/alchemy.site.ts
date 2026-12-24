@@ -47,10 +47,11 @@ export default Alchemy.Stack(
   "FidyCloudflare",
   {
     providers: Cloudflare.providers(),
-    state: Layer.unwrap(
-      Effect.map(Alchemy.Stage, (stage) =>
+    state: Alchemy.Stage.pipe(
+      Effect.map((stage) =>
         stage === "production" ? Cloudflare.state() : Alchemy.inMemoryState()
-      )
+      ),
+      Layer.unwrap
     ),
   },
   Effect.gen(function* () {

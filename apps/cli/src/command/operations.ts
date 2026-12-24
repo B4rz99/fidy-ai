@@ -146,7 +146,7 @@ export const runCommand = Effect.fn(function* (
   }
 });
 
-const outputCodec = Schema.fromJsonString(Schema.toCodecJson(PublicOutput));
+const outputCodec = PublicOutput.pipe(Schema.toCodecJson, Schema.fromJsonString);
 
 const hexadecimalRadix = 16;
 

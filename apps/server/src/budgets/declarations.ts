@@ -53,7 +53,7 @@ export const BudgetsGroup = HttpApiGroup.make("budgets")
   )
   .add(
     HttpApiEndpoint.get("listBudgets", "/budgets", {
-      success: OperationResponse(Schema.Array(Budget)),
+      success: Budget.pipe(Schema.Array, OperationResponse),
     })
       .annotate(
         OpenApi.Description,

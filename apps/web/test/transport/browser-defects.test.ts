@@ -103,7 +103,13 @@ describe("browser defect diagnostics", () => {
       expect(Exit.isFailure(expected)).toBe(true);
 
       if (!Exit.isFailure(expected)) return;
-      const observed = yield* Effect.exit(observeBrowserDecode(Effect.failCause(expected.cause)));
+
+      const observed = yield* expected.cause.pipe(
+        Effect.failCause,
+        observeBrowserDecode,
+        Effect.exit
+      );
+
       expect(Exit.isFailure(observed)).toBe(true);
 
       if (!Exit.isFailure(observed)) return;
@@ -132,15 +138,18 @@ describe("browser defect diagnostics", () => {
     () =>
       Effect.gen(function* () {
         const sentinel = "private-unexpected-defect";
-        const observed = yield* Effect.exit(observeBrowserDecode(Effect.die(sentinel)));
+        const observed = yield* Effect.die(sentinel).pipe(observeBrowserDecode, Effect.exit);
         expect(observed).toEqual(Exit.die(sentinel));
         expect(diagnosticConsole.info).toHaveBeenCalledExactlyOnceWith("fidy.browser.defect", {
           component: "browser",
           operation: "browser.defect",
           error: "client_defect",
         });
-        yield* Effect.exit(observeBrowserDecode(Effect.fail({ error: { code: "forbidden" } })));
-        yield* Effect.exit(observeBrowserDecode(Effect.failCause(Cause.interrupt(1))));
+        yield* Effect.fail({ error: { code: "forbidden" } }).pipe(
+          observeBrowserDecode,
+          Effect.exit
+        );
+        yield* Cause.interrupt(1).pipe(Effect.failCause, observeBrowserDecode, Effect.exit);
         yield* observeBrowserDecode(Effect.succeed("ready"));
         expect(diagnosticConsole.info).toHaveBeenCalledTimes(1);
         expect(

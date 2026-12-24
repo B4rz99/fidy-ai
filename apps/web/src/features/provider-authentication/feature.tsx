@@ -99,7 +99,6 @@ const EditingForm = ({ intent, setIntent, start, children }: EditingFormProps): 
       {intent === "login" ? children : null}
       {router.state.location.search.resume === undefined && (
         <p data-access-join="">
-          {intent === "login" ? "¿Es tu primera vez? " : "¿Ya tienes cuenta? "}
           <AccessAction
             kind="link"
             onClick={() => {
@@ -122,9 +121,7 @@ const RecoveryStatus = ({
     {authentication.state.status === "recovery" && (
       <>
         <h2>Guarda tu código de recuperación</h2>
-        <p>
-          Se muestra una sola vez. Guárdalo fuera de Fidy; no lo compartas por WhatsApp ni soporte.
-        </p>
+        <p>Se muestra una sola vez. Guárdalo fuera de Fidy y no lo compartas.</p>
         <p className="rounded border p-4 font-mono" aria-label="Código de recuperación">
           {authentication.state.code}
         </p>
@@ -212,9 +209,6 @@ const RetryStatus = ({
             ? "Cancelaste el acceso."
             : "No se completó el acceso. Puedes iniciar un nuevo intento."}
         </p>
-        <p>
-          Si sigue abierta, cierra la ventana de {provider === "google" ? "Google" : "Microsoft"}.
-        </p>
         <Button onClick={authentication.retry}>Volver a intentar</Button>
       </>
     )}
@@ -246,16 +240,7 @@ const ProviderIntroduction = ({
       <AccessHeading key={status}>
         {confirmingIdentity ? "Confirma tu identidad" : headingForIntent(intent)}
       </AccessHeading>
-      {status !== "popupBlocked" && (
-        <p data-access-intro="">
-          {intent === "signup" ? "Elige cómo crear tu cuenta." : "Elige cómo iniciar sesión."}
-        </p>
-      )}
-      {confirmingToken && (
-        <p>
-          Usa la misma cuenta para volver a crear el token con el formulario que ya completaste.
-        </p>
-      )}
+      {confirmingToken && <p>Usa la misma cuenta con la que creabas el token.</p>}
       {confirmingToken && (
         <a href="/settings/access?resume=pat" className="underline">
           Volver al token

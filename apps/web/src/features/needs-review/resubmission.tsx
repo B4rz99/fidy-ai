@@ -17,8 +17,8 @@ export const ReviewResubmission = ({
     <p>El original ya no está disponible. {instructions[source]}</p>
     <p className="mt-3">
       {source === "email"
-        ? "Si el correo se puede leer, queda registrado o pasa a una nueva revisión. Este elemento seguirá vencido."
-        : "Al reenviarlo, inicias una nueva revisión. Este elemento seguirá vencido."}
+        ? "Este elemento seguirá vencido; el correo reenviado pasa a una nueva revisión."
+        : "Este elemento seguirá vencido; al reenviarlo inicias una nueva revisión."}
     </p>
     <div>
       <Button
@@ -36,22 +36,17 @@ export const ReviewResubmission = ({
         Abrir WhatsApp
       </Button>
     </div>
-    <p className="mt-3">
-      {source === "email" ? (
-        <>
-          Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp.{" "}
-          <a
-            className="underline underline-offset-4"
-            href="https://docs.fidyapp.com/correo/gmail"
-            rel="noreferrer"
-            target="_blank"
-          >
-            Guía para configurar el reenvío automático en Gmail
-          </a>
-        </>
-      ) : (
-        `Abre el chat; tú adjuntas y envías ${source === "statement" ? "el extracto" : "la imagen"}.`
-      )}
-    </p>
+    {source === "email" ? (
+      <p className="mt-3">
+        <a
+          className="underline underline-offset-4"
+          href="https://docs.fidyapp.com/correo/gmail"
+          rel="noreferrer"
+          target="_blank"
+        >
+          Guía para configurar el reenvío automático en Gmail
+        </a>
+      </p>
+    ) : null}
   </div>
 );

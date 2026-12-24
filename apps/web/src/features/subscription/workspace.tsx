@@ -129,7 +129,6 @@ export const PaymentMethodSelection = ({
         </Button>
       ))}
     </div>
-    <p className="subscription-muted">Los métodos disponibles dependen de tu cuenta.</p>
   </section>
 );
 
@@ -157,10 +156,7 @@ const ActiveAccessSummary = ({ granted }: Readonly<{ granted: boolean }>): JSX.E
     {granted ? (
       <p>Tu acceso Pro está activo.</p>
     ) : (
-      <>
-        <p>El período pagado y los intentos de cobro se muestran por separado.</p>
-        <p>Un intento pendiente no significa que el pago esté aprobado.</p>
-      </>
+      <p>Un intento pendiente no significa que el pago esté aprobado.</p>
     )}
   </>
 );
@@ -185,11 +181,11 @@ export const SubscriptionSummary = ({
       <ActiveAccessSummary granted={granted} />
     ) : (
       <>
-        <h2>Tu elección</h2>
         {Option.match(offer, {
-          onNone: () => <p>Elige un período para continuar.</p>,
+          onNone: () => null,
           onSome: (selected) => (
             <>
+              <h2>Tu elección</h2>
               <SelectedOffer offer={selected} />
               {checkout ? (
                 <div className="subscription-renewal">
@@ -204,9 +200,7 @@ export const SubscriptionSummary = ({
                     <p>{selected.cancellationText}</p>
                   </div>
                 </div>
-              ) : (
-                <p>Cobro recurrente</p>
-              )}
+              ) : null}
             </>
           ),
         })}
@@ -298,9 +292,6 @@ const RecentAttempts = ({
           ))}
         </TableBody>
       </Table>
-      <p className="subscription-muted">
-        Tu historial permanece disponible aunque termine el acceso Pro.
-      </p>
     </div>
   </section>
 );
@@ -313,7 +304,7 @@ export const SubscriptionStandingView = ({
     Initial: () => <PendingRead label="Cargando suscripción" />,
     Failure: () => (
       <PaymentFeedback tone="unavailable" title="Estado no disponible">
-        <p>No pudimos consultar tu suscripción. Tus datos siguen disponibles.</p>
+        <p>No pudimos consultar tu suscripción.</p>
         <Button contentLayout="wrap" type="button" variant="outline" onClick={onRetry}>
           Reintentar
         </Button>
@@ -337,7 +328,7 @@ const StandingAccessPeriod = ({
           {standingDateFormatter.format(trialPeriod.endsAt.epochMilliseconds)}.
         </p>
       ) : (
-        <p>Tu historial sigue disponible.</p>
+        <></>
       ),
     onSome: (paid) => (
       <>

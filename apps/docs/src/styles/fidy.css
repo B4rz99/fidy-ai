@@ -277,18 +277,11 @@ svg {
   background: var(--docs-bg);
   color: var(--docs-muted);
 }
-.docs-nav-agent strong,
-.docs-nav-agent small {
-  display: block;
-}
 .docs-nav-agent strong {
+  display: block;
   color: var(--docs-text);
   font-size: 11px;
   line-height: 21px;
-}
-.docs-nav-agent small {
-  font-size: 10px;
-  line-height: 20px;
 }
 .main-frame {
   padding-top: 64px;
@@ -447,13 +440,9 @@ svg {
   font-size: 11px;
 }
 .docs-agent-context strong {
+  display: block;
   font-weight: 600;
-}
-.docs-agent-context p {
-  color: var(--docs-muted);
-  font-size: 10.5px;
-  line-height: 19px;
-  margin: 4px 0 12px;
+  margin-bottom: 12px;
 }
 .docs-agent-context > a {
   display: flex;
@@ -494,12 +483,6 @@ svg {
   font-size: 48px;
   line-height: 64px;
 }
-.docs-home-description {
-  color: var(--docs-muted);
-  font-size: 19px;
-  line-height: 32px;
-  margin: 0 0 27px;
-}
 .docs-primary-button {
   display: inline-flex;
   align-items: center;
@@ -519,19 +502,14 @@ svg {
 }
 .docs-home-lead .docs-primary-button {
   width: 205px;
-}
-.docs-home-intro {
-  color: var(--docs-muted);
-  margin: 21px 0 33px;
-  font-size: 16px;
-  line-height: 26px;
+  margin-bottom: 33px;
 }
 .docs-journeys > a {
   border-top: 1px solid var(--docs-border);
   padding: 21px 0 27px;
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   color: var(--docs-text);
   text-decoration: none;
@@ -542,12 +520,6 @@ svg {
   top: 31px;
   right: 4px;
   margin: 0;
-}
-.docs-journeys > a > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  padding-right: 10px;
-  transform: translateY(-6px);
 }
 .docs-journey-icon {
   display: flex;
@@ -561,16 +533,12 @@ svg {
   flex-shrink: 0;
 }
 .docs-journeys strong {
+  flex: 1;
+  min-width: 0;
+  padding-right: 10px;
   font-size: 16px;
   line-height: 26px;
   font-weight: 600;
-}
-.docs-journeys small {
-  display: block;
-  font-size: 12px;
-  color: var(--docs-muted);
-  line-height: 20px;
-  margin-top: 2px;
 }
 .docs-home-detail {
   margin-top: 180px;
@@ -820,16 +788,6 @@ svg {
 .docs-not-found {
   max-width: 780px;
 }
-.docs-status-chip {
-  display: inline-block;
-  background: var(--docs-active);
-  color: var(--docs-link);
-  padding: 2px 9px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 20px;
-}
 .docs-not-found h1 {
   margin: 26px 0 25px;
   font-size: 44px;
@@ -839,13 +797,6 @@ svg {
 }
 .docs-not-found .docs-primary-button {
   width: 185px;
-}
-.docs-not-found p {
-  margin: 0 0 32px;
-  max-width: 630px;
-  font-size: 14px;
-  line-height: 26px;
-  color: var(--docs-muted);
 }
 .docs-not-found > button {
   display: block;
@@ -1103,25 +1054,12 @@ svg {
     font-size: 38px;
     line-height: 52px;
   }
-  .docs-home-description {
-    font-size: 16px;
-    line-height: 27px;
-    margin-bottom: 28px;
-  }
-  .docs-home-intro {
-    margin-top: 23px;
-    margin-bottom: 31px;
-  }
   .docs-journeys > a {
     gap: 16px;
   }
   .docs-journeys strong {
     font-size: 14px;
     line-height: 23px;
-  }
-  .docs-journeys small {
-    font-size: 11px;
-    line-height: 20px;
   }
   .sl-markdown-content h2 {
     font-size: 21px;

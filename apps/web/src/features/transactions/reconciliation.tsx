@@ -167,7 +167,7 @@ const Original = ({
 const feedback = {
   review: [
     "Volverán a contar por separado",
-    "Ambos originales aparecerán en el historial. Los totales del Panel y de Presupuestos pueden cambiar según sus fechas y categorías. Ninguno se elimina.",
+    "Ninguno se elimina, pero los totales del Panel y de Presupuestos pueden cambiar.",
   ],
   saving: ["Desvinculando transacciones…", "Espera la confirmación antes de continuar."],
   rejected: [
@@ -334,11 +334,6 @@ export const TransactionReconciliation = (props: Props): JSX.Element => {
       data-transaction-slot="transaction-reconciliation"
       className="flex flex-col gap-4"
     >
-      <p className="text-sm text-muted-foreground">
-        {mode.deleting
-          ? "Para continuar con la eliminación, revisa los dos originales."
-          : "Estos dos registros cuentan como una sola transacción mientras están vinculados."}
-      </p>
       <div>
         <Original
           {...props}

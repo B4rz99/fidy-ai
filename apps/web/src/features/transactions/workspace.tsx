@@ -336,7 +336,6 @@ const BulkPanel = (
     return props.renderPanel(
       <section aria-label="Selección de transacciones" className="flex flex-col gap-5">
         <h2 className="text-xl font-semibold">Editar varias transacciones</h2>
-        <p>Selecciona las transacciones que quieres corregir.</p>
         <p aria-live="polite">{selected.length} seleccionadas</p>
         <SelectedTransactions selected={selected} categories={props.categories} />
         <Button
@@ -844,26 +843,9 @@ const ContinuationNotice = (props: WorkspaceProps): JSX.Element =>
     <></>
   ) : (
     <output className="px-4 py-2 text-sm text-muted-foreground">
-      {props.transactions.length} transacciones cargadas. Filtros y resumen aplican a las
-      transacciones cargadas.
+      {props.transactions.length} transacciones cargadas
     </output>
   );
-
-const continuationLabels = {
-  complete: "",
-  failure: "Reintentar carga de más transacciones",
-  available: "Al seguir bajando cargaremos más transacciones.",
-};
-
-const continuationHint = (props: Pick<WorkspaceProps, "location" | "continuation">): string => {
-  if (props.location === "BoundReached") return "Para cargar otra página, usa «Seguir buscando».";
-
-  if (props.location === "LookupFailed") return "Reintenta la búsqueda para continuar.";
-
-  if (props.continuation === "loading") return "";
-
-  return continuationLabels[props.continuation];
-};
 
 const ContinuationControl = (
   props: WorkspaceProps & Readonly<{ editing: boolean }>
@@ -884,9 +866,6 @@ const ContinuationControl = (
 
   if (props.continuation === "complete") return <></>;
 
-  const continuation =
-    props.continuation === "loading" ? null : <span>{continuationHint(props)}</span>;
-
   return (
     <div
       ref={attachContinuation}
@@ -896,17 +875,15 @@ const ContinuationControl = (
       className="flex flex-col items-start gap-2 px-4 py-4"
     >
       {props.continuation === "failure" ? (
-        <p role="alert">
-          No pudimos cargar más transacciones. Conservamos las transacciones cargadas.
-        </p>
+        <>
+          <p role="alert">
+            No pudimos cargar más transacciones. Conservamos las transacciones cargadas.
+          </p>
+          <Button variant="outline" disabled={props.editing} onClick={props.onRetryMore}>
+            Reintentar carga de más transacciones
+          </Button>
+        </>
       ) : null}
-      {props.continuation === "failure" ? (
-        <Button variant="outline" disabled={props.editing} onClick={props.onRetryMore}>
-          {continuationLabels[props.continuation]}
-        </Button>
-      ) : (
-        continuation
-      )}
     </div>
   );
 };

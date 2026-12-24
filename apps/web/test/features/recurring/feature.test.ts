@@ -252,8 +252,7 @@ const withWorkspace = (
     })
   );
 
-const filteredScope =
-  "Resumen filtrado: solo incluye los recurrentes que coinciden con los filtros.";
+const filteredScope = '[aria-label="Resumen mensual filtrado"]';
 
 type WorkspaceCheck = Effect.Effect<void, Cause.UnknownError>;
 
@@ -272,7 +271,7 @@ const checkFilters = (presentation: string, container: HTMLElement): WorkspaceCh
         Match.value(presentation).pipe(
           Match.when("Todos los recurrentes", () => undefined),
           Match.orElse(() => {
-            expect(container.textContent).toContain(filteredScope);
+            expect(container.querySelector(filteredScope)).not.toBeNull();
             expect(container.textContent).toContain(
               "Sin recurrentes que coincidan con los filtros"
             );
@@ -302,7 +301,7 @@ const checkFilters = (presentation: string, container: HTMLElement): WorkspaceCh
         expect(container.textContent).toContain("Arriendo de prueba");
         expect(container.textContent).toContain("Ingreso de prueba");
         expect(button(container, presentation).getAttribute("aria-pressed")).toBe("true");
-        expect(container.textContent).not.toContain(filteredScope);
+        expect(container.querySelector(filteredScope)).toBeNull();
 
         Match.value(presentation).pipe(
           Match.when("Todos los recurrentes", () => undefined),

@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { type FormEvent, type JSX, useId, useRef, useState } from "react";
+import { type FormEvent, type JSX, useRef, useState } from "react";
 import { formatMoneyInput, moneyInputError } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
 import { Disclosure } from "@/ui/components/disclosure";
@@ -69,14 +69,9 @@ const PaymentForm = ({ item, save, disabled, today }: Props): JSX.Element => {
       <PlanFeedbackContext value={{ problems, edited }}>
         <fieldset disabled={disabled} className="grid min-w-0 gap-4">
           <h3 className="font-medium">Marcar solo en recurrentes</h3>
-          <p className="text-sm text-muted-foreground">
-            Actualiza únicamente el seguimiento de este recurrente. No crea una transacción ni
-            modifica tus gastos o presupuestos.
-          </p>
           <Field label="Importe real" name="actualAmount">
             <AmountDraftInput
               field="actualAmount"
-              currency={currency}
               initial={item.remaining === undefined ? "" : formatMoneyInput(item.remaining)}
             />
           </Field>
@@ -125,9 +120,8 @@ const TrackingActions = ({ item, document, save, disabled, stopTracking }: Props
       {stopped ? null : (
         <Disclosure title="Dejar de seguir">
           <p className="my-3 text-sm text-muted-foreground">
-            Deja de generar fechas a partir de hoy y conserva el historial. Puedes reanudarlo cuando
-            quieras; mientras no lo reanudes no se generan fechas. Si solo necesitas un descanso,
-            pausa el plan. No cancela el servicio ni detiene un pago bancario.
+            Deja de generar fechas desde hoy y conserva el historial; no cancela el servicio ni
+            detiene un pago bancario.
           </p>
           <Button
             contentLayout="wrap"
@@ -161,9 +155,7 @@ export const OccurrenceDetails = (props: Props): JSX.Element => {
       <FulfillmentHistory {...props} heading={trackingHeading} />
       {manualMarks(item).length > 1 ? (
         <p className="text-sm text-muted-foreground">
-          Hay varias marcas manuales. Antes de crear o vincular transacciones, revierte las marcas
-          manuales de esta fecha y luego registra cada pago por separado. Revertir solo cambia el
-          seguimiento; no elimina transacciones.
+          Hay varias marcas manuales. Reviértelas antes de crear o vincular transacciones.
         </p>
       ) : null}
       <Button contentLayout="wrap" variant="outline" disabled={disabled} onClick={props.link}>
@@ -231,7 +223,6 @@ const OccurrenceEditor = ({
   reviewTracking,
 }: Props & Readonly<{ reviewTracking: () => void }>): JSX.Element => {
   const [scope, setScope] = useState<"once" | "forward">("once");
-  const descriptionId = useId();
   const hasTracking = hasOccurrenceTracking({ document, item });
   const preserved = preservesOccurrence({ document, item });
 
@@ -244,7 +235,6 @@ const OccurrenceEditor = ({
             focusAppearance="subtle"
             variant="outline"
             aria-pressed={scope === "once"}
-            aria-describedby={descriptionId}
             onClick={() => setScope("once")}
           >
             Solo esta vez
@@ -254,19 +244,12 @@ const OccurrenceEditor = ({
             focusAppearance="subtle"
             variant="outline"
             aria-pressed={scope === "forward"}
-            aria-describedby={descriptionId}
             onClick={() => setScope("forward")}
           >
             {preserved ? "Actualizar plan" : "Esta y próximas"}
           </Button>
         </div>
-        <EditScope
-          id={descriptionId}
-          item={item}
-          document={document}
-          scope={scope}
-          reviewTracking={reviewTracking}
-        />
+        <EditScope item={item} document={document} scope={scope} reviewTracking={reviewTracking} />
         <PlanForm
           initial={{ ...item.plan, firstDate: item.expectedDate }}
           categories={categories}

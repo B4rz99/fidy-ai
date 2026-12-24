@@ -78,8 +78,8 @@ const featureNavigation = new Map<string, (index: number) => number>([
 const heading = (
   <div className="section-head">
     <h2>
-      De registrar tu plata, <br />a entenderla y actuar.
+      Transacciones, presupuestos, <br />
+      hallazgos y más.
     </h2>
-    <p>Dale contexto a cada gasto, sigue tu presupuesto y encuentra lo que merece tu atención.</p>
   </div>
 );

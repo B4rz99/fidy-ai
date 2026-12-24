@@ -7,7 +7,7 @@ import { type JSX, type ReactNode, type RefCallback } from "react";
 import { type ActivePATList, type ActivePATMetadata, patScopeCopy } from "@/transport/client";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
 import {
   Table,
   TableBody,
@@ -272,9 +272,6 @@ const ReadyPATs = ({
         <Empty>
           <EmptyHeader>
             <EmptyTitle>No tienes tokens activos.</EmptyTitle>
-            <EmptyDescription>
-              Crea un token o autoriza a tu agente con su código para darle acceso a Fidy.
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (

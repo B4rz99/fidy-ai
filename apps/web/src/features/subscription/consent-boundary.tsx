@@ -13,12 +13,11 @@ import { Button } from "@/ui/components/button";
 const ConsentRequired = ({ revoked }: Readonly<{ revoked: boolean }>): JSX.Element => (
   <Alert>
     <AlertTitle>
-      {revoked ? "Tu autorización está retirada" : "Necesitas autorizar el tratamiento de datos"}
+      {revoked
+        ? "Autoriza de nuevo el tratamiento de datos para activar Pro"
+        : "Autoriza el tratamiento de datos para activar Pro"}
     </AlertTitle>
-    <AlertDescription className="flex flex-col items-start gap-3">
-      <p>
-        Activar Pro requiere una autorización de tratamiento vigente. Iniciar sesión no la renueva.
-      </p>
+    <AlertDescription>
       <Button render={<Link to="/settings/privacy" />} size="sm">
         Revisar privacidad
       </Button>

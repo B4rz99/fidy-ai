@@ -104,23 +104,16 @@ const BulkAmount = ({
     new Set(props.transactions.map((record) => record.money.currency)).size > 1;
 
   return (
-    <div className="flex flex-col gap-2">
-      <MoneyField
-        revealErrors={false}
-        id="bulk-amount"
-        currency={props.transactions[0].money.currency}
-        label={`Monto · ${mixedCurrencies ? "Varias monedas" : props.transactions[0].money.currency}`}
-        value={draft.amount}
-        onChange={(amount) => onChange({ ...draft, amount })}
-        required={false}
-        disabled={mixedCurrencies}
-      />
-      {mixedCurrencies ? (
-        <p id="bulk-amount-help" className="text-sm text-muted-foreground">
-          Para cambiar el monto en conjunto, selecciona transacciones con la misma moneda.
-        </p>
-      ) : null}
-    </div>
+    <MoneyField
+      revealErrors={false}
+      id="bulk-amount"
+      currency={props.transactions[0].money.currency}
+      label={`Monto · ${mixedCurrencies ? "Varias monedas" : props.transactions[0].money.currency}`}
+      value={draft.amount}
+      onChange={(amount) => onChange({ ...draft, amount })}
+      required={false}
+      disabled={mixedCurrencies}
+    />
   );
 };
 
@@ -281,9 +274,6 @@ export const BulkTransactionCorrection = (input: BulkProps): JSX.Element => {
     >
       <BulkHeading count={props.transactions.length} />
       <BulkFields draft={draft} onChange={setDraft} props={props} locked={locked} />
-      <p className="text-sm text-muted-foreground">
-        Los campos vacíos o sin cambiar conservan su valor en cada transacción.
-      </p>
       <BulkFeedback status={status} />
       {submission === "submitted" || corrections.status !== "recovered" ? (
         <CorrectionRecoveryFeedback kind="bulk" />

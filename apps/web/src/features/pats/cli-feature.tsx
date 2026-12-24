@@ -89,9 +89,6 @@ export const CLIConnectionFeature = (): JSX.Element => {
       <section className="flex w-full max-w-xl flex-col gap-6">
         <FidyWordmark />
         <h1 className="text-2xl font-semibold">Conectar la CLI</h1>
-        <p className="text-sm text-muted-foreground">
-          Autoriza únicamente una conexión que hayas iniciado con fidy login.
-        </p>
         <CLIApproval
           key={`${sessionBinding}:${Option.getOrElse(code, () => "manual")}`}
           code={code}

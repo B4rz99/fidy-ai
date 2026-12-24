@@ -2,7 +2,7 @@ import { SecureRandom } from "effect/crypto";
 import { Option } from "effect";
 import { type JSX, use, useState } from "react";
 import { RecurringPlanId } from "@/transport/client";
-import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { Alert, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 import { DeferredDisclosure } from "@/ui/components/disclosure";
 import { CreationDraftContext } from "./creation-draft";
@@ -72,13 +72,6 @@ export const CreatePlan = (props: Props): JSX.Element => {
           />
         </DeferredDisclosure>
       </div>
-      {Option.isSome(draft.transactionId) ? (
-        <p className="text-sm text-muted-foreground">
-          Seleccionar una transacción copia sus datos; no garantiza que complete la primera
-          ocurrencia. Al guardar te mostraremos si quedó vinculada. Si solo quieres planear los
-          próximos pagos o ingresos, elige una primera fecha futura.
-        </p>
-      ) : null}
       <div key={JSON.stringify(draft)} ref={track}>
         <PlanForm
           initial={draft.initial}
@@ -94,9 +87,6 @@ export const CreatePlan = (props: Props): JSX.Element => {
 const RestoredDraft = ({ discard }: Readonly<{ discard: () => void }>): JSX.Element => (
   <Alert variant="information" className="mb-5">
     <AlertTitle>Borrador sin guardar</AlertTitle>
-    <AlertDescription>
-      Recuperamos lo que escribiste antes de abrir otro recurrente.
-    </AlertDescription>
     <Button variant="destructive" className="mt-3 w-fit" onClick={discard}>
       Descartar borrador
     </Button>

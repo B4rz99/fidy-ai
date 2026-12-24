@@ -157,7 +157,6 @@ const ProductNavigation = ({
 const ReadOnlyNotice = (): JSX.Element => (
   <div className="px-4 pb-4">
     <Badge variant="information">Solo lectura</Badge>
-    <p className="mt-3 text-sm text-muted-foreground">Autorización de tratamiento retirada</p>
   </div>
 );
 

@@ -7,13 +7,7 @@ import { type JSX, useState } from "react";
 import type { CanonicalSuccess } from "@/transport/client";
 import { presentCanonicalQuery } from "@/transport/canonical-query";
 import { Button } from "@/ui/components/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/ui/components/empty";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { RecurringPlanBadge } from "@/ui/components/recurring";
@@ -67,10 +61,6 @@ const SuggestionRow = ({
 }>): JSX.Element => (
   <article className="grid gap-3 border-t py-4">
     <h3 className="font-medium">{series.counterparty}</h3>
-    <p className="text-sm text-muted-foreground">
-      Patrón histórico mensual. Confirma si quieres seguirlo. La fecha inicial propuesta es hoy;
-      revísala al crear el recurrente.
-    </p>
     <div className="flex flex-wrap gap-2">
       <Button
         contentLayout="wrap"
@@ -116,15 +106,12 @@ export const Suggestions = (props: SuggestionsProps): JSX.Element => {
         if (event.currentTarget.open) setRequested(true);
       }}
     >
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-2 font-medium">
-          <HugeiconsIcon
-            icon={ArrowDown01Icon}
-            className="size-4 -rotate-90 transition-transform group-open/review:rotate-0"
-          />
-          Patrones detectados
-        </span>
-        <span className="text-xs text-muted-foreground">Revisar historial</span>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <HugeiconsIcon
+          icon={ArrowDown01Icon}
+          className="size-4 -rotate-90 transition-transform group-open/review:rotate-0"
+        />
+        Patrones detectados
       </summary>
       {requested ? <LoadedSuggestions {...props} /> : null}
     </details>
@@ -304,35 +291,16 @@ type ManagementEmptyProps = Pick<ManagementProps, "readState" | "disabled" | "cr
     reset: () => void;
   }>;
 
-type PlanEmptyCopy = Readonly<{
-  title: string;
-  description: string;
-}>;
-
-const planEmptyCopy = ({
+const planEmptyTitle = ({
   hasPlans,
   filtered,
   status,
-}: Pick<ManagementEmptyProps, "hasPlans" | "filtered" | "status">): PlanEmptyCopy => {
-  if (!hasPlans) {
-    return {
-      title: "Aún no tienes recurrentes",
-      description:
-        "Crea un recurrente para organizar tus próximos ingresos, gastos o transferencias.",
-    };
-  }
+}: Pick<ManagementEmptyProps, "hasPlans" | "filtered" | "status">): string => {
+  if (!hasPlans) return "Aún no tienes recurrentes";
 
-  if (filtered) {
-    return {
-      title: "Sin resultados para estos filtros",
-      description: `Estado del plan: ${status.label}. Limpia los filtros para ver todos tus recurrentes.`,
-    };
-  }
+  if (filtered) return "Sin resultados para estos filtros";
 
-  return {
-    title: status.empty,
-    description: "Prueba otro estado o consulta todos tus recurrentes.",
-  };
+  return status.empty;
 };
 
 const PlanManagementEmpty = ({
@@ -354,13 +322,10 @@ const PlanManagementEmpty = ({
     );
   }
 
-  const copy = planEmptyCopy({ hasPlans, filtered, status });
-
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>{copy.title}</EmptyTitle>
-        <EmptyDescription>{copy.description}</EmptyDescription>
+        <EmptyTitle>{planEmptyTitle({ hasPlans, filtered, status })}</EmptyTitle>
       </EmptyHeader>
       <EmptyContent>
         {hasPlans ? (
@@ -605,9 +570,7 @@ const SuggestionStatus = ({
         {waiting ? <p className="text-sm text-muted-foreground">Consultando el estado…</p> : null}
         {!waiting && refreshFailed ? (
           <p className="text-sm text-muted-foreground">
-            No pudimos actualizar el estado. Conservamos la última información disponible, pero no
-            pudimos comprobar si hay cambios. Intenta consultar el estado de nuevo. Este mensaje no
-            significa que el análisis se haya detenido.
+            No pudimos actualizar el estado. Mostramos la última información disponible.
           </p>
         ) : null}
         {!waiting && !refreshFailed ? (
@@ -625,14 +588,9 @@ const SuggestionStatus = ({
           Actualizar estado
         </Button>
       </div>
-      <p className="border-t pt-4 text-xs text-muted-foreground">
-        Las sugerencias son patrones de tu historial, no próximos pagos. Puedes crear un recurrente
-        desde «Nuevo recurrente» sin esperar sugerencias.
-      </p>
       {!ready && count > 0 ? (
         <p className="text-sm text-muted-foreground">
-          Podrás usar estas sugerencias cuando el análisis esté al día y hayamos consultado su
-          estado.
+          Podrás usar estas sugerencias cuando el análisis esté al día.
         </p>
       ) : null}
     </div>
@@ -650,30 +608,13 @@ const EvaluationExplanation = ({
 
   switch (evaluation.kind) {
     case "not-evaluated":
-      return (
-        <>
-          <h3 className="text-base font-semibold">Aún no hay un análisis completo</h3>
-          <p className="text-sm text-muted-foreground">
-            Fidy analiza tus transacciones automáticamente para encontrar patrones mensuales. Las
-            sugerencias aparecerán aquí cuando haya un análisis completo y se detecten patrones.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            No necesitas iniciar el análisis. Puedes volver más tarde o consultar el estado de
-            nuevo.
-          </p>
-        </>
-      );
+      return <h3 className="text-base font-semibold">Aún no hay un análisis completo</h3>;
     case "updating":
       return (
         <>
           <h3 className="text-base font-semibold">El análisis está actualizándose</h3>
           <p className="text-sm text-muted-foreground">
-            Fidy vuelve a analizar tu historial cuando cambian tus transacciones. Las sugerencias
-            disponibles todavía no reflejan todos los cambios.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            No necesitas iniciar el análisis. Puedes volver más tarde o consultar el estado de
-            nuevo.
+            Las sugerencias disponibles todavía no reflejan todos los cambios.
           </p>
         </>
       );
@@ -684,7 +625,7 @@ const EvaluationExplanation = ({
           <p className="text-sm text-muted-foreground">
             {count === 0
               ? "No hay patrones nuevos para revisar en esta página."
-              : `${countLabel} en esta página. Puedes crear un recurrente desde un patrón, vincularlo a uno existente o descartarlo.`}
+              : `${countLabel} en esta página.`}
           </p>
         </>
       );

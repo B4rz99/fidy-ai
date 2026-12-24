@@ -486,9 +486,7 @@ const PreparedCardEnrollmentForm = ({
       {enrollment.paymentSourceMode === "create" ? (
         <CardFieldsForm disabled={busy} fields={fields} setFields={setFields} />
       ) : (
-        <p>
-          Usaremos de nuevo tu fuente de pago guardada. No necesitas ingresar los datos de nuevo.
-        </p>
+        <p>Usaremos tu fuente de pago guardada.</p>
       )}
       <BillingEmailField {...billingEmail.binding} disabled={busy} />
       <EnrollmentConsent

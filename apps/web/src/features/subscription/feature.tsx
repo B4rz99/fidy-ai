@@ -308,8 +308,7 @@ const ReadyOffers = ({ offers, gateway, standing }: ReadyOffersProps): JSX.Eleme
 const AuthenticationRequired = (): JSX.Element => (
   <Alert>
     <AlertTitle>Inicia sesión para activar Pro</AlertTitle>
-    <AlertDescription className="flex flex-col items-start gap-3">
-      <p>Vincula este navegador con tu cuenta de Fidy para continuar.</p>
+    <AlertDescription>
       <Button render={<a aria-label="Iniciar sesión" href="/login" />} size="sm">
         Iniciar sesión
       </Button>

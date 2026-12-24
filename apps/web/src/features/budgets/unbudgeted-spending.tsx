@@ -14,9 +14,6 @@ export const UnbudgetedSpending = ({ props }: Readonly<{ props: WorkspaceProps }
       className="col-span-full rounded-lg border bg-card p-4"
     >
       <h2 className="font-semibold">Gastos sin presupuesto</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Estos gastos no tienen un presupuesto en su moneda. Se incluyen en el gasto total del mes.
-      </p>
       {props.report.unbudgetedExpenses.map((expense) =>
         Option.match(categoryFor({ categories: props.categories, id: expense.categoryId }), {
           onNone: () => null,

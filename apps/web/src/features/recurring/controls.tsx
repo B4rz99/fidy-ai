@@ -108,16 +108,11 @@ type MonthProps = Readonly<{
 
 export const MonthlyOverview = (props: MonthProps): JSX.Element => (
   <section
-    aria-label="Resumen mensual"
+    aria-label={props.filtered ? "Resumen mensual filtrado" : "Resumen mensual"}
     data-recurring-slot="monthly-overview"
     className="@container min-w-0"
   >
     <MonthControls {...props} />
-    {props.filtered ? (
-      <p data-recurring-slot="summary-scope" className="text-sm text-muted-foreground">
-        Resumen filtrado: solo incluye los recurrentes que coinciden con los filtros.
-      </p>
-    ) : null}
     <Summary view={props.view} filtered={props.filtered} />
   </section>
 );

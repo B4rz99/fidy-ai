@@ -60,8 +60,7 @@ export const TransactionDeletion = (
     <section aria-label="Eliminar transacción" className="flex flex-col gap-4">
       <h3 className="sr-only">¿Eliminar esta transacción?</h3>
       <p className="text-sm text-muted-foreground">
-        Dejará de aparecer en tu historial y en los cálculos. No puedes deshacer esta acción.
-        Conservamos los registros de dónde se obtuvo.
+        Dejará de aparecer en tu historial y en los cálculos, sin opción de deshacer.
       </p>
       <DeletionFeedback status={status} />
       {status === "rejected" || status === "uncertain" ? (

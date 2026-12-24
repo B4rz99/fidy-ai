@@ -7,8 +7,12 @@ export type ProviderPairing = WebAuthSuccess<"browserLogin", "startPairing">;
 
 export type ProviderEndpoints = Pick<
   Client["providerAuthentication"],
-  "start" | "status" | "complete" | "link"
+  "start" | "status" | "complete"
 >;
+
+export type LinkProvider = Exclude<AuthenticationProvider, "apple">;
+
+export type LinkEndpoints = ProviderEndpoints & Pick<Client["providerAuthentication"], "link">;
 
 export const providerEndpoints = ({
   client,
@@ -16,14 +20,23 @@ export const providerEndpoints = ({
 }: Readonly<{ client: Client; provider: AuthenticationProvider }>): ProviderEndpoints => {
   const api = client.providerAuthentication;
 
-  return provider === "google"
-    ? api
-    : {
-        start: api.startMicrosoft,
-        status: api.statusMicrosoft,
-        complete: api.completeMicrosoft,
-        link: api.linkMicrosoft,
-      };
+  if (provider === "google") return api;
+
+  return provider === "microsoft"
+    ? { start: api.startMicrosoft, status: api.statusMicrosoft, complete: api.completeMicrosoft }
+    : { start: api.startApple, status: api.statusApple, complete: api.completeApple };
+};
+
+export const linkEndpoints = ({
+  client,
+  provider,
+}: Readonly<{ client: Client; provider: LinkProvider }>): LinkEndpoints => {
+  const api = client.providerAuthentication;
+
+  return {
+    ...providerEndpoints({ client, provider }),
+    link: provider === "google" ? api.link : api.linkMicrosoft,
+  };
 };
 
 type PairingProof = Readonly<{

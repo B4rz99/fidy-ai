@@ -98,6 +98,7 @@ export class BrowserRuntime extends Context.Service<BrowserRuntime, Miniflare>()
       BROWSER_ORIGIN: browserOrigins.acceptance,
       GOOGLE_REDIRECT_URI: `${origin}/providers/google/callback`,
       MICROSOFT_REDIRECT_URI: `${origin}/providers/microsoft/callback`,
+      APPLE_REDIRECT_URI: `${origin}/providers/apple/callback`,
       RELEASE_GIT_SHA: revision.stdout.toString().trim(),
       CONTRACT_DIGEST: digest.stdout.toString().trim(),
     });

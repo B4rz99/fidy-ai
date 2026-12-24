@@ -44,7 +44,7 @@ const AccessMethods = ({
   const choose = (next: AccessMethod | "principal"): void => {
     pairing.cancel();
 
-    if (next === "google" || next === "microsoft") {
+    if (next === "apple" || next === "google" || next === "microsoft") {
       setMethod("principal");
       provider.startLogin(next);
     } else {

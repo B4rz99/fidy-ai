@@ -14,9 +14,13 @@ export const providerLinkStaleStatus = 403;
 
 export const providerLinkConflictStatus = 409;
 
-export const AuthenticationProvider = Schema.Literals(["google", "microsoft"]);
+export const AuthenticationProvider = Schema.Literals(["google", "microsoft", "apple"]);
 
 export type AuthenticationProvider = typeof AuthenticationProvider.Type;
+
+export const SheetProvider = Schema.Literals(["google", "microsoft"]);
+
+export type SheetProvider = typeof SheetProvider.Type;
 
 export const providerPaths = {
   disclosure: "/web/providers/disclosure",
@@ -33,19 +37,32 @@ export const microsoftProviderPaths = {
   complete: "/web/providers/microsoft/complete",
 } as const;
 
+export const appleProviderPaths = {
+  start: "/web/providers/apple/start",
+  callback: "/providers/apple/callback",
+  status: "/web/providers/apple/status",
+  complete: "/web/providers/apple/complete",
+} as const;
+
+export const webProviderPaths = {
+  google: providerPaths,
+  microsoft: microsoftProviderPaths,
+  apple: appleProviderPaths,
+} as const;
+
 export const providerLinkPaths = {
   google: "/web/providers/google/link",
   microsoft: "/web/providers/microsoft/link",
 } as const;
 
 type AppProviderPaths = Readonly<{
-  start: `/app/providers/${AuthenticationProvider}/start`;
-  authorize: `/app/providers/${AuthenticationProvider}/authorize`;
-  status: `/app/providers/${AuthenticationProvider}/status`;
-  complete: `/app/providers/${AuthenticationProvider}/complete`;
+  start: `/app/providers/${SheetProvider}/start`;
+  authorize: `/app/providers/${SheetProvider}/authorize`;
+  status: `/app/providers/${SheetProvider}/status`;
+  complete: `/app/providers/${SheetProvider}/complete`;
 }>;
 
-export const appProviderPaths: Readonly<Record<AuthenticationProvider, AppProviderPaths>> = {
+export const appProviderPaths: Readonly<Record<SheetProvider, AppProviderPaths>> = {
   google: {
     start: "/app/providers/google/start",
     authorize: "/app/providers/google/authorize",
@@ -59,6 +76,13 @@ export const appProviderPaths: Readonly<Record<AuthenticationProvider, AppProvid
     complete: "/app/providers/microsoft/complete",
   },
 };
+
+export const appleAppProviderPaths = {
+  start: "/app/providers/apple/start",
+  complete: "/app/providers/apple/complete",
+} as const;
+
+export const appleAppAudience = "com.obarbozaa.Fidy";
 
 export const appProviderReturn = "fidy://auth/return";
 
@@ -111,6 +135,28 @@ export const CompleteAppProviderAuthentication = Schema.Struct({
   returnProof: AppProviderReturnProof,
 });
 
+export const AppleNonce = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/u))
+  .pipe(Schema.brand("AppleNonce"))
+  .annotate({ identifier: "AppleNonce" });
+
+export const StartedAppleAuthentication = Schema.Struct({ nonce: AppleNonce }).annotate({
+  identifier: "StartedAppleAuthentication",
+});
+
+const maximumIdentityTokenLength = 8192;
+
+export const AppleIdentityToken = Schema.String.check(
+  Schema.isMaxLength(maximumIdentityTokenLength),
+  Schema.isPattern(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u)
+)
+  .pipe(Schema.brand("AppleIdentityToken"))
+  .annotate({ identifier: "AppleIdentityToken" });
+
+export const CompleteAppleAuthentication = Schema.Struct({
+  ...ProviderBrowserProof.fields,
+  identityToken: Schema.RedactedFromValue(AppleIdentityToken),
+});
+
 export const StartedAppProviderAuthentication = Schema.Struct({
   ticket: Schema.RedactedFromValue(AppProviderTicket),
 }).annotate({ identifier: "StartedAppProviderAuthentication" });
@@ -122,6 +168,8 @@ export const ProviderCompletion = Schema.Union([
   }),
   Schema.Struct({ status: Schema.Literal("approved") }),
 ]);
+
+export type ProviderCompletion = typeof ProviderCompletion.Type;
 
 export const ProviderLinked = Schema.Struct({
   status: Schema.Literal("linked"),
@@ -226,9 +274,36 @@ export const ProviderAuthenticationGroup = HttpApiGroup.make("providerAuthentica
         HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
+  )
+  .add(
+    HttpApiEndpoint.post("startApple", appleProviderPaths.start, {
+      payload: StartProviderAuthentication,
+      success: Schema.Struct({ authorizationUrl: Schema.String }),
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
+      ],
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("statusApple", appleProviderPaths.status, {
+      payload: ProviderBrowserProof,
+      success: ProviderAuthenticationStatus,
+      error: HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("completeApple", appleProviderPaths.complete, {
+      payload: ProviderBrowserProof,
+      success: ProviderCompletion,
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
+      ],
+    })
   );
 
-const AppProviderParams = Schema.Struct({ provider: AuthenticationProvider });
+const AppProviderParams = Schema.Struct({ provider: SheetProvider });
 
 export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuthentication")
   .add(
@@ -269,4 +344,30 @@ export const AppProviderAuthenticationGroup = HttpApiGroup.make("appProviderAuth
         HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
       ],
     })
+  )
+  .add(
+    HttpApiEndpoint.post("startApple", appleAppProviderPaths.start, {
+      payload: StartAppProviderAuthentication,
+      success: StartedAppleAuthentication,
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
+      ],
+    }).annotate(
+      OpenApi.Description,
+      "Start Sign in with Apple for a Fidy app pairing and return the one-use nonce the native Apple sheet signs into its identity token."
+    )
+  )
+  .add(
+    HttpApiEndpoint.post("completeApple", appleAppProviderPaths.complete, {
+      payload: CompleteAppleAuthentication,
+      success: ProviderCompletion,
+      error: [
+        HttpApiSchema.status(providerLinkInvalidStatus)(ProviderRefusal),
+        HttpApiSchema.status(unavailableStatus)(ProviderRefusal),
+      ],
+    }).annotate(
+      OpenApi.Description,
+      "Verify the Apple identity token for the pairing's nonce and bind the ProviderCredential by Apple issuer and subject."
+    )
   );

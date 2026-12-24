@@ -6,13 +6,18 @@ import type { ProviderConfiguration } from "~/provider-authentication/provider-a
 const bindingNames = {
   google: {
     id: "GOOGLE_CLIENT_ID",
-    secret: "GOOGLE_CLIENT_SECRET",
+    credentials: ["GOOGLE_CLIENT_SECRET"],
     redirect: "GOOGLE_REDIRECT_URI",
   },
   microsoft: {
     id: "MICROSOFT_CLIENT_ID",
-    secret: "MICROSOFT_CLIENT_SECRET",
+    credentials: ["MICROSOFT_CLIENT_SECRET"],
     redirect: "MICROSOFT_REDIRECT_URI",
+  },
+  apple: {
+    id: "APPLE_SERVICES_ID",
+    credentials: ["APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"],
+    redirect: "APPLE_REDIRECT_URI",
   },
 } as const;
 
@@ -38,17 +43,15 @@ export const providerConfiguration = ({
 }>): ProviderSettings => {
   const names = bindingNames[provider];
   const clientId = environment[names.id] ?? "";
-  const secret = environment[names.secret] ?? "";
+  const credentials = names.credentials.map((name) => environment[name] ?? "");
   const redirectUri = environment[names.redirect] ?? "";
-  const origin = apiOrigins.get(environment.BROWSER_ORIGIN);
+  const origin = apiOrigins.get(environment.BROWSER_ORIGIN) ?? "";
 
   return {
     clientId,
     redirectUri,
     configured:
-      clientId.length > 0 &&
-      secret.length > 0 &&
-      origin !== undefined &&
+      [clientId, origin, ...credentials].every((value) => value.length > 0) &&
       redirectUri === `${origin}/providers/${provider}/callback`,
     cookieName: `__Host-fidy_${provider}`,
   };

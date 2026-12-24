@@ -10,8 +10,8 @@ export default (): ExpoConfig => ({
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   backgroundColor: "#FFFAF6",
-  ios: { bundleIdentifier: appIds.ios, supportsTablet: false },
+  ios: { bundleIdentifier: appIds.ios, supportsTablet: false, usesAppleSignIn: true },
   android: { package: appIds.android },
-  plugins: ["expo-router", "expo-secure-store", "expo-font"],
+  plugins: ["expo-router", "expo-secure-store", "expo-font", "expo-apple-authentication"],
   extra: { apiOrigin: "https://api.fidyapp.com" },
 });

@@ -93,3 +93,9 @@ export const loadMicrosoftClientSecret = configuredSecret({
   schema: Schema.String.check(Schema.isNonEmpty()),
   requirement: "must be a nonempty Microsoft application secret",
 });
+
+export const loadApplePrivateKey = configuredSecret({
+  name: "APPLE_PRIVATE_KEY",
+  schema: Schema.String.check(Schema.isNonEmpty()),
+  requirement: "must be a nonempty Sign in with Apple private key",
+});

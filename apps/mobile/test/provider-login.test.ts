@@ -6,6 +6,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { Continue, Logout, RecoveryCodeSaved, State, runCommand } from "@/commands/catalog";
 import {
   AcceptConsent,
+  AppleSignIn,
   Cancelled,
   ChooseIntent,
   ProviderSheet,
@@ -155,6 +156,64 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
       }).pipe(Effect.scoped)
     );
 
+    it.effect(
+      "Apple signup binds the Apple subject and a later Apple login reaches the same User",
+      () =>
+        Effect.gen(function* () {
+          const { inApp } = yield* app;
+
+          yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+          yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
+
+          const created = yield* inApp(
+            runCommand(Continue.make({ provider: "apple", as: "apple-erin" }))
+          );
+
+          expect(created.session._tag).toBe("SignedIn");
+          expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
+
+          yield* inApp(runCommand(RecoveryCodeSaved.make({})));
+          yield* inApp(runCommand(Logout.make({})));
+
+          const again = yield* inApp(
+            runCommand(Continue.make({ provider: "apple", as: "apple-erin" }))
+          );
+
+          expect(again.session).toMatchObject({
+            user: {
+              id: Predicate.isTagged(created.session, "SignedIn") && created.session.user.id,
+            },
+          });
+          expect(again.authentication).toEqual(choosingLogin);
+        }).pipe(Effect.scoped)
+    );
+
+    it.effect(
+      "an unknown Apple account, an Apple refusal and a dismissed Apple sheet stay signed out",
+      () =>
+        Effect.gen(function* () {
+          const { inApp } = yield* app;
+
+          const unknown = yield* inApp(
+            runCommand(Continue.make({ provider: "apple", as: "apple-dave" }))
+          );
+
+          expect(unknown.session).toEqual(signedOut);
+          expect(unknown.authentication).toMatchObject({ notice: Refused.make({}) });
+
+          const denied = yield* inApp(runCommand(Continue.make({ provider: "apple", as: "deny" })));
+
+          expect(denied.authentication).toMatchObject({ notice: Refused.make({}) });
+
+          const dismissed = yield* inApp(
+            runCommand(Continue.make({ provider: "apple", as: "dismiss" }))
+          );
+
+          expect(dismissed.authentication).toMatchObject({ notice: Cancelled.make({}) });
+          expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+        }).pipe(Effect.scoped)
+    );
+
     it.effect("cancelling while the sheet is open dismisses it and stays signed out", () =>
       Effect.gen(function* () {
         const { inApp } = yield* app;
@@ -170,7 +229,8 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         });
 
         const model = yield* inApp(Effect.service(AuthenticationModel));
-        const attempt = yield* Effect.forkChild(model.continueWith("google", sheet));
+        const apple = AppleSignIn.of({ signIn: () => Effect.die("Apple is not offered") });
+        const attempt = yield* Effect.forkChild(model.continueWith("google", { sheet, apple }));
 
         yield* Deferred.await(opened);
 

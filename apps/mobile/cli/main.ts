@@ -29,7 +29,7 @@ const usage = `Usage:
   fidy-app [--remote] logout [--socket <path>]
   fidy-app [--remote] intent <login|signup>
   fidy-app [--remote] consent <accept|decline>
-  fidy-app [--remote] continue <google|microsoft> --as <alice|bob|new name|dismiss|deny>
+  fidy-app [--remote] continue <apple|google|microsoft> --as <alice|bob|new name|dismiss|deny>
   fidy-app [--remote] saved
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>

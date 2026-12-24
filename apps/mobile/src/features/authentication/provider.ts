@@ -1,7 +1,10 @@
 import {
   AppProviderReturnProof,
+  AppleIdentityToken,
   type BackupRecoveryCode,
+  type ProviderCompletion,
   ProviderRefusal,
+  type StartAppProviderAuthentication,
   type StartedBrowserLoginPairing,
   appProviderPaths,
   appProviderReturnParameter,
@@ -11,15 +14,23 @@ import { Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SessionFailure } from "@/session/contract";
 import type { AppLoginClient } from "@/session/pairing";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import type { AttemptIntent, Provider, ProviderSheet, SheetOutcome } from "./contract";
+import type {
+  AttemptIntent,
+  Provider,
+  ProviderSurfaces,
+  SheetOutcome,
+  SheetProvider,
+} from "./contract";
 
 export type ProviderAttempt = AttemptIntent &
   Readonly<{
     client: AppLoginClient;
     apiOrigin: string;
-    sheet: ProviderSheet["Service"];
+    surfaces: ProviderSurfaces;
     provider: Provider;
   }>;
+
+type SheetAttempt = ProviderAttempt & Readonly<{ provider: SheetProvider }>;
 
 const failure = (reason: SessionFailure["reason"]): SessionFailure =>
   SessionFailure.make({ reason });
@@ -34,7 +45,7 @@ const logged =
 const isRefusal = Schema.is(ProviderRefusal);
 
 const authorizeUrl = (
-  { apiOrigin, provider }: ProviderAttempt,
+  { apiOrigin, provider }: SheetAttempt,
   ticket: Redacted.Redacted<string>
 ): string => {
   const url = new URL(appProviderPaths[provider].authorize, apiOrigin);
@@ -54,30 +65,77 @@ const returnProofOf = (outcome: SheetOutcome): Option.Option<typeof AppProviderR
     ? Option.flatMap(returnParameterOf(outcome.url), decodeReturnProof)
     : Option.none();
 
-export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
+type PairingProof = Readonly<{
+  pairingId: StartedBrowserLoginPairing["pairingId"];
+  privateVerifier: Redacted.Redacted.Value<StartedBrowserLoginPairing["privateVerifier"]>;
+}>;
+
+const proofOf = (pairing: StartedBrowserLoginPairing): PairingProof => ({
+  pairingId: pairing.pairingId,
+  privateVerifier: Redacted.value(pairing.privateVerifier),
+});
+
+const startPayload = (
+  attempt: ProviderAttempt,
+  proof: PairingProof
+): StartAppProviderAuthentication =>
+  attempt.intent === "signup"
+    ? { ...proof, intent: attempt.intent, consentRevision: attempt.consentRevision }
+    : { ...proof, intent: attempt.intent };
+
+const recoveryCodeOf = (
+  completion: ProviderCompletion
+): Option.Option<Redacted.Redacted<BackupRecoveryCode>> =>
+  completion.status === "created" ? Option.some(completion.backupRecoveryCode) : Option.none();
+
+const refusedOrUncertain = (cause: unknown): Effect.Effect<never, SessionFailure> =>
+  isRefusal(cause) && cause.status === "invalid"
+    ? Effect.fail(failure("ApprovalRefused"))
+    : logged("Provider authentication did not complete", "ApprovalUncertain")(cause);
+
+const decodeIdentityToken = Schema.decodeUnknownOption(AppleIdentityToken);
+
+const approveWithApple = Effect.fn("approveWithApple")(function* (
   attempt: ProviderAttempt,
   pairing: StartedBrowserLoginPairing
 ): Effect.fn.Return<Option.Option<Redacted.Redacted<BackupRecoveryCode>>, SessionFailure> {
-  const { client, provider, sheet } = attempt;
+  const { client, surfaces } = attempt;
+  const proof = proofOf(pairing);
 
-  const proof = {
-    pairingId: pairing.pairingId,
-    privateVerifier: Redacted.value(pairing.privateVerifier),
-  };
+  const { nonce } = yield* client.appProviderAuthentication
+    .startApple({ payload: startPayload(attempt, proof) })
+    .pipe(Effect.catch(logged("Sign in with Apple did not start", "Unavailable")));
 
+  const outcome = yield* surfaces.apple
+    .signIn(nonce)
+    .pipe(Effect.mapError(() => failure("Unavailable")));
+
+  if (!Predicate.isTagged(outcome, "Signed")) return yield* failure("ApprovalCancelled");
+
+  const identityToken = outcome.identityToken.pipe(Redacted.value, decodeIdentityToken);
+
+  if (Option.isNone(identityToken)) return yield* failure("ApprovalRefused");
+
+  const completion = yield* client.appProviderAuthentication
+    .completeApple({ payload: { ...proof, identityToken: Redacted.make(identityToken.value) } })
+    .pipe(Effect.catch(refusedOrUncertain));
+
+  return recoveryCodeOf(completion);
+});
+
+const approveWithSheet = Effect.fn("approveWithSheet")(function* (
+  attempt: SheetAttempt,
+  pairing: StartedBrowserLoginPairing
+): Effect.fn.Return<Option.Option<Redacted.Redacted<BackupRecoveryCode>>, SessionFailure> {
+  const { client, provider, surfaces } = attempt;
+  const proof = proofOf(pairing);
   const params = { provider };
 
   const { ticket } = yield* client.appProviderAuthentication
-    .start({
-      params,
-      payload:
-        attempt.intent === "signup"
-          ? { ...proof, intent: attempt.intent, consentRevision: attempt.consentRevision }
-          : { ...proof, intent: attempt.intent },
-    })
+    .start({ params, payload: startPayload(attempt, proof) })
     .pipe(Effect.catch(logged("Provider authentication did not start", "Unavailable")));
 
-  const outcome = yield* sheet
+  const outcome = yield* surfaces.sheet
     .open(authorizeUrl(attempt, ticket))
     .pipe(Effect.catch(logged("The provider sheet did not open", "Unavailable")));
 
@@ -99,15 +157,16 @@ export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
 
   const completion = yield* client.appProviderAuthentication
     .complete({ params, payload: { ...proof, returnProof: returnProof.value } })
-    .pipe(
-      Effect.catch((cause) =>
-        isRefusal(cause) && cause.status === "invalid"
-          ? Effect.fail(failure("ApprovalRefused"))
-          : logged("Provider authentication did not complete", "ApprovalUncertain")(cause)
-      )
-    );
+    .pipe(Effect.catch(refusedOrUncertain));
 
-  return completion.status === "created"
-    ? Option.some(completion.backupRecoveryCode)
-    : Option.none();
+  return recoveryCodeOf(completion);
+});
+
+export const approveWithProvider = Effect.fn("approveWithProvider")(function* (
+  attempt: ProviderAttempt,
+  pairing: StartedBrowserLoginPairing
+): Effect.fn.Return<Option.Option<Redacted.Redacted<BackupRecoveryCode>>, SessionFailure> {
+  return yield* attempt.provider === "apple"
+    ? approveWithApple(attempt, pairing)
+    : approveWithSheet({ ...attempt, provider: attempt.provider }, pairing);
 });

@@ -9,7 +9,9 @@ import {
   Schema,
   type Scope,
 } from "effect";
+import { exportJWK, exportPKCS8, generateKeyPair } from "jose";
 import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
+import { appleSigningIdentity } from "~/directory/oidc-issuers.test-fixture";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
 import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
@@ -387,6 +389,13 @@ const browserBindings = {
     type: "text",
     value: "https://api.fidyapp.com/providers/microsoft/callback",
   },
+  APPLE_SERVICES_ID: { type: "text", value: "test-browser-client" },
+  APPLE_TEAM_ID: { type: "text", value: appleSigningIdentity.teamId },
+  APPLE_KEY_ID: { type: "text", value: appleSigningIdentity.keyId },
+  APPLE_REDIRECT_URI: {
+    type: "text",
+    value: "https://api.fidyapp.com/providers/apple/callback",
+  },
 } as const;
 
 export const nativeOwnerBindings = {
@@ -405,6 +414,22 @@ export const nativeOwners = {
   Directory: { type: "durable-object", storage: "sqlite" },
 } as const;
 
+const appleSigningKey = Effect.runSync(
+  native(() => generateKeyPair("ES256", { extractable: true })).pipe(
+    Effect.flatMap(({ privateKey, publicKey }) =>
+      Effect.all({
+        privateKey: native(() => exportPKCS8(privateKey)),
+        publicKey: native(() => exportJWK(publicKey)),
+      })
+    ),
+    Effect.cached
+  )
+);
+
+const appleKeyBinding = Effect.fnUntraced(function* (enabled: boolean) {
+  return textBindings(enabled ? { APPLE_PRIVATE_KEY: (yield* appleSigningKey).privateKey } : {});
+});
+
 const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
   return enabled
     ? [
@@ -422,6 +447,10 @@ const oidcWorkers = Effect.fnUntraced(function* (enabled: boolean) {
                 type: "durable-object" as const,
                 worker: "browser-oidc-fixture",
                 exportName: "FixtureLedger",
+              },
+              APPLE_PUBLIC_KEY: {
+                type: "json" as const,
+                value: (yield* appleSigningKey).publicKey,
               },
             },
             manifest: yield* workerManifest("./directory/oidc.test-fixture.ts"),
@@ -805,6 +834,7 @@ const fixtureFeatures = Effect.fnUntraced(function* (mode: NativeFixture) {
     ],
     hostedPlatform: hostedOptions(mode),
     connection: yield* connectionPlatformOptions(mode === "connection"),
+    appleKey: yield* appleKeyBinding(fixtureWorkers(mode).withOidc),
   };
 });
 
@@ -814,7 +844,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-user-store-" });
   const [ingress, core] = yield* manifests(coreModule);
 
-  const { providers, hostedPlatform, connection, capture } = yield* fixtureFeatures(mode);
+  const { providers, hostedPlatform, connection, capture, appleKey } = yield* fixtureFeatures(mode);
 
   const create = (
     ceiling: string,
@@ -848,6 +878,7 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
               BROWSER_ORIGIN: origin,
               ...connection.bindings,
               ...oidc.bindings,
+              ...appleKey,
               CF_VERSION_METADATA: { type: "version-metadata" },
               SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: ceiling },
               ...billing.bindings,

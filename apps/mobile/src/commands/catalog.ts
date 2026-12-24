@@ -13,6 +13,7 @@ import { type SessionFailure, SessionState } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
+import { AppleSignIns } from "./apple-sign-in.fixture";
 import { ProviderSheets } from "./provider-sheet.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
@@ -54,6 +55,7 @@ export type AppServices =
   | WebSessionOwner
   | LoginApproval
   | ProviderSheets
+  | AppleSignIns
   | Navigator
   | DashboardModel
   | AuthenticationModel;
@@ -76,6 +78,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
   const dashboard = yield* DashboardModel;
   const authentication = yield* AuthenticationModel;
   const sheets = yield* ProviderSheets;
+  const apples = yield* AppleSignIns;
 
   yield* Match.value(command).pipe(
     Match.tagsExhaustive({
@@ -88,7 +91,10 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       intent: ({ intent }) => authentication.chooseIntent(intent),
       consent: ({ accepted }) => authentication.acceptConsent(accepted),
       continue: ({ provider, as }) =>
-        Effect.andThen(authentication.continueWith(provider, sheets.as(as)), dashboard.reload),
+        Effect.andThen(
+          authentication.continueWith(provider, { sheet: sheets.as(as), apple: apples.as(as) }),
+          dashboard.reload
+        ),
       saved: () => authentication.acknowledgeRecoveryCode,
       state: () => owner.state,
       open: ({ route }) => navigator.open(route),

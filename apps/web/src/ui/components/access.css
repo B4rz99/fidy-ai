@@ -152,7 +152,8 @@
   padding: 12px 14px;
 }
 [data-access-action="provider"] img,
-[data-access-action="icon"] img {
+[data-access-action="icon"] img,
+[data-access-action] svg[data-provider-icon] {
   width: 20px;
   height: 20px;
   flex: none;
@@ -160,6 +161,27 @@
 [data-access-root] [data-access-action="provider"]:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--fidy-border-control);
+}
+[data-access-providers] {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+[data-access-providers] > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--access-muted);
+}
+[data-access-providers] > div {
+  display: flex;
+  gap: 12px;
+}
+[data-access-root] [data-access-providers] [data-access-action="provider"] {
+  flex: 1;
+  justify-content: center;
+  margin: 0;
 }
 [data-access-root] [data-access-action="provider"]:not(:disabled),
 [data-access-root] [data-access-action="alternative"]:not(:disabled),

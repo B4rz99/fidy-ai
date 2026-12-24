@@ -63,6 +63,12 @@ const liveProviders = Effect.fn(function* (development: boolean) {
     GOOGLE_CLIENT_SECRET: secret("GOOGLE_CLIENT_SECRET"),
     MICROSOFT_CLIENT_ID: plain("MICROSOFT_CLIENT_ID"),
     MICROSOFT_CLIENT_SECRET: secret("MICROSOFT_CLIENT_SECRET"),
+    APPLE_SERVICES_ID: Config.String("APPLE_SERVICES_ID").pipe(Config.withDefault("")),
+    APPLE_TEAM_ID: Config.String("APPLE_TEAM_ID").pipe(Config.withDefault("")),
+    APPLE_KEY_ID: Config.String("APPLE_KEY_ID").pipe(Config.withDefault("")),
+    APPLE_PRIVATE_KEY: Config.Redacted("APPLE_PRIVATE_KEY").pipe(
+      Config.withDefault(Redacted.make(""))
+    ),
     WOMPI_ENVIRONMENT: plain("WOMPI_ENVIRONMENT", "sandbox"),
     WOMPI_PUBLIC_KEY: plain("WOMPI_PUBLIC_KEY"),
     WOMPI_PRIVATE_KEY: secret("WOMPI_PRIVATE_KEY"),
@@ -103,6 +109,7 @@ export const providerBindings = Effect.fn(function* (release: NativeRelease) {
     HOSTED_AI_MODEL: yield* Config.schema(ApprovedOpenAiModel, "HOSTED_AI_MODEL"),
     GOOGLE_REDIRECT_URI: release.origin.api + "/providers/google/callback",
     MICROSOFT_REDIRECT_URI: release.origin.api + "/providers/microsoft/callback",
+    APPLE_REDIRECT_URI: release.origin.api + "/providers/apple/callback",
   };
 });
 

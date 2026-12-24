@@ -385,6 +385,12 @@ const microsoftReturnRoute = createRoute({
   component: ProviderReturnFeature,
 });
 
+const appleReturnRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/auth/apple-return",
+  component: ProviderReturnFeature,
+});
+
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -397,6 +403,7 @@ const routeTree = rootRoute.addChildren([
   cliConnectionRoute,
   googleReturnRoute,
   microsoftReturnRoute,
+  appleReturnRoute,
   connectionContinuationRoute,
   independentApplicationRoute.addChildren([
     connectionResultRoute,

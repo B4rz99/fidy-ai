@@ -12,8 +12,9 @@ import {
   AccessBack,
   AccessConsent,
   AccessHeading,
-  AccessMethodIcon,
+  AccessProviders,
 } from "@/ui/components/access";
+import { providerLabels } from "@/ui/components/provider-labels";
 import { closeProviderReturn, useProviderAuthentication } from "./controller";
 
 const canContinue = (intent: "signup" | "login", accepted: boolean, ready: boolean): boolean =>
@@ -79,23 +80,16 @@ const EditingForm = ({ intent, setIntent, start, children }: EditingFormProps): 
   return (
     <>
       {intent === "signup" && <ConsentNotice accepted={accepted} setAccepted={setAccepted} />}
-      {(["google", "microsoft"] as const).map((provider) => (
-        <AccessAction
-          kind="provider"
-          key={provider}
-          disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
-          onClick={() =>
-            start(
-              provider,
-              intent,
-              AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
-            )
-          }
-        >
-          <AccessMethodIcon method={provider} />
-          Continuar con {provider === "google" ? "Google" : "Microsoft"}
-        </AccessAction>
-      ))}
+      <AccessProviders
+        disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
+        choose={(provider) =>
+          start(
+            provider,
+            intent,
+            AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
+          )
+        }
+      />
       {intent === "login" ? children : null}
       {router.state.location.search.resume === undefined && (
         <p data-access-join="">
@@ -155,8 +149,8 @@ const AttemptStatus = ({
       <>
         <p role="alert">
           No pudimos confirmar el acceso. La cuenta podría haberse creado. Inicia sesión con{" "}
-          {provider === "google" ? "Google" : "Microsoft"} para comprobarlo. El código de
-          recuperación perdido no se vuelve a mostrar.
+          {providerLabels[provider]} para comprobarlo. El código de recuperación perdido no se
+          vuelve a mostrar.
         </p>
         <Button
           onClick={() => {
@@ -179,7 +173,7 @@ const PopupBlocked = ({
     <Alert variant="warning">
       <div className="grid gap-2 p-1.5 text-base">
         <strong className="font-semibold">
-          No pudimos abrir la ventana de {provider === "google" ? "Google" : "Microsoft"}
+          No pudimos abrir la ventana de {providerLabels[provider]}
         </strong>
         <p>
           Si tu navegador bloqueó la ventana, permite las ventanas emergentes para Fidy y vuelve a

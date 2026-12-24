@@ -1,9 +1,6 @@
 import { browserSessionBindingPath } from "@fidy/server/browser-transport";
 
-import {
-  microsoftProviderPaths,
-  providerPaths,
-} from "../../apps/server/src/provider-authentication/declarations";
+import { webProviderPaths } from "../../apps/server/src/provider-authentication/declarations";
 import { ProcessingConsentGroup } from "../../apps/server/src/processing-consent/declarations";
 import { connectionBrowserPaths } from "../../apps/server/src/connections/declarations";
 import { oauthPaths } from "../../apps/server/src/oauth-agents/declarations";
@@ -131,8 +128,7 @@ const reservedRateLimitPaths = [
   "/cli/latest.txt",
   "/health",
   ...Object.values(oauthPaths),
-  ...Object.values(providerPaths),
-  ...Object.values(microsoftProviderPaths),
+  ...Object.values(webProviderPaths).flatMap((paths) => Object.values(paths)),
   ...Object.values(connectionBrowserPaths),
   ...Object.values(ProcessingConsentGroup.endpoints).map((endpoint) => endpoint.path),
   reservedIngress.httpCallbacks.kapso.path,

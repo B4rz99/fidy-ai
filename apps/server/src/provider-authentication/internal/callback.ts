@@ -73,12 +73,35 @@ const redirectHeaders = ({
     "referrer-policy": "no-referrer",
   };
 
+  const { cookieName } = providerConfiguration({ environment, provider });
+
   return clearCookie
     ? {
         ...headers,
-        "set-cookie": `${providerConfiguration({ environment, provider }).cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+        "set-cookie": `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
       }
     : headers;
+};
+
+const appleFormParameters = ["state", "code", "error"] as const;
+
+export const appleFormRedirect = ({
+  environment,
+  form,
+}: Readonly<{ environment: ProviderConfiguration; form: URLSearchParams }>): Response => {
+  const location = new URL(providerConfiguration({ environment, provider: "apple" }).redirectUri);
+  location.search = new URLSearchParams(
+    appleFormParameters.flatMap((name) => form.getAll(name).map((value) => [name, value]))
+  ).toString();
+
+  return new Response(null, {
+    status: redirectStatus,
+    headers: {
+      location: location.href,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });
 };
 
 export const callbackRedirect = (

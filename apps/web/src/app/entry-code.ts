@@ -27,6 +27,8 @@ const entryCode = {
     loaded(import("@/features/provider-authentication/feature")),
   "/auth/microsoft-return": (): Promise<void> =>
     loaded(import("@/features/provider-authentication/feature")),
+  "/auth/apple-return": (): Promise<void> =>
+    loaded(import("@/features/provider-authentication/feature")),
 } satisfies Readonly<Record<string, () => Promise<void>>>;
 
 const entryCodeByPath = new Map(Object.entries(entryCode));

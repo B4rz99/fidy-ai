@@ -6,6 +6,7 @@ import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
 import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
+import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
@@ -114,6 +115,7 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provideMerge(Navigator.memory),
     Layer.provideMerge(LoginApproval.layer(server.fixtures)),
     Layer.provideMerge(ProviderSheets.fixture),
+    Layer.provideMerge(AppleSignIns.layer(server.fixtures)),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(SecureStorage.memory),

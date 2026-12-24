@@ -1,4 +1,4 @@
-import { appProviderPaths, microsoftProviderPaths, providerPaths } from "./declarations";
+import { appProviderPaths, appleAppProviderPaths, webProviderPaths } from "./declarations";
 
 export {
   ownsProviderLinkPath,
@@ -11,6 +11,7 @@ export {
   appReturnRedirect,
   callbackRedirect,
   cookieVerifier,
+  appleFormRedirect,
   validCode,
   rejectionReason as providerRejectionReason,
 } from "~/provider-authentication/internal/callback";
@@ -24,9 +25,9 @@ export {
   verifierCookie,
 } from "~/provider-authentication/internal/start";
 
-export { validateGoogleToken } from "~/provider-authentication/internal/google-token";
+export { validateProviderToken } from "~/provider-authentication/internal/provider-token";
 
-export { validateMicrosoftToken } from "~/provider-authentication/internal/microsoft-token";
+export { verifyAppleIdentityToken } from "~/provider-authentication/internal/apple-token";
 
 export const appProviderPathList: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
   (paths) => Object.values(paths)
@@ -34,7 +35,7 @@ export const appProviderPathList: ReadonlyArray<string> = Object.values(appProvi
 
 export const ownsProviderAuthenticationPath = (path: string): boolean =>
   [
-    ...Object.values(providerPaths),
-    ...Object.values(microsoftProviderPaths),
+    ...Object.values(webProviderPaths).flatMap((paths) => Object.values(paths)),
+    ...Object.values(appleAppProviderPaths),
     ...appProviderPathList,
   ].some((owned) => owned === path);

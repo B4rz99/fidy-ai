@@ -11,7 +11,10 @@ import {
   seedFixtureLedger,
 } from "../apps/server/src/web-session/app-login.test-fixture";
 import { productionTopology } from "../apps/server/src/runtime/runtime-contract";
+import { appProviderReturn } from "../apps/server/src/client";
+import { appleAppAudience } from "../apps/server/src/provider-authentication/declarations";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
+import { appleIdentityTokenUrl } from "../apps/server/src/directory/oidc-issuers.test-fixture";
 import { native } from "../apps/server/src/test-support/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 
@@ -88,7 +91,7 @@ const fixtureProviders = {
 
 const providerCookie = /^__Host-fidy_(google|microsoft)=([^;]*).*$/u;
 
-const providerPage = /^\/providers\/(google|microsoft)(\/approve)?$/u;
+const providerPage = /^\/providers\/(google|microsoft|apple)(\/approve)?$/u;
 
 const fixtureIdentities = ["alice", "bob", "new", "deny"] as const;
 
@@ -177,6 +180,39 @@ const providerApproval = (url: URL, provider: string, apiOrigin: string): Respon
   });
 };
 
+type FixtureProvider = Readonly<{
+  fetch: (url: string, init: Readonly<{ method: string; body: string }>) => Promise<Response>;
+}>;
+
+const appleApproval = Effect.fn(function* (runtime: Miniflare, url: URL) {
+  const nonce = url.searchParams.get("nonce") ?? "";
+  const { subject, scenario } = subjectOf(url.searchParams.get("as") ?? "", nonce);
+  const returned = new URL(appProviderReturn);
+
+  const { FIXTURE_PROVIDER } = yield* native(() =>
+    runtime.getBindings<{ FIXTURE_PROVIDER: FixtureProvider }>("core")
+  );
+
+  const minted = yield* native(() =>
+    FIXTURE_PROVIDER.fetch(appleIdentityTokenUrl, {
+      method: "POST",
+      body: JSON.stringify({
+        nonce,
+        subject,
+        audience: appleAppAudience,
+        scenario: scenario === "deny" ? "audience" : "valid",
+      }),
+    })
+  );
+
+  returned.searchParams.set("identity_token", yield* native(() => minted.text()));
+
+  return new Response(null, {
+    status: 303,
+    headers: { location: returned.href, "cache-control": "no-store" },
+  });
+});
+
 const providerFixture = (request: Request, apiPort: number): Option.Option<Response> => {
   const url = new URL(request.url);
   const match = providerPage.exec(url.pathname);
@@ -193,12 +229,18 @@ const providerFixture = (request: Request, apiPort: number): Option.Option<Respo
 };
 
 export const fixture = Effect.fn(function* (runtime: Miniflare, request: Request, apiPort: number) {
+  const url = new URL(request.url);
+
+  if (request.method === "GET" && url.pathname === "/providers/apple/approve") {
+    return yield* appleApproval(runtime, url);
+  }
+
   const page = providerFixture(request, apiPort);
 
   if (Option.isSome(page)) return page.value;
 
   const route = Option.fromNullishOr(
-    Object.entries(fixtureRoutes).find(([path]) => path === new URL(request.url).pathname)
+    Object.entries(fixtureRoutes).find(([path]) => path === url.pathname)
   );
 
   if (request.method !== "POST" || request.headers.has("origin") || Option.isNone(route)) {

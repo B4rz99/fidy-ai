@@ -9,9 +9,11 @@ import { cliDistributionResponse } from "~/cli-distribution/cli-distribution-run
 import { appLoginPaths, browserLoginPaths, loginPairingPaths } from "~/browser-login/declarations";
 import {
   appProviderPaths,
-  microsoftProviderPaths,
+  appleAppProviderPaths,
+  appleProviderPaths,
   providerLinkPaths,
   providerPaths,
+  webProviderPaths,
 } from "~/provider-authentication/declarations";
 import { oauthPaths } from "~/oauth-agents/declarations";
 import { whatsappConnectionPaths } from "~/onboarding/declarations";
@@ -127,6 +129,14 @@ const unauthenticated = (): Response =>
     }
   );
 
+const appleFormPostOrigin = "https://appleid.apple.com";
+
+const acceptedOrigin = (request: Request, origin: string, browserOrigin: string): boolean =>
+  origin === browserOrigin ||
+  (origin === appleFormPostOrigin &&
+    request.method === "POST" &&
+    new URL(request.url).pathname === appleProviderPaths.callback);
+
 const forbiddenOrigin = (): Response =>
   Response.json({ status: "forbidden_origin" }, { status: 403 });
 
@@ -204,9 +214,14 @@ const categoryAuthorizationFailure = (
   return Option.some(unauthenticated());
 };
 
-const appProviderPosts: ReadonlyArray<string> = Object.values(appProviderPaths).flatMap(
-  ({ start, status, complete }) => [start, status, complete]
-);
+const appProviderPosts: ReadonlyArray<string> = [
+  ...Object.values(appProviderPaths).flatMap(({ start, status, complete }) => [
+    start,
+    status,
+    complete,
+  ]),
+  ...Object.values(appleAppProviderPaths),
+];
 
 const appProviderAuthorizations: ReadonlyArray<string> = Object.values(appProviderPaths).map(
   ({ authorize }) => authorize
@@ -257,6 +272,16 @@ const emailAuthenticationPaths = [
   "/web/email/authentication/complete",
 ] as const;
 
+const webProviderPosts = Object.values(webProviderPaths).flatMap(({ start, status, complete }) => [
+  start,
+  status,
+  complete,
+]);
+
+const webProviderCallbacks: ReadonlyArray<string> = Object.values(webProviderPaths).map(
+  ({ callback }) => callback
+);
+
 const postPaths = new Set<string>([
   callbackPath,
   ...Object.values(providerLinkPaths),
@@ -270,12 +295,7 @@ const postPaths = new Set<string>([
   betaProPath,
   pricePublicationPath,
   "/web/privacy/erasure",
-  microsoftProviderPaths.start,
-  microsoftProviderPaths.status,
-  microsoftProviderPaths.complete,
-  providerPaths.start,
-  providerPaths.status,
-  providerPaths.complete,
+  ...webProviderPosts,
   ...emailAuthenticationPaths,
   ...pairingPaths,
   ...Object.values(appLoginPaths),
@@ -289,12 +309,7 @@ const browserMutationPaths = new Set<string>([
   ...Object.values(providerLinkPaths),
   ...Object.values(whatsappConnectionPaths),
   ...replacementPaths,
-  microsoftProviderPaths.start,
-  microsoftProviderPaths.status,
-  microsoftProviderPaths.complete,
-  providerPaths.start,
-  providerPaths.status,
-  providerPaths.complete,
+  ...webProviderPosts,
   ...emailAuthenticationPaths,
   ...pairingPaths,
   statementStagingPath,
@@ -319,8 +334,7 @@ const ownedPaths = new Set<string>([
   connectionCallbackPath,
   browserSessionBindingPath,
   providerPaths.disclosure,
-  microsoftProviderPaths.callback,
-  providerPaths.callback,
+  ...webProviderCallbacks,
   "/health",
   listCategoriesPath,
   userPath,
@@ -368,6 +382,8 @@ const specialMethods = (path: string): Option.Option<ReadonlyArray<string>> => {
   if (Option.isSome(browserTransport)) return Option.some([browserTransport.value.method]);
 
   if (oauthPath(path)) return Option.some(oauthMethods(path));
+
+  if (path === appleProviderPaths.callback) return Option.some(["GET", "POST"]);
 
   if (refundSupportPath(path)) return Option.some(refundMethods(path));
 
@@ -618,8 +634,7 @@ const preservesCoreQuery = (path: string): boolean =>
   transactionPath(path) ||
   canonicalRoute(path) ||
   dedicatedBrowserPath(path) ||
-  path === providerPaths.callback ||
-  path === microsoftProviderPaths.callback ||
+  webProviderCallbacks.includes(path) ||
   appProviderAuthorizations.includes(path);
 
 const patSourcePath = (path: string): boolean =>
@@ -633,8 +648,7 @@ const anonymousSourceHeader = (path: string): string =>
 const needsProviderSource = (path: string): boolean =>
   [
     ...loginPairingPaths,
-    ...Object.values(providerPaths),
-    ...Object.values(microsoftProviderPaths),
+    ...Object.values(webProviderPaths).flatMap((paths) => Object.values(paths)),
     ...appProviderPosts,
     ...appProviderAuthorizations,
   ].some((owned) => owned === path);
@@ -936,7 +950,7 @@ const fetchEffect = (
 
     const origin = Option.fromNullishOr(request.headers.get("origin"));
 
-    if (Option.exists(origin, (value) => value !== browserOrigin.value)) {
+    if (Option.exists(origin, (value) => !acceptedOrigin(request, value, browserOrigin.value))) {
       return applyApiPolicy(forbiddenOrigin(), browserOrigin.value, origin);
     }
 

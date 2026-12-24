@@ -20,9 +20,11 @@ the model.
   arrive before the User reaches them; no loading row is shown. A failed page keeps the loaded
   history and is retried when the User next stops scrolling near the end. Day headings show the
   year for days outside the current year.
-- Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
-  content visible until the new content arrives; a failed refresh keeps it and shows a retry above
-  it (`refreshFailed`). A failed first read shows a retry. A Category bar opens the period of the summary it belongs to.
+- Opening Inicio loads both once per WebSession, also when a login opens it. The tabs layout loads
+  them on the tab's focus event, because expo-router's `useFocusEffect` misses the focus of a screen
+  that login has just unlocked. Pull to refresh reloads both and keeps loaded content visible until
+  the new content arrives; a failed refresh keeps it and shows a retry above it (`refreshFailed`). A
+  failed first read shows a retry. A Category bar opens the period of the summary it belongs to.
 - Money is formatted exactly from the server's decimals with its Currency code. Category colors
   and emoji are stable per Category.
 - A `401` retires the WebSession it was read under, never a newer one; a response that arrives

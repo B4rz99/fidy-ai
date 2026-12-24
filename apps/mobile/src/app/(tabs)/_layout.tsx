@@ -1,7 +1,8 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Predicate } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
 import { Platform } from "react-native";
+import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, routeAt, tabs } from "@/navigation/routes";
 import { run } from "@/native/app-runtime";
@@ -19,9 +20,22 @@ const observeRoute = (route: AppRoute): void =>
     run
   );
 
+const loadInicio = (): void =>
+  DashboardModel.pipe(
+    Effect.service,
+    Effect.flatMap((dashboard) => dashboard.ensureLoaded),
+    run
+  );
+
+const focusRoute = (route: AppRoute): void => {
+  observeRoute(route);
+
+  if (Predicate.isTagged(route, "inicio")) loadInicio();
+};
+
 const observeFocus: NonNullable<NativeTabsProps["screenListeners"]> = ({ route }) => ({
   focus: () =>
-    Option.map(routeAt({ pathname: pathnameOf(route.name), params: route.params }), observeRoute),
+    Option.map(routeAt({ pathname: pathnameOf(route.name), params: route.params }), focusRoute),
 });
 
 export default function TabsLayout(): JSX.Element {

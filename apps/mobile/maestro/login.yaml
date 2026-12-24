@@ -15,3 +15,6 @@ name: Login
     visible:
       id: "inicio"
     timeout: 30000
+- extendedWaitUntil:
+    visible: "Acme S.A."
+    timeout: 30000

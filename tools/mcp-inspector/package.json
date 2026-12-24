@@ -10,7 +10,7 @@
     "check": "tsc --project tsconfig.json"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/inspector": "2.19.0",
     "undici": "8.14.1"
   },

@@ -14,17 +14,19 @@ import {
   type Stream,
   SubscriptionRef,
 } from "effect";
-import { HttpClientError } from "effect/http";
+import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
-import { redeemApprovedPairing } from "./pairing";
-import { SecureStorage } from "./secure-storage";
+import { type RedemptionPolling, redeemApprovedPairing } from "./pairing";
+import { SecureStorage, type StoredBearer } from "./secure-storage";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
 import { retryLimited } from "@/transport/limits";
 
 const unauthorizedStatus = 401;
+
+const abandonedRevocationDeadline = "3 seconds";
 
 export const sessionAtom = Atom.make<SessionState>(signedOut).pipe(Atom.keepAlive);
 
@@ -74,6 +76,20 @@ const makeAppLoginClients = Effect.gen(function* () {
       httpClient: transport.client,
       baseUrl,
     }),
+    revokeAbandoned: (bearer: StoredBearer): Effect.Effect<void> =>
+      HttpApiClient.makeWith(AppLoginApi, {
+        httpClient: HttpClient.mapRequest(
+          transport.anonymous,
+          HttpClientRequest.bearerToken(bearer)
+        ),
+        baseUrl,
+      }).pipe(
+        Effect.flatMap((holder) => holder.appLogin.logout()),
+        Effect.timeout(abandonedRevocationDeadline),
+        Effect.catch((failure) =>
+          Effect.logWarning("The abandoned WebSession was not revoked", failureDiagnostic(failure))
+        )
+      ),
   };
 });
 
@@ -182,6 +198,37 @@ const makeLoadUser = (
     )
   );
 
+const adoptWith = ({
+  storage,
+  registry,
+  loadUser,
+  revokeAbandoned,
+}: Readonly<{
+  storage: SecureStorage["Service"];
+  registry: SessionRegistry;
+  loadUser: Effect.Effect<SessionState, SessionFailure>;
+  revokeAbandoned: (bearer: StoredBearer) => Effect.Effect<void>;
+}>): ((
+  redeem: Effect.Effect<StoredBearer, SessionFailure>
+) => Effect.Effect<SessionState, SessionFailure>) => {
+  const abandon = Effect.fnUntraced(function* (bearer: StoredBearer) {
+    yield* revokeAbandoned(bearer);
+    yield* storage.remove;
+    yield* registry.writeIfCurrent(yield* registry.current, sessionAtom, signedOut);
+  });
+
+  return (redeem) =>
+    Effect.uninterruptibleMask((restore) =>
+      Effect.flatMap(restore(redeem), (bearer) =>
+        storage.write(bearer).pipe(
+          Effect.tapError(() => abandon(bearer)),
+          Effect.andThen(restore(loadUser)),
+          Effect.onInterrupt(() => abandon(bearer))
+        )
+      )
+    );
+};
+
 const makeResume = (
   storage: SecureStorage["Service"],
   loadUser: Effect.Effect<SessionState, SessionFailure>
@@ -201,7 +248,10 @@ const makeResume = (
 export class WebSessionOwner extends Context.Service<
   WebSessionOwner,
   {
-    readonly login: (approve: PairingApprover) => Effect.Effect<SessionState, SessionFailure>;
+    readonly login: (
+      approve: PairingApprover,
+      polling: RedemptionPolling
+    ) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
     readonly resume: Effect.Effect<Option.Option<SessionState>, SessionFailure>;
@@ -219,12 +269,17 @@ export class WebSessionOwner extends Context.Service<
     const storage = yield* SecureStorage;
     const registry = yield* makeSessionRegistry;
     const identity = yield* makeIdentity;
-    const { anonymous, authenticated } = yield* makeAppLoginClients;
+    const { anonymous, authenticated, revokeAbandoned } = yield* makeAppLoginClients;
 
     const projected = projectedSession(registry);
     const loadUser = makeLoadUser(registry, identity);
 
-    const login = Effect.fn("WebSessionOwner.login")(function* (approve: PairingApprover) {
+    const adopt = adoptWith({ storage, registry, loadUser, revokeAbandoned });
+
+    const login = Effect.fn("WebSessionOwner.login")(function* (
+      approve: PairingApprover,
+      polling: RedemptionPolling
+    ) {
       if (Option.isSome(yield* storage.read)) {
         return yield* SessionFailure.make({ reason: "AlreadySignedIn" });
       }
@@ -237,9 +292,8 @@ export class WebSessionOwner extends Context.Service<
       );
 
       yield* approve(started);
-      yield* storage.write(yield* redeemApprovedPairing({ client: anonymous, started }));
 
-      return yield* loadUser;
+      return yield* adopt(redeemApprovedPairing({ client: anonymous, started, polling }));
     });
 
     const revoke = authenticated.appLogin.logout().pipe(

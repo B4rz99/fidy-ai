@@ -1,9 +1,8 @@
-import { fidyWhatsAppUrl } from "@/transport/client";
+import { browserLoginApprovalMessage, fidyWhatsAppUrl } from "@/transport/client";
 
 export const browserLoginPairingWhatsAppUrl = (publicCode: string): string => {
-  const message = `Aprueba el código de inicio de sesión ${publicCode}`;
   const destination = new URL(fidyWhatsAppUrl);
-  destination.searchParams.set("text", message);
+  destination.searchParams.set("text", browserLoginApprovalMessage(publicCode));
 
   return destination.href;
 };

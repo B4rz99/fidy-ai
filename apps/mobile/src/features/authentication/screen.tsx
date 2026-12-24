@@ -1,6 +1,6 @@
 import { Match, Option, Predicate } from "effect";
 import { type JSX, type ReactNode, useState } from "react";
-import { ActivityIndicator, Image, Platform, ScrollView, View } from "react-native";
+import { ActivityIndicator, Image, Platform, ScrollView, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
@@ -9,7 +9,7 @@ import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
 import { Control } from "@/ui/control";
 import { TickIcon } from "@/ui/icon";
-import { Text } from "@/ui/text";
+import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, rounded, spacing } from "@/ui/tokens";
 import {
@@ -19,6 +19,7 @@ import {
   type ChoosingSignup,
   type CopyStatus,
   type Intent,
+  type LoginMethod,
   type Provider,
   type SheetProvider,
   loginChoice,
@@ -57,10 +58,11 @@ const codeLetterSpacing = 1;
 
 const codeGroupsPerLine = 3;
 
-const providerName: Readonly<Record<Provider, string>> = {
+const methodName: Readonly<Record<LoginMethod, string>> = {
   apple: "Apple",
   google: "Google",
   microsoft: "Microsoft",
+  whatsapp: "WhatsApp",
 };
 
 const providerIcon: Readonly<Record<SheetProvider, number>> = {
@@ -74,26 +76,55 @@ const offeredProviders: ReadonlyArray<Provider> =
 const appleMark =
   "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701";
 
-const ProviderLogo = ({
-  provider,
+const whatsAppBubble =
+  "M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 13.3789 2.27907 14.6926 2.78382 15.8877C3.06278 16.5481 3.20226 16.8784 3.21953 17.128C3.2368 17.3776 3.16334 17.6521 3.01642 18.2012L2 22L5.79877 20.9836C6.34788 20.8367 6.62244 20.7632 6.87202 20.7805C7.12161 20.7977 7.45185 20.9372 8.11235 21.2162C9.30745 21.7209 10.6211 22 12 22Z";
+
+const whatsAppHandset =
+  "M8.58815 12.3773L9.45909 11.2956C9.82616 10.8397 10.2799 10.4153 10.3155 9.80826C10.3244 9.65494 10.2166 8.96657 10.0008 7.58986C9.91601 7.04881 9.41086 7 8.97332 7C8.40314 7 8.11805 7 7.83495 7.12931C7.47714 7.29275 7.10979 7.75231 7.02917 8.13733C6.96539 8.44196 7.01279 8.65187 7.10759 9.07169C7.51023 10.8548 8.45481 12.6158 9.91948 14.0805C11.3842 15.5452 13.1452 16.4898 14.9283 16.8924C15.3481 16.9872 15.558 17.0346 15.8627 16.9708C16.2477 16.8902 16.7072 16.5229 16.8707 16.165C17 15.8819 17 15.5969 17 15.0267C17 14.5891 16.9512 14.084 16.4101 13.9992C15.0334 13.7834 14.3451 13.6756 14.1917 13.6845C13.5847 13.7201 13.1603 14.1738 12.7044 14.5409L11.6227 15.4118";
+
+const outlineStroke = 1.5;
+
+const MethodLogo = ({
+  method,
   color,
-}: Readonly<{ provider: Provider; color: string }>): JSX.Element =>
-  provider === "apple" ? (
-    <Svg width={iconSize} height={iconSize} viewBox="0 0 24 24" {...decorative}>
-      <Path d={appleMark} fill={color} />
-    </Svg>
-  ) : (
+}: Readonly<{ method: LoginMethod; color: string }>): JSX.Element => {
+  if (method === "apple") {
+    return (
+      <Svg width={iconSize} height={iconSize} viewBox="0 0 24 24" {...decorative}>
+        <Path d={appleMark} fill={color} />
+      </Svg>
+    );
+  }
+
+  if (method === "whatsapp") {
+    return (
+      <Svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" {...decorative}>
+        <Path
+          d={whatsAppBubble}
+          stroke={color}
+          strokeWidth={outlineStroke}
+          strokeLinejoin="round"
+        />
+        <Path d={whatsAppHandset} stroke={color} strokeWidth={outlineStroke} />
+      </Svg>
+    );
+  }
+
+  return (
     <Image
-      source={providerIcon[provider]}
+      source={providerIcon[method]}
       {...decorative}
       style={{ width: iconSize, height: iconSize }}
     />
   );
+};
 
 export type AuthenticationActions = Readonly<{
   onIntent: (intent: Intent) => void;
   onConsent: (accepted: boolean) => void;
   onContinue: (provider: Provider) => void;
+  onContinueWithWhatsApp: () => void;
+  onReopenWhatsApp: () => void;
   onCancel: () => void;
   onRetryDisclosure: () => void;
   onOpenPolicy: () => void;
@@ -102,60 +133,18 @@ export type AuthenticationActions = Readonly<{
   onRecoveryCodeSaved: () => void;
 }>;
 
-const ProviderButton = ({
-  provider,
-  disabled,
-  onPress,
-}: Readonly<{ provider: Provider; disabled: boolean; onPress: () => void }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <Control
-      testID={`continue-${provider}`}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        minHeight: control.recordRowHeight,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm,
-        borderRadius: rounded.control,
-        borderWidth: 1,
-        borderColor: disabled ? palette.disabledBorder : palette.borderControl,
-        backgroundColor: providerFill(palette, disabled, pressed),
-      })}
-    >
-      <ProviderLogo
-        provider={provider}
-        color={disabled ? palette.disabledForeground : palette.text}
-      />
-      <Text
-        variant="label"
-        tone="primary"
-        style={[{ flexShrink: 1 }, disabled ? { color: palette.disabledForeground } : null]}
-      >
-        Continuar con {providerName[provider]}
-      </Text>
-    </Control>
-  );
-};
-
 const LogoButton = ({
-  provider,
+  method,
   disabled,
   onPress,
-}: Readonly<{ provider: Provider; disabled: boolean; onPress: () => void }>): JSX.Element => {
+}: Readonly<{ method: LoginMethod; disabled: boolean; onPress: () => void }>): JSX.Element => {
   const palette = usePalette();
 
   return (
     <Control
-      testID={`continue-${provider}`}
+      testID={`continue-${method}`}
       accessibilityRole="button"
-      accessibilityLabel={`Continuar con ${providerName[provider]}`}
+      accessibilityLabel={`Continuar con ${methodName[method]}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -167,20 +156,17 @@ const LogoButton = ({
         borderRadius: rounded.control,
         borderWidth: 1,
         borderColor: disabled ? palette.disabledBorder : palette.borderControl,
-        backgroundColor: providerFill(palette, disabled, pressed),
+        backgroundColor: methodFill(palette, disabled, pressed),
       })}
     >
-      <ProviderLogo
-        provider={provider}
-        color={disabled ? palette.disabledForeground : palette.text}
-      />
+      <MethodLogo method={method} color={disabled ? palette.disabledForeground : palette.text} />
     </Control>
   );
 };
 
 type ButtonKind = "primary" | "outline";
 
-const providerFill = (
+const methodFill = (
   palette: ReturnType<typeof usePalette>,
   disabled: boolean,
   pressed: boolean
@@ -304,7 +290,7 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
       Uncertain: ({ provider }): NoticeCopy => ({
         tone: "warning",
         title: "No pudimos confirmar el acceso",
-        body: `La cuenta podría haberse creado. Inicia sesión con ${providerName[provider]} para comprobarlo. El código de recuperación perdido no se vuelve a mostrar.`,
+        body: `La cuenta podría haberse creado. Inicia sesión con ${methodName[provider]} para comprobarlo. El código de recuperación perdido no se vuelve a mostrar.`,
       }),
       Refused: (): NoticeCopy => ({
         tone: "error",
@@ -315,6 +301,11 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
         tone: "error",
         title: failedTitle[intent],
         body: "Revisa tu conexión y vuelve a intentarlo.",
+      }),
+      CodeExpired: (): NoticeCopy => ({
+        tone: "error",
+        title: "El código venció",
+        body: "Vuelve a continuar con WhatsApp.",
       }),
       SessionEnded: (): NoticeCopy => ({
         tone: "information",
@@ -461,7 +452,7 @@ const Mascot = (): JSX.Element => (
 
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
   <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
-    <Link onPress={onOpen}>Recupera tu cuenta en app.fidyapp.com</Link>
+    <Link onPress={onOpen}>Recupera tu cuenta</Link>
   </View>
 );
 
@@ -478,38 +469,38 @@ const IntentSwitch = ({
   </View>
 );
 
-const Providers = ({
+const LoginMethods = ({
+  intent,
   disabled,
-  onContinue,
-}: Readonly<{ disabled: boolean; onContinue: (provider: Provider) => void }>): JSX.Element =>
-  offeredProviders.includes("apple") ? (
-    <View style={{ gap: spacing.sm }}>
-      <Text variant="body" tone="secondary" style={{ textAlign: "center" }}>
-        Continúa con
-      </Text>
-      <View style={{ flexDirection: "row", gap: spacing.sm + spacing.xs }}>
-        {offeredProviders.map((provider) => (
-          <LogoButton
-            key={provider}
-            provider={provider}
-            disabled={disabled}
-            onPress={() => onContinue(provider)}
-          />
-        ))}
-      </View>
-    </View>
-  ) : (
-    <View style={{ gap: spacing.sm + spacing.xs }}>
+  actions,
+}: Readonly<{
+  intent: Intent;
+  disabled: boolean;
+  actions: AuthenticationActions;
+}>): JSX.Element => (
+  <View style={{ gap: spacing.sm }}>
+    <Text variant="body" tone="secondary" style={{ textAlign: "center" }}>
+      Continúa con
+    </Text>
+    <View style={{ flexDirection: "row", gap: spacing.sm + spacing.xs }}>
       {offeredProviders.map((provider) => (
-        <ProviderButton
+        <LogoButton
           key={provider}
-          provider={provider}
+          method={provider}
           disabled={disabled}
-          onPress={() => onContinue(provider)}
+          onPress={() => actions.onContinue(provider)}
         />
       ))}
+      {intent === "login" ? (
+        <LogoButton
+          method="whatsapp"
+          disabled={disabled}
+          onPress={actions.onContinueWithWhatsApp}
+        />
+      ) : null}
     </View>
-  );
+  </View>
+);
 
 const titles: Readonly<Record<Intent, string>> = {
   login: "Inicia sesión",
@@ -561,10 +552,31 @@ const ChoosingView = ({
         <NoticeView {...noticeCopy(state.notice, state.intent)} />
       )}
       {state.intent === "signup" ? <SignupConsent state={state} actions={actions} /> : null}
-      <Providers disabled={signup && !accepted} onContinue={actions.onContinue} />
+      <LoginMethods intent={state.intent} disabled={signup && !accepted} actions={actions} />
       <IntentSwitch intent={state.intent} onIntent={actions.onIntent} />
       <WebRecovery onOpen={actions.onOpenRecovery} />
     </Screen>
+  );
+};
+
+const WaitingRow = ({
+  children,
+  style,
+  ...props
+}: Readonly<ViewProps & { children: string }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <View
+      {...props}
+      accessibilityRole="progressbar"
+      style={[{ flexDirection: "row", alignItems: "center", gap: spacing.md }, style]}
+    >
+      <ActivityIndicator color={palette.text} />
+      <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
+        {children}
+      </Text>
+    </View>
   );
 };
 
@@ -573,32 +585,70 @@ const WaitingView = ({
   intent,
   onCancel,
 }: Readonly<{ provider: Provider; intent: Intent; onCancel: () => void }>): JSX.Element => {
-  const palette = usePalette();
-  const name = providerName[provider];
+  const name = methodName[provider];
 
   return (
     <Screen id="waiting">
       <Mascot />
       <Heading title={titles[intent]} />
-      <View
-        accessibilityRole="progressbar"
+      <WaitingRow
         accessibilityLabel={`Esperando confirmación de ${name}`}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.md,
-          paddingVertical: spacing.md,
-        }}
+        style={{ paddingVertical: spacing.md }}
       >
-        <ActivityIndicator color={palette.text} />
-        <Text variant="body" tone="primary" style={{ flexShrink: 1 }}>
-          Esperando confirmación de {name}…
-        </Text>
-      </View>
+        {`Esperando confirmación de ${name}…`}
+      </WaitingRow>
       <Button kind="outline" label="Cancelar" onPress={onCancel} />
     </Screen>
   );
 };
+
+type ApprovalCode = Readonly<{ publicCode: string; validity: Option.Option<string> }>;
+
+const WhatsAppWaitingView = ({
+  code,
+  actions,
+}: Readonly<{
+  code: Option.Option<ApprovalCode>;
+  actions: AuthenticationActions;
+}>): JSX.Element => (
+  <Screen id="whatsapp">
+    <Mascot />
+    <Heading title="Confirma en WhatsApp" />
+    <WaitingRow style={{ justifyContent: "center" }}>Esperando tu confirmación…</WaitingRow>
+    {Option.isSome(code) ? (
+      <>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            columnGap: spacing.sm,
+            rowGap: spacing.xs,
+          }}
+        >
+          <Text
+            testID="whatsapp-code"
+            variant="sectionTitle"
+            tone="primary"
+            style={{ letterSpacing: codeLetterSpacing }}
+          >
+            {code.value.publicCode}
+          </Text>
+          {Option.isSome(code.value.validity) ? (
+            <Amount variant="body" tone="secondary" style={{ textAlign: "center" }}>
+              Válido durante {code.value.validity.value}
+            </Amount>
+          ) : null}
+        </View>
+        <Button kind="outline" label="Volver a WhatsApp" onPress={actions.onReopenWhatsApp} />
+      </>
+    ) : null}
+    <View style={{ alignItems: "center" }}>
+      <Link onPress={actions.onCancel}>Cancelar</Link>
+    </View>
+  </Screen>
+);
 
 const groupsOf = (code: string): string => {
   const groups = code.split("-");
@@ -671,9 +721,11 @@ const RecoveryCodeView = ({
 export const AuthenticationScreen = ({
   state,
   recoveryCode,
+  codeValidity,
   actions,
 }: Readonly<{
   state: AuthenticationState;
+  codeValidity: Option.Option<string>;
   recoveryCode: Option.Option<string>;
   actions: AuthenticationActions;
 }>): JSX.Element =>
@@ -682,6 +734,13 @@ export const AuthenticationScreen = ({
       Choosing: (choosing) => <ChoosingView state={choosing} actions={actions} />,
       Waiting: ({ provider, intent }) => (
         <WaitingView provider={provider} intent={intent} onCancel={actions.onCancel} />
+      ),
+      StartingWhatsApp: () => <WhatsAppWaitingView code={Option.none()} actions={actions} />,
+      WaitingForWhatsApp: ({ publicCode }) => (
+        <WhatsAppWaitingView
+          code={Option.some({ publicCode, validity: codeValidity })}
+          actions={actions}
+        />
       ),
       RecoveryCode: ({ copy }) =>
         Option.match(recoveryCode, {

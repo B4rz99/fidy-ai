@@ -6,8 +6,28 @@ redeems the pairing, keeps the returned bearer in secure storage, projects the s
 through `BearerSource`.
 
 - Login is refused while a bearer is stored.
-- Redemption polls once immediately, then at the server's interval, and honours the retry delay
-  on rate limiting.
+- Redemption polls once immediately, then at the server's interval, and honours the retry delay when
+  the server says this pairing is polled too fast. The caller chooses what happens when a poll
+  brings no session: `failFast`, used by Apple, Google, Microsoft and `login --as`, ends the login
+  at the first refused or unanswered poll.
+- `tolerant`, used by WhatsApp, keeps polling at the server's interval until the pairing expires
+  after a transport failure, a timeout, a `503` or the `429` the server gives a network that sends
+  too many requests, because the app may be in the background while the User approves. These polls
+  count as unanswered. Any other answer, such as one that does not decode or is over the size bound,
+  fails as `Unavailable` at once.
+- The server gives expired, refused, redeemed and unknown pairings one answer, and gives it briefly
+  while an approval is being recorded. A `tolerant` first refusal is asked again after one interval:
+  if the pairing has expired by the phone's clock it reads as expired, and a second refusal is
+  final. A phone clock several seconds behind the server can therefore show an expired code as
+  refused.
+- The server consumes a pairing when it answers. If that answer is lost, later polls are refused, so
+  a final refusal after an unanswered poll fails as `Unavailable`, unless the server has since said
+  the pairing is still pending. The bearer never reached the app, so the app cannot end that
+  WebSession; it lasts until it expires or the User closes every session.
+- Cancelling a login after its bearer arrived, or failing to store the bearer, revokes the
+  WebSession on the server for at most three seconds, then deletes the bearer and projects no User.
+  A failed revocation is logged and ignored. Cancelling while a redeeming poll is in flight is a
+  lost answer.
 - Logout revokes the WebSession on the server; a server that already forgot it still retires
   locally. Any other failure leaves the session in place so the User can retry.
 - Reading state while signed in reloads the User, so a `401` from server-side expiry, revocation,

@@ -1,6 +1,7 @@
 import { AppLoginApi, type BackupRecoveryCode } from "@fidy/server/client";
 import {
   Context,
+  DateTime,
   Effect,
   Fiber,
   FiberHandle,
@@ -8,12 +9,21 @@ import {
   Option,
   Predicate,
   type Redacted,
+  Ref,
+  Schedule,
+  Stream,
 } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import type { SessionFailure } from "@/session/contract";
-import type { AppLoginClient } from "@/session/pairing";
-import { ApiOrigin, WebSessionOwner, sessionAtom, sessionEndedAtom } from "@/session/owner";
+import type { AppLoginClient, RedemptionPolling } from "@/session/pairing";
+import {
+  ApiOrigin,
+  type PairingApprover,
+  WebSessionOwner,
+  sessionAtom,
+  sessionEndedAtom,
+} from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
 import {
@@ -22,6 +32,7 @@ import {
   Cancelled,
   type Choosing,
   ChoosingSignup,
+  CodeExpired,
   type ConsentDisclosure,
   DisclosureFailed,
   DisclosureLoading,
@@ -29,21 +40,25 @@ import {
   type DisclosureState,
   ExternalPage,
   type Intent,
+  type LoginMethod,
   type Provider,
   type ProviderSurfaces,
   RecoveryClipboard,
   RecoveryCode,
   Refused,
   SessionEnded,
+  StartingWhatsApp,
   Unavailable,
   Uncertain,
   Waiting,
+  WaitingForWhatsApp,
   choosingLogin,
   loginChoice,
   recoveryCodeShown,
   webRecoveryUrl,
 } from "./contract";
 import { approveWithProvider } from "./provider";
+import { type WhatsApp, approvalMessageUrl, validityLeft } from "./whatsapp";
 
 export const authenticationAtom = Atom.make<AuthenticationState>(choosingLogin).pipe(
   Atom.keepAlive
@@ -69,36 +84,54 @@ export const signedInAtom = Atom.make(
     !Predicate.isTagged(get(authenticationAtom), "RecoveryCode")
 );
 
-const unavailableNotice = (): Option.Option<AuthenticationNotice> =>
-  Option.some(Unavailable.make({}));
+const currentInstantAtom = Atom.make(
+  Stream.fromEffectSchedule(DateTime.now, Schedule.fixed("1 second"))
+);
 
-const refusedNotice = (): Option.Option<AuthenticationNotice> => Option.some(Refused.make({}));
+export const codeValidityAtom = Atom.make((get): Option.Option<string> => {
+  const state = get(authenticationAtom);
 
-const notices: Readonly<
-  Record<SessionFailure["reason"], (provider: Provider) => Option.Option<AuthenticationNotice>>
-> = {
-  ApprovalCancelled: () => Option.some(Cancelled.make({})),
-  ApprovalUncertain: (provider) => Option.some(Uncertain.make({ provider })),
+  return Predicate.isTagged(state, "WaitingForWhatsApp")
+    ? get(currentInstantAtom).pipe(
+        AsyncResult.value,
+        Option.map((now) => validityLeft({ expiresAt: state.expiresAt, now }))
+      )
+    : Option.none();
+});
+
+const unavailableNotice: Option.Option<AuthenticationNotice> = Option.some(Unavailable.make({}));
+
+const refusedNotice: Option.Option<AuthenticationNotice> = Option.some(Refused.make({}));
+
+const notices: Readonly<Record<SessionFailure["reason"], Option.Option<AuthenticationNotice>>> = {
+  ApprovalCancelled: Option.some(Cancelled.make({})),
+  ApprovalUncertain: unavailableNotice,
   ApprovalRefused: refusedNotice,
   PairingRefused: refusedNotice,
-  AlreadySignedIn: () => Option.none(),
+  AlreadySignedIn: Option.none(),
   PairingExpired: unavailableNotice,
   SignedOut: unavailableNotice,
   Unavailable: unavailableNotice,
 };
 
 const noticeFor = (
-  failure: SessionFailure,
-  provider: Provider
-): Option.Option<AuthenticationNotice> => notices[failure.reason](provider);
+  { reason }: SessionFailure,
+  method: LoginMethod
+): Option.Option<AuthenticationNotice> => {
+  if (method === "whatsapp") {
+    return reason === "PairingExpired" ? Option.some(CodeExpired.make({})) : notices[reason];
+  }
+
+  return reason === "ApprovalUncertain"
+    ? Option.some(Uncertain.make({ provider: method }))
+    : notices[reason];
+};
 
 type Owner = WebSessionOwner["Service"];
 
-type Attempt = Readonly<{ provider: Provider }> &
-  (
-    | Readonly<{ intent: "login" }>
-    | Readonly<{ intent: "signup"; consentRevision: string; disclosure: ConsentDisclosure }>
-  );
+type Attempt =
+  | Readonly<{ intent: "login" }>
+  | Readonly<{ intent: "signup"; consentRevision: string; disclosure: ConsentDisclosure }>;
 
 type Dependencies = Readonly<{
   owner: Owner;
@@ -170,58 +203,50 @@ const restartChoosing = (
       });
 };
 
-type SignIn = Readonly<{
+type SignInView = Readonly<{
   registry: AtomRegistry.AtomRegistry;
-  attempt: Attempt;
-  surfaces: ProviderSurfaces;
+  replace: (next: AuthenticationState) => Effect.Effect<void>;
 }>;
 
-const signInWith = (
-  { owner, client, apiOrigin }: Dependencies,
-  { registry, attempt, surfaces }: SignIn
-): Effect.Effect<void> => {
-  const showRecoveryCode = (code: Redacted.Redacted<BackupRecoveryCode>): Effect.Effect<void> =>
-    Effect.andThen(
-      owner.writeIfCurrent(registry, recoveryCodeAtom, Option.some(code)),
-      owner.writeIfCurrent(registry, authenticationAtom, recoveryCodeShown)
+type SignIn = Readonly<{
+  attempt: Attempt;
+  method: LoginMethod;
+  waiting: AuthenticationState;
+  approverWith: (view: SignInView) => PairingApprover;
+  polling: RedemptionPolling;
+}>;
+
+const signInWith = Effect.fnUntraced(function* (
+  owner: Owner,
+  registry: AtomRegistry.AtomRegistry,
+  { attempt, method, waiting, approverWith, polling }: SignIn
+): Effect.fn.Return<void> {
+  const shown = yield* Ref.make(waiting);
+
+  const replace = (next: AuthenticationState): Effect.Effect<void> =>
+    shown.pipe(
+      Ref.getAndSet(next),
+      Effect.flatMap((own) =>
+        updateState(owner, registry, (state) => (state === own ? next : state))
+      )
     );
 
-  const approve = (
-    pairing: Parameters<typeof approveWithProvider>[1]
-  ): Effect.Effect<void, SessionFailure> =>
-    approveWithProvider({ client, apiOrigin, surfaces, ...attempt }, pairing).pipe(
-      Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: showRecoveryCode }))
-    );
-
-  const settle = (next: (state: Waiting) => AuthenticationState): Effect.Effect<void> =>
-    updateState(owner, registry, (state) =>
-      Predicate.isTagged(state, "Waiting") ? next(state) : state
-    );
-
-  return owner.login(approve).pipe(
-    Effect.andThen(settle(() => choosingLogin)),
-    Effect.catch((failure) =>
-      settle(() => restartChoosing(attempt, noticeFor(failure, attempt.provider)))
-    ),
-    Effect.onInterrupt(() =>
-      settle(() => restartChoosing(attempt, Option.some(Cancelled.make({}))))
-    ),
-    Effect.asVoid,
+  yield* owner.login(approverWith({ registry, replace }), polling).pipe(
+    Effect.andThen(replace(choosingLogin)),
+    Effect.catch((failure) => replace(restartChoosing(attempt, noticeFor(failure, method)))),
+    Effect.onInterrupt(() => replace(restartChoosing(attempt, Option.some(Cancelled.make({}))))),
     Effect.withSpan("AuthenticationModel.signIn")
   );
-};
+});
 
-type Waiting = typeof Waiting.Type;
-
-const attemptOf = (state: Choosing, provider: Provider): Option.Option<Attempt> => {
-  if (state.intent === "login") return Option.some({ intent: "login", provider });
+const attemptOf = (state: Choosing): Option.Option<Attempt> => {
+  if (state.intent === "login") return Option.some({ intent: "login" });
 
   const { disclosure } = state;
 
   return Predicate.isTagged(disclosure, "Ready") && disclosure.accepted
     ? Option.some({
         intent: "signup",
-        provider,
         consentRevision: disclosure.disclosure.revision,
         disclosure: disclosure.disclosure,
       })
@@ -229,56 +254,126 @@ const attemptOf = (state: Choosing, provider: Provider): Option.Option<Attempt> 
 };
 
 const resumedOrFailed = (
-  { owner }: Dependencies,
+  owner: Owner,
   registry: AtomRegistry.AtomRegistry,
-  attempt: Attempt
+  { attempt, method }: SignIn
 ): Effect.Effect<boolean> =>
   owner.resume.pipe(
     Effect.map(Option.isSome),
     Effect.catch((failure) =>
-      updateState(owner, registry, () =>
-        restartChoosing(attempt, noticeFor(failure, attempt.provider))
-      ).pipe(Effect.as(true))
+      updateState(owner, registry, () => restartChoosing(attempt, noticeFor(failure, method))).pipe(
+        Effect.as(true)
+      )
     )
   );
 
+type Attempts = FiberHandle.FiberHandle<void, never>;
+
+const startSignIn = Effect.fnUntraced(function* (
+  owner: Owner,
+  attempts: Attempts,
+  signIn: SignIn
+): Effect.fn.Return<void> {
+  yield* FiberHandle.clear(attempts);
+
+  if (yield* resumedOrFailed(owner, yield* owner.registry, signIn)) return;
+
+  const registry = yield* owner.registry;
+
+  if (!Predicate.isTagged(registry.get(authenticationAtom), "Choosing")) return;
+
+  yield* owner.writeIfCurrent(registry, authenticationAtom, signIn.waiting);
+  yield* owner.writeIfCurrent(registry, sessionEndedAtom, false);
+
+  const fiber = yield* FiberHandle.run(attempts)(signInWith(owner, registry, signIn));
+
+  yield* Fiber.await(fiber);
+});
+
 const continueWithProvider = (
-  dependencies: Dependencies,
-  attempts: FiberHandle.FiberHandle<void, never>
+  { owner, client, apiOrigin }: Dependencies,
+  attempts: Attempts
 ): ((provider: Provider, surfaces: ProviderSurfaces) => Effect.Effect<void>) =>
   Effect.fn("AuthenticationModel.continueWith")(function* (
     provider: Provider,
     surfaces: ProviderSurfaces
   ) {
-    const { owner } = dependencies;
-    const chosenIn = yield* owner.registry;
-    const current = chosenIn.get(authenticationAtom);
+    const current = (yield* owner.registry).get(authenticationAtom);
 
     if (!Predicate.isTagged(current, "Choosing")) return;
 
-    const chosen = attemptOf(current, provider);
+    const chosen = attemptOf(current);
 
     if (Option.isNone(chosen)) return;
 
     const attempt = chosen.value;
 
-    if (yield* resumedOrFailed(dependencies, chosenIn, attempt)) return;
+    const showRecoveryCode =
+      (registry: AtomRegistry.AtomRegistry) =>
+      (code: Redacted.Redacted<BackupRecoveryCode>): Effect.Effect<void> =>
+        Effect.andThen(
+          owner.writeIfCurrent(registry, recoveryCodeAtom, Option.some(code)),
+          owner.writeIfCurrent(registry, authenticationAtom, recoveryCodeShown)
+        );
 
-    const registry = yield* owner.registry;
+    const approverWith =
+      ({ registry }: SignInView): PairingApprover =>
+      (pairing) =>
+        approveWithProvider({ client, apiOrigin, surfaces, provider, ...attempt }, pairing).pipe(
+          Effect.flatMap(
+            Option.match({ onNone: () => Effect.void, onSome: showRecoveryCode(registry) })
+          )
+        );
 
-    yield* owner.writeIfCurrent(registry, sessionEndedAtom, false);
-    yield* owner.writeIfCurrent(
-      registry,
-      authenticationAtom,
-      Waiting.make({ provider, intent: attempt.intent })
-    );
-
-    const fiber = yield* FiberHandle.run(attempts)(
-      signInWith(dependencies, { registry, attempt, surfaces })
-    );
-
-    yield* Fiber.await(fiber);
+    yield* startSignIn(owner, attempts, {
+      attempt,
+      method: provider,
+      waiting: Waiting.make({ provider, intent: attempt.intent }),
+      approverWith,
+      polling: "failFast",
+    });
   });
+
+const openWhatsApp = (
+  whatsapp: WhatsApp["Service"],
+  { publicCode }: Pick<WaitingForWhatsApp, "publicCode">
+): Effect.Effect<void> =>
+  whatsapp.open(approvalMessageUrl(publicCode)).pipe(Effect.catch(logOpenFailure("WhatsApp")));
+
+const continueWithWhatsAppWith = (
+  owner: Owner,
+  attempts: Attempts
+): ((whatsapp: WhatsApp["Service"]) => Effect.Effect<void>) =>
+  Effect.fn("AuthenticationModel.continueWithWhatsApp")(function* (whatsapp: WhatsApp["Service"]) {
+    const current = (yield* owner.registry).get(authenticationAtom);
+
+    if (!Predicate.isTagged(current, "Choosing") || current.intent !== "login") return;
+
+    const approverWith =
+      ({ replace }: SignInView): PairingApprover =>
+      ({ publicCode, expiresAt }) =>
+        Effect.andThen(
+          replace(WaitingForWhatsApp.make({ publicCode, expiresAt })),
+          openWhatsApp(whatsapp, { publicCode })
+        );
+
+    yield* startSignIn(owner, attempts, {
+      attempt: { intent: "login" },
+      method: "whatsapp",
+      waiting: StartingWhatsApp.make({}),
+      approverWith,
+      polling: "tolerant",
+    });
+  });
+
+const reopenWhatsAppWith =
+  (owner: Owner) =>
+  (whatsapp: WhatsApp["Service"]): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const state = (yield* owner.registry).get(authenticationAtom);
+
+      if (Predicate.isTagged(state, "WaitingForWhatsApp")) yield* openWhatsApp(whatsapp, state);
+    }).pipe(Effect.withSpan("AuthenticationModel.reopenWhatsApp"));
 
 const chooseIntentWith = (dependencies: Dependencies): ((intent: Intent) => Effect.Effect<void>) =>
   Effect.fn("AuthenticationModel.chooseIntent")(function* (intent: Intent) {
@@ -364,6 +459,8 @@ export class AuthenticationModel extends Context.Service<
     readonly acceptConsent: (accepted: boolean) => Effect.Effect<void>;
     readonly loadDisclosure: Effect.Effect<void>;
     readonly continueWith: (provider: Provider, surfaces: ProviderSurfaces) => Effect.Effect<void>;
+    readonly continueWithWhatsApp: (whatsapp: WhatsApp["Service"]) => Effect.Effect<void>;
+    readonly reopenWhatsApp: (whatsapp: WhatsApp["Service"]) => Effect.Effect<void>;
     readonly cancel: Effect.Effect<void>;
     readonly acknowledgeRecoveryCode: Effect.Effect<void>;
     readonly openPolicy: Effect.Effect<void>;
@@ -404,6 +501,8 @@ export class AuthenticationModel extends Context.Service<
         ).pipe(Effect.withSpan("AuthenticationModel.acceptConsent")),
       loadDisclosure: loadDisclosureWith(dependencies),
       continueWith: continueWithProvider(dependencies, attempts),
+      continueWithWhatsApp: continueWithWhatsAppWith(owner, attempts),
+      reopenWhatsApp: reopenWhatsAppWith(owner),
       cancel: FiberHandle.clear(attempts).pipe(Effect.withSpan("AuthenticationModel.cancel")),
       acknowledgeRecoveryCode: acknowledgeWith(owner),
       openPolicy: openPolicyWith(owner, pages),

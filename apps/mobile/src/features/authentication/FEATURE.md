@@ -1,14 +1,15 @@
 # Authentication
 
-Login and signup with Apple (iOS only), Google or Microsoft. `AuthenticationModel` owns `authenticationAtom`
-(Choosing, Waiting or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
+Login and signup with Apple (iOS only), Google or Microsoft, and login by approving a code in
+WhatsApp. `AuthenticationModel` owns `authenticationAtom` (Choosing, Waiting, StartingWhatsApp,
+WaitingForWhatsApp or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
 the model. `signedInAtom` decides whether the tabs or the login route show.
 
 - Choosing `login` or `signup` shows the same screen titled "Inicia sesión" or "Crea tu cuenta".
   Signup loads the server's signup Consent disclosure and keeps every provider disabled until the
-  User accepts it; a disclosure that fails to load shows a retry. iOS shows "Continúa con" over
-  three logo-only buttons (Apple, Google, Microsoft), each labelled "Continuar con …" for screen
-  readers; Android has no Apple and keeps the labelled Google and Microsoft buttons.
+  User accepts it; a disclosure that fails to load shows a retry. Both platforms show "Continúa con"
+  over one row of equal logo-only buttons, each labelled "Continuar con …" for screen readers: Apple
+  (iOS only), Google, Microsoft and, on login only, WhatsApp.
 - Continuing starts a BrowserLoginPairing at `/app/pairings`; its private verifier never leaves the
   app. `POST /app/providers/{provider}/start` binds the pairing, the intent and, for signup, the
   accepted Consent revision to a provider attempt and returns a one-use ticket. The system
@@ -30,28 +31,46 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   signature against Apple's keys, the issuer, the bundle ID audience, the nonce and the expiry,
   binds the ProviderCredential by Apple issuer and subject, and the app redeems the pairing as for
   Google. An Apple private relay address is stored as an ordinary contact email.
+- WhatsApp starts a pairing and opens `wa.me` with the server's published message, "Aprueba el
+  código de inicio de sesión XXXX-XXXX", ready to send, through the `WhatsApp` service. The waiting
+  screen shows the public code and the time left, derived from the pairing's `expiresAt` on every
+  tick so it is right after the app was in the background. "Volver a WhatsApp" reopens the same
+  message; "Cancelar" stops the polling, so a later approval signs nobody in. A code that expires
+  returns to login with "El código venció", or as refused when the phone's clock is several seconds
+  behind the server. A login whose session answer was lost returns as unavailable. The message is
+  the approval: WhatsApp has no way to refuse, and a sender without a Fidy User leaves the code
+  pending until it expires.
+- One attempt runs at a time. Repeated taps start one pairing, and an attempt only changes the state
+  it put on screen, so a replaced attempt cannot overwrite its successor. An attempt can still be
+  fetching its session after its recovery code is acknowledged; continuing again first ends it and
+  waits for its cleanup, up to three seconds when the server does not confirm the revocation, so it
+  cannot delete its successor's bearer.
 - Dismissing the sheet or cancelling shows "Cancelaste el acceso"; an unknown account or a refusal
   shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup); a completion whose outcome the app cannot learn shows "No
   pudimos confirmar el acceso" and asks the User to log in to check, because the account may exist
   and its recovery code is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
   web, returns the User to login with "Tu sesión terminó".
-- "Recupera tu cuenta en app.fidyapp.com" opens web recovery at `app.fidyapp.com/login` through the
+- "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
-  system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet and `external.adapter.ts` opens external pages and copies recovery
-  codes; `src/native/runtime.ts` supplies them to the native runtime.
+  system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet, `whatsapp.adapter.ts` opens WhatsApp with React
+  Native's `Linking`, and `external.adapter.ts` opens external pages and copies recovery codes; `src/native/runtime.ts` supplies them to the native runtime.
 - The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
   `src/commands/` and reaches only the headless runtime and the development bridge; store bundles
   carry the native `provider-sheet.adapter.ts` alone. `apple-sign-in.fixture.ts` plays Apple: the
   local server signs fixture identity tokens with fake keys for the nonce. `fidy-app --remote
   continue apple` opens its page in the system sheet, because simulators cannot complete a real Apple
   sign-in; tapping the button uses the native sheet, and store builds carry only `apple-sign-in.adapter.ts`.
+- `whatsapp.fixture.ts` plays the User in WhatsApp for `continue whatsapp --as`: it reads the code
+  from the message and approves it through `LoginApproval`, without leaving the app. `dismiss` sends
+  nothing and leaves the app waiting. If the `fidy-app --remote` client leaves during the approval,
+  the app keeps waiting with its code until it is approved, cancelled or expires.
 
 The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
 are known for a verified Universal Link and App Link. The return proof is useless without the
 pairing's private verifier, which never leaves the app.
 
 Commands: `intent <login|signup>`, `consent <accept|decline>`, `continue <apple|google|microsoft> --as
-<alice|bob|new|deny|dismiss>` (the fixture provider's choice) and `saved` (acknowledge the recovery
-code).
+<alice|bob|new|deny|dismiss>` (the fixture provider's choice), `continue whatsapp --as
+<alice|bob|dismiss>`, `cancel` (leave a waiting login) and `saved` (acknowledge the recovery code).

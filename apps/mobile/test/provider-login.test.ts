@@ -13,34 +13,41 @@ import {
   RecoveryCode,
   Refused,
   SessionEnded,
+  Unavailable,
+  Uncertain,
+  Waiting,
   choosingLogin,
 } from "@/features/authentication/contract";
 import { AuthenticationModel, recoveryCodeAtom } from "@/features/authentication/model";
 import { signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
-import { SecureStorage } from "@/session/secure-storage";
-import { type HeadlessApp, headlessApp, nativeHttpClient } from "@/runtime";
+import { nativeHttpClient } from "@/runtime";
+import { localApp, storedBearer } from "./local-app";
 import { localServer } from "./local-server";
+import {
+  invalid,
+  limited,
+  lostAnswer,
+  noAnswer,
+  pairingProxy,
+  redeemPath,
+  unavailable,
+} from "./pairing-proxy";
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
 
 const app = Effect.gen(function* () {
   const server = yield* localServer;
 
-  const services = yield* Layer.build(
-    headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
-  );
-
-  const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
-    Effect.provideContext(effect, services);
-
-  return { server, inApp };
+  return { server, inApp: yield* localApp(server) };
 });
 
-const storedBearer = SecureStorage.pipe(
-  Effect.service,
-  Effect.flatMap((storage) => storage.read)
-);
+const proxiedApp = Effect.gen(function* () {
+  const server = yield* localServer;
+  const proxy = yield* pairingProxy(server.api);
+
+  return { proxy, inApp: yield* localApp({ api: proxy.api, fixtures: server.fixtures }) };
+});
 
 it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
   "provider login against the local server",
@@ -296,6 +303,100 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         expect(Predicate.isTagged(again.session, "SignedIn")).toBe(true);
         expect(Redacted.value(renewed)).not.toBe(Redacted.value(ended));
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect.each([
+      { answer: "unanswered", given: unavailable, notice: Unavailable.make({}) },
+      { answer: "rate limited", given: limited, notice: Unavailable.make({}) },
+      { answer: "refused", given: invalid, notice: Refused.make({}) },
+    ])("a provider login whose redemption is $answer fails without asking again", (redemption) =>
+      Effect.gen(function* () {
+        const { inApp, proxy } = yield* proxiedApp;
+
+        proxy.answerNext(redeemPath, redemption.given);
+
+        const failed = yield* inApp(runCommand(Continue.make({ provider: "google", as: "alice" })));
+
+        expect(failed.session).toEqual(signedOut);
+        expect(failed.authentication).toMatchObject({ notice: redemption.notice });
+        expect(proxy.requests(redeemPath)).toBe(1);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("a signup whose completion answer is lost warns that the account may exist", () =>
+      Effect.gen(function* () {
+        const { inApp, proxy } = yield* proxiedApp;
+
+        yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+        yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
+        proxy.answerNext("/app/providers/google/complete", lostAnswer);
+
+        const uncertain = yield* inApp(
+          runCommand(Continue.make({ provider: "google", as: "ines" }))
+        );
+
+        expect(uncertain.session).toEqual(signedOut);
+        expect(uncertain.authentication).toMatchObject({
+          notice: Uncertain.make({ provider: "google" }),
+        });
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("a signup whose session answer is lost keeps its recovery code on screen", () =>
+      Effect.gen(function* () {
+        const { inApp, proxy } = yield* proxiedApp;
+
+        yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+        yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
+        proxy.answerNext(redeemPath, unavailable);
+
+        const created = yield* inApp(
+          runCommand(Continue.make({ provider: "google", as: "frida" }))
+        );
+
+        expect(created.session).toEqual(signedOut);
+        expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
+        expect(proxy.requests(redeemPath)).toBe(1);
+      }).pipe(Effect.scoped)
+    );
+
+    it.effect("a new login replaces a signup that is still asking for its session", () =>
+      Effect.gen(function* () {
+        const { inApp, proxy } = yield* proxiedApp;
+        const model = yield* inApp(Effect.service(AuthenticationModel));
+
+        yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+        yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
+
+        const redeeming = yield* proxy.askedNext(redeemPath, noAnswer);
+
+        const signup = yield* inApp(
+          runCommand(Continue.make({ provider: "google", as: "gael" }))
+        ).pipe(Effect.forkScoped);
+
+        yield* redeeming.asked;
+
+        expect(yield* model.state).toEqual(RecoveryCode.make({ copy: "Idle" }));
+
+        yield* inApp(runCommand(RecoveryCodeSaved.make({})));
+
+        const opened = yield* Deferred.make<void>();
+
+        const sheet = ProviderSheet.of({
+          open: () => Deferred.succeed(opened, undefined).pipe(Effect.andThen(Effect.never)),
+        });
+
+        const apple = AppleSignIn.of({ signIn: () => Effect.die("Apple is not offered") });
+        const attempt = yield* Effect.forkChild(model.continueWith("google", { sheet, apple }));
+
+        yield* Deferred.await(opened);
+        yield* Fiber.join(signup);
+
+        expect(yield* model.state).toEqual(Waiting.make({ provider: "google", intent: "login" }));
+
+        yield* model.cancel;
+        yield* Fiber.join(attempt);
       }).pipe(Effect.scoped)
     );
   }

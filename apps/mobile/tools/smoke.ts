@@ -66,6 +66,8 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   yield* step("state", process.execPath, app(["--remote", "state"]));
   yield* step("inicio", "maestro", maestro("maestro/inicio.yaml"));
   yield* step("logout again", process.execPath, app(["--remote", "logout"]));
+  yield* step("WhatsApp login", "maestro", maestro("maestro/login-whatsapp.yaml"));
+  yield* step("WhatsApp logout", process.execPath, app(["--remote", "logout"]));
   yield* step("signup", "maestro", maestro("maestro/signup.yaml"));
 });
 

@@ -67,7 +67,7 @@ const answerApproval = ({
   as: (typeof Approve.Type)["as"];
 }>): Effect.Effect<void> =>
   Match.value(command).pipe(
-    Match.tag("login", (login) => login.as === as),
+    Match.tag("login", "whatsapp", (login) => login.as === as),
     Match.orElse(() => false)
   )
     ? approved(approval, publicCode, as).pipe(

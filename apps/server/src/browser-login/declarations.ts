@@ -26,6 +26,9 @@ export const browserLoginApprovalOperation = CanonicalOperationId.make(
 export const browserLoginApprovalGenericMessage =
   "This pairing is no longer valid. Start again." as const;
 
+export const browserLoginApprovalMessage = (publicCode: string): string =>
+  `Aprueba el código de inicio de sesión ${publicCode}`;
+
 export class BrowserLoginPairingApprovalRejected
   extends Schema.Error<
     BrowserLoginPairingApprovalRejected,

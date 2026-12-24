@@ -5,7 +5,8 @@ import {
   PendingBrowserLoginPairing,
   type StartedBrowserLoginPairing,
 } from "@fidy/server/client";
-import { Data, DateTime, Duration, Effect, Redacted, Schema } from "effect";
+import { Data, DateTime, Duration, Effect, Predicate, Redacted, Schema } from "effect";
+import { HttpClientError } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
 import type { StoredBearer } from "./secure-storage";
@@ -16,9 +17,26 @@ export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 type Redemption = Data.TaggedEnum<{
   Redeemed: { readonly bearer: StoredBearer };
   Pending: { readonly retryAfter: Duration.Duration };
+  Refused: {};
+  Unanswered: {};
 }>;
 
 const Redemption = Data.taggedEnum<Redemption>();
+
+export type RedemptionPolling = "failFast" | "tolerant";
+
+const limitedStatus = 429;
+
+const unavailableStatus = 503;
+
+const failed = (reason: SessionFailure["reason"]): SessionFailure =>
+  SessionFailure.make({ reason });
+
+const canRecover = (failure: unknown): boolean =>
+  HttpClientError.isHttpClientError(failure) &&
+  (Predicate.isTagged(failure.reason, "TransportError") ||
+    failure.response?.status === limitedStatus ||
+    failure.response?.status === unavailableStatus);
 
 const redeemOnce = (
   client: AppLoginClient,
@@ -45,36 +63,59 @@ const redeemOnce = (
       Effect.tapError((failure) =>
         Effect.logWarning("The app pairing was not redeemed", failureDiagnostic(failure))
       ),
-      Effect.mapError((failure) =>
-        SessionFailure.make({
-          reason: Schema.is(BrowserLoginPairingInvalidApi)(failure)
-            ? "PairingRefused"
-            : "Unavailable",
-        })
-      )
+      Effect.catch((failure): Effect.Effect<Redemption, SessionFailure> => {
+        if (Schema.is(BrowserLoginPairingInvalidApi)(failure)) {
+          return Effect.succeed(Redemption.Refused());
+        }
+
+        return canRecover(failure)
+          ? Effect.succeed(Redemption.Unanswered())
+          : Effect.fail(failed("Unavailable"));
+      })
     );
+
+type EarlierPolls = Readonly<{ refused: boolean; unanswered: boolean }>;
+
+const nothingInDoubt: EarlierPolls = { refused: false, unanswered: false };
 
 export const redeemApprovedPairing = ({
   client,
   started,
+  polling,
 }: Readonly<{
   client: AppLoginClient;
   started: StartedBrowserLoginPairing;
+  polling: RedemptionPolling;
 }>): Effect.Effect<StoredBearer, SessionFailure> => {
-  const poll = (delay: Duration.Duration): Effect.Effect<StoredBearer, SessionFailure> =>
+  const tolerant = polling === "tolerant";
+  const interval = Duration.seconds(started.pollingIntervalSeconds);
+
+  const poll = (
+    delay: Duration.Duration,
+    earlier: EarlierPolls
+  ): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
-      yield* Effect.sleep(delay);
+      const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
+
+      yield* Effect.sleep(tolerant ? Duration.min(delay, lifeLeft) : delay);
 
       if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) {
-        return yield* SessionFailure.make({ reason: "PairingExpired" });
+        return yield* failed("PairingExpired");
       }
 
-      const redeemed = yield* redeemOnce(client, started);
-
-      return Redemption.$is("Redeemed")(redeemed)
-        ? redeemed.bearer
-        : yield* poll(redeemed.retryAfter);
+      return yield* Redemption.$match(yield* redeemOnce(client, started), {
+        Redeemed: ({ bearer }) => Effect.succeed(bearer),
+        Pending: ({ retryAfter }) => poll(retryAfter, nothingInDoubt),
+        Unanswered: () =>
+          tolerant
+            ? poll(interval, { ...earlier, unanswered: true })
+            : Effect.fail(failed("Unavailable")),
+        Refused: () =>
+          tolerant && !earlier.refused
+            ? poll(interval, { ...earlier, refused: true })
+            : Effect.fail(failed(earlier.unanswered ? "Unavailable" : "PairingRefused")),
+      });
     });
 
-  return poll(Duration.zero);
+  return poll(Duration.zero, nothingInDoubt);
 };

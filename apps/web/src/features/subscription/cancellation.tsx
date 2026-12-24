@@ -70,7 +70,8 @@ const CancellationReview = ({
     </h2>
     <p>
       Conservarás el acceso hasta el {dateFormatter.format(paid.endsAt.epochMilliseconds)}, sin
-      reembolso de cobros ya iniciados. Desvincularemos tu fuente de pago de los cobros de Fidy.
+      reembolso de cobros ya iniciados. Desvincularemos tu fuente de pago de los cobros de Fidy. Tu
+      historial de pagos se conserva.
     </p>
     <div className="flex flex-wrap gap-3">
       <Button contentLayout="wrap" type="button" variant="outline" disabled={busy} onClick={back}>

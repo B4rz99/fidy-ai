@@ -84,7 +84,7 @@ const ConnectionAction = ({ connection, busy, revoke }: ConnectionProps): JSX.El
 const ConnectionRow = (props: ConnectionProps): JSX.Element => (
   <TableRow data-connection-id={props.connection.connectionId}>
     <TableHead scope="row" density="compact" className="whitespace-normal">
-      <span className="block font-semibold break-words">{props.connection.claimedClientName}</span>
+      <span className="block font-semibold">{props.connection.claimedClientName}</span>
     </TableHead>
     {connectionDetails(props.connection).map(({ label, value }) => (
       <TableCell key={label} density="compact">

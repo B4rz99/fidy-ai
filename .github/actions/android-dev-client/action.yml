@@ -1,5 +1,12 @@
 name: Android development client
 description: Restore the debug development client for this native fingerprint, or build and cache it.
+outputs:
+  built:
+    description: Whether this run built the client instead of restoring it.
+    value: ${{ steps.client.outputs.cache-hit != 'true' }}
+  key:
+    description: Cache key of the client's native fingerprint.
+    value: ${{ steps.fingerprint.outputs.key }}
 
 runs:
   using: composite
@@ -14,9 +21,13 @@ runs:
       with:
         path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
         key: ${{ steps.fingerprint.outputs.key }}
+    - name: Free runner disk for the Android build
+      if: ${{ steps.client.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
     - name: Restore Gradle downloads
       if: ${{ steps.client.outputs.cache-hit != 'true' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: |
           ~/.gradle/caches

@@ -58,13 +58,17 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
 
   const app = (args: ReadonlyArray<string>): ReadonlyArray<string> => ["cli/main.ts", ...args];
 
-  yield* step("launch", "maestro", maestro("maestro/launch.yaml"));
-  yield* step("logout", process.execPath, app(["--remote", "logout"]));
-  yield* step("refused login", "maestro", maestro("maestro/login-refused.yaml"));
   yield* step("seed", process.execPath, app(["seed", "--as", "alice", "--ledger", "full"]));
-  yield* step("login", "maestro", maestro("maestro/login.yaml"));
+
+  if (platform === "android") {
+    yield* step("launch and session", "maestro", maestro("maestro/android.yaml"));
+  } else {
+    yield* step("launch", "maestro", maestro("maestro/launch.yaml"));
+    yield* step("logout", process.execPath, app(["--remote", "logout"]));
+    yield* step("session", "maestro", maestro("maestro/session.yaml"));
+  }
+
   yield* step("state", process.execPath, app(["--remote", "state"]));
-  yield* step("inicio", "maestro", maestro("maestro/inicio.yaml"));
   yield* step("logout again", process.execPath, app(["--remote", "logout"]));
   yield* step("signup", "maestro", maestro("maestro/signup.yaml"));
 });

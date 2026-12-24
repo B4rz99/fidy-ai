@@ -139,8 +139,16 @@ jobs:
         with:
           node-version: "24"
       - uses: ./.github/actions/bun-install
+      - name: Restore Metro transforms
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ runner.os }}-metro-store-v1-${{ hashFiles('bun.lock', 'apps/mobile/*.ts', 'patches/**') }}-${{ hashFiles('apps/mobile/src/**', 'apps/server/src/**/*.ts', '!apps/server/src/**/*.test.ts', '!apps/server/src/**/*.test-fixture.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-metro-store-v1-${{ hashFiles('bun.lock', 'apps/mobile/*.ts', 'patches/**') }}-
       - name: Build validation
         env:
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache
           RELEASE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bun run verify -- --group builds
 

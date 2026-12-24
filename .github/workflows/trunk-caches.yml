@@ -1,0 +1,63 @@
+name: Trunk caches
+
+on:
+  push:
+    branches: [trunk]
+    paths:
+      - apps/**
+      - infra/**
+      - patches/**
+      - scripts/**
+      - tools/**
+      - package.json
+      - bun.lock
+      - bunfig.toml
+      - tsconfig*.json
+      - .github/actions/**
+      - .github/workflows/trunk-caches.yml
+      - "!**/*.md"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm the caches every pull request restores
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-install
+      - name: Restore compiler-managed project graph
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            .tsbuild
+            tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-typegraph-v1-${{ hashFiles('bun.lock', 'tsconfig*.json', 'apps/*/tsconfig*.json', 'infra/*/tsconfig*.json', 'tools/astro/tsconfig.json', 'tools/astro/bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-typegraph-v1-${{ hashFiles('bun.lock', 'tsconfig*.json', 'apps/*/tsconfig*.json', 'infra/*/tsconfig*.json', 'tools/astro/tsconfig.json', 'tools/astro/bun.lock') }}-
+            ${{ runner.os }}-typegraph-v1-
+      - name: Restore Metro transforms
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ runner.os }}-metro-store-v1-${{ hashFiles('bun.lock', 'apps/mobile/*.ts', 'patches/**') }}-${{ hashFiles('apps/mobile/src/**', 'apps/server/src/**/*.ts', '!apps/server/src/**/*.test.ts', '!apps/server/src/**/*.test-fixture.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-metro-store-v1-${{ hashFiles('bun.lock', 'apps/mobile/*.ts', 'patches/**') }}-
+      - name: Compile the project graph
+        run: bun run typecheck
+      - name: Export the store and development bundles
+        env:
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache
+        run: bun run --cwd apps/mobile check:store-bundle

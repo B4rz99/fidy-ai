@@ -16,7 +16,8 @@ const ErasureSection = ({ children }: Readonly<{ children: ReactNode }>): JSX.El
     <div className="settings-section-body">
       <h2 className="settings-section-title">Eliminar tus datos</h2>
       <p className="settings-section-description">
-        Al confirmar se bloquean nuevas operaciones y comienza la eliminación.
+        Al confirmar se bloquean nuevas operaciones y comienza la eliminación; las copias de
+        respaldo y los proveedores pueden tardar más.
       </p>
       <div className="settings-section-actions">{children}</div>
     </div>

@@ -626,7 +626,8 @@ const RecoveryCodeView = ({
       <View style={{ gap: spacing.xs }}>
         <Heading title="Guarda tu código de recuperación" />
         <Text variant="body" tone="secondary">
-          Se muestra una sola vez. Guárdalo fuera de Fidy y no lo compartas, ni con soporte.
+          Se muestra una sola vez. Guárdalo fuera de Fidy; no lo compartas por WhatsApp ni con
+          soporte.
         </Text>
       </View>
       <View

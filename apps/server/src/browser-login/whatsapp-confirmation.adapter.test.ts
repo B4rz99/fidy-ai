@@ -5,9 +5,16 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserLoginApprovalMessage } from "./declarations";
 import { browser, chatWith } from "~/test-support/browser-bootstrap.test-fixture";
-import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
-import { appFixtureUsers, prepareFixtureUser } from "~/web-session/app-login.test-fixture";
+import {
+  type SentButton,
+  appFixtureUsers,
+  prepareFixtureUser,
+  sentWhatsAppMessages,
+  tapButton,
+} from "~/web-session/app-login.test-fixture";
+import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
+import { erasureRegistryName } from "~/erasure/erasure-contract";
 
 const { alice, bob } = appFixtureUsers;
 
@@ -18,26 +25,8 @@ const Pairing = Schema.Struct({
   confirmationNumber: Schema.Int,
 });
 
-const Button = Schema.Struct({ id: Schema.String, title: Schema.String });
-
-type Button = typeof Button.Type;
-
-const Sent = Schema.Struct({
-  text: Schema.optionalKey(Schema.Struct({ body: Schema.String })),
-  interactive: Schema.optionalKey(
-    Schema.Struct({
-      body: Schema.Struct({ text: Schema.String }),
-      action: Schema.Struct({ buttons: Schema.Array(Schema.Struct({ reply: Button })) }),
-    })
-  ),
-});
-
-const SentMessages = Sent.pipe(Schema.fromJsonString, Schema.Array);
-
-const offeredNumbers = ({ buttons }: Readonly<{ buttons: ReadonlyArray<Button> }>): string =>
+const offeredNumbers = ({ buttons }: Readonly<{ buttons: ReadonlyArray<SentButton> }>): string =>
   buttons.map(({ title }) => title).join(" ");
-
-type FixtureProvider = Readonly<{ fetch: (url: string) => Promise<Response> }>;
 
 const setup = Effect.gen(function* () {
   const runtime: Miniflare = yield* (yield* nativeBrowserPlatform)();
@@ -49,22 +38,7 @@ const setup = Effect.gen(function* () {
     runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
   );
 
-  const { FIXTURE_PROVIDER } = yield* native(() =>
-    runtime.getBindings<{ FIXTURE_PROVIDER: FixtureProvider }>("core")
-  );
-
-  const sent = Effect.gen(function* () {
-    const reply = yield* native(() => FIXTURE_PROVIDER.fetch("https://kapso.fixture.invalid/sent"));
-
-    const messages = yield* Schema.decodeUnknownEffect(SentMessages)(
-      yield* native(() => reply.json())
-    );
-
-    return messages.map(({ text, interactive }) => ({
-      body: interactive?.body.text ?? text?.body,
-      buttons: (interactive?.action.buttons ?? []).map(({ reply: button }) => button),
-    }));
-  });
+  const sent = sentWhatsAppMessages(runtime);
 
   const start = Effect.gen(function* () {
     const created = yield* web.post("/web/pairings", {});
@@ -88,18 +62,10 @@ const setup = Effect.gen(function* () {
   });
 
   const tap = Effect.fn(function* (
-    button: Button,
-    options: Partial<Parameters<typeof inboundWith>[1]> = {}
+    button: SentButton,
+    options: Partial<Parameters<typeof tapButton>[2]> = {}
   ) {
-    const response = yield* inboundWith(runtime, {
-      caller: alice.caller,
-      ...options,
-      content: {
-        type: "interactive",
-        interactive: { type: "button_reply", button_reply: button },
-      },
-    });
-
+    const response = yield* tapButton(runtime, button, { caller: alice.caller, ...options });
     yield* native(() => response.arrayBuffer());
 
     return response.status;
@@ -233,11 +199,18 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
-    "offers the same three numbers when the message is sent again and stops after five requests",
+    "offers the numbers in the order drawn each time the message is sent and stops after five requests",
     () =>
       Effect.gen(function* () {
-        const { start, ask, sent } = yield* setup;
+        const { directory, start, ask, sent } = yield* setup;
         const pairing = yield* start;
+
+        yield* native(() =>
+          directory.exec(
+            "UPDATE browser_pairings SET login_number_challenge=?",
+            JSON.stringify({ matching: 12, offered: [83, 12, 47] })
+          )
+        );
 
         const statuses = yield* Effect.forEach(Array.from({ length: 6 }), () =>
           ask(pairing.publicCode)
@@ -246,9 +219,93 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const offered = (yield* sent).map(offeredNumbers);
 
         expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-        expect(offered).toHaveLength(5);
-        expect(new Set(offered).size).toBe(1);
+        expect(offered).toEqual(Array.from({ length: 5 }, () => "83 12 47"));
       })
+  );
+
+  test.effect("counts requests for codes that already expired against the User's limit", () =>
+    Effect.gen(function* () {
+      const { start, ask, directory } = yield* setup;
+      const spent = yield* start;
+      yield* Effect.replicateEffect(ask(spent.publicCode), 5);
+      const now = yield* Clock.currentTimeMillis;
+      yield* native(() => directory.exec("UPDATE browser_pairings SET expires_at_ms=?", now - 1));
+      const next = yield* start;
+
+      expect(yield* ask(next.publicCode)).toBe(429);
+      expect(yield* ask(next.publicCode, { caller: bob.caller })).toBe(200);
+    })
+  );
+
+  test.effect("never approves when the matching number and another are tapped together", () =>
+    Effect.gen(function* () {
+      const { asked, tap, redeem } = yield* setup;
+      const { pairing, right, wrong } = yield* asked;
+
+      yield* Effect.all([tap(wrong), tap(right)], { concurrency: "unbounded" });
+      const outcome = yield* redeem(pairing);
+      yield* tap(right);
+      yield* tap(wrong);
+
+      expect([refusedLogin, completedLogin]).toContainEqual(outcome);
+      expect(yield* redeem(pairing)).toEqual(refusedLogin);
+    })
+  );
+
+  test.effect("erases one User's requests, refuses new ones and keeps another User's", () =>
+    Effect.gen(function* () {
+      const { runtime, directory, start, ask } = yield* setup;
+      const pairing = yield* start;
+      const reference = "20000000-0000-4000-8000-000000000902";
+      expect(yield* ask(pairing.publicCode)).toBe(200);
+      expect(yield* ask(pairing.publicCode, { caller: bob.caller })).toBe(200);
+
+      const erasure = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
+      );
+
+      yield* native(() =>
+        erasure.exec(
+          "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
+          alice.userId,
+          reference
+        )
+      );
+      yield* native(() =>
+        directory.exec(
+          "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
+          alice.userId,
+          reference
+        )
+      );
+
+      const owner = (yield* native(() =>
+        runtime.getDurableObjectNamespace("DIRECTORY", "core")
+      )).getByName("directory-v1");
+
+      const cleaned = yield* native(() =>
+        owner.fetch(participantCleanupUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            userId: alice.userId,
+            reference,
+            requestedAtMs: 1,
+            action: "clean",
+          }),
+        })
+      );
+
+      expect(cleaned.status).toBe(200);
+      expect(yield* ask(pairing.publicCode)).not.toBe(200);
+      expect(
+        yield* native(() =>
+          directory.exec(
+            "SELECT (SELECT group_concat(user_id) FROM channel_confirmations) AS requests,(SELECT count(*) FROM bootstrap_admissions WHERE scope=?) AS admissions",
+            "login:" + alice.userId
+          )
+        )
+      ).toEqual([{ requests: bob.userId, admissions: 0 }]);
+    })
   );
 
   test.effect("finishes an approval that the User's store could not record on the first try", () =>

@@ -40,9 +40,9 @@ approval operation:
 - Provider Authentication verifies the established ProviderCredential and approves the pairing for
   its stable User; no email code or WhatsApp association is required for returning provider login.
 - WhatsApp approval takes two messages. Sending the public code only asks Fidy for a confirmation:
-  Fidy answers with three two-digit numbers as reply buttons, and only the starting browser or app
-  shows which one matches. Tapping the matching number approves the pairing for the UserId of the
-  resolved WhatsAppIdentity; tapping another number ends the pairing.
+  Fidy answers with three two-digit numbers in random order as reply buttons, and only the starting
+  browser or app shows which one matches. Tapping the matching number approves the pairing for the
+  UserId of the resolved WhatsAppIdentity; tapping another number ends the pairing.
 - Email authentication verifies a short-lived purpose-bound proof for the existing
   VerifiedEmailCredential and the live pairing private verifier before approval.
 - Support recovery verifies the digest-only BackupRecoveryCode through an authenticated operator CLI

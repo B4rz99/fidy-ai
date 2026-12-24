@@ -225,6 +225,19 @@ const makePairingSecretClosure = (): PairingSecretClosure => {
   };
 };
 
+const awaitingApproval = (
+  { publicCode, confirmationNumber, expiresAt }: StartedPairing,
+  secrets: Pick<PairingSecretClosure, "emailRetryAt">,
+  emailStep: WaitingPairing["emailStep"]
+): BrowserLoginPairingViewState =>
+  BrowserLoginPairingViewState.AwaitingApproval({
+    publicCode,
+    confirmationNumber,
+    expiresAt: DateTime.toEpochMillis(expiresAt),
+    emailRetryAt: secrets.emailRetryAt(),
+    emailStep,
+  });
+
 const makeStartPairingCommand = (
   webAuthClient: WebAuthClient,
   secrets: PairingSecretClosure
@@ -252,15 +265,7 @@ const makeStartPairingCommand = (
           if (secrets.generation() === generation) input.onStateChange(state);
         };
 
-        onCurrentStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.publicCode,
-            confirmationNumber: pairing.confirmationNumber,
-            expiresAt: DateTime.toEpochMillis(pairing.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "ready",
-          })
-        );
+        onCurrentStateChange(awaitingApproval(pairing, secrets, "ready"));
         input.onReady();
         yield* pollBrowserLoginPairing({
           client,
@@ -289,15 +294,7 @@ const makeRequestEmailCommand = (
         const generation = secrets.generation();
 
         if (Option.isNone(pairing) || Option.isNone(email)) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            confirmationNumber: pairing.value.confirmationNumber,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "sending",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "sending"));
         const client = yield* webAuthClient;
 
         const requested = yield* client.browserPairingEmailAuthentication
@@ -318,15 +315,7 @@ const makeRequestEmailCommand = (
             );
           }
 
-          command.onStateChange(
-            BrowserLoginPairingViewState.AwaitingApproval({
-              publicCode: pairing.value.publicCode,
-              confirmationNumber: pairing.value.confirmationNumber,
-              expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-              emailStep: "code",
-              emailRetryAt: secrets.emailRetryAt(),
-            })
-          );
+          command.onStateChange(awaitingApproval(pairing.value, secrets, "code"));
         }
       }),
     { concurrent: false }
@@ -344,15 +333,7 @@ const makeCompleteEmailCommand = (
         const generation = secrets.generation();
 
         if (Option.isNone(pairing) || Option.isNone(combinedCode)) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            confirmationNumber: pairing.value.confirmationNumber,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "submitting",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "submitting"));
         const client = yield* webAuthClient;
 
         const approved = yield* client.browserPairingEmailAuthentication
@@ -366,15 +347,7 @@ const makeCompleteEmailCommand = (
           .pipe(Effect.option);
 
         if (Option.isSome(approved) || secrets.generation() !== generation) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            confirmationNumber: pairing.value.confirmationNumber,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "rejected",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "rejected"));
       }),
     { concurrent: false }
   );

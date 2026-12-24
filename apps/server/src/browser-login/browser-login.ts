@@ -1,7 +1,7 @@
 export { erasurePairingsQuery as browserPairingsForErasureQuery } from "~/browser-login/internal/erasure";
 
 export {
-  sampleConfirmationNumbers,
+  sampleLoginNumberChallenge,
   samplePublicCode as sampleBrowserLoginPublicCode,
 } from "~/browser-login/internal/pairing";
 

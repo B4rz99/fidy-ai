@@ -92,7 +92,8 @@ export const cleanDirectoryCase = Effect.fn(function* (
   const admissions =
     yield* sql`DELETE FROM bootstrap_admissions WHERE id IN(SELECT id FROM bootstrap_admissions WHERE scope IN(
     SELECT 'wa:'||length(portfolio)||':'||portfolio||bsuid FROM whatsapp_routes WHERE user_id=${user} UNION ALL
-    SELECT 'poll:'||verifier_digest FROM browser_pairings WHERE user_id=${user}) LIMIT 32) RETURNING 1`;
+    SELECT 'poll:'||verifier_digest FROM browser_pairings WHERE user_id=${user} UNION ALL
+    SELECT 'login:'||${user}) LIMIT 32) RETURNING 1`;
 
   if (admissions.length === deletionPage) return false;
 

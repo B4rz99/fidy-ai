@@ -1,19 +1,16 @@
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { drainBootstrapExpiry } from "./expiry";
-import { BrowserLoginPublicCode } from "~/browser-login/model.pure";
+import type { BrowserLoginPublicCode } from "~/browser-login/model.pure";
+import { readBrowserLoginApprovalMessage } from "~/browser-login/declarations";
 import { CallerInbound } from "~/onboarding/onboarding-contract";
 import { admitDirectoryCaller } from "~/onboarding/onboarding";
 import { answerChannelConfirmation, requestChannelConfirmation } from "./channel";
 
-const approvalMessage = /^Aprueba el código de inicio de sesión (\S+)$/u;
-
-const approvalCode = ({ content }: CallerInbound): ReturnType<typeof decodePublicCode> =>
+const approvalCode = ({ content }: CallerInbound): Option.Option<BrowserLoginPublicCode> =>
   Predicate.isTagged(content, "Text")
-    ? decodePublicCode(approvalMessage.exec(content.text.trim())?.[1])
+    ? readBrowserLoginApprovalMessage(content.text)
     : Option.none();
-
-const decodePublicCode = Schema.decodeUnknownOption(BrowserLoginPublicCode);
 
 export const whatsappCallerRequest = Effect.fn(function* (
   request: Request,

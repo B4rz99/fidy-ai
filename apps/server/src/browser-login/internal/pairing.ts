@@ -1,18 +1,16 @@
 import {
   BrowserLoginPublicCodeSymbols,
-  LoginConfirmationNumbers,
+  type LoginNumberChallenge,
 } from "~/browser-login/model.pure";
 
 import {
   formatPublicCode,
-  selectConfirmationNumbers,
+  selectLoginNumberChallenge,
   selectPublicCodeSymbols,
 } from "~/browser-login/decisions.pure";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 const codeSymbols = 8;
-
-const offeredNumbers = 3;
 
 const sampleBytes = 16;
 
@@ -32,12 +30,15 @@ export const samplePublicCode = (): string => {
   return formatPublicCode(Schema.decodeSync(BrowserLoginPublicCodeSymbols)(symbols));
 };
 
-export const sampleConfirmationNumbers = (): LoginConfirmationNumbers => {
-  let numbers = selectConfirmationNumbers(randomBytes());
+export const sampleLoginNumberChallenge = (): LoginNumberChallenge => {
+  let challenge = Option.none<LoginNumberChallenge>();
 
-  while (numbers.length < offeredNumbers) {
-    numbers = selectConfirmationNumbers(randomBytes());
+  while (Option.isNone(challenge)) {
+    challenge = selectLoginNumberChallenge({
+      numberBytes: randomBytes(),
+      positionBytes: randomBytes(),
+    });
   }
 
-  return Schema.decodeUnknownSync(LoginConfirmationNumbers)(numbers.slice(0, offeredNumbers));
+  return challenge.value;
 };

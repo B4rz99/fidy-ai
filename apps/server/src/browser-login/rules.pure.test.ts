@@ -15,6 +15,7 @@ import {
   decideBrowserLoginRedemption,
   decidePendingBrowserLoginProof,
   formatPublicCode,
+  selectLoginNumberChallenge,
   selectPublicCodeSymbols,
 } from "./decisions.pure";
 
@@ -300,4 +301,18 @@ it("encodes a decoded public code back to its canonical wire spelling", () => {
   const decoded = Option.getOrThrow(decode("bcdfghjk"));
 
   expect(Schema.encodeSync(BrowserLoginPublicCodeInput)(decoded)).toBe("BCDF-GHJK");
+});
+
+it("offers three distinct numbers as drawn and places the matching one independently of its value", () => {
+  const numberBytes = [255, 180, 179, 89, 0, 45];
+
+  expect(
+    [0, 1, 2].map((position) =>
+      selectLoginNumberChallenge({ numberBytes, positionBytes: [255, position] })
+    )
+  ).toEqual([99, 10, 55].map((matching) => Option.some({ matching, offered: [99, 10, 55] })));
+  expect(selectLoginNumberChallenge({ numberBytes: [0, 90, 1], positionBytes: [0] })).toEqual(
+    Option.none()
+  );
+  expect(selectLoginNumberChallenge({ numberBytes, positionBytes: [255] })).toEqual(Option.none());
 });

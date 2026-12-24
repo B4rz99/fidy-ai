@@ -1,8 +1,9 @@
-import { DateTime, Option } from "effect";
+import { DateTime, Option, Schema } from "effect";
 import {
   BrowserLoginPublicCode,
   type BrowserLoginPublicCodeSymbols,
   BrowserLoginRedemptionDecision,
+  LoginNumberChallenge,
   PendingBrowserLoginProofDecision,
   type PendingBrowserLoginProofInput,
   type RedemptionInput,
@@ -16,6 +17,8 @@ import {
 const unbiasedBase20ByteLimit = 240;
 
 const byteValues = 256;
+
+const offeredNumbers = 3;
 
 const millisecondsPerSecond = 1_000;
 
@@ -36,17 +39,29 @@ export const selectPublicCodeSymbols = (
   return accepted;
 };
 
-export const selectConfirmationNumbers = (bytes: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const size = largestConfirmationNumber - smallestConfirmationNumber + 1;
-  const unbiasedLimit = byteValues - (byteValues % size);
+const unbiasedRemainders = (bytes: ReadonlyArray<number>, size: number): ReadonlyArray<number> =>
+  bytes.flatMap((byte) => (byte < byteValues - (byteValues % size) ? [byte % size] : []));
 
-  return [
-    ...new Set(
-      bytes.flatMap((byte) =>
-        byte < unbiasedLimit ? [smallestConfirmationNumber + (byte % size)] : []
-      )
-    ),
-  ];
+const decodeChallenge = Schema.decodeUnknownOption(LoginNumberChallenge);
+
+export const selectLoginNumberChallenge = ({
+  numberBytes,
+  positionBytes,
+}: Readonly<{
+  numberBytes: ReadonlyArray<number>;
+  positionBytes: ReadonlyArray<number>;
+}>): Option.Option<LoginNumberChallenge> => {
+  const numbers = unbiasedRemainders(
+    numberBytes,
+    largestConfirmationNumber - smallestConfirmationNumber + 1
+  ).map((remainder) => smallestConfirmationNumber + remainder);
+
+  const offered = [...new Set(numbers)].slice(0, offeredNumbers);
+  const [position] = unbiasedRemainders(positionBytes, offeredNumbers);
+
+  return position === undefined
+    ? Option.none()
+    : decodeChallenge({ matching: offered[position], offered });
 };
 
 export const formatPublicCode = (symbols: BrowserLoginPublicCodeSymbols): BrowserLoginPublicCode =>

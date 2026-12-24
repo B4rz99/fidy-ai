@@ -123,7 +123,6 @@ export const discoveryCases = [
 ];
 
 export const excludedAccountSecurityDiscovery = [
-  "browserLogin.approvePairing",
   "emailAuthentication.completeEmailReplacement",
   "emailAuthentication.requestEmailReplacement",
   "pats.approvePATPairing",

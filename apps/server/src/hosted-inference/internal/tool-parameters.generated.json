@@ -1,29 +1,5 @@
 [
   {
-    "wireName": "browserLogin__approvePairing",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "payload": {
-          "type": "object",
-          "properties": {
-            "publicCode": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "publicCode"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "payload"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
     "wireName": "identity__getCurrentUser",
     "parameters": {
       "type": "object",

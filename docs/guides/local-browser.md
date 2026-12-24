@@ -30,7 +30,7 @@ using the loopback test operator:
 curl --fail --request POST 'http://127.0.0.1:4175/approve?code=ABCD-EFGH&recurring=true'
 ```
 
-Replace the example with the displayed code. The local operator submits a signed synthetic WhatsApp callback through Ingress. Directory verifies the association and Core redeems the browser verifier against its User.
+Replace the example with the displayed code. The local operator submits two signed synthetic WhatsApp callbacks through Ingress: the approval message and the tap on the matching number. Directory verifies the association and the number, and Core redeems the browser verifier against its User.
 After sign-in, open <https://127.0.0.1:4173/app/recurring>.
 
 ```sh

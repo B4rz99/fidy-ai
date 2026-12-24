@@ -4,9 +4,9 @@ import {
   digestVerifier,
   invalidPairing,
   sampleBrowserLoginPublicCode,
-  sampleConfirmationNumbers,
+  sampleLoginNumberChallenge,
 } from "~/browser-login/browser-login";
-import { LoginConfirmationNumbers } from "~/browser-login/model.pure";
+import { LoginNumberChallenge, maximumWrongVerifierAttempts } from "~/browser-login/model.pure";
 import { Clock, DateTime, Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { ProviderBrowserProof } from "~/provider-authentication/declarations";
@@ -22,8 +22,6 @@ import { appLoginPaths } from "~/browser-login/declarations";
 
 const isResponse = Schema.is(Schema.instanceOf(Response));
 
-const maximumWrongProofs = 5;
-
 const maximumPollSeconds = 60;
 
 export const startPairing = Effect.gen(function* () {
@@ -32,25 +30,24 @@ export const startPairing = Effect.gen(function* () {
   const digest = yield* digestVerifier(privateVerifier);
   const pairingId = newId();
   const publicCode = sampleBrowserLoginPublicCode();
-  const numbers = sampleConfirmationNumbers();
-  const [confirmationNumber] = numbers;
+  const challenge = sampleLoginNumberChallenge();
 
-  const offered = yield* Schema.encodeEffect(Schema.fromJsonString(LoginConfirmationNumbers))(
-    numbers
+  const storedChallenge = yield* Schema.encodeEffect(Schema.fromJsonString(LoginNumberChallenge))(
+    challenge
   );
 
   return yield* Effect.gen(function* () {
     const current = yield* Clock.currentTimeMillis;
     const expiry = browserLoginPairingExpiry(DateTime.makeUnsafe(current));
     yield* drainBootstrapExpiry(current);
-    yield* sql`INSERT INTO browser_pairings(id,public_code,verifier_digest,expires_at_ms,confirmation_numbers) VALUES(${pairingId},${publicCode},${digest},${DateTime.toEpochMillis(expiry)},${offered})`;
+    yield* sql`INSERT INTO browser_pairings(id,public_code,verifier_digest,expires_at_ms,login_number_challenge) VALUES(${pairingId},${publicCode},${digest},${DateTime.toEpochMillis(expiry)},${storedChallenge})`;
 
     return Response.json(
       {
         pairingId,
         privateVerifier,
         publicCode,
-        confirmationNumber,
+        confirmationNumber: challenge.matching,
         expiresAt: DateTime.formatIso(expiry),
         pollingIntervalSeconds: 5,
       },
@@ -82,7 +79,8 @@ const inspectPairing = Effect.fn(function* (pairingId: string, digest: string) {
       if (row.user_id !== null) return row.user_id;
 
       const decision = decideBrowserLoginRedemption({
-        lifecycle: row.wrong_attempts >= maximumWrongProofs ? "invalidated" : "pending_approval",
+        lifecycle:
+          row.wrong_attempts >= maximumWrongVerifierAttempts ? "invalidated" : "pending_approval",
         verifierMatches: row.matches === 1,
         expiresAt: DateTime.makeUnsafe(row.expires_at_ms),
         attemptedAt: DateTime.makeUnsafe(yield* Clock.currentTimeMillis),

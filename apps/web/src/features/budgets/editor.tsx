@@ -6,7 +6,7 @@ import { SearchableChoiceDropdown } from "@/ui/components/searchable-choice-drop
 import { Option, Schema } from "effect";
 import { type FormEvent, type JSX, type RefCallback, useCallback, useRef, useState } from "react";
 import { Currency } from "@/transport/client";
-import { formatMoneyInput, moneyInputError, moneyInputHint } from "@/transport/money-input";
+import { formatMoneyInput, moneyInputError } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
 import { Input } from "@/ui/components/input";
 import { Label } from "@/ui/components/label";
@@ -54,20 +54,13 @@ const AmountField = ({
         ref={field}
         validation="semantic"
         aria-invalid={Option.isSome(error) || undefined}
-        aria-describedby={Option.isSome(error) ? "budget-cap-error" : "budget-cap-help"}
+        aria-describedby={Option.isSome(error) ? "budget-cap-error" : undefined}
         required
         value={amount}
         onValueChange={onAmount}
       />
       {Option.match(error, {
-        onNone: () => (
-          <p id="budget-cap-help" className="text-sm text-muted-foreground">
-            {Option.match(Schema.decodeUnknownOption(Currency)(currency), {
-              onNone: () => "Elige la moneda del grupo para validar el importe.",
-              onSome: moneyInputHint,
-            })}
-          </p>
-        ),
+        onNone: () => null,
         onSome: (message) => (
           <p id="budget-cap-error" role="alert" className="text-sm text-error-foreground">
             {message}
@@ -161,10 +154,6 @@ const GroupField = ({
         onChange={onGroup}
       />
     ) : null}
-    <p className="text-sm text-muted-foreground">
-      Escribe un nombre nuevo o elige un grupo existente. Cada categoría conserva su propio
-      presupuesto.
-    </p>
   </>
 );
 
@@ -316,17 +305,8 @@ const useEditor = ({
 };
 
 export const BudgetEditor = (props: EditorProps): JSX.Element => {
-  const {
-    draft,
-    month,
-    disabled,
-    onSubmit,
-    onRemove,
-    onRefresh,
-    groupRecovery,
-    saveState,
-    writeAction,
-  } = props;
+  const { draft, disabled, onSubmit, onRemove, onRefresh, groupRecovery, saveState, writeAction } =
+    props;
 
   const [deletionStep, setDeletionStep] = useState<"editing" | "reviewing" | "returning">(
     "editing"
@@ -350,7 +330,6 @@ export const BudgetEditor = (props: EditorProps): JSX.Element => {
     return (
       <BudgetDeletion
         draft={draft}
-        month={month}
         disabled={disabled}
         onCancel={() => setDeletionStep("returning")}
         onRemove={onRemove}
@@ -471,8 +450,7 @@ const groupCurrencyAvailable = (
 
 const GroupCurrencyGuidance = (): JSX.Element => (
   <p className="text-sm text-muted-foreground">
-    La moneda se aplica a todas las categorías del grupo desde este mes. Los importes conservan su
-    valor; no se convierten.
+    Aplica desde este mes; los importes no se convierten.
   </p>
 );
 
@@ -603,8 +581,6 @@ const EditorHeading = ({
         Cerrar
       </Button>
     </div>
-    <p className="text-sm text-muted-foreground">
-      Plan de {month}. El importe afecta este mes guardado; los grupos organizan todos los meses.
-    </p>
+    <p className="text-sm text-muted-foreground">Plan de {month}</p>
   </>
 );

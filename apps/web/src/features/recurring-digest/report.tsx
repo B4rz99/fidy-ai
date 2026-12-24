@@ -25,9 +25,6 @@ export const HistoricalReport = ({
             <h2 id="historical-patterns" className="settings-section-title">
               Patrones históricos
             </h2>
-            <p className="recurring-report-desktop-description">
-              Todos los patrones confirmados en este informe.
-            </p>
             <p className="recurring-report-mobile-date">
               Confirmados el <time dateTime={day.localDate}>{date}</time>
             </p>
@@ -86,8 +83,5 @@ const ReportContext = ({
         </div>
       </dl>
     </div>
-    <p className="recurring-report-footer">
-      El informe conserva los datos registrados cuando se confirmaron estos patrones.
-    </p>
   </aside>
 );

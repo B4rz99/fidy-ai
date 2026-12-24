@@ -579,9 +579,6 @@ const SelectionBar = ({
         >
           Editar selección
         </Button>
-        <p className="basis-full text-xs text-muted-foreground">
-          Seleccionar todas incluye las transacciones cargadas que coinciden con tus filtros.
-        </p>
       </div>
     ) : null}
   </>

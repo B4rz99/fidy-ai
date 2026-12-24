@@ -5,13 +5,7 @@ import { type JSX, useState } from "react";
 import { Button } from "./button";
 import { ChoiceDropdown } from "./choice-dropdown";
 import { Label } from "./label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverTitle,
-  PopoverTrigger,
-} from "./popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./popover";
 
 type Props = Readonly<{
   id: string;
@@ -59,7 +53,6 @@ export const TimeField = (props: Props): JSX.Element => {
       </PopoverTrigger>
       <PopoverContent align="end">
         <PopoverTitle>{props.label}</PopoverTitle>
-        <PopoverDescription>Formato de 24 horas</PopoverDescription>
         <TimeChoices {...props} />
         <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
           Listo

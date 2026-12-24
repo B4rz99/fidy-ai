@@ -10,7 +10,6 @@ const focusCancel: RefCallback<HTMLButtonElement> = (button): void => {
 
 export const BudgetDeletion = ({
   draft,
-  month,
   disabled,
   onCancel,
   onRemove,
@@ -18,7 +17,6 @@ export const BudgetDeletion = ({
   saveState,
 }: Readonly<{
   draft: BudgetDraft;
-  month: string;
   disabled: boolean;
   onCancel: () => void;
   onRemove: () => void;
@@ -31,13 +29,7 @@ export const BudgetDeletion = ({
   >
     <h2 className="text-lg font-semibold">Eliminar presupuesto de {draft.category.label}</h2>
     <p className="text-sm text-muted-foreground">
-      Se eliminará de forma permanente el presupuesto de {draft.category.label} en todos los meses:
-      el mes seleccionado ({month}), los meses anteriores y los meses posteriores guardados. Los
-      planes futuros dejarán de heredarlo. También se eliminarán sus marcas de alerta mensuales.
-    </p>
-    <p className="text-sm text-muted-foreground">
-      Tus transacciones se conservan y siguen contando en los resúmenes de gastos. Las alertas ya
-      registradas en tu historial se conservan. Esta acción no se puede deshacer.
+      Se eliminará de todos los meses y no se puede deshacer; tus transacciones se conservan.
     </p>
     <BudgetWriteFeedback inline={false} saveState={saveState} writeAction="delete" />
     {saveState === "uncertain" || saveState === "failed" ? (

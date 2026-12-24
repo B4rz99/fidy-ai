@@ -14,12 +14,7 @@ const PermissionExample = (): JSX.Element => {
         <legend>Permisos de ejemplo</legend>
         <label className="oauth-permission" htmlFor="oauth-reference-scope">
           <Checkbox id="oauth-reference-scope" checked={selected} onCheckedChange={select} />
-          <span>
-            <span className="oauth-permission-label">Consultar tus datos</span>
-            <span className="oauth-permission-description">
-              Permiso local de ejemplo, sin acceso a datos.
-            </span>
-          </span>
+          <span className="oauth-permission-label">Consultar tus datos</span>
         </label>
       </fieldset>
     </OAuthClient>
@@ -57,7 +52,6 @@ const ReviewExample = ({
     <aside className="settings-panel oauth-panel" aria-label="Acciones de ejemplo">
       <div className="oauth-panel-heading">
         <h2>Duración del acceso</h2>
-        <p className="oauth-description">Selecciona una duración de ejemplo.</p>
       </div>
       <DurationExample />
       <OAuthNotice kind="information">
@@ -79,16 +73,15 @@ const ReviewExample = ({
 const outcomes = {
   success: {
     title: "Aprobación registrada",
-    description: "Ejemplo: vuelve a tu agente para continuar. No se ejecutó ninguna operación.",
+    description: "Vuelve a tu agente para continuar.",
   },
   information: {
     title: "Operación cancelada",
-    description: "Ejemplo: no se ejecutó ningún cambio.",
+    description: "No se ejecutó ningún cambio.",
   },
   warning: {
     title: "Resultado por confirmar",
-    description:
-      "Ejemplo: consulta el estado antes de continuar; no repitas una aprobación incierta.",
+    description: "Consulta el estado antes de continuar; no repitas una aprobación incierta.",
   },
 };
 
@@ -98,10 +91,6 @@ export const OAuthReference = (): JSX.Element => {
   return (
     <section id="oauth" aria-label="Autorizaciones de ejemplo">
       <h2 className="mb-4 text-2xl font-semibold">Autorizaciones</h2>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Referencia local: prueba Tab, Espacio y Enter en permisos y duración. No modifica accesos ni
-        datos.
-      </p>
       <div className="application-shell settings-workspace oauth-workspace">
         {state === "review" ? (
           <ReviewExample decide={select} />

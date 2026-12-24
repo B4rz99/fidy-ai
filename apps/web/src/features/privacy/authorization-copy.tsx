@@ -52,10 +52,6 @@ export const AuthorizationCopy = ({ client }: Readonly<{ client: WebAuthClient }
       </div>
       <div className="settings-section-body">
         <h2 className="settings-section-title">Prueba de tu autorización</h2>
-        <p className="settings-section-description">
-          Consulta el aviso que aceptaste y la fecha de autorización. No vuelve a autorizar el
-          tratamiento.
-        </p>
         <div className="settings-section-actions">
           <div>
             <Button

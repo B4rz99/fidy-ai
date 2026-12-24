@@ -7,7 +7,11 @@ import { Input } from "@/ui/components/input";
 import { SubscriptionInputDecoration } from "@/ui/components/subscription-input-decoration";
 import "@/ui/components/subscription.css";
 
-const examplePeriods = ["Semanal", "Mensual", "Anual"] as const;
+const examplePeriods = [
+  { label: "Semanal", unit: "semana" },
+  { label: "Mensual", unit: "mes" },
+  { label: "Anual", unit: "año" },
+] as const;
 
 const exampleMethods = ["Tarjeta", "Nequi", "DaviPlata"] as const;
 
@@ -16,19 +20,19 @@ const PeriodExample = (): JSX.Element => {
 
   return (
     <div className="subscription-offers" aria-label="Períodos de ejemplo">
-      {examplePeriods.map((choice) => (
-        <div key={choice} className="subscription-offer">
+      {examplePeriods.map(({ label, unit }) => (
+        <div key={label} className="subscription-offer">
           <Button
             type="button"
             variant="ghost"
-            aria-pressed={period === choice}
-            onClick={() => select(choice)}
+            aria-pressed={period === label}
+            onClick={() => select(label)}
           >
             <span className="subscription-offer-label">
               <span className="subscription-choice-dot" aria-hidden="true" />
-              {choice}
+              {label}
             </span>
-            <span className="subscription-offer-period">Período de ejemplo</span>
+            <span className="subscription-offer-period">por {unit}</span>
           </Button>
         </div>
       ))}
@@ -79,7 +83,7 @@ const ConsentExample = (): JSX.Element => {
             checked={accepted}
             onCheckedChange={accept}
           />
-          <span>Confirmo la opción de ejemplo. No autoriza ningún pago.</span>
+          <span>Confirmo la opción de ejemplo.</span>
         </label>
       </div>
       <Button type="button" disabled={!accepted}>
@@ -91,10 +95,6 @@ const ConsentExample = (): JSX.Element => {
 
 export const SubscriptionReference = (): JSX.Element => (
   <section id="subscription" aria-labelledby="subscription-reference-title">
-    <p className="mb-4 text-sm text-muted-foreground">
-      Referencia de Suscripción: controles locales sin precios, datos personales ni operaciones de
-      pago. Prueba el foco con Tab y Espacio.
-    </p>
     <div className="subscription-workspace">
       <header className="subscription-header">
         <h2 id="subscription-reference-title">Suscripción y pagos</h2>
@@ -107,9 +107,7 @@ export const SubscriptionReference = (): JSX.Element => (
         </div>
         <aside className="subscription-summary" aria-label="Ejemplo de contexto">
           <h2>Tu elección</h2>
-          <p>
-            El contexto acompaña a la selección, sin convertir una autorización en un pago aprobado.
-          </p>
+          <p>Mensual · Tarjeta</p>
         </aside>
       </div>
     </div>

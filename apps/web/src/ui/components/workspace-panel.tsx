@@ -1,7 +1,7 @@
 import { Option } from "effect";
 import { useContext, useSyncExternalStore } from "react";
 import type { JSX, ReactNode } from "react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./sheet";
 
 import { WorkspaceDesktop } from "./workspace-responsive";
 
@@ -22,17 +22,9 @@ type Props = Readonly<{
   locked: boolean;
   onClose: () => void;
   title: string;
-  description: string;
 }>;
 
-export const WorkspacePanel = ({
-  children,
-  open,
-  locked,
-  onClose,
-  title,
-  description,
-}: Props): JSX.Element => {
+export const WorkspacePanel = ({ children, open, locked, onClose, title }: Props): JSX.Element => {
   const viewportDesktop = useSyncExternalStore(subscribe, isDesktop);
   const containerDesktop = useContext(WorkspaceDesktop);
   const desktop = Option.getOrElse(containerDesktop, () => viewportDesktop);
@@ -68,7 +60,6 @@ export const WorkspacePanel = ({
       >
         <SheetHeader>
           <SheetTitle className="sr-only">{title}</SheetTitle>
-          <SheetDescription className="sr-only">{description}</SheetDescription>
         </SheetHeader>
         <div className="p-5">{children}</div>
       </SheetContent>

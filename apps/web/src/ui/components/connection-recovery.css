@@ -13,10 +13,6 @@
   padding: 24px 48px;
   gap: 20px;
 }
-.connection-recovery-header > span:last-child {
-  font-size: 14px;
-  color: var(--fidy-text-muted);
-}
 .connection-recovery-content {
   min-height: calc(100svh - 104px);
   padding: 60px 24px 128px;
@@ -82,11 +78,6 @@
   .connection-recovery-header {
     height: 120px;
     padding: 48px 20px 16px;
-  }
-  .connection-recovery-header > span:last-child {
-    max-width: 150px;
-    text-align: right;
-    font-size: 12px;
   }
   .connection-recovery-content {
     min-height: calc(100svh - 120px);

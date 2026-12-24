@@ -245,7 +245,7 @@ it("tells the User how to get the Forwarding address for expired email material"
         yield* Effect.tryPromise(page.render);
         yield* rendered(() => {
           expect(page.container.textContent).toContain(
-            "Si no tienes tu dirección de reenvío, pídela en el chat de Fidy en WhatsApp."
+            "Si no la tienes, pídela en el chat de Fidy en WhatsApp."
           );
           expect(
             page.container.querySelector('a[aria-label="Abrir WhatsApp"]')?.getAttribute("href")
@@ -339,9 +339,6 @@ it("names the history view's ordering, search and empty results after history ra
         expect(reviewLabels(page.container).empty).toContain(
           "Sin elementos del historial en esta página"
         );
-        expect(reviewLabels(page.container).empty).toContain(
-          "Prueba con otros filtros o búsquedas para encontrar elementos del historial en esta página."
-        );
 
         yield* Effect.tryPromise(() => searchFor(page.container, ""));
         yield* Effect.tryPromise(() => openPending(page.container));
@@ -356,9 +353,6 @@ it("names the history view's ordering, search and empty results after history ra
 
         yield* Effect.tryPromise(() => searchFor(page.container, "sin coincidencias"));
         expect(reviewLabels(page.container).empty).toContain("Sin pendientes en esta página");
-        expect(reviewLabels(page.container).empty).toContain(
-          "Prueba con otros filtros o búsquedas para encontrar pendientes en esta página."
-        );
       } finally {
         yield* Effect.tryPromise(page.dispose);
       }
@@ -368,7 +362,7 @@ it("names the history view's ordering, search and empty results after history ra
 const restoreFromDetails = (container: HTMLElement): Promise<void> =>
   reactWork(() =>
     Array.from(container.querySelectorAll<HTMLButtonElement>('[data-review="history"] button'))
-      .find((button) => button.textContent === "Restaurar")
+      .find((button) => button.textContent === "Restaurar a Pendientes")
       ?.click()
   );
 
@@ -380,9 +374,7 @@ it("restores an omitted item from its details without selecting it first", () =>
       try {
         yield* Effect.tryPromise(page.render);
         yield* rendered(() => {
-          expect(page.container.textContent).toContain(
-            "Restáuralo para devolverlo a Pendientes y volver a editarlo. Su vencimiento original se conserva."
-          );
+          expect(page.container.textContent).toContain("Elemento omitido");
         });
 
         yield* Effect.tryPromise(() => restoreFromDetails(page.container));

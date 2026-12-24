@@ -33,6 +33,6 @@ export const ChannelStory = (): React.JSX.Element => (
       </p>
       <small>Ejemplo con acceso autorizado de solo lectura.</small>
     </div>
-    <p className="channel-caption">Datos de ejemplo · El mismo contexto en cada canal.</p>
+    <p className="channel-caption">Datos de ejemplo.</p>
   </div>
 );

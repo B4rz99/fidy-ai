@@ -37,14 +37,13 @@ const CancellationResult = ({
       No habrá nuevas renovaciones de esta suscripción.
     </output>
     <p>
-      Período pagado hasta el{" "}
+      Conservas el acceso hasta el{" "}
       <time dateTime={DateTime.formatIso(value.paidThrough)}>
         {dateFormatter.format(value.paidThrough.epochMilliseconds)}
       </time>
-      . La cancelación conserva ese acceso.
+      .
     </p>
     <p>{sourceMessages[value.sourceCancellation]}</p>
-    <p>Tu historial de pagos permanece disponible.</p>
   </PaymentFeedback>
 );
 
@@ -70,16 +69,8 @@ const CancellationReview = ({
       ¿Cancelar renovaciones futuras?
     </h2>
     <p>
-      Detendremos las próximas renovaciones. Conservarás el acceso del período pagado hasta el{" "}
-      {dateFormatter.format(paid.endsAt.epochMilliseconds)}.
-    </p>
-    <p>
-      Desvincularemos la fuente de pago reutilizable de los cobros de Fidy. Si requiere anulación en
-      Wompi, te mostraremos si está pendiente o confirmada.
-    </p>
-    <p>
-      Tu historial de pagos se conserva. Cancelar no solicita un reembolso ni revierte cobros ya
-      iniciados.
+      Conservarás el acceso hasta el {dateFormatter.format(paid.endsAt.epochMilliseconds)}, sin
+      reembolso de cobros ya iniciados.
     </p>
     <div className="flex flex-wrap gap-3">
       <Button contentLayout="wrap" type="button" variant="outline" disabled={busy} onClick={back}>

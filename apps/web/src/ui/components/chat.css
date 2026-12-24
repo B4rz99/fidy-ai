@@ -28,11 +28,9 @@
   color: var(--fidy-lime);
   flex-shrink: 0;
 }
-.chat-header > div {
+.chat-title {
   flex: 1;
   min-width: 0;
-}
-.chat-title {
   font-size: var(--fidy-type-section-title-font-size);
   font-weight: var(--fidy-type-section-title-weight);
 }

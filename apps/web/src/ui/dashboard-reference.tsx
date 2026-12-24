@@ -77,7 +77,7 @@ const SpendingReference = (): JSX.Element => (
           <Bar dataKey="outflow" radius={4} maxBarSize={52} />
         </BarChart>
       </DashboardChart>
-      <div className="dashboard-chart-footer">noviembre de 2026 · COP · Datos de ejemplo</div>
+      <div className="dashboard-chart-footer">noviembre de 2026 · COP</div>
     </section>
   </DashboardCard>
 );
@@ -173,9 +173,6 @@ const BudgetConfigurationReference = (): JSX.Element => {
               triggerLabel={Option.none()}
             />
           </div>
-          <p className="text-sm text-muted-foreground">
-            Verás el presupuesto y los gastos del mes actual en su moneda original.
-          </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar

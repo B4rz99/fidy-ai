@@ -32,16 +32,6 @@ const planVariants = {
   stopped: "destructive",
 } as const;
 
-const planDescriptions = {
-  scheduled:
-    "El seguimiento comenzará en la fecha programada. Los registros existentes se conservan.",
-  paused:
-    "No aparecerán nuevas fechas de este plan mientras esté pausado. Los registros existentes se conservan.",
-  stopped: "Este plan dejó de generar nuevas fechas. Los registros existentes se conservan.",
-  active:
-    "Fidy seguirá mostrando las próximas fechas de este plan. Los registros existentes se conservan.",
-};
-
 export const RecurringPlanBadge = ({ status }: Readonly<{ status: PlanStatus }>): JSX.Element => (
   <Badge variant={planVariants[status]}>{planLabels[status]}</Badge>
 );
@@ -56,7 +46,6 @@ export const RecurringPlanStatus = ({
       <RecurringPlanBadge status={status} />
       {action}
     </div>
-    <p>{planDescriptions[status]}</p>
   </section>
 );
 

@@ -67,7 +67,6 @@ const EmailForm = ({ pairing }: Readonly<{ pairing: BrowserLoginPairing }>): JSX
   return (
     <>
       <AccessHeading method="email">Entra con tu correo</AccessHeading>
-      <p data-access-intro="">Usa el correo que ya verificaste en Fidy.</p>
       <form onSubmit={submit}>
         <label htmlFor="browser-login-email">Correo verificado</label>
         <AccessInput
@@ -79,9 +78,6 @@ const EmailForm = ({ pairing }: Readonly<{ pairing: BrowserLoginPairing }>): JSX
           type="email"
           disabled={busy}
         />
-        <p data-access-helper="">
-          Puede ser distinto del correo de Google o Microsoft con el que creaste tu cuenta.
-        </p>
         <AccessAction kind="primary" disabled={busy} type="submit">
           {busy ? <Spinner /> : null}Enviar código
         </AccessAction>
@@ -158,11 +154,8 @@ const EmailCodeField = ({
       required
       onChange={edited}
       aria-invalid={problem !== "none"}
-      aria-describedby={problem === "none" ? "browser-login-code-help" : codeErrorId}
+      aria-describedby={problem === "none" ? undefined : codeErrorId}
     />
-    <p data-access-helper="" id="browser-login-code-help">
-      Pega el código de 24 caracteres, con o sin guiones.
-    </p>
     {problem === "none" ? null : (
       <p role="alert" id={codeErrorId} data-access-error="">
         {codeProblemMessage[problem]}
@@ -276,7 +269,7 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
         Confirma por <span className="sr-only">WhatsApp</span>
       </AccessHeading>
       <p data-access-intro="">
-        Abre el chat de Fidy desde el WhatsApp que ya tienes vinculado y confirma este código.
+        Confirma este código en el chat de Fidy desde tu WhatsApp vinculado.
       </p>
       {PairingState.$is("AwaitingApproval")(state) ? (
         <>
@@ -301,7 +294,6 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
           <p data-access-wait="" aria-live="polite">
             Esperando tu confirmación
           </p>
-          <p data-access-helper="">Esta página continuará cuando apruebes el acceso.</p>
         </>
       ) : (
         <output>

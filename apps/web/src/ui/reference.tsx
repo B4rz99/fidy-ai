@@ -46,17 +46,8 @@ const ReferenceHeader = ({
   theme,
   onTheme,
 }: Readonly<{ theme: Theme; onTheme: (theme: Theme) => void }>): JSX.Element => (
-  <header className="flex flex-col gap-6 border-b pb-8 sm:flex-row sm:items-start sm:justify-between">
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">Fidy · Interfaz de la aplicación</p>
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
-        Tu plata, con claridad.
-      </h1>
-      <p className="max-w-xl text-muted-foreground">
-        Una base cálida, legible y tranquila para registrar y entender tus transacciones.
-      </p>
-      <Badge variant="information">Referencia local · Datos de ejemplo</Badge>
-    </div>
+  <header className="flex flex-col gap-6 border-b pb-8 sm:flex-row sm:items-end sm:justify-between">
+    <h1 className="font-heading text-3xl font-semibold tracking-tight">Referencia de interfaz</h1>
     <fieldset className="flex shrink-0 flex-wrap gap-2">
       <legend className="mb-2 text-sm font-semibold">Apariencia</legend>
       {themes.map((choice) => (
@@ -86,7 +77,7 @@ const palette = [
 const PaletteReference = (): JSX.Element => (
   <section aria-labelledby="palette-heading" className="flex flex-col gap-4">
     <h2 id="palette-heading" className="text-2xl font-semibold tracking-tight">
-      Color con propósito
+      Colores
     </h2>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {palette.map(({ name, fill, ink }) => (
@@ -108,10 +99,9 @@ const PaletteReference = (): JSX.Element => (
 const ActionReference = (): JSX.Element => (
   <Card>
     <CardHeader>
-      <CardTitle>Acciones claras</CardTitle>
+      <CardTitle>Acciones</CardTitle>
     </CardHeader>
     <CardContent className="flex flex-col gap-5">
-      <p className="text-muted-foreground">Una acción principal. El resto acompaña.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button>Registrar transacción</Button>
         <Button variant="outline">Cancelar</Button>
@@ -140,9 +130,6 @@ const ActionReference = (): JSX.Element => (
           Retirar autorización
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Ejemplos visuales: estos botones no registran transacciones.
-      </p>
     </CardContent>
   </Card>
 );
@@ -150,20 +137,12 @@ const ActionReference = (): JSX.Element => (
 const FieldReference = (): JSX.Element => (
   <Card>
     <CardHeader>
-      <CardTitle>Campos que orientan</CardTitle>
+      <CardTitle>Campos</CardTitle>
     </CardHeader>
     <CardContent className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Label htmlFor="reference-amount">Monto en COP</Label>
-        <Input
-          id="reference-amount"
-          inputMode="decimal"
-          placeholder="28000"
-          aria-describedby="reference-amount-help"
-        />
-        <p id="reference-amount-help" className="text-sm text-muted-foreground">
-          Ejemplo: 28000 para una transacción de $28.000 COP.
-        </p>
+        <Input id="reference-amount" inputMode="decimal" placeholder="28000" />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="reference-error">Monto con error</Label>
@@ -215,7 +194,7 @@ const feedback = [
 const FeedbackReference = (): JSX.Element => (
   <section aria-labelledby="feedback-heading" className="flex flex-col gap-4">
     <h2 id="feedback-heading" className="text-2xl font-semibold tracking-tight">
-      Cada estado explica qué sigue
+      Mensajes de estado
     </h2>
     <div className="grid gap-4 md:grid-cols-2">
       {feedback.map(({ variant, title, description }) => (
@@ -237,10 +216,10 @@ const FeedbackReference = (): JSX.Element => (
 const TransactionReference = (): JSX.Element => (
   <Card>
     <CardHeader>
-      <CardTitle>Transacciones fáciles de leer</CardTitle>
+      <CardTitle>Transacción</CardTitle>
     </CardHeader>
-    <CardContent className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+    <CardContent>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-semibold">La Cocina</p>
           <p className="text-sm text-muted-foreground">Restaurantes · 9 de octubre de 2026</p>
@@ -250,9 +229,6 @@ const TransactionReference = (): JSX.Element => (
           <Badge variant="outline">Gasto</Badge>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">
-        El signo y la etiqueta explican la dirección. Un gasto normal no es un error.
-      </p>
     </CardContent>
   </Card>
 );
@@ -273,12 +249,6 @@ const EmptyReference = (): JSX.Element => (
       </Empty>
     </CardContent>
   </Card>
-);
-
-const densityNotice = (
-  <p className="border-t pt-6 text-sm text-muted-foreground">
-    Poppins · Texto de lectura de 16 px · Controles principales de 44–48 px
-  </p>
 );
 
 const BudgetReference = (): JSX.Element => (
@@ -350,7 +320,6 @@ export const UIReference = (): JSX.Element => {
           <TransactionReference />
           <EmptyReference />
         </div>
-        {densityNotice}
       </main>
     </div>
   );

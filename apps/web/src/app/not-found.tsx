@@ -25,13 +25,7 @@ export const PageNotFound = (): JSX.Element => {
           <h1 id="missing-page-title" className="text-2xl font-semibold tracking-tight">
             Página no encontrada
           </h1>
-          <EmptyDescription>
-            No encontramos la página que buscas.
-            <br />
-            {returnToDashboard
-              ? "Puedes volver al tablero para continuar."
-              : "Puedes volver al sitio web de Fidy."}
-          </EmptyDescription>
+          <EmptyDescription>No encontramos la página que buscas.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           {returnToDashboard ? (

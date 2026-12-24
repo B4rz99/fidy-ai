@@ -532,11 +532,6 @@
 [data-recurring-slot="plan-status-actions"] > [data-slot="button"] {
   margin-left: auto;
 }
-[data-recurring-slot="plan-status"] > p {
-  color: var(--fidy-text-muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
 
 :is([data-recurring-slot="workspace"], [data-recurring-slot="mobile-panel"])
   [data-recurring-slot="fulfillment"] {

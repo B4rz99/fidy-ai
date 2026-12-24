@@ -78,9 +78,7 @@ const ConnectionAction = ({ connection, busy, revoke }: ConnectionProps): JSX.El
       Revocar
     </Button>
   ) : (
-    <span className="text-xs text-muted-foreground">
-      Para volver a conectarlo necesitas una nueva aprobación.
-    </span>
+    <></>
   );
 
 const ConnectionRow = (props: ConnectionProps): JSX.Element => (
@@ -167,7 +165,6 @@ export const OAuthManagementView = ({
 }>): JSX.Element => (
   <section className="flex flex-col gap-4">
     <ConnectionList connections={list.connections} busy={busy} revoke={revoke} />
-    <p className="text-sm text-muted-foreground">Los nombres son declarados por los agentes.</p>
     {Option.match(list.nextCursor, {
       onNone: () => null,
       onSome: (id) => (

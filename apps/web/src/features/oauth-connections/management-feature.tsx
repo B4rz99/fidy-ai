@@ -153,12 +153,9 @@ const ManagementHeading = (): JSX.Element => (
     <span className="settings-section-icon">
       <HugeiconsIcon icon={UserGroupIcon} size={28} strokeWidth={1.5} aria-hidden="true" />
     </span>
-    <div>
-      <h2 className="settings-section-title" id="connected-agents-title">
-        Agentes conectados
-      </h2>
-      <p className="settings-section-description">Conexiones MCP</p>
-    </div>
+    <h2 className="settings-section-title" id="connected-agents-title">
+      Agentes conectados
+    </h2>
   </div>
 );
 

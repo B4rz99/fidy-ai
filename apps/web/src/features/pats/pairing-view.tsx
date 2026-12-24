@@ -75,10 +75,7 @@ const ApprovedPairingCard = (): JSX.Element => (
     <CardContent>
       <Alert>
         <AlertTitle>Acceso autorizado</AlertTitle>
-        <AlertDescription>
-          Puedes cerrar esta pestaña y volver a la terminal para completar la conexión. Este
-          navegador no recibe ni muestra la clave de acceso.
-        </AlertDescription>
+        <AlertDescription>Vuelve a la terminal para completar la conexión.</AlertDescription>
       </Alert>
     </CardContent>
   </Card>
@@ -109,10 +106,7 @@ const PairingReviewCard = ({
             <strong className="font-mono">{state.publicCode.value}</strong>.
           </p>
         ) : null}
-        <p className="text-sm text-muted-foreground">
-          El nombre lo indica el solicitante; no verifica su identidad. Continúa solo si tú
-          iniciaste esta conexión.
-        </p>
+        <p className="text-sm">Continúa solo si tú iniciaste esta conexión.</p>
         <PairingReviewDetails review={state.review} />
         {busy ? (
           <output className="text-sm text-muted-foreground">
@@ -153,13 +147,7 @@ const PairingCodeSection = ({
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">Autorizar acceso con código</h2>
-
-        <p className="text-sm text-muted-foreground">
-          Ingresa el código que aparece donde quieres usar Fidy.
-        </p>
-      </div>
+      <h2 className="text-xl font-semibold">Autorizar acceso con código</h2>
       <div>
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <div className="flex flex-col gap-2">

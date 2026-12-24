@@ -1,8 +1,7 @@
 export const AgentConnectionGuide = (): React.JSX.Element => (
   <section className="section wrap connection-guide" id="conectar" aria-labelledby="guia-agentes">
     <div className="section-head">
-      <h2 id="guia-agentes">Conecta con contexto.</h2>
-      <p>Elige una vía, revisa su disponibilidad y concede solo el acceso que necesitas.</p>
+      <h2 id="guia-agentes">Conecta tu agente por MCP, CLI o API.</h2>
     </div>
     <div className="connection-notice">
       <strong>MCP remoto · conecta sin copiar tokens.</strong>

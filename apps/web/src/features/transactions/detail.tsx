@@ -82,12 +82,7 @@ const TransactionRelationship = ({ props }: Readonly<{ props: InspectedProps }>)
     onNone: () => <></>,
     onSome: (pair) => (
       <div className="my-4 flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
-        <div>
-          <p className="text-sm font-semibold">Vinculada</p>
-          <p className="text-sm text-muted-foreground">
-            Dos registros cuentan como una transacción.
-          </p>
-        </div>
+        <p className="text-sm font-semibold">Vinculada con otro registro</p>
         <Button
           variant="outline"
           disabled={
@@ -203,7 +198,9 @@ const DetailDeleteAction = ({ props }: Readonly<{ props: InspectedProps }>): JSX
   );
 
 const detailTitle = (mode: DetailMode): string => {
-  if (Predicate.isTagged(mode, "Reconciling")) return "Revisar vínculo";
+  if (Predicate.isTagged(mode, "Reconciling")) {
+    return mode.deleting ? "Revisar vínculo antes de eliminar" : "Revisar vínculo";
+  }
 
   return Predicate.isTagged(mode, "Deleting") ? "Eliminar transacción" : "Detalle de transacción";
 };

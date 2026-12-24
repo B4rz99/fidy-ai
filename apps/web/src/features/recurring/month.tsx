@@ -199,9 +199,6 @@ export const MonthCalendar = ({ view, open }: CalendarProps): JSX.Element => {
       className="@container min-w-0"
       aria-label="Calendario de recurrentes"
     >
-      <p className="py-3 text-xs text-muted-foreground @min-5xl:hidden">
-        Recurrentes por día. Selecciona una fecha para verlos.
-      </p>
       <CalendarGrid view={view} open={open} agenda={agenda} />
       <Sheet
         open={active && Option.isSome(selected)}

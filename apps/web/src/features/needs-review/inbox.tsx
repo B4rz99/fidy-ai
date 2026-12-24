@@ -103,7 +103,6 @@ const ReviewRow = ({ item, props }: Readonly<{ item: Item; props: InboxProps }>)
   const evidenceLabel = contextState({
     expired: originalContextExpired(item, context),
     loading: props.contextLoading,
-    source: item.source,
   });
 
   const actionable = ["pending", "skipped"].includes(item.status);
@@ -161,15 +160,12 @@ const originalContextExpired = (item: Item, context: Option.Option<SourceContext
 const contextState = ({
   expired,
   loading,
-  source,
-}: Readonly<{ expired: boolean; loading: boolean; source: Item["source"] }>): string => {
+}: Readonly<{ expired: boolean; loading: boolean }>): string => {
   if (expired) return "Original vencido";
 
   if (loading) return "Cargando contexto…";
 
-  return source === "email"
-    ? "Sin fragmento disponible. Abre el correo para buscar en su original."
-    : "Sin fragmento disponible";
+  return "Sin fragmento disponible";
 };
 
 const RowContext = ({

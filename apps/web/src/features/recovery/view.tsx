@@ -132,9 +132,6 @@ export const BackupRecoveryRotationPresentation = ({
   disclosure: ReactNode;
 }>): JSX.Element => (
   <section aria-label="Recuperación" className="settings-section">
-    <div className="settings-section-icon" aria-hidden="true">
-      <HugeiconsIcon icon={Key01Icon} size={30} strokeWidth={1.5} />
-    </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Código de recuperación</h2>
       <div className="settings-section-actions">

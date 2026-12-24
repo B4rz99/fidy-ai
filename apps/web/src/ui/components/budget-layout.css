@@ -57,10 +57,6 @@
     grid-column: 1 / -1;
     grid-row: 1;
   }
-  .budget-row-label > :first-child {
-    grid-column: 1;
-    grid-row: 2;
-  }
   .budget-row-label > button,
   .budget-group-heading > div:first-child > button {
     grid-column: 2;

@@ -7,11 +7,7 @@ import { Input } from "@/ui/components/input";
 import { SubscriptionInputDecoration } from "@/ui/components/subscription-input-decoration";
 import "@/ui/components/subscription.css";
 
-const examplePeriods = [
-  { label: "Semanal", unit: "semana" },
-  { label: "Mensual", unit: "mes" },
-  { label: "Anual", unit: "año" },
-] as const;
+const examplePeriods = ["Semanal", "Mensual", "Anual"] as const;
 
 const exampleMethods = ["Tarjeta", "Nequi", "DaviPlata"] as const;
 
@@ -20,7 +16,7 @@ const PeriodExample = (): JSX.Element => {
 
   return (
     <div className="subscription-offers" aria-label="Períodos de ejemplo">
-      {examplePeriods.map(({ label, unit }) => (
+      {examplePeriods.map((label) => (
         <div key={label} className="subscription-offer">
           <Button
             type="button"
@@ -32,7 +28,6 @@ const PeriodExample = (): JSX.Element => {
               <span className="subscription-choice-dot" aria-hidden="true" />
               {label}
             </span>
-            <span className="subscription-offer-period">por {unit}</span>
           </Button>
         </div>
       ))}

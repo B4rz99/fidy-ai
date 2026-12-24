@@ -3,8 +3,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { type ComponentProps, type JSX, type ReactNode } from "react";
 import { Option } from "effect";
 import { Button } from "./button";
-import { CategoryVisual } from "./category-visual";
-import { DirectionIndicator } from "./icon-indicator";
 import { Progress } from "./progress";
 import "./dashboard.css";
 
@@ -117,10 +115,6 @@ type RecentRow = Readonly<{
 
 export type DashboardRecentGroup = Readonly<{ date: string; rows: ReadonlyArray<RecentRow> }>;
 
-const RecentDirection = ({ inflow }: Readonly<{ inflow: boolean }>): JSX.Element => (
-  <DirectionIndicator inflow={inflow} />
-);
-
 const RecentRow = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element =>
   row.renderLink({
     className: "dashboard-recent-row rounded-md focus-visible:outline-2 focus-visible:outline-ring",
@@ -128,27 +122,15 @@ const RecentRow = ({ row }: Readonly<{ row: RecentRow }>): JSX.Element =>
     children: (
       <>
         <div className="dashboard-recent-identity">
-          <span className="dashboard-recent-identity-icon">
-            <CategoryVisual label={row.category} bubble large={false} />
-          </span>
-          <span>
-            <span>{row.counterparty}</span>
-            <small>{row.category}</small>
-          </span>
+          <span>{row.counterparty}</span>
+          <small>{row.category}</small>
         </div>
-        <div className="dashboard-recent-category">
-          <CategoryVisual label={row.category} bubble large={false} />
-          <span>{row.category}</span>
-        </div>
-        <div className="dashboard-recent-type">
-          <RecentDirection inflow={row.inflow} />
-          <span>{row.inflow ? "Ingreso" : "Gasto"}</span>
-        </div>
+        <div className="dashboard-recent-category">{row.category}</div>
         <div className="dashboard-recent-amount">
-          <span className="dashboard-recent-inline-direction">
-            <RecentDirection inflow={row.inflow} />
+          <span title={row.currency}>
+            {row.inflow ? "+" : "−"}
+            {row.money}
           </span>
-          <span title={row.currency}>{row.money}</span>
           <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
         </div>
       </>

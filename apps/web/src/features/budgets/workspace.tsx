@@ -10,7 +10,6 @@ import { Option } from "effect";
 import { type JSX, Suspense, useState } from "react";
 import { PendingRead } from "@/ui/components/pending-read";
 import { Button } from "@/ui/components/button";
-import { Badge } from "@/ui/components/badge";
 import { RecordToolbar, WorkspaceColumns, WorkspaceHeader } from "@/ui/components/workspace-layout";
 import { WorkspacePanel } from "@/ui/components/workspace-panel";
 import { BudgetBalance } from "@/ui/components/budget-meter";
@@ -57,13 +56,15 @@ const BudgetToolbar = ({ props, controller }: ViewProps): JSX.Element => {
         disabled={controller.navigationDisabled}
         variant="outline"
       />
-      <Button
-        variant="outline"
-        disabled={controller.navigationDisabled || props.month === currentBudgetMonth(props.user)}
-        onClick={() => move(currentBudgetMonth(props.user))}
-      >
-        Hoy
-      </Button>
+      {props.month === currentBudgetMonth(props.user) ? null : (
+        <Button
+          variant="outline"
+          disabled={controller.navigationDisabled}
+          onClick={() => move(currentBudgetMonth(props.user))}
+        >
+          Hoy
+        </Button>
+      )}
       <RefreshButton
         variant="outline"
         disabled={controller.saveState === "saving"}
@@ -191,14 +192,12 @@ const BudgetHead = (): JSX.Element => (
 
 type GroupHeadingProps = Readonly<{
   group: string;
-  currencies: ReadonlyArray<BudgetStatus["budget"]["cap"]["currency"]>;
   statuses: ReadonlyArray<BudgetStatus>;
   locale: string;
 }>;
 
 const GroupHeading = ({
   group,
-  currencies,
   statuses,
   locale,
   open,
@@ -228,15 +227,8 @@ const GroupHeading = ({
             strokeWidth={1.5}
             className={open ? "shrink-0" : "shrink-0 -rotate-90"}
           />
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="budget-name" title={group}>
-              {group}
-            </span>
-            {currencies.map((currency) => (
-              <Badge key={currency} variant="secondary">
-                {currency}
-              </Badge>
-            ))}
+          <span className="budget-name" title={group}>
+            {group}
           </span>
         </Button>
       </h2>
@@ -339,7 +331,6 @@ const BudgetGroup = ({
     >
       <GroupHeading
         group={group}
-        currencies={currencies}
         statuses={statuses}
         locale={props.user.locale}
         open={open}

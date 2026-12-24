@@ -1,4 +1,4 @@
-import { Context, Deferred, Effect, Exit, Fiber, Layer } from "effect";
+import { Context, Deferred, Effect, Exit, Fiber, Layer, type Scope } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -11,7 +11,8 @@ import { vi } from "vitest";
 import { TestClock } from "effect/testing";
 import { bindBrowserSession, coordinateBrowserRequests } from "@/transport/session-binding";
 import { loadBrowserSessionBinding } from "@/transport/session-entry";
-import { browserHttpClientLayer } from "@/transport/browser-http-policy";
+import { type BrowserHttpBoundary, browserHttpClientLayer } from "@/transport/browser-http-policy";
+import { browserClientLayer } from "@/transport/browser-client-layer";
 
 const httpClientOf = (context: Context.Context<HttpClient.HttpClient>): HttpClient.HttpClient =>
   Context.get(context, HttpClient.HttpClient);
@@ -147,6 +148,56 @@ const httpClientOf = (context: Context.Context<HttpClient.HttpClient>): HttpClie
       }).pipe(Effect.scoped);
     }
   );
+});
+
+it.effect("keeps both display requests available while a hosted progress read is held", () => {
+  const lifetime = new AbortController();
+
+  return Effect.gen(function* () {
+    const displayed = yield* Deferred.make<void>();
+    const started: Array<string> = [];
+
+    const respond = Effect.fn(function* (request: HttpClientRequest.HttpClientRequest) {
+      started.push(new URL(request.url).pathname);
+
+      if (started.length === 3) yield* Deferred.succeed(displayed, undefined);
+
+      return yield* Effect.never;
+    });
+
+    const httpClient = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.makeWith<
+        HttpClientError.HttpClientError,
+        never,
+        HttpClientError.HttpClientError,
+        never
+      >(Effect.flatMap(respond), Effect.succeed)
+    );
+
+    const clientFor = (
+      boundary: BrowserHttpBoundary
+    ): Effect.Effect<HttpClient.HttpClient, never, Scope.Scope> =>
+      Layer.build(
+        browserClientLayer({
+          apiOrigin: "https://api.test.fidyapp.com",
+          session: { binding: "same-session", signal: lifetime.signal, recheck: vi.fn() },
+          httpClient,
+          boundary,
+        })
+      ).pipe(Effect.map(httpClientOf));
+
+    const hosted = yield* clientFor("hosted-turn");
+    const canonical = yield* clientFor("canonical");
+    yield* Effect.forkScoped(hosted.post("https://api.test.fidyapp.com/web/hosted-turns/progress"));
+    yield* Effect.yieldNow;
+    yield* Effect.forkScoped(canonical.get("https://api.test.fidyapp.com/transactions"));
+    yield* Effect.forkScoped(canonical.get("https://api.test.fidyapp.com/budgets"));
+
+    yield* Deferred.await(displayed);
+
+    expect(started).toEqual(["/web/hosted-turns/progress", "/transactions", "/budgets"]);
+  }).pipe(Effect.scoped);
 });
 
 it.effect("retires a streamed response and refuses further requests from the old session", () => {

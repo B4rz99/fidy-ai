@@ -1,5 +1,6 @@
 import { Data, Option, Predicate, Schema } from "effect";
 import { type CanonicalToolOutcome, TranscriptText } from "~/agent/model.pure";
+import type { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { ConnectInstitutionResult } from "~/connections/model.pure";
 import { operationCatalog } from "~/api";
 import type {
@@ -97,19 +98,44 @@ const toolReceipt = (
   });
 };
 
-export const committedAnswer = ({
-  actions,
-  ...context
-}: ReplyContext & {
-  actions: Option.Option<ReadonlyArray<HostedToolAction>>;
-}): TranscriptText => {
-  if (Option.isNone(actions)) {
+const uncommittedOutcomes: ReadonlyArray<string> = [
+  "CanonicalOperationFailed",
+  "ToolInputRejected",
+] satisfies ReadonlyArray<CanonicalToolOutcome["_tag"]>;
+
+export const unfinishedAnswer = ({
+  calls,
+  documentInProgress,
+}: Readonly<{
+  calls: ReadonlyArray<Readonly<{ operation: CanonicalOperationId; outcome: string }>>;
+  documentInProgress: boolean;
+}>): TranscriptText => {
+  const mutationSettled = calls.some(
+    ({ operation, outcome }) =>
+      operationCatalog.byId.get(operation)?.policy.kind === "mutation" &&
+      !uncommittedOutcomes.includes(outcome)
+  );
+
+  if (mutationSettled) {
     return TranscriptText.make(
       "Una operación se completó; el estado de las demás no está confirmado."
     );
   }
 
-  const partial = actions.value.some(
+  return TranscriptText.make(
+    documentInProgress
+      ? "Sigo procesando el archivo. Las Transacciones aparecerán en Fidy cuando termine."
+      : "No pude completar tu solicitud en este momento. Inténtalo más tarde."
+  );
+};
+
+export const committedAnswer = ({
+  actions,
+  ...context
+}: ReplyContext & {
+  actions: ReadonlyArray<HostedToolAction>;
+}): TranscriptText => {
+  const partial = actions.some(
     (action) =>
       HostedToolAction.$is("Result")(action) &&
       !Predicate.isTagged(action.event.outcome, "Succeeded") &&
@@ -117,7 +143,7 @@ export const committedAnswer = ({
   );
 
   if (!partial) {
-    for (const action of actions.value) {
+    for (const action of actions) {
       const receipt = toolReceipt(action, context);
 
       if (Option.isSome(receipt)) return receipt.value;

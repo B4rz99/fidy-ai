@@ -20,6 +20,7 @@ export {
   ProviderCompletion,
   type StartAppProviderAuthentication,
   ProviderRefusal,
+  ProviderRequestLimited,
 } from "~/provider-authentication/declarations";
 
 export { ConnectInstitutionResult } from "~/connections/model.pure";

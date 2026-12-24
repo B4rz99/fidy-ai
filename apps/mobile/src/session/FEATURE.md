@@ -7,7 +7,9 @@ through `BearerSource`.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
-  on rate limiting.
+  on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
+  polling continues until the pairing expires. The bearer is disclosed once, so a refusal after such
+  a failure reports `Unavailable` rather than `PairingRefused`.
 - Logout revokes the WebSession on the server; a server that already forgot it still retires
   locally. Any other failure leaves the session in place so the User can retry.
 - Reading state while signed in reloads the User, so a `401` from server-side expiry, revocation,

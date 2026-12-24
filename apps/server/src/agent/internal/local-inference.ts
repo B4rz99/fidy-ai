@@ -241,7 +241,7 @@ const finishActions = Effect.fn(function* (actions: ReadonlyArray<ToolResult>, r
       const user = yield* liveTurn(turn, yield* Clock.currentTimeMillis);
 
       const text = committedAnswer({
-        actions: Option.some(actions),
+        actions,
         timeZone: user.timeZone,
         channel: turnChannel(turn),
       });
@@ -393,7 +393,6 @@ type RoundProgress = { repairUsed: boolean; mutationAttempted: boolean };
 type RoundStep = Data.TaggedEnum<{
   Result: { readonly output: HostedTextResult<LocalInferenceServices> };
   Retry: { readonly prepared: PreparedHostedText<LocalInferenceServices> };
-  Proposed: {};
 }>;
 
 const RoundStep = Data.taggedEnum<RoundStep>();
@@ -408,7 +407,7 @@ const providerRound = Effect.fn(function* (
   round: ToolRound,
   previous: RoundProgress
 ) {
-  const { turn, iteration, storage } = round;
+  const { iteration } = round;
   const result = yield* Effect.result(prepared.execute);
 
   if (Result.isSuccess(result)) return RoundStep.Result({ output: result.success });
@@ -433,24 +432,6 @@ const providerRound = Effect.fn(function* (
     const repair = yield* Effect.result(prepared.repairInvalidOutput);
 
     if (Result.isSuccess(repair)) return RoundStep.Retry({ prepared: repair.success });
-  }
-
-  if (
-    turnChannel(turn) === "whatsapp" &&
-    ["ProviderQuotaExceeded", "ProviderUnavailable", "InvalidOutput"].includes(reason)
-  ) {
-    yield* present(
-      turn,
-      {
-        text: TranscriptText.make(
-          "No pude completar tu solicitud en este momento. Inténtalo más tarde."
-        ),
-        iteration,
-      },
-      storage
-    ).pipe(withStoreCapacity("required"));
-
-    return RoundStep.Proposed();
   }
 
   return yield* result.failure;
@@ -539,10 +520,6 @@ const advanceRound = Effect.fn(function* (rounds: RoundState, scope: RoundScope)
   );
 
   return yield* RoundStep.$match(step, {
-    Proposed: () =>
-      Effect.sync(() => {
-        rounds.settled = true;
-      }),
     Retry: ({ prepared }) =>
       Effect.sync(() => {
         rounds.prepared = prepared;

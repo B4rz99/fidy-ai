@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-12
-- **Amended:** 2026-10-08
+- **Amended:** 2026-12-24
 - **Related:** [ADR 0020 Provider authentication and recovery](./0020-mandatory-verified-email-authentication-and-recovery.md)
 
 [ADR 0041](0041-per-user-durable-object-storage-direction.md#one-shared-lookup-object)
@@ -83,5 +83,8 @@ sessions even after expiry or revocation.
 
 Browser proof consumption is single-use and atomic with the exact session issuance. Native
 registration precedes the local commit. A lost acknowledgment can follow a successful commit
-and cannot establish that another issuance is safe. Approval ordering uses the owner's strict
-row order. Retired pairing references remain available for erasure alone.
+and cannot establish that another issuance is safe. Repeating the same proof is safe because it can
+never issue again: the browser checks for its new WebSession before it polls on, and the Fidy app,
+whose bearer is disclosed once, reports a refusal after a lost answer as unavailable and needs a new
+pairing. Approval ordering uses the owner's strict row order. Retired pairing references remain
+available for erasure alone.

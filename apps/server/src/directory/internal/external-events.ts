@@ -1,7 +1,7 @@
 import { digestBytes } from "~/secret-material/secret-material";
 import { Hex } from "effect/encoding";
 import { Clock, Effect, Option, Schema } from "effect";
-import { chargeBootstrapWindows } from "./admission";
+import { chargeBootstrapWindows, limitReply } from "./admission";
 import {
   ExternalEventKey,
   ExternalEventRoute,
@@ -99,5 +99,8 @@ const admitKapsoLookup = Effect.fn(function* (request: Request) {
     { scope: "kapso-status-total", limit: sharedBudget, duration: lookupPeriodMs },
   ]);
 
-  return Option.getOrElse(limited, () => new Response(null, { status: noContentStatus }));
+  return Option.match(limited, {
+    onNone: () => new Response(null, { status: noContentStatus }),
+    onSome: (seconds) => limitReply(seconds),
+  });
 });

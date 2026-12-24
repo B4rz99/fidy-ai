@@ -240,3 +240,30 @@ it("renders pending draft widgets as placeholders instead of inventing data", ()
       expect(container.textContent).toContain("Nuevo widget");
     })
   ));
+
+it("returns focus to the rename control only after a rename is cancelled", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const container = yield* render(makeEditor({}), true);
+
+      const rename = yield* rendered(() => {
+        const found = container.querySelector<HTMLElement>('[aria-label="Renombrar tablero"]');
+
+        if (found === null) throw new Error("missing rename control");
+
+        return found;
+      });
+
+      expect(document.activeElement).not.toBe(rename);
+      yield* click(rename);
+
+      const cancel = container.querySelector(
+        '[aria-label="Cancelar cambio de nombre del tablero"]'
+      );
+
+      expect(document.activeElement).not.toBe(rename);
+      yield* click(Option.fromNullishOr(cancel).pipe(Option.getOrThrow));
+
+      expect(document.activeElement).toBe(rename);
+    })
+  ));

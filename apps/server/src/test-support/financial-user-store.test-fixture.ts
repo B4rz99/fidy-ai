@@ -8,7 +8,6 @@ import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import {
   type SettledOwner,
   native,
-  nativeHostedPlatform,
   nativeUserPlatform,
   userStoreOf,
 } from "./user-store.test-fixture";
@@ -259,10 +258,11 @@ const journeyOn = Effect.fn(function* (runtime: Miniflare, subjects: NativeSubje
 
 export const makeNativeTransactionJourney = Effect.fn(function* (
   ceiling?: string,
-  platform: typeof nativeUserPlatform = nativeUserPlatform
+  platform: typeof nativeUserPlatform = nativeUserPlatform,
+  deployment: Readonly<Record<string, string>> = {}
 ) {
   const create = yield* platform;
-  const runtime = yield* create(ceiling);
+  const runtime = yield* create(ceiling, [], deployment);
 
   return yield* journeyOn(runtime, [alice, bob]);
 });
@@ -311,11 +311,6 @@ export const makeSharedNativeTransactionJourney = Effect.fn(function* (
 });
 
 export const sharedNativeTransactionJourney = makeSharedNativeTransactionJourney();
-
-export const nativeHostedTransactionJourney = makeNativeTransactionJourney(
-  undefined,
-  nativeHostedPlatform
-);
 
 const patPrefixLength = 4;
 

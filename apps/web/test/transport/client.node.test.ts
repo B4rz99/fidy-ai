@@ -374,7 +374,7 @@ describe("browser HTTP policy", () => {
     { boundary: "web-auth", path: "/web/consent", remainingSeconds: 8 },
     { boundary: "web-auth", path: "/web/connections/begin", remainingSeconds: 33 },
     { boundary: "enrollment", path: "/enroll", remainingSeconds: 18 },
-    { boundary: "hosted-turn", path: "/turn", remainingSeconds: 133 },
+    { boundary: "hosted-turn", path: "/turn", remainingSeconds: 33 },
   ] as const)(
     "uses only the original remaining boundary budget after preparation for $boundary $path",
     ({ boundary, path, remainingSeconds }) =>

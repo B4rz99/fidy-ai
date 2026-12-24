@@ -7,21 +7,26 @@ import { type HostedCatalog, type LocalTurn } from "./local-turn";
 import { liveTurn, propose } from "./local-turn-store";
 import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
 
-const recheckMs = 1000;
+const recheckMs = 15_000;
+
+export const documentInProgress = Effect.fn(function* (turn: LocalTurn) {
+  const sql = yield* SqliteClient;
+
+  const pending =
+    yield* sql`SELECT 1 FROM hosted_whatsapp_inbound i WHERE i.turn_id=${turn.id} AND i.user_id=${turn.user_id} AND i.media_id IS NOT NULL AND EXISTS(SELECT 1 FROM statement_documents d LEFT JOIN statement_submissions s ON s.id=d.id AND s.user_id=i.user_id WHERE d.user_id=i.user_id AND d.message=i.message AND d.portfolio=i.portfolio AND d.unsupported=0 AND d.disposition=0 AND (s.id IS NULL OR s.status IN ('queued','processing')))`;
+
+  return pending.length > 0;
+});
 
 export const waitForDocument = Effect.fn(function* (
   turn: LocalTurn,
   now: number,
   storage: DurableObjectStorage
 ) {
+  if (!(yield* documentInProgress(turn))) return false;
   const sql = yield* SqliteClient;
-
   const next = Math.min(now + recheckMs, turn.deadline_ms);
-
-  const waiting =
-    yield* sql`UPDATE hosted_whatsapp_inbound AS i SET offer_ms=${next} WHERE i.turn_id=${turn.id} AND i.user_id=${turn.user_id} AND i.media_id IS NOT NULL AND EXISTS(SELECT 1 FROM statement_documents d LEFT JOIN statement_submissions s ON s.id=d.id AND s.user_id=i.user_id WHERE d.user_id=i.user_id AND d.message=i.message AND d.portfolio=i.portfolio AND d.unsupported=0 AND d.disposition=0 AND (s.id IS NULL OR s.status IN ('queued','processing'))) RETURNING turn_id`;
-
-  if (waiting.length === 0) return false;
+  yield* sql`UPDATE hosted_whatsapp_inbound SET offer_ms=${next} WHERE turn_id=${turn.id} AND user_id=${turn.user_id}`;
   yield* preserveStoreAlarm(storage, next);
 
   return true;

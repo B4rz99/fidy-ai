@@ -158,4 +158,4 @@ export const revokeGrant = (input: Cleanup): Effect.Effect<void, BancolombiaAuth
     );
 
     if (!cleaned.every(Boolean)) return yield* failed();
-  }).pipe(Effect.timeout("60 seconds"), Effect.mapError(failed));
+  });

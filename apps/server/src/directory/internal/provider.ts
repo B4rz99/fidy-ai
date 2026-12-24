@@ -1,5 +1,5 @@
 import { proofPolicy } from "~/browser-login/browser-login-contract";
-import { chargeBootstrapWindows } from "./admission";
+import { chargeBootstrapWindows, limitReply } from "./admission";
 import { Clock, Effect, Option, type PlatformError, Redacted, Result, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import {
@@ -459,11 +459,11 @@ const handOff = Effect.fn(function* (
   const { pairingId, privateVerifier } = proof;
 
   if (!complete) {
-    const refusal = yield* chargeBootstrapWindows([
+    const limited = yield* chargeBootstrapWindows([
       { scope: "poll:" + (yield* digestVerifier(privateVerifier)), limit: 5, duration: 5000 },
     ]);
 
-    if (Option.isSome(refusal)) return refusal.value;
+    if (Option.isSome(limited)) return limitReply(limited.value);
   }
 
   const sql = yield* SqliteClient;

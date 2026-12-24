@@ -1363,6 +1363,14 @@ export const userStoreHistory: StoreHistory = {
       id: "whatsapp-grant-consent",
       statements: whatsappGrantConsentSchema(),
     },
+    {
+      version: 50,
+      id: "retire-canonical-request-leases",
+      statements: [
+        "DROP INDEX canonical_request_lease_expiry",
+        "DROP TABLE canonical_request_leases",
+      ],
+    },
   ],
 };
 

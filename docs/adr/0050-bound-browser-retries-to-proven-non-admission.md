@@ -10,7 +10,21 @@ Retry GET and HEAD transport failures once. Canonical requests and safe web-auth
 a declared unadmitted resource refusal only after the complete refusal codec proves what happened.
 Use a bounded Retry-After within the original deadline, including decoder load and queue time.
 Canonical requests share two active transfers for each client, and retry pacing does not occupy a
-transfer slot. Avoid replaying uncertain mutations or enrollment/authentication submissions.
+transfer slot. Hosted Turn requests take no slot, because the server can hold a progress read until
+the Turn settles. Avoid replaying uncertain mutations or enrollment/authentication submissions.
+
+BrowserLoginPairing redemption is the exception: its poll is also its single-use redemption, and the
+server answers a repeated proof as pending or with the closed invalid refusal, never with a second
+WebSession ([ADR 0015](0015-browser-paired-web-authentication.md)). After a transport failure,
+deadline or 5xx the browser first reads the public session identity, because a committed redemption
+may have set the cookie, then polls on at the server's cadence until the pairing expires. A refusal
+after a lost answer, without a new WebSession, is reported as uncertain rather than invalid.
+Redemption after provider authentication follows the same rule.
+
+Sign-in admission refuses before any sign-in work, in the 429 body each route publishes, and states
+the seconds until its window reopens. That refusal proves non-admission, so pairing polls, provider
+status reads and provider completions wait that long and repeat the request while the pairing lives.
+A provider status read that gets no answer is repeated too. A completion that gets no answer is not.
 
 Present refresh and refresh failure separately from the retained successful result. Declared
 failures keep their typed meaning while defects and interruption use closed discriminators rather

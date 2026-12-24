@@ -17,7 +17,7 @@ export const browserClientLayer = (
   const underlying = "httpClient" in options ? options.httpClient : FetchHttpClient.layer;
 
   const coordinated =
-    "session" in options
+    "session" in options && options.boundary !== "hosted-turn"
       ? coordinateBrowserRequests({ transport: underlying, signal: options.session.signal })
       : underlying;
 

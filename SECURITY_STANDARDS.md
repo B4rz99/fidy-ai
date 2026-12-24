@@ -158,7 +158,7 @@ Windows local-machine persistence verified against the pinned runtime; file/envi
 URLs, browser state, arguments and diagnostics are not bearer-storage channels. Local logout removes
 saved access without asserting server revocation.
 
-Google and Microsoft signup on the web requires a ProviderCredential keyed by the validated canonical issuer
+Google, Microsoft and Apple signup on the web, and in the app, requires a ProviderCredential keyed by the validated canonical issuer
 and subject. WhatsApp signup creates a User with only a WhatsAppIdentity, after current versioned Consent from that authenticated caller
 ([ADR 0064](docs/adr/0064-whatsapp-first-onboarding-and-email-capture.md)). Contact email never establishes identity, merges Users, creates a VerifiedEmailCredential,
 or substitutes mailbox ownership proof. Missing/changed email claims preserve the same User.
@@ -186,8 +186,8 @@ or stale consumption rejects. Returning authentication does not reinstate withdr
 Authorization codes cross only their exact `/providers/google/callback`, `/providers/microsoft/callback` or `/providers/apple/callback`; the callback immediately returns a
 no-store/no-referrer 303 to a parameter-free first-party page. Apple posts its callback cross-site;
 that POST only returns a no-store/no-referrer 303 to its own GET with `state`, `code` and `error`.
-The native Apple sheet issues an identity token to the app without a redirect or authorization code,
-so PKCE does not apply there; the one-use nonce and the app's private pairing verifier bind it. Automatic Worker invocation logs are
+Fidy neither reads nor exchanges the authorization code the native Apple sheet also returns, so PKCE
+does not apply there; the one-use nonce and the app's private pairing verifier bind it. Automatic Worker invocation logs are
 disabled; application/provider telemetry must exclude URLs, bodies, tokens and claims. Edge log
 products and tail consumers must also exclude callback query strings before real provider use.
 Lost recovery responses cannot be redisclosed or recreated through completion replay. A fresh provider

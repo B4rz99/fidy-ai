@@ -11,9 +11,9 @@ import {
   appProviderPaths,
   appleAppProviderPaths,
   appleProviderPaths,
-  microsoftProviderPaths,
   providerLinkPaths,
   providerPaths,
+  webProviderPaths,
 } from "~/provider-authentication/declarations";
 import { oauthPaths } from "~/oauth-agents/declarations";
 import { whatsappConnectionPaths } from "~/onboarding/declarations";
@@ -272,6 +272,16 @@ const emailAuthenticationPaths = [
   "/web/email/authentication/complete",
 ] as const;
 
+const webProviderPosts = Object.values(webProviderPaths).flatMap(({ start, status, complete }) => [
+  start,
+  status,
+  complete,
+]);
+
+const webProviderCallbacks: ReadonlyArray<string> = Object.values(webProviderPaths).map(
+  ({ callback }) => callback
+);
+
 const postPaths = new Set<string>([
   callbackPath,
   ...Object.values(providerLinkPaths),
@@ -285,15 +295,7 @@ const postPaths = new Set<string>([
   betaProPath,
   pricePublicationPath,
   "/web/privacy/erasure",
-  microsoftProviderPaths.start,
-  microsoftProviderPaths.status,
-  microsoftProviderPaths.complete,
-  appleProviderPaths.start,
-  appleProviderPaths.status,
-  appleProviderPaths.complete,
-  providerPaths.start,
-  providerPaths.status,
-  providerPaths.complete,
+  ...webProviderPosts,
   ...emailAuthenticationPaths,
   ...pairingPaths,
   ...Object.values(appLoginPaths),
@@ -307,15 +309,7 @@ const browserMutationPaths = new Set<string>([
   ...Object.values(providerLinkPaths),
   ...Object.values(whatsappConnectionPaths),
   ...replacementPaths,
-  microsoftProviderPaths.start,
-  microsoftProviderPaths.status,
-  microsoftProviderPaths.complete,
-  appleProviderPaths.start,
-  appleProviderPaths.status,
-  appleProviderPaths.complete,
-  providerPaths.start,
-  providerPaths.status,
-  providerPaths.complete,
+  ...webProviderPosts,
   ...emailAuthenticationPaths,
   ...pairingPaths,
   statementStagingPath,
@@ -340,9 +334,7 @@ const ownedPaths = new Set<string>([
   connectionCallbackPath,
   browserSessionBindingPath,
   providerPaths.disclosure,
-  microsoftProviderPaths.callback,
-  appleProviderPaths.callback,
-  providerPaths.callback,
+  ...webProviderCallbacks,
   "/health",
   listCategoriesPath,
   userPath,
@@ -642,9 +634,7 @@ const preservesCoreQuery = (path: string): boolean =>
   transactionPath(path) ||
   canonicalRoute(path) ||
   dedicatedBrowserPath(path) ||
-  path === providerPaths.callback ||
-  path === microsoftProviderPaths.callback ||
-  path === appleProviderPaths.callback ||
+  webProviderCallbacks.includes(path) ||
   appProviderAuthorizations.includes(path);
 
 const patSourcePath = (path: string): boolean =>
@@ -658,9 +648,7 @@ const anonymousSourceHeader = (path: string): string =>
 const needsProviderSource = (path: string): boolean =>
   [
     ...loginPairingPaths,
-    ...Object.values(providerPaths),
-    ...Object.values(microsoftProviderPaths),
-    ...Object.values(appleProviderPaths),
+    ...Object.values(webProviderPaths).flatMap((paths) => Object.values(paths)),
     ...appProviderPosts,
     ...appProviderAuthorizations,
   ].some((owned) => owned === path);

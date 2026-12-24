@@ -1,11 +1,20 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { type JWK, SignJWT, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
+import {
+  type JWK,
+  type JWTPayload,
+  SignJWT,
+  exportJWK,
+  generateKeyPair,
+  importJWK,
+  jwtVerify,
+} from "jose";
 import { Clock, Effect, Option, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
 import { digestBytes } from "~/secret-material/secret-material";
 import { answerEntries, recordEntry } from "~/test-support/fixture-ledger.test-fixture";
 import {
   AppleFixtureCode,
+  AppleIdentityRequest,
   appleIdentityTokenUrl,
   appleSigningIdentity,
   issuerOf,
@@ -93,10 +102,12 @@ const issuedToken = ({
   claims,
   issuer,
   subject,
+  audience,
   now,
   scenario,
 }: Readonly<{
-  claims: ProviderClaims;
+  claims: JWTPayload;
+  audience: string;
   issuer: string;
   subject: string;
   now: number;
@@ -105,7 +116,7 @@ const issuedToken = ({
   new SignJWT(claims)
     .setProtectedHeader({ alg: "RS256", kid: keyId })
     .setIssuer(scenario === "issuer" ? "https://invalid.example" : issuer)
-    .setAudience(scenario === "audience" ? "another-client" : "test-browser-client")
+    .setAudience(scenario === "audience" ? "another-client" : audience)
     .setSubject(scenario === "emptySubject" ? "" : subject)
     .setIssuedAt(scenario === "future" ? futureIssuedAt : now)
     .setExpirationTime(scenario === "expiry" ? now - 100 : now + tokenLifetimeSeconds);
@@ -135,26 +146,23 @@ const makeToken = Effect.fn(function* (request: Request) {
   );
 
   const jwt = yield* Effect.tryPromise(() =>
-    issuedToken({ claims, issuer, subject, now, scenario }).sign(keys.privateKey)
+    issuedToken({
+      claims,
+      issuer,
+      subject,
+      audience: "test-browser-client",
+      now,
+      scenario,
+    }).sign(keys.privateKey)
   );
 
   return Response.json({ id_token: jwt });
 });
 
-const AppleIdentityRequest = Schema.Struct({
-  nonce: Schema.String,
-  subject: Schema.String,
-  audience: Schema.String,
-  scenario: Schema.String,
-});
-
-const appleEmail = (scenario: string): Readonly<Record<string, string>> => {
-  if (scenario === "missingEmail") return {};
-
-  return scenario === "privateRelay"
+const appleEmail = (scenario: string): Readonly<Record<string, string>> =>
+  scenario === "privateRelay"
     ? { email: "x7k2m9q4@privaterelay.appleid.com", is_private_email: "true" }
     : { email: "shared@example.test" };
-};
 
 const appleIdentityToken = Effect.fn(function* ({
   nonce,
@@ -168,18 +176,19 @@ const appleIdentityToken = Effect.fn(function* ({
     signingKeys(scenario === "signature" ? "other" : keyId)
   );
 
-  const token = new SignJWT({
-    nonce: scenario === "nonce" ? "wrong" : nonce,
-    nonce_supported: true,
-    email_verified: "true",
-    ...appleEmail(scenario),
-  })
-    .setProtectedHeader({ alg: "RS256", kid: keyId })
-    .setIssuer(scenario === "issuer" ? "https://invalid.example" : "https://appleid.apple.com")
-    .setAudience(scenario === "audience" ? "another-client" : audience)
-    .setSubject(scenario === "emptySubject" ? "" : subject)
-    .setIssuedAt(scenario === "future" ? futureIssuedAt : now)
-    .setExpirationTime(scenario === "expiry" ? now - 100 : now + tokenLifetimeSeconds);
+  const token = issuedToken({
+    claims: {
+      nonce: scenario === "nonce" ? "wrong" : nonce,
+      nonce_supported: true,
+      email_verified: "true",
+      ...appleEmail(scenario),
+    },
+    issuer: "https://appleid.apple.com",
+    subject,
+    audience,
+    now,
+    scenario,
+  });
 
   return yield* Effect.tryPromise(() => token.sign(keys.privateKey));
 });

@@ -14,6 +14,7 @@ import { fidyLogoUrl } from "@/ui/brand";
 import { Button } from "./button";
 import { Input } from "./input";
 import { ProviderIcon } from "./provider-icon";
+import { providerLabels } from "./provider-labels";
 import { useTheme } from "./theme";
 import "./access.css";
 
@@ -21,7 +22,9 @@ const mascot = new URL("../assets/access/mascot.webp", import.meta.url).href;
 
 const habitat = new URL("../assets/access/habitat-ceiba.webp", import.meta.url).href;
 
-export type AccessMethod = "apple" | "google" | "microsoft" | "email" | "whatsapp";
+type ProviderMethod = keyof typeof providerLabels;
+
+export type AccessMethod = ProviderMethod | "email" | "whatsapp";
 
 export const AccessMethodIcon = ({ method }: Readonly<{ method: AccessMethod }>): JSX.Element =>
   method === "apple" || method === "google" || method === "microsoft" ? (
@@ -93,10 +96,33 @@ export const AccessHeading = (props: AccessHeadingProps): JSX.Element => (
   </h1>
 );
 
+const providers: ReadonlyArray<ProviderMethod> = ["apple", "google", "microsoft"];
+
+export const AccessProviders = ({
+  disabled,
+  choose,
+}: Readonly<{ disabled: boolean; choose: (provider: ProviderMethod) => void }>): JSX.Element => (
+  <div data-access-providers="">
+    <p>Continúa con</p>
+    <div>
+      {providers.map((provider) => (
+        <AccessAction
+          key={provider}
+          kind="provider"
+          aria-label={`Continuar con ${providerLabels[provider]}`}
+          title={providerLabels[provider]}
+          disabled={disabled}
+          onClick={() => choose(provider)}
+        >
+          <ProviderIcon provider={provider} />
+        </AccessAction>
+      ))}
+    </div>
+  </div>
+);
+
 const methodLabels: Readonly<Record<AccessMethod, string>> = {
-  apple: "Apple",
-  google: "Google",
-  microsoft: "Microsoft",
+  ...providerLabels,
   email: "correo verificado",
   whatsapp: "WhatsApp",
 };

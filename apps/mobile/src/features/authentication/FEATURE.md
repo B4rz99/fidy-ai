@@ -44,9 +44,9 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
 - The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
   `src/commands/` and reaches only the headless runtime and the development bridge; store bundles
   carry the native `provider-sheet.adapter.ts` alone. `apple-sign-in.fixture.ts` plays Apple: the
-  local server signs fixture identity tokens with fake keys for the nonce. Development builds open
-  its page in the system sheet, because simulators cannot complete a real Apple sign-in; store
-  builds carry only `apple-sign-in.adapter.ts`.
+  local server signs fixture identity tokens with fake keys for the nonce. `fidy-app --remote
+  continue apple` opens its page in the system sheet, because simulators cannot complete a real Apple
+  sign-in; tapping the button uses the native sheet, and store builds carry only `apple-sign-in.adapter.ts`.
 
 The return uses the `fidy` scheme until the Apple Team ID and Android release signing certificate
 are known for a verified Universal Link and App Link. The return proof is useless without the

@@ -53,8 +53,9 @@ export const authorizationUrl = ({
     nonce,
     code_challenge: Base64Url.encode(challenge),
     code_challenge_method: "S256",
-    ...(provider === "apple" ? { response_mode: "form_post" } : {}),
   }).toString();
+
+  if (provider === "apple") authorization.searchParams.set("response_mode", "form_post");
 
   return authorization.href;
 };

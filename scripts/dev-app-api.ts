@@ -11,7 +11,8 @@ import {
   seedFixtureLedger,
 } from "../apps/server/src/web-session/app-login.test-fixture";
 import { productionTopology } from "../apps/server/src/runtime/runtime-contract";
-import { appProviderReturn, appleAppAudience } from "../apps/server/src/client";
+import { appProviderReturn } from "../apps/server/src/client";
+import { appleAppAudience } from "../apps/server/src/provider-authentication/declarations";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
 import { appleIdentityTokenUrl } from "../apps/server/src/directory/oidc-issuers.test-fixture";
 import { native } from "../apps/server/src/test-support/user-store.test-fixture";
@@ -239,7 +240,7 @@ export const fixture = Effect.fn(function* (runtime: Miniflare, request: Request
   if (Option.isSome(page)) return page.value;
 
   const route = Option.fromNullishOr(
-    Object.entries(fixtureRoutes).find(([path]) => path === new URL(request.url).pathname)
+    Object.entries(fixtureRoutes).find(([path]) => path === url.pathname)
   );
 
   if (request.method !== "POST" || request.headers.has("origin") || Option.isNone(route)) {

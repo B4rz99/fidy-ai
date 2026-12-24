@@ -26,8 +26,9 @@ these Production workflow secrets:
 | `APPLE_PRIVATE_KEY` | Full contents of the downloaded `.p8` file |
 
 Alchemy passes the key as a redacted Core secret binding and fixes `APPLE_REDIRECT_URI` to that
-callback. Any missing value or mismatched callback fails closed: the web Apple button reports the
-provider as unavailable, and the iOS app keeps working.
+callback. Any missing value or mismatched callback fails closed: starting Apple login on the
+web is refused, and the iOS app keeps working. The Services ID must belong to the same Apple Team as
+the app, because Apple subjects are per Team and web login must match an iPhone signup.
 
 The web flow is a server code flow with S256 PKCE. Apple returns the code with `form_post` because
 Fidy requests the email scope. That cross-site POST carries no `SameSite=Lax` cookie, so the callback
@@ -35,13 +36,11 @@ answers it with a 303 to its own GET, which carries only `state`, `code` and `er
 exchanges the code with the cookie's verifier and a five-minute client secret signed with the key,
 then verifies the returned identity token with the Services ID as audience.
 
-Apple's documentation does not mention PKCE. An
-[independent test with a real account](https://github.com/polhem-dev/polhem-oauth2/blob/main/docs/adr/adr-009-sign-in-with-apple.md)
-on 2026-10-20 found that Apple refuses a mismatched verifier with `invalid_grant`.
-
 ## Pending Apple Developer account
 
 - [ ] Confirm the Apple Team, the App ID capability and the bundle ID audience.
+- [ ] Before supplying the secrets or releasing the app, name Apple in the privacy policy and the cookie
+      page (`__Host-fidy_apple`), with a new policy revision and digest.
 - [ ] Create the Services ID and private key, and verify the domain and return URL.
 - [ ] Confirm that Apple refuses a code exchange with the wrong PKCE verifier.
 - [ ] Exercise real Apple signup and login on a device and on the web, including Hide My Email.

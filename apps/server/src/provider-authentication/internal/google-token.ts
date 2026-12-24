@@ -1,6 +1,6 @@
-import { Clock, type Config, ConfigProvider, Data, DateTime, Effect, Option, Schema } from "effect";
+import { Clock, type Config, ConfigProvider, Data, Effect, Option, Schema } from "effect";
 import type { HttpClient } from "effect/http";
-import { type createLocalJWKSet, jwtVerify } from "jose";
+import type { createLocalJWKSet } from "jose";
 import { ProviderOidcHttp } from "~/outbound-http/operations";
 import type { ProviderOidcHttpService } from "~/outbound-http/declarations";
 import { loadGoogleClientSecret } from "~/secret-material/operations";
@@ -8,11 +8,11 @@ import { loadGoogleClientSecret } from "~/secret-material/operations";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
 import { exchangeToken, verificationFailure } from "./code-exchange";
 import {
-  issuanceRefusal,
-  jwtVerificationFailure,
+  checkIssuance,
   maximumEmailLength,
   maximumSubjectLength,
   signingKeySet,
+  verifySignedToken,
 } from "./jwt";
 import {
   ProviderVerificationFailure,
@@ -36,28 +36,15 @@ const Claims = Schema.Struct({
   azp: Schema.optionalKey(Schema.String),
 });
 
-const validClaims = ({
+const checkAuthorizedParty = ({
   claims,
-  attempt,
-  current,
   clientId,
   multipleAudiences,
 }: Readonly<{
   claims: typeof Claims.Type;
-  attempt: Validation["attempt"];
-  current: number;
   clientId: string;
   multipleAudiences: boolean;
 }>): Effect.Effect<void, ProviderVerificationFailure> => {
-  const refused = issuanceRefusal({
-    nonce: claims.nonce,
-    issuedAt: claims.iat,
-    expectedNonce: attempt.nonce,
-    current,
-  });
-
-  if (Option.isSome(refused)) return Effect.fail(refused.value);
-
   if (
     (claims.azp !== undefined && claims.azp !== clientId) ||
     (multipleAudiences && claims.azp !== clientId)
@@ -133,29 +120,29 @@ export const validateGoogleToken = (
 
     const current = yield* Clock.currentTimeMillis;
 
-    const verified = yield* Effect.tryPromise({
-      try: () =>
-        jwtVerify(token.id_token, keys, {
-          issuer: ["https://accounts.google.com", "accounts.google.com"],
-          audience: clientId,
-          algorithms: ["RS256"],
-          requiredClaims: ["iss", "sub", "aud", "exp", "iat", "nonce"],
-          clockTolerance: 0,
-          currentDate: DateTime.toDateUtc(DateTime.makeUnsafe(current)),
-        }),
-      catch: jwtVerificationFailure,
+    const payload = yield* verifySignedToken({
+      token: token.id_token,
+      keys,
+      issuer: ["https://accounts.google.com", "accounts.google.com"],
+      audience: clientId,
+      current,
     });
 
-    const claims = yield* Schema.decodeUnknownEffect(Claims)(verified.payload).pipe(
+    const claims = yield* Schema.decodeUnknownEffect(Claims)(payload).pipe(
       Effect.mapError(verificationFailure("claims_invalid"))
     );
 
-    yield* validClaims({
-      claims,
-      attempt: input.attempt,
+    yield* checkIssuance({
+      nonce: claims.nonce,
+      issuedAt: claims.iat,
+      expectedNonce: input.attempt.nonce,
       current,
+    });
+
+    yield* checkAuthorizedParty({
+      claims,
       clientId,
-      multipleAudiences: Array.isArray(verified.payload.aud) && verified.payload.aud.length > 1,
+      multipleAudiences: Array.isArray(payload.aud) && payload.aud.length > 1,
     });
 
     return {

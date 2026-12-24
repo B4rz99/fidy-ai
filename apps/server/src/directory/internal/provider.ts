@@ -16,8 +16,8 @@ import {
   appleAppAudience,
   appleAppProviderPaths,
   appleProviderPaths,
-  microsoftProviderPaths,
   providerPaths,
+  webProviderPaths,
 } from "~/provider-authentication/declarations";
 import { webSignupDisclosure } from "~/consent/operations";
 import { boundedJsonBody, readBoundedRequestBody } from "~/http/http";
@@ -26,22 +26,19 @@ import { WebSessionCarrier } from "~/canonical-policy/declarations";
 import { digestBytes, newId, newSecret } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
-  type Validation,
   appReturnRedirect,
   appTicketResponse,
+  appleFormRedirect,
   authorizationUrl,
   callbackRedirect,
   cookieVerifier,
-  formPostRedirect,
   prepareAttempt,
   providerConfiguration,
   providerRejectionReason,
   redirectTo,
   startedResponse,
   validCode,
-  validateAppleToken,
-  validateGoogleToken,
-  validateMicrosoftToken,
+  validateProviderToken,
   verifierCookie,
   verifyAppleIdentityToken,
 } from "~/provider-authentication/provider-authentication";
@@ -80,32 +77,12 @@ export const proveUnbound = Effect.fn(function* (id: string, verifier: string) {
   return Option.some(yield* Schema.decodeUnknownEffect(Schema.Int)(row.expires_at_ms));
 });
 
-const identityTokenPolicy = Schema.decodeSync(RequestBodyPolicy)({
+const AttemptNonce = Schema.Struct({ id: Schema.String, nonce: Schema.String });
+
+const appleBodyPolicy = Schema.decodeSync(RequestBodyPolicy)({
   maximumBytes: 12288,
   deadlineMilliseconds: 2000,
 });
-
-const webProviderPaths = {
-  google: providerPaths,
-  microsoft: microsoftProviderPaths,
-  apple: appleProviderPaths,
-} as const;
-
-const nativeApple = ({
-  provider,
-  carrier,
-}: Readonly<{ provider: AuthenticationProvider; carrier: WebSessionCarrier }>): boolean =>
-  provider === "apple" && carrier === "app";
-
-const startable = ({
-  environment,
-  provider,
-  native,
-}: Readonly<{
-  environment: Environment;
-  provider: AuthenticationProvider;
-  native: boolean;
-}>): boolean => native || providerConfiguration({ environment, provider }).configured;
 
 const StartInput = {
   browser: StartProviderAuthentication,
@@ -117,9 +94,7 @@ const startAttempt = Effect.fn(function* (
   environment: Environment,
   { provider, carrier }: Readonly<{ provider: AuthenticationProvider; carrier: WebSessionCarrier }>
 ) {
-  const native = nativeApple({ provider, carrier });
-
-  if (!startable({ environment, provider, native })) return unavailable();
+  const native = provider === "apple" && carrier === "app";
 
   const input = yield* boundedJsonBody({
     request,
@@ -192,9 +167,7 @@ const authorize = Effect.fn(function* (
 
   if (row === undefined) return appReturn(environment, provider);
 
-  const attempt = yield* Schema.decodeUnknownEffect(
-    Schema.Struct({ id: Schema.String, nonce: Schema.String })
-  )(row);
+  const attempt = yield* Schema.decodeUnknownEffect(AttemptNonce)(row);
 
   return redirectTo({
     location: authorizationUrl({
@@ -279,22 +252,12 @@ const rejectAttempt = Effect.fn(function* (
   yield* sql`UPDATE provider_attempts SET state='rejected' WHERE id=${id} AND state='exchanging'`;
 });
 
-const callbackIdentity = Effect.fn(function* (
-  provider: AuthenticationProvider,
-  evidence: Validation
-) {
-  if (provider === "google") return yield* validateGoogleToken(evidence);
-
-  if (provider === "microsoft") return yield* validateMicrosoftToken(evidence);
-
-  return yield* validateAppleToken(evidence);
-});
-
 const callback = Effect.fn(function* (
   request: Request,
   environment: Environment,
-  { provider, query }: Readonly<{ provider: AuthenticationProvider; query: URLSearchParams }>
+  provider: AuthenticationProvider
 ) {
+  const query = new URL(request.url).searchParams;
   const config = providerConfiguration({ environment, provider });
   const id = callbackState(query);
   const verifier = cookieVerifier({ request, cookieName: config.cookieName });
@@ -330,7 +293,7 @@ const callback = Effect.fn(function* (
     Effect.gen(function* () {
       if (!validCode(query)) return yield* Effect.fail("invalid");
 
-      return yield* Effect.timeout(callbackIdentity(provider, evidence), "10 seconds");
+      return yield* Effect.timeout(validateProviderToken(evidence), "10 seconds");
     })
   );
 
@@ -550,16 +513,16 @@ const getProvider = Effect.fn(function* (
   environment: Environment,
   provider: AuthenticationProvider
 ) {
-  const url = new URL(request.url);
+  const path = new URL(request.url).pathname;
 
-  if (url.pathname === providerPaths.disclosure) {
+  if (path === providerPaths.disclosure) {
     const { text, revision, policy } = webSignupDisclosure();
 
     return json({ text, revision, policy: { publicUrl: policy.publicUrl } });
   }
 
-  if (url.pathname === webProviderPaths[provider].callback) {
-    return yield* callback(request, environment, { provider, query: url.searchParams });
+  if (path === webProviderPaths[provider].callback) {
+    return yield* callback(request, environment, provider);
   }
 
   return invalidProvider();
@@ -575,7 +538,7 @@ const appleFormCallback = Effect.fn(function* (request: Request, environment: En
     return invalidProvider();
   }
 
-  const body = yield* readBoundedRequestBody(request, identityTokenPolicy).pipe(
+  const body = yield* readBoundedRequestBody(request, appleBodyPolicy).pipe(
     Effect.tapError((error) =>
       Effect.logDebug({
         component: "http",
@@ -589,9 +552,8 @@ const appleFormCallback = Effect.fn(function* (request: Request, environment: En
 
   if (Option.isNone(body)) return invalidProvider();
 
-  return formPostRedirect({
+  return appleFormRedirect({
     environment,
-    provider: "apple",
     form: new URLSearchParams(new TextDecoder().decode(body.value)),
   });
 });
@@ -609,17 +571,13 @@ const claimNativeApple = Effect.fn(function* (proof: typeof ProviderBrowserProof
 
   return row === undefined
     ? Option.none()
-    : Option.some(
-        yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ id: Schema.String, nonce: Schema.String })
-        )(row)
-      );
+    : Option.some(yield* Schema.decodeUnknownEffect(AttemptNonce)(row));
 });
 
 const completeNativeApple = Effect.fn(function* (request: Request, environment: Environment) {
   const input = yield* boundedJsonBody({
     request,
-    policy: identityTokenPolicy,
+    policy: appleBodyPolicy,
     schema: CompleteAppleAuthentication,
   });
 
@@ -683,7 +641,11 @@ const postProvider = Effect.fn(function* (
 
   const path = new URL(request.url).pathname;
 
-  if (path === paths.start) return yield* startAttempt(request, environment, { provider, carrier });
+  if (path === paths.start) {
+    return providerConfiguration({ environment, provider }).configured
+      ? yield* startAttempt(request, environment, { provider, carrier })
+      : unavailable();
+  }
 
   return yield* routeProvider(request, environment, {
     provider,

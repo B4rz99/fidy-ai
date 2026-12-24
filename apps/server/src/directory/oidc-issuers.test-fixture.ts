@@ -15,11 +15,15 @@ export const appleIdentityTokenUrl = "https://appleid.fixture.invalid/identity-t
 
 export const appleSigningIdentity = { teamId: "FIXTURETEAM", keyId: "FIXTUREKEY" } as const;
 
-export const AppleFixtureCode = Schema.Struct({
+export const AppleIdentityRequest = Schema.Struct({
   nonce: Schema.String,
   subject: Schema.String,
   audience: Schema.String,
   scenario: Schema.String,
+});
+
+export const AppleFixtureCode = Schema.Struct({
+  ...AppleIdentityRequest.fields,
   challenge: Schema.String,
   redirectUri: Schema.String,
 }).pipe(Schema.fromJsonString);

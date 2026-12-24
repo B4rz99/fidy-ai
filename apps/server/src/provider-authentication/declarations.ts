@@ -44,6 +44,12 @@ export const appleProviderPaths = {
   complete: "/web/providers/apple/complete",
 } as const;
 
+export const webProviderPaths = {
+  google: providerPaths,
+  microsoft: microsoftProviderPaths,
+  apple: appleProviderPaths,
+} as const;
+
 export const providerLinkPaths = {
   google: "/web/providers/google/link",
   microsoft: "/web/providers/microsoft/link",

@@ -1,5 +1,5 @@
-import { Effect, Option, Schema } from "effect";
-import { createLocalJWKSet, errors } from "jose";
+import { DateTime, Effect, Option, Schema } from "effect";
+import { type JWTPayload, createLocalJWKSet, errors, jwtVerify } from "jose";
 import { ProviderVerificationFailure } from "./token-contract";
 
 export const maximumSubjectLength = 255;
@@ -25,7 +25,7 @@ export const verificationRefusal = (
   reason: ProviderVerificationFailure["reason"]
 ): ProviderVerificationFailure => new ProviderVerificationFailure({ reason, cause: Option.none() });
 
-export const jwtVerificationFailure = (failure: unknown): ProviderVerificationFailure => {
+const jwtVerificationFailure = (failure: unknown): ProviderVerificationFailure => {
   if (isJwtExpired(failure)) return verificationRefusal("token_expired");
 
   if (isJwtClaimValidationFailed(failure)) {
@@ -67,7 +67,33 @@ export const signingKeySet = (
     )
   );
 
-export const issuanceRefusal = ({
+export const verifySignedToken = ({
+  token,
+  keys,
+  issuer,
+  audience,
+  current,
+}: Readonly<{
+  token: string;
+  keys: ReturnType<typeof createLocalJWKSet>;
+  issuer: string | Array<string>;
+  audience: string;
+  current: number;
+}>): Effect.Effect<JWTPayload, ProviderVerificationFailure> =>
+  Effect.tryPromise({
+    try: () =>
+      jwtVerify(token, keys, {
+        issuer,
+        audience,
+        algorithms: ["RS256"],
+        requiredClaims: ["iss", "sub", "aud", "exp", "iat", "nonce"],
+        clockTolerance: 0,
+        currentDate: DateTime.toDateUtc(DateTime.makeUnsafe(current)),
+      }),
+    catch: jwtVerificationFailure,
+  }).pipe(Effect.map(({ payload }) => payload));
+
+export const checkIssuance = ({
   nonce,
   issuedAt,
   expectedNonce,
@@ -77,10 +103,10 @@ export const issuanceRefusal = ({
   issuedAt: number;
   expectedNonce: string;
   current: number;
-}>): Option.Option<ProviderVerificationFailure> => {
-  if (nonce !== expectedNonce) return Option.some(verificationRefusal("nonce_mismatch"));
+}>): Effect.Effect<void, ProviderVerificationFailure> => {
+  if (nonce !== expectedNonce) return Effect.fail(verificationRefusal("nonce_mismatch"));
 
   return issuedAt * millisecondsPerSecond > current
-    ? Option.some(verificationRefusal("issued_in_future"))
-    : Option.none();
+    ? Effect.fail(verificationRefusal("issued_in_future"))
+    : Effect.void;
 };

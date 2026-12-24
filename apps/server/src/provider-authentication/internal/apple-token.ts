@@ -1,6 +1,6 @@
-import { Clock, ConfigProvider, DateTime, Effect, Option, Redacted, Schema } from "effect";
+import { Clock, ConfigProvider, Effect, Option, Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
-import { SignJWT, importPKCS8, jwtVerify } from "jose";
+import { SignJWT, importPKCS8 } from "jose";
 import { AppleSigningKeysHttp, ProviderOidcHttp } from "~/outbound-http/operations";
 import { AppleIdentityToken } from "~/provider-authentication/declarations";
 import type { ProviderConfiguration } from "~/provider-authentication/provider-authentication-contract";
@@ -8,12 +8,12 @@ import { loadApplePrivateKey } from "~/secret-material/operations";
 import { exchangeToken } from "./code-exchange";
 import { providerConfiguration } from "./configuration";
 import {
-  issuanceRefusal,
-  jwtVerificationFailure,
+  checkIssuance,
   maximumEmailLength,
   maximumSubjectLength,
   signingKeySet,
   verificationRefusal,
+  verifySignedToken,
 } from "./jwt";
 import type {
   ProviderVerificationFailure,
@@ -21,7 +21,7 @@ import type {
   VerifiedProviderIdentity,
 } from "./token-contract";
 
-export const appleIssuer = "https://appleid.apple.com";
+const appleIssuer = "https://appleid.apple.com";
 
 const successStatus = 200;
 
@@ -61,31 +61,24 @@ export const verifyAppleIdentityToken = Effect.fn("verifyAppleIdentityToken")(fu
   const keys = yield* signingKeys;
   const current = yield* Clock.currentTimeMillis;
 
-  const verified = yield* Effect.tryPromise({
-    try: () =>
-      jwtVerify(Redacted.value(token), keys, {
-        issuer: appleIssuer,
-        audience,
-        algorithms: ["RS256"],
-        requiredClaims: ["iss", "sub", "aud", "exp", "iat", "nonce"],
-        clockTolerance: 0,
-        currentDate: DateTime.toDateUtc(DateTime.makeUnsafe(current)),
-      }),
-    catch: jwtVerificationFailure,
+  const payload = yield* verifySignedToken({
+    token: Redacted.value(token),
+    keys,
+    issuer: appleIssuer,
+    audience,
+    current,
   });
 
-  const claims = yield* Schema.decodeUnknownEffect(Claims)(verified.payload).pipe(
+  const claims = yield* Schema.decodeUnknownEffect(Claims)(payload).pipe(
     Effect.mapError(() => verificationRefusal("claims_invalid"))
   );
 
-  const refused = issuanceRefusal({
+  yield* checkIssuance({
     nonce: claims.nonce,
     issuedAt: claims.iat,
     expectedNonce: nonce,
     current,
   });
-
-  if (Option.isSome(refused)) return yield* refused.value;
 
   return {
     issuer: appleIssuer,

@@ -7,17 +7,15 @@ import { AsyncResult } from "effect/reactivity";
 import { type JSX, type ReactNode, useState } from "react";
 import { Alert } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
-import { AccessAction, AccessBack, AccessConsent, AccessHeading } from "@/ui/components/access";
-import { ProviderIcon } from "@/ui/components/provider-icon";
+import {
+  AccessAction,
+  AccessBack,
+  AccessConsent,
+  AccessHeading,
+  AccessProviders,
+} from "@/ui/components/access";
+import { providerLabels } from "@/ui/components/provider-labels";
 import { closeProviderReturn, useProviderAuthentication } from "./controller";
-
-const providers: ReadonlyArray<AuthenticationProvider> = ["apple", "google", "microsoft"];
-
-const providerName: Readonly<Record<AuthenticationProvider, string>> = {
-  apple: "Apple",
-  google: "Google",
-  microsoft: "Microsoft",
-};
 
 const canContinue = (intent: "signup" | "login", accepted: boolean, ready: boolean): boolean =>
   intent === "login" || (accepted && ready);
@@ -82,29 +80,16 @@ const EditingForm = ({ intent, setIntent, start, children }: EditingFormProps): 
   return (
     <>
       {intent === "signup" && <ConsentNotice accepted={accepted} setAccepted={setAccepted} />}
-      <div data-access-providers="">
-        <p>Continúa con</p>
-        <div>
-          {providers.map((provider) => (
-            <AccessAction
-              kind="provider"
-              key={provider}
-              aria-label={`Continuar con ${providerName[provider]}`}
-              title={providerName[provider]}
-              disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
-              onClick={() =>
-                start(
-                  provider,
-                  intent,
-                  AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
-                )
-              }
-            >
-              <ProviderIcon provider={provider} />
-            </AccessAction>
-          ))}
-        </div>
-      </div>
+      <AccessProviders
+        disabled={!canContinue(intent, accepted, AsyncResult.isSuccess(disclosure))}
+        choose={(provider) =>
+          start(
+            provider,
+            intent,
+            AsyncResult.isSuccess(disclosure) ? disclosure.value.revision : ""
+          )
+        }
+      />
       {intent === "login" ? children : null}
       {router.state.location.search.resume === undefined && (
         <p data-access-join="">
@@ -164,8 +149,8 @@ const AttemptStatus = ({
       <>
         <p role="alert">
           No pudimos confirmar el acceso. La cuenta podría haberse creado. Inicia sesión con{" "}
-          {providerName[provider]} para comprobarlo. El código de recuperación perdido no se vuelve
-          a mostrar.
+          {providerLabels[provider]} para comprobarlo. El código de recuperación perdido no se
+          vuelve a mostrar.
         </p>
         <Button
           onClick={() => {
@@ -188,7 +173,7 @@ const PopupBlocked = ({
     <Alert variant="warning">
       <div className="grid gap-2 p-1.5 text-base">
         <strong className="font-semibold">
-          No pudimos abrir la ventana de {providerName[provider]}
+          No pudimos abrir la ventana de {providerLabels[provider]}
         </strong>
         <p>
           Si tu navegador bloqueó la ventana, permite las ventanas emergentes para Fidy y vuelve a

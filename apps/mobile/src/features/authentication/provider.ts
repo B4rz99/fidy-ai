@@ -108,7 +108,7 @@ const approveWithApple = Effect.fn("approveWithApple")(function* (
 
   const outcome = yield* surfaces.apple
     .signIn(nonce)
-    .pipe(Effect.catch(logged("The Apple sheet did not open", "Unavailable")));
+    .pipe(Effect.mapError(() => failure("Unavailable")));
 
   if (!Predicate.isTagged(outcome, "Signed")) return yield* failure("ApprovalCancelled");
 

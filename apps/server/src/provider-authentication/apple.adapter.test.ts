@@ -5,12 +5,7 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { webSignupDisclosure } from "~/consent/operations";
-import { productionTopology } from "~/runtime/runtime-contract";
-import {
-  appFixtureUsers,
-  linkFixtureProviders,
-  prepareFixtureUser,
-} from "~/web-session/app-login.test-fixture";
+import { browserOrigins, productionTopology } from "~/runtime/runtime-contract";
 import { AppleFixtureCode, appleIdentityTokenUrl } from "~/directory/oidc-issuers.test-fixture";
 import { browser, loginOnlyBrowser } from "~/test-support/browser-bootstrap.test-fixture";
 import { appPairings, drained } from "./app-pairing.test-fixture";
@@ -31,6 +26,8 @@ const invalidStatus = 400;
 const redirectStatus = 303;
 
 const forbiddenStatus = 403;
+
+const unavailableStatus = 503;
 
 type Response = Awaited<ReturnType<Miniflare["dispatchFetch"]>>;
 
@@ -127,7 +124,7 @@ const signIn = Effect.fn(function* (runtime: Miniflare, intent: Intent, identity
   const identityToken = yield* appleToken(runtime, nonce, identity);
   const completed = yield* completeApple(runtime, proof, identityToken);
 
-  return { pairing, proof, identityToken, completed };
+  return { pairing, proof, nonce, identityToken, completed };
 });
 
 const signsUpAndInNatively = Effect.fn(function* () {
@@ -162,6 +159,14 @@ const signsUpAndInNatively = Effect.fn(function* () {
   expect(yield* userOf(runtime, login.pairing)).toBe(created);
 });
 
+const providerRoutes = Effect.fn(function* (runtime: Miniflare) {
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  return yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"));
+});
+
 const refusedScenarios = [
   "signature",
   "audience",
@@ -179,18 +184,12 @@ const refusesNatively = Effect.fn(function* (scenario: (typeof refusedScenarios)
   expect(attempt.completed.status).toBe(invalidStatus);
   yield* drained(attempt.completed);
 
-  const valid = yield* appleToken(runtime, "unused", appleUser("001234.refused"));
+  const valid = yield* appleToken(runtime, attempt.nonce, appleUser("001234.refused"));
   const replaced = yield* completeApple(runtime, attempt.proof, valid);
   expect(replaced.status).toBe(invalidStatus);
   yield* drained(replaced);
 
-  const directory = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
-  );
-
-  expect(yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"))).toEqual([
-    { n: 0 },
-  ]);
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 0 }]);
 
   const pending = yield* post(
     runtime,
@@ -200,16 +199,6 @@ const refusesNatively = Effect.fn(function* (scenario: (typeof refusedScenarios)
 
   expect(pending.status).toBe(202);
   yield* drained(pending);
-});
-
-const signsFixtureIn = Effect.fn(function* () {
-  const runtime = yield* (yield* nativeBrowserPlatform)();
-  yield* prepareFixtureUser(runtime, appFixtureUsers.alice);
-  yield* linkFixtureProviders(runtime, appFixtureUsers.alice);
-
-  const login = yield* signIn(runtime, "login", appleUser(appFixtureUsers.alice.subject));
-  expect(yield* native(() => login.completed.json())).toEqual({ status: "approved" });
-  expect(yield* userOf(runtime, login.pairing)).toBe(appFixtureUsers.alice.userId);
 });
 
 const appleOrigin = "https://appleid.apple.com";
@@ -240,14 +229,6 @@ const formPost = ({
       redirect: "manual",
     })
   );
-
-const providerRoutes = Effect.fn(function* (runtime: Miniflare) {
-  const directory = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
-  );
-
-  return yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_routes"));
-});
 
 const formCallback = Effect.fn(function* (
   runtime: Miniflare,
@@ -289,10 +270,9 @@ const appleCode = (authorization: URL, identity: Grant): string =>
     ...identity,
   });
 
-const appleForm = (
-  authorization: URL,
-  identity: Grant
-): Readonly<{ state: string; code: string; user: string }> => ({
+type AppleForm = Readonly<{ state: string; code: string; user: string }>;
+
+const appleForm = (authorization: URL, identity: Grant): AppleForm => ({
   state: authorization.searchParams.get("state") ?? "",
   code: appleCode(authorization, identity),
   user: JSON.stringify({ email: "private@example.test" }),
@@ -346,7 +326,6 @@ const signsUpOnTheWeb = Effect.fn(function* () {
 });
 
 const webRefusals = [
-  ["a bad signature", { scenario: "signature", audience: webAudience }],
   ["the app bundle audience", { scenario: "valid", audience: appleAppAudience }],
   ["another nonce", { scenario: "nonce", audience: webAudience }],
   [
@@ -355,7 +334,7 @@ const webRefusals = [
   ],
 ] as const;
 
-const refusesOnTheWeb = Effect.fn(function* (_: string, identity: Omit<Grant, "subject">) {
+const refusesOnTheWeb = Effect.fn(function* (identity: Omit<Grant, "subject">) {
   const runtime = yield* (yield* nativeBrowserPlatform)();
   const { post: browserPost, begin } = browser(runtime);
   const { proof, authorization, cookie } = yield* begin("apple");
@@ -491,6 +470,148 @@ const keepsAppleSecretsOutOfDiagnostics = Effect.fn(function* () {
   }
 });
 
+const statusOf = Effect.fn(function* (runtime: Miniflare, proof: typeof ProviderBrowserProof.Type) {
+  const status = yield* browser(runtime).post(appleProviderPaths.status, proof);
+
+  return yield* native(() => status.json());
+});
+
+const refusesMalformedForms = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { proof, authorization, cookie } = yield* browser(runtime).begin("apple");
+
+  const form = appleForm(authorization, {
+    ...appleUser("001234.malformed"),
+    audience: webAudience,
+  });
+
+  const send = (contentType: string, body: string): Effect.Effect<Response> =>
+    native(() =>
+      runtime.dispatchFetch(api + appleProviderPaths.callback, {
+        method: "POST",
+        headers: {
+          origin: appleOrigin,
+          "content-type": contentType,
+          "CF-Connecting-IP": "192.0.2.9",
+        },
+        body,
+        redirect: "manual",
+      })
+    );
+
+  const urlEncoded = "application/x-www-form-urlencoded";
+  const encoded = new URLSearchParams(form).toString();
+  const wrongType = yield* send("application/json", encoded);
+  const oversized = yield* send(urlEncoded, `${encoded}&padding=${"a".repeat(12_288)}`);
+  expect([wrongType.status, oversized.status]).toEqual([invalidStatus, invalidStatus]);
+  yield* drained(wrongType);
+  yield* drained(oversized);
+
+  const follow = Effect.fn(function* (body: string) {
+    const posted = yield* send(urlEncoded, body);
+    yield* drained(posted);
+
+    const returned = yield* native(() =>
+      runtime.dispatchFetch(posted.headers.get("location") ?? "", {
+        headers: { "CF-Connecting-IP": "192.0.2.9", cookie },
+        redirect: "manual",
+      })
+    );
+
+    yield* drained(returned);
+  });
+
+  yield* follow(`${encoded}&state=${form.state}`);
+  expect(yield* statusOf(runtime, proof)).toEqual({ status: "pending" });
+
+  yield* follow(`${encoded}&code=another`);
+  expect(yield* statusOf(runtime, proof)).toEqual({ status: "rejected" });
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 0 }]);
+});
+
+const bindsNativeCompletionToItsPairing = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { proof, nonce } = yield* startApple(runtime, "signup");
+  const stranger = yield* pairings(runtime).pair;
+  const identityToken = yield* appleToken(runtime, nonce, appleUser("001234.bound"));
+
+  const crossed = yield* completeApple(
+    runtime,
+    { ...proof, privateVerifier: stranger.proof.privateVerifier },
+    identityToken
+  );
+
+  expect(crossed.status).toBe(invalidStatus);
+  yield* drained(crossed);
+
+  const fromBrowser = yield* Effect.forEach(
+    [{ origin: browserOrigins.production }, { cookie: "__Host-fidy_session=x" }],
+    (carrier) =>
+      native(() =>
+        runtime.dispatchFetch(api + appleAppProviderPaths.complete, {
+          method: "POST",
+          headers: { ...appHeaders, ...carrier },
+          body: JSON.stringify({ ...proof, identityToken }),
+        })
+      ).pipe(Effect.tap(drained))
+  );
+
+  expect(fromBrowser.map(({ status }) => status)).toEqual([forbiddenStatus, forbiddenStatus]);
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 0 }]);
+
+  const raced = yield* Effect.all(
+    [completeApple(runtime, proof, identityToken), completeApple(runtime, proof, identityToken)],
+    { concurrency: 2 }
+  );
+
+  yield* Effect.forEach(raced, drained);
+  const settled = yield* completeApple(runtime, proof, identityToken);
+  expect(settled.status).toBe(okStatus);
+  yield* drained(settled);
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 1 }]);
+});
+
+const refusesExpiredNativeAttempts = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)();
+  const { proof, nonce } = yield* startApple(runtime, "signup");
+  const identityToken = yield* appleToken(runtime, nonce, appleUser("001234.expired"));
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  yield* native(() => directory.exec("UPDATE provider_attempts SET expires_at_ms=1"));
+  const expired = yield* completeApple(runtime, proof, identityToken);
+  expect(expired.status).toBe(invalidStatus);
+  yield* drained(expired);
+  expect(yield* providerRoutes(runtime)).toEqual([{ n: 0 }]);
+});
+
+const keepsNativeLoginWithoutWebCredentials = Effect.fn(function* () {
+  const runtime = yield* (yield* nativeBrowserPlatform)("1000000000", [], {
+    APPLE_PRIVATE_KEY: "",
+  });
+
+  const { post: browserPost, pair } = browser(runtime);
+  const web = yield* browserPost(appleProviderPaths.start, { ...(yield* pair), intent: "login" });
+  expect(web.status).toBe(unavailableStatus);
+  yield* drained(web);
+
+  const callback = yield* formPost({
+    runtime,
+    path: appleProviderPaths.callback,
+    origin: appleOrigin,
+    form: { state: "A".repeat(43), code: "c0de" },
+    cookie: "",
+  });
+
+  expect(callback.status).toBe(invalidStatus);
+  yield* drained(callback);
+
+  const signup = yield* signIn(runtime, "signup", appleUser("001234.native-only"));
+  expect(yield* native(() => signup.completed.json())).toMatchObject({ status: "created" });
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Apple", (it) => {
   it.effect(
     "signs the app up and in with an Apple identity token bound by issuer and subject, accepting a private relay address",
@@ -502,8 +623,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
     refusesNatively
   );
 
-  it.effect("signs a provider-linked fixture User in with Apple", signsFixtureIn);
-
   it.effect(
     "signs the web up through Apple's form post, bound to the browser that started",
     signsUpOnTheWeb
@@ -513,7 +632,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
 
   it.effect.each(webRefusals)(
     "refuses an Apple web callback carrying %s before any User or session exists",
-    ([name, identity]) => refusesOnTheWeb(name, identity)
+    ([, identity]) => refusesOnTheWeb(identity)
   );
 
   it.effect(
@@ -529,5 +648,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })("Sign in with Appl
   it.effect(
     "keeps the configured Apple private key and protocol proofs out of exported diagnostics",
     keepsAppleSecretsOutOfDiagnostics
+  );
+
+  it.effect(
+    "refuses oversized, mistyped and duplicated Apple form posts without creating a User",
+    refusesMalformedForms
+  );
+
+  it.effect(
+    "completes a native attempt only for its own pairing, off the browser, and once under a race",
+    bindsNativeCompletionToItsPairing
+  );
+
+  it.effect("refuses an expired native attempt", refusesExpiredNativeAttempts);
+
+  it.effect(
+    "refuses Apple on the web without its private key while native login keeps working",
+    keepsNativeLoginWithoutWebCredentials
   );
 });

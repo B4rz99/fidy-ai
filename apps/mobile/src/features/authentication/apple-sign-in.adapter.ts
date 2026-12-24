@@ -17,7 +17,9 @@ const signIn = (nonce: string): Effect.Effect<AppleOutcome, NativeActionFailed> 
   ).pipe(
     Effect.flatMap(({ identityToken }) =>
       identityToken === null
-        ? Effect.fail(NativeActionFailed.make({}))
+        ? Effect.logWarning("The Apple sheet returned no identity token").pipe(
+            Effect.andThen(Effect.fail(NativeActionFailed.make({})))
+          )
         : Effect.succeed<AppleOutcome>(
             AppleSigned.make({ identityToken: Redacted.make(identityToken) })
           )

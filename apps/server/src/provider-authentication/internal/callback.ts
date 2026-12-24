@@ -83,16 +83,15 @@ const redirectHeaders = ({
     : headers;
 };
 
-const formPostParameters = ["state", "code", "error"] as const;
+const appleFormParameters = ["state", "code", "error"] as const;
 
-export const formPostRedirect = ({
+export const appleFormRedirect = ({
   environment,
-  provider,
   form,
-}: Omit<ProviderReturn, "carrier"> & Readonly<{ form: URLSearchParams }>): Response => {
-  const location = new URL(providerConfiguration({ environment, provider }).redirectUri);
+}: Readonly<{ environment: ProviderConfiguration; form: URLSearchParams }>): Response => {
+  const location = new URL(providerConfiguration({ environment, provider: "apple" }).redirectUri);
   location.search = new URLSearchParams(
-    formPostParameters.flatMap((name) => form.getAll(name).map((value) => [name, value]))
+    appleFormParameters.flatMap((name) => form.getAll(name).map((value) => [name, value]))
   ).toString();
 
   return new Response(null, {

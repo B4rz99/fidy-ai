@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     projects: ["./vitest.pure.config.ts", "./vitest.config.ts"],
+    isolate: false,
     coverage: {
       provider: "istanbul",
       enabled: true,

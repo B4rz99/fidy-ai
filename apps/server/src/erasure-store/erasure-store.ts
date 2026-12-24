@@ -1,7 +1,11 @@
 import { type ErasureRegistryNamespace, erasureRegistryName } from "~/erasure/erasure-contract";
 import type { OwnedStatement } from "~/owner-write/declarations";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import {
+  preserveStoreAlarm,
+  withObjectCallLimit,
+  withStoreCapacity,
+} from "~/runtime/sqlite/sqlite";
 import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
 import { Clock, Effect, Schema } from "effect";
 import {
@@ -104,7 +108,7 @@ export const fenceErasureParticipant = Effect.fn(function* (
 
   const confirmed = yield* Effect.tryPromise((signal) =>
     users.getByName(handoff.userId).fetch(confirmHandoffUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (confirmed.status !== acknowledged) return new Response(null, { status: conflictStatus });
 
@@ -167,7 +171,7 @@ export const handleSharedCleanup = Effect.fn(function* <R, E>(
     registry
       .getByName(erasureRegistryName)
       .fetch(confirmCleanupUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (!permission.ok) return refused();
 

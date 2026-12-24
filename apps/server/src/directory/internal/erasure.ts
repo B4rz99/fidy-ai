@@ -11,7 +11,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { cancelProviderHandoff } from "./reservations";
 import { forgetCallers } from "~/onboarding/onboarding";
 import { UserId } from "~/identity/model.pure";
-import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { withObjectCallLimit, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 
 const pageSize = 8;
 
@@ -32,7 +32,7 @@ export const reconcileErasedHandoffs = Effect.fn(function* (
     (row) =>
       Schema.decodeUnknownEffect(Schema.String)(row.id).pipe(
         Effect.flatMap((id) => cancelProviderHandoff(id, users)),
-        Effect.timeout("5 seconds"),
+        withObjectCallLimit,
         Effect.result
       ),
     { concurrency: 4, discard: true }
@@ -144,7 +144,7 @@ export const inspectDirectoryScope = Effect.fn(function* (
     registry
       .getByName(erasureRegistryName)
       .fetch("https://erasure.invalid/case/confirm-scope", { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (permission.status !== acknowledged || admission.custodian === "Resend") {
     return new Response(null, { status: 409 });

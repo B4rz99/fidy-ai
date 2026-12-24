@@ -2,7 +2,7 @@ import { PendingRead } from "@/ui/components/pending-read";
 import { SubscriptionCancellationManagement } from "./cancellation";
 import { cancellationManagementAtom, subscriptionStatusQuery } from "./cancellation-command";
 import { Button } from "@/ui/components/button";
-import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
+import { Alert, AlertActions, AlertTitle } from "@/ui/components/alert";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { lazyRouteComponent, useRouter } from "@tanstack/react-router";
 import { Data, Array as EffectArray, Match, Option, Predicate } from "effect";
@@ -308,11 +308,11 @@ const ReadyOffers = ({ offers, gateway, standing }: ReadyOffersProps): JSX.Eleme
 const AuthenticationRequired = (): JSX.Element => (
   <Alert>
     <AlertTitle>Inicia sesión para activar Pro</AlertTitle>
-    <AlertDescription>
+    <AlertActions>
       <Button render={<a aria-label="Iniciar sesión" href="/login" />} size="sm">
         Iniciar sesión
       </Button>
-    </AlertDescription>
+    </AlertActions>
   </Alert>
 );
 

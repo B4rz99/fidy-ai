@@ -93,7 +93,7 @@
 }
 [data-access-principal] [data-access-heading] {
   font-size: 34px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 [data-access-intro] {
   font-size: 14px;
@@ -605,6 +605,9 @@
 }
 [data-access-flow] [data-access-action="primary"] {
   margin-top: 12px;
+}
+[data-access-flow] [data-access-input] + [data-access-action="primary"] {
+  margin-top: 24px;
 }
 [data-access-flow] [data-access-code] {
   margin: 24px 0 10px;

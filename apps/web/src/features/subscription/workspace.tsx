@@ -171,43 +171,34 @@ export const SubscriptionSummary = ({
   checkout: boolean;
   paid: boolean;
   granted: boolean;
-}>): JSX.Element => (
-  <aside
-    className="subscription-summary"
-    aria-label={paid ? "Sobre tu acceso" : "Tu elección"}
-    data-checkout={checkout}
-  >
-    {paid ? (
-      <ActiveAccessSummary granted={granted} />
-    ) : (
-      <>
-        {Option.match(offer, {
-          onNone: () => null,
-          onSome: (selected) => (
-            <>
-              <h2>Tu elección</h2>
-              <SelectedOffer offer={selected} />
-              {checkout ? (
-                <div className="subscription-renewal">
-                  <HugeiconsIcon
-                    icon={Refresh04Icon}
-                    size={34}
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <h3>Renovación automática</h3>
-                    <p>{selected.cancellationText}</p>
-                  </div>
-                </div>
-              ) : null}
-            </>
-          ),
-        })}
-      </>
-    )}
-  </aside>
-);
+}>): JSX.Element => {
+  if (paid) {
+    return (
+      <aside className="subscription-summary" aria-label="Sobre tu acceso" data-checkout={checkout}>
+        <ActiveAccessSummary granted={granted} />
+      </aside>
+    );
+  }
+
+  return Option.match(offer, {
+    onNone: () => <></>,
+    onSome: (selected) => (
+      <aside className="subscription-summary" aria-label="Tu elección" data-checkout={checkout}>
+        <h2>Tu elección</h2>
+        <SelectedOffer offer={selected} />
+        {checkout ? (
+          <div className="subscription-renewal">
+            <HugeiconsIcon icon={Refresh04Icon} size={34} strokeWidth={1.5} aria-hidden="true" />
+            <div>
+              <h3>Renovación automática</h3>
+              <p>{selected.cancellationText}</p>
+            </div>
+          </div>
+        ) : null}
+      </aside>
+    ),
+  });
+};
 
 const statusIcons = {
   pending: Time02Icon,

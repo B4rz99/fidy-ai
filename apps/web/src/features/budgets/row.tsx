@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CreditCardIcon, PencilIcon } from "@hugeicons/core-free-icons";
+import { PencilIcon } from "@hugeicons/core-free-icons";
 import { Option } from "effect";
 import { type JSX } from "react";
 import type { SaveState } from "./model";
@@ -8,7 +8,6 @@ import { formatMoneyInput, moneyInputError } from "@/transport/money-input";
 import { Button } from "@/ui/components/button";
 import { BudgetSpending } from "./spending";
 import { AmountInput } from "@/ui/components/amount-input";
-import { IconIndicator } from "@/ui/components/icon-indicator";
 import { BudgetBalance, BudgetMeter } from "@/ui/components/budget-meter";
 import {
   type BudgetStatus,
@@ -119,7 +118,6 @@ const BudgetRowLabel = ({
   onSettings,
 }: Pick<RowProps, "category" | "disabled" | "onSettings">): JSX.Element => (
   <div className="budget-row-label flex min-w-0 items-center gap-2">
-    <IconIndicator icon={CreditCardIcon} tone="peach" appearance="category" />
     <span className="budget-name" title={category.label}>
       {category.label}
     </span>

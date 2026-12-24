@@ -5,7 +5,7 @@ import { type CaptureHistoryVersion, ManualCaptureContext } from "./manual-captu
 import { TransactionPeriodControls } from "./period-controls";
 import { RefreshButton } from "@/ui/components/refresh-button";
 import { WorkspaceHeader as SharedHeader } from "@/ui/components/workspace-layout";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { Suspense, use, useState } from "react";
 import { PendingRead } from "@/ui/components/pending-read";
 import type { TransactionCorrections } from "./corrections";
@@ -410,7 +410,6 @@ const WorkspacePanel = (props: PanelProps): JSX.Element => {
       partial={props.continuation !== "complete"}
       transactions={props.transactions}
       locale={props.currentUser.locale}
-      timeZone={props.currentUser.timeZone}
     />
   );
 };
@@ -1100,7 +1099,6 @@ export const TransactionWorkspace = (source: WorkspaceProps): JSX.Element => {
   return (
     <>
       {confirmation}
-      <Toaster position="bottom-right" richColors />
       <TransactionSurface panelOpen={editing || Predicate.isTagged(activePanel, "Detail")}>
         <WorkspaceHeader
           disabled={editing || (!props.editable && !props.readOnly)}

@@ -1,7 +1,5 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
-import { UserGroupIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { RefreshButton } from "@/ui/components/refresh-button";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -150,9 +148,6 @@ const needsRetry = (listing: CanonicalQueryState<OAuthConnectionList, unknown>):
 
 const ManagementHeading = (): JSX.Element => (
   <div className="settings-access-heading">
-    <span className="settings-section-icon">
-      <HugeiconsIcon icon={UserGroupIcon} size={28} strokeWidth={1.5} aria-hidden="true" />
-    </span>
     <h2 className="settings-section-title" id="connected-agents-title">
       Agentes conectados
     </h2>

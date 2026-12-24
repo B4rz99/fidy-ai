@@ -3,9 +3,7 @@ import { PendingRead } from "@/ui/components/pending-read";
 import {
   Cancel01Icon,
   CreditCardIcon,
-  CrownIcon,
   HelpCircleIcon,
-  InformationCircleIcon,
   Refresh04Icon,
   SmartPhone01Icon,
   Tick02Icon,
@@ -78,7 +76,6 @@ export const OfferSelection = ({
                 <span>{offer.selectionLabel}</span>
               </span>
               <span className="subscription-offer-price">{offer.moneyText}</span>
-              <span className="subscription-offer-period">por {offer.billingUnit}</span>
             </Button>
           </div>
         );
@@ -136,29 +133,32 @@ const SelectedOffer = ({
   offer,
 }: Readonly<{ offer: SubscriptionOfferPresentation }>): JSX.Element => (
   <div className="subscription-summary-offer">
-    <span className="subscription-status-icon subscription-status-success" aria-hidden="true">
-      <HugeiconsIcon icon={CrownIcon} size={34} strokeWidth={1.5} />
-    </span>
-    <div>
-      <h3>Pro {offer.selectionLabel}</h3>
-      <p className="subscription-summary-price">
-        {offer.moneyText}
-        <span> / {offer.billingUnit}</span>
-      </p>
-    </div>
+    <h3>Pro {offer.selectionLabel}</h3>
+    <p className="subscription-summary-price">
+      {offer.moneyText}
+      <span> / {offer.billingUnit}</span>
+    </p>
   </div>
 );
 
-const ActiveAccessSummary = ({ granted }: Readonly<{ granted: boolean }>): JSX.Element => (
-  <>
-    <HugeiconsIcon icon={InformationCircleIcon} size={32} strokeWidth={1.5} aria-hidden="true" />
+const CheckoutSummary = ({
+  offer,
+}: Readonly<{ offer: SubscriptionOfferPresentation }>): JSX.Element => (
+  <aside className="subscription-summary" aria-label="Tu elección">
+    <h2>Tu elección</h2>
+    <SelectedOffer offer={offer} />
+    <div className="subscription-renewal">
+      <h3>Renovación automática</h3>
+      <p>{offer.cancellationText}</p>
+    </div>
+  </aside>
+);
+
+const PaidAccessSummary = (): JSX.Element => (
+  <aside className="subscription-summary" aria-label="Sobre tu acceso">
     <h2>Sobre tu acceso</h2>
-    {granted ? (
-      <p>Tu acceso Pro está activo.</p>
-    ) : (
-      <p>Un intento pendiente no significa que el pago esté aprobado.</p>
-    )}
-  </>
+    <p>Un intento pendiente no significa que el pago esté aprobado.</p>
+  </aside>
 );
 
 export const SubscriptionSummary = ({
@@ -172,32 +172,9 @@ export const SubscriptionSummary = ({
   paid: boolean;
   granted: boolean;
 }>): JSX.Element => {
-  if (paid) {
-    return (
-      <aside className="subscription-summary" aria-label="Sobre tu acceso" data-checkout={checkout}>
-        <ActiveAccessSummary granted={granted} />
-      </aside>
-    );
-  }
+  if (paid) return granted ? <></> : <PaidAccessSummary />;
 
-  return Option.match(offer, {
-    onNone: () => <></>,
-    onSome: (selected) => (
-      <aside className="subscription-summary" aria-label="Tu elección" data-checkout={checkout}>
-        <h2>Tu elección</h2>
-        <SelectedOffer offer={selected} />
-        {checkout ? (
-          <div className="subscription-renewal">
-            <HugeiconsIcon icon={Refresh04Icon} size={34} strokeWidth={1.5} aria-hidden="true" />
-            <div>
-              <h3>Renovación automática</h3>
-              <p>{selected.cancellationText}</p>
-            </div>
-          </div>
-        ) : null}
-      </aside>
-    ),
-  });
+  return checkout && Option.isSome(offer) ? <CheckoutSummary offer={offer.value} /> : <></>;
 };
 
 const statusIcons = {
@@ -247,43 +224,38 @@ const RecentAttempts = ({
   attempts,
 }: Readonly<{ attempts: SubscriptionStatus["recentAttempts"] }>): JSX.Element => (
   <section className="subscription-history" aria-labelledby="subscription-history-title">
-    <span className="subscription-status-icon" aria-hidden="true">
-      <HugeiconsIcon icon={CreditCardIcon} size={32} strokeWidth={1.5} />
-    </span>
-    <div className="subscription-history-body">
-      <h2 id="subscription-history-title">Intentos de cobro recientes</h2>
-      <Table aria-labelledby="subscription-history-title" tabIndex={0}>
-        <TableHeader>
-          <TableRow>
-            {["Fecha", "Período", "Importe", "Estado"].map((label) => (
-              <TableHead key={label} scope="col">
-                {label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {attempts.map((attempt) => (
-            <TableRow key={attempt.id}>
-              <TableCell>
-                <time dateTime={DateTime.formatIso(attempt.createdAt)}>
-                  {attemptDateFormatter.format(attempt.createdAt.epochMilliseconds)}
-                </time>
-              </TableCell>
-              <TableCell>{periodLabels[attempt.billingPeriod]}</TableCell>
-              <TableCell>
-                {formatMoneyWithCompactCode({ locale: "es-CO", money: attempt.money })}
-              </TableCell>
-              <TableCell>
-                <span className="subscription-attempt-status" data-status={attempt.status}>
-                  {attemptLabels[attempt.status]}
-                </span>
-              </TableCell>
-            </TableRow>
+    <h2 id="subscription-history-title">Intentos de cobro recientes</h2>
+    <Table aria-labelledby="subscription-history-title" tabIndex={0}>
+      <TableHeader>
+        <TableRow>
+          {["Fecha", "Período", "Importe", "Estado"].map((label) => (
+            <TableHead key={label} scope="col">
+              {label}
+            </TableHead>
           ))}
-        </TableBody>
-      </Table>
-    </div>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {attempts.map((attempt) => (
+          <TableRow key={attempt.id}>
+            <TableCell>
+              <time dateTime={DateTime.formatIso(attempt.createdAt)}>
+                {attemptDateFormatter.format(attempt.createdAt.epochMilliseconds)}
+              </time>
+            </TableCell>
+            <TableCell>{periodLabels[attempt.billingPeriod]}</TableCell>
+            <TableCell>
+              {formatMoneyWithCompactCode({ locale: "es-CO", money: attempt.money })}
+            </TableCell>
+            <TableCell>
+              <span className="subscription-attempt-status" data-status={attempt.status}>
+                {attemptLabels[attempt.status]}
+              </span>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   </section>
 );
 
@@ -342,16 +314,6 @@ const ReadyStanding = ({
   return (
     <>
       <section className="subscription-standing" aria-label="Estado de la suscripción">
-        <span
-          className={`subscription-status-icon${accessTier === "pro" ? "" : " subscription-status-success"}`}
-          aria-hidden="true"
-        >
-          <HugeiconsIcon
-            icon={accessTier === "pro" ? CrownIcon : Tick02Icon}
-            size={32}
-            strokeWidth={1.5}
-          />
-        </span>
         <div className="subscription-standing-copy">
           <h2>
             Tu acceso:{" "}

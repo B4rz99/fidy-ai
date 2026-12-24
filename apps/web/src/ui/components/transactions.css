@@ -351,30 +351,6 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-[data-transaction-slot~="transaction-summary-count"] {
-  margin-block: 20px;
-  color: var(--muted-foreground);
-}
-[data-transaction-slot~="transaction-summary-facts"] > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--transaction-line);
-}
-[data-transaction-slot~="transaction-workspace"]
-  [data-transaction-slot~="transaction-summary-facts"]
-  dt,
-[data-transaction-slot~="transaction-workspace"]
-  [data-transaction-slot~="transaction-summary-facts"]
-  dd {
-  font-size: 12px;
-  font-weight: 400;
-}
-[data-transaction-slot~="transaction-summary-facts"] dd {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
 @media (hover: hover) and (pointer: fine) {
   [data-transaction-slot~="transaction-workspace"]
     .transaction-ledger
@@ -833,20 +809,6 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   [data-transaction-slot~="transaction-summary-totals"]
   dd {
   font-size: 26px;
-}
-[data-transaction-slot~="transaction-summary-count"] {
-  margin: 3px 0 21px;
-  font-size: 12px;
-}
-[data-transaction-slot~="transaction-summary-facts"] > div {
-  border: 0;
-}
-[data-transaction-slot~="transaction-summary"]
-  > [data-transaction-slot~="transaction-summary-facts"]
-  > div:first-child {
-  border-top: 1px solid var(--transaction-line);
-  margin-top: 15px;
-  padding-top: 23px;
 }
 [data-transaction-slot~="transaction-search-toolbar"] {
   margin-bottom: 20px;

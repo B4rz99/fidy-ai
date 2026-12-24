@@ -120,7 +120,7 @@ const CancellationActions = ({
   }
 
   return Option.match(current.paid, {
-    onNone: () => <p>No tienes una suscripción pagada con renovaciones para cancelar.</p>,
+    onNone: () => <></>,
     onSome: (paid) =>
       reviewing && !current.uncertain ? (
         <CancellationReview
@@ -154,6 +154,13 @@ const UncertainCancellation = (): JSX.Element => (
   </PaymentFeedback>
 );
 
+const nothingToCancel = (current: CancellationManagement): boolean =>
+  Option.isNone(current.paid) &&
+  Option.isNone(current.cancellation) &&
+  !current.unavailable &&
+  !current.uncertain &&
+  !current.busy;
+
 export const SubscriptionCancellationManagement = ({
   command,
 }: Readonly<{ command: CancellationCommand }>): JSX.Element => {
@@ -169,6 +176,10 @@ export const SubscriptionCancellationManagement = ({
         <PendingRead label="Cargando renovaciones" />
       </section>
     );
+  }
+
+  if (nothingToCancel(current)) {
+    return <section ref={mounted} aria-label="Renovaciones de la suscripción" hidden />;
   }
 
   return (

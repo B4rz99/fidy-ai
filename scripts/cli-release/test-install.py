@@ -50,7 +50,7 @@ class InstallerTests(unittest.TestCase):
 
     def install(self, version='0.1.0'):
         return subprocess.run(['bash', str(ROOT / 'scripts/cli-release/install.sh')] + ([] if version is None else [version]),
-                              env=self.env, capture_output=True, text=True, timeout=10)
+                              env=self.env, capture_output=True, text=True)
 
     def assert_unchanged(self, result):
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -78,7 +78,7 @@ class InstallerTests(unittest.TestCase):
         result = self.install(version)
         self.assertEqual(result.returncode, 0, result.stderr)
         result = subprocess.run([str(self.destination / 'fidy'), '--help'], env=self.env,
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('fidy login', result.stdout)
 

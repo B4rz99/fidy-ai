@@ -624,11 +624,17 @@ it.live("each empty dashboard card offers to register a transaction in its own w
   })
 );
 
-it.live("a saved confirmation does not return after leaving Transactions and coming back", () =>
+it.live("a saved confirmation shows once across leaving Transactions and coming back", () =>
   Effect.gen(function* () {
     const { router, registry, finishPreparation } = entryFixture(Option.some(0));
     const { container, work, render, dispose } = renderApplication(router, registry);
     const confirmation = "Transacción registrada";
+    const laterConfirmation = "Cambios guardados";
+
+    const confirmations = (): ReadonlyArray<Element> =>
+      Array.from(container.querySelectorAll("[data-sonner-toast]")).filter((element) =>
+        element.textContent.includes(confirmation)
+      );
 
     const visit = (
       to: "/app/dashboard" | "/app/transactions"
@@ -641,20 +647,26 @@ it.live("a saved confirmation does not return after leaving Transactions and com
       yield* Effect.tryPromise(() => router.load());
       yield* finishPreparation();
       yield* render();
-      yield* work(() => toast.success(confirmation, { duration: 1000 }));
-      yield* rendered(() => expect(container.textContent).toContain(confirmation));
+      yield* work(() => toast.success(confirmation, { duration: Infinity }));
+
+      const shown = yield* rendered(() => {
+        const found = confirmations();
+        expect(found).toHaveLength(1);
+
+        return found;
+      });
 
       yield* visit("/app/dashboard");
-      yield* rendered(() => {
-        expect(emptyCardActions(container)).toHaveLength(3);
-        expect(container.textContent).not.toContain(confirmation);
-      });
+      yield* rendered(() => expect(emptyCardActions(container)).toHaveLength(3));
 
       yield* visit("/app/transactions");
       yield* rendered(() => expect(container.querySelector("#transaction-sort")).not.toBeNull());
-      yield* Effect.sleep("200 millis");
-      expect(container.textContent).not.toContain(confirmation);
+      yield* work(() => toast.success(laterConfirmation, { duration: Infinity }));
+      yield* rendered(() => expect(container.textContent).toContain(laterConfirmation));
+      expect(confirmations()).toHaveLength(1);
+      expect(confirmations()[0]).toBe(shown[0]);
     } finally {
+      yield* work(() => toast.dismiss());
       yield* dispose();
     }
   })

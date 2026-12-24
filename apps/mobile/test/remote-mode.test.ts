@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { Effect, Exit, Fiber, Layer, Option, Predicate, Schedule, Schema, Tracer } from "effect";
+import { Deferred, Effect, Exit, Fiber, Layer, Option, Predicate, Schema, Tracer } from "effect";
 import { HttpClient } from "effect/http";
 import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
@@ -43,26 +43,23 @@ const fixturePublicCode = Schema.decodeSync(Approve.fields.publicCode)("BCDF-GHJ
 
 const abandonedBridgePort = 4197;
 
-const endedSpans: Array<Readonly<{ name: string; exit: Exit.Exit<unknown, unknown> }>> = [];
+const loginTracer = (ended: Deferred.Deferred<Exit.Exit<unknown, unknown>>): Tracer.Tracer =>
+  Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options);
+      const end = span.end.bind(span);
 
-const recordingTracer = Tracer.make({
-  span: (options) => {
-    const span = new Tracer.NativeSpan(options);
-    const end = span.end.bind(span);
+      span.end = (endTime, exit): void => {
+        end(endTime, exit);
 
-    span.end = (endTime, exit): void => {
-      endedSpans.push({ name: span.name, exit });
-      end(endTime, exit);
-    };
+        if (span.name === "WebSessionOwner.login") {
+          Deferred.doneUnsafe(ended, Effect.succeed(exit));
+        }
+      };
 
-    return span;
-  },
-});
-
-const isLoginSpan = (span: (typeof endedSpans)[number]): boolean =>
-  span.name === "WebSessionOwner.login";
-
-const endedLogin = Effect.sync(() => endedSpans.find(isLoginSpan));
+      return span;
+    },
+  });
 
 const abandonLoginAtApproval = Effect.acquireRelease(
   Effect.sync(() => {
@@ -217,6 +214,7 @@ it.layer(
   it.effect("interrupts a login waiting on approval when the remote client leaves", () =>
     Effect.gen(function* () {
       const server = yield* localServer;
+      const endedLogin = yield* Deferred.make<Exit.Exit<unknown, unknown>>();
 
       yield* abandonLoginAtApproval;
 
@@ -231,15 +229,11 @@ it.layer(
       }).pipe(
         Effect.provideContext(services),
         Effect.provideService(ProviderSheet, dismissingSheet),
-        Effect.provideService(Tracer.Tracer, recordingTracer),
+        Effect.provideService(Tracer.Tracer, loginTracer(endedLogin)),
         Effect.forkScoped
       );
 
-      yield* endedLogin.pipe(
-        Effect.filterOrFail(Predicate.isNotUndefined),
-        Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") }),
-        Effect.map(({ exit }) => expect(Exit.hasInterrupts(exit)).toBe(true))
-      );
+      expect(Exit.hasInterrupts(yield* Deferred.await(endedLogin))).toBe(true);
     })
   );
 
@@ -250,12 +244,13 @@ it.layer(
       const pending = yield* sendRemoteCommand(State.make({}), {
         fixtureOrigin: server.fixtures,
         port: guardedBridgePort,
-      }).pipe(Effect.scoped, Effect.forkChild);
+      }).pipe(Effect.scoped, Effect.forkChild({ startImmediately: true }));
 
-      yield* (yield* HttpClient.HttpClient).get(`http://127.0.0.1:${guardedBridgePort}`).pipe(
-        Effect.filterOrFail((response) => response.status === upgradeRequired),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("50 millis") })
+      const listening = yield* (yield* HttpClient.HttpClient).get(
+        `http://127.0.0.1:${guardedBridgePort}`
       );
+
+      expect(listening.status).toBe(upgradeRequired);
 
       expect(yield* firstEvent({ origin: "https://attacker.example" })).toBe("close");
       expect(yield* firstEvent({ origin: `http://attacker.example:${guardedBridgePort}` })).toBe(

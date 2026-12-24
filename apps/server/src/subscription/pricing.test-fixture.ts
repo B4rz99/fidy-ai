@@ -10,7 +10,6 @@ const unexpected = 500;
 export class PricingFixture extends Pricing {
   private readonly storage: DurableObjectStorage;
   private readonly ceilingBytes: number;
-  private readonly probed = Promise.withResolvers<void>();
   constructor(state: DurableObjectState, env: StoreReleaseEnvironment) {
     super(state, env);
     this.storage = state.storage;
@@ -25,8 +24,27 @@ export class PricingFixture extends Pricing {
 
     return this.storage.getAlarm().then((alarm) => Response.json({ alarm, rows }));
   }
+  private alarmAt(instant: number): Promise<Response> {
+    const clock = Date.now;
+
+    return this.storage
+      .deleteAlarm()
+      .then(() => {
+        Date.now = (): number => instant;
+
+        return super.alarm();
+      })
+      .finally(() => {
+        Date.now = clock;
+      })
+      .then(() => new Response(null, { status: 204 }));
+  }
   private recoveryFixture(request: Request): Promise<Response> {
-    switch (new URL(request.url).pathname) {
+    const url = new URL(request.url);
+
+    switch (url.pathname) {
+      case "/fixture/clocked-alarm":
+        return this.alarmAt(Number(url.searchParams.get("now")));
       case "/fixture/forget-registration-wake":
         this.storage.sql.exec("UPDATE price_registrations SET next_check_ms=NULL");
 
@@ -36,20 +54,15 @@ export class PricingFixture extends Pricing {
       case "/fixture/inspect-recovery":
         return this.inspectRecovery();
       case "/billing/registration-outcome":
-        return request.text().then((body) =>
-          this.storage.put("last-probe", body).then(() => {
-            this.probed.resolve();
-
-            return new Response(null, { status: unavailable });
-          })
-        );
+        return request
+          .text()
+          .then((body) =>
+            this.storage
+              .put("last-probe", body)
+              .then(() => new Response(null, { status: unavailable }))
+          );
       case "/fixture/last-probe":
-        return this.storage
-          .get<string>("last-probe")
-          .then(
-            (body) => body ?? this.probed.promise.then(() => this.storage.get<string>("last-probe"))
-          )
-          .then((body) => new Response(body ?? "null"));
+        return this.storage.get<string>("last-probe").then((body) => new Response(body ?? "null"));
 
       default:
         return super.fetch(request);

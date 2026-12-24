@@ -333,12 +333,10 @@ const pagedSeriesJourney = Effect.gen(function* () {
 it.layer(NodeFileSystem.layer)((nativeTest) => {
   nativeTest.effect(
     "public capture, correction and deletion invalidate and repair the same historical pattern",
-    () => historicalPatternJourney,
-    { timeout: 30_000 }
+    () => historicalPatternJourney
   );
   nativeTest.effect(
     "restarts a changed native evaluation, pages published series and withholds 129 proposals above its 128-series bound",
-    () => pagedSeriesJourney,
-    { timeout: 90_000 }
+    () => pagedSeriesJourney
   );
 });

@@ -6,6 +6,35 @@ class FixtureUnavailable extends Data.TaggedError("FixtureUnavailable") {}
 
 const fixtures: Array<string> = [];
 
+type VerifyResult = Readonly<{ exitCode: number; stdout: string; stderr: string }>;
+
+const runVerify = (
+  group: "unit" | "static",
+  env: Readonly<Record<string, string>>
+): Effect.Effect<VerifyResult, FixtureUnavailable> =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          Bun.fileURLToPath(new URL("./verify.ts", import.meta.url)),
+          "--group",
+          group,
+        ],
+        { env: { ...Bun.env, ...env }, stdout: "pipe", stderr: "pipe", signal }
+      );
+
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+
+      return { exitCode, stdout, stderr };
+    },
+    catch: () => new FixtureUnavailable(),
+  });
+
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) Bun.spawnSync(["rm", "-rf", fixture]);
 });
@@ -25,63 +54,45 @@ set -eu
 [[ "$*" == *"--maxWorkers=2"* ]] || exit 3
 suite=other
 if [[ "$*" == *"apps/cli"* ]]; then suite=cli; fi
-if [[ "$*" == *"test:coverage"* ]]; then suite=coverage; fi
+if [[ "$*" == *"apps/server test:coverage"* ]]; then suite=coverage; fi
 printf 'CHECK %s\\n' "$*"
 if [[ "$suite" == other ]]; then exit 0; fi
-touch "\${UNIT_RENDEZVOUS}/$suite"
-for attempt in {1..100}; do
-  if [[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/coverage" ]]; then break; fi
-  sleep 0.01
-done
-[[ -e "\${UNIT_RENDEZVOUS}/cli" && -e "\${UNIT_RENDEZVOUS}/coverage" ]] || exit 2
+if [[ "$suite" == cli ]]; then : > "\${UNIT_RENDEZVOUS}/overlap"; else : < "\${UNIT_RENDEZVOUS}/overlap"; fi
 [[ "\${FAIL_SUITE:-}" != "$suite" ]] || exit 1
 `
         ),
       catch: () => new FixtureUnavailable(),
     });
     expect(Bun.spawnSync(["chmod", "+x", `${directory}/bun`]).exitCode).toBe(0);
+    expect(Bun.spawnSync(["mkfifo", `${directory}/overlap`]).exitCode).toBe(0);
 
-    const decode = (output: Uint8Array): string => new TextDecoder().decode(output);
-
-    for (const [failure, verifyOutput] of [
+    yield* Effect.forEach(
       [
-        "",
-        (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stdout).match(/^CHECK /gmu)).toHaveLength(6),
-      ],
-      [
-        "cli",
-        (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stderr)).toContain("CLI behavior tests"),
-      ],
-      [
-        "coverage",
-        (result: Bun.SyncSubprocess<"pipe", "pipe">): void =>
-          expect(decode(result.stderr)).toContain("Server coverage tests"),
-      ],
-    ] as const) {
-      Bun.spawnSync(["rm", "-f", `${directory}/cli`, `${directory}/coverage`]);
-
-      const result = Bun.spawnSync(
         [
-          process.execPath,
-          Bun.fileURLToPath(new URL("./verify.ts", import.meta.url)),
-          "--group",
-          "unit",
+          "",
+          (result: VerifyResult): void => expect(result.stdout.match(/^CHECK /gmu)).toHaveLength(6),
         ],
-        {
-          env: {
-            ...Bun.env,
-            UNIT_RENDEZVOUS: directory,
-            FAIL_SUITE: failure,
-            PATH: `${directory}:${Bun.env.PATH}`,
-          },
-        }
-      );
+        [
+          "cli",
+          (result: VerifyResult): void => expect(result.stderr).toContain("CLI behavior tests"),
+        ],
+        [
+          "coverage",
+          (result: VerifyResult): void => expect(result.stderr).toContain("Server coverage tests"),
+        ],
+      ] as const,
+      Effect.fnUntraced(function* ([failure, verifyOutput]) {
+        const result = yield* runVerify("unit", {
+          UNIT_RENDEZVOUS: directory,
+          FAIL_SUITE: failure,
+          PATH: `${directory}:${Bun.env.PATH}`,
+        });
 
-      expect(result.exitCode).toBe(failure === "" ? 0 : 1);
-      verifyOutput(result);
-    }
+        expect(result.exitCode).toBe(failure === "" ? 0 : 1);
+        verifyOutput(result);
+      }),
+      { discard: true }
+    );
   })
 );
 
@@ -118,59 +129,48 @@ if [[ "$*" == *lint:suppressions* ]]; then suite=suppressions; fi
 if [[ "$*" == *format:check* ]]; then suite=types; fi
 if [[ "$suite" == other ]]; then exit 0; fi
 touch "$STATIC_RENDEZVOUS/$suite"
-if [[ "$suite" != types ]]; then
-  for attempt in {1..100}; do
-    if [[ -f "$STATIC_RENDEZVOUS/suppressions" && -f "$STATIC_RENDEZVOUS/compiler" ]]; then break; fi
-    sleep 0.01
-  done
-  [[ -f "$STATIC_RENDEZVOUS/suppressions" && -f "$STATIC_RENDEZVOUS/compiler" ]] || exit 3
-fi
+if [[ "$suite" == compiler ]]; then : > "$STATIC_RENDEZVOUS/overlap"; fi
+if [[ "$suite" == suppressions ]]; then : < "$STATIC_RENDEZVOUS/overlap"; fi
 [[ "\${FAIL_STATIC:-}" != "$suite" ]] || exit 1
 `
           ),
         catch: () => new FixtureUnavailable(),
       });
       expect(Bun.spawnSync(["chmod", "+x", `${directory}/bun`]).exitCode).toBe(0);
+      expect(Bun.spawnSync(["mkfifo", `${directory}/overlap`]).exitCode).toBe(0);
 
-      for (const failure of ["", "rules", "compiler", "suppressions", "types"] as const) {
-        Bun.spawnSync([
-          "rm",
-          "-f",
-          `${directory}/installed`,
-          `${directory}/rules-complete`,
-          `${directory}/compiler`,
-          `${directory}/suppressions`,
-          `${directory}/types`,
-        ]);
+      yield* Effect.forEach(
+        ["", "rules", "compiler", "suppressions", "types"] as const,
+        Effect.fnUntraced(function* (failure) {
+          Bun.spawnSync([
+            "rm",
+            "-f",
+            `${directory}/installed`,
+            `${directory}/rules-complete`,
+            `${directory}/compiler`,
+            `${directory}/suppressions`,
+            `${directory}/types`,
+          ]);
 
-        const result = Bun.spawnSync(
-          [
-            process.execPath,
-            Bun.fileURLToPath(new URL("./verify.ts", import.meta.url)),
-            "--group",
-            "static",
-          ],
-          {
-            env: {
-              ...Bun.env,
-              STATIC_RENDEZVOUS: directory,
-              FAIL_STATIC: failure,
-              PATH: `${directory}:${Bun.env.PATH}`,
-            },
-          }
-        );
+          const result = yield* runVerify("static", {
+            STATIC_RENDEZVOUS: directory,
+            FAIL_STATIC: failure,
+            PATH: `${directory}:${Bun.env.PATH}`,
+          });
 
-        expect(result.exitCode).toBe(failure === "" ? 0 : 1);
+          expect(result.exitCode).toBe(failure === "" ? 0 : 1);
 
-        const labels = {
-          "": "",
-          rules: "Lint rule regressions",
-          types: "Format",
-          compiler: "oxlint type-aware",
-          suppressions: "Lint suppressions",
-        };
+          const labels = {
+            "": "",
+            rules: "Lint rule regressions",
+            types: "Format",
+            compiler: "oxlint type-aware",
+            suppressions: "Lint suppressions",
+          };
 
-        expect(new TextDecoder().decode(result.stderr)).toContain(labels[failure]);
-      }
+          expect(result.stderr).toContain(labels[failure]);
+        }),
+        { discard: true }
+      );
     })
 );

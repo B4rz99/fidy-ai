@@ -1,11 +1,6 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
-import {
-  ArrowUpRight01Icon,
-  CreditCardIcon,
-  Mail01Icon,
-  Shield01Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ErasureRequest } from "./erasure-request";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -155,9 +150,6 @@ const PrivacyExplanation = ({
 
 const RightsContact = (): JSX.Element => (
   <section className="settings-section">
-    <div className="settings-section-icon settings-contact-icon">
-      <HugeiconsIcon icon={Mail01Icon} size={32} aria-hidden="true" />
-    </div>
     <div className="settings-section-body flex flex-col gap-4">
       <h2 id="privacy-rights-contact-title" className="settings-section-title">
         Solicitudes sobre tus datos
@@ -181,9 +173,6 @@ const AuthorizationSection = ({
   children: ReactNode;
 }>): JSX.Element => (
   <section className="settings-section" aria-label="Autorización de tratamiento">
-    <div className="settings-section-icon">
-      <HugeiconsIcon icon={Shield01Icon} size={32} aria-hidden="true" />
-    </div>
     <div className="settings-section-body">
       <PrivacyExplanation status={status} />
       {children}
@@ -211,9 +200,6 @@ const PrivacyWorkspace = ({
 
 const SavedTransactionsLink = (): JSX.Element => (
   <section className="settings-section">
-    <div className="settings-section-icon">
-      <HugeiconsIcon icon={CreditCardIcon} size={32} aria-hidden="true" />
-    </div>
     <div className="settings-section-body">
       <h2 className="settings-section-title">Tus transacciones guardadas</h2>
       <div className="settings-section-actions">

@@ -22,7 +22,7 @@ export const ReviewPendingCount = (): JSX.Element => {
 
   return (
     <span>
-      {Predicate.isTagged(state, "Ready") ? (
+      {Predicate.isTagged(state, "Ready") && state.value.data.pendingCount > 0 ? (
         <Badge variant="secondary" aria-label={`${state.value.data.pendingCount} pendientes`}>
           {state.value.data.pendingCount}
         </Badge>

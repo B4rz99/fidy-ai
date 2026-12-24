@@ -60,10 +60,6 @@
 .dashboard-card-content {
   min-width: 0;
 }
-.dashboard-card[data-widget-type="custom-metric"],
-.dashboard-card[data-widget-type="budget-bar"] {
-  min-height: 232px;
-}
 .dashboard-card[data-widget-type="spending-chart"],
 .dashboard-card[data-widget-type="transaction-list"] {
   min-height: 542px;
@@ -231,7 +227,7 @@
 }
 .dashboard-recent-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  grid-template-columns: minmax(0, 1fr) max-content;
   column-gap: 16px;
 }
 .dashboard-recent-group {
@@ -264,15 +260,9 @@
   font-size: 14px;
 }
 .dashboard-recent-identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   min-width: 0;
 }
-.dashboard-recent-identity > span:last-child {
-  min-width: 0;
-}
-.dashboard-recent-identity > span:last-child > span,
+.dashboard-recent-identity > span,
 .dashboard-recent-identity small {
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -288,18 +278,7 @@
 .dashboard-recent-category {
   min-width: 0;
   display: none;
-  align-items: center;
-  gap: 9px;
-}
-.dashboard-recent-category > span:last-child {
-  min-width: 0;
   overflow-wrap: anywhere;
-}
-.dashboard-recent-type {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
 }
 .dashboard-recent-amount {
   display: flex;
@@ -315,34 +294,23 @@
   color: var(--fidy-text-muted);
   flex-shrink: 0;
 }
-.dashboard-recent-inline-direction {
-  display: none;
-}
 @container dashboard-recent (width >= 600px) {
   .dashboard-recent-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content max-content;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
   }
   .dashboard-recent-category {
-    display: flex;
+    display: block;
   }
-  .dashboard-recent-identity-icon,
   .dashboard-recent-identity small {
     display: none;
   }
 }
 @container dashboard-recent (width < 481px) {
-  .dashboard-recent-type {
-    display: none;
-  }
   .dashboard-recent-grid {
-    grid-template-columns: minmax(0, 1fr) max-content;
     column-gap: 12px;
   }
   .dashboard-recent-row {
     gap: 12px;
-  }
-  .dashboard-recent-inline-direction {
-    display: inline-flex;
   }
 }
 @container dashboard-recent (width < 400px) {
@@ -438,5 +406,5 @@
 .dashboard-card:is([data-widget-type="spending-chart"], [data-widget-type="transaction-list"]):has(
     [data-slot="empty"]
   ) {
-  min-height: 288px;
+  min-height: 0;
 }

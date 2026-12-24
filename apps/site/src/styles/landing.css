@@ -2097,18 +2097,11 @@ html:has(.fidy-landing) {
   }
 }
 .fidy-landing .agent-system {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 32px;
-}
-.fidy-landing .agent-entry {
-  border-top: 1px solid light-dark(#cbc8bd, var(--night-border));
-  padding-top: 24px;
-}
-.fidy-landing .agent-entry p {
-  font-size: var(--type-body);
-  line-height: 1.7;
-  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
 }
 .fidy-landing .feature-tabs {
   gap: 24px;
@@ -2218,7 +2211,6 @@ html:has(.fidy-landing) {
   color: light-dark(#c4c4b8, var(--night-text));
 }
 @media (max-width: 700px) {
-  .fidy-landing .agent-system,
   .fidy-landing .own-agent-layout,
   .fidy-landing .insight-stream {
     grid-template-columns: 1fr;

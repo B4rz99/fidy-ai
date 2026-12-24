@@ -51,24 +51,17 @@ import Identity from "../components/identity.astro";
       <div class="steps">
         <article class="step">
           <h3>1. Crea tu cuenta.</h3>
-          <p>
-            Tu cuenta incluye una prueba de Fidy Pro de 7 días, sin tarjeta. Crear la cuenta no
-            activa una suscripción de pago.
-          </p>
+          <p>Incluye 7 días de Fidy Pro, sin tarjeta. No activa una suscripción de pago.</p>
         </article>
         <article class="step">
           <h3>2. Registra una transacción.</h3>
           <p>
             Escribe cuánto fue y en qué consistió, desde la web o por WhatsApp. También puedes
-            adjuntar un Excel por WhatsApp para incorporar transacciones, según tu plan.
+            adjuntar un Excel por WhatsApp, según tu plan.
           </p>
         </article>
         <article class="step">
           <h3>3. Decide cómo seguir.</h3>
-          <p>
-            Revisa tus cifras y presupuestos durante la prueba. Para continuar con las funciones
-            Pro, elige y autoriza un plan en la sección de suscripción.
-          </p>
           <a class="textlink" href="#precios">
             Ver planes y precios ↓
           </a>
@@ -84,33 +77,12 @@ import Identity from "../components/identity.astro";
       </div>
       <ChannelStory />
       <div class="agent-system">
-        <div class="agent-entry">
-          <h3>Conversa con Fidy.</h3>
-          <p>
-            Registra una transacción, consulta tus cifras o revisa un presupuesto conversando con
-            Fidy en WhatsApp.
-          </p>
-        </div>
-        <div class="agent-entry">
-          <h3>Explora la web app.</h3>
-          <p>
-            Revisa los detalles, corrige tus transacciones y organiza un dashboard con lo que
-            quieres tener a mano.
-          </p>
-        </div>
-        <div class="agent-entry">
-          <h3>
-            Conéctalo a
-            <AgentBrands />
-          </h3>
-          <p>
-            Revisa las opciones de MCP, CLI y API, su disponibilidad y los permisos antes de
-            autorizar a tu agente.
-          </p>
-          <a class="textlink" href="/funciones/agentes#conectar">
-            Conecta tu agente ↗
-          </a>
-        </div>
+        <h3>
+          Conéctalo a <AgentBrands />
+        </h3>
+        <a class="textlink" href="/funciones/agentes#conectar">
+          Conecta tu agente ↗
+        </a>
       </div>
     </section>
     <FeatureTabs client:visible />

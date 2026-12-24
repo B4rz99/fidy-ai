@@ -7,6 +7,7 @@ import { AsyncResult } from "effect/reactivity";
 import type { ProcessingConsentStatus } from "@/transport/client";
 import { transactionEntryConsent } from "@/session/transaction-entry";
 import { type JSX, Suspense, lazy, useState } from "react";
+import { Toaster } from "sonner";
 import { AccessRefused, ApplicationShell } from "@/features/signed-in/feature";
 import { useSession } from "@/session/session-context";
 import { HostedAgentProvider } from "@/features/agent/feature";
@@ -58,11 +59,16 @@ export const ApplicationFrame = (): JSX.Element => {
   if (frame === "standalone") return <Outlet />;
 
   return (
-    <ConsentApplicationFrame
-      frame={frame}
-      oauthReview={oauthReview}
-      independentControls={independentControls}
-    />
+    <>
+      <ConsentApplicationFrame
+        frame={frame}
+        oauthReview={oauthReview}
+        independentControls={independentControls}
+      />
+      <div className="signed-in-theme">
+        <Toaster position="bottom-right" richColors />
+      </div>
+    </>
   );
 };
 

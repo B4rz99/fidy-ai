@@ -268,9 +268,6 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
       <AccessHeading method="whatsapp">
         Confirma por <span className="sr-only">WhatsApp</span>
       </AccessHeading>
-      <p data-access-intro="">
-        Confirma este código en el chat de Fidy desde tu WhatsApp vinculado.
-      </p>
       {PairingState.$is("AwaitingApproval")(state) ? (
         <>
           <AccessCode code={state.publicCode} expired={false} />

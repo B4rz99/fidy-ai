@@ -6,6 +6,7 @@ import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { HttpClient, HttpClientResponse, UrlParams } from "effect/http";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { toast } from "sonner";
 import { afterEach, beforeAll, expect, vi } from "vitest";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
 import { makeHostedTurnClient } from "@/transport/hosted-turn-client";
@@ -617,6 +618,42 @@ it.live("each empty dashboard card offers to register a transaction in its own w
         expect(router.state.location.pathname).toBe("/app/transactions");
         expect(panelHeadings(container)).toContain("Registrar transacción");
       });
+    } finally {
+      yield* dispose();
+    }
+  })
+);
+
+it.live("a saved confirmation does not return after leaving Transactions and coming back", () =>
+  Effect.gen(function* () {
+    const { router, registry, finishPreparation } = entryFixture(Option.some(0));
+    const { container, work, render, dispose } = renderApplication(router, registry);
+    const confirmation = "Transacción registrada";
+
+    const visit = (
+      to: "/app/dashboard" | "/app/transactions"
+    ): Effect.Effect<void, Cause.UnknownError> =>
+      work(() => {
+        router.navigate({ to }).catch(() => undefined);
+      });
+
+    try {
+      yield* Effect.tryPromise(() => router.load());
+      yield* finishPreparation();
+      yield* render();
+      yield* work(() => toast.success(confirmation, { duration: 1000 }));
+      yield* rendered(() => expect(container.textContent).toContain(confirmation));
+
+      yield* visit("/app/dashboard");
+      yield* rendered(() => {
+        expect(emptyCardActions(container)).toHaveLength(3);
+        expect(container.textContent).not.toContain(confirmation);
+      });
+
+      yield* visit("/app/transactions");
+      yield* rendered(() => expect(container.querySelector("#transaction-sort")).not.toBeNull());
+      yield* Effect.sleep("200 millis");
+      expect(container.textContent).not.toContain(confirmation);
     } finally {
       yield* dispose();
     }

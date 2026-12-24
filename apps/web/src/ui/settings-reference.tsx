@@ -1,4 +1,4 @@
-import { ArrowUpRight01Icon, Mail01Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
 import { type JSX, useState } from "react";
@@ -21,9 +21,6 @@ import "@/ui/components/settings.css";
 
 const EmailExample = (): JSX.Element => (
   <section className="settings-section">
-    <div className="settings-section-icon" aria-hidden="true">
-      <HugeiconsIcon icon={Mail01Icon} size={30} strokeWidth={1.5} />
-    </div>
     <div className="settings-section-body">
       <h3 className="settings-section-title">Correo verificado</h3>
       <div className="settings-section-actions">
@@ -47,9 +44,6 @@ const AuthorizationExample = (): JSX.Element => {
 
   return (
     <section className="settings-section">
-      <div className="settings-section-icon" aria-hidden="true">
-        <HugeiconsIcon icon={Shield01Icon} size={30} strokeWidth={1.5} />
-      </div>
       <div className="settings-section-body">
         <div className="settings-section-heading">
           <h3 className="settings-section-title">Autorización de ejemplo</h3>
@@ -200,9 +194,6 @@ const PrivacyLayoutExample = (): JSX.Element => (
       </div>
       <aside className="settings-panel" aria-labelledby="settings-reference-contact-title">
         <section className="settings-section">
-          <div className="settings-section-icon settings-contact-icon" aria-hidden="true">
-            <HugeiconsIcon icon={Mail01Icon} size={32} />
-          </div>
           <div className="settings-section-body flex flex-col gap-4">
             <h3 id="settings-reference-contact-title" className="settings-section-title">
               Solicitudes sobre tus datos

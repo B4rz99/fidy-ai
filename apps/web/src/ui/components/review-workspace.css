@@ -462,17 +462,6 @@
 [data-review="empty"] [data-slot="empty-header"] {
   max-width: 470px;
 }
-[data-review="empty"] [data-slot="empty-icon"] {
-  background: transparent;
-  color: var(--foreground);
-  width: 48px;
-  height: 48px;
-  border-radius: 0;
-}
-[data-review="empty"] [data-slot="empty-icon"] svg {
-  width: 32px;
-  height: 32px;
-}
 [data-review="empty"] button {
   font-size: 13px;
   font-weight: 400;

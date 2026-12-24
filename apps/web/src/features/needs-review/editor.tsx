@@ -67,7 +67,7 @@ const ExpiredReviewItem = ({
   item: Item;
 }>): JSX.Element => (
   <section data-review="expired">
-    <ReviewItemHeading item={item} />
+    <ReviewItemHeading item={item} expired />
     <div data-review="history" data-status={item.status}>
       <HugeiconsIcon
         icon={item.status === "created" ? CheckmarkCircle02Icon : Clock01Icon}
@@ -194,7 +194,7 @@ const ReviewItemFrame = ({
   children: ReactNode;
 }>): JSX.Element => (
   <section data-review="detail">
-    <ReviewItemHeading item={item} />
+    <ReviewItemHeading item={item} expired={false} />
     {children}
   </section>
 );
@@ -370,8 +370,10 @@ const sourceIcons = { statement: File01Icon, media: Image01Icon, email: Mail01Ic
 
 const ReviewItemHeading = ({
   item,
+  expired,
 }: Readonly<{
   item: Item;
+  expired: boolean;
 }>): JSX.Element => (
   <header data-review="detail-heading">
     <div data-review="item-heading">
@@ -383,9 +385,11 @@ const ReviewItemHeading = ({
         <p>{sources[item.source]}</p>
       </div>
     </div>
-    <Badge variant="secondary" data-review="deadline" title={deadline(item)}>
-      {reviewExpiry(item)}
-    </Badge>
+    {expired ? null : (
+      <Badge variant="secondary" data-review="deadline" title={deadline(item)}>
+        {reviewExpiry(item)}
+      </Badge>
+    )}
   </header>
 );
 

@@ -30,7 +30,7 @@ import {
   useId,
   useState,
 } from "react";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { type CanonicalQueryState, presentCanonicalQuery } from "@/transport/canonical-query";
 import { CanonicalQueryRetry } from "@/ui/canonical-query-feedback";
 import { WorkspaceHeader } from "@/ui/components/workspace-layout";
@@ -62,12 +62,7 @@ export const NeedsReviewRoute = (): JSX.Element => {
   const filter = search.status ?? "pending";
   const page = search.offset ?? 0;
 
-  return (
-    <>
-      <Toaster position="bottom-right" richColors dir="ltr" />
-      <ReviewPageRepair key={`${filter}:${page}`} filter={filter} page={page} />
-    </>
-  );
+  return <ReviewPageRepair key={`${filter}:${page}`} filter={filter} page={page} />;
 };
 
 const ReviewPageRepair = ({

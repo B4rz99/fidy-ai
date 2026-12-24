@@ -4,10 +4,6 @@ const reducedDuration = 160;
 
 const heroStagger = 60;
 
-const cardStagger = 50;
-
-const cardDuration = 300;
-
 const demoDuration = 600;
 
 const visibilityThreshold = 0.12;
@@ -82,18 +78,6 @@ const sectionReveals: ReadonlyArray<{
 }> = [
   { selector: ".coin", reveal: flipCoin },
   { selector: ".hero-copy", reveal: revealHero },
-  {
-    selector: ".agent-system",
-    reveal: (target) =>
-      [...target.querySelectorAll(".agent-entry")].map((card, index) =>
-        enter({
-          element: card,
-          duration: cardDuration,
-          delay: index * cardStagger,
-          distance: "8px",
-        })
-      ),
-  },
   {
     selector: "#demo",
     reveal: (target) => [

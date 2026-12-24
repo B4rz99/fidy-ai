@@ -141,7 +141,7 @@ const BudgetBar = ({
 }>): JSX.Element => {
   if (data.availability === "missing-budget") {
     return (
-      <Empty className="border">
+      <Empty>
         <EmptyHeader>
           <EmptyTitle>No hay presupuesto para este mes</EmptyTitle>
         </EmptyHeader>
@@ -186,7 +186,7 @@ const TransactionList = ({
 
   if (data.transactions.length === 0) {
     return (
-      <Empty className="border">
+      <Empty>
         <EmptyHeader>
           <EmptyTitle>No hay transacciones para mostrar</EmptyTitle>
         </EmptyHeader>
@@ -241,7 +241,7 @@ const CustomMetric = ({
   locale,
 }: Readonly<{ card: string; data: MetricResult; locale: DashboardLocale }>): JSX.Element =>
   data.moneyGroups.length === 0 ? (
-    <Empty className="border">
+    <Empty>
       <EmptyHeader>
         <EmptyTitle>No hay transacciones para calcular</EmptyTitle>
       </EmptyHeader>

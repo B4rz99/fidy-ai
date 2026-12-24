@@ -1,9 +1,9 @@
 import { PendingRead } from "./pending-read";
 import type { JSX, ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "./alert";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "./empty";
+import { Empty, EmptyHeader, EmptyTitle } from "./empty";
 import "./review-workspace.css";
 
 export const ReviewWorkspaceLayout = ({
@@ -45,17 +45,6 @@ export const ReviewFullState = ({
     <div data-review="empty">
       <Empty>
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <HugeiconsIcon
-              icon={
-                {
-                  empty: CheckmarkCircle02Icon,
-                  error: InformationCircleIcon,
-                }[state]
-              }
-              aria-hidden="true"
-            />
-          </EmptyMedia>
           <EmptyTitle>
             <h2>{title}</h2>
           </EmptyTitle>

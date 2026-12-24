@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import { makeCompactDateFormatter } from "@/ui/compact-date";
-import { Calendar03Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { RecurringDigestReport } from "@/transport/client";
 import { formatMoney } from "@/transport/money";
@@ -18,9 +18,6 @@ export const HistoricalReport = ({
     <div className="recurring-report-columns">
       <div className="recurring-report-main">
         <section className="recurring-report-heading" aria-labelledby="historical-patterns">
-          <span className="settings-section-icon" aria-hidden="true">
-            <HugeiconsIcon icon={Calendar03Icon} size={26} />
-          </span>
           <div>
             <h2 id="historical-patterns" className="settings-section-title">
               Patrones históricos

@@ -621,7 +621,7 @@
       }
     },
     {
-      "files": ["tools/depcruise/*.mjs"],
+      "files": ["tools/depcruise/*.{mjs,mts}"],
       "rules": {
         "import/extensions": "off"
       }

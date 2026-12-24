@@ -1,0 +1,23 @@
+diff --git a/lib/api.js b/lib/api.js
+index d366771..c854d6d 100644
+--- a/lib/api.js
++++ b/lib/api.js
+@@ -9,7 +9,8 @@ const whatwgURL = require("whatwg-url");
+ const { legacyHookDecode } = require("@exodus/bytes/encoding.js");
+ const { URL } = require("whatwg-url");
+ const { MIMEType } = require("whatwg-mimetype");
+-const { getGlobalDispatcher, interceptors: undiciInterceptors } = require("undici");
++const { getGlobalDispatcher } = require("undici");
++const createDecompressInterceptor = require("undici/lib/interceptor/decompress.js");
+ const webidl2js = require("./generated/idl/webidl2js-api.js");
+ const VirtualConsole = require("./jsdom/virtual-console.js");
+ const { createWindow } = require("./jsdom/browser/Window.js");
+@@ -274,7 +275,7 @@ function createResourceSettings(resources, cookieJar) {
+       cookieJar,
+       userAgent,
+       // User interceptors come first (outermost), then the decompression interceptor.
+-      userInterceptors: [...interceptors, undiciInterceptors.decompress({ preserveHeaders: true })],
++      userInterceptors: [...interceptors, createDecompressInterceptor({ preserveHeaders: true })],
+     }),
+     // This controls automatic subresource fetching; XHR works regardless.
+     loadSubresources: resources !== undefined,

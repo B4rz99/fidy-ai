@@ -10,15 +10,15 @@
     "typecheck": "astro sync && bun install --cwd ../../tools/astro --frozen-lockfile && bun ../../tools/astro/check.ts"
   },
   "dependencies": {
-    "@astrojs/react": "7.1.9",
-    "@astrojs/sitemap": "3.7.7",
-    "astro": "7.4.14",
+    "@astrojs/react": "7.1.10",
+    "@astrojs/sitemap": "3.7.8",
+    "astro": "7.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/turndown": "5.0.6",
     "tailwindcss": "4.3.5",

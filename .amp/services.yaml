@@ -1,0 +1,9 @@
+services:
+  browser:
+    command: bun scripts/dev-browser-server.ts
+    port: 4173
+    platforms: [linux]
+    portal:
+      url: /login
+      title: Fidy web (local)
+      description: Pages render here, but the app calls its API on the orb's loopback, so sign in from the orb's browser at https://127.0.0.1:4173/login. Choose WhatsApp, then approve with curl -X POST 'http://127.0.0.1:4175/approve?code=CODE&recurring=true'.

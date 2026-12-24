@@ -68,7 +68,9 @@ const statusReply = (answer: Exclude<Answer, "unreachable">): Response => {
       return Response.json({ status: "unavailable" }, { status: 503 });
     case "cut-off":
       return cutOff();
-    default:
+    case "pending":
+    case "verified":
+    case "rejected":
       return Response.json({ status: answer });
   }
 };

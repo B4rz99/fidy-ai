@@ -1,4 +1,5 @@
-import { Effect, Option, Path, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Option, Path, Schema, Stream } from "effect";
+import { HttpBody, HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LocalServer = Schema.fromJsonString(
@@ -11,7 +12,9 @@ const LocalServer = Schema.fromJsonString(
 
 export type LocalServer = typeof LocalServer.Type;
 
-export const localServer = Effect.gen(function* () {
+const resetStatus = 204;
+
+const start = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const path = yield* Path.Path;
   const root = path.resolve(import.meta.dirname, "../../..");
@@ -32,4 +35,24 @@ export const localServer = Effect.gen(function* () {
     Option.getOrElse(() => ""),
     Schema.decodeEffect(LocalServer)
   );
+});
+
+export class LocalServerProcess extends Context.Service<LocalServerProcess, LocalServer>()(
+  "@fidy/mobile/test/local-server/LocalServerProcess",
+  { make: start }
+) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export const localServer = Effect.gen(function* () {
+  const server = yield* LocalServerProcess;
+  const client = yield* HttpClient.HttpClient;
+
+  const response = yield* client.post(new URL("/reset", server.fixtures), {
+    body: HttpBody.jsonUnsafe({}),
+  });
+
+  return response.status === resetStatus
+    ? server
+    : yield* Effect.die(`The fixture server did not reset: ${response.status}`);
 });

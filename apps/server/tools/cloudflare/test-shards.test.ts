@@ -7,15 +7,15 @@ const serverFile = (name: string): string => `${name}.test.ts`;
 
 it("separates the two slowest suites and fills spare capacity with smaller suites", () => {
   const transactions = serverFile("src/transactions/transactions.adapter");
-  const statements = serverFile("src/dashboard/user-store.adapter");
-  const dashboard = serverFile("src/email-authentication/native-replacement.adapter");
-  const pats = serverFile("src/categories/keyword-rules.adapter");
+  const recovery = serverFile("src/subscription/cancellation-recovery.adapter");
+  const grants = serverFile("src/oauth-agents/native-grant.adapter");
+  const memory = serverFile("src/memory/memory.adapter");
   expect(
     cloudflareTestShards({
-      files: [pats, dashboard, statements, transactions],
+      files: [memory, grants, recovery, transactions],
       count: 2,
     })
-  ).toEqual([[transactions], [statements, dashboard, pats]]);
+  ).toEqual([[transactions], [recovery, grants, memory]]);
 });
 
 it("assigns new and measured files exactly once regardless of discovery order", () => {

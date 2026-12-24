@@ -5,6 +5,7 @@ import {
   Maintenance as ProductionMaintenance,
   UserStore as ProductionUserStore,
 } from "~/workers/core-worker";
+import { type StoreImageEnvironment, migrateFromImage } from "./store-image.test-fixture";
 import { type SettledRows, settledRowsOf } from "./settled-rows.test-fixture";
 import {
   answerVirtualTimers,
@@ -28,10 +29,13 @@ const settledFetch = (
 
 export class UserStore extends ProductionUserStore {
   private readonly settledRows = settledRowsOf(this.ctx.storage);
-  constructor(...args: ConstructorParameters<typeof ProductionUserStore>) {
-    super(...args);
+  constructor(
+    state: DurableObjectState,
+    env: ConstructorParameters<typeof ProductionUserStore>[1] & StoreImageEnvironment
+  ) {
+    super(migrateFromImage({ state, env }), env);
 
-    if (virtualTimersEnabled(args[1])) installVirtualTimers();
+    if (virtualTimersEnabled(env)) installVirtualTimers();
   }
 
   override fetch(request: Request): Promise<Response> {

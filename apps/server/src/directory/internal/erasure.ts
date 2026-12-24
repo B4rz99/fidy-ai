@@ -107,6 +107,7 @@ export const cleanDirectoryCase = Effect.fn(function* (
       "pat_bootstrap",
       "recovery_rotations",
       "identity_replacements",
+      "channel_confirmations",
       "channel_approvals",
       "support_handoffs",
       "browser_pairings",

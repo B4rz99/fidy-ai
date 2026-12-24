@@ -1,23 +1,19 @@
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { drainBootstrapExpiry } from "./expiry";
-import { CallerAnswer, CallerInbound } from "~/onboarding/onboarding-contract";
+import { BrowserLoginPublicCode } from "~/browser-login/model.pure";
+import { CallerInbound } from "~/onboarding/onboarding-contract";
 import { admitDirectoryCaller } from "~/onboarding/onboarding";
-import { approveChannelPairing } from "./channel";
+import { answerChannelConfirmation, requestChannelConfirmation } from "./channel";
 
-const unavailableStatus = 500;
+const approvalMessage = /^Aprueba el código de inicio de sesión (\S+)$/u;
 
-const approvalCode = (inbound: CallerInbound): Option.Option<string> =>
-  CallerInbound.fields.content.match(inbound.content, {
-    Text: ({ text }) =>
-      Option.fromNullishOr(
-        /^Aprueba el código de inicio de sesión ([BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4})$/u.exec(
-          text.trim()
-        )?.[1]
-      ),
-    Accept: () => Option.none(),
-    Other: () => Option.none(),
-  });
+const approvalCode = ({ content }: CallerInbound): ReturnType<typeof decodePublicCode> =>
+  Predicate.isTagged(content, "Text")
+    ? decodePublicCode(approvalMessage.exec(content.text.trim())?.[1])
+    : Option.none();
+
+const decodePublicCode = Schema.decodeUnknownOption(BrowserLoginPublicCode);
 
 export const whatsappCallerRequest = Effect.fn(function* (
   request: Request,
@@ -27,19 +23,13 @@ export const whatsappCallerRequest = Effect.fn(function* (
     yield* Effect.tryPromise(() => request.text())
   );
 
+  if (Predicate.isTagged(inbound.content, "LoginNumber")) {
+    return yield* answerChannelConfirmation(inbound, inbound.content, users);
+  }
+
   const code = approvalCode(inbound);
 
-  if (Option.isSome(code)) {
-    const approval = yield* approveChannelPairing(inbound, code.value, users);
-
-    if (approval.status >= unavailableStatus) return approval;
-
-    return Response.json(
-      yield* Schema.encodeEffect(CallerAnswer)(
-        CallerAnswer.cases.Answered.make({ outcome: approval.ok ? "settled" : "conflict" })
-      )
-    );
-  }
+  if (Option.isSome(code)) return yield* requestChannelConfirmation(inbound, code.value);
 
   yield* drainBootstrapExpiry(yield* Clock.currentTimeMillis).pipe(withStoreCapacity("required"));
 

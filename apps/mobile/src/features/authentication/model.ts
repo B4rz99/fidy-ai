@@ -364,9 +364,9 @@ const continueWithWhatsAppWith = (
 
     const approverWith =
       ({ replace }: SignInView): PairingApprover =>
-      ({ publicCode, expiresAt }) =>
+      ({ publicCode, confirmationNumber, expiresAt }) =>
         Effect.andThen(
-          replace(WaitingForWhatsApp.make({ publicCode, expiresAt })),
+          replace(WaitingForWhatsApp.make({ publicCode, confirmationNumber, expiresAt })),
           openWhatsApp(whatsapp, { publicCode })
         );
 

@@ -58,6 +58,8 @@ const codeLetterSpacing = 1;
 
 const codeGroupsPerLine = 3;
 
+const confirmationNumberSize = { fontSize: 56, lineHeight: 62 } as const;
+
 const methodName: Readonly<Record<LoginMethod, string>> = {
   apple: "Apple",
   google: "Google",
@@ -607,7 +609,11 @@ const WaitingView = ({
   );
 };
 
-type ApprovalCode = Readonly<{ publicCode: string; validity: Option.Option<string> }>;
+type ApprovalCode = Readonly<{
+  publicCode: string;
+  confirmationNumber: number;
+  validity: Option.Option<string>;
+}>;
 
 const WhatsAppWaitingView = ({
   code,
@@ -619,9 +625,21 @@ const WhatsAppWaitingView = ({
   <Screen id="whatsapp">
     <Mascot />
     <Heading title="Confirma en WhatsApp" />
-    <WaitingRow style={{ justifyContent: "center" }}>Esperando tu confirmación…</WaitingRow>
     {Option.isSome(code) ? (
       <>
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="body" tone="secondary">
+            Toca este número en WhatsApp
+          </Text>
+          <Amount
+            testID="whatsapp-number"
+            variant="amount"
+            tone="primary"
+            style={confirmationNumberSize}
+          >
+            {code.value.confirmationNumber}
+          </Amount>
+        </View>
         <View
           style={{
             flexDirection: "row",
@@ -648,7 +666,9 @@ const WhatsAppWaitingView = ({
         </View>
         <Button kind="outline" label="Volver a WhatsApp" onPress={actions.onReopenWhatsApp} />
       </>
-    ) : null}
+    ) : (
+      <WaitingRow style={{ justifyContent: "center" }}>Esperando tu confirmación…</WaitingRow>
+    )}
     <View style={{ alignItems: "center" }}>
       <Link onPress={actions.onCancel}>Cancelar</Link>
     </View>
@@ -741,9 +761,9 @@ export const AuthenticationScreen = ({
         <WaitingView provider={provider} intent={intent} onCancel={actions.onCancel} />
       ),
       StartingWhatsApp: () => <WhatsAppWaitingView code={Option.none()} actions={actions} />,
-      WaitingForWhatsApp: ({ publicCode }) => (
+      WaitingForWhatsApp: ({ publicCode, confirmationNumber }) => (
         <WhatsAppWaitingView
-          code={Option.some({ publicCode, validity: codeValidity })}
+          code={Option.some({ publicCode, confirmationNumber, validity: codeValidity })}
           actions={actions}
         />
       ),

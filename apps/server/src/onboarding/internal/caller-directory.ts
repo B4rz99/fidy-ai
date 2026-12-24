@@ -163,6 +163,7 @@ const contentOf = (
 ): Effect.Effect<CallerContent, Effect.Error<ReturnType<typeof textContent>>, SqliteClient> =>
   CallerInboundContent.match(inbound.content, {
     Accept: () => Effect.succeed(CallerContent.Accept()),
+    LoginNumber: () => Effect.succeed(CallerContent.Other()),
     Other: () => Effect.succeed(CallerContent.Other()),
     Text: ({ text }) => textContent(inbound, text, now),
   });

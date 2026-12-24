@@ -15,6 +15,7 @@ import {
 import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 import { browserOrigins } from "~/runtime/runtime-contract";
+import { approvePairingAs } from "~/web-session/app-login.test-fixture";
 
 const Pairing = Schema.Struct({
   publicCode: Schema.String,
@@ -54,10 +55,7 @@ const signInFromWhatsApp = Effect.fn(function* (runtime: Miniflare, caller: stri
   const created = yield* web.post("/web/pairings", {});
   const pairing = yield* Schema.decodeUnknownEffect(Pairing)(yield* native(() => created.json()));
 
-  const approval = yield* chatWith(runtime, {
-    caller,
-    text: "Aprueba el código de inicio de sesión " + pairing.publicCode,
-  });
+  const approval = yield* approvePairingAs(runtime, caller, pairing.publicCode);
 
   expect(approval.status).toBe(200);
   yield* native(() => approval.arrayBuffer());

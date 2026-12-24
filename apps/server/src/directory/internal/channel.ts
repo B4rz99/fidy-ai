@@ -1,13 +1,32 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Order, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { FrozenChannelApproval, localChannelApprovalUrl } from "~/directory/directory-contract";
-import type { CallerInbound } from "~/onboarding/onboarding-contract";
+import {
+  type BrowserLoginPublicCode,
+  LoginConfirmationId,
+  type LoginConfirmationNumber,
+  LoginConfirmationNumbers,
+  maximumWrongVerifierAttempts,
+} from "~/browser-login/model.pure";
+import { CallerAnswer, type CallerInbound } from "~/onboarding/onboarding-contract";
 import { newId } from "~/secret-material/secret-material";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
-import { invalidPairing } from "~/browser-login/browser-login";
 import { UserId } from "~/identity/model.pure";
 
-const isResponse = Schema.is(Schema.instanceOf(Response));
+const unavailableStatus = 500;
+
+const liveRequestsPerCaller = 5;
+
+const answer = (value: CallerAnswer): Effect.Effect<Response, Schema.SchemaError> =>
+  Effect.map(Schema.encodeEffect(CallerAnswer)(value), (body) => Response.json(body));
+
+const settled = CallerAnswer.cases.Answered.make({ outcome: "settled" });
+
+const conflict = CallerAnswer.cases.Answered.make({ outcome: "conflict" });
+
+const limited = CallerAnswer.cases.Answered.make({ outcome: "limited" });
+
+const OfferedNumbers = Schema.fromJsonString(LoginConfirmationNumbers);
 
 export const channelApprovalEvidence = Effect.fn(function* (id: string) {
   const sql = yield* SqliteClient;
@@ -18,52 +37,127 @@ export const channelApprovalEvidence = Effect.fn(function* (id: string) {
   return yield* Schema.decodeUnknownEffect(Schema.NullOr(FrozenChannelApproval))(record ?? null);
 });
 
-export const approveChannelPairing = Effect.fn(function* (
+const RequestedPairing = Schema.Struct({
+  id: Schema.String,
+  user_id: UserId,
+  confirmation_numbers: OfferedNumbers,
+});
+
+export const requestChannelConfirmation = Effect.fn(function* (
   inbound: CallerInbound,
-  code: string,
-  users: Pick<DurableObjectNamespace, "getByName">
+  code: BrowserLoginPublicCode
 ) {
   const sql = yield* SqliteClient;
-
-  const event = {
-    ...inbound.caller,
-    message: inbound.message,
-    occurredAt: inbound.occurredAt,
-    receivedAt: inbound.receivedAt,
-  };
+  const { portfolio, bsuid, endpoint } = inbound.caller;
 
   const result = yield* Effect.gen(function* () {
     const current = yield* Clock.currentTimeMillis;
 
-    const [route] =
-      yield* sql`SELECT user_id FROM whatsapp_routes WHERE portfolio=${event.portfolio} AND bsuid=${event.bsuid} AND established=1`;
+    const repeated =
+      yield* sql`SELECT 1 FROM channel_confirmations WHERE portfolio=${portfolio} AND message=${inbound.message}`;
 
-    if (route === undefined) return invalidPairing();
-    const user = yield* Schema.decodeUnknownEffect(UserId)(route.user_id);
+    if (repeated.length > 0) return settled;
 
-    const [old] =
-      yield* sql`SELECT a.id FROM channel_approvals a JOIN browser_pairings p ON p.id=a.pairing_id WHERE a.user_id=${user} AND a.portfolio=${event.portfolio} AND a.bsuid=${event.bsuid} AND a.endpoint=${event.endpoint} AND a.message=${event.message} AND p.public_code=${code}`;
+    const [raw] =
+      yield* sql`SELECT p.id,r.user_id,p.confirmation_numbers FROM browser_pairings p JOIN whatsapp_routes r ON r.portfolio=${portfolio} AND r.bsuid=${bsuid} AND r.established=1 WHERE p.public_code=${code} AND p.confirmation_numbers IS NOT NULL AND p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt} AND ((p.expires_at_ms-600000)/1000)*1000<=${inbound.occurredAt}`;
 
-    if (old !== undefined) {
-      return { id: yield* Schema.decodeUnknownEffect(Schema.String)(old.id), user };
-    }
+    if (raw === undefined) return conflict;
+    const pairing = yield* Schema.decodeUnknownEffect(RequestedPairing)(raw);
 
-    const [pairing] =
-      yield* sql`SELECT id FROM browser_pairings WHERE public_code=${code} AND user_id IS NULL AND wrong_attempts<5 AND expires_at_ms>${current} AND expires_at_ms>${event.occurredAt} AND ((expires_at_ms-600000)/1000)*1000<=${event.occurredAt}`;
+    const live =
+      yield* sql`SELECT 1 FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id WHERE c.user_id=${pairing.user_id} AND p.expires_at_ms>${current} LIMIT ${liveRequestsPerCaller}`;
 
-    if (pairing === undefined) return invalidPairing();
-    const id = newId();
-    yield* sql`INSERT INTO channel_approvals(id,pairing_id,user_id,portfolio,bsuid,endpoint,message,occurred_ms,received_ms) VALUES(${id},${pairing.id},${user},${event.portfolio},${event.bsuid},${event.endpoint},${event.message},${event.occurredAt},${event.receivedAt})`;
-    yield* sql`UPDATE browser_pairings SET user_id=${user} WHERE id=${pairing.id}`;
+    if (live.length === liveRequestsPerCaller) return limited;
+    const confirmation = LoginConfirmationId.make(newId());
+    yield* sql`INSERT INTO channel_confirmations(id,pairing_id,user_id,portfolio,bsuid,endpoint,message) VALUES(${confirmation},${pairing.id},${pairing.user_id},${portfolio},${bsuid},${endpoint},${inbound.message})`;
 
-    return { id, user };
+    return CallerAnswer.cases.ConfirmLogin.make({
+      confirmation,
+      publicCode: code,
+      numbers: yield* Schema.decodeUnknownEffect(LoginConfirmationNumbers)(
+        pairing.confirmation_numbers.toSorted(Order.Number)
+      ),
+    });
   }).pipe(withStoreCapacity("growth"));
 
-  if (isResponse(result)) return result;
+  return yield* answer(result);
+});
 
-  return yield* Effect.tryPromise((signal) =>
+const ConfirmableRequest = Schema.Struct({
+  pairing_id: Schema.String,
+  user_id: UserId,
+  answered: Schema.Literals([0, 1]),
+  live: Schema.Literals([0, 1]),
+  approval_id: Schema.NullOr(Schema.String),
+  confirmation_numbers: OfferedNumbers,
+});
+
+type LoginNumberAnswer = Readonly<{
+  confirmation: LoginConfirmationId;
+  number: LoginConfirmationNumber;
+}>;
+
+const claimAnswer = Effect.fn(function* (confirmation: LoginConfirmationId) {
+  const sql = yield* SqliteClient;
+
+  const claimed =
+    yield* sql`UPDATE channel_confirmations SET answered_ms=${yield* Clock.currentTimeMillis} WHERE id=${confirmation} AND answered_ms IS NULL RETURNING 1`;
+
+  return claimed.length === 1;
+});
+
+export const answerChannelConfirmation = Effect.fn(function* (
+  inbound: CallerInbound,
+  { confirmation, number }: LoginNumberAnswer,
+  users: Pick<DurableObjectNamespace, "getByName">
+) {
+  const sql = yield* SqliteClient;
+  const { portfolio, bsuid, endpoint } = inbound.caller;
+
+  const result = yield* Effect.gen(function* () {
+    const current = yield* Clock.currentTimeMillis;
+
+    const [raw] =
+      yield* sql`SELECT c.pairing_id,c.user_id,c.answered_ms IS NOT NULL AS answered,p.confirmation_numbers,(p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt}) AS live,(SELECT a.id FROM channel_approvals a WHERE a.pairing_id=p.id AND a.portfolio=${portfolio} AND a.message=${inbound.message}) AS approval_id FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id JOIN whatsapp_routes r ON r.portfolio=c.portfolio AND r.bsuid=c.bsuid AND r.user_id=c.user_id AND r.established=1 WHERE c.id=${confirmation} AND c.portfolio=${portfolio} AND c.bsuid=${bsuid} AND c.endpoint=${endpoint}`;
+
+    if (raw === undefined) return conflict;
+    const request = yield* Schema.decodeUnknownEffect(ConfirmableRequest)(raw);
+
+    if (request.answered === 1) return settled;
+
+    if (request.approval_id !== null) return { id: request.approval_id, user: request.user_id };
+
+    if (request.live === 0) return conflict;
+
+    if (number !== request.confirmation_numbers[0]) {
+      yield* sql`UPDATE browser_pairings SET wrong_attempts=${maximumWrongVerifierAttempts} WHERE id=${request.pairing_id}`;
+      yield* claimAnswer(confirmation);
+
+      return CallerAnswer.cases.LoginDecided.make({ decision: "refused" });
+    }
+
+    const id = newId();
+    yield* sql`INSERT INTO channel_approvals(id,pairing_id,user_id,portfolio,bsuid,endpoint,message,occurred_ms,received_ms) VALUES(${id},${request.pairing_id},${request.user_id},${portfolio},${bsuid},${endpoint},${inbound.message},${inbound.occurredAt},${inbound.receivedAt})`;
+    yield* sql`UPDATE browser_pairings SET user_id=${request.user_id} WHERE id=${request.pairing_id}`;
+
+    return { id, user: request.user_id };
+  }).pipe(withStoreCapacity("growth"));
+
+  if (!("user" in result)) return yield* answer(result);
+
+  const approval = yield* Effect.tryPromise((signal) =>
     users
       .getByName(result.user)
       .fetch(localChannelApprovalUrl, { method: "POST", body: result.id, signal })
+  );
+
+  if (approval.status >= unavailableStatus) return approval;
+
+  if (!approval.ok) return yield* answer(conflict);
+
+  const first = yield* claimAnswer(confirmation).pipe(withStoreCapacity("required"));
+
+  return yield* answer(
+    first ? CallerAnswer.cases.LoginDecided.make({ decision: "approved" }) : settled
   );
 });

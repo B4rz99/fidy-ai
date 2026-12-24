@@ -1,13 +1,13 @@
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
+import { LoginConfirmationNumbers, StartedBrowserLoginPairing } from "~/browser-login/model.pure";
 import { categoryIds } from "~/categories/model.pure";
 import type { Direction } from "~/transactions/model.pure";
-import { AuthenticatedAppPairing } from "~/browser-login/declarations";
+import { AuthenticatedAppPairing, browserLoginApprovalMessage } from "~/browser-login/declarations";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { productionTopology } from "~/runtime/runtime-contract";
 import { storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
-import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { chatWith, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 import { fixtureProviderIssuers } from "~/directory/oidc-issuers.test-fixture";
 
@@ -124,15 +124,64 @@ export const linkFixtureProviders = Effect.fn(function* (
   if (!registered.ok) return yield* Effect.die("The fixture User lifetime was not registered");
 });
 
+const OfferedNumbers = Schema.Tuple([
+  Schema.Struct({
+    id: Schema.String,
+    confirmation_numbers: Schema.fromJsonString(LoginConfirmationNumbers),
+  }),
+]);
+
+export const numberAnswers = ["matching", "other"] as const;
+
+export type NumberAnswer = (typeof numberAnswers)[number];
+
+export const answerPairingAs = Effect.fn(function* (
+  runtime: Miniflare,
+  caller: string,
+  { publicCode, answer }: Readonly<{ publicCode: string; answer: NumberAnswer }>
+) {
+  const asked = yield* chatWith(runtime, {
+    text: browserLoginApprovalMessage(publicCode),
+    caller,
+  });
+
+  if (!asked.ok) return asked;
+  yield* native(() => asked.arrayBuffer());
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const [{ id, confirmation_numbers: numbers }] = yield* Schema.decodeUnknownEffect(OfferedNumbers)(
+    yield* native(() =>
+      directory.exec(
+        "SELECT c.id,p.confirmation_numbers FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id WHERE p.public_code=? AND c.bsuid=? ORDER BY c.rowid DESC LIMIT 1",
+        publicCode,
+        caller
+      )
+    )
+  );
+
+  const number = answer === "matching" ? numbers[0] : numbers[1];
+
+  return yield* inboundWith(runtime, {
+    caller,
+    content: {
+      type: "interactive",
+      interactive: {
+        type: "button_reply",
+        button_reply: { id: `fidy-login:${id}:${number}`, title: String(number) },
+      },
+    },
+  });
+});
+
 export const approvePairingAs = Effect.fn(function* (
   runtime: Miniflare,
   caller: string,
   publicCode: string
 ) {
-  return yield* chatWith(runtime, {
-    text: "Aprueba el código de inicio de sesión " + publicCode,
-    caller,
-  });
+  return yield* answerPairingAs(runtime, caller, { publicCode, answer: "matching" });
 });
 
 const api = `https://${productionTopology.ingress.hostname}`;

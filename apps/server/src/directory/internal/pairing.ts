@@ -4,7 +4,9 @@ import {
   digestVerifier,
   invalidPairing,
   sampleBrowserLoginPublicCode,
+  sampleConfirmationNumbers,
 } from "~/browser-login/browser-login";
+import { LoginConfirmationNumbers } from "~/browser-login/model.pure";
 import { Clock, DateTime, Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { ProviderBrowserProof } from "~/provider-authentication/declarations";
@@ -30,18 +32,25 @@ export const startPairing = Effect.gen(function* () {
   const digest = yield* digestVerifier(privateVerifier);
   const pairingId = newId();
   const publicCode = sampleBrowserLoginPublicCode();
+  const numbers = sampleConfirmationNumbers();
+  const [confirmationNumber] = numbers;
+
+  const offered = yield* Schema.encodeEffect(Schema.fromJsonString(LoginConfirmationNumbers))(
+    numbers
+  );
 
   return yield* Effect.gen(function* () {
     const current = yield* Clock.currentTimeMillis;
     const expiry = browserLoginPairingExpiry(DateTime.makeUnsafe(current));
     yield* drainBootstrapExpiry(current);
-    yield* sql`INSERT INTO browser_pairings(id,public_code,verifier_digest,expires_at_ms) VALUES(${pairingId},${publicCode},${digest},${DateTime.toEpochMillis(expiry)})`;
+    yield* sql`INSERT INTO browser_pairings(id,public_code,verifier_digest,expires_at_ms,confirmation_numbers) VALUES(${pairingId},${publicCode},${digest},${DateTime.toEpochMillis(expiry)},${offered})`;
 
     return Response.json(
       {
         pairingId,
         privateVerifier,
         publicCode,
+        confirmationNumber,
         expiresAt: DateTime.formatIso(expiry),
         pollingIntervalSeconds: 5,
       },

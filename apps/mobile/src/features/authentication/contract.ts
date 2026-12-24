@@ -90,6 +90,7 @@ export const StartingWhatsApp = Schema.TaggedStruct("StartingWhatsApp", {});
 
 export const WaitingForWhatsApp = Schema.TaggedStruct("WaitingForWhatsApp", {
   publicCode: StartedBrowserLoginPairing.fields.publicCode,
+  confirmationNumber: StartedBrowserLoginPairing.fields.confirmationNumber,
   expiresAt: StartedBrowserLoginPairing.fields.expiresAt,
 });
 

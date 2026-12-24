@@ -305,5 +305,21 @@ export const directoryHistory: StoreHistory = {
         "ALTER TABLE provider_attempts ADD COLUMN return_digest BLOB CHECK(return_digest IS NULL OR length(return_digest)=32)",
       ],
     },
+    {
+      version: 22,
+      id: "channel-confirmations",
+      statements: [
+        "ALTER TABLE browser_pairings ADD COLUMN confirmation_numbers TEXT",
+        "CREATE TABLE channel_confirmations(id TEXT PRIMARY KEY,pairing_id TEXT NOT NULL REFERENCES browser_pairings(id) ON DELETE CASCADE,user_id TEXT NOT NULL,portfolio TEXT NOT NULL,bsuid TEXT NOT NULL,endpoint TEXT NOT NULL,message TEXT NOT NULL,answered_ms INTEGER,UNIQUE(portfolio,message)) STRICT",
+        "CREATE INDEX channel_confirmation_pairing ON channel_confirmations(pairing_id)",
+        "CREATE INDEX channel_confirmation_user ON channel_confirmations(user_id)",
+        "CREATE TRIGGER fence_channel_confirmations_insert BEFORE INSERT ON channel_confirmations WHEN EXISTS(SELECT 1 FROM erasure_barriers WHERE user_id=NEW.user_id) BEGIN SELECT RAISE(ABORT,'user_erasure_fence'); END",
+        deletionWitness({
+          table: "channel_confirmations",
+          deadline: "0",
+          owner: "OLD.user_id",
+        }),
+      ],
+    },
   ],
 };

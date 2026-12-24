@@ -19,7 +19,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { AppState, ContinueWithWhatsApp, Login, State, runCommand } from "@/commands/catalog";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
-import { LoginApproval } from "@/commands/login-approval.fixture";
+import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import {
   Cancel,
@@ -83,6 +83,16 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     approval.approve(publicCode, "alice")
   );
 
+  const tapAnotherNumber = Effect.gen(function* () {
+    const { publicCode } = yield* waiting;
+
+    yield* postToFixture({
+      client: yield* HttpClient.HttpClient,
+      url: new URL("/approve", server.fixtures),
+      body: { publicCode, as: "alice", answer: "other" },
+    });
+  }).pipe(Effect.orDie, inApp);
+
   const supersede = Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     const response = yield* client.post(new URL(startPath, server.api));
@@ -124,6 +134,7 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     approval,
     approve,
     supersede,
+    tapAnotherNumber,
     messages,
     waiting,
     opening,
@@ -207,6 +218,7 @@ it.effect("the time left counts down every second while the app waits for WhatsA
       authenticationAtom,
       WaitingForWhatsApp.make({
         publicCode: yield* Schema.decodeEffect(fields.publicCode)("BCDF-GHJK"),
+        confirmationNumber: yield* Schema.decodeEffect(fields.confirmationNumber)(47),
         expiresAt: yield* Schema.decodeEffect(fields.expiresAt)("2026-12-24T12:00:03.000Z"),
       })
     );
@@ -253,7 +265,8 @@ it.layer(
 
       yield* opening(Effect.void);
 
-      const { publicCode, expiresAt } = yield* waiting;
+      const shown = yield* waiting;
+      const { publicCode } = shown;
 
       yield* model.reopenWhatsApp(
         WhatsApp.of({ open: (url) => Effect.asVoid(Effect.sync(() => messages.push(url))) })
@@ -268,7 +281,7 @@ it.layer(
 
       const state = yield* inApp(runCommand(State.make({})));
 
-      expect(state.authentication).toEqual(WaitingForWhatsApp.make({ publicCode, expiresAt }));
+      expect(state.authentication).toEqual(shown);
     }).pipe(Effect.scoped)
   );
 
@@ -385,6 +398,19 @@ it.layer(
       const attempt = yield* opening(
         Effect.andThen(supersede, approve.pipe(Effect.flip, Effect.orDie))
       );
+
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
+
+      expect(yield* model.state).toMatchObject({ intent: "login", notice: CodeRefused.make({}) });
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("tapping another number in WhatsApp returns to login as refused", () =>
+    Effect.gen(function* () {
+      const { inApp, model, opening, tapAnotherNumber, time } = yield* waitingApp;
+      const attempt = yield* opening(tapAnotherNumber);
 
       yield* time.nextPoll;
       yield* Fiber.join(attempt);

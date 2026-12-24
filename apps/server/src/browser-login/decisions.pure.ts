@@ -8,10 +8,14 @@ import {
   type RedemptionInput,
   browserLoginPairingLifetime,
   browserLoginPublicCodeAlphabet,
+  largestConfirmationNumber,
   maximumWrongVerifierAttempts,
+  smallestConfirmationNumber,
 } from "./model.pure";
 
 const unbiasedBase20ByteLimit = 240;
+
+const byteValues = 256;
 
 const millisecondsPerSecond = 1_000;
 
@@ -30,6 +34,19 @@ export const selectPublicCodeSymbols = (
   }
 
   return accepted;
+};
+
+export const selectConfirmationNumbers = (bytes: ReadonlyArray<number>): ReadonlyArray<number> => {
+  const size = largestConfirmationNumber - smallestConfirmationNumber + 1;
+  const unbiasedLimit = byteValues - (byteValues % size);
+
+  return [
+    ...new Set(
+      bytes.flatMap((byte) =>
+        byte < unbiasedLimit ? [smallestConfirmationNumber + (byte % size)] : []
+      )
+    ),
+  ];
 };
 
 export const formatPublicCode = (symbols: BrowserLoginPublicCodeSymbols): BrowserLoginPublicCode =>

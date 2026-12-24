@@ -113,6 +113,7 @@ const providerReplies = (
           pairingId: "30000000-0000-4000-8000-000000000001",
           privateVerifier: "v".repeat(43),
           publicCode: "BCDF-GHJK",
+          confirmationNumber: 47,
           expiresAt: now.pipe(DateTime.add({ minutes: 10 }), DateTime.formatIso),
           pollingIntervalSeconds: 5,
         },

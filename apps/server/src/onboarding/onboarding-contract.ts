@@ -1,6 +1,12 @@
 import { Data, Schema, type Types } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
+import {
+  BrowserLoginPublicCode,
+  LoginConfirmationId,
+  LoginConfirmationNumber,
+  LoginConfirmationNumbers,
+} from "~/browser-login/model.pure";
 import { committedPendingAttempt } from "~/directory/directory-contract";
 import type { WhatsAppInboundContent } from "~/whatsapp/declarations";
 import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
@@ -60,6 +66,7 @@ export const localConnectionSetbackUrl = "https://user.invalid/onboarding/connec
 export const CallerInboundContent = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Accept: {},
+  LoginNumber: { confirmation: LoginConfirmationId, number: LoginConfirmationNumber },
   Other: {},
 });
 
@@ -93,12 +100,21 @@ export type CallerOutcome = typeof CallerOutcome.Type;
 export const CallerAnswer = Schema.TaggedUnion({
   Routed: { user: UserId },
   Reply: { kind: CallerReplyKind },
+  ConfirmLogin: {
+    confirmation: LoginConfirmationId,
+    publicCode: BrowserLoginPublicCode,
+    numbers: LoginConfirmationNumbers,
+  },
+  LoginDecided: { decision: Schema.Literals(["approved", "refused"]) },
   Answered: { outcome: CallerOutcome },
 });
 
 export type CallerAnswer = typeof CallerAnswer.Type;
 
-export type MemberContent = Types.ExcludeTag<WhatsAppInboundContent, "ConsentChoice" | "Other">;
+export type MemberContent = Types.ExcludeTag<
+  WhatsAppInboundContent,
+  "ConsentChoice" | "LoginNumber" | "Other"
+>;
 
 export type CallerAdmission = Data.TaggedEnum<{
   Member: { readonly user: UserId; readonly content: MemberContent };

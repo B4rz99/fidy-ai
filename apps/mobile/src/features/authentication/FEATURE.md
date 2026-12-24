@@ -33,13 +33,15 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   Google. An Apple private relay address is stored as an ordinary contact email.
 - WhatsApp starts a pairing and opens `wa.me` with the server's published message, "Aprueba el
   código de inicio de sesión XXXX-XXXX", ready to send, through the `WhatsApp` service. The waiting
-  screen shows the public code and the time left, derived from the pairing's `expiresAt` on every
+  screen shows the two-digit number to tap in WhatsApp, the public code and the time left, derived from the pairing's `expiresAt` on every
   tick so it is right after the app was in the background. "Volver a WhatsApp" reopens the same
   message; "Cancelar" returns to login without a notice and stops the polling, so a later approval
   signs nobody in. A code that expires returns to login with "El código venció", or as refused when
   the phone's clock is several seconds behind the server. A login whose session answer was lost
-  returns as unavailable. The message is the approval: WhatsApp has no way to refuse, and a sender
-  without a Fidy User leaves the code pending until it expires.
+  returns as unavailable. Sending the message does not approve: Fidy answers with
+  three numbers and only the one on this screen signs the User in. Another number ends the pairing,
+  and the app returns to login as refused. A sender without a Fidy User leaves the code pending until
+  it expires.
 - One attempt runs at a time. Repeated taps start one pairing, and an attempt only changes the state
   it put on screen, so a replaced attempt cannot overwrite its successor. An attempt can still be
   fetching its session after its recovery code is acknowledged; continuing again first ends it and
@@ -64,7 +66,7 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   continue apple` opens its page in the system sheet, because simulators cannot complete a real Apple
   sign-in; tapping the button uses the native sheet, and store builds carry only `apple-sign-in.adapter.ts`.
 - `whatsapp.fixture.ts` plays the User in WhatsApp for `continue whatsapp --as`: it reads the code
-  from the message and approves it through `LoginApproval`, without leaving the app. `dismiss` sends
+  from the message, and `LoginApproval` sends it and taps the matching number, without leaving the app. `dismiss` sends
   nothing and leaves the app waiting. If the `fidy-app --remote` client leaves during the approval,
   the app keeps waiting with its code until it is approved, cancelled or expires.
 

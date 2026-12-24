@@ -396,7 +396,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a login whose session answer was lost does not read as refused", () =>
+  it.effect("a login whose session answer was lost asks to continue with WhatsApp again", () =>
     Effect.gen(function* () {
       const { approve, model, opening, proxy, time } = yield* waitingApp;
 
@@ -409,7 +409,7 @@ it.layer(
       yield* time.nextPoll;
       yield* Fiber.join(attempt);
 
-      expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
+      expect(yield* model.state).toMatchObject({ notice: CodeRefused.make({}) });
       expect(proxy.requests(redeemPath)).toBe(4);
     }).pipe(Effect.scoped)
   );

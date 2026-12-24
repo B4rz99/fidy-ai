@@ -3,6 +3,7 @@ import {
   AccessAction,
   AccessAlternatives,
   AccessBack,
+  AccessCode,
   AccessConsent,
   AccessHeading,
   AccessInput,
@@ -45,7 +46,8 @@ export const AccessReference = ({ dark }: Readonly<{ dark: boolean }>): JSX.Elem
         <label htmlFor="access-reference-email">Correo verificado</label>
         <AccessInput id="access-reference-email" type="email" placeholder="tu@correo.com" />
         <div className="mt-6">
-          <AccessNumber number={47} code="BCDF-GHJK" remaining="09:53" />
+          <AccessNumber number={47} />
+          <AccessCode code="BCDF-GHJK" remaining="09:53" />
         </div>
         <AccessAction kind="primary" disabled>
           Confirmar y entrar

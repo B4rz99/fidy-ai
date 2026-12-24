@@ -316,6 +316,7 @@
 }
 [data-access-number] {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -326,6 +327,9 @@
   background: var(--fidy-background-surface);
   font-size: 16px;
   line-height: 1.5;
+}
+[data-access-number] span {
+  flex: 1;
 }
 [data-access-number] strong {
   font-size: 56px;
@@ -611,11 +615,9 @@
   margin: 10px 0 24px;
   min-height: 0;
 }
-[data-access-number] + [data-access-meta] {
+[data-access-flow] [data-access-meta="code"] {
   flex-wrap: wrap;
+  font-size: 14px;
   gap: 0 12px;
   margin: 12px 0 20px;
-}
-[data-access-number] + [data-access-meta] span {
-  white-space: nowrap;
 }

@@ -105,7 +105,7 @@ export const CallerAnswer = Schema.TaggedUnion({
     publicCode: BrowserLoginPublicCode,
     numbers: LoginConfirmationNumbers,
   },
-  LoginDecided: { decision: Schema.Literals(["approved", "refused"]) },
+  LoginReply: { kind: Schema.Literals(["approved", "refused", "limited"]) },
   Answered: { outcome: CallerOutcome },
 });
 

@@ -19,11 +19,11 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   sheet. The one-use return proof only reaches the device that signed in, so a ticket relayed to
   another person's browser cannot be completed by whoever holds the verifier.
 - When the sheet closes, the app reads `/status`, then `/complete` with the pairing proof and the
-  return proof, then
-  redeems the pairing for the bearer WebSession exactly as headless login does. Signup records the
-  Consent server-side and returns the BackupRecoveryCode once; the app shows it with "Copiar código" and
-  "Lo guardé" and keeps it only in memory until acknowledged. Copying goes through the
-  `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy failed.
+  return proof, then redeems the pairing for the bearer WebSession exactly as headless login does.
+  Signup records the Consent server-side and returns the BackupRecoveryCode once; the app shows it
+  with "Copiar código" and "Lo guardé" and keeps it only in memory until acknowledged. Copying goes
+  through the `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy
+  failed.
 - Apple uses the native Apple sheet (`expo-apple-authentication`), not the browser sheet.
   `POST /app/providers/apple/start` binds the pairing, intent and Consent revision to an attempt and
   returns a one-use nonce; the sheet signs it into Apple's identity token. `POST
@@ -33,15 +33,17 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   Google. An Apple private relay address is stored as an ordinary contact email.
 - WhatsApp starts a pairing and opens `wa.me` with the server's published message, "Aprueba el
   código de inicio de sesión XXXX-XXXX", ready to send, through the `WhatsApp` service. The waiting
-  screen shows the two-digit number to tap in WhatsApp, the public code and the time left, derived from the pairing's `expiresAt` on every
+  screen says "Preparando el código…" until the pairing starts, then shows the two-digit number to
+  tap in WhatsApp, the public code and the time left, derived from the pairing's `expiresAt` on every
   tick so it is right after the app was in the background. "Volver a WhatsApp" reopens the same
   message; "Cancelar" returns to login without a notice and stops the polling, so a later approval
   signs nobody in. A code that expires returns to login with "El código venció", or as refused when
   the phone's clock is several seconds behind the server. A login whose session answer was lost
-  returns as unavailable. Sending the message does not approve: Fidy answers with
-  three numbers and only the one on this screen signs the User in. Another number ends the pairing,
-  and the app returns to login as refused. A sender without a Fidy User leaves the code pending until
-  it expires.
+  returns as refused. Sending the message does not approve: Fidy answers with three numbers and only
+  the one on this screen signs the User in. Another number ends the pairing, and the app returns to
+  login as refused. A sender without a Fidy User leaves the code pending until it expires.
+- Screen readers announce every notice and the number to tap when they appear, never the countdown.
+  Android reads them from a live region; iOS has none, so the screen posts an announcement.
 - One attempt runs at a time. Repeated taps start one pairing, and an attempt only changes the state
   it put on screen, so a replaced attempt cannot overwrite its successor. An attempt can still be
   fetching its session after its recovery code is acknowledged; continuing again first ends it and
@@ -57,8 +59,10 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
 - "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
-  system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet, `whatsapp.adapter.ts` opens WhatsApp with React
-  Native's `Linking`, and `external.adapter.ts` opens external pages and copies recovery codes; `src/native/runtime.ts` supplies them to the native runtime.
+  system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet,
+  `whatsapp.adapter.ts` opens WhatsApp with React Native's `Linking`, and `external.adapter.ts` opens
+  external pages and copies recovery codes; `src/native/runtime.ts` supplies them to the native
+  runtime.
 - The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
   `src/commands/` and reaches only the headless runtime and the development bridge; store bundles
   carry the native `provider-sheet.adapter.ts` alone. `apple-sign-in.fixture.ts` plays Apple: the

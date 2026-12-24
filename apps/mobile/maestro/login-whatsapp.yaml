@@ -29,7 +29,7 @@ name: WhatsApp login
 - takeScreenshot: 11-waiting-whatsapp
 - copyTextFrom:
     id: "whatsapp-code"
-- evalScript: '${output.refusal = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText, as: "alice", answer: "other" }) })}'
+- evalScript: '${output.refusal = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice", answer: "other" }) })}'
 - assertTrue: ${output.refusal.ok}
 - extendedWaitUntil:
     visible: "No pudimos iniciar sesión"
@@ -50,7 +50,7 @@ name: WhatsApp login
     timeout: 30000
 - copyTextFrom:
     id: "whatsapp-code"
-- evalScript: '${output.approval = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText, as: "alice" }) })}'
+- evalScript: '${output.approval = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice" }) })}'
 - assertTrue: ${output.approval.ok}
 - extendedWaitUntil:
     visible:

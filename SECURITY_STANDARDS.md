@@ -177,11 +177,13 @@ change WhatsAppIdentity. The pairing's browser-private verifier remains independ
 A WhatsApp message carrying a pairing's public code never approves it. It records a request bound to
 the caller, the endpoint and the pairing, and Fidy answers with three numbers. Only the starting
 browser or app receives the matching number; WhatsApp shows the three in an order drawn at
-random for each request, so nobody can learn it from another request, without marking the matching one. Only the matching button, tapped by the
-same caller at the same endpoint before the pairing expires, approves; another number ends the
-pairing. Each request charges a window of five per User in ten minutes and the global WhatsApp send
-window, and allows one result message. A redelivered message sends nothing again, and requests are
-erased with the User.
+random for each request, so nobody can learn it from another request, without marking the matching
+one. Only the matching button, tapped by the same caller at the same endpoint before the pairing
+expires, approves; another number ends the pairing. Each request charges a window of ten minutes per
+User and the global WhatsApp send window, and allows one result message. With five charges in the
+User's window the next message is charged too but only answers to wait; with six, or once the global
+window is full, Fidy stays silent. A redelivered message sends nothing again, and requests are erased
+with the User.
 
 Provider OIDC requires signature, issuer, nonempty subject, intended audience, expiry, issued-at,
 state, nonce, and S256 PKCE validation within the same bounded browser-bound attempt. The provider

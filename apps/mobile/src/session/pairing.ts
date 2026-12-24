@@ -76,10 +76,6 @@ const redeemOnce = (
       })
     );
 
-type EarlierPolls = Readonly<{ refused: boolean; unanswered: boolean }>;
-
-const nothingInDoubt: EarlierPolls = { refused: false, unanswered: false };
-
 export const redeemApprovedPairing = ({
   client,
   started,
@@ -94,13 +90,13 @@ export const redeemApprovedPairing = ({
 
   const poll = (
     delay: Duration.Duration,
-    earlier: EarlierPolls
+    refusedBefore: boolean
   ): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
       const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
 
       const longestWait =
-        !earlier.refused && Duration.isGreaterThan(lifeLeft, lastPollMargin)
+        !refusedBefore && Duration.isGreaterThan(lifeLeft, lastPollMargin)
           ? Duration.subtract(lifeLeft, lastPollMargin)
           : lifeLeft;
 
@@ -112,17 +108,13 @@ export const redeemApprovedPairing = ({
 
       return yield* Redemption.$match(yield* redeemOnce(client, started), {
         Redeemed: ({ bearer }) => Effect.succeed(bearer),
-        Pending: ({ retryAfter }) => poll(retryAfter, nothingInDoubt),
+        Pending: ({ retryAfter }) => poll(retryAfter, false),
         Unanswered: () =>
-          tolerant
-            ? poll(interval, { ...earlier, unanswered: true })
-            : Effect.fail(failed("Unavailable")),
+          tolerant ? poll(interval, refusedBefore) : Effect.fail(failed("Unavailable")),
         Refused: () =>
-          tolerant && !earlier.refused
-            ? poll(interval, { ...earlier, refused: true })
-            : Effect.fail(failed(earlier.unanswered ? "Unavailable" : "PairingRefused")),
+          tolerant && !refusedBefore ? poll(interval, true) : Effect.fail(failed("PairingRefused")),
       });
     });
 
-  return poll(Duration.zero, nothingInDoubt);
+  return poll(Duration.zero, false);
 };

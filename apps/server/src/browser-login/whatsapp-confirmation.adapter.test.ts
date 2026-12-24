@@ -142,6 +142,9 @@ const orderedText = (titles: ReadonlyArray<string>): string => titles.join(" ");
 const sortedText = (titles: ReadonlyArray<string>): string =>
   orderedText(titles.toSorted(Order.String));
 
+const askedTooOften =
+  "Hiciste varios intentos seguidos. Espera unos minutos y vuelve a intentarlo.";
+
 const pendingLogin = { status: 202, session: false };
 
 const refusedLogin = { status: 400, session: false };
@@ -243,29 +246,39 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
-  test.effect(
-    "offers the same three numbers in an order drawn for each request and stops after five",
-    () =>
-      Effect.gen(function* () {
-        const { start, ask, sent } = yield* setup;
-        const pairing = yield* start;
+  test.effect("offers the same three numbers in an order drawn for each request", () =>
+    Effect.gen(function* () {
+      const { start, ask, sent } = yield* setup;
+      const pairing = yield* start;
 
-        const askSixTimes = Effect.replicateEffect(ask(pairing.publicCode), 6);
+      yield* Effect.replicateEffect(ask(pairing.publicCode), 5);
+      yield* Effect.replicateEffect(ask(pairing.publicCode, { caller: bob.caller }), 5);
 
-        const askSixTimesAsBob = Effect.replicateEffect(
-          ask(pairing.publicCode, { caller: bob.caller }),
-          6
-        );
+      const offered = (yield* sent).map(titlesOf);
 
-        expect(yield* askSixTimes).toEqual([200, 200, 200, 200, 200, 429]);
-        expect(yield* askSixTimesAsBob).toEqual([200, 200, 200, 200, 200, 429]);
+      expect(offered).toHaveLength(10);
+      expect(new Set(offered.map(sortedText)).size).toBe(1);
+      expect(new Set(offered.map(orderedText)).size).toBeGreaterThan(1);
+    })
+  );
 
-        const offered = (yield* sent).map(titlesOf);
+  test.effect("tells a User who asks a sixth time to wait, once, and then stays silent", () =>
+    Effect.gen(function* () {
+      const { start, ask, sent } = yield* setup;
+      const pairing = yield* start;
 
-        expect(offered).toHaveLength(10);
-        expect(new Set(offered.map(sortedText)).size).toBe(1);
-        expect(new Set(offered.map(orderedText)).size).toBeGreaterThan(1);
-      })
+      expect(yield* Effect.replicateEffect(ask(pairing.publicCode), 8)).toEqual([
+        200, 200, 200, 200, 200, 200, 429, 429,
+      ]);
+
+      const replies = yield* sent;
+
+      expect(replies.map(({ buttons }) => buttons.length)).toEqual([3, 3, 3, 3, 3, 0]);
+      expect(replies.at(-1)?.body).toBe(askedTooOften);
+
+      expect(yield* ask(pairing.publicCode, { caller: bob.caller })).toBe(200);
+      expect((yield* sent).at(-1)?.buttons).toHaveLength(3);
+    })
   );
 
   test.effect("asks nothing for a code that expired before the message was sent", () =>
@@ -302,15 +315,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
   test.effect("counts requests for codes that already expired against the User's limit", () =>
     Effect.gen(function* () {
-      const { start, ask, directory } = yield* setup;
+      const { start, ask, directory, sent } = yield* setup;
       const spent = yield* start;
       yield* Effect.replicateEffect(ask(spent.publicCode), 5);
       const now = yield* Clock.currentTimeMillis;
       yield* native(() => directory.exec("UPDATE browser_pairings SET expires_at_ms=?", now - 1));
       const next = yield* start;
 
-      expect(yield* ask(next.publicCode)).toBe(429);
-      expect(yield* ask(next.publicCode, { caller: bob.caller })).toBe(200);
+      yield* ask(next.publicCode);
+      expect((yield* sent).at(-1)).toEqual({ body: askedTooOften, buttons: [] });
     })
   );
 

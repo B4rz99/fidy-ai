@@ -14,7 +14,8 @@ import {
   type WebAuthSuccess,
 } from "@/transport/client";
 
-export const invalidPairingMessage = "Esta vinculación ya no es válida. Inicia de nuevo." as const;
+export const invalidPairingMessage =
+  "Esta solicitud de acceso ya no es válida. Inicia otra para continuar." as const;
 
 export type BrowserLoginPairingViewState = Data.TaggedEnum<{
   Idle: {};

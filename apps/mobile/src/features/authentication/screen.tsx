@@ -1,6 +1,14 @@
 import { Match, Option, Predicate } from "effect";
-import { type JSX, type ReactNode, useState } from "react";
-import { ActivityIndicator, Image, Platform, ScrollView, View, type ViewProps } from "react-native";
+import { type JSX, type ReactNode, type RefCallback, useCallback, useState } from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Image,
+  Platform,
+  ScrollView,
+  View,
+  type ViewProps,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
@@ -235,10 +243,15 @@ const Button = ({
 
 const Link = ({
   children,
+  accessibilityRole,
   onPress,
-}: Readonly<{ children: string; onPress: () => void }>): JSX.Element => (
+}: Readonly<{
+  children: string;
+  accessibilityRole: "link" | "button";
+  onPress: () => void;
+}>): JSX.Element => (
   <Control
-    accessibilityRole="link"
+    accessibilityRole={accessibilityRole}
     onPress={onPress}
     hitSlop={linkHitSlop}
     style={({ pressed }) => ({ justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
@@ -323,11 +336,23 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
     })
   );
 
+const useAnnouncement = (message: string): RefCallback<unknown> =>
+  useCallback<RefCallback<unknown>>(
+    (view) => {
+      if (view !== null && Platform.OS === "ios") {
+        AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+      }
+    },
+    [message]
+  );
+
 const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
   const colors = noticeColors(usePalette(), tone);
+  const announce = useAnnouncement(`${title}. ${body}`);
 
   return (
     <View
+      ref={announce}
       testID="authentication-notice"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
@@ -460,7 +485,9 @@ const Mascot = (): JSX.Element => (
 
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
   <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
-    <Link onPress={onOpen}>Recupera tu cuenta</Link>
+    <Link accessibilityRole="link" onPress={onOpen}>
+      Recupera tu cuenta
+    </Link>
   </View>
 );
 
@@ -470,9 +497,13 @@ const IntentSwitch = ({
 }: Readonly<{ intent: Intent; onIntent: (intent: Intent) => void }>): JSX.Element => (
   <View style={{ alignItems: "center" }}>
     {intent === "signup" ? (
-      <Link onPress={() => onIntent("login")}>Inicia sesión</Link>
+      <Link accessibilityRole="link" onPress={() => onIntent("login")}>
+        Inicia sesión
+      </Link>
     ) : (
-      <Link onPress={() => onIntent("signup")}>Crea tu cuenta</Link>
+      <Link accessibilityRole="link" onPress={() => onIntent("signup")}>
+        Crea tu cuenta
+      </Link>
     )}
   </View>
 );
@@ -610,6 +641,27 @@ const WaitingView = ({
   );
 };
 
+const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Element => {
+  const instruction = "Toca este número en WhatsApp";
+  const announce = useAnnouncement(`${instruction}: ${number}`);
+
+  return (
+    <View ref={announce} style={{ gap: spacing.sm }}>
+      <Text variant="body" tone="secondary">
+        {instruction}
+      </Text>
+      <Amount
+        testID="whatsapp-number"
+        variant="amount"
+        tone="primary"
+        style={confirmationNumberSize}
+      >
+        {number}
+      </Amount>
+    </View>
+  );
+};
+
 type ApprovalCode = Pick<WaitingForWhatsApp, "publicCode" | "confirmationNumber"> &
   Readonly<{ validity: Option.Option<string> }>;
 
@@ -623,21 +675,15 @@ const WhatsAppWaitingView = ({
   <Screen id="whatsapp">
     <Mascot />
     <Heading title="Confirma en WhatsApp" />
+    <View accessibilityLiveRegion="polite">
+      {Option.isSome(code) ? (
+        <ConfirmationNumber number={code.value.confirmationNumber} />
+      ) : (
+        <WaitingRow style={{ justifyContent: "center" }}>Preparando el código…</WaitingRow>
+      )}
+    </View>
     {Option.isSome(code) ? (
       <>
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="body" tone="secondary">
-            Toca este número en WhatsApp
-          </Text>
-          <Amount
-            testID="whatsapp-number"
-            variant="amount"
-            tone="primary"
-            style={confirmationNumberSize}
-          >
-            {code.value.confirmationNumber}
-          </Amount>
-        </View>
         <View
           style={{
             flexDirection: "row",
@@ -652,6 +698,7 @@ const WhatsAppWaitingView = ({
             testID="whatsapp-code"
             variant="sectionTitle"
             tone="primary"
+            accessibilityLabel={`Código ${code.value.publicCode}`}
             style={{ letterSpacing: codeLetterSpacing }}
           >
             {code.value.publicCode}
@@ -664,11 +711,11 @@ const WhatsAppWaitingView = ({
         </View>
         <Button kind="outline" label="Volver a WhatsApp" onPress={actions.onReopenWhatsApp} />
       </>
-    ) : (
-      <WaitingRow style={{ justifyContent: "center" }}>Esperando tu confirmación…</WaitingRow>
-    )}
+    ) : null}
     <View style={{ alignItems: "center" }}>
-      <Link onPress={actions.onCancel}>Cancelar</Link>
+      <Link accessibilityRole="button" onPress={actions.onCancel}>
+        Cancelar
+      </Link>
     </View>
   </Screen>
 );

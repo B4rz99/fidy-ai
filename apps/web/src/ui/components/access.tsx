@@ -154,20 +154,20 @@ export const AccessExpiredCode = ({ code }: Readonly<{ code: string }>): JSX.Ele
   <div data-access-code="">{code}</div>
 );
 
-export const AccessNumber = ({
-  number,
+export const AccessNumber = ({ number }: Readonly<{ number: number }>): JSX.Element => (
+  <p data-access-number="">
+    <span>Toca este número en WhatsApp</span> <strong>{number}</strong>
+  </p>
+);
+
+export const AccessCode = ({
   code,
   remaining,
-}: Readonly<{ number: number; code: string; remaining: ReactNode }>): JSX.Element => (
-  <>
-    <p data-access-number="">
-      Toca este número en WhatsApp <strong>{number}</strong>
-    </p>
-    <div data-access-meta="">
-      <span>Código {code}</span>
-      <span>Válido durante {remaining}</span>
-    </div>
-  </>
+}: Readonly<{ code: string; remaining: ReactNode }>): JSX.Element => (
+  <div data-access-meta="code">
+    <span>Código {code}</span>
+    <span>Válido durante {remaining}</span>
+  </div>
 );
 
 const AccessBackground = (): JSX.Element => (

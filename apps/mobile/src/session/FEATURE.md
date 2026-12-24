@@ -20,10 +20,10 @@ through `BearerSource`.
   refusal is asked again after one interval: if the pairing has expired by the phone's clock it reads
   as expired, and a second refusal is final. A phone clock several seconds behind the server can
   therefore show an expired code as refused.
-- The server consumes a pairing when it answers. If that answer is lost, later polls are refused, so
-  a final refusal after an unanswered poll fails as `Unavailable`, unless the server has since said
-  the pairing is still pending. The bearer never reached the app, so the app cannot end that
-  WebSession; it lasts until it expires or the User closes every session.
+- The server consumes a pairing when it answers. If that answer is lost, later polls are refused and
+  the login fails as `PairingRefused`, because only a new pairing can sign the User in. The bearer
+  never reached the app, so the app cannot end that WebSession; it lasts until it expires or the User
+  closes every session.
 - Cancelling a login after its bearer arrived, or failing to store the bearer, revokes the
   WebSession on the server for at most three seconds, then deletes the bearer and projects no User.
   A failed revocation is logged and ignored. Cancelling while a redeeming poll is in flight is a

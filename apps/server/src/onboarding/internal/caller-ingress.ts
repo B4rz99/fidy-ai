@@ -109,9 +109,12 @@ const contactOf = ({ event }: WhatsAppAuthenticatedInbound): WhatsAppDirectMessa
   businessPhoneNumberId: event.businessPhoneNumberId,
 });
 
-const loginDecisionTexts = {
+const loginReplyTexts = {
   approved: TranscriptText.make("Listo. Ya puedes volver a Fidy."),
   refused: TranscriptText.make("Listo, no permití el acceso."),
+  limited: TranscriptText.make(
+    "Hiciste varios intentos seguidos. Espera unos minutos y vuelve a intentarlo."
+  ),
 } as const;
 
 const loginConfirmationText = (publicCode: string): TranscriptText =>
@@ -229,10 +232,10 @@ export const admitWhatsAppCaller = Effect.fn(
             WhatsAppLoginConfirmationPrompt.make({ confirmation, numbers })
           ),
         }),
-      LoginDecided: ({ decision }) =>
+      LoginReply: ({ kind }) =>
         sendOnce(send, {
           contact: contactOf(inbound),
-          text: loginDecisionTexts[decision],
+          text: loginReplyTexts[kind],
           confirmation: Option.none(),
         }),
     });

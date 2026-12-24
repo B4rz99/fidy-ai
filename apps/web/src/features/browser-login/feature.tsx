@@ -5,6 +5,7 @@ import {
   AccessAction,
   AccessAlternatives,
   AccessBack,
+  AccessCode,
   AccessExpiredCode,
   AccessHeading,
   AccessInput,
@@ -275,10 +276,18 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
       <AccessHeading method="whatsapp">
         Confirma por <span className="sr-only">WhatsApp</span>
       </AccessHeading>
+      <div aria-live="polite">
+        {PairingState.$is("AwaitingApproval")(state) ? (
+          <AccessNumber number={state.confirmationNumber} />
+        ) : (
+          <>
+            <Spinner /> Iniciando vinculación segura…
+          </>
+        )}
+      </div>
       {PairingState.$is("AwaitingApproval")(state) ? (
         <>
-          <AccessNumber
-            number={state.confirmationNumber}
+          <AccessCode
             code={state.publicCode}
             remaining={<Remaining deadline={state.expiresAt} />}
           />
@@ -291,6 +300,7 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
                 aria-label="Abrir WhatsApp"
                 href={browserLoginPairingWhatsAppUrl(state.publicCode)}
                 rel="noreferrer"
+                target="_blank"
               />
             }
           >
@@ -300,11 +310,7 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
             Esperando tu confirmación
           </p>
         </>
-      ) : (
-        <output>
-          <Spinner /> Iniciando vinculación segura…
-        </output>
-      )}
+      ) : null}
     </>
   );
 };

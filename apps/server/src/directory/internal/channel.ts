@@ -36,6 +36,15 @@ const conflict = CallerAnswer.cases.Answered.make({ outcome: "conflict" });
 
 const limited = CallerAnswer.cases.Answered.make({ outcome: "limited" });
 
+const chargeLoginMessages = (
+  user: UserId,
+  limit: number
+): ReturnType<typeof chargeBootstrapWindows> =>
+  chargeBootstrapWindows([
+    whatsAppSendWindow,
+    { scope: "login:" + user, limit, duration: pairingLifetimeMs },
+  ]);
+
 const StoredChallenge = Schema.fromJsonString(ConfirmationNumberChallenge);
 
 export const channelApprovalEvidence = Effect.fn(function* (id: string) {
@@ -74,12 +83,14 @@ export const requestChannelConfirmation = Effect.fn(function* (
     if (raw === undefined) return conflict;
     const pairing = yield* Schema.decodeUnknownEffect(RequestedPairing)(raw);
 
-    const refusal = yield* chargeBootstrapWindows([
-      whatsAppSendWindow,
-      { scope: "login:" + pairing.user_id, limit: requestsPerUser, duration: pairingLifetimeMs },
-    ]);
+    if (Option.isSome(yield* chargeLoginMessages(pairing.user_id, requestsPerUser))) {
+      const refusedAgain = yield* chargeLoginMessages(pairing.user_id, requestsPerUser + 1);
 
-    if (Option.isSome(refusal)) return limited;
+      return Option.isSome(refusedAgain)
+        ? limited
+        : CallerAnswer.cases.LoginReply.make({ kind: "limited" });
+    }
+
     const confirmation = LoginConfirmationId.make(newId());
     yield* sql`INSERT INTO channel_confirmations(id,pairing_id,user_id,portfolio,bsuid,endpoint,message) VALUES(${confirmation},${pairing.id},${pairing.user_id},${portfolio},${bsuid},${endpoint},${inbound.message})`;
 
@@ -142,7 +153,7 @@ export const answerChannelConfirmation = Effect.fn(function* (
       yield* sql`UPDATE browser_pairings SET wrong_attempts=${maximumWrongVerifierAttempts} WHERE id=${request.pairing_id}`;
       yield* claimAnswer(confirmation);
 
-      return CallerAnswer.cases.LoginDecided.make({ decision: "refused" });
+      return CallerAnswer.cases.LoginReply.make({ kind: "refused" });
     }
 
     const id = newId();
@@ -166,7 +177,5 @@ export const answerChannelConfirmation = Effect.fn(function* (
 
   if (!approval.ok) return yield* answer(conflict);
 
-  return yield* answer(
-    first ? CallerAnswer.cases.LoginDecided.make({ decision: "approved" }) : settled
-  );
+  return yield* answer(first ? CallerAnswer.cases.LoginReply.make({ kind: "approved" }) : settled);
 });

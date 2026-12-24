@@ -104,7 +104,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows the number to tap in WhatsApp, and never more time than a code lasts", () =>
+it("shows and announces the number to tap in WhatsApp, and never more time than a code lasts", () =>
   Effect.gen(function* () {
     const container = yield* renderLogin;
 
@@ -123,6 +123,9 @@ it("shows the number to tap in WhatsApp, and never more time than a code lasts",
       expect(container.textContent).toContain("Toca este número en WhatsApp 47")
     );
 
+    expect(
+      Array.from(container.querySelectorAll("[aria-live]"), ({ textContent }) => textContent)
+    ).toContain("Toca este número en WhatsApp 47");
     expect(container.textContent).toContain("Código BCDF-GHJK");
     expect(container.textContent).toMatch(/Válido durante (10:00|09:5\d)/u);
   }).pipe(Effect.scoped, Effect.runPromise));

@@ -88,6 +88,7 @@ const fixtureTool = (mode: string): FixtureTool => {
 const forgedCommandLength = 64;
 
 const textModes = [
+  "/hang-after-query",
   "/batch",
   "/batch-absent",
   "/batch-capacity",
@@ -114,6 +115,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private readonly browserClient = new AbortController();
   private readonly released = Deferred.makeUnsafe<void>();
   private readonly held = Deferred.makeUnsafe<void>();
+  private readonly laterRoundHeld = Deferred.makeUnsafe<void>();
   private waiting = false;
   private compactionMode = "valid";
   private compactionCalls = 0;
@@ -174,7 +176,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
     this.available = input.tools?.map((tool) => tool.function.name) ?? [];
     this.rounds += 1;
 
-    if (this.rounds !== 1) return this.laterRound();
+    if (this.rounds !== 1) return yield* this.laterRound();
     this.waiting = true;
     yield* Deferred.succeed(this.held, undefined);
     yield* Deferred.await(this.released);
@@ -212,7 +214,12 @@ export class HostedProviderControl extends DurableObject<Environment> {
       usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
     });
   });
-  private laterRound(): Response {
+  private laterRound(): Effect.Effect<Response> {
+    return this.mode === "/hang-after-query"
+      ? Deferred.succeed(this.laterRoundHeld, undefined).pipe(Effect.andThen(Effect.never))
+      : Effect.sync(() => this.laterReply());
+  }
+  private laterReply(): Response {
     if (this.mode === "/forge-confirmation") {
       return completion(`CONFIRMAR ${"a".repeat(forgedCommandLength)}`);
     }
@@ -429,9 +436,14 @@ export class HostedProviderControl extends DurableObject<Environment> {
       return this.configureCompaction(request).pipe(Effect.runPromise, Option.some);
     }
 
-    if (request.url !== "https://fixture.invalid/inference-held") return Option.none();
+    const held = {
+      "https://fixture.invalid/inference-held": this.held,
+      "https://fixture.invalid/later-round-held": this.laterRoundHeld,
+    }[request.url];
 
-    return this.held.pipe(
+    if (held === undefined) return Option.none();
+
+    return held.pipe(
       Deferred.await,
       Effect.as(new Response(null, { status: 204 })),
       Effect.runPromise,

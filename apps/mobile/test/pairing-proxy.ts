@@ -22,13 +22,8 @@ export const unavailable: Answer = () =>
 
 export const limited: Answer = () =>
   Effect.sync(() =>
-    Response.json({ status: "limited" }, { status: 429, headers: { "retry-after": "60" } })
+    Response.json({ error: { code: "rate_limited", retryAfterSeconds: 60 } }, { status: 429 })
   );
-
-const oversizedBytes = 1_048_577;
-
-export const oversized: Answer = () =>
-  Effect.sync(() => new Response(new Uint8Array(oversizedBytes)));
 
 export const undecodable: Answer = () => Effect.sync(() => Response.json({ status: "unknown" }));
 

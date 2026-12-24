@@ -88,7 +88,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
     Match.tagsExhaustive({
       login: ({ as }) =>
         Effect.andThen(
-          owner.login(({ publicCode }) => approval.approve(publicCode, as), "failFast"),
+          owner.login(({ publicCode }) => approval.approve(publicCode, as), "final"),
           dashboard.reload
         ),
       logout: () => owner.logout,

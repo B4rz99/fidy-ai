@@ -1,8 +1,17 @@
+import { providerReturnChannelName, providerReturnMessage } from "@/session/authentication-channel";
+
 const providerReturnPaths = new Set([
   "/auth/google-return",
   "/auth/microsoft-return",
   "/auth/apple-return",
 ]);
+
+const announceProviderReturn = (): void => {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(providerReturnChannelName);
+  channel.postMessage(providerReturnMessage);
+  channel.close();
+};
 
 const closeProviderReturn = (): void => {
   const root = document.querySelector("#root") ?? document.body;
@@ -14,6 +23,7 @@ const closeProviderReturn = (): void => {
   link.textContent = "Iniciar sesión";
   content.append(message, link);
   root.replaceChildren(content);
+  announceProviderReturn();
   window.close();
 };
 

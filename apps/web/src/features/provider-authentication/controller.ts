@@ -16,13 +16,16 @@ import {
   openProviderPopup,
   pairingProof,
   providerEndpoints,
+  whenAdmitted,
 } from "@/browser/provider-popup";
+import { PairingSettlement, settlePairing } from "@/browser/pairing-redemption";
+import { useSessionIssuance } from "@/session/current-binding";
 
 type Client = WebAuthClient["Service"];
 
 type CommandError =
   | Effect.Error<ReturnType<Client["browserLogin"]["startPairing"]>>
-  | Effect.Error<ReturnType<Client["providerAuthentication"]["start"]>>
+  | Effect.Error<ReturnType<Client["providerAuthentication"]["start" | "complete"]>>
   | "rejected"
   | "cancelled";
 
@@ -48,14 +51,14 @@ const redeem = (
   input: Readonly<{
     client: Client;
     pairing: ProviderPairing;
+    sessionIssued: Effect.Effect<boolean>;
     authenticated: () => void;
     isCurrent: () => boolean;
   }>
 ): Effect.Effect<void, "rejected"> =>
-  input.client.browserLogin.redeemPairing({ payload: pairingProof(input.pairing) }).pipe(
-    Effect.mapError(() => "rejected" as const),
-    Effect.flatMap((result) =>
-      result.status === "authenticated"
+  settlePairing(input).pipe(
+    Effect.flatMap((settlement) =>
+      PairingSettlement.$is("Authenticated")(settlement)
         ? Effect.sync(() => {
             if (input.isCurrent()) input.authenticated();
           })
@@ -83,6 +86,7 @@ type ProviderController = Readonly<{
 
 type ControllerInput = Readonly<{
   webAuthClient: WebAuthClient;
+  sessionIssued: Effect.Effect<boolean>;
   setState: (state: ProviderViewState) => void;
   authenticated: () => void;
 }>;
@@ -203,9 +207,9 @@ const executeCompletion = (
     if (!claimCompletion(active)) return;
     const provider = active.provider;
 
-    const result = yield* providerEndpoints({ client, provider }).complete({
-      payload: pairingProof(pairing.value),
-    });
+    const result = yield* providerEndpoints({ client, provider })
+      .complete({ payload: pairingProof(pairing.value) })
+      .pipe(whenAdmitted(pairing.value));
 
     if (active.generation !== current) return;
 
@@ -215,6 +219,7 @@ const executeCompletion = (
       yield* redeem({
         client,
         pairing: pairing.value,
+        sessionIssued: input.sessionIssued,
         authenticated: input.authenticated,
         isCurrent: () => active.generation === current,
       });
@@ -242,6 +247,7 @@ const executeAcknowledgement = (
     yield* redeem({
       client,
       pairing: pairing.value,
+      sessionIssued: input.sessionIssued,
       authenticated: input.authenticated,
       isCurrent: () => active.generation === current,
     });
@@ -511,12 +517,14 @@ const providerActions = ({
 export const useProviderAuthentication = (): ProviderAuthentication => {
   const router = useRouter();
   const session = useSession();
+  const { sessionIssued } = useSessionIssuance();
   const [state, setState] = useState<ProviderViewState>({ status: "editing" });
   const [retryInput, setRetryInput] = useState<Option.Option<RetryInput>>(() => Option.none());
 
   const [controller] = useState(() =>
     makeProviderController({
       webAuthClient: router.options.context.webAuthClient,
+      sessionIssued,
       setState,
       authenticated: () => {
         session.completeLogin();

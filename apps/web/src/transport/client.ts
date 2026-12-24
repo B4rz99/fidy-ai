@@ -96,6 +96,7 @@ export {
   PaymentRequestId,
   BillingEmail,
   PaymentEnrollment,
+  ProviderRequestLimited,
   EnrollmentDecisions,
   PaymentEnrollmentId,
   PaymentSubmission,

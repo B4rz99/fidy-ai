@@ -2,6 +2,8 @@ import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { TranscriptText, TranscriptTurnId } from "./model.pure";
 
+export const pendingExecutionRecoveryMs = 135_000;
+
 export const HostedTurnRequest = Schema.Struct({ text: TranscriptText });
 
 export const HostedTurnReceipt = Schema.Struct({

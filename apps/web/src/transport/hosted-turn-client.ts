@@ -10,6 +10,7 @@ export {
   HostedTurnProposal,
   HostedTurnProcessing,
   HostedTurnProgressRequest,
+  pendingExecutionRecoveryMs,
 } from "@fidy/server/hosted-turn-api";
 
 export type HostedTurnClient = AtomHttpApi.AtomHttpApiClient<

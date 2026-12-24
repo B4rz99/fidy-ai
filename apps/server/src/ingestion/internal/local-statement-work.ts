@@ -20,7 +20,7 @@ import { ConsentSubject } from "~/consent/declarations";
 import { commitLocalPlan } from "~/canonical-admission/canonical-admission";
 import { CanonicalAdmissionUnavailable } from "~/canonical-admission/canonical-admission-contract";
 import { prepareSourcedCapture } from "~/transactions/transactions";
-import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import { newId } from "~/secret-material/secret-material";
 import { StatementCoordinatorActivity, StatementWork } from "~/ingestion/ingestion-contract";
@@ -82,7 +82,9 @@ const find = Effect.fn(function* (work: typeof StatementWork.Type, current: numb
     : Option.some(yield* Schema.decodeUnknownEffect(Stored)(raw));
 });
 
-const finished = (): Response => new Response(null, { status: 200 });
+const finishedStatus = 200;
+
+const finished = (): Response => new Response(null, { status: finishedStatus });
 
 const fail = Effect.fn(function* (
   row: typeof Stored.Type,
@@ -321,9 +323,29 @@ const finalize = Effect.fn(function* (work: typeof StatementWork.Type) {
   return finished();
 });
 
+const advanceStatement = Effect.fn(function* (
+  work: typeof StatementCoordinatorActivity.Type,
+  row: typeof Stored.Type,
+  bucket: R2Bucket
+) {
+  if (Predicate.isTagged(work, "StatementFailed")) {
+    const now = yield* Clock.currentTimeMillis;
+
+    return yield* withStoreCapacity("required")(fail(row, now, "mapping-unavailable"));
+  }
+
+  if (row.total === null) {
+    const stop = yield* materialize(work, row, bucket);
+
+    if (isResponse(stop)) return stop;
+  }
+
+  return yield* withStoreCapacity("growth")(finalize(work));
+});
+
 export const localStatementActivity = Effect.fn(function* (
   request: Request,
-  bucket: R2Bucket,
+  { bucket, storage }: Readonly<{ bucket: R2Bucket; storage: DurableObjectStorage }>,
   owns: (user: string) => boolean
 ) {
   const work = yield* Schema.decodeUnknownEffect(StatementCoordinatorActivity)(
@@ -336,17 +358,11 @@ export const localStatementActivity = Effect.fn(function* (
 
   if (Option.isNone(row)) return finished();
 
-  if (Predicate.isTagged(work, "StatementFailed")) {
-    return yield* withStoreCapacity("required")(fail(row.value, now, "mapping-unavailable"));
-  }
+  const reply = yield* advanceStatement(work, row.value, bucket);
 
-  if (row.value.total === null) {
-    const stop = yield* materialize(work, row.value, bucket);
+  if (reply.status === finishedStatus) yield* preserveStoreAlarm(storage, now);
 
-    if (isResponse(stop)) return stop;
-  }
-
-  return yield* withStoreCapacity("growth")(finalize(work));
+  return reply;
 });
 
 export const localPendingStatement = Effect.fn(function* (

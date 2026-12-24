@@ -405,6 +405,7 @@ export const activateBancolombiaSandbox = (
       input.retainGrant(grant).pipe(
         Effect.onError(() =>
           revokeBancolombiaSandboxGrant({ ...input, grant, proof: Option.none() }).pipe(
+            Effect.timeout("60 seconds"),
             Effect.catch(() =>
               Effect.logWarning({
                 component: "bancolombia-sandbox",
@@ -453,7 +454,4 @@ export const revokeBancolombiaSandboxGrant = (
       })),
       assertion: prepareAssertion(input),
     });
-  }).pipe(
-    Effect.timeout("60 seconds"),
-    Effect.mapError((cause) => new BancolombiaAuthorizationFailed({ cause }))
-  );
+  }).pipe(Effect.mapError((cause) => new BancolombiaAuthorizationFailed({ cause })));

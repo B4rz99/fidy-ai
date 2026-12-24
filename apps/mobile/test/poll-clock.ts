@@ -8,13 +8,24 @@ export const makePollClock = Effect.gen(function* () {
 
   yield* clock.setTime(yield* Clock.currentTimeMillis);
 
+  let loginLimited = false;
+
   const observed: Clock.Clock = {
     ...clock,
     sleep: (duration) =>
-      Duration.isZero(duration) ||
-      Duration.equals(duration, Duration.fromInputUnsafe(requestDeadline))
-        ? clock.sleep(duration)
-        : Effect.andThen(Queue.offer(polls, duration), clock.sleep(duration)),
+      Effect.suspend(() => {
+        if (Duration.equals(duration, Duration.fromInputUnsafe(requestDeadline))) {
+          return clock.sleep(duration);
+        }
+
+        if (!loginLimited) {
+          loginLimited = true;
+
+          return clock.sleep(duration);
+        }
+
+        return Effect.andThen(Queue.offer(polls, duration), clock.sleep(duration));
+      }),
   };
 
   return {

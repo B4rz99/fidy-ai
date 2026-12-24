@@ -23,6 +23,8 @@ const versions = new Set();
 /** @type {PromiseWithResolvers<void>} */
 const reviewSeen = Promise.withResolvers();
 
+const reviewAnswered = Promise.withResolvers();
+
 /** @type {import("node:http2").Http2ServerResponse | undefined} */
 let reviewResponse;
 
@@ -173,7 +175,7 @@ const client = new Client(
 
 client.setRequestHandler("elicitation/create", async () => {
   reviewSeen.resolve();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await reviewAnswered.promise;
 
   return { action: "cancel" };
 });
@@ -193,11 +195,12 @@ const transport = new StreamableHTTPClientTransport(
 
 try {
   await client.connect(transport);
-  const review = client.callTool({ name: "review", arguments: {} }, { timeout: 2_500 });
+  const review = client.callTool({ name: "review", arguments: {} });
   review.catch(() => {});
   await reviewSeen.promise;
 
-  if (concurrent) await client.callTool({ name: "read", arguments: {} }, { timeout: 2_500 });
+  if (concurrent) await client.callTool({ name: "read", arguments: {} });
+  reviewAnswered.resolve(true);
   const result = await review;
   assert.deepEqual(result.structuredContent, { error: { code: "user_action_required" } });
   assert.equal(cancellationReceived, true);

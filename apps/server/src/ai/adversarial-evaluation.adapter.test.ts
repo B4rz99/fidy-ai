@@ -1,4 +1,4 @@
-import { openAiTestKey } from "./openai.test-fixture";
+import { interceptOpenAi, openAiTestKey } from "./openai.test-fixture";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Redacted } from "effect";
 import { TestClock } from "effect/testing";
@@ -15,6 +15,8 @@ import {
   evaluationBudget,
   evaluationLimits,
 } from "~/ai/internal/evaluation-budget";
+
+interceptOpenAi();
 
 const token = "a".repeat(64);
 

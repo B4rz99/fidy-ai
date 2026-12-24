@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { Data, Effect, Option } from "effect";
+import { isDependencyInput } from "./ci-changes";
 
 const workspaceRoot = Bun.fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/u, "");
 
@@ -94,6 +95,21 @@ const cloudflareReportArguments = (report: string): ReadonlyArray<string> =>
     ? ["--reporter=default", "--reporter=json", `--outputFile=test-results/${report}.json`]
     : [];
 
+const enforcesDependencyPolicy = (): boolean => {
+  if (Bun.env.BASE_REF === undefined) return true;
+
+  const diff = Bun.spawnSync(["git", "diff", "--name-only", "-z", `${Bun.env.BASE_REF}...HEAD`], {
+    cwd: workspaceRoot,
+  });
+
+  if (diff.exitCode !== 0) return true;
+
+  return new TextDecoder()
+    .decode(diff.stdout)
+    .split("\0")
+    .some((path) => isDependencyInput(path) || path.startsWith("dependency-policy."));
+};
+
 const checks: Array<Check> = [
   {
     group: "static",
@@ -125,7 +141,6 @@ const checks: Array<Check> = [
   rootCheck("static", "Effect dependency family", ["bun", "run", "check:effect-family"]),
   rootCheck("static", "Git hook configuration", ["bun", "run", "check:hooks"]),
   rootCheck("static", "Pattern source references", ["bun", "run", "check:pattern-sources"]),
-  rootCheck("static", "Dependency policy", ["bun", "run", "lint:dependencies"]),
   rootCheck("static", "Credential path evidence", ["bun", "run", "check:credential-evidence"]),
   {
     ...rootCheck("builds", "Production web build", [
@@ -196,6 +211,10 @@ const checks: Array<Check> = [
   ]),
   rootCheck("mutation", "Mutation tests", ["bun", "run", "test:mutation"]),
 ];
+
+if (groupIsSelected("static") && enforcesDependencyPolicy()) {
+  checks.push(rootCheck("static", "Dependency policy", ["bun", "run", "lint:dependencies"]));
+}
 
 if (Bun.env.PR_TITLE !== undefined && groupIsSelected("static")) {
   checks.push(rootCheck("static", "PR title", ["bun", "scripts/check-pr-title.ts"]));

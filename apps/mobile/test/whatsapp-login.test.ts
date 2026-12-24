@@ -41,7 +41,7 @@ import { SecureStorage, type StoredBearer } from "@/session/secure-storage";
 import { requestDeadline } from "@/transport/http";
 import { nativeHttpClient } from "@/runtime";
 import { localApp, storedBearer, userStatus } from "./local-app";
-import { localServer } from "./local-server";
+import { LocalServerProcess, localServer } from "./local-server";
 import {
   cutConnection,
   invalid,
@@ -228,381 +228,380 @@ it.effect("the time left counts down every second while the app waits for WhatsA
   }).pipe(Effect.scoped)
 );
 
-it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
-  "WhatsApp approval login against the local server",
-  (it) => {
-    it.effect("approving the message in WhatsApp signs the User in", () =>
-      Effect.gen(function* () {
-        const server = yield* localServer;
-        const inApp = yield* localApp(server);
-        const signedIn = yield* inApp(runCommand(ContinueWithWhatsApp.make({ as: "alice" })));
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
-
-        expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
-        expect(signedIn.authentication).toEqual(choosingLogin);
-        expect(yield* Schema.encodeEffect(Projection)(signedIn)).not.toContain(bearer);
-      }).pipe(Effect.scoped)
-    );
-
-    it.effect("returning to WhatsApp reopens the same message for the same pairing", () =>
-      Effect.gen(function* () {
-        const { inApp, messages, model, opening, proxy, waiting } = yield* waitingApp;
-
-        yield* opening(Effect.void);
-
-        const { publicCode, expiresAt } = yield* waiting;
-
-        yield* model.reopenWhatsApp(
-          WhatsApp.of({ open: (url) => Effect.asVoid(Effect.sync(() => messages.push(url))) })
-        );
-
-        expect(messages.map(messageIn)).toEqual([
-          `Aprueba el código de inicio de sesión ${publicCode}`,
-          `Aprueba el código de inicio de sesión ${publicCode}`,
-        ]);
-        expect(messages[0]).toMatch(/^https:\/\/wa\.me\/\d+\?text=[^+]+$/u);
-        expect(proxy.requests(startPath)).toBe(1);
-
-        const state = yield* inApp(runCommand(State.make({})));
+it.layer(
+  LocalServerProcess.layer.pipe(
+    Layer.provideMerge(Layer.merge(BunServices.layer, nativeHttpClient))
+  ),
+  { excludeTestServices: true }
+)("WhatsApp approval login against the local server", (it) => {
+  it.effect("approving the message in WhatsApp signs the User in", () =>
+    Effect.gen(function* () {
+      const server = yield* localServer;
+      const inApp = yield* localApp(server);
+      const signedIn = yield* inApp(runCommand(ContinueWithWhatsApp.make({ as: "alice" })));
+      const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+
+      expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
+      expect(signedIn.authentication).toEqual(choosingLogin);
+      expect(yield* Schema.encodeEffect(Projection)(signedIn)).not.toContain(bearer);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("returning to WhatsApp reopens the same message for the same pairing", () =>
+    Effect.gen(function* () {
+      const { inApp, messages, model, opening, proxy, waiting } = yield* waitingApp;
+
+      yield* opening(Effect.void);
+
+      const { publicCode, expiresAt } = yield* waiting;
+
+      yield* model.reopenWhatsApp(
+        WhatsApp.of({ open: (url) => Effect.asVoid(Effect.sync(() => messages.push(url))) })
+      );
+
+      expect(messages.map(messageIn)).toEqual([
+        `Aprueba el código de inicio de sesión ${publicCode}`,
+        `Aprueba el código de inicio de sesión ${publicCode}`,
+      ]);
+      expect(messages[0]).toMatch(/^https:\/\/wa\.me\/\d+\?text=[^+]+$/u);
+      expect(proxy.requests(startPath)).toBe(1);
+
+      const state = yield* inApp(runCommand(State.make({})));
+
+      expect(state.authentication).toEqual(WaitingForWhatsApp.make({ publicCode, expiresAt }));
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("an expired code returns to login and says the code expired", () =>
+    Effect.gen(function* () {
+      const { inApp, model, opening, time, waiting } = yield* waitingApp;
+
+      const attempt = yield* opening(
+        Effect.flatMap(waiting, ({ expiresAt }) =>
+          time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
+        )
+      );
+
+      expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(3);
+
+      yield* Fiber.join(attempt);
+
+      expect(yield* model.state).toEqual(
+        ChoosingLogin.make({ intent: "login", notice: CodeExpired.make({}) })
+      );
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("polls that fail while the User is in WhatsApp do not end the login", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, server, time, waiting } = yield* waitingApp;
+
+      proxy.answerNext(redeemPath, cutConnection, unavailable);
+
+      const attempt = yield* opening(approve);
 
-        expect(state.authentication).toEqual(WaitingForWhatsApp.make({ publicCode, expiresAt }));
-      }).pipe(Effect.scoped)
-    );
+      yield* time.nextPoll;
+      yield* waiting;
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-    it.effect("an expired code returns to login and says the code expired", () =>
-      Effect.gen(function* () {
-        const { inApp, model, opening, time, waiting } = yield* waitingApp;
+      const signedIn = yield* inApp(runCommand(State.make({})));
 
-        const attempt = yield* opening(
-          Effect.flatMap(waiting, ({ expiresAt }) =>
-            time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
-          )
-        );
-
-        expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(3);
+      expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
+      expect(signedIn.authentication).toEqual(choosingLogin);
+      expect(proxy.requests(redeemPath)).toBe(3);
+    }).pipe(Effect.scoped)
+  );
 
-        yield* Fiber.join(attempt);
-
-        expect(yield* model.state).toEqual(
-          ChoosingLogin.make({ intent: "login", notice: CodeExpired.make({}) })
-        );
-        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-      }).pipe(Effect.scoped)
-    );
-
-    it.effect("polls that fail while the User is in WhatsApp do not end the login", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, opening, proxy, server, time, waiting } = yield* waitingApp;
-
-        proxy.answerNext(redeemPath, cutConnection, unavailable);
+  it.effect("a poll the server leaves without an answer is asked again after its deadline", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
+      const unanswered = yield* proxy.askedNext(redeemPath, noAnswer);
+      const attempt = yield* opening(approve);
 
-        const attempt = yield* opening(approve);
+      yield* unanswered.asked;
+      yield* time.advance(requestDeadline);
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        yield* time.nextPoll;
-        yield* waiting;
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
+    }).pipe(Effect.scoped)
+  );
 
-        const signedIn = yield* inApp(runCommand(State.make({})));
+  it.effect("a login the server limits keeps waiting and signs the User in", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 
-        expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
-        expect(signedIn.authentication).toEqual(choosingLogin);
-        expect(proxy.requests(redeemPath)).toBe(3);
-      }).pipe(Effect.scoped)
-    );
+      proxy.answerNext(redeemPath, limited);
 
-    it.effect("a poll the server leaves without an answer is asked again after its deadline", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, opening, proxy, time } = yield* waitingApp;
-        const unanswered = yield* proxy.askedNext(redeemPath, noAnswer);
-        const attempt = yield* opening(approve);
+      const attempt = yield* opening(approve);
 
-        yield* unanswered.asked;
-        yield* time.advance(requestDeadline);
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-      }).pipe(Effect.scoped)
-    );
+      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("a login the server limits keeps waiting and signs the User in", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, opening, proxy, time } = yield* waitingApp;
+  it.effect.each([
+    { answer: "cannot read", given: undecodable },
+    { answer: "finds too large", given: oversized },
+  ])("a redemption answer the app $answer ends the login at once", ({ given }) =>
+    Effect.gen(function* () {
+      const { model, opening, proxy } = yield* waitingApp;
 
-        proxy.answerNext(redeemPath, limited);
+      proxy.answerNext(redeemPath, given);
 
-        const attempt = yield* opening(approve);
+      yield* Fiber.join(yield* opening(Effect.void));
 
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
+      expect(proxy.requests(redeemPath)).toBe(1);
+    }).pipe(Effect.scoped)
+  );
 
-        expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-      }).pipe(Effect.scoped)
-    );
+  it.effect("a login whose session answer was lost does not read as refused", () =>
+    Effect.gen(function* () {
+      const { approve, model, opening, proxy, time } = yield* waitingApp;
 
-    it.effect.each([
-      { answer: "cannot read", given: undecodable },
-      { answer: "finds too large", given: oversized },
-    ])("a redemption answer the app $answer ends the login at once", ({ given }) =>
-      Effect.gen(function* () {
-        const { model, opening, proxy } = yield* waitingApp;
+      proxy.answerNext(redeemPath, lostAnswer, limited);
 
-        proxy.answerNext(redeemPath, given);
+      const attempt = yield* opening(approve);
 
-        yield* Fiber.join(yield* opening(Effect.void));
+      yield* time.nextPoll;
+      yield* time.nextPoll;
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
-        expect(proxy.requests(redeemPath)).toBe(1);
-      }).pipe(Effect.scoped)
-    );
+      expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
+      expect(proxy.requests(redeemPath)).toBe(4);
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("a login whose session answer was lost does not read as refused", () =>
-      Effect.gen(function* () {
-        const { approve, model, opening, proxy, time } = yield* waitingApp;
+  it.effect("a pairing the server keeps refusing returns to login as refused", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, model, opening, supersede, time } = yield* waitingApp;
 
-        proxy.answerNext(redeemPath, lostAnswer, limited);
+      const attempt = yield* opening(
+        Effect.andThen(supersede, approve.pipe(Effect.flip, Effect.orDie))
+      );
 
-        const attempt = yield* opening(approve);
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        yield* time.nextPoll;
-        yield* time.nextPoll;
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      expect(yield* model.state).toMatchObject({ intent: "login", notice: CodeRefused.make({}) });
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+    }).pipe(Effect.scoped)
+  );
 
-        expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
-        expect(proxy.requests(redeemPath)).toBe(4);
-      }).pipe(Effect.scoped)
-    );
+  it.effect("a refusal answered while the approval is still being recorded is asked again", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 
-    it.effect("a pairing the server keeps refusing returns to login as refused", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, model, opening, supersede, time } = yield* waitingApp;
+      proxy.answerNext(redeemPath, invalid);
 
-        const attempt = yield* opening(
-          Effect.andThen(supersede, approve.pipe(Effect.flip, Effect.orDie))
-        );
+      const attempt = yield* opening(approve);
 
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        expect(yield* model.state).toMatchObject({ intent: "login", notice: CodeRefused.make({}) });
-        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-      }).pipe(Effect.scoped)
-    );
+      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("a refusal answered while the approval is still being recorded is asked again", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, opening, proxy, time } = yield* waitingApp;
+  it.effect("a refusal the server took back does not count against a later one", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 
-        proxy.answerNext(redeemPath, invalid);
+      proxy.answerNext(redeemPath, invalid, pending, invalid);
 
-        const attempt = yield* opening(approve);
+      const attempt = yield* opening(approve);
 
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      yield* time.nextPoll.pipe(Effect.repeat({ times: 2 }), Effect.raceFirst(Fiber.join(attempt)));
+      yield* Fiber.join(attempt);
 
-        expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-      }).pipe(Effect.scoped)
-    );
+      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("a refusal the server took back does not count against a later one", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, opening, proxy, time } = yield* waitingApp;
+  it.effect("a server that expires the code before the phone does still reads as expired", () =>
+    Effect.gen(function* () {
+      const { model, opening, proxy, time, waiting } = yield* waitingApp;
 
-        proxy.answerNext(redeemPath, invalid, pending, invalid);
+      proxy.answerNext(redeemPath, invalid);
 
-        const attempt = yield* opening(approve);
+      const attempt = yield* opening(
+        Effect.flatMap(waiting, ({ expiresAt }) =>
+          time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
+        )
+      );
 
-        yield* time.nextPoll.pipe(
-          Effect.repeat({ times: 2 }),
-          Effect.raceFirst(Fiber.join(attempt))
-        );
-        yield* Fiber.join(attempt);
+      yield* time.nextPoll;
+      yield* Fiber.join(attempt);
 
-        expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-      }).pipe(Effect.scoped)
-    );
+      expect(yield* model.state).toMatchObject({ notice: CodeExpired.make({}) });
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("a server that expires the code before the phone does still reads as expired", () =>
-      Effect.gen(function* () {
-        const { model, opening, proxy, time, waiting } = yield* waitingApp;
+  it.effect("cancelling stops asking the server and a late approval signs nobody in", () =>
+    Effect.gen(function* () {
+      const { approval, inApp, model, opening, proxy, time, waiting } = yield* waitingApp;
+      const attempt = yield* opening(Effect.void);
+      const { publicCode } = yield* waiting;
 
-        proxy.answerNext(redeemPath, invalid);
+      yield* time.waitingToPoll;
 
-        const attempt = yield* opening(
-          Effect.flatMap(waiting, ({ expiresAt }) =>
-            time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
-          )
-        );
+      expect(yield* time.pendingWaits).toBe(1);
 
-        yield* time.nextPoll;
-        yield* Fiber.join(attempt);
+      yield* runCommand(Cancel.make({})).pipe(inApp);
+      yield* Fiber.join(attempt);
 
-        expect(yield* model.state).toMatchObject({ notice: CodeExpired.make({}) });
-      }).pipe(Effect.scoped)
-    );
+      expect(yield* model.state).toEqual(choosingLogin);
+      expect(yield* time.pendingWaits).toBe(0);
 
-    it.effect("cancelling stops asking the server and a late approval signs nobody in", () =>
-      Effect.gen(function* () {
-        const { approval, inApp, model, opening, proxy, time, waiting } = yield* waitingApp;
-        const attempt = yield* opening(Effect.void);
-        const { publicCode } = yield* waiting;
+      const asked = proxy.requests(redeemPath);
 
-        yield* time.waitingToPoll;
+      yield* approval.approve(publicCode, "alice");
+      yield* time.advance("1 minute");
 
-        expect(yield* time.pendingWaits).toBe(1);
+      expect(proxy.requests(redeemPath)).toBe(asked);
+      expect((yield* inApp(runCommand(State.make({})))).session).toEqual(signedOut);
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+    }).pipe(Effect.scoped)
+  );
 
-        yield* runCommand(Cancel.make({})).pipe(inApp);
-        yield* Fiber.join(attempt);
+  it.effect("cancelling while the approved User is loading keeps no session", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, model, opening, proxy, server } = yield* waitingApp;
+      const loadingUser = yield* proxy.askedNext(userPath, noAnswer);
+      const attempt = yield* opening(approve);
 
-        expect(yield* model.state).toEqual(choosingLogin);
-        expect(yield* time.pendingWaits).toBe(0);
+      yield* loadingUser.asked;
 
-        const asked = proxy.requests(redeemPath);
+      const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
 
-        yield* approval.approve(publicCode, "alice");
-        yield* time.advance("1 minute");
+      expect(yield* userStatus(server, bearer)).toBe(200);
 
-        expect(proxy.requests(redeemPath)).toBe(asked);
-        expect((yield* inApp(runCommand(State.make({})))).session).toEqual(signedOut);
-        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-      }).pipe(Effect.scoped)
-    );
+      yield* model.cancel;
+      yield* Fiber.join(attempt);
 
-    it.effect("cancelling while the approved User is loading keeps no session", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, model, opening, proxy, server } = yield* waitingApp;
-        const loadingUser = yield* proxy.askedNext(userPath, noAnswer);
-        const attempt = yield* opening(approve);
+      expect(yield* userStatus(server, bearer)).toBe(401);
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
 
-        yield* loadingUser.asked;
+      const state = yield* inApp(runCommand(State.make({})));
 
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+      expect(state.session).toEqual(signedOut);
+      expect(state.authentication).toEqual(choosingLogin);
+    }).pipe(Effect.scoped)
+  );
 
-        expect(yield* userStatus(server, bearer)).toBe(200);
+  it.effect("cancelling keeps no session even when the server never confirms its end", () =>
+    Effect.gen(function* () {
+      const { approve, inApp, model, opening, proxy, time } = yield* waitingApp;
+      const loadingUser = yield* proxy.askedNext(userPath, noAnswer);
+      const attempt = yield* opening(approve);
 
-        yield* model.cancel;
-        yield* Fiber.join(attempt);
+      yield* loadingUser.asked;
 
-        expect(yield* userStatus(server, bearer)).toBe(401);
-        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+      const ending = yield* proxy.askedNext(logoutPath, noAnswer);
+      const cancelled = yield* Effect.forkScoped(model.cancel);
 
-        const state = yield* inApp(runCommand(State.make({})));
+      yield* ending.asked;
+      yield* time.advance("3 seconds");
+      yield* Fiber.join(cancelled);
+      yield* Fiber.join(attempt);
 
-        expect(state.session).toEqual(signedOut);
-        expect(state.authentication).toEqual(choosingLogin);
-      }).pipe(Effect.scoped)
-    );
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
+      expect(yield* model.state).toEqual(choosingLogin);
+    }).pipe(Effect.scoped)
+  );
 
-    it.effect("cancelling keeps no session even when the server never confirms its end", () =>
-      Effect.gen(function* () {
-        const { approve, inApp, model, opening, proxy, time } = yield* waitingApp;
-        const loadingUser = yield* proxy.askedNext(userPath, noAnswer);
-        const attempt = yield* opening(approve);
+  it.effect("a session the device cannot store is ended on the server", () =>
+    Effect.gen(function* () {
+      const server = yield* localServer;
+      const offered = yield* Deferred.make<StoredBearer>();
 
-        yield* loadingUser.asked;
+      const storage = SecureStorage.of({
+        read: Effect.succeedNone,
+        write: (bearer) =>
+          Deferred.succeed(offered, bearer).pipe(
+            Effect.andThen(Effect.fail(SessionFailure.make({ reason: "Unavailable" })))
+          ),
+        remove: Effect.void,
+      });
 
-        const ending = yield* proxy.askedNext(logoutPath, noAnswer);
-        const cancelled = yield* Effect.forkScoped(model.cancel);
+      const inApp = yield* localApp(server, Layer.succeed(SecureStorage, storage));
+      const failure = yield* runCommand(Login.make({ as: "alice" })).pipe(inApp, Effect.flip);
 
-        yield* ending.asked;
-        yield* time.advance("3 seconds");
-        yield* Fiber.join(cancelled);
-        yield* Fiber.join(attempt);
+      expect(failure.reason).toBe("Unavailable");
+      expect(yield* userStatus(server, Redacted.value(yield* Deferred.await(offered)))).toBe(401);
+    }).pipe(Effect.scoped)
+  );
 
-        expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-        expect(yield* model.state).toEqual(choosingLogin);
-      }).pipe(Effect.scoped)
-    );
+  it.effect("a login that replaces a signup still storing its session keeps its own", () =>
+    Effect.gen(function* () {
+      const storage = yield* storageSlowToWrite;
+      const app = yield* waitingAppWith(storage.layer);
+      const { approve, inApp, messages, model, opening, proxy, server } = app;
 
-    it.effect("a session the device cannot store is ended on the server", () =>
-      Effect.gen(function* () {
-        const server = yield* localServer;
-        const offered = yield* Deferred.make<StoredBearer>();
+      yield* model.chooseIntent("signup");
+      yield* model.acceptConsent(true);
 
-        const storage = SecureStorage.of({
-          read: Effect.succeedNone,
-          write: (bearer) =>
-            Deferred.succeed(offered, bearer).pipe(
-              Effect.andThen(Effect.fail(SessionFailure.make({ reason: "Unavailable" })))
-            ),
-          remove: Effect.void,
-        });
+      const signup = yield* model
+        .continueWith("google", {
+          sheet: (yield* inApp(Effect.service(ProviderSheets))).as("hugo"),
+          apple: (yield* inApp(Effect.service(AppleSignIns))).as("hugo"),
+        })
+        .pipe(Effect.forkScoped);
 
-        const inApp = yield* localApp(server, Layer.succeed(SecureStorage, storage));
-        const failure = yield* runCommand(Login.make({ as: "alice" })).pipe(inApp, Effect.flip);
+      yield* storage.writing;
+      yield* model.acknowledgeRecoveryCode;
 
-        expect(failure.reason).toBe("Unavailable");
-        expect(yield* userStatus(server, Redacted.value(yield* Deferred.await(offered)))).toBe(401);
-      }).pipe(Effect.scoped)
-    );
+      const before = proxy.requests(startPath);
+      const taps = yield* Effect.all([opening(approve), opening(approve)], { concurrency: 2 });
 
-    it.effect("a login that replaces a signup still storing its session keeps its own", () =>
-      Effect.gen(function* () {
-        const storage = yield* storageSlowToWrite;
-        const app = yield* waitingAppWith(storage.layer);
-        const { approve, inApp, messages, model, opening, proxy, server } = app;
+      yield* Effect.forEach([signup, ...taps], Fiber.join);
 
-        yield* model.chooseIntent("signup");
-        yield* model.acceptConsent(true);
+      expect(storage.readWhilePending()).toBe(false);
+      expect(proxy.requests(startPath) - before).toBe(1);
+      expect(messages).toHaveLength(1);
 
-        const signup = yield* model
-          .continueWith("google", {
-            sheet: (yield* inApp(Effect.service(ProviderSheets))).as("hugo"),
-            apple: (yield* inApp(Effect.service(AppleSignIns))).as("hugo"),
-          })
-          .pipe(Effect.forkScoped);
+      const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
 
-        yield* storage.writing;
-        yield* model.acknowledgeRecoveryCode;
+      expect(yield* userStatus(server, bearer)).toBe(200);
+      expect(yield* inApp(runCommand(State.make({})))).toMatchObject({
+        session: { user: { id: server.users.alice } },
+        authentication: choosingLogin,
+      });
+    }).pipe(Effect.scoped)
+  );
 
-        const before = proxy.requests(startPath);
-        const taps = yield* Effect.all([opening(approve), opening(approve)], { concurrency: 2 });
+  it.effect("tapping WhatsApp twice starts one pairing and opens WhatsApp once", () =>
+    Effect.gen(function* () {
+      const { inApp, messages, model, opening, proxy, server } = yield* waitingApp;
 
-        yield* Effect.forEach([signup, ...taps], Fiber.join);
+      yield* inApp(runCommand(Login.make({ as: "alice" })));
 
-        expect(storage.readWhilePending()).toBe(false);
-        expect(proxy.requests(startPath) - before).toBe(1);
-        expect(messages).toHaveLength(1);
+      const ended = Option.getOrThrow(yield* inApp(storedBearer));
+      const client = yield* HttpClient.HttpClient;
 
-        const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
+      yield* client.execute(
+        HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
+          HttpClientRequest.bearerToken(Redacted.value(ended))
+        )
+      );
 
-        expect(yield* userStatus(server, bearer)).toBe(200);
-        expect(yield* inApp(runCommand(State.make({})))).toMatchObject({
-          session: { user: { id: server.users.alice } },
-          authentication: choosingLogin,
-        });
-      }).pipe(Effect.scoped)
-    );
+      const before = proxy.requests(startPath);
 
-    it.effect("tapping WhatsApp twice starts one pairing and opens WhatsApp once", () =>
-      Effect.gen(function* () {
-        const { inApp, messages, model, opening, proxy, server } = yield* waitingApp;
+      const taps = yield* Effect.all([opening(Effect.void), opening(Effect.void)], {
+        concurrency: 2,
+      });
 
-        yield* inApp(runCommand(Login.make({ as: "alice" })));
+      expect(proxy.requests(startPath) - before).toBe(1);
+      expect(messages).toHaveLength(1);
 
-        const ended = Option.getOrThrow(yield* inApp(storedBearer));
-        const client = yield* HttpClient.HttpClient;
-
-        yield* client.execute(
-          HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
-            HttpClientRequest.bearerToken(Redacted.value(ended))
-          )
-        );
-
-        const before = proxy.requests(startPath);
-
-        const taps = yield* Effect.all([opening(Effect.void), opening(Effect.void)], {
-          concurrency: 2,
-        });
-
-        expect(proxy.requests(startPath) - before).toBe(1);
-        expect(messages).toHaveLength(1);
-
-        yield* model.cancel;
-        yield* Effect.forEach(taps, Fiber.join);
-      }).pipe(Effect.scoped)
-    );
-  }
-);
+      yield* model.cancel;
+      yield* Effect.forEach(taps, Fiber.join);
+    }).pipe(Effect.scoped)
+  );
+});

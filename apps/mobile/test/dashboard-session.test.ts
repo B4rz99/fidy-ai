@@ -17,10 +17,10 @@ import {
 import { feedPageSize } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { signedOut } from "@/session/contract";
-import { ApiOrigin } from "@/session/owner";
+import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient } from "@/runtime";
-import { type LocalServer, localServer } from "./local-server";
+import { type LocalServer, LocalServerProcess, localServer } from "./local-server";
 
 type Hold = Readonly<{
   path: string;
@@ -167,48 +167,23 @@ const faultyApp = Effect.gen(function* () {
   };
 });
 
-it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices: true })(
-  "the Dashboard across WebSession changes",
-  (it) => {
-    it.effect(
-      "writes a Dashboard read that outlives its WebSession only to the retired session",
-      () =>
-        Effect.gen(function* () {
-          const { faults, services, users } = yield* faultyApp;
+const switchToBob = Effect.gen(function* () {
+  const owner = yield* WebSessionOwner;
+  const approval = yield* LoginApproval;
 
-          yield* Effect.gen(function* () {
-            yield* runCommand(Login.make({ as: "alice" }));
+  yield* owner.logout;
+  yield* owner.login(({ publicCode }) => approval.approve(publicCode, "bob"), "failFast");
+});
 
-            const hold: Hold = {
-              path: "/transactions/totals",
-              entered: yield* Deferred.make<void>(),
-              release: yield* Deferred.make<void>(),
-            };
-
-            yield* Ref.set(faults.hold, Option.some(hold));
-
-            const late = yield* Effect.forkChild(
-              runCommand(SelectPeriod.make({ period: "last-month" }))
-            );
-
-            yield* Deferred.await(hold.entered);
-            yield* runCommand(Logout.make({}));
-            yield* runCommand(Login.make({ as: "bob" }));
-            yield* Deferred.succeed(hold.release, undefined);
-            yield* Fiber.join(late);
-
-            const state = yield* runCommand(State.make({}));
-
-            expect(state.session).toMatchObject({ user: { id: users.bob } });
-            expect(state.dashboard).toMatchObject({
-              period: "this-month",
-              summary: {},
-            });
-          }).pipe(Effect.provideContext(services));
-        })
-    );
-
-    it.effect("leaves the next User signed in when a User read outlives its WebSession", () =>
+it.layer(
+  LocalServerProcess.layer.pipe(
+    Layer.provideMerge(Layer.merge(BunServices.layer, nativeHttpClient))
+  ),
+  { excludeTestServices: true }
+)("the Dashboard across WebSession changes", (it) => {
+  it.effect(
+    "writes a Dashboard read that outlives its WebSession only to the retired session",
+    () =>
       Effect.gen(function* () {
         const { faults, services, users } = yield* faultyApp;
 
@@ -216,141 +191,174 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
           yield* runCommand(Login.make({ as: "alice" }));
 
           const hold: Hold = {
-            path: "/user",
+            path: "/transactions/totals",
             entered: yield* Deferred.make<void>(),
             release: yield* Deferred.make<void>(),
           };
 
           yield* Ref.set(faults.hold, Option.some(hold));
 
-          const late = yield* Effect.forkChild(runCommand(State.make({})));
+          const late = yield* Effect.forkChild(
+            runCommand(SelectPeriod.make({ period: "last-month" }))
+          );
 
           yield* Deferred.await(hold.entered);
-          yield* runCommand(Logout.make({}));
-          yield* runCommand(Login.make({ as: "bob" }));
-          yield* Deferred.succeed(hold.release, undefined);
-          yield* Fiber.join(late);
-
-          expect(Option.isSome(yield* (yield* SecureStorage).read)).toBe(true);
-          expect((yield* runCommand(State.make({}))).session).toMatchObject({
-            user: { id: users.bob },
-          });
-        }).pipe(Effect.provideContext(services));
-      })
-    );
-
-    it.effect("signs out on a Dashboard 401 even when the User read is unavailable", () =>
-      Effect.gen(function* () {
-        const { faults, services } = yield* faultyApp;
-
-        yield* Effect.gen(function* () {
-          yield* runCommand(Login.make({ as: "alice" }));
-          yield* Ref.set(faults.rejected, true);
-
-          expect(yield* runCommand(SelectPeriod.make({ period: "last-month" }))).toMatchObject({
-            session: signedOut,
-            dashboard: DashboardSignedOut.make({}),
-          });
-          expect(Option.isNone(yield* (yield* SecureStorage).read)).toBe(true);
-        }).pipe(Effect.provideContext(services));
-      })
-    );
-
-    it.effect("keeps the WebSession and the loaded summary when a Dashboard read fails", () =>
-      Effect.gen(function* () {
-        const { faults, services, users } = yield* faultyApp;
-
-        yield* Effect.gen(function* () {
-          const loadedState = yield* runCommand(Login.make({ as: "alice" }));
-          yield* Ref.set(faults.unavailable, true);
-
-          const state = yield* runCommand(SelectPeriod.make({ period: "last-month" }));
-
-          expect(state.session).toMatchObject({ user: { id: users.alice } });
-          expect(state.dashboard).toEqual({ ...loadedState.dashboard, refreshFailed: true });
-          expect(state.dashboard).toMatchObject({
-            period: "this-month",
-            summary: { requested: "this-month" },
-          });
-        }).pipe(Effect.provideContext(services));
-      })
-    );
-
-    it.effect("keeps the loaded history and retries an older page that failed", () =>
-      Effect.gen(function* () {
-        const { faults, server, services } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
-
-        yield* Effect.gen(function* () {
-          const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
-
-          yield* Ref.set(faults.historyUnavailable, true);
-
-          expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(first);
-
-          yield* Ref.set(faults.historyUnavailable, false);
-
-          expect(
-            loaded((yield* runCommand(MoreTransactions.make({}))).feed).counterparties
-          ).toEqual(history);
-        }).pipe(Effect.provideContext(services));
-      })
-    );
-
-    it.effect("pages older transactions until the history ends", () =>
-      Effect.gen(function* () {
-        const { server, services } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
-
-        yield* Effect.gen(function* () {
-          const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
-
-          expect(first.counterparties).toHaveLength(feedPageSize);
-          expect(first.counterparties[0]).toBe("Comercio 1");
-          expect(first.more).toBe(true);
-
-          const all = loaded((yield* runCommand(MoreTransactions.make({}))).feed);
-
-          expect(all.counterparties).toEqual(history);
-          expect(all.more).toBe(false);
-          expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(all);
-        }).pipe(Effect.provideContext(services));
-      })
-    );
-
-    it.effect("drops an older page that outlives its WebSession", () =>
-      Effect.gen(function* () {
-        const { faults, server, services, users } = yield* faultyApp;
-
-        expect(yield* seedHistory(server)).toBe(true);
-
-        yield* Effect.gen(function* () {
-          yield* runCommand(Login.make({ as: "alice" }));
-
-          const hold: Hold = {
-            path: "/transactions",
-            entered: yield* Deferred.make<void>(),
-            release: yield* Deferred.make<void>(),
-          };
-
-          yield* Ref.set(faults.hold, Option.some(hold));
-
-          const late = yield* Effect.forkChild(runCommand(MoreTransactions.make({})));
-
-          yield* Deferred.await(hold.entered);
-          yield* runCommand(Logout.make({}));
-          yield* runCommand(Login.make({ as: "bob" }));
+          yield* switchToBob;
           yield* Deferred.succeed(hold.release, undefined);
           yield* Fiber.join(late);
 
           const state = yield* runCommand(State.make({}));
 
           expect(state.session).toMatchObject({ user: { id: users.bob } });
-          expect(loaded(state.feed)).toEqual({ counterparties: [], more: false });
+          expect(state.dashboard).toMatchObject({
+            period: "this-month",
+            summary: {},
+          });
         }).pipe(Effect.provideContext(services));
       })
-    );
-  }
-);
+  );
+
+  it.effect("leaves the next User signed in when a User read outlives its WebSession", () =>
+    Effect.gen(function* () {
+      const { faults, services, users } = yield* faultyApp;
+
+      yield* Effect.gen(function* () {
+        yield* runCommand(Login.make({ as: "alice" }));
+
+        const hold: Hold = {
+          path: "/user",
+          entered: yield* Deferred.make<void>(),
+          release: yield* Deferred.make<void>(),
+        };
+
+        yield* Ref.set(faults.hold, Option.some(hold));
+
+        const late = yield* Effect.forkChild(runCommand(State.make({})));
+
+        yield* Deferred.await(hold.entered);
+        yield* runCommand(Logout.make({}));
+        yield* runCommand(Login.make({ as: "bob" }));
+        yield* Deferred.succeed(hold.release, undefined);
+        yield* Fiber.join(late);
+
+        expect(Option.isSome(yield* (yield* SecureStorage).read)).toBe(true);
+        expect((yield* runCommand(State.make({}))).session).toMatchObject({
+          user: { id: users.bob },
+        });
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("signs out on a Dashboard 401 even when the User read is unavailable", () =>
+    Effect.gen(function* () {
+      const { faults, services } = yield* faultyApp;
+
+      yield* Effect.gen(function* () {
+        yield* runCommand(Login.make({ as: "alice" }));
+        yield* Ref.set(faults.rejected, true);
+
+        expect(yield* runCommand(SelectPeriod.make({ period: "last-month" }))).toMatchObject({
+          session: signedOut,
+          dashboard: DashboardSignedOut.make({}),
+        });
+        expect(Option.isNone(yield* (yield* SecureStorage).read)).toBe(true);
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("keeps the WebSession and the loaded summary when a Dashboard read fails", () =>
+    Effect.gen(function* () {
+      const { faults, services, users } = yield* faultyApp;
+
+      yield* Effect.gen(function* () {
+        const loadedState = yield* runCommand(Login.make({ as: "alice" }));
+        yield* Ref.set(faults.unavailable, true);
+
+        const state = yield* runCommand(SelectPeriod.make({ period: "last-month" }));
+
+        expect(state.session).toMatchObject({ user: { id: users.alice } });
+        expect(state.dashboard).toEqual({ ...loadedState.dashboard, refreshFailed: true });
+        expect(state.dashboard).toMatchObject({
+          period: "this-month",
+          summary: { requested: "this-month" },
+        });
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("keeps the loaded history and retries an older page that failed", () =>
+    Effect.gen(function* () {
+      const { faults, server, services } = yield* faultyApp;
+
+      expect(yield* seedHistory(server)).toBe(true);
+
+      yield* Effect.gen(function* () {
+        const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
+
+        yield* Ref.set(faults.historyUnavailable, true);
+
+        expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(first);
+
+        yield* Ref.set(faults.historyUnavailable, false);
+
+        expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed).counterparties).toEqual(
+          history
+        );
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("pages older transactions until the history ends", () =>
+    Effect.gen(function* () {
+      const { server, services } = yield* faultyApp;
+
+      expect(yield* seedHistory(server)).toBe(true);
+
+      yield* Effect.gen(function* () {
+        const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
+
+        expect(first.counterparties).toHaveLength(feedPageSize);
+        expect(first.counterparties[0]).toBe("Comercio 1");
+        expect(first.more).toBe(true);
+
+        const all = loaded((yield* runCommand(MoreTransactions.make({}))).feed);
+
+        expect(all.counterparties).toEqual(history);
+        expect(all.more).toBe(false);
+        expect(loaded((yield* runCommand(MoreTransactions.make({}))).feed)).toEqual(all);
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("drops an older page that outlives its WebSession", () =>
+    Effect.gen(function* () {
+      const { faults, server, services, users } = yield* faultyApp;
+
+      expect(yield* seedHistory(server)).toBe(true);
+
+      yield* Effect.gen(function* () {
+        yield* runCommand(Login.make({ as: "alice" }));
+
+        const hold: Hold = {
+          path: "/transactions",
+          entered: yield* Deferred.make<void>(),
+          release: yield* Deferred.make<void>(),
+        };
+
+        yield* Ref.set(faults.hold, Option.some(hold));
+
+        const late = yield* Effect.forkChild(runCommand(MoreTransactions.make({})));
+
+        yield* Deferred.await(hold.entered);
+        yield* switchToBob;
+        yield* Deferred.succeed(hold.release, undefined);
+        yield* Fiber.join(late);
+
+        const state = yield* runCommand(State.make({}));
+
+        expect(state.session).toMatchObject({ user: { id: users.bob } });
+        expect(loaded(state.feed)).toEqual({ counterparties: [], more: false });
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+});

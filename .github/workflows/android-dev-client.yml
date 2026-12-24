@@ -37,7 +37,14 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
-      - name: Free runner disk for the Android build
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
       - uses: ./.github/actions/bun-install
       - uses: ./.github/actions/android-dev-client
+        id: client
+      - name: Cache Gradle downloads once, for every pull request to restore
+        if: ${{ steps.client.outputs.built == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ steps.client.outputs.key }}

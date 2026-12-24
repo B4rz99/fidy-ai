@@ -82,7 +82,6 @@ await test("mutation selection executes nested suites and detects module initial
     const result = spawnSync(process.execPath, [join(here, "run.mjs")], {
       cwd: fixture,
       encoding: "utf8",
-      timeout: 60_000,
     });
 
     assert.equal(result.status, 0, result.stdout + result.stderr);

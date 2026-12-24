@@ -307,6 +307,10 @@ ends the wait, and drive code that waits by time with `TestClock` or fake timers
 - **Timers inside Workers:** a platform created with `virtualTimersDeployment` holds every timer
   of a second or more until the test advances it with `advanceTimers`, after `scheduledTimers`
   confirms the timers are pending.
+- **Shared runtimes:** adapter files share a process, and `runtime-pool.ts` reuses a Miniflare
+  runtime after deleting every Durable Object. Finish work a test starts before it ends, release
+  what a fixture holds, and register hooks inside the test file: a hook at the top level of a
+  fixture module runs only for the first file that imports it.
 - **Child processes:** a child signals readiness on stdout, through the test server, or by
   renaming a finished file. A child that only idles until the test kills it may keep an interval
   or a long sleep.

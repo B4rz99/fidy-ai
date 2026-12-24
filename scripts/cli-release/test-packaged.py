@@ -60,6 +60,19 @@ class PackagedVerification(unittest.TestCase):
             self.skipTest('POSIX fixture executable')
         self.verify()
 
+    def test_an_executable_still_held_after_exit_does_not_fail_verification(self):
+        unlink = packaged.os.unlink
+
+        def held(path, *arguments, **options):
+            if Path(path).name in ('fidy', 'fidy.exe'):
+                raise PermissionError(13, 'The process cannot access the file', str(path))
+            unlink(path, *arguments, **options)
+
+        with patch.object(packaged, 'run') as run, patch.object(packaged.os, 'unlink', held):
+            run.return_value.returncode = 0
+            run.return_value.stdout = 'fidy 0.1.0\n'
+            self.verify()
+
     def test_local_credential_checks_refuse_before_native_access(self):
         with patch.dict(packaged.os.environ, {}, clear=True), \
                 patch.object(packaged, 'native', side_effect=AssertionError('must not touch vault')), \

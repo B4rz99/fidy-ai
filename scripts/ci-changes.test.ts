@@ -70,13 +70,15 @@ describe("PR check selection", () => {
       ])
     ).toBe(true);
   });
-  it("runs the Android emulator only for inputs of the app, its smoke server, or its job", () => {
+  it("runs the Android emulator only for the app, the server contract it bundles, or its job", () => {
     for (const path of [
       "apps/mobile/src/features/dashboard/screen.tsx",
       "apps/mobile/app.config.ts",
       "apps/mobile/maestro/inicio.yaml",
       "apps/server/src/api.ts",
-      "apps/server/src/web-session/app-login.test-fixture.ts",
+      "apps/server/src/client.ts",
+      "apps/server/src/transactions/declarations.ts",
+      "apps/server/src/kernel/money.pure.ts",
       "scripts/dev-app-api.ts",
       "scripts/dev-browser-api.ts",
       "scripts/android-dev-client.ts",
@@ -95,6 +97,8 @@ describe("PR check selection", () => {
       "apps/mobile/src/features/dashboard/FEATURE.md",
       "apps/mobile/test/transport.test.ts",
       "apps/server/src/kernel/money.pure.test.ts",
+      "apps/server/src/transactions/user-store.ts",
+      "apps/server/src/web-session/app-login.test-fixture.ts",
       "apps/web/src/main.tsx",
       "apps/web/package.json",
       "tools/mcp-inspector/bun.lock",
@@ -278,7 +282,7 @@ describe("PR check selection", () => {
         expect(plan).toContain("security-sca=false\n");
         expect(plan).toContain("cli-native=true\n");
         expect(plan).toContain("cli-native-harness=false\n");
-        expect(plan).toContain("mobile-android=true\n");
+        expect(plan).toContain("mobile-android=false\n");
         expect(plan).toContain('plan-stacks=["app","site"]\n');
       });
   });

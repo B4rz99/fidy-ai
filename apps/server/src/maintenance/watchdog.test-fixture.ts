@@ -7,6 +7,20 @@ type Ledger = { names: string[]; active: number; peak: number; aborted: number; 
 
 const slowReplyMs = 990;
 
+const probeLimitMs = 1000;
+
+const runtimeSetTimeout = globalThis.setTimeout.bind(globalThis);
+
+const expireProbesImmediately = (): void => {
+  Object.assign(globalThis, {
+    setTimeout: (
+      handler: (...args: ReadonlyArray<unknown>) => void,
+      delay = 0,
+      ...args: ReadonlyArray<unknown>
+    ) => runtimeSetTimeout(handler, delay <= probeLimitMs ? 0 : delay, ...args),
+  });
+};
+
 const heldBody = (name: string, mode: string): boolean =>
   (name.endsWith("000000000001") && mode === "held-body") ||
   (name === "directory-v1" && mode === "held-fixed");
@@ -95,6 +109,8 @@ export class WatchdogFixture extends Maintenance {
 
     super(state, { ...env, DIRECTORY: peer, PRICING: peer, ERASURE: peer, USER_STORE: peer });
     this.ledger = ledger;
+
+    if (env.MODE.startsWith("held-")) expireProbesImmediately();
   }
   override fetch(request: Request): Promise<Response> {
     if (request.url === "https://fixture.invalid/ledger") {

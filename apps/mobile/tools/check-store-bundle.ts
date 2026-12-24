@@ -87,7 +87,12 @@ const exportBundle = Effect.fn("exportBundle")(function* (platform: Platform, bu
 }, Effect.scoped);
 
 const checkPlatform = Effect.fn("checkPlatform")(function* (platform: Platform) {
-  if (!(yield* exportBundle(platform, "development"))) {
+  const [development, store] = yield* Effect.all(
+    [exportBundle(platform, "development"), exportBundle(platform, "store")],
+    { concurrency: 2 }
+  );
+
+  if (!development) {
     return yield* StoreBundleViolation.make({
       platform,
       build: "development",
@@ -95,7 +100,7 @@ const checkPlatform = Effect.fn("checkPlatform")(function* (platform: Platform) 
     });
   }
 
-  if (yield* exportBundle(platform, "store")) {
+  if (store) {
     return yield* StoreBundleViolation.make({
       platform,
       build: "store",

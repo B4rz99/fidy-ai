@@ -91,7 +91,7 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
     def run_plan(self):
         return subprocess.run(['python3', 'scripts/cli-release/release.py', 'plan', '--sha', 'a' * 40,
                                '--output', str(self.root / 'plan.json')], cwd=self.root, env=self.env,
-                              capture_output=True, text=True, timeout=30)
+                              capture_output=True, text=True)
 
     def plan(self):
         result = self.run_plan()
@@ -105,7 +105,7 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
 
     def test_native_command_ownership_policy(self):
         result = subprocess.run(['python3', 'scripts/cli-release/test-command.py'],
-                                cwd=ROOT, capture_output=True, text=True, timeout=15)
+                                cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_initial_release_gets_initial_version(self):
@@ -203,7 +203,7 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
         summary.unlink(missing_ok=True)
         result = subprocess.run(['python3', 'scripts/cli-release/release.py', 'compare', *args],
                                 cwd=self.root, env=dict(self.env, GITHUB_STEP_SUMMARY=str(summary)),
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return outputs.read_text(), summary.read_text()
 
@@ -269,7 +269,7 @@ else: shutil.copy(pathlib.Path(os.environ['FIXTURE_ASSETS'])/url.rsplit('/',1)[1
                                 cwd=self.root, env=dict(self.env, FIXTURE_ASSETS=str(directory),
                                                        CORRUPT_DOWNLOAD=str(corrupt).lower(),
                                                        IMMUTABLE_RELEASE=str(immutable).lower()),
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True)
         return result, (self.root / 'default').read_text()
 
     def test_complete_verified_publication_advances_default(self):

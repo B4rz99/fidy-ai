@@ -26,6 +26,16 @@ const pollStatus =
       })
     ).pipe(Effect.tap(drain));
 
+const loginUnavailable = {
+  code: "rate_limited",
+  message: "El inicio de sesión no está disponible temporalmente. Intenta de nuevo más tarde.",
+};
+
+const patUnavailable = {
+  code: "rate_limited",
+  message: "PAT pairing is temporarily unavailable. Try again later.",
+};
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "applies shared source and expensive-request limits before provider work and ignores client-supplied source keys",
@@ -80,6 +90,58 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           yield* native(() => directory.exec("SELECT count(*) AS n FROM provider_attempts"))
         ).toEqual([{ n: 0 }]);
       })
+  );
+  test.effect.each([
+    { path: "/web/pairings", start: loginUnavailable },
+    { path: "/app/pairings", start: loginUnavailable },
+    { path: "/pat-pairings", start: patUnavailable },
+    { path: "/web/pairings/redeem", start: null },
+    { path: "/app/pairings/redeem", start: null },
+    { path: "/pat-pairings/claim", start: null },
+    { path: "/web/providers/google/status", start: null },
+    { path: "/web/providers/google/complete", start: null },
+    { path: "/app/providers/google/status", start: null },
+    { path: "/app/providers/google/complete", start: null },
+  ])("refuses $path in its published form until the first slot reopens", ({ path, start }) =>
+    Effect.gen(function* () {
+      const runtime = yield* (yield* nativeBrowserPlatform)();
+      const context = browser(runtime);
+      yield* context.pair;
+
+      const directory = yield* native(() =>
+        runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+      );
+
+      const now = yield* Clock.currentTimeMillis;
+      yield* native(() => directory.exec("DELETE FROM bootstrap_admissions"));
+      yield* native(() =>
+        directory.exec(
+          "WITH RECURSIVE seq(n) AS(VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1200) INSERT INTO bootstrap_admissions(scope,expires_at_ms) SELECT 'global',CASE n WHEN 600 THEN ? ELSE ? END FROM seq",
+          now + 40_000,
+          now + 60_000
+        )
+      );
+
+      const limited = yield* native(() =>
+        runtime.dispatchFetch(context.api + path, {
+          method: "POST",
+          headers: path.startsWith("/web/")
+            ? context.headers
+            : { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.1" },
+          body: "{}",
+        })
+      );
+
+      const retryAfterSeconds = Number(limited.headers.get("retry-after"));
+
+      expect(limited.status).toBe(429);
+      expect(yield* native(() => limited.json())).toEqual({
+        error: start ?? { code: "rate_limited", retryAfterSeconds },
+      });
+      expect(Number.isInteger(retryAfterSeconds)).toBe(true);
+      expect(retryAfterSeconds).toBeGreaterThan(0);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(40);
+    })
   );
   test.effect(
     "atomically admits only the remaining global slot, sweeps expired windows, and reports unavailable admission storage",
@@ -148,6 +210,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const polls = yield* Effect.forEach(Arr.range(0, 5), pollStatus(runtime, context, payload));
 
         expect(polls.map(({ status }) => status)).toEqual([400, 400, 400, 400, 400, 429]);
+        expect(Number(polls[5]?.headers.get("retry-after"))).toBeLessThanOrEqual(5);
 
         const headers = new Headers(context.headers);
         headers.set("CF-Connecting-IP", "");

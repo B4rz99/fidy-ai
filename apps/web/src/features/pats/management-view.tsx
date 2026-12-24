@@ -51,7 +51,7 @@ const patDetails = (
 
 const PATIdentity = ({ pat }: Readonly<{ pat: ActivePATMetadata }>): JSX.Element => (
   <>
-    <span className="block break-words font-semibold">{pat.recipientLabel}</span>
+    <span className="block font-semibold">{pat.recipientLabel}</span>
     <code className="mt-1 block text-xs font-normal text-muted-foreground">{pat.shortId}</code>
   </>
 );
@@ -220,25 +220,15 @@ const locked = (state: PATManagementTask): boolean =>
   !Predicate.isTagged(state, "Ready") && !Predicate.isTagged(state, "Reviewing");
 
 const PATTableHeader = (): JSX.Element => (
-  <>
-    <colgroup>
-      <col />
-      <col />
-      <col />
-      <col />
-      <col />
-      <col className="w-32" />
-    </colgroup>
-    <TableHeader>
-      <TableRow>
-        {["Nombre", "Permisos", "Creado", "Último uso", "Vence", "Acción"].map((label) => (
-          <TableHead key={label} scope="col" density="compact">
-            {label}
-          </TableHead>
-        ))}
-      </TableRow>
-    </TableHeader>
-  </>
+  <TableHeader>
+    <TableRow>
+      {["Nombre", "Permisos", "Creado", "Último uso", "Vence", "Acción"].map((label) => (
+        <TableHead key={label} scope="col" density="compact">
+          {label}
+        </TableHead>
+      ))}
+    </TableRow>
+  </TableHeader>
 );
 
 const ReadyPATs = ({
@@ -275,7 +265,7 @@ const ReadyPATs = ({
       ) : (
         <>
           <div className="settings-table" data-settings-desktop>
-            <Table aria-labelledby="active-pats-title" className="min-w-[42rem]">
+            <Table aria-labelledby="active-pats-title">
               <PATTableHeader />
               <TableBody>
                 {rows.map((props) => (

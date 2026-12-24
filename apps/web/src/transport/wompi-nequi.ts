@@ -1,4 +1,15 @@
-import { Clock, Data, Effect, Function, Option, Redacted, Result, Schema } from "effect";
+import {
+  Clock,
+  Console,
+  Data,
+  Duration,
+  Effect,
+  Function,
+  Option,
+  Redacted,
+  Result,
+  Schema,
+} from "effect";
 import { UnknownJsonString, jsonStringSchema } from "@/schema-compatibility";
 import {
   type WompiFetch,
@@ -11,11 +22,23 @@ export class NequiAuthorizationFailed extends Data.TaggedError("NequiAuthorizati
   readonly reason: "declined" | "unavailable" | "expired";
 }> {}
 
+class NequiStatusUnavailable extends Data.TaggedError("NequiStatusUnavailable")<{
+  readonly failure: "transport" | "timeout" | "408" | "429" | "5xx";
+}> {}
+
 const maximumTokenCharacters = 4096;
 
-const maximumApprovalChecks = 100;
-
 const authorizationLifetimeMillis = 300_000;
+
+const approvalCheckInterval = Duration.fromInputUnsafe("3 seconds");
+
+const providerRequestLimit = Duration.fromInputUnsafe("15 seconds");
+
+const requestTimeoutStatus = 408;
+
+const tooManyRequestsStatus = 429;
+
+const firstServerFailureStatus = 500;
 
 const TokenResponse = Schema.Struct({
   data: Schema.Struct({
@@ -38,16 +61,27 @@ const decodeToken = Schema.decodeUnknownResult(TokenResponse);
 const failure = (): NequiAuthorizationFailed =>
   new NequiAuthorizationFailed({ reason: "unavailable" });
 
+const expired = (): NequiAuthorizationFailed => new NequiAuthorizationFailed({ reason: "expired" });
+
+const transientStatus = (status: number): Option.Option<NequiStatusUnavailable["failure"]> => {
+  if (status === requestTimeoutStatus) return Option.some("408");
+
+  if (status === tooManyRequestsStatus) return Option.some("429");
+
+  return status >= firstServerFailureStatus ? Option.some("5xx") : Option.none();
+};
+
 const requestToken = (
   input: Readonly<{
     url: string;
     publicKey: string;
     fetchImplementation: WompiFetch;
     body: Option.Option<string>;
+    limit: Duration.Duration;
   }>
 ): Effect.Effect<
   Readonly<{ token: string; status: typeof TokenResponse.Type.data.status }>,
-  NequiAuthorizationFailed
+  NequiAuthorizationFailed | NequiStatusUnavailable
 > =>
   Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
@@ -59,7 +93,7 @@ const requestToken = (
             "content-type": "application/json",
           },
           credentials: "omit",
-          redirect: "error",
+          redirect: "manual",
           cache: "no-store",
           referrerPolicy: "no-referrer",
           signal,
@@ -68,7 +102,7 @@ const requestToken = (
             onSome: (body) => ({ body }),
           }),
         }),
-      catch: failure,
+      catch: () => new NequiStatusUnavailable({ failure: "transport" }),
     });
 
     if (!response.ok) {
@@ -76,10 +110,20 @@ const requestToken = (
         response.body?.cancel().catch(() => reportBrowserDefect("client_defect"));
       });
 
-      return yield* failure();
+      return yield* Option.match(transientStatus(response.status), {
+        onNone: () => Effect.fail(failure()),
+        onSome: (transient) => Effect.fail(new NequiStatusUnavailable({ failure: transient })),
+      });
     }
 
-    const text = yield* readBoundedWompiResponse(response).pipe(Effect.mapError(failure));
+    const text = yield* readBoundedWompiResponse(response).pipe(
+      Effect.catchTags({
+        CardTokenizationFailed: () => Effect.fail(failure()),
+        WompiResponseInterrupted: () =>
+          Effect.fail(new NequiStatusUnavailable({ failure: "transport" })),
+      })
+    );
+
     const json = decodeJson(text);
 
     if (Result.isFailure(json)) return yield* failure();
@@ -88,7 +132,19 @@ const requestToken = (
     if (Result.isFailure(decoded)) return yield* failure();
 
     return { token: decoded.success.data.id, status: decoded.success.data.status };
-  }).pipe(Effect.timeout("15 seconds"), Effect.mapError(failure));
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: input.limit,
+      orElse: () => Effect.fail(new NequiStatusUnavailable({ failure: "timeout" })),
+    })
+  );
+
+const remainingLifetime = (
+  deadline: number
+): Effect.Effect<Duration.Duration, NequiAuthorizationFailed> =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    now >= deadline ? Effect.fail(expired()) : Effect.succeed(Duration.millis(deadline - now))
+  );
 
 type NequiAuthorizationInput = Readonly<{
   publicKey: string;
@@ -98,10 +154,12 @@ type NequiAuthorizationInput = Readonly<{
   onAwaiting: () => void;
 }>;
 
+type TokenObservation = Effect.Success<ReturnType<typeof requestToken>>;
+
 const initiateAuthorization = (
   input: NequiAuthorizationInput,
-  origin: string
-): ReturnType<typeof requestToken> =>
+  authorization: Readonly<{ origin: string; deadline: number }>
+): Effect.Effect<TokenObservation, NequiAuthorizationFailed> =>
   Effect.gen(function* () {
     const phone = yield* input.phoneNumber.pipe(
       Redacted.value,
@@ -109,16 +167,19 @@ const initiateAuthorization = (
       Effect.mapError(failure)
     );
 
+    const body = yield* Schema.encodeEffect(NequiRequest)({ phone_number: phone }).pipe(
+      Effect.mapError(failure)
+    );
+
+    const remaining = yield* remainingLifetime(authorization.deadline);
+
     return yield* requestToken({
-      url: `${origin}/v1/tokens/nequi`,
+      url: `${authorization.origin}/v1/tokens/nequi`,
       publicKey: input.publicKey,
       fetchImplementation: input.fetchImplementation,
-      body: Option.some(
-        yield* Schema.encodeEffect(NequiRequest)({ phone_number: phone }).pipe(
-          Effect.mapError(failure)
-        )
-      ),
-    });
+      body: Option.some(body),
+      limit: providerRequestLimit.pipe(Duration.min(remaining)),
+    }).pipe(Effect.catchTag("NequiStatusUnavailable", () => Effect.fail(failure())));
   });
 
 const notify = (callback: () => void): Effect.Effect<void> =>
@@ -126,27 +187,35 @@ const notify = (callback: () => void): Effect.Effect<void> =>
     Effect.catchDefect(() => Effect.sync(() => reportBrowserDefect("client_defect")))
   );
 
-type TokenObservation = Effect.Success<ReturnType<typeof requestToken>>;
+const reportToleratedStatusRead = (unavailable: NequiStatusUnavailable): Effect.Effect<void> =>
+  Console.info("fidy.browser.transport", {
+    component: "browser",
+    operation: "browser.transport",
+    boundary: "wompi-nequi-status",
+    outcome: "tolerated",
+    error: unavailable.failure,
+  });
 
 const approvalObserved = (
-  observation: TokenObservation,
+  observation: Option.Option<TokenObservation>,
   token: Redacted.Redacted<string>,
   deadline: number
 ): Effect.Effect<boolean, NequiAuthorizationFailed> =>
   Effect.gen(function* () {
-    if ((yield* Clock.currentTimeMillis) >= deadline) {
-      return yield* new NequiAuthorizationFailed({ reason: "expired" });
-    }
+    yield* remainingLifetime(deadline);
 
-    if (observation.token !== Redacted.value(token)) return yield* failure();
+    if (Option.isNone(observation)) return false;
+    const { value } = observation;
 
-    if (observation.status === "APPROVED") return true;
+    if (value.token !== Redacted.value(token)) return yield* failure();
 
-    if (observation.status === "DECLINED") {
+    if (value.status === "APPROVED") return true;
+
+    if (value.status === "DECLINED") {
       return yield* new NequiAuthorizationFailed({ reason: "declined" });
     }
 
-    if (observation.status !== "PENDING") return yield* failure();
+    if (value.status !== "PENDING") return yield* failure();
 
     return false;
   });
@@ -158,21 +227,32 @@ const waitForApproval = (
 ): Effect.Effect<Redacted.Redacted<string>, NequiAuthorizationFailed> =>
   Effect.gen(function* () {
     const { origin, token, deadline } = authorization;
-    let current = initial;
-    let checks = 0;
+    const url = `${origin}/v1/tokens/nequi/${token.pipe(Redacted.value, encodeURIComponent)}`;
+    let current = Option.some(initial);
+    let awaitingNotified = false;
 
     while (!(yield* approvalObserved(current, token, deadline))) {
-      if (checks >= maximumApprovalChecks) return yield* failure();
+      if (!awaitingNotified) {
+        awaitingNotified = true;
+        yield* notify(input.onAwaiting);
+      }
 
-      if (checks === 0) yield* notify(input.onAwaiting);
-      yield* Effect.sleep("3 seconds");
-      checks++;
+      const untilCheck = yield* remainingLifetime(deadline);
+      yield* Effect.sleep(approvalCheckInterval.pipe(Duration.min(untilCheck)));
+      const remaining = yield* remainingLifetime(deadline);
+
       current = yield* requestToken({
-        url: `${origin}/v1/tokens/nequi/${token.pipe(Redacted.value, encodeURIComponent)}`,
+        url,
         publicKey: input.publicKey,
         fetchImplementation: input.fetchImplementation,
         body: Option.none(),
-      });
+        limit: providerRequestLimit.pipe(Duration.min(remaining)),
+      }).pipe(
+        Effect.asSome,
+        Effect.catchTag("NequiStatusUnavailable", (unavailable) =>
+          reportToleratedStatusRead(unavailable).pipe(Effect.as(Option.none()))
+        )
+      );
     }
 
     return token;
@@ -205,14 +285,13 @@ export const withApprovedNequiWithWompi: {
       });
 
       const authorize = Effect.gen(function* () {
-        const startedAt = yield* Clock.currentTimeMillis;
-        const deadline = startedAt + authorizationLifetimeMillis;
+        const deadline = (yield* Clock.currentTimeMillis) + authorizationLifetimeMillis;
 
         const origin = yield* wompiTokenizationOrigin(input.publicKey).pipe(
           Effect.mapError(failure)
         );
 
-        const initial = yield* initiateAuthorization(input, origin).pipe(
+        const initial = yield* initiateAuthorization(input, { origin, deadline }).pipe(
           Effect.ensuring(clearPhone)
         );
 
@@ -223,12 +302,7 @@ export const withApprovedNequiWithWompi: {
         ownedToken = Option.some(token);
 
         return yield* waitForApproval(input, initial, { origin, token, deadline });
-      }).pipe(
-        Effect.timeoutOrElse({
-          duration: "5 minutes",
-          orElse: () => Effect.fail(new NequiAuthorizationFailed({ reason: "expired" })),
-        })
-      );
+      });
 
       const wipeToken = Effect.sync(() => {
         if (Option.isSome(ownedToken)) Redacted.wipeUnsafe(ownedToken.value);

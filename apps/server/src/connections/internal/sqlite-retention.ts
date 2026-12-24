@@ -1,5 +1,5 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, type Redacted, Result, Schema } from "effect";
+import { Clock, Effect, Exit, Option, type Redacted, Result, Schema } from "effect";
 import type { ConnectionBankCleanup } from "~/connections/connections-contract";
 import { newId } from "~/secret-material/secret-material";
 import { preserveStoreAlarm } from "~/runtime/sqlite/sqlite";
@@ -135,16 +135,19 @@ export const cleanupGrant = Effect.fn(function* (input: Cleanup) {
       yield* sql`UPDATE connection_grants SET envelope=NULL,expires_at_ms=NULL,cleaned_at_ms=${completed},cleanup_claim=NULL WHERE attempt_id=${row.attemptId} AND cleanup_claim=${claim} AND state='cleanup_required' AND envelope=${row.envelope} AND cleanup_after_ms>${completed}
       AND NOT EXISTS(SELECT 1 FROM erasure_requests WHERE state<>'Draining') RETURNING attempt_id`
     );
-  }).pipe(Effect.timeout("60 seconds"), Effect.result);
-
-  if (Result.isFailure(revoked)) {
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* sql`UPDATE connection_grants SET cleanup_claim=NULL,cleanup_after_ms=${now + retryMs} WHERE attempt_id=${row.attemptId} AND cleanup_claim=${claim} AND cleaned_at_ms IS NULL AND NOT EXISTS(SELECT 1 FROM erasure_requests WHERE state<>'Draining')`;
-        yield* preserveStoreAlarm(storage, now + retryMs);
-      })
-    );
-  }
+  }).pipe(
+    Effect.result,
+    Effect.onExit((exit) =>
+      Exit.isSuccess(exit) && Result.isSuccess(exit.value)
+        ? Effect.void
+        : sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`UPDATE connection_grants SET cleanup_claim=NULL,cleanup_after_ms=${now + retryMs} WHERE attempt_id=${row.attemptId} AND cleanup_claim=${claim} AND cleaned_at_ms IS NULL AND NOT EXISTS(SELECT 1 FROM erasure_requests WHERE state<>'Draining')`;
+              yield* preserveStoreAlarm(storage, now + retryMs);
+            })
+          )
+    )
+  );
 
   return { attempted: 1, failed: Result.isFailure(revoked) ? 1 : 0 };
 });

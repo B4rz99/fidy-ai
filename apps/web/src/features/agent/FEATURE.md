@@ -24,9 +24,10 @@ reads work after the D1 reset. A minimal greeting returned processing, and an ex
 read recovered exactly one assistant greeting with a successful delivery receipt. This exposes a
 browser gap: known processing stopped at a manual check even when the reply became available.
 A new built-browser regression failed with zero progress reads before the fix and passed afterward.
-The conversation command now observes that same Turn at five-second intervals, at most twelve
-checks; it never resubmits the message. A failed check or exhausted bound retains explicit recovery
-and blocks a new submission. Privacy disposal stops pending checks. All twelve selected chat and
+The conversation command observes that same Turn through progress reads that the server holds until
+it settles; it never resubmits the message. A failed read is repeated within the Turn lifetime. A
+settled refusal or an exhausted lifetime retains explicit recovery and blocks a new submission.
+Privacy disposal stops pending reads. All twelve selected chat and
 Recurring recovery/quiet-read browser checks passed. This change is local until its deployment is
 recorded below.
 

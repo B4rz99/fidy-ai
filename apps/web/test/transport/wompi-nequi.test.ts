@@ -42,7 +42,7 @@ it("borrows only the approved Nequi token without retaining account evidence", (
       /^https:\/\/sandbox\.wompi\.co\/v1\/tokens\/nequi/u
     );
     expect(init?.credentials).toBe("omit");
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
 
     return Promise.resolve(
       Response.json({

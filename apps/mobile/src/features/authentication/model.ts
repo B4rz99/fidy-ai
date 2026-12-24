@@ -16,7 +16,7 @@ import {
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import type { SessionFailure } from "@/session/contract";
-import type { AppLoginClient, RedemptionPolling } from "@/session/pairing";
+import type { AppLoginClient, RefusalPolicy } from "@/session/pairing";
 import {
   ApiOrigin,
   type PairingApprover,
@@ -224,13 +224,13 @@ type SignIn = Readonly<{
   method: LoginMethod;
   waiting: AuthenticationState;
   approverWith: (view: SignInView) => PairingApprover;
-  polling: RedemptionPolling;
+  onRefusal: RefusalPolicy;
 }>;
 
 const signInWith = Effect.fnUntraced(function* (
   owner: Owner,
   registry: AtomRegistry.AtomRegistry,
-  { attempt, method, waiting, approverWith, polling }: SignIn
+  { attempt, method, waiting, approverWith, onRefusal }: SignIn
 ): Effect.fn.Return<void> {
   const shown = yield* Ref.make(waiting);
 
@@ -242,7 +242,7 @@ const signInWith = Effect.fnUntraced(function* (
       )
     );
 
-  yield* owner.login(approverWith({ registry, replace }), polling).pipe(
+  yield* owner.login(approverWith({ registry, replace }), onRefusal).pipe(
     Effect.andThen(replace(choosingLogin)),
     Effect.catch(({ reason }) => replace(restartChoosing(attempt, noticeFor(reason, method)))),
     Effect.onInterrupt(() =>
@@ -343,7 +343,7 @@ const continueWithProvider = (
       method: provider,
       waiting: Waiting.make({ provider, intent: attempt.intent }),
       approverWith,
-      polling: "failFast",
+      onRefusal: "final",
     });
   });
 
@@ -375,7 +375,7 @@ const continueWithWhatsAppWith = (
       method: "whatsapp",
       waiting: StartingWhatsApp.make({}),
       approverWith,
-      polling: "tolerant",
+      onRefusal: "askAgain",
     });
   });
 

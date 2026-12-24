@@ -172,7 +172,7 @@ const switchToBob = Effect.gen(function* () {
   const approval = yield* LoginApproval;
 
   yield* owner.logout;
-  yield* owner.login(({ publicCode }) => approval.approve(publicCode, "bob"), "failFast");
+  yield* owner.login(({ publicCode }) => approval.approve(publicCode, "bob"), "final");
 });
 
 it.layer(

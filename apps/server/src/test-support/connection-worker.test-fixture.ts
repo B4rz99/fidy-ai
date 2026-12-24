@@ -20,6 +20,8 @@ const clientId = "10000000-0000-4000-8000-000000000001";
 export class ConnectionProviderFixture extends DurableObject {
   private readonly released = Promise.withResolvers<void>();
   private readonly pageCalls = recording<number>();
+  private readonly revocations = recording<Request["url"]>();
+  private readonly heldRevocation = Promise.withResolvers<void>();
   private readonly page = Effect.fn({ self: this }, function* () {
     const store = this.ctx.storage;
     const count = (yield* Effect.tryPromise(() => store.get<number>("calls"))) ?? 0;
@@ -53,6 +55,12 @@ export class ConnectionProviderFixture extends DurableObject {
   private readonly revoke = Effect.fn({ self: this }, function* (request: Request) {
     const store = this.ctx.storage;
     const label = new URL(request.url).searchParams.get("held");
+    this.revocations.push(request.url);
+
+    if ((yield* Effect.tryPromise(() => store.get<boolean>("hold-cleanup"))) === true) {
+      yield* Effect.tryPromise(() => store.delete("hold-cleanup"));
+      yield* Effect.tryPromise(() => this.heldRevocation.promise);
+    }
 
     if (
       label === "failed" &&
@@ -82,8 +90,8 @@ export class ConnectionProviderFixture extends DurableObject {
 
         if (path === "/page") return yield* this.page();
 
-        if (path === "/allow-cleanup") {
-          yield* Effect.tryPromise(() => store.put("allow-cleanup", true));
+        if (["/allow-cleanup", "/hold-cleanup"].includes(path)) {
+          yield* Effect.tryPromise(() => store.put(path.slice(1), true));
 
           return new Response(null, { status: 204 });
         }
@@ -92,8 +100,12 @@ export class ConnectionProviderFixture extends DurableObject {
 
         if (path === "/release") yield* this.release();
 
+        const search = new URL(request.url).searchParams;
         yield* Effect.tryPromise(() =>
-          this.pageCalls.atLeast(Number(new URL(request.url).searchParams.get("calls") ?? "0"))
+          Promise.all([
+            this.pageCalls.atLeast(Number(search.get("calls") ?? "0")),
+            this.revocations.atLeast(Number(search.get("revocationRequests") ?? "0")),
+          ])
         );
 
         return Response.json({

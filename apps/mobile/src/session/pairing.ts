@@ -5,7 +5,7 @@ import {
   PendingBrowserLoginPairing,
   type StartedBrowserLoginPairing,
 } from "@fidy/server/client";
-import { Data, DateTime, Duration, Effect, Predicate, Redacted, Schema } from "effect";
+import { Data, DateTime, Duration, Effect, Option, Predicate, Redacted, Schema } from "effect";
 import { HttpClientError } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
@@ -17,28 +17,32 @@ export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 type Redemption = Data.TaggedEnum<{
   Redeemed: { readonly bearer: StoredBearer };
   Pending: { readonly retryAfter: Duration.Duration };
-  Refused: {};
   Unanswered: {};
+  Refused: {};
 }>;
 
 const Redemption = Data.taggedEnum<Redemption>();
 
-export type RedemptionPolling = "failFast" | "tolerant";
-
-const limitedStatus = 429;
+const firstRefusalStatus = 300;
 
 const firstServerFailureStatus = 500;
 
 const lastPollMargin = Duration.seconds(1);
 
-const failed = (reason: SessionFailure["reason"]): SessionFailure =>
-  SessionFailure.make({ reason });
+export const isUnanswered = (failure: unknown): boolean => {
+  if (Schema.isSchemaError(failure)) return false;
 
-const canRecover = (failure: unknown): boolean =>
-  HttpClientError.isHttpClientError(failure) &&
-  (Predicate.isTagged(failure.reason, "TransportError") ||
-    failure.response?.status === limitedStatus ||
-    (failure.response?.status ?? 0) >= firstServerFailureStatus);
+  if (!HttpClientError.isHttpClientError(failure)) return true;
+
+  const response = Option.fromNullishOr(failure.response);
+
+  return Option.match(response, {
+    onNone: () => Predicate.isTagged(failure.reason, "TransportError"),
+    onSome: ({ status }) => status < firstRefusalStatus || status >= firstServerFailureStatus,
+  });
+};
+
+const unavailable = (): SessionFailure => SessionFailure.make({ reason: "Unavailable" });
 
 const redeemOnce = (
   client: AppLoginClient,
@@ -65,56 +69,73 @@ const redeemOnce = (
       Effect.tapError((failure) =>
         Effect.logWarning("The app pairing was not redeemed", failureDiagnostic(failure))
       ),
-      Effect.catch((failure): Effect.Effect<Redemption, SessionFailure> => {
-        if (Schema.is(BrowserLoginPairingInvalidApi)(failure)) {
-          return Effect.succeed(Redemption.Refused());
-        }
-
-        return canRecover(failure)
-          ? Effect.succeed(Redemption.Unanswered())
-          : Effect.fail(failed("Unavailable"));
-      })
+      Effect.catchIf(Schema.is(BrowserLoginPairingInvalidApi), () =>
+        Effect.succeed(Redemption.Refused())
+      ),
+      Effect.catchIf(isUnanswered, () => Effect.succeed(Redemption.Unanswered())),
+      Effect.mapError(unavailable)
     );
+
+export type RefusalPolicy = "final" | "askAgain";
+
+type PollProgress = Readonly<{
+  interval: Duration.Duration;
+  responseLost: boolean;
+  refused: boolean;
+}>;
 
 export const redeemApprovedPairing = ({
   client,
   started,
-  polling,
+  onRefusal,
 }: Readonly<{
   client: AppLoginClient;
   started: StartedBrowserLoginPairing;
-  polling: RedemptionPolling;
+  onRefusal: RefusalPolicy;
 }>): Effect.Effect<StoredBearer, SessionFailure> => {
-  const tolerant = polling === "tolerant";
-  const interval = Duration.seconds(started.pollingIntervalSeconds);
+  const expired = Effect.fail(SessionFailure.make({ reason: "PairingExpired" }));
 
-  const poll = (
-    delay: Duration.Duration,
-    refusedBefore: boolean
-  ): Effect.Effect<StoredBearer, SessionFailure> =>
+  const refusalAfter = ({ responseLost }: PollProgress): SessionFailure =>
+    responseLost && onRefusal === "final"
+      ? unavailable()
+      : SessionFailure.make({ reason: "PairingRefused" });
+
+  const poll = (progress: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
-      const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
+      if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) return yield* expired;
 
-      const longestWait =
-        !refusedBefore && Duration.isGreaterThan(lifeLeft, lastPollMargin)
-          ? Duration.subtract(lifeLeft, lastPollMargin)
-          : lifeLeft;
+      const next = (following: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
+        Effect.gen(function* () {
+          const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
 
-      yield* Effect.sleep(tolerant ? Duration.min(delay, longestWait) : delay);
+          const delay =
+            !following.refused && Duration.isGreaterThan(lifeLeft, lastPollMargin)
+              ? Duration.min(following.interval, Duration.subtract(lifeLeft, lastPollMargin))
+              : following.interval;
 
-      if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) {
-        return yield* failed("PairingExpired");
-      }
+          yield* Effect.sleep(delay);
+
+          return yield* poll(following);
+        });
 
       return yield* Redemption.$match(yield* redeemOnce(client, started), {
         Redeemed: ({ bearer }) => Effect.succeed(bearer),
-        Pending: ({ retryAfter }) => poll(retryAfter, false),
-        Unanswered: () =>
-          tolerant ? poll(interval, refusedBefore) : Effect.fail(failed("Unavailable")),
+        Pending: ({ retryAfter }) => next({ ...progress, interval: retryAfter, refused: false }),
+        Unanswered: () => next({ ...progress, responseLost: true }),
         Refused: () =>
-          tolerant && !refusedBefore ? poll(interval, true) : Effect.fail(failed("PairingRefused")),
+          onRefusal === "askAgain" && !progress.refused
+            ? next({ ...progress, refused: true })
+            : Effect.fail(refusalAfter(progress)),
       });
     });
 
-  return poll(Duration.zero, false);
+  return Effect.gen(function* () {
+    const remaining = DateTime.distance(yield* DateTime.now, started.expiresAt);
+
+    return yield* poll({
+      interval: Duration.seconds(started.pollingIntervalSeconds),
+      responseLost: false,
+      refused: false,
+    }).pipe(Effect.timeoutOrElse({ duration: remaining, orElse: () => expired }));
+  });
 };

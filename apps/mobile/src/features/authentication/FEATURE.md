@@ -20,10 +20,12 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   another person's browser cannot be completed by whoever holds the verifier.
 - When the sheet closes, the app reads `/status`, then `/complete` with the pairing proof and the
   return proof, then redeems the pairing for the bearer WebSession exactly as headless login does.
-  Signup records the Consent server-side and returns the BackupRecoveryCode once; the app shows it
-  with "Copiar código" and "Lo guardé" and keeps it only in memory until acknowledged. Copying goes
-  through the `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy
-  failed.
+  When the server limits `/status` or `/complete`, the app waits the seconds it asked for and repeats
+  the request while the pairing lives. A `/status` read that gets no answer is logged and repeated at
+  the pairing's interval; a completion that gets no answer is never repeated. Signup records the
+  Consent server-side and returns the BackupRecoveryCode once; the app shows it with "Copiar código"
+  and "Lo guardé" and keeps it only in memory until acknowledged. Copying goes through the
+  `RecoveryClipboard` service; the screen confirms "Código copiado" or says the copy failed.
 - Apple uses the native Apple sheet (`expo-apple-authentication`), not the browser sheet.
   `POST /app/providers/apple/start` binds the pairing, intent and Consent revision to an attempt and
   returns a one-use nonce; the sheet signs it into Apple's identity token. `POST

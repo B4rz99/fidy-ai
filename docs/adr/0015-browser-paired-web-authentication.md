@@ -72,8 +72,8 @@ surviving a total Kapso, Meta, or Resend compromise remains out of scope.
   the existing User.
 - **Approving from the WhatsApp message alone, or from one «Confirmar» button:** rejected because a
   person tricked into sending the prefilled message, or into tapping without reading, would sign in
-  whoever started the pairing. The matching number appears only on the screen that started it. A
-  guess still succeeds one time in three, and an attacker in live contact can relay the number.
+  whoever started the pairing. Only the screen that started it shows which number matches. A guess
+  still succeeds one time in three, and an attacker in live contact can relay the number.
 - **Mandatory passkey:** deferred because it adds another enrollment and recovery lifecycle beyond
   the MVP threat model.
 
@@ -90,5 +90,8 @@ sessions even after expiry or revocation.
 
 Browser proof consumption is single-use and atomic with the exact session issuance. Native
 registration precedes the local commit. A lost acknowledgment can follow a successful commit
-and cannot establish that another issuance is safe. Approval ordering uses the owner's strict
-row order. Retired pairing references remain available for erasure alone.
+and cannot establish that another issuance is safe. Repeating the same proof is safe because it can
+never issue again: the browser checks for its new WebSession before it polls on, and the Fidy app,
+whose bearer is disclosed once, reports a refusal after a lost answer as unavailable and needs a new
+pairing. Approval ordering uses the owner's strict row order. Retired pairing references remain
+available for erasure alone.

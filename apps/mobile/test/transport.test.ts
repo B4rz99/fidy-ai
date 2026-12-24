@@ -25,44 +25,24 @@ const oversizedServer = Effect.acquireRelease(
 const withoutBodyStream = (response: Response): Response =>
   Object.defineProperty(response, "body", { value: null });
 
-const bufferingTransport = (respond: () => Response): Layer.Layer<BearerTransport> =>
-  BearerTransport.layer.pipe(
-    Layer.provide(Layer.succeed(BearerSource, BearerSource.of({ read: Effect.succeedNone }))),
-    Layer.provide(
-      FetchHttpClient.layer.pipe(
-        Layer.provide(
-          Layer.succeed(
-            FetchHttpClient.Fetch,
-            Object.assign(() => Promise.resolve(withoutBodyStream(respond())), {
-              preconnect: globalThis.fetch.preconnect,
-            })
+const bufferingTransport = BearerTransport.layer.pipe(
+  Layer.provide(Layer.succeed(BearerSource, BearerSource.of({ read: Effect.succeedNone }))),
+  Layer.provide(
+    FetchHttpClient.layer.pipe(
+      Layer.provide(
+        Layer.succeed(
+          FetchHttpClient.Fetch,
+          Object.assign(
+            () => Promise.resolve(withoutBodyStream(new Response(new Uint8Array(oversizedBytes)))),
+            { preconnect: globalThis.fetch.preconnect }
           )
         )
       )
     )
-  );
+  )
+);
 
-const interruptedBody = (): Response =>
-  new Response(new ReadableStream({ start: (body) => body.error(new Error("connection lost")) }));
-
-it.layer(bufferingTransport(interruptedBody))((test) => {
-  test.effect("transport reports a buffered response body cut midway as a lost connection", () =>
-    Effect.gen(function* () {
-      const { anonymous } = yield* BearerTransport;
-
-      const exit = yield* Effect.exit(
-        anonymous.execute(HttpClientRequest.get("http://127.0.0.1:9/"))
-      );
-
-      const { reason } = exit.pipe(Exit.findErrorOption, Option.getOrThrow);
-
-      expect(reason).toBeInstanceOf(HttpClientError.TransportError);
-      expect(reason.message).toContain("response body interrupted");
-    })
-  );
-});
-
-it.layer(bufferingTransport(() => new Response(new Uint8Array(oversizedBytes))))((test) => {
+it.layer(bufferingTransport)((test) => {
   test.effect("transport refuses a buffered response body over its bound", () =>
     Effect.gen(function* () {
       const { anonymous } = yield* BearerTransport;
@@ -73,7 +53,7 @@ it.layer(bufferingTransport(() => new Response(new Uint8Array(oversizedBytes))))
 
       const { reason } = exit.pipe(Exit.findErrorOption, Option.getOrThrow);
 
-      expect(reason).toBeInstanceOf(HttpClientError.DecodeError);
+      expect(reason).toBeInstanceOf(HttpClientError.TransportError);
       expect(reason.message).toContain("response body too large");
     })
   );
@@ -89,7 +69,7 @@ it.layer(transport)((test) => {
 
       const { reason } = exit.pipe(Exit.findErrorOption, Option.getOrThrow);
 
-      expect(reason).toBeInstanceOf(HttpClientError.DecodeError);
+      expect(reason).toBeInstanceOf(HttpClientError.TransportError);
       expect(reason.message).toContain("response body too large");
     }).pipe(Effect.scoped)
   );

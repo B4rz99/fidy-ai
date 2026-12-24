@@ -42,18 +42,6 @@ export class BearerMissing extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BearerMissing", {}) {}
 
-const oversized = (
-  request: HttpClientRequest.HttpClientRequest,
-  response: HttpClientResponse.HttpClientResponse
-): HttpClientError.HttpClientError =>
-  new HttpClientError.HttpClientError({
-    reason: new HttpClientError.DecodeError({
-      request,
-      response,
-      description: "response body too large",
-    }),
-  });
-
 const refused = (
   request: HttpClientRequest.HttpClientRequest,
   description: string
@@ -81,11 +69,11 @@ const streamedBytes = (
   response: HttpClientResponse.HttpClientResponse
 ): Effect.Effect<Uint8Array<ArrayBuffer>, HttpClientError.HttpClientError> =>
   Stream.runFoldEffect(
-    response.stream.pipe(Stream.mapError(() => refused(request, "response body interrupted"))),
+    response.stream,
     (): Received => ({ chunks: [], length: 0 }),
     (received, chunk) => {
       if (received.length + chunk.byteLength > maximumResponseBytes) {
-        return Effect.fail(oversized(request, response));
+        return Effect.fail(refused(request, "response body too large"));
       }
 
       received.chunks.push(chunk);
@@ -104,10 +92,9 @@ const bufferedText = (
   response: HttpClientResponse.HttpClientResponse
 ): Effect.Effect<string, HttpClientError.HttpClientError> =>
   response.text.pipe(
-    Effect.mapError(() => refused(request, "response body interrupted")),
     Effect.filterOrFail(
       (text) => utf8Encoder.encode(text).byteLength <= maximumResponseBytes,
-      () => oversized(request, response)
+      () => refused(request, "response body too large")
     )
   );
 
@@ -133,7 +120,7 @@ const boundedBody = Effect.fnUntraced(function* (
       Option.exists((length) => length > maximumResponseBytes)
     )
   ) {
-    return yield* oversized(request, response);
+    return yield* refused(request, "response body too large");
   }
 
   const streams = response.pipe(

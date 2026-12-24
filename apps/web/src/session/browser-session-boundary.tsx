@@ -2,11 +2,42 @@ import type { InitialBrowserSession } from "@/transport/initial-session";
 import { Option } from "effect";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import type { BrowserSessionLifetime } from "@/transport/session-binding";
-import type { BrowserSessionObservation } from "@/transport/session-entry";
+import {
+  type BrowserSessionObservation,
+  loadBrowserSessionBinding,
+} from "@/transport/session-entry";
+import { CurrentBindingContext } from "./current-binding";
 import { useSession } from "./session-context";
 import { type BindingState, observeBinding } from "./session-observer";
 
 type BoundaryState = Readonly<{ binding: BindingState; key: number }>;
+
+type BoundContent = (
+  session: BrowserSessionLifetime,
+  initial: BrowserSessionObservation
+) => ReactNode;
+
+const BoundSession = ({
+  apiOrigin,
+  binding: { checking, initial, session },
+  children,
+}: Readonly<{
+  apiOrigin: string;
+  binding: BindingState;
+  children: BoundContent;
+}>): React.JSX.Element => {
+  const [currentBinding] = useState(() =>
+    Option.some({ read: loadBrowserSessionBinding({ apiOrigin }) })
+  );
+
+  return (
+    <div inert={checking} hidden={checking}>
+      <CurrentBindingContext.Provider value={currentBinding}>
+        {children(session, initial)}
+      </CurrentBindingContext.Provider>
+    </div>
+  );
+};
 
 export const BrowserSessionBoundary = ({
   apiOrigin,
@@ -17,7 +48,7 @@ export const BrowserSessionBoundary = ({
   pending: ReactNode;
   apiOrigin: string;
   initial: InitialBrowserSession;
-  children: (session: BrowserSessionLifetime, initial: BrowserSessionObservation) => ReactNode;
+  children: BoundContent;
 }>): React.JSX.Element => {
   const { expireAuthentication } = useSession();
   const [state, setState] = useState<Option.Option<BoundaryState>>(() => Option.none());
@@ -59,13 +90,9 @@ export const BrowserSessionBoundary = ({
       {Option.isNone(state) ? (
         pendingContent
       ) : (
-        <div
-          key={state.value.key}
-          inert={state.value.binding.checking}
-          hidden={state.value.binding.checking}
-        >
-          {children(state.value.binding.session, state.value.binding.initial)}
-        </div>
+        <BoundSession key={state.value.key} apiOrigin={apiOrigin} binding={state.value.binding}>
+          {children}
+        </BoundSession>
       )}
     </>
   );

@@ -18,7 +18,7 @@ import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
-import { type RedemptionPolling, redeemApprovedPairing } from "./pairing";
+import { type RefusalPolicy, redeemApprovedPairing } from "./pairing";
 import { SecureStorage, type StoredBearer } from "./secure-storage";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
@@ -250,7 +250,7 @@ export class WebSessionOwner extends Context.Service<
   {
     readonly login: (
       approve: PairingApprover,
-      polling: RedemptionPolling
+      onRefusal: RefusalPolicy
     ) => Effect.Effect<SessionState, SessionFailure>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
     readonly state: Effect.Effect<SessionState>;
@@ -278,7 +278,7 @@ export class WebSessionOwner extends Context.Service<
 
     const login = Effect.fn("WebSessionOwner.login")(function* (
       approve: PairingApprover,
-      polling: RedemptionPolling
+      onRefusal: RefusalPolicy
     ) {
       if (Option.isSome(yield* storage.read)) {
         return yield* SessionFailure.make({ reason: "AlreadySignedIn" });
@@ -293,7 +293,7 @@ export class WebSessionOwner extends Context.Service<
 
       yield* approve(started);
 
-      return yield* adopt(redeemApprovedPairing({ client: anonymous, started, polling }));
+      return yield* adopt(redeemApprovedPairing({ client: anonymous, started, onRefusal }));
     });
 
     const revoke = authenticated.appLogin.logout().pipe(

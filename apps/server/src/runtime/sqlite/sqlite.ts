@@ -494,6 +494,14 @@ export const preserveStoreAlarm = Effect.fnUntraced(function* (
   return false;
 });
 
+export const withObjectCallLimit = <A, E, R>(
+  call: Effect.Effect<A, E, R>
+): Effect.Effect<A, E | Cause.TimeoutError, R> => Effect.timeout(call, "5 seconds");
+
+export const withRelayedCallLimit = <A, E, R>(
+  call: Effect.Effect<A, E, R>
+): Effect.Effect<A, E | Cause.TimeoutError, R> => Effect.timeout(call, "15 seconds");
+
 class RecoveryReservationUnavailable extends Data.TaggedError("RecoveryReservationUnavailable") {}
 
 const RecoveryReservation = Schema.Struct({ clean: Schema.Boolean, hadDeadline: Schema.Boolean });

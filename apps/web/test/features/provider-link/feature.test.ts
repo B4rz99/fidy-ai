@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initialApplicationValues } from "@/app/initial-values";
 import { type ProviderPoll, makeProviderPoller, pairingProof } from "@/browser/provider-popup";
 import { ProviderLinkPrompt } from "@/features/provider-link/feature";
+import { providerReturnChannelName, providerReturnMessage } from "@/session/authentication-channel";
 import { BrowserSessionBindingSchema, makeFidyClient, makeWebAuthClient } from "@/transport/client";
 import { reactRendered } from "../../support/transitions";
 
@@ -192,6 +193,12 @@ const severedPopup = (): Window => {
       throw new Error("Unexpected window property " + String(property));
     },
   });
+};
+
+const announceReturn = (): void => {
+  const channel = new BroadcastChannel(providerReturnChannelName);
+  channel.postMessage(providerReturnMessage);
+  channel.close();
 };
 
 const pageHeading = "Inicio";
@@ -391,6 +398,7 @@ it("links once the provider verifies even when the popup looks closed after leav
       yield* click(container, "Vincular con Google");
       yield* Deferred.await(pendingAnswered);
       expect(container.textContent).not.toContain(recoveryCode);
+      announceReturn();
       yield* nextCheck.open;
       yield* reactAssertion(() => expect(container.textContent).toContain(recoveryCode));
       expect(container.textContent).not.toContain("Cancelaste la vinculación");

@@ -303,7 +303,7 @@ A short-lived authentication bootstrap in which the browser or Fidy app retains 
 established ProviderCredential, WhatsAppIdentity, VerifiedEmailCredential, or SupportRecoveryCase
 approves the pairing for the same stable User. Public references cannot establish a session, and one approved pairing can
 bootstrap one stable-User WebSession. A WhatsAppIdentity approves by tapping in WhatsApp the pairing's
-confirmation number, the two digits only the starting screen shows.
+confirmation number, one of the three it offers, which only the starting screen identifies.
 _Avoid_: Magic-link login, device login, WhatsApp login link, recovery session.
 
 **WebSession**:

@@ -13,7 +13,6 @@ import {
   RecoveryCode,
   Refused,
   SessionEnded,
-  Unavailable,
   Uncertain,
   Waiting,
   choosingLogin,
@@ -26,12 +25,11 @@ import { localApp, storedBearer } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
   invalid,
-  limited,
   lostAnswer,
   noAnswer,
   pairingProxy,
   redeemPath,
-  unavailable,
+  undecodable,
 } from "./pairing-proxy";
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
@@ -307,20 +305,16 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect.each([
-    { answer: "unanswered", given: unavailable, notice: Unavailable.make({}) },
-    { answer: "rate limited", given: limited, notice: Unavailable.make({}) },
-    { answer: "refused", given: invalid, notice: Refused.make({}) },
-  ])("a provider login whose redemption is $answer fails without asking again", (redemption) =>
+  it.effect("a provider login whose redemption is refused fails without asking again", () =>
     Effect.gen(function* () {
       const { inApp, proxy } = yield* proxiedApp;
 
-      proxy.answerNext(redeemPath, redemption.given);
+      proxy.answerNext(redeemPath, invalid);
 
       const failed = yield* inApp(runCommand(Continue.make({ provider: "google", as: "alice" })));
 
       expect(failed.session).toEqual(signedOut);
-      expect(failed.authentication).toMatchObject({ notice: redemption.notice });
+      expect(failed.authentication).toMatchObject({ notice: Refused.make({}) });
       expect(proxy.requests(redeemPath)).toBe(1);
     }).pipe(Effect.scoped)
   );
@@ -342,13 +336,13 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a signup whose session answer is lost keeps its recovery code on screen", () =>
+  it.effect("a signup whose session answer cannot be read keeps its recovery code on screen", () =>
     Effect.gen(function* () {
       const { inApp, proxy } = yield* proxiedApp;
 
       yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
       yield* inApp(runCommand(AcceptConsent.make({ accepted: true })));
-      proxy.answerNext(redeemPath, unavailable);
+      proxy.answerNext(redeemPath, undecodable);
 
       const created = yield* inApp(runCommand(Continue.make({ provider: "google", as: "frida" })));
 

@@ -246,7 +246,15 @@ provides lossy session continuity. Model output never supplies execution authori
 
 Channels own authenticated routing and delivery evidence. Agent uses that evidence to settle Turns;
 provider acceptance alone does not prove visible delivery. Recovery resolves abandoned work using
-retained outcomes without replaying uncertain mutations. See [hosted Turn ownership](../../docs/adr/0014-deep-hosted-turn-modules.md)
+retained outcomes without replaying uncertain mutations.
+
+One deadline bounds a Turn. Compaction, model rounds and tool calls share it, and its last ten
+seconds stay reserved for the reply. A WhatsApp Turn that fails, exhausts the deadline or is found
+abandoned receives a fixed reply through ordinary durable delivery. That reply reports a retained
+committed mutation without repeating it. The server holds a browser progress read until the Turn
+settles or the hold expires; retained state stays authoritative when a wakeup is lost. A document
+Turn wakes when its statement settles and rechecks as a backstop.
+See [hosted Turn ownership](../../docs/adr/0014-deep-hosted-turn-modules.md)
 and [inference](../../docs/adr/0038-openai-hosted-inference.md).
 
 ## 7. Background execution and availability

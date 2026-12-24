@@ -340,6 +340,15 @@ export const observeTurn = Effect.fn(function* (
   });
 });
 
+export const awaitsSettlement = Effect.fn(function* (turnId: TranscriptTurnId, user: string) {
+  const sql = yield* SqliteClient;
+
+  const unsettled =
+    yield* sql`SELECT 1 FROM hosted_turns WHERE id=${turnId} AND user_id=${user} AND state IN ('queued','running')`;
+
+  return unsettled.length > 0;
+});
+
 export const propose = Effect.fn(function* (
   turn: LocalTurn,
   text: TranscriptText,

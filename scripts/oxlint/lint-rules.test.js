@@ -301,7 +301,8 @@ try {
   unlinkSync(probeFile);
 }
 
-const designProbe = join(workspaceRoot, "apps/web/src/app/.lint-design-probe.tsx");
+const designProbe = (index = 0) =>
+  join(workspaceRoot, `apps/web/src/app/.lint-design-probe-${index}.tsx`);
 
 const designCases = [
   { expression: '<Alert className="bg-success-subtle" />', rule: "no-restyle" },
@@ -331,9 +332,9 @@ const designCases = [
 ];
 
 try {
-  for (const { expression, rule } of designCases) {
+  designCases.forEach(({ expression }, index) => {
     writeFileSync(
-      designProbe,
+      designProbe(index),
       `import type { JSX } from "react";\n` +
         (expression.includes("Button")
           ? `import { Button } from "@/ui/components/button";\n`
@@ -350,24 +351,38 @@ try {
         "\n" +
         `export const DesignProbe = (): JSX.Element => ${expression};\n`
     );
+  });
 
-    const result = spawnSync(
-      "./node_modules/.bin/oxlint",
-      ["--config", ".oxlintrc.json", designProbe],
-      { cwd: workspaceRoot, encoding: "utf8" }
-    );
+  const result = spawnSync(
+    "./node_modules/.bin/oxlint",
+    [
+      "--config",
+      ".oxlintrc.json",
+      "--format",
+      "unix",
+      ...designCases.map((_, index) => designProbe(index)),
+    ],
+    { cwd: workspaceRoot, encoding: "utf8" }
+  );
 
-    const report = `${result.stdout}\n${result.stderr}`;
+  assert.notEqual(result.status, 0);
+  const lines = result.stdout.split("\n");
+
+  designCases.forEach(({ rule }, index) => {
+    const reported = lines.filter((line) => line.includes(`.lint-design-probe-${index}.tsx:`));
+    const report = JSON.stringify({ case: designCases[index], reported });
 
     if (rule) {
-      assert.ok(report.includes(`shadcn(${rule})`), report);
-      assert.notEqual(result.status, 0);
+      assert.ok(
+        reported.some((line) => line.includes(`shadcn(${rule})`)),
+        report
+      );
     } else {
-      assert.equal(result.status, 0, report);
+      assert.deepEqual(reported, [], report);
     }
-  }
+  });
 } finally {
-  unlinkSync(designProbe);
+  designCases.forEach((_, index) => rmSync(designProbe(index), { force: true }));
 }
 
 const isolatedRoot = mkdtempSync(join(tmpdir(), "fidy-symbol-guidance-"));

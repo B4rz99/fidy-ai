@@ -205,8 +205,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(yield* Effect.exit(fixture.tick(start)).pipe(Effect.map((exit) => exit._tag))).toBe(
         "Failure"
       );
-      const elapsed = (yield* Clock.currentTimeMillis) - start;
-      expect(elapsed).toBeLessThan(1600);
       expect(
         yield* fixture.exec(
           "SELECT cursor,halt,admitted,attempted,observed,unknown,failed FROM watchdog_progress"

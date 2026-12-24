@@ -269,22 +269,23 @@ export const makeNativeTransactionJourney = Effect.fn(function* (
 
 export const nativeTransactionJourney = makeNativeTransactionJourney();
 
-const sharedScope = Scope.makeUnsafe();
-
-const sharedRuntimes = new Map<typeof nativeUserPlatform, Map<string, Miniflare>>();
+const shared = {
+  scope: Scope.makeUnsafe(),
+  runtimes: new Map<typeof nativeUserPlatform, Map<string, Miniflare>>(),
+};
 
 const defaultCeiling = "1000000000";
 
 const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, ceiling: string) {
-  const byCeiling = sharedRuntimes.get(platform) ?? new Map<string, Miniflare>();
-  sharedRuntimes.set(platform, byCeiling);
+  const byCeiling = shared.runtimes.get(platform) ?? new Map<string, Miniflare>();
+  shared.runtimes.set(platform, byCeiling);
   const existing = byCeiling.get(ceiling);
 
   if (existing !== undefined) return existing;
 
   const runtime = yield* platform.pipe(
     Effect.flatMap((create) => create(ceiling)),
-    Scope.provide(sharedScope)
+    Scope.provide(shared.scope)
   );
 
   byCeiling.set(ceiling, runtime);
@@ -292,8 +293,13 @@ const sharedRuntime = Effect.fn(function* (platform: typeof nativeUserPlatform, 
   return runtime;
 });
 
-export const closeSharedNativeRuntimes = (): Promise<void> =>
-  Effect.runPromise(Scope.close(sharedScope, Exit.void)).then(() => sharedRuntimes.clear());
+export const closeSharedNativeRuntimes = (): Promise<void> => {
+  const { scope } = shared;
+  shared.scope = Scope.makeUnsafe();
+  shared.runtimes = new Map();
+
+  return Effect.runPromise(Scope.close(scope, Exit.void));
+};
 
 export const makeSharedNativeTransactionJourney = Effect.fn(function* (
   platform: typeof nativeUserPlatform = nativeUserPlatform,

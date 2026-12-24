@@ -104,6 +104,8 @@ export const withOpenAiFetch = (fallback: FetchHandler): typeof fetch =>
     { preconnect: globalThis.fetch.preconnect }
   );
 
-beforeEach(() => vi.stubGlobal("fetch", withOpenAiFetch(globalThis.fetch)));
+export const interceptOpenAi = (): void => {
+  beforeEach(() => vi.stubGlobal("fetch", withOpenAiFetch(globalThis.fetch)));
 
-afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.unstubAllGlobals());
+};

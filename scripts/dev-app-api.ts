@@ -15,6 +15,7 @@ import { appProviderReturn } from "../apps/server/src/client";
 import { appleAppAudience } from "../apps/server/src/provider-authentication/declarations";
 import { BrowserLoginPublicCode } from "../apps/server/src/browser-login/model.pure";
 import { appleIdentityTokenUrl } from "../apps/server/src/directory/oidc-issuers.test-fixture";
+import { resetRuntime } from "../apps/server/src/test-support/runtime-pool";
 import { native } from "../apps/server/src/test-support/user-store.test-fixture";
 import { BrowserRuntime } from "./dev-browser-api";
 
@@ -82,7 +83,22 @@ const seed = Effect.fn(function* (runtime: Miniflare, body: unknown) {
   return new Response(null, { status: noContent });
 });
 
-const fixtureRoutes = { "/approve": approve, "/seed": seed } as const;
+const prepareUsers = (runtime: Miniflare): Effect.Effect<void> =>
+  Effect.forEach(
+    Object.values(appFixtureUsers),
+    (user) =>
+      Effect.andThen(prepareFixtureUser(runtime, user), linkFixtureProviders(runtime, user)),
+    { discard: true }
+  );
+
+const reset = Effect.fn(function* (runtime: Miniflare) {
+  if (!(yield* resetRuntime(runtime))) return new Response(null, { status: 503 });
+  yield* prepareUsers(runtime);
+
+  return new Response(null, { status: noContent });
+});
+
+const fixtureRoutes = { "/approve": approve, "/reset": reset, "/seed": seed } as const;
 
 const fixtureProviders = {
   "accounts.google.com": "google",
@@ -256,15 +272,7 @@ type Served = ReturnType<typeof Bun.serve>;
 
 const loopback = Effect.gen(function* () {
   const runtime = yield* BrowserRuntime;
-
-  yield* Effect.forEach(
-    Object.values(appFixtureUsers),
-    (user) =>
-      Effect.andThen(prepareFixtureUser(runtime, user), linkFixtureProviders(runtime, user)),
-    {
-      discard: true,
-    }
-  );
+  yield* prepareUsers(runtime);
   const run = Effect.runPromiseWith(yield* Effect.context<never>());
 
   const api: Served = Bun.serve({

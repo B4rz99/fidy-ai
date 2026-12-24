@@ -6,7 +6,6 @@ import io
 import socketserver
 from pathlib import Path
 import threading
-import time
 import unittest
 from unittest.mock import patch
 
@@ -49,31 +48,45 @@ class PublishedTransfer(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(self.server.shutdown)
         self.url = f'http://127.0.0.1:{self.server.server_port}/asset'
-        idle = patch.object(published, 'IDLE_SECONDS', .2)
-        idle.start()
-        self.addCleanup(idle.stop)
 
     def fetch(self, limit=len(BODY)):
         with contextlib.redirect_stdout(io.StringIO()):
             return published.fetch(self.url, limit=limit)
 
     @staticmethod
-    def send(handler, content, *, status=200, start=0, delay=0, chunk=len(BODY)):
+    def send(handler, content, *, status=200, start=0):
         handler.send_response(status)
         handler.send_header('Content-Length', str(len(content)))
         if status == 206:
             handler.send_header('Content-Range', f'bytes {start}-{start + len(content) - 1}/{len(BODY)}')
         handler.end_headers()
-        for offset in range(0, len(content), chunk):
-            time.sleep(delay)
-            handler.wfile.write(content[offset:offset + chunk])
-            handler.wfile.flush()
+        handler.wfile.write(content)
+        handler.wfile.flush()
+
+    @staticmethod
+    def reading(read):
+        """Pass each response's reads through read, which stands in for the network's pace."""
+        native_open = published.OPENER.open
+
+        def opened(request, timeout):
+            response = native_open(request, timeout=timeout)
+            native_read = response.read1
+            response.read1 = lambda size: read(native_read, size)
+            return response
+
+        return patch.object(published.OPENER, 'open', side_effect=opened)
 
     def test_slow_transfer_that_keeps_progressing_completes(self):
-        self.behaviour = lambda handler, _count: self.send(handler, BODY, delay=.1, chunk=len(BODY) // 10)
-        started = time.monotonic()
-        self.assertEqual(self.fetch(), BODY)
-        self.assertGreater(time.monotonic() - started, published.IDLE_SECONDS * published.STALLED_ATTEMPTS)
+        self.behaviour = lambda handler, _count: self.send(handler, BODY)
+        clock = [0]
+
+        def slowly(read, _size):
+            clock[0] += published.IDLE_SECONDS - 1
+            return read(len(BODY) // 10)
+
+        with patch('time.monotonic', side_effect=lambda: clock[0]), self.reading(slowly):
+            self.assertEqual(self.fetch(), BODY)
+        self.assertGreater(clock[0], published.IDLE_SECONDS * published.STALLED_ATTEMPTS)
         self.assertEqual(len(self.requests), 1)
 
     def test_stalled_transfer_resumes_from_received_bytes(self):
@@ -81,18 +94,25 @@ class PublishedTransfer(unittest.TestCase):
 
         def behaviour(handler, count):
             if count == 1:
-                handler.send_response(200)
-                handler.send_header('Content-Length', str(len(BODY)))
-                handler.end_headers()
-                handler.wfile.write(BODY[:half])
-                handler.wfile.flush()
-                time.sleep(1)
+                self.send(handler, BODY)
             else:
                 start = int(handler.headers['Range'][6:-1])
                 self.send(handler, BODY[start:], status=206, start=start)
 
+        received = [0]
+
+        def stalling(read, size):
+            if len(self.requests) > 1:
+                return read(size)
+            if received[0] == half:
+                raise TimeoutError('timed out')
+            chunk = read(half - received[0])
+            received[0] += len(chunk)
+            return chunk
+
         self.behaviour = behaviour
-        self.assertEqual(self.fetch(), BODY)
+        with self.reading(stalling):
+            self.assertEqual(self.fetch(), BODY)
         self.assertEqual(len(self.requests), 2)
         self.assertEqual(self.requests[1].get('Range'), f'bytes={half}-')
 
@@ -132,10 +152,11 @@ class PublishedTransfer(unittest.TestCase):
         self.assertEqual(len(self.requests), 2)
 
     def test_transfer_without_progress_fails_visibly(self):
-        self.behaviour = lambda _handler, _count: time.sleep(1)
-        with self.assertRaisesRegex(ValueError, 'made no progress'):
-            self.fetch()
-        self.assertEqual(len(self.requests), published.STALLED_ATTEMPTS)
+        with patch.object(published.OPENER, 'open', side_effect=TimeoutError('timed out')) as opened:
+            with self.assertRaisesRegex(ValueError, 'made no progress'):
+                self.fetch()
+        self.assertEqual([call.kwargs['timeout'] for call in opened.call_args_list],
+                         [published.IDLE_SECONDS] * published.STALLED_ATTEMPTS)
 
     def test_http_failure_is_not_retried(self):
         self.behaviour = lambda handler, _count: handler.send_error(404)

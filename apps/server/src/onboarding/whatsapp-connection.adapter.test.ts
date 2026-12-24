@@ -1044,9 +1044,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           yield* native(() => store.exec("SELECT protocol FROM whatsapp_connection_settlements"))
         ).toEqual([{ protocol: "committed" }]);
 
-        yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
         yield* native(() => subject.directory.exec("DELETE FROM whatsapp_routes"));
         yield* native(() => subject.directory.exec("DELETE FROM whatsapp_consent_exchanges"));
+        yield* native(() => subject.directory.exec("DROP TRIGGER fail_establish"));
 
         const now = yield* Clock.currentTimeMillis;
         yield* native(() =>

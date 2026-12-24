@@ -54,7 +54,7 @@ const isProse = (path: string): boolean =>
     ) ||
     path.endsWith("/ARCHITECTURE.md"));
 
-const isDependencyInput = (path: string): boolean =>
+export const isDependencyInput = (path: string): boolean =>
   /(?:^|\/)(?:package\.json|bunfig\.toml|[^/]*lock[^/]*|requirements[^/]*\.txt|pyproject\.toml|Pipfile|setup\.(?:py|cfg)|Cargo\.toml|go\.(?:mod|sum)|composer\.json|Gemfile|[^/]*\.gemspec|pom\.xml|[^/]*\.gradle(?:\.kts)?|gradle\.properties|pubspec\.yaml|[^/]*\.(?:csproj|fsproj)|packages\.config|Dockerfile[^/]*)$/u.test(
     path
   );
@@ -150,7 +150,6 @@ export const selectNativeHarness = (paths: ReadonlyArray<string>): boolean =>
 
 const mobileInputs = [
   "apps/mobile/",
-  "apps/server/",
   "patches/",
   "scripts/android-dev-client.ts",
   "scripts/dev-app-api.ts",
@@ -162,6 +161,9 @@ const mobileInputs = [
   ".github/actions/bun-runtime/",
   ".github/workflows/android-emulator.yml",
 ] as const;
+
+const isAppServerContract = (path: string): boolean =>
+  /^apps\/server\/src\/(?:api|client|(?:.+\/)?declarations|.+\.pure)\.ts$/u.test(path);
 
 const workspaceRootInputs = new Set([
   "package.json",
@@ -175,7 +177,9 @@ export const selectMobileChecks = (paths: ReadonlyArray<string>): boolean =>
     (path) =>
       !path.endsWith(".md") &&
       !/\.test\.tsx?$/u.test(path) &&
-      (workspaceRootInputs.has(path) || mobileInputs.some((prefix) => path.startsWith(prefix)))
+      (workspaceRootInputs.has(path) ||
+        isAppServerContract(path) ||
+        mobileInputs.some((prefix) => path.startsWith(prefix)))
   );
 
 if (import.meta.main) {

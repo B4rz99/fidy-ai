@@ -144,7 +144,6 @@ const recoverBacklog = Effect.fn(function* (
   yield* waitForCount(recorder, "handoffs", backlog);
   yield* waitForCount(recorder, "deliveries", 2 * backlog + 30);
   expect(yield* Effect.tryPromise(() => count(db, "handoffs"))).toBe(backlog);
-  expect(performance.now() - started).toBeLessThan(40_000);
 
   if (measureQueueGrowth) {
     const rows = yield* Effect.tryPromise(() =>

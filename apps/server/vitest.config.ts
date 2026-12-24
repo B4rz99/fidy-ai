@@ -16,7 +16,7 @@ export default defineConfig({
     clearMocks: true,
     environment: "node",
     pool: "forks",
-    fileParallelism: false,
+    isolate: false,
     testTimeout: 15_000,
     hookTimeout: 30_000,
   },

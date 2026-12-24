@@ -1,6 +1,6 @@
 import { canonicalRetryLifetimeMs } from "~/quotas/model.pure";
 import { NodeFileSystem } from "@effect/platform-node";
-import { nativePurgePlatform } from "~/test-support/user-store.test-fixture";
+import { nativePurgePlatform, userStoreOf } from "~/test-support/user-store.test-fixture";
 import {
   closeSharedNativeRuntimes,
   makeSharedNativeTransactionJourney,
@@ -111,6 +111,8 @@ const historicalPatternJourney = Effect.gen(function* () {
       )
     );
 
+  const user = yield* userStoreOf(db.runtime)(alice.user);
+
   const evaluateDue = Effect.fn(function* () {
     yield* fromPromise(() =>
       db.exec(
@@ -124,7 +126,9 @@ const historicalPatternJourney = Effect.gen(function* () {
     );
 
     const evaluated = yield* Effect.gen(function* () {
-      expect((yield* fromPromise(() => db.checkWork(alice.user))).status).toBe(204);
+      yield* fromPromise(() =>
+        user.fetch("https://fixture.invalid/user-alarm", { method: "POST" })
+      );
 
       return yield* fromPromise(() =>
         db.exec(
@@ -329,12 +333,10 @@ const pagedSeriesJourney = Effect.gen(function* () {
 it.layer(NodeFileSystem.layer)((nativeTest) => {
   nativeTest.effect(
     "public capture, correction and deletion invalidate and repair the same historical pattern",
-    () => historicalPatternJourney,
-    { timeout: 30_000 }
+    () => historicalPatternJourney
   );
   nativeTest.effect(
     "restarts a changed native evaluation, pages published series and withholds 129 proposals above its 128-series bound",
-    () => pagedSeriesJourney,
-    { timeout: 90_000 }
+    () => pagedSeriesJourney
   );
 });

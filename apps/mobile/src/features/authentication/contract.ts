@@ -1,9 +1,15 @@
-import { AuthenticationProviderSchema, type BackupRecoveryCode } from "@fidy/server/client";
+import {
+  AuthenticationProviderSchema,
+  type BackupRecoveryCode,
+  type appProviderPaths,
+} from "@fidy/server/client";
 import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 
 export const Provider = AuthenticationProviderSchema;
 
 export type Provider = typeof Provider.Type;
+
+export type SheetProvider = keyof typeof appProviderPaths;
 
 export const Intent = Schema.Literals(["login", "signup"]);
 
@@ -108,6 +114,24 @@ export class ProviderSheet extends Context.Service<
   ProviderSheet,
   { readonly open: (url: string) => Effect.Effect<SheetOutcome, NativeActionFailed> }
 >()("@fidy/mobile/features/authentication/contract/ProviderSheet") {}
+
+export const AppleSigned = Schema.TaggedStruct("Signed", {
+  identityToken: Schema.Redacted(Schema.String),
+});
+
+export const AppleOutcome = Schema.Union([AppleSigned, SheetDismissed]);
+
+export type AppleOutcome = typeof AppleOutcome.Type;
+
+export class AppleSignIn extends Context.Service<
+  AppleSignIn,
+  { readonly signIn: (nonce: string) => Effect.Effect<AppleOutcome, NativeActionFailed> }
+>()("@fidy/mobile/features/authentication/contract/AppleSignIn") {}
+
+export type ProviderSurfaces = Readonly<{
+  sheet: ProviderSheet["Service"];
+  apple: AppleSignIn["Service"];
+}>;
 
 export class ExternalPage extends Context.Service<
   ExternalPage,

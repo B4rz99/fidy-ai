@@ -2,7 +2,7 @@ import { Digest } from "effect/crypto";
 
 import { bancolombiaSandboxHttp } from "~/outbound-http/internal/bancolombia-http";
 import { cliReleaseHttp } from "~/outbound-http/internal/cli-release-http";
-import { oidcHttp } from "~/outbound-http/internal/oidc-http";
+import { appleSigningKeysHttp, oidcHttp } from "~/outbound-http/internal/oidc-http";
 import {
   dnsTxtHttp,
   gmailForwardingHttp,
@@ -22,6 +22,7 @@ import {
   makeOutboundHttp,
 } from "~/outbound-http/internal/outbound-http";
 import type {
+  AppleSigningKeysHttpService,
   BancolombiaSandboxHttpService,
   CliReleaseHttpService,
   DkimKeyLookupService,
@@ -223,7 +224,7 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
 ) {
   static readonly make = (
     input: Readonly<{
-      provider: "google" | "microsoft";
+      provider: Parameters<typeof oidcHttp>[0]["provider"];
       clientId: string;
       clientSecret: Redacted.Redacted<string>;
       redirectUri: string;
@@ -238,6 +239,18 @@ export class ProviderOidcHttp extends Context.Service<ProviderOidcHttp, Provider
     input: Parameters<typeof ProviderOidcHttp.make>[0]
   ): Layer.Layer<ProviderOidcHttp, never, HttpClient.HttpClient> =>
     Layer.effect(ProviderOidcHttp, ProviderOidcHttp.make(input));
+}
+
+export class AppleSigningKeysHttp extends Context.Service<
+  AppleSigningKeysHttp,
+  AppleSigningKeysHttpService
+>()("@fidy/server/outbound-http/operations/AppleSigningKeysHttp") {
+  static readonly make = HttpClient.HttpClient.pipe(
+    Effect.service,
+    Effect.map(appleSigningKeysHttp)
+  );
+
+  static readonly layer = Layer.effect(this, this.make);
 }
 
 export class DkimKeyLookup extends Context.Service<DkimKeyLookup, DkimKeyLookupService>()(

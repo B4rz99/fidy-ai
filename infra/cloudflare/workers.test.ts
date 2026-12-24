@@ -1,10 +1,7 @@
 import { openAiTestKey } from "../../apps/server/src/ai/openai.test-fixture";
 import { browserSessionBindingPath, telemetryTraceHeader } from "@fidy/server/browser-transport";
 
-import {
-  microsoftProviderPaths,
-  providerPaths,
-} from "../../apps/server/src/provider-authentication/declarations";
+import { webProviderPaths } from "../../apps/server/src/provider-authentication/declarations";
 import { it } from "@effect/vitest";
 import { approvedOpenAiModel } from "@fidy/server/hosted-inference-contract";
 import {
@@ -263,8 +260,7 @@ describe("Production topology contract", () => {
 
     for (const path of [
       browserSessionBindingPath,
-      ...Object.values(providerPaths),
-      ...Object.values(microsoftProviderPaths),
+      ...Object.values(webProviderPaths).flatMap((paths) => Object.values(paths)),
       "/providers/kapso/callback",
       "/providers/wompi/billing-events",
       "/web/hosted-turns",

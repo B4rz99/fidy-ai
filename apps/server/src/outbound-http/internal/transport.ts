@@ -47,6 +47,7 @@ const outboundHttpPolicies: Readonly<Record<OutboundHttpProvider, OutboundHttpPo
   github: { propagateTrace: false, redactedHeaders: [], retainedResponseHeaders: ["location"] },
   microsoft: { propagateTrace: false, redactedHeaders: [], retainedResponseHeaders: [] },
   google: { propagateTrace: false, redactedHeaders: [], retainedResponseHeaders: [] },
+  apple: { propagateTrace: false, redactedHeaders: [], retainedResponseHeaders: [] },
   "cloudflare-access": {
     propagateTrace: false,
     redactedHeaders: ["cf-access-token"],

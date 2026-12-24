@@ -10,12 +10,15 @@ export { AppLoginApi, AuthenticatedAppPairing } from "~/web-authentication/decla
 export {
   AppProviderReturnProof,
   AppProviderTicket,
+  AppleIdentityToken,
   AuthenticationProvider as AuthenticationProviderSchema,
   StartedAppProviderAuthentication,
   appProviderPaths,
   appProviderReturn,
   appProviderReturnParameter,
   appProviderTicketParameter,
+  ProviderCompletion,
+  type StartAppProviderAuthentication,
   ProviderRefusal,
 } from "~/provider-authentication/declarations";
 

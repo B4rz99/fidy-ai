@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "@/composition";
 import type {
+  AppleSignIn,
   ExternalPage,
   ProviderSheet,
   RecoveryClipboard,
@@ -12,6 +13,7 @@ import {
   nativeExternalPage,
   nativeRecoveryClipboard,
 } from "@/features/authentication/external.adapter";
+import { nativeAppleSignIn } from "@/features/authentication/apple-sign-in.adapter";
 import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
@@ -30,6 +32,7 @@ export type NativeApp =
   | AppCore
   | Navigator
   | ProviderSheet
+  | AppleSignIn
   | ExternalPage
   | RecoveryClipboard
   | SecureStorage
@@ -49,6 +52,7 @@ export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(
   Effect.forkScoped,
   Layer.effectDiscard,
   Layer.provideMerge(appCore),
+  Layer.provideMerge(nativeAppleSignIn),
   Layer.provideMerge(nativeProviderSheet),
   Layer.provideMerge(nativeExternalPage),
   Layer.provideMerge(nativeRecoveryClipboard),

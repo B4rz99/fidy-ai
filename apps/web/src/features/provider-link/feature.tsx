@@ -3,8 +3,13 @@ import { useRouter } from "@tanstack/react-router";
 import { Effect, Option, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useState } from "react";
-import { type ProviderPoll, closeProviderPopup, openProviderPopup } from "@/browser/provider-popup";
-import type { AuthenticationProvider, WebAuthClient } from "@/transport/client";
+import {
+  type LinkProvider,
+  type ProviderPoll,
+  closeProviderPopup,
+  openProviderPopup,
+} from "@/browser/provider-popup";
+import type { WebAuthClient } from "@/transport/client";
 import { ApplicationNotice } from "@/ui/components/application";
 import { focusWorkspaceHeading } from "@/ui/components/workspace-focus";
 import { type LinkOutcome, linkProvider } from "./link";
@@ -19,7 +24,7 @@ type LinkViewState =
   | LinkOutcome;
 
 type LinkCommand = Readonly<{
-  provider: AuthenticationProvider;
+  provider: LinkProvider;
   popup: Window;
   poll: ProviderPoll;
   onOutcome: (outcome: LinkOutcome) => void;
@@ -38,7 +43,7 @@ const createLinkCommand = (
   );
 
 type LinkActions = Readonly<{
-  start: (provider: AuthenticationProvider) => void;
+  start: (provider: LinkProvider) => void;
   cancel: () => void;
   dismiss: (origin: Element) => void;
 }>;
@@ -58,7 +63,7 @@ const useLinkActions = ({
   setDismissed: (dismissed: boolean) => void;
   polling: Option.Option<ProviderPolling>;
 }>): LinkActions => {
-  const start = (provider: AuthenticationProvider): void => {
+  const start = (provider: LinkProvider): void => {
     if (state.status === "waiting" || Option.isNone(polling)) return;
     const popup = openProviderPopup();
 

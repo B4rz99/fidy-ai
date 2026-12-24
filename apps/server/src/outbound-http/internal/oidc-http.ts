@@ -2,6 +2,7 @@ import { Effect, Redacted } from "effect";
 import { FetchHttpClient, HttpBody, type HttpClient, HttpClientRequest } from "effect/http";
 import { providerTransport } from "./transport";
 import {
+  type AppleSigningKeysHttpService,
   ProviderOidcHttpRequest,
   type ProviderOidcHttpService,
 } from "~/outbound-http/declarations";
@@ -17,11 +18,15 @@ const oidcDestinations = {
     keys: "https://login.microsoftonline.com/common/discovery/v2.0/keys",
     token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
   },
+  apple: {
+    keys: "https://appleid.apple.com/auth/keys",
+    token: "https://appleid.apple.com/auth/token",
+  },
 } as const;
 
 export const oidcHttp = (
   input: Readonly<{
-    provider: "google" | "microsoft";
+    provider: keyof typeof oidcDestinations;
     clientId: string;
     clientSecret: Redacted.Redacted<string>;
     redirectUri: string;
@@ -58,3 +63,14 @@ export const oidcHttp = (
     },
   };
 };
+
+export const appleSigningKeysHttp = (
+  httpClient: HttpClient.HttpClient
+): AppleSigningKeysHttpService => ({
+  signingKeys: providerTransport("apple")(httpClient)
+    .execute(HttpClientRequest.get(oidcDestinations.apple.keys), maximumResponseBytes)
+    .pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      Effect.timeout("5 seconds")
+    ),
+});

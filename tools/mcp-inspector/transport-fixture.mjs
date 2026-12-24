@@ -200,7 +200,7 @@ try {
   await reviewSeen.promise;
 
   if (concurrent) await client.callTool({ name: "read", arguments: {} });
-  reviewAnswered.resolve();
+  reviewAnswered.resolve(true);
   const result = await review;
   assert.deepEqual(result.structuredContent, { error: { code: "user_action_required" } });
   assert.equal(cancellationReceived, true);

@@ -32,7 +32,6 @@ import { DashboardSignedOut, OpenCategory, SelectPeriod } from "@/features/dashb
 import { Inicio, Movimientos } from "@/navigation/routes";
 import {
   Cancel,
-  Cancelled,
   ProviderSheet,
   SheetDismissed,
   WaitingForWhatsApp,
@@ -262,9 +261,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
 
         expect(Schema.is(WaitingForWhatsApp)(waiting.authentication)).toBe(true);
 
-        expect(yield* remote(Cancel.make({}))).toMatchObject({
-          authentication: { notice: Cancelled.make({}) },
-        });
+        expect((yield* remote(Cancel.make({}))).authentication).toEqual(choosingLogin);
 
         expect(yield* remote(ContinueWithWhatsApp.make({ as: "bob" }))).toMatchObject({
           session: { user: { id: server.users.bob } },

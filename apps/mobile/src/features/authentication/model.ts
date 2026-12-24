@@ -33,6 +33,7 @@ import {
   type Choosing,
   ChoosingSignup,
   CodeExpired,
+  CodeRefused,
   type ConsentDisclosure,
   DisclosureFailed,
   DisclosureLoading,
@@ -103,7 +104,9 @@ const unavailableNotice: Option.Option<AuthenticationNotice> = Option.some(Unava
 
 const refusedNotice: Option.Option<AuthenticationNotice> = Option.some(Refused.make({}));
 
-const notices: Readonly<Record<SessionFailure["reason"], Option.Option<AuthenticationNotice>>> = {
+type Notices = Readonly<Record<SessionFailure["reason"], Option.Option<AuthenticationNotice>>>;
+
+const notices: Notices = {
   ApprovalCancelled: Option.some(Cancelled.make({})),
   ApprovalUncertain: unavailableNotice,
   ApprovalRefused: refusedNotice,
@@ -114,13 +117,21 @@ const notices: Readonly<Record<SessionFailure["reason"], Option.Option<Authentic
   Unavailable: unavailableNotice,
 };
 
+const codeRefusedNotice: Option.Option<AuthenticationNotice> = Option.some(CodeRefused.make({}));
+
+const whatsAppNotices: Notices = {
+  ...notices,
+  ApprovalCancelled: Option.none(),
+  ApprovalRefused: codeRefusedNotice,
+  PairingRefused: codeRefusedNotice,
+  PairingExpired: Option.some(CodeExpired.make({})),
+};
+
 const noticeFor = (
-  { reason }: SessionFailure,
+  reason: SessionFailure["reason"],
   method: LoginMethod
 ): Option.Option<AuthenticationNotice> => {
-  if (method === "whatsapp") {
-    return reason === "PairingExpired" ? Option.some(CodeExpired.make({})) : notices[reason];
-  }
+  if (method === "whatsapp") return whatsAppNotices[reason];
 
   return reason === "ApprovalUncertain"
     ? Option.some(Uncertain.make({ provider: method }))
@@ -233,8 +244,10 @@ const signInWith = Effect.fnUntraced(function* (
 
   yield* owner.login(approverWith({ registry, replace }), polling).pipe(
     Effect.andThen(replace(choosingLogin)),
-    Effect.catch((failure) => replace(restartChoosing(attempt, noticeFor(failure, method)))),
-    Effect.onInterrupt(() => replace(restartChoosing(attempt, Option.some(Cancelled.make({}))))),
+    Effect.catch(({ reason }) => replace(restartChoosing(attempt, noticeFor(reason, method)))),
+    Effect.onInterrupt(() =>
+      replace(restartChoosing(attempt, noticeFor("ApprovalCancelled", method)))
+    ),
     Effect.withSpan("AuthenticationModel.signIn")
   );
 });
@@ -260,8 +273,8 @@ const resumedOrFailed = (
 ): Effect.Effect<boolean> =>
   owner.resume.pipe(
     Effect.map(Option.isSome),
-    Effect.catch((failure) =>
-      updateState(owner, registry, () => restartChoosing(attempt, noticeFor(failure, method))).pipe(
+    Effect.catch(({ reason }) =>
+      updateState(owner, registry, () => restartChoosing(attempt, noticeFor(reason, method))).pipe(
         Effect.as(true)
       )
     )

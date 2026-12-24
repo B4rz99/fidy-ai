@@ -307,6 +307,11 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
         title: "El código venció",
         body: "Vuelve a continuar con WhatsApp.",
       }),
+      CodeRefused: (): NoticeCopy => ({
+        tone: "error",
+        title: failedTitle[intent],
+        body: "Vuelve a continuar con WhatsApp.",
+      }),
       SessionEnded: (): NoticeCopy => ({
         tone: "information",
         title: "Tu sesión terminó",

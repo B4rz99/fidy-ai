@@ -35,20 +35,21 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   código de inicio de sesión XXXX-XXXX", ready to send, through the `WhatsApp` service. The waiting
   screen shows the public code and the time left, derived from the pairing's `expiresAt` on every
   tick so it is right after the app was in the background. "Volver a WhatsApp" reopens the same
-  message; "Cancelar" stops the polling, so a later approval signs nobody in. A code that expires
-  returns to login with "El código venció", or as refused when the phone's clock is several seconds
-  behind the server. A login whose session answer was lost returns as unavailable. The message is
-  the approval: WhatsApp has no way to refuse, and a sender without a Fidy User leaves the code
-  pending until it expires.
+  message; "Cancelar" returns to login without a notice and stops the polling, so a later approval
+  signs nobody in. A code that expires returns to login with "El código venció", or as refused when
+  the phone's clock is several seconds behind the server. A login whose session answer was lost
+  returns as unavailable. The message is the approval: WhatsApp has no way to refuse, and a sender
+  without a Fidy User leaves the code pending until it expires.
 - One attempt runs at a time. Repeated taps start one pairing, and an attempt only changes the state
   it put on screen, so a replaced attempt cannot overwrite its successor. An attempt can still be
   fetching its session after its recovery code is acknowledged; continuing again first ends it and
   waits for its cleanup, up to three seconds when the server does not confirm the revocation, so it
   cannot delete its successor's bearer.
-- Dismissing the sheet or cancelling shows "Cancelaste el acceso"; an unknown account or a refusal
-  shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup); a completion whose outcome the app cannot learn shows "No
-  pudimos confirmar el acceso" and asks the User to log in to check, because the account may exist
-  and its recovery code is not shown again.
+- Dismissing the sheet or cancelling a provider shows "Cancelaste el acceso"; an unknown account or
+  a refusal shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup), which
+  after WhatsApp asks the User to continue with WhatsApp again; a completion whose outcome the app
+  cannot learn shows "No pudimos confirmar el acceso" and asks the User to log in to check, because
+  the account may exist and its recovery code is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
   web, returns the User to login with "Tu sesión terminó".
 - "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the

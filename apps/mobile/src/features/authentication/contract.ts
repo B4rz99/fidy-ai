@@ -51,6 +51,8 @@ export const Unavailable = Schema.TaggedStruct("Unavailable", {});
 
 export const CodeExpired = Schema.TaggedStruct("CodeExpired", {});
 
+export const CodeRefused = Schema.TaggedStruct("CodeRefused", {});
+
 export const SessionEnded = Schema.TaggedStruct("SessionEnded", {});
 
 export const AuthenticationNotice = Schema.Union([
@@ -59,6 +61,7 @@ export const AuthenticationNotice = Schema.Union([
   Refused,
   Unavailable,
   CodeExpired,
+  CodeRefused,
   SessionEnded,
 ]);
 

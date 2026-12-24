@@ -23,10 +23,9 @@ import { LoginApproval } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import {
   Cancel,
-  Cancelled,
   ChoosingLogin,
   CodeExpired,
-  Refused,
+  CodeRefused,
   Unavailable,
   WaitingForWhatsApp,
   choosingLogin,
@@ -387,7 +386,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         yield* time.nextPoll;
         yield* Fiber.join(attempt);
 
-        expect(yield* model.state).toMatchObject({ intent: "login", notice: Refused.make({}) });
+        expect(yield* model.state).toMatchObject({ intent: "login", notice: CodeRefused.make({}) });
         expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
       }).pipe(Effect.scoped)
     );
@@ -457,7 +456,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         yield* runCommand(Cancel.make({})).pipe(inApp);
         yield* Fiber.join(attempt);
 
-        expect(yield* model.state).toMatchObject({ notice: Cancelled.make({}) });
+        expect(yield* model.state).toEqual(choosingLogin);
         expect(yield* time.pendingWaits).toBe(0);
 
         const asked = proxy.requests(redeemPath);
@@ -492,7 +491,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         const state = yield* inApp(runCommand(State.make({})));
 
         expect(state.session).toEqual(signedOut);
-        expect(state.authentication).toMatchObject({ notice: Cancelled.make({}) });
+        expect(state.authentication).toEqual(choosingLogin);
       }).pipe(Effect.scoped)
     );
 
@@ -513,7 +512,7 @@ it.layer(Layer.merge(BunServices.layer, nativeHttpClient), { excludeTestServices
         yield* Fiber.join(attempt);
 
         expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-        expect(yield* model.state).toMatchObject({ notice: Cancelled.make({}) });
+        expect(yield* model.state).toEqual(choosingLogin);
       }).pipe(Effect.scoped)
     );
 

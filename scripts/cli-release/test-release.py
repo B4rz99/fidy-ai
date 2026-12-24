@@ -69,7 +69,7 @@ with open(os.environ['CALL_LOG'],'a') as log: log.write(json.dumps(args)+'\\n')
 if args[0]=='api':
     if args[1].endswith('/releases'):
         args[1]=os.environ['RELEASES_URL']
-        sys.exit(subprocess.run([os.environ['REAL_GH'],*args],env=dict(os.environ,GH_TOKEN='synthetic-local-test')).returncode)
+        sys.exit(subprocess.run([os.environ['REAL_GH'],*args],env=dict(os.environ,GH_TOKEN='synthetic-local-test',DBUS_SESSION_BUS_ADDRESS='disabled:')).returncode)
     elif args[1].endswith('/releases/latest'): print(json.dumps(json.load(open(os.environ['STATE']))[0]))
     elif '/releases/tags/' in args[1]: print(json.dumps({'draft':False,'immutable':os.environ.get('IMMUTABLE_RELEASE')=='true'}))
     elif args[1].endswith('/immutable-releases'):

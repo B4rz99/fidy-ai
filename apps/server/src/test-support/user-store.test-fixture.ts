@@ -2,9 +2,10 @@ import {
   Cache,
   type Cause,
   Clock,
+  Config,
   DateTime,
   Effect,
-  FileSystem,
+  Option,
   Predicate,
   Schema,
   type Scope,
@@ -14,6 +15,7 @@ import type { Miniflare, MiniflareWorkerConfig } from "miniflare";
 import { appleSigningIdentity } from "~/directory/oidc-issuers.test-fixture";
 import { browserOrigins } from "~/runtime/runtime-contract";
 import { localMiniflare } from "./local-runtime";
+import { type LogSink, type RuntimeLaunch, leaseRuntime, resetWorker } from "./runtime-pool";
 import { SettledRowsQuery, settledRowsUrl } from "./settled-rows.test-fixture";
 
 const resetLocalProxy = (error: Cause.UnknownError): boolean =>
@@ -23,6 +25,25 @@ const resetLocalProxy = (error: Cause.UnknownError): boolean =>
 
 export const native = <Value>(run: () => Promise<Value>): Effect.Effect<Value> =>
   Effect.tryPromise(run).pipe(Effect.retry({ while: resetLocalProxy, times: 2 }), Effect.orDie);
+
+export const userStoreImageVariable = "FIDY_USER_STORE_IMAGE";
+
+const userStoreImage = Effect.runSync(
+  Config.String(userStoreImageVariable).pipe(
+    Config.option,
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.succeed<Readonly<Record<string, string>>>({}),
+        onSome: (path) =>
+          native(() => Bun.file(path).text()).pipe(
+            Effect.map((image) => ({ FIXTURE_USER_STORE_IMAGE: image }))
+          ),
+      })
+    ),
+    Effect.orDie,
+    Effect.cached
+  )
+);
 
 const workerBuildCapacity = 64;
 
@@ -526,7 +547,7 @@ type ConnectionProfile = {
 
 const empty: ConnectionProfile = { bindings: {}, owners: {}, configuration: {} };
 
-export const nativeConnectionProfile = Effect.gen(function* () {
+const freshConnectionProfile = Effect.gen(function* () {
   const now = yield* Clock.currentTimeMillis;
 
   return yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Json))({
@@ -545,6 +566,10 @@ export const nativeConnectionProfile = Effect.gen(function* () {
     },
   }).pipe(Effect.orDie);
 });
+
+export const nativeConnectionProfile = Effect.runSync(
+  freshConnectionProfile.pipe(Effect.cachedWithTTL("5 minutes"))
+);
 
 const connectionPlatformOptions = Effect.fnUntraced(function* (enabled: boolean) {
   if (!enabled) return empty;
@@ -767,8 +792,6 @@ const textBindings = (
 
 type LogCapture = { handleStructuredLogs: (log: { message: string }) => void };
 
-type LogSink = Readonly<{ push(line: string): number | void }>;
-
 const captureLogs = (enabled: boolean, logs: LogSink): Partial<LogCapture> =>
   enabled ? capturedLogs(logs) : {};
 
@@ -840,17 +863,12 @@ const fixtureFeatures = Effect.fnUntraced(function* (mode: NativeFixture) {
 
 const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
   const { billing, oidc, coreModule, ingressOptions } = fixtureWorkers(mode);
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-user-store-" });
   const [ingress, core] = yield* manifests(coreModule);
 
   const { providers, hostedPlatform, connection, capture, appleKey } = yield* fixtureFeatures(mode);
+  const image = yield* userStoreImage;
 
-  const create = (
-    ceiling: string,
-    logs: LogSink,
-    deployment: Readonly<Record<string, string>>
-  ): Miniflare =>
+  const create = ({ directory, ceiling, logs, deployment }: RuntimeLaunch): Miniflare =>
     localMiniflare({
       ...ingressOptions,
       ...captureLogs(capture, logs),
@@ -882,24 +900,24 @@ const createUserPlatform = Effect.fnUntraced(function* (mode: NativeFixture) {
               CF_VERSION_METADATA: { type: "version-metadata" },
               SQLITE_STORE_CAPACITY_BYTES: { type: "text", value: ceiling },
               ...billing.bindings,
+              ...textBindings(image),
               ...textBindings(deployment),
               ...nativeOwnerBindings,
             },
           },
         },
         ...providers,
+        resetWorker,
       ],
     });
+
+  const lease = yield* leaseRuntime({ mode, create });
 
   return (
     ceiling = "1000000000",
     logs: LogSink = [],
     deployment: Readonly<Record<string, string>> = {}
-  ): Effect.Effect<Miniflare, never, Scope.Scope> =>
-    Effect.acquireRelease(
-      Effect.sync(() => create(ceiling, logs, deployment)),
-      (runtime) => native(() => runtime.dispose())
-    );
+  ): Effect.Effect<Miniflare, never, Scope.Scope> => lease({ ceiling, logs, deployment });
 });
 
 export const nativeCustodyPlatform = createUserPlatform("custody");

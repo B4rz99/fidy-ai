@@ -1,9 +1,11 @@
-import { openAiTestKey } from "./openai.test-fixture";
+import { interceptOpenAi, openAiTestKey } from "./openai.test-fixture";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import handler from "./openai-conformance-worker";
 import type { OpenAiEnvironment } from "./ai-contract";
 import { localMiniflare } from "~/test-support/local-runtime";
+
+interceptOpenAi();
 
 it.effect("reports only the failed conformance check and closed error category", () =>
   Effect.gen(function* () {

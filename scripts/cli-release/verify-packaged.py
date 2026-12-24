@@ -152,7 +152,8 @@ def verify(directory, *, version=None, credential_check=False):
     match = re.fullmatch(r'([a-f0-9]{64})  ' + re.escape(archive.name) + r'\n', manifest)
     require(match is not None, 'Invalid archive checksum manifest')
     require(hashlib.sha256(archive.read_bytes()).hexdigest() == match[1], 'Archive checksum mismatch')
-    with tempfile.TemporaryDirectory(prefix='fidy-packaged-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='fidy-packaged-',
+                                     ignore_cleanup_errors=True) as temporary:
         root = Path(temporary)
         name = 'fidy.exe' if os.name == 'nt' else 'fidy'
         with zipfile.ZipFile(archive) as bundle:

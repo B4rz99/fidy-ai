@@ -9,6 +9,10 @@ export default defineConfig({
   },
   test: {
     include: ["test/**/*.test.ts"],
+    globalSetup: [
+      new URL("../server/src/test-support/store-image-setup.test-fixture.ts", import.meta.url)
+        .pathname,
+    ],
     setupFiles: [
       new URL("../server/src/test-support/egress-guard.setup.ts", import.meta.url).pathname,
     ],

@@ -1,9 +1,10 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import type { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Effect } from "effect";
-import { useFocusEffect } from "expo-router";
+import { Atom } from "effect/reactivity";
 import { type JSX, useCallback, useState } from "react";
 import { run } from "@/native/app-runtime";
+import { sessionAtom } from "@/session/owner";
 import { DashboardModel, dashboardAtom, feedAtom } from "./model";
 import { DashboardScreen } from "./screen";
 
@@ -14,7 +15,10 @@ const withModel = <A,>(
 
 const reload = withModel((model) => model.reload);
 
-const loadOnFocus = (): void => run(withModel((model) => model.ensureLoaded));
+const sessionLoadAtom = Atom.make((get): void => {
+  get(sessionAtom);
+  run(withModel((model) => model.ensureLoaded));
+});
 
 const loadMore = (): void => run(withModel((model) => model.loadMore));
 
@@ -31,7 +35,7 @@ export const DashboardFeature = (): JSX.Element => {
   const feed = useAtomValue(feedAtom);
   const [refreshing, setRefreshing] = useState(false);
 
-  useFocusEffect(loadOnFocus);
+  useAtomMount(sessionLoadAtom);
 
   const refresh = useCallback((): void => {
     setRefreshing(true);

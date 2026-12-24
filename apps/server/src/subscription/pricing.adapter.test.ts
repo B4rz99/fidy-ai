@@ -161,7 +161,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       Effect.gen(function* () {
         const { request, restart, check } = yield* platform(true);
         expect(yield* check).toEqual({ status: 204, repaired: "0" });
-        const deadline = (yield* Clock.currentTimeMillis) + 3000;
+        const deadline = (yield* Clock.currentTimeMillis) + 3_600_000;
 
         const registration = {
           userId: "12700000-0000-4000-8000-000000000001",
@@ -195,6 +195,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           rows: [{ next_check_ms: deadline, outcome: null }],
         });
 
+        yield* request("fixture/clocked-alarm?now=" + String(deadline));
         const probe = yield* request("fixture/last-probe", undefined, registration.userId);
 
         expect(probe.body).toEqual(registration);

@@ -32,7 +32,9 @@ export class UserStore extends NativeUserStore {
 
     if (request.url === "https://fixture.invalid/clear-alarm") {
       return Option.some(
-        this.ctx.storage.deleteAlarm().then(() => new Response(null, { status: statusNoContent }))
+        this.afterAlarms(() => this.ctx.storage.deleteAlarm()).then(
+          () => new Response(null, { status: statusNoContent })
+        )
       );
     }
 
@@ -102,6 +104,13 @@ export class UserStore extends NativeUserStore {
 
     return Option.none();
   }
+  private alarms: Promise<void> = Promise.resolve();
+  private afterAlarms(run: () => Promise<void>): Promise<void> {
+    const settled = this.alarms.then(run);
+    this.alarms = settled.catch(() => undefined);
+
+    return settled;
+  }
   private clocked<Value>(instant: number, run: () => Promise<Value>): Promise<Value> {
     const clock = Date.now;
     Date.now = (): number => instant;
@@ -117,7 +126,9 @@ export class UserStore extends NativeUserStore {
       const instant = Number(url.searchParams.get("now"));
 
       return Option.some(
-        this.clocked(instant, () => super.alarm()).then(() => new Response(null, { status: 204 }))
+        this.afterAlarms(() => this.clocked(instant, () => super.alarm())).then(
+          () => new Response(null, { status: 204 })
+        )
       );
     }
 
@@ -178,7 +189,7 @@ export class UserStore extends NativeUserStore {
       .then((held) =>
         held === true
           ? this.ctx.storage.put("fixture-missed-alarm", true).then(() => this.missed.resolve())
-          : super.alarm()
+          : this.afterAlarms(() => super.alarm())
       );
   }
 }

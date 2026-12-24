@@ -430,7 +430,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     () =>
       Effect.gen(function* () {
         const subject = yield* setup;
-        const { runtime, directory, send, outbound, outboundAfter } = subject;
+        const { runtime, provider, directory, send, outbound, outboundAfter } = subject;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(text("Hola"))).toBe(200);
@@ -491,6 +491,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([{ routes: 1, committed: 1, established: 1 }]);
 
+        yield* native(() => provider.fetch("https://fixture.invalid/release"));
         expect(yield* send(text("Hola de nuevo"), { occurredMs: now + 3000 })).toBe(202);
 
         const [welcome] = yield* Schema.decodeUnknownEffect(

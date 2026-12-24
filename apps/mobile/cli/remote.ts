@@ -39,7 +39,7 @@ const approved = (
     Effect.isSuccess
   );
 
-const bridgeHosts: ReadonlyArray<string> = ["127.0.0.1", "10.0.2.2"];
+const bridgeHost = "127.0.0.1";
 
 const fromBridgeOrigin = (request: Request, port: number): boolean => {
   const origin = request.headers.get("origin");
@@ -50,7 +50,7 @@ const fromBridgeOrigin = (request: Request, port: number): boolean => {
 
   const { protocol, hostname, port: originPort } = new URL(origin);
 
-  return protocol === "http:" && originPort === String(port) && bridgeHosts.includes(hostname);
+  return protocol === "http:" && originPort === String(port) && hostname === bridgeHost;
 };
 
 const answerApproval = ({

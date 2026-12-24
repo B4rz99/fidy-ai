@@ -13,7 +13,7 @@ const runVerify = (
   env: Readonly<Record<string, string>>
 ): Effect.Effect<VerifyResult, FixtureUnavailable> =>
   Effect.tryPromise({
-    try: async (signal) => {
+    try: (signal) => {
       const child = Bun.spawn(
         [
           process.execPath,
@@ -24,16 +24,14 @@ const runVerify = (
         { env: { ...Bun.env, ...env }, stdout: "pipe", stderr: "pipe", signal }
       );
 
-      const [exitCode, stdout, stderr] = await Promise.all([
+      return Promise.all([
         child.exited,
         new Response(child.stdout).text(),
         new Response(child.stderr).text(),
       ]);
-
-      return { exitCode, stdout, stderr };
     },
     catch: () => new FixtureUnavailable(),
-  });
+  }).pipe(Effect.map(([exitCode, stdout, stderr]) => ({ exitCode, stdout, stderr })));
 
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) Bun.spawnSync(["rm", "-rf", fixture]);

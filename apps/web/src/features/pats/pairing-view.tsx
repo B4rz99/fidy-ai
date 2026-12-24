@@ -109,7 +109,10 @@ const PairingReviewCard = ({
             <strong className="font-mono">{state.publicCode.value}</strong>.
           </p>
         ) : null}
-        <p className="text-sm">Continúa solo si tú iniciaste esta conexión.</p>
+        <p className="text-sm">
+          El nombre lo indica el solicitante; no verifica su identidad. Continúa solo si tú
+          iniciaste esta conexión.
+        </p>
         <PairingReviewDetails review={state.review} />
         {busy ? (
           <output className="text-sm text-muted-foreground">

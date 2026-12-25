@@ -8,7 +8,11 @@ import { Badge } from "@/ui/components/badge";
 
 export const ReviewPendingCount = (): JSX.Element => {
   const client = useRouter().options.context.apiClient;
-  const match = useMatch({ from: "/authenticated/app/needs-review", shouldThrow: false });
+
+  const match = useMatch({
+    from: "/application/authenticated/app/needs-review",
+    shouldThrow: false,
+  });
 
   const query = reviewNavigationQuery({
     client,

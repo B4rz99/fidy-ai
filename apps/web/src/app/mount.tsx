@@ -29,10 +29,12 @@ export const mountWebApplication = (): void => {
     })
   );
 
-  preloadWebRouteCode(window.location.pathname).catch(() =>
+  const applicationCode = Promise.all([import("./render"), import("@/transport/initial-session")]);
+
+  preloadWebRouteCode({ pathname: window.location.pathname, applicationCode }).catch(() =>
     reportStartupDefect("preparation_failed")
   );
-  Promise.all([import("./render"), import("@/transport/initial-session")])
+  applicationCode
     .then(([{ mountWebApplication }, { beginInitialBrowserSession }]) => {
       const initial = beginInitialBrowserSession({ ...request, request });
 

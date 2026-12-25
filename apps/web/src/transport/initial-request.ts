@@ -1,16 +1,6 @@
-import { Data, Schema } from "effect";
 import { browserSessionBindingPath } from "@fidy/server/browser-transport";
 
 type ResponseOutcome = Promise<PromiseSettledResult<Response>>;
-
-type ResponseClaim = Data.TaggedEnum<{
-  Prepared: { readonly result: ResponseOutcome };
-  Network: {};
-}>;
-
-const ResponseClaim = Data.taggedEnum<ResponseClaim>();
-
-const isRequest = Schema.is(Schema.instanceOf(Request));
 
 const successfulResponseStatus = 200;
 
@@ -26,7 +16,7 @@ export type InitialBrowserRequest = Readonly<{
   release: () => void;
   isCurrent: () => boolean;
   signal: AbortSignal;
-  takeResponse: (url: string) => ResponseClaim;
+  takeResponse: (url: string, network: () => ResponseOutcome) => ResponseOutcome;
 }>;
 
 const requestLifetime = (): Pick<
@@ -47,7 +37,7 @@ const requestLifetime = (): Pick<
   };
 };
 
-const settleResponse = (
+export const settleResponse = (
   nativeFetch: typeof globalThis.fetch,
   ...args: Parameters<typeof globalThis.fetch>
 ): ResponseOutcome =>
@@ -102,58 +92,27 @@ export const beginInitialBrowserRequest = ({
   const claimed = new Set<string>();
   let recheckUsable = true;
 
-  const takeResponse = (requested: string): ResponseClaim => {
+  const takeResponse = (requested: string, network: () => ResponseOutcome): ResponseOutcome => {
     if (claimed.has(requested)) {
       if (requested === url.href) recheckUsable = false;
 
-      return ResponseClaim.Network();
+      return network();
     }
 
     if (requested === url.href) {
       claimed.add(requested);
 
-      return ResponseClaim.Prepared({ result });
+      return result;
     }
 
     if (requested === identity && recheck !== undefined && recheckUsable) {
       claimed.add(requested);
 
-      return ResponseClaim.Prepared({ result: recheck });
+      return recheck;
     }
 
-    return ResponseClaim.Network();
+    return network();
   };
 
   return { apiOrigin, context, transactions, url: url.href, result, ...lifetime, takeResponse };
-};
-
-const requestMethod = (...args: Parameters<typeof globalThis.fetch>): string =>
-  args[1]?.method ?? (isRequest(args[0]) ? args[0].method : "GET");
-
-export const initialRequestFetch = (initial: InitialBrowserRequest): typeof globalThis.fetch => {
-  const nativeFetch = globalThis.fetch;
-
-  const preparedFetch = (...args: Parameters<typeof globalThis.fetch>): Promise<Response> =>
-    Promise.resolve().then(() => {
-      const [input, init] = args;
-
-      if (!initial.isCurrent()) {
-        throw new DOMException("Authentication lifetime ended", "AbortError");
-      }
-
-      const url = isRequest(input) ? input.url : String(input);
-      const method = requestMethod(...args);
-      const prepared = method === "GET" ? initial.takeResponse(url) : ResponseClaim.Network();
-
-      return ResponseClaim.$match(prepared, {
-        Network: () => settleResponse(nativeFetch, input, init),
-        Prepared: ({ result }) => result,
-      }).then((result) => {
-        if (result.status === "rejected") throw result.reason;
-
-        return result.value;
-      });
-    });
-
-  return Object.assign(preparedFetch, nativeFetch);
 };

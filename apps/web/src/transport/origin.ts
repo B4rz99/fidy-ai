@@ -1,15 +1,10 @@
-import { Predicate } from "effect";
 import { installedOrigins, isHttpOrigin } from "@fidy/server/browser-transport";
 
 const originConfigurationMessage = "VITE_API_ORIGIN must be an HTTP origin";
 
 export const parseApiOrigin = (configured: unknown): string => {
-  if (!Predicate.isString(configured) || configured.length === 0) {
-    throw new Error(originConfigurationMessage);
-  }
-
   try {
-    const url = new URL(configured);
+    const url = new URL(String(configured));
 
     if (!isHttpOrigin(url)) {
       throw new Error(originConfigurationMessage);

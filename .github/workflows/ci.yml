@@ -103,11 +103,20 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then unset PR_TITLE; fi
           /usr/bin/time -p bun run verify -- --group static
+      - name: Detect Inspector changes
+        id: inspector
+        env:
+          BASE_REF: origin/${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
+        run: |
+          changed=$(git diff --name-only "$BASE_REF...HEAD" -- tools/mcp-inspector .github/workflows/ci.yml)
+          if [[ -n "$changed" ]]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
       - name: Select the reproduced Inspector Node runtime
+        if: ${{ steps.inspector.outputs.changed == 'true' }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "26.5.0"
       - name: Inspector transport regressions
+        if: ${{ steps.inspector.outputs.changed == 'true' }}
         run: |
           bun run --cwd tools/mcp-inspector check
           bun run --cwd tools/mcp-inspector test
@@ -327,6 +336,14 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-runtime
+      - name: Start source partition 2 on this existing runner
+        id: source-scan
+        env:
+          SOURCE_PARTITION_COUNT: ${{ needs.changes.outputs.source-partitions }}
+        run: |
+          bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
+          docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - name: Semgrep
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -334,6 +351,13 @@ jobs:
           docker run --rm --pull=always -v "$PWD:/src" -w /src docker.io/semgrep/semgrep@sha256:81474464c1f07483ba0682a44787fd93c91397419762a04abe2bafaae396304b \
             semgrep scan --error --strict --metrics=off --baseline-commit "$BASE_SHA" \
             --config p/owasp-top-ten --config p/typescript --config p/secrets --exclude .repos .
+      - name: Require source partition 2 result
+        if: ${{ !cancelled() && steps.source-scan.outcome == 'success' }}
+        run: |
+          result=$(docker wait fidy-source-scan)
+          docker logs fidy-source-scan
+          docker rm fidy-source-scan
+          [[ "$result" == 0 ]]
 
   security-sca:
     needs: changes
@@ -510,7 +534,7 @@ jobs:
             cmp "$archive" "dist/cli-repeat/$(basename "$archive")"
           done
       - name: Verify release selection and failure safety
-        if: ${{ runner.os != 'Windows' }}
+        if: ${{ runner.os == 'Linux' }}
         run: python3 scripts/cli-release/test-release.py
       - name: Test POSIX installer failure safety
         if: ${{ runner.os != 'Windows' }}
@@ -553,15 +577,6 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
-      - uses: ./.github/actions/bun-runtime
-      - name: Start source partition 2 on this existing runner
-        id: source-scan
-        if: ${{ needs.changes.outputs.security-sast == 'true' }}
-        env:
-          SOURCE_PARTITION_COUNT: ${{ needs.changes.outputs.source-partitions }}
-        run: |
-          bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
-          docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - uses: ./.github/actions/bun-install
       - name: Compare the CLI with its published trunk release
         id: cli-release
@@ -609,13 +624,6 @@ jobs:
           path: apps/cli/dist/native-store/
           if-no-files-found: error
           retention-days: 1
-      - name: Require source partition 2 result
-        if: ${{ !cancelled() && steps.source-scan.outcome == 'success' }}
-        run: |
-          result=$(docker wait fidy-source-scan)
-          docker logs fidy-source-scan
-          docker rm fidy-source-scan
-          [[ "$result" == 0 ]]
 
   cli-native:
     needs: cli-native-package

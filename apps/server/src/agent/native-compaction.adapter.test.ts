@@ -136,10 +136,9 @@ const compactionJourney = Effect.fn(function* () {
         .fetch("https://fixture.invalid/compaction-messages")
         .then((response) => response.json())
         .then(
-          Schema.decodeUnknownSync(
-            Schema.Array(
-              Schema.Struct({ role: Schema.String, content: Schema.NullOr(Schema.String) })
-            )
+          Schema.Struct({ role: Schema.String, content: Schema.NullOr(Schema.String) }).pipe(
+            Schema.Array,
+            Schema.decodeUnknownSync
           )
         )
     );

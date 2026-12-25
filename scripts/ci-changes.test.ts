@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   selectChecks,
-  selectMacosChecks,
   selectMobileChecks,
   selectNativeChecks,
   selectNativeHarness,
@@ -137,24 +136,6 @@ describe("PR check selection", () => {
       "apps/cli/test/FEATURE.md",
     ]) {
       expect(selectNativeHarness([path]), path).toBe(false);
-    }
-  });
-
-  it("runs the macOS CLI checks only when packaging, credentials or dependencies can differ", () => {
-    for (const path of [
-      "apps/cli/src/credential/runtime.ts",
-      "scripts/cli-release/build.sh",
-      "scripts/install-bun.sh",
-      "apps/cli/test/native-store.ts",
-      ".github/workflows/ci.yml",
-      "bun.lock",
-      "patches/effect.patch",
-    ]) {
-      expect(selectMacosChecks([path]), path).toBe(true);
-    }
-
-    for (const path of ["apps/server/src/api.ts", "apps/cli/src/main.ts"]) {
-      expect(selectMacosChecks([path]), path).toBe(false);
     }
   });
 

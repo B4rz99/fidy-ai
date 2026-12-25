@@ -175,18 +175,6 @@ export const selectNativeHarness = (paths: ReadonlyArray<string>): boolean =>
     (path) => !path.endsWith(".md") && nativeHarnessInputs.some((prefix) => path.startsWith(prefix))
   );
 
-const macosInputs = [
-  "apps/cli/src/credential/",
-  "scripts/cli-release/",
-  "scripts/install-bun.sh",
-  "bun.lock",
-  "patches/",
-] as const;
-
-export const selectMacosChecks = (paths: ReadonlyArray<string>): boolean =>
-  selectNativeHarness(paths) ||
-  paths.some((path) => macosInputs.some((prefix) => path.startsWith(prefix)));
-
 const mobileInputs = [
   "apps/mobile/",
   "patches/",
@@ -251,7 +239,6 @@ if (import.meta.main) {
   lines.push(
     `cli-native=${native}`,
     `cli-native-harness=${selectNativeHarness(paths)}`,
-    `cli-macos=${selectMacosChecks(paths)}`,
     `mobile-android=${selectMobileChecks(paths)}`
   );
 

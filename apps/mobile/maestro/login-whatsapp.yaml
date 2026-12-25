@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: WhatsApp login
+---
+- extendedWaitUntil:
+    visible:
+      id: "login"
+    timeout: 30000
+- assertVisible: "Continúa con"
+- takeScreenshot: 10-login-whatsapp
+- runFlow: continue-whatsapp.yaml
+- assertVisible: "Confirma en WhatsApp"
+- assertVisible: "Toca este número en WhatsApp"
+- assertVisible:
+    id: "whatsapp-number"
+    text: "[1-9][0-9]"
+- assertVisible: "Válido durante .*"
+- assertVisible: "Volver a WhatsApp"
+- takeScreenshot: 11-waiting-whatsapp
+- runFlow:
+    file: answer-whatsapp.yaml
+    env:
+      ANSWER: other
+- extendedWaitUntil:
+    visible: "No pudimos iniciar sesión"
+    timeout: 30000
+- assertVisible: "Vuelve a continuar con WhatsApp."
+- takeScreenshot: 12-whatsapp-refused
+- runFlow: continue-whatsapp.yaml
+- runFlow:
+    file: answer-whatsapp.yaml
+    env:
+      ANSWER: matching
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000

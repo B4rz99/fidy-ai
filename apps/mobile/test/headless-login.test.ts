@@ -9,8 +9,8 @@ import { Inicio } from "@/navigation/routes";
 import { choosingLogin } from "@/features/authentication/contract";
 import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
 import { WebSessionOwner, sessionAtom } from "@/session/owner";
-import { SecureStorage } from "@/session/secure-storage";
-import { type HeadlessApp, type HeadlessConfig, headlessApp, nativeHttpClient } from "@/runtime";
+import { nativeHttpClient } from "@/runtime";
+import { localApp, storedBearer, userStatus } from "./local-app";
 import { type LocalServer, LocalServerProcess, localServer } from "./local-server";
 import { CommandReply } from "../cli/host";
 
@@ -29,21 +29,6 @@ const fixtureUser = (id: string): typeof SignedIn.Type =>
       timeZone: "America/Bogota",
     }),
   });
-
-const statusOf = Effect.fn(function* (server: LocalServer, bearer: string) {
-  const client = yield* HttpClient.HttpClient;
-
-  const response = yield* client.execute(
-    HttpClientRequest.get(new URL("/user", server.api)).pipe(HttpClientRequest.bearerToken(bearer))
-  );
-
-  return response.status;
-});
-
-const configOf = (server: LocalServer): HeadlessConfig => ({
-  apiOrigin: server.api,
-  fixtureOrigin: server.fixtures,
-});
 
 type AppEnv = Readonly<{ FIDY_APP_API_ORIGIN: string; FIDY_APP_FIXTURE_ORIGIN: string }>;
 
@@ -91,16 +76,13 @@ it.layer(
   it.effect("login --as alice holds the bearer only in secure storage and logout retires it", () =>
     Effect.gen(function* () {
       const server = yield* localServer;
-      const services = yield* Layer.build(headlessApp(configOf(server)));
-
-      const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
-        Effect.provideContext(effect, services);
+      const inApp = yield* localApp(server);
 
       const signedIn = yield* inApp(runCommand(Login.make({ as: "alice" })));
 
       expect(signedIn.session).toEqual(fixtureUser(server.users.alice));
 
-      const stored = yield* inApp(SecureStorage.use((storage) => storage.read));
+      const stored = yield* inApp(storedBearer);
       const bearer = stored.pipe(Option.getOrThrow, Redacted.value);
       const registry = yield* inApp(WebSessionOwner.use((owner) => owner.registry));
 
@@ -110,7 +92,7 @@ it.layer(
       });
 
       expect(projected).not.toContain(bearer);
-      expect(yield* statusOf(server, bearer)).toBe(200);
+      expect(yield* userStatus(server, bearer)).toBe(200);
 
       const again = yield* inApp(runCommand(Login.make({ as: "alice" }))).pipe(Effect.flip);
 
@@ -119,27 +101,24 @@ it.layer(
       const afterLogout = yield* inApp(runCommand(Logout.make({})));
 
       expect(afterLogout.session).toEqual(signedOut);
-      expect(Option.isNone(yield* inApp(SecureStorage.use((storage) => storage.read)))).toBe(true);
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
       expect(() => registry.get(sessionAtom)).toThrow(/disposed/u);
 
       const fresh = yield* inApp(WebSessionOwner.use((owner) => owner.registry));
 
       expect(fresh.get(sessionAtom)).toEqual(signedOut);
-      expect(yield* statusOf(server, bearer)).toBe(401);
+      expect(yield* userStatus(server, bearer)).toBe(401);
     }).pipe(Effect.scoped)
   );
 
   it.effect("state retires a session the server already ended", () =>
     Effect.gen(function* () {
       const server = yield* localServer;
-      const services = yield* Layer.build(headlessApp(configOf(server)));
-
-      const inApp = <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
-        Effect.provideContext(effect, services);
+      const inApp = yield* localApp(server);
 
       yield* inApp(runCommand(Login.make({ as: "alice" })));
 
-      const stored = yield* inApp(SecureStorage.use((storage) => storage.read));
+      const stored = yield* inApp(storedBearer);
       const bearer = stored.pipe(Option.getOrThrow, Redacted.value);
       const client = yield* HttpClient.HttpClient;
 
@@ -151,7 +130,7 @@ it.layer(
 
       expect(revoked.status).toBe(204);
       expect((yield* inApp(runCommand(State.make({})))).session).toEqual(signedOut);
-      expect(Option.isNone(yield* inApp(SecureStorage.use((storage) => storage.read)))).toBe(true);
+      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
     }).pipe(Effect.scoped)
   );
 

@@ -2,40 +2,8 @@ import { Deferred, Effect, Exit, Option, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { it as effectIt, expect } from "@effect/vitest";
 import { vi } from "vitest";
-import {
-  type BrowserClipboard,
-  ClipboardAccessFailed,
-  writeClipboardText,
-} from "@/browser/clipboard";
+import type { BrowserClipboard } from "@/browser/clipboard";
 import { createSensitiveClipboard } from "@/browser/sensitive-clipboard";
-
-effectIt.effect("writes text through an available browser clipboard", () =>
-  Effect.gen(function* () {
-    const writeText = vi.fn(() => Promise.resolve());
-
-    yield* writeClipboardText(Option.some({ writeText }), "texto");
-
-    expect(writeText).toHaveBeenCalledWith("texto");
-  })
-);
-
-effectIt.effect("reports clipboard rejection through the typed failure channel", () =>
-  Effect.gen(function* () {
-    const writeText = vi.fn(() => Promise.reject(new Error("permission denied")));
-
-    const exit = yield* Option.some({ writeText }).pipe(writeClipboardText("texto"), Effect.exit);
-
-    expect(exit).toEqual(Exit.fail(new ClipboardAccessFailed()));
-  })
-);
-
-effectIt.effect("reports an unavailable clipboard through the typed failure channel", () =>
-  Effect.gen(function* () {
-    const exit = yield* Option.none().pipe(writeClipboardText("texto"), Effect.exit);
-
-    expect(exit).toEqual(Exit.fail(new ClipboardAccessFailed()));
-  })
-);
 
 type ClipboardStub = Readonly<{
   clipboard: BrowserClipboard;

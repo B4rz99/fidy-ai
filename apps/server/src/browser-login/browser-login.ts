@@ -1,6 +1,10 @@
 export { erasurePairingsQuery as browserPairingsForErasureQuery } from "~/browser-login/internal/erasure";
 
-export { samplePublicCode as sampleBrowserLoginPublicCode } from "~/browser-login/internal/pairing";
+export {
+  sampleConfirmationNumberChallenge,
+  samplePublicCode as sampleBrowserLoginPublicCode,
+  shuffleConfirmationNumbers,
+} from "~/browser-login/internal/pairing";
 
 export {
   digestVerifier,

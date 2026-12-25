@@ -174,6 +174,17 @@ the candidate before atomically removing the old credential. Email authenticatio
 recovery never create a User, mint a parallel session, substitute a newly supplied credential, or
 change WhatsAppIdentity. The pairing's browser-private verifier remains independently required.
 
+A WhatsApp message carrying a pairing's public code never approves it. It records a request bound to
+the caller, the endpoint and the pairing, and Fidy answers with three numbers. Only the starting
+browser or app learns which one matches; WhatsApp shows the three without marking it, in an order
+drawn at random for each request, so nobody can learn it from another request. Only the matching
+button, tapped by the same caller at the same endpoint before the pairing expires, approves; another
+number ends the pairing. Requests are bounded per User and by the global WhatsApp send window. Past
+the User's bound Fidy only answers to wait, and that answer counts toward a second bound after which
+it stays silent. It answers no new request while the global window is full. A redelivered message never gets a second set of numbers or a second
+result. Requests are erased with the User. ADR 0015 records the remaining risk: a guess succeeds one
+time in three, and whoever started the pairing can tell the User which number to tap.
+
 Provider OIDC requires signature, issuer, nonempty subject, intended audience, expiry, issued-at,
 state, nonce, and S256 PKCE validation within the same bounded browser-bound attempt. The provider
 PKCE verifier is confined to an API HttpOnly/Secure/SameSite=Lax cookie and token exchange; only

@@ -1,5 +1,10 @@
 import { type HostedTurnConfirmation } from "~/agent/declarations";
 import {
+  LoginConfirmationId,
+  LoginConfirmationNumber,
+  LoginConfirmationNumbers,
+} from "~/browser-login/model.pure";
+import {
   Data,
   type DateTime,
   type Effect,
@@ -274,6 +279,16 @@ export const WhatsAppConsentChoice = Schema.TaggedStruct("ConsentChoice", {
 
 export const WhatsAppConsentAcceptance = Schema.TaggedStruct("ConsentAcceptance", {});
 
+export const WhatsAppConfirmationNumberTap = Schema.TaggedStruct("ConfirmationNumberTap", {
+  confirmation: LoginConfirmationId,
+  number: LoginConfirmationNumber,
+});
+
+export const WhatsAppLoginConfirmationPrompt = Schema.TaggedStruct("LoginConfirmationPrompt", {
+  confirmation: LoginConfirmationId,
+  numbers: LoginConfirmationNumbers,
+});
+
 export const WhatsAppOther = Schema.TaggedStruct("Other", {});
 
 export type WhatsAppInboundContent =
@@ -283,6 +298,7 @@ export type WhatsAppInboundContent =
   | typeof WhatsAppUnusableVoiceTranscript.Type
   | typeof WhatsAppImage.Type
   | typeof WhatsAppConsentChoice.Type
+  | typeof WhatsAppConfirmationNumberTap.Type
   | typeof WhatsAppOther.Type;
 
 export const HostedDeliveryCorrelationToken = Schema.String.check(Schema.isUUID()).pipe(
@@ -352,7 +368,9 @@ export type WhatsAppDirectContact = Readonly<{
 export type WhatsAppDirectMessage = Readonly<{
   contact: WhatsAppDirectContact;
   text: TranscriptText;
-  confirmation: Option.Option<typeof WhatsAppConsentAcceptance.Type>;
+  confirmation: Option.Option<
+    typeof WhatsAppConsentAcceptance.Type | typeof WhatsAppLoginConfirmationPrompt.Type
+  >;
 }>;
 
 export type WhatsAppDirectSender = (
@@ -365,7 +383,9 @@ export type WhatsAppDelivery = {
     readonly destination: WhatsAppDestination;
     readonly text: TranscriptText;
     readonly confirmation: Option.Option<
-      typeof HostedTurnConfirmation.Type | typeof WhatsAppConsentAcceptance.Type
+      | typeof HostedTurnConfirmation.Type
+      | typeof WhatsAppConsentAcceptance.Type
+      | typeof WhatsAppLoginConfirmationPrompt.Type
     >;
     readonly opaqueCallbackData: Option.Option<
       DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken

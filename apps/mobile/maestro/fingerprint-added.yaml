@@ -1,7 +1,0 @@
-appId: com.android.settings
-name: Finish the fingerprint enrollment of Android
----
-- extendedWaitUntil:
-    visible: "Fingerprint added"
-    timeout: 60000
-- tapOn: "Done"

@@ -114,7 +114,7 @@ const sensors: Readonly<Record<Platform, PhoneSensor>> = {
       ["adb", "shell", "am", "start", "-a", "android.settings.FINGERPRINT_ENROLL"],
       systemSettings("maestro/fingerprint-start.yaml"),
       touchUntilEnrolled,
-      systemSettings("maestro/fingerprint-added.yaml"),
+      ["adb", "shell", "am", "force-stop", "com.android.settings"],
       ["adb", "shell", "am", "start", "-n", `${appIds.android}/.MainActivity`],
     ],
     mismatch: touch("2"),

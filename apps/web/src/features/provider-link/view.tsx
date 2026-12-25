@@ -1,4 +1,5 @@
-import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import type { LinkProvider } from "@/browser/provider-popup";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option, Redacted } from "effect";

@@ -634,7 +634,7 @@ const parameterAnnotation = (parameter) => {
   }
 
   if (parameter.type === "AssignmentPattern") {
-    return parameter.typeAnnotation ?? parameter.left.typeAnnotation;
+    return parameter.left.typeAnnotation;
   }
 
   return parameter.typeAnnotation;

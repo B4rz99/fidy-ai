@@ -1,7 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, Predicate, Schema } from "effect";
+import { Array as Arr, Clock, Effect, Option, Predicate, Schema } from "effect";
 import { CompactedConversationOutput, TranscriptEntry, TranscriptText } from "~/agent/model.pure";
-import { defaultCompactionMaximumTokens, shouldCompactConversation } from "~/agent/decisions.pure";
+import {
+  defaultCompactionMaximumTokens,
+  defaultCompactionTriggerTokens,
+  shouldCompactConversation,
+} from "~/agent/decisions.pure";
 import type { HostedInferenceService } from "~/hosted-inference/declarations";
 import type { SqlClient } from "effect/sql";
 import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
@@ -12,6 +16,8 @@ import { AgentUnavailable } from "~/agent/agent-contract";
 
 const maximumRetainedEntries = 200;
 
+const maximumRetainedBytes = 2 * defaultCompactionTriggerTokens;
+
 const modelEntry = (entry: TranscriptEntry): TranscriptEntry =>
   Predicate.isTagged(entry, "UserTranscriptEntry") && entry.text.startsWith("CONFIRMAR ")
     ? { ...entry, text: TranscriptText.make("Confirmé la operación revisada.") }
@@ -19,7 +25,10 @@ const modelEntry = (entry: TranscriptEntry): TranscriptEntry =>
 
 const dayMs = 86400000;
 
-export const continuity = Effect.fn(function* (turn: LocalTurn, mode: "full" | "prefix" = "full") {
+export const continuity = Effect.fn(function* (
+  turn: LocalTurn,
+  mode: "newest" | "prefix" = "newest"
+) {
   const sql = yield* SqliteClient;
 
   const [held] =
@@ -34,20 +43,27 @@ export const continuity = Effect.fn(function* (turn: LocalTurn, mode: "full" | "
       Schema.Struct({
         sequence: Schema.Int,
         entry_json: TranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString),
+        bytes: Schema.Int,
       })
     )
   )(
-    yield* sql`SELECT e.sequence,e.entry_json FROM hosted_transcript e JOIN hosted_turns t ON t.id=e.turn_id AND t.session_id=e.session_id
-    WHERE t.user_id=${turn.user_id} AND e.session_id=${turn.session_id} AND t.state IN ('completed','failed','interrupted') AND e.sequence>${summary.cursor} ORDER BY e.sequence LIMIT 201`
+    yield* sql`SELECT e.sequence,e.entry_json,octet_length(e.entry_json) AS bytes FROM hosted_transcript e JOIN hosted_turns t ON t.id=e.turn_id AND t.session_id=e.session_id
+    WHERE t.user_id=${turn.user_id} AND e.session_id=${turn.session_id} AND t.state IN ('completed','failed','interrupted') AND e.sequence>${summary.cursor} ORDER BY e.sequence ${sql.literal(mode === "newest" ? "DESC" : "ASC")} LIMIT 201`
   );
 
-  if (mode === "full" && rows.length > maximumRetainedEntries) return yield* new AgentUnavailable();
-  const nextTurn = rows[maximumRetainedEntries]?.entry_json.turnId;
+  let bytes = 0;
+
+  const kept = Arr.takeWhile(rows, (row, index) => {
+    bytes += row.bytes;
+
+    return index < maximumRetainedEntries && (mode === "prefix" || bytes <= maximumRetainedBytes);
+  });
+
+  const nextTurn = rows[kept.length]?.entry_json.turnId;
 
   return {
     summary,
-    rows: rows
-      .slice(0, maximumRetainedEntries)
+    rows: kept
       .filter((row) => row.entry_json.turnId !== nextTurn)
       .map((row) => ({ ...row, entry_json: modelEntry(row.entry_json) })),
   };

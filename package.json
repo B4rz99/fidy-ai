@@ -67,7 +67,7 @@
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "0.6.0",
-    "@babel/parser": "8.1.8",
+    "@babel/parser": "8.1.9",
     "@babel/traverse": "8.1.8",
     "@babel/types": "8.1.8",
     "@effect/platform-bun": "4.2.1",

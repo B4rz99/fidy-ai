@@ -17,6 +17,7 @@ export {
   AppLoginApi,
   AuthenticatedAppPairing,
   browserLoginApprovalMessage,
+  browserLoginApprovalUrl,
 } from "~/browser-login/declarations";
 
 export { fidyWhatsAppUrl } from "~/provider-authentication/declarations";

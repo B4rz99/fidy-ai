@@ -9,7 +9,10 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 import { WebSessionBearer } from "~/web-session/model.pure";
 import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { UtcTimestamp } from "~/kernel/time.pure";
-import { AppProviderAuthenticationGroup } from "~/provider-authentication/declarations";
+import {
+  AppProviderAuthenticationGroup,
+  fidyWhatsAppUrl,
+} from "~/provider-authentication/declarations";
 
 import {
   type CanonicalRejectedFailure,
@@ -28,6 +31,9 @@ export const browserLoginApprovalGenericMessage =
 
 export const browserLoginApprovalMessage = (publicCode: string): string =>
   `Aprueba el código de inicio de sesión ${publicCode}`;
+
+export const browserLoginApprovalUrl = (publicCode: string): string =>
+  `${fidyWhatsAppUrl}?text=${encodeURIComponent(browserLoginApprovalMessage(publicCode))}`;
 
 export class BrowserLoginPairingApprovalRejected
   extends Schema.Error<

@@ -217,7 +217,11 @@ export { PATActivity } from "~/tokens/declarations";
 
 export type { AuthenticationProvider } from "~/web-authentication/declarations";
 
-export { browserLoginApprovalMessage, fidyWhatsAppUrl } from "~/web-authentication/declarations";
+export {
+  browserLoginApprovalMessage,
+  browserLoginApprovalUrl,
+  fidyWhatsAppUrl,
+} from "~/web-authentication/declarations";
 
 export { connectCommand } from "~/onboarding/declarations";
 

@@ -1,13 +1,5 @@
-import {
-  type StartedBrowserLoginPairing,
-  browserLoginApprovalMessage,
-  fidyWhatsAppUrl,
-} from "@fidy/server/client";
 import { Context, DateTime, Duration, type Effect } from "effect";
 import type { NativeActionFailed } from "./contract";
-
-export const approvalMessageUrl = (publicCode: StartedBrowserLoginPairing["publicCode"]): string =>
-  `${fidyWhatsAppUrl}?text=${encodeURIComponent(browserLoginApprovalMessage(publicCode))}`;
 
 const twoDigits = (value: number): string => String(value).padStart(2, "0");
 

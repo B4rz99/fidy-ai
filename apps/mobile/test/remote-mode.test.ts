@@ -154,19 +154,13 @@ const dismissingSheet = ProviderSheet.of({ open: () => Effect.succeed(SheetDismi
 const bridgedApp = Effect.fn(function* (port: number) {
   const server = yield* localServer;
 
-  const services = yield* Layer.build(
-    headlessApp({ apiOrigin: server.api, fixtureOrigin: server.fixtures })
-  );
+  const inApp = yield* localApp(server);
 
   yield* runBridge({
     host: "127.0.0.1",
     port,
     fixtureOrigin: server.fixtures,
-  }).pipe(
-    Effect.provideContext(services),
-    Effect.provideService(ProviderSheet, dismissingSheet),
-    Effect.forkScoped
-  );
+  }).pipe(Effect.provideService(ProviderSheet, dismissingSheet), inApp, Effect.forkScoped);
 
   const remote = (
     command: AppCommand

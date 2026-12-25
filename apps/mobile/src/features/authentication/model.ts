@@ -1,4 +1,4 @@
-import { AppLoginApi, type BackupRecoveryCode } from "@fidy/server/client";
+import { AppLoginApi, type BackupRecoveryCode, browserLoginApprovalUrl } from "@fidy/server/client";
 import {
   Context,
   DateTime,
@@ -59,7 +59,7 @@ import {
   webRecoveryUrl,
 } from "./contract";
 import { approveWithProvider } from "./provider";
-import { type WhatsApp, approvalMessageUrl, validityLeft } from "./whatsapp";
+import { type WhatsApp, validityLeft } from "./whatsapp";
 
 export const authenticationAtom = Atom.make<AuthenticationState>(choosingLogin).pipe(
   Atom.keepAlive
@@ -106,37 +106,35 @@ const refusedNotice: Option.Option<AuthenticationNotice> = Option.some(Refused.m
 
 type Notices = Readonly<Record<SessionFailure["reason"], Option.Option<AuthenticationNotice>>>;
 
-const notices: Notices = {
+const providerNotices = (provider: Provider): Notices => ({
   ApprovalCancelled: Option.some(Cancelled.make({})),
-  ApprovalUncertain: unavailableNotice,
+  ApprovalUncertain: Option.some(Uncertain.make({ provider })),
   ApprovalRefused: refusedNotice,
   PairingRefused: refusedNotice,
   AlreadySignedIn: Option.none(),
   PairingExpired: unavailableNotice,
   SignedOut: unavailableNotice,
   Unavailable: unavailableNotice,
-};
+});
 
 const codeRefusedNotice: Option.Option<AuthenticationNotice> = Option.some(CodeRefused.make({}));
 
 const whatsAppNotices: Notices = {
-  ...notices,
   ApprovalCancelled: Option.none(),
+  ApprovalUncertain: unavailableNotice,
   ApprovalRefused: codeRefusedNotice,
   PairingRefused: codeRefusedNotice,
+  AlreadySignedIn: Option.none(),
   PairingExpired: Option.some(CodeExpired.make({})),
+  SignedOut: unavailableNotice,
+  Unavailable: unavailableNotice,
 };
 
 const noticeFor = (
   reason: SessionFailure["reason"],
   method: LoginMethod
-): Option.Option<AuthenticationNotice> => {
-  if (method === "whatsapp") return whatsAppNotices[reason];
-
-  return reason === "ApprovalUncertain"
-    ? Option.some(Uncertain.make({ provider: method }))
-    : notices[reason];
-};
+): Option.Option<AuthenticationNotice> =>
+  (method === "whatsapp" ? whatsAppNotices : providerNotices(method))[reason];
 
 type Owner = WebSessionOwner["Service"];
 
@@ -351,7 +349,7 @@ const openWhatsApp = (
   whatsapp: WhatsApp["Service"],
   { publicCode }: Pick<WaitingForWhatsApp, "publicCode">
 ): Effect.Effect<void> =>
-  whatsapp.open(approvalMessageUrl(publicCode)).pipe(Effect.catch(logOpenFailure("WhatsApp")));
+  whatsapp.open(browserLoginApprovalUrl(publicCode)).pipe(Effect.catch(logOpenFailure("WhatsApp")));
 
 const continueWithWhatsAppWith = (
   owner: Owner,

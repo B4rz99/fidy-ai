@@ -8,7 +8,7 @@ export const makePollClock = Effect.gen(function* () {
 
   yield* clock.setTime(yield* Clock.currentTimeMillis);
 
-  let loginLimited = false;
+  let deadlineSet = false;
 
   const observed: Clock.Clock = {
     ...clock,
@@ -18,8 +18,8 @@ export const makePollClock = Effect.gen(function* () {
           return clock.sleep(duration);
         }
 
-        if (!loginLimited) {
-          loginLimited = true;
+        if (!deadlineSet) {
+          deadlineSet = true;
 
           return clock.sleep(duration);
         }
@@ -31,7 +31,6 @@ export const makePollClock = Effect.gen(function* () {
   return {
     clock: observed,
     waitingToPoll: Queue.take(polls),
-    pendingWaits: Effect.sync(() => clock.stateUnsafe().sleeps.length),
     nextPoll: Effect.tap(Queue.take(polls), (delay) => clock.adjust(delay)),
     advance: (duration: Duration.Input): Effect.Effect<void> => clock.adjust(duration),
     moveTo: (instant: DateTime.Utc): Effect.Effect<void> =>

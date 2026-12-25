@@ -306,7 +306,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "sends the welcome once the Directory establishes the new User's route, once across redelivered Acepto",
     () =>
       Effect.gen(function* () {
-        const { runtime, directory, send, outbound, outboundAfter } = yield* setup;
+        const { runtime, directory, send, outbound } = yield* setup;
         const now = yield* Clock.currentTimeMillis;
 
         expect(yield* send(text("Hola"))).toBe(200);
@@ -335,25 +335,24 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         if (reserved === undefined) return yield* Effect.die("Missing reservation");
 
-        const store = yield* native(() =>
-          runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: reserved.user_id })
-        );
+        const user = yield* userStoreOf(runtime)(reserved.user_id);
 
+        expect(
+          (yield* native(() =>
+            user.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 3_600_000))
+          )).status
+        ).toBe(204);
         expect(yield* outbound(caller)).toHaveLength(1);
         yield* native(() => directory.exec("DROP TRIGGER refuse_established"));
-        expect(yield* send(text("Hola"), { message: "wamid.member", occurredMs: now + 2500 })).toBe(
-          202
-        );
-
-        yield* settledRows(
-          yield* userStoreOf(runtime)(String(reserved.user_id)),
-          "SELECT 1 FROM whatsapp_notices WHERE kind='Welcome' AND attempts>0"
-        );
-
         expect(yield* send(acepto, accepted)).toBe(200);
+        expect(
+          (yield* native(() =>
+            user.fetch("https://fixture.invalid/clocked-alarm?now=" + (now + 7_200_000))
+          )).status
+        ).toBe(204);
         expect(yield* send(acepto, accepted)).toBe(200);
 
-        const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
+        const messages = (yield* outbound(caller)).map(invitationOf);
         expect(messages).toHaveLength(2);
         expect(messages[1]?.body).toContain("Prueba: *almuerzo 25 mil*");
       })

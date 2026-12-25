@@ -46,6 +46,19 @@ focus() {
     adb shell dumpsys activity top | grep -E ' [VI]\.?F?.*\.F' | tail -3 >> "$out/foco.txt"
   done
 }
+windows() {
+  timeout 60 maestro --platform android hierarchy > "$out/$1-maestro.json"
+  adb shell uiautomator dump --windows /sdcard/ventanas.xml
+  adb pull /sdcard/ventanas.xml "$out/$1-lector.xml"
+  adb shell dumpsys window windows | grep -E 'Window #|mCurrentFocus|mAnimatingExit=true' > "$out/$1-ventanas.txt"
+}
+record() { (adb shell screenrecord --bit-rate 8000000 --time-limit "$2" "/sdcard/$1.mp4") & recording=$!; sleep 1; }
+recorded() { wait $recording; adb pull "/sdcard/$1.mp4" "$out/$1.mp4"; }
+animations() {
+  for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb shell settings put global $scale "$1"
+  done
+}
 split() { adb shell dumpsys activity service SystemUIService WMShell splitscreen "$@"; }
 
 flow maestro/login.yaml
@@ -76,6 +89,7 @@ front 3
 shot 2-vuelta-corta
 lock_after_a_minute
 shot 2-foco-0
+windows 2-bloqueo
 focus 2-foco 3
 adb shell input keyevent KEYCODE_BACK
 sleep 2
@@ -125,6 +139,7 @@ adb shell input keyevent KEYCODE_APP_SWITCH
 sleep 3
 shot 3-recientes-con-menu
 state 3-recientes-con-menu
+windows 3-recientes-con-menu
 front 3
 shot 3-menu-de-vuelta
 adb shell input keyevent KEYCODE_BACK
@@ -168,9 +183,7 @@ state 4-dividida-toque-tras-un-minuto
 split exitSplitScreen "$settings" >> "$out/dividida.txt" 2>&1
 sleep 3
 
-for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-  adb shell settings put global $scale 1
-done
+animations 1
 reopen
 pid=$(api_pid)
 (adb shell screenrecord --bit-rate 8000000 --time-limit 16 /sdcard/abrir.mp4) & recording=$!
@@ -184,9 +197,25 @@ wait $recording
 adb pull /sdcard/abrir.mp4 "$out/5-abrir.mp4"
 shot 5-abierto
 state 5-abierto
-for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-  adb shell settings put global $scale 0
-done
+tap 'Este mes.*'
+sleep 1
+record 5-recientes 10
+adb shell input keyevent KEYCODE_APP_SWITCH
+sleep 4
+front 3
+recorded 5-recientes
+adb shell input swipe 540 1700 540 900 600
+elsewhere
+sleep 65
+record 5-bloquear-y-desbloquear 14
+front 5
+shot 5-bloqueo-con-animaciones
+finger 1
+sleep 3
+recorded 5-bloquear-y-desbloquear
+shot 5-desbloqueado-con-animaciones
+state 5-desbloqueado-con-animaciones
+animations 0
 
 remote open ajustes
 sleep 2
@@ -232,6 +261,23 @@ tap 'Desbloquear con .*'
 refuse
 both 7-bloqueo-aviso
 sleep 32
+adb shell settings put system font_scale 1.3
+sleep 6
+shot 7-bloqueo-cambio-de-letra
+state 7-bloqueo-cambio-de-letra
+adb shell settings put system font_scale 1.0
+sleep 6
+shot 7-bloqueo-letra-de-vuelta
+unlock
+remote open ajustes
+sleep 15
+adb reverse --remove tcp:4176
+tap_id logout
+sleep 4
+both 8-ajustes-cerrar-sesion-fallo
+state 8-ajustes-cerrar-sesion-fallo
+adb reverse tcp:4176 tcp:4176
+lock_after_a_minute
 pid=$(api_pid)
 kill -STOP "$pid"
 tap 'Cerrar sesión'
@@ -241,15 +287,6 @@ both 8-cerrar-sesion-fallo
 kill -CONT "$pid"
 sleep 2
 unlock
-remote open ajustes
-sleep 1
-kill -STOP "$pid"
-tap_id logout
-sleep 16
-both 8-ajustes-cerrar-sesion-fallo
-kill -CONT "$pid"
-sleep 2
-tap_id logout
 sleep 4
 shot 8-login
 adb shell locksettings clear --old 1111

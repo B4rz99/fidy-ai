@@ -179,7 +179,10 @@ describe("PR check selection", () => {
 
     for (const [path, jobs] of [
       ["apps/cli/src/main.ts", client],
-      ["apps/mobile/src/user-clock.test-fixture.ts", client],
+      [
+        "apps/mobile/src/user-clock.test-fixture.ts",
+        ["builds", "unit", "cloudflare-infra", "security-sast"],
+      ],
       ["apps/docs/src/content/docs/start.mdx", ["builds", "security-sast"]],
       ["tools/mutation/bun.lock", ["security-sast", "security-sca"]],
       ["tools/mcp-inspector/package.json", ["security-sast", "security-sca"]],

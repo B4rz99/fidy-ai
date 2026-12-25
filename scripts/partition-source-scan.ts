@@ -7,12 +7,11 @@ type SourcePolicy = Readonly<{ policy: object; sast: object; exclude: ReadonlyAr
 
 type SourceSelection = Readonly<{ index: number; count: number }>;
 
-export const sourceScanPlan = ({
-  native,
-  sca,
-}: Readonly<{ native: boolean; sca: boolean }>): SourceScanPlan => ({
-  count: 1 + Number(native) + Number(sca),
-  sca: 2 + Number(native),
+const alwaysScanningRunners = 2;
+
+export const sourceScanPlan = ({ sca }: Readonly<{ sca: boolean }>): SourceScanPlan => ({
+  count: alwaysScanningRunners + Number(sca),
+  sca: alwaysScanningRunners + 1,
 });
 
 export const partitionSourceFiles = ({

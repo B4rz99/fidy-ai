@@ -159,7 +159,6 @@ const estimatedSeconds = new Map(
     "src/agent/working-context.adapter.test.ts": 0,
     "src/canonical-admission/response-timing.adapter.test.ts": 0,
     "src/mcp/internal/native-reader.adapter.test.ts": 0,
-    "src/queue/delivery-latency.adapter.test.ts": 0,
     "src/queue/queue-runtime.adapter.test.ts": 0,
     "src/subscription/audience-distinctness.adapter.test.ts": 0,
     "src/whatsapp/webhook-body.adapter.test.ts": 0,

@@ -327,6 +327,14 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/bun-runtime
+      - name: Start source partition 2 on this existing runner
+        id: source-scan
+        env:
+          SOURCE_PARTITION_COUNT: ${{ needs.changes.outputs.source-partitions }}
+        run: |
+          bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
+          docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - name: Semgrep
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -334,6 +342,13 @@ jobs:
           docker run --rm --pull=always -v "$PWD:/src" -w /src docker.io/semgrep/semgrep@sha256:81474464c1f07483ba0682a44787fd93c91397419762a04abe2bafaae396304b \
             semgrep scan --error --strict --metrics=off --baseline-commit "$BASE_SHA" \
             --config p/owasp-top-ten --config p/typescript --config p/secrets --exclude .repos .
+      - name: Require source partition 2 result
+        if: ${{ !cancelled() && steps.source-scan.outcome == 'success' }}
+        run: |
+          result=$(docker wait fidy-source-scan)
+          docker logs fidy-source-scan
+          docker rm fidy-source-scan
+          [[ "$result" == 0 ]]
 
   security-sca:
     needs: changes
@@ -553,15 +568,6 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
-      - uses: ./.github/actions/bun-runtime
-      - name: Start source partition 2 on this existing runner
-        id: source-scan
-        if: ${{ needs.changes.outputs.security-sast == 'true' }}
-        env:
-          SOURCE_PARTITION_COUNT: ${{ needs.changes.outputs.source-partitions }}
-        run: |
-          bun scripts/partition-source-scan.ts "2/$SOURCE_PARTITION_COUNT" "$RUNNER_TEMP/source-scan.yaml"
-          docker run --detach --name fidy-source-scan --pull=always -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" docker.io/fluidattacks/sast@sha256:4dad6e668aa1de9dd36a6201fd17bed50534326b37620f4240d986c6651b9167 sast --strict scan /ci/source-scan.yaml
       - uses: ./.github/actions/bun-install
       - name: Compare the CLI with its published trunk release
         id: cli-release
@@ -609,13 +615,6 @@ jobs:
           path: apps/cli/dist/native-store/
           if-no-files-found: error
           retention-days: 1
-      - name: Require source partition 2 result
-        if: ${{ !cancelled() && steps.source-scan.outcome == 'success' }}
-        run: |
-          result=$(docker wait fidy-source-scan)
-          docker logs fidy-source-scan
-          docker rm fidy-source-scan
-          [[ "$result" == 0 ]]
 
   cli-native:
     needs: cli-native-package

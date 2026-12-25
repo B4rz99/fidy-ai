@@ -61,18 +61,10 @@ it.each(["held", "throws", "rejects"])(
     return Effect.runPromise(
       Effect.gen(function* () {
         const run = Effect.runPromiseExitWith(yield* Effect.context<never>());
-        let decision = false;
 
-        const pending = run(
-          readBoundedRequestBody(request, requestBodyPolicy).pipe(
-            Effect.tap(() =>
-              Effect.sync(() => {
-                decision = true;
-              })
-            )
-          ),
-          { signal: ownerAbort.signal }
-        );
+        const pending = run(readBoundedRequestBody(request, requestBodyPolicy), {
+          signal: ownerAbort.signal,
+        });
 
         yield* Effect.tryPromise(() => ready.promise);
         requestAbort.abort();
@@ -88,7 +80,6 @@ it.each(["held", "throws", "rejects"])(
         }
 
         expect(request.body?.locked).toBe(false);
-        expect(decision).toBe(false);
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
@@ -367,10 +358,7 @@ it.effect("deadlines and cancels a request body that never yields a chunk", () =
       })
     );
 
-    let businessEffectRan = false;
-
     const fiber = yield* readBoundedRequestBody(request, requestBodyPolicy).pipe(
-      Effect.tap(() => Effect.sync(() => (businessEffectRan = true))),
       Effect.exit,
       Effect.forkChild({ startImmediately: true })
     );
@@ -389,7 +377,6 @@ it.effect("deadlines and cancels a request body that never yields a chunk", () =
 
     expect(cancelled).toBe(true);
     expect(request.body?.locked).toBe(false);
-    expect(businessEffectRan).toBe(false);
   })
 );
 

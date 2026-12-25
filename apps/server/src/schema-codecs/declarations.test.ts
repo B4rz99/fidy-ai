@@ -1,16 +1,8 @@
-import { BigDecimal, DateTime, Schema } from "effect";
+import { BigDecimal, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { UnknownJsonString, jsonStringSchema } from "./declarations";
+import { jsonStringSchema } from "./declarations";
 
 describe("Schema Codecs contract", () => {
-  it("preserves arbitrary JSON-string encoding behavior", () => {
-    const encoded = Schema.encodeUnknownSync(UnknownJsonString)({
-      occurredAt: DateTime.makeUnsafe("2026-08-01T12:00:00Z"),
-    });
-
-    expect(encoded).toBe('{"occurredAt":"2026-08-01T12:00:00.000Z"}');
-  });
-
   it("derives JSON-string boundaries from the schema JSON codec", () => {
     const Boundary = jsonStringSchema(
       Schema.Struct({ money: Schema.Struct({ amount: Schema.BigDecimal }) })

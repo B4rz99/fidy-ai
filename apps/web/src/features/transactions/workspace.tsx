@@ -6,7 +6,7 @@ import { TransactionPeriodControls } from "./period-controls";
 import { RefreshButton } from "@/ui/components/refresh-button";
 import { WorkspaceHeader as SharedHeader } from "@/ui/components/workspace-layout";
 import { toast } from "sonner";
-import { Suspense, use, useCallback, useMemo, useState } from "react";
+import { Suspense, memo, use, useCallback, useMemo, useState } from "react";
 import { PendingRead } from "@/ui/components/pending-read";
 import type { TransactionCorrections } from "./corrections";
 import { TransactionCorrectionContext } from "./correction-context";
@@ -305,6 +305,22 @@ const beginBulkEditing = (
   }
 };
 
+const SelectedTransaction = memo(
+  ({
+    record,
+    categories,
+  }: Readonly<{ record: Transaction; categories: ReadonlyArray<Category> }>): JSX.Element => (
+    <li data-transaction-slot="transaction-selected-item">
+      <CategoryVisual
+        label={categories.find((category) => category.id === record.categoryId)?.label ?? ""}
+        bubble
+        large={false}
+      />
+      {Option.getOrElse(record.counterparty, () => "Contraparte no identificada")}
+    </li>
+  )
+);
+
 const SelectedTransactions = ({
   selected,
   categories,
@@ -314,14 +330,7 @@ const SelectedTransactions = ({
 }>): JSX.Element => (
   <ul className="flex flex-col gap-2">
     {selected.map((record) => (
-      <li key={record.id} data-transaction-slot="transaction-selected-item">
-        <CategoryVisual
-          label={categories.find((category) => category.id === record.categoryId)?.label ?? ""}
-          bubble
-          large={false}
-        />
-        {Option.getOrElse(record.counterparty, () => "Contraparte no identificada")}
-      </li>
+      <SelectedTransaction key={record.id} record={record} categories={categories} />
     ))}
   </ul>
 );

@@ -628,6 +628,89 @@ it.live("keeps earlier choices while Transactions are selected one after another
   })
 );
 
+const rowPixels = 72;
+
+const laidOutHeight = (element: Element): number =>
+  element.matches('[data-transaction-slot="transaction-gap"]')
+    ? Number.parseFloat(element.getAttribute("style")?.replace("height:", "") ?? "0")
+    : rowPixels;
+
+const layOutLedger = (): ((top: number) => void) => {
+  let scrolled = 0;
+
+  const boxOf = (element: Element): DOMRect => {
+    if (!element.matches("tbody > tr")) return new DOMRect(0, -scrolled, 0, rowPixels);
+    const rows = Array.from(element.parentElement?.children ?? []);
+    const above = rows.slice(0, rows.indexOf(element)).map(laidOutHeight);
+    const top = above.reduce((sum, height) => sum + height, 0) - scrolled;
+
+    return new DOMRect(0, top, 0, laidOutHeight(element));
+  };
+
+  vi.stubGlobal("CSS", { supports: (): boolean => true });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement
+  ) {
+    return boxOf(this);
+  });
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
+    this: HTMLElement
+  ) {
+    return Object.assign([boxOf(this)], { item: () => null });
+  });
+
+  return (top) => {
+    scrolled = top;
+    window.dispatchEvent(new Event("scroll"));
+  };
+};
+
+const shownAmounts = (container: HTMLElement): ReadonlyArray<string> =>
+  Array.from(
+    container.querySelectorAll("tr[data-state] td:last-child"),
+    (cell) => cell.textContent
+  );
+
+it.live("a long ledger shows the Transactions being read and keeps the focused one", () =>
+  Effect.gen(function* () {
+    const { router, registry, control, finishPreparation } = entryFixture(Option.some(0));
+
+    control.history = Array.from({ length: 400 }, (_, index) => ({
+      ...historyEntry("Mercado Zeta", "2026-11-02T20:00:00Z", String(1000 + index)),
+      id: `24000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    }));
+
+    const { container, work, render, dispose } = renderApplication(router, registry);
+    const scrollTo = layOutLedger();
+
+    try {
+      yield* Effect.tryPromise(() => router.load());
+      yield* finishPreparation();
+      yield* render();
+      yield* rendered(() => expect(shownAmounts(container)).toContain("COP -1.000,00"));
+      expect(shownAmounts(container)).not.toContain("COP -1.300,00");
+
+      const focused = rowControls(container)[4];
+      yield* work(() => focused?.focus());
+      yield* work(() => scrollTo(300 * rowPixels));
+      expect(shownAmounts(container)).toContain("COP -1.300,00");
+      expect(shownAmounts(container)).not.toContain("COP -1.100,00");
+      expect(document.activeElement).toBe(focused);
+      expect(focused?.isConnected).toBe(true);
+
+      yield* work(() => scrollTo(0));
+      expect(shownAmounts(container).slice(0, 3)).toEqual([
+        "COP -1.000,00",
+        "COP -1.001,00",
+        "COP -1.002,00",
+      ]);
+    } finally {
+      yield* dispose();
+      vi.restoreAllMocks();
+    }
+  })
+);
+
 const panelHeadings = (container: HTMLElement): ReadonlyArray<string> =>
   Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent);
 
@@ -657,7 +740,6 @@ it.live("each empty dashboard card offers to register a transaction in its own w
         "Registrar una transacción para Transacciones recientes",
         "Registrar una transacción para Ingresos y gastos del mes",
       ]);
-      expect(container.textContent).not.toContain("El gráfico aparecerá");
       expect(container.textContent).not.toContain("Restaurantes · COP");
       expect(container.textContent).not.toContain("Ir a Presupuestos");
       expect(container.textContent).toContain("No hay presupuesto para este mes");

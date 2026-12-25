@@ -4,7 +4,6 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { afterAll, expect } from "vitest";
 import {
   closeSharedNativeRuntimes,
-  makeNativeTransactionJourney,
   makeSharedNativeTransactionJourney,
   nativeBrowserWrite,
 } from "~/test-support/financial-user-store.test-fixture";
@@ -216,9 +215,7 @@ const cleanup = Effect.gen(function* () {
 });
 
 const anonymous = Effect.gen(function* () {
-  const { db, alice, post, alarm } = yield* setup(
-    yield* makeNativeTransactionJourney(undefined, nativePurgePlatform)
-  );
+  const { db, alice, post, alarm } = yield* setup(yield* sharedJourney);
 
   const start = Effect.fn(function* () {
     const request = new Request("https://api.fidyapp.com/pat-pairings", {

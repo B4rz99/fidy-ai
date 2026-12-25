@@ -136,12 +136,23 @@ const awaitSubmission = (
     Effect.retry({ times: 2 })
   );
 
+const restartStores = (runtime: Miniflare): Effect.Effect<void> =>
+  Effect.forEach(
+    [
+      ["UserStore", alice.user],
+      ["Pricing", "pricing"],
+      ["Directory", "directory-v1"],
+    ] as const,
+    ([store, name]) => native(() => runtime.unsafeEvictDurableObject("core", store, { name })),
+    { discard: true }
+  );
+
 const recoverEnrollment = Effect.fn(function* (
-  restarted: Miniflare,
+  runtime: Miniflare,
   { submission, report, operationId }: { submission: unknown; report: unknown; operationId: string }
 ) {
   const returned = yield* native(() =>
-    restarted.dispatchFetch(
+    runtime.dispatchFetch(
       "https://" +
         productionTopology.ingress.hostname +
         "/web/subscription/payment-enrollments/submit",
@@ -161,7 +172,7 @@ const recoverEnrollment = Effect.fn(function* (
   expect(yield* native(() => returned.json())).toEqual(report);
 
   const reopened = yield* native(() =>
-    restarted.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.user })
+    runtime.unsafeGetDurableObjectStorage("core", "UserStore", { name: alice.user })
   );
 
   const exec = (
@@ -170,10 +181,10 @@ const recoverEnrollment = Effect.fn(function* (
     native(() => reopened.exec(...args));
 
   const db = yield* native(() =>
-    restarted.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
+    runtime.unsafeGetDurableObjectStorage("wompi-fixture", "ProviderState", { name: "provider" })
   );
 
-  const users = yield* native(() => restarted.getDurableObjectNamespace("USER_STORE", "core"));
+  const users = yield* native(() => runtime.getDurableObjectNamespace("USER_STORE", "core"));
 
   const work = BillingWire.CollectUserBillingAttempt({
     userId: alice.user,
@@ -528,16 +539,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           },
         ]);
 
-        yield* native(() => runtime.dispose());
-        const restarted = yield* create();
+        yield* restartStores(runtime);
 
-        const exec = yield* recoverEnrollment(restarted, {
+        const exec = yield* recoverEnrollment(runtime, {
           submission,
           report,
           operationId: register.operationId,
         });
 
-        yield* assertRenewalTerms(restarted, { ...owner, exec }, later);
+        yield* assertRenewalTerms(runtime, { ...owner, exec }, later);
       })
   );
 });

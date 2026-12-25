@@ -102,6 +102,7 @@
     "contracts:generate": "bun tools/contracts/generate.ts",
     "telemetry:generate": "bun tools/telemetry/generate.ts",
     "hosted-tools:generate": "bun tools/hosted-inference/generate.ts",
+    "user-store:generate": "bun --bun vitest run --config tools/cloudflare/vitest.config.ts src/runtime/sqlite/migrations.adapter.test.ts --testNamePattern 'keeps the generated User store baseline' --update",
     "email-formats:generate": "bun tools/email-formats/generate-runtime.ts",
     "email-formats:check": "bun tools/email-formats/generate-runtime.ts --check",
     "contracts:digest": "bun tools/contracts/digest-artifacts.ts contracts/openapi.json contracts/operation-policy.json",

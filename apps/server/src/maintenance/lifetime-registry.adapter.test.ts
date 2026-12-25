@@ -155,8 +155,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           erasure
         )
       );
+      yield* native(() =>
+        store.exec("INSERT INTO user_recovery VALUES(?1,?1,1,0),(?2,?2,2,0)", original, fresh)
+      );
       expect(yield* call.retire(original, erasure)).toBe(204);
       expect(yield* call.retire(original, erasure)).toBe(204);
+      expect(yield* native(() => store.exec("SELECT user_id FROM user_recovery"))).toEqual([
+        { user_id: fresh },
+      ]);
       expect(yield* call.register(original)).toBe(409);
       expect(yield* discoverable).toEqual([{ user_id: fresh }]);
       expect(

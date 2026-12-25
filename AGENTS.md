@@ -68,11 +68,9 @@ bunx tsc --build --checkers 1
 
 Before finishing, run the complete gate. Fix every failure your change causes, and report any that
 also fails without it. The gate covers lint, formatting, types, module graph, generated contracts,
-builds, and the unit, adapter and infrastructure suites. Type-aware lint and the module graph fail on
-a fresh checkout without the install, which CI runs as its own step:
+builds, and the unit, adapter and infrastructure suites:
 
 ```bash
-bun install --cwd tools/mcp-inspector --frozen-lockfile
 bun run verify
 ```
 

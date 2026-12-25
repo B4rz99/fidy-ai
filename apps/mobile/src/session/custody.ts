@@ -54,6 +54,21 @@ const makeGate = Effect.gen(function* () {
   };
 });
 
+const storeProtection = Effect.fnUntraced(function* (
+  storage: SecureStorage["Service"],
+  isProtected: boolean
+) {
+  const session = yield* storage.read;
+
+  if (Option.isNone(session)) {
+    yield* Effect.logWarning("There was no stored session to protect");
+
+    return yield* SessionFailure.make({ reason: "SignedOut" });
+  }
+
+  yield* storage.write({ bearer: session.value.bearer, isProtected });
+});
+
 export class BearerCustody extends Context.Service<
   BearerCustody,
   {
@@ -117,19 +132,10 @@ export class BearerCustody extends Context.Service<
         Effect.withSpan("BearerCustody.discard")
       ),
       setProtection: (isProtected) =>
-        serial(
-          Effect.gen(function* () {
-            yield* gate.open;
-
-            const session = yield* storage.read;
-
-            if (Option.isNone(session)) {
-              return yield* SessionFailure.make({ reason: "SignedOut" });
-            }
-
-            yield* storage.write({ bearer: session.value.bearer, isProtected });
-          })
-        ).pipe(Effect.withSpan("BearerCustody.setProtection")),
+        gate.open.pipe(
+          Effect.andThen(serial(storeProtection(storage, isProtected))),
+          Effect.withSpan("BearerCustody.setProtection")
+        ),
       openGate: gate.open,
       closeGateWhenAwayTooLong: gate.closeWhenAwayTooLong,
       startAbsence: gate.startAbsence,

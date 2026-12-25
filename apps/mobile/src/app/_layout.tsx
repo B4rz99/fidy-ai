@@ -10,10 +10,9 @@ import type { JSX } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppLockFeature } from "@/features/app-lock/feature";
 import { observeRoute, run } from "@/native/app-runtime";
-import { signedInAtom } from "@/features/authentication/model";
+import { justLoggedInAtom, signedInAtom } from "@/features/authentication/model";
 import { AppProvider } from "@/native/provider";
 import { Ajustes } from "@/navigation/routes";
-import { startedByLoginAtom } from "@/session/owner";
 import { usePalette } from "@/ui/theme";
 
 const observeSettings = (): void => observeRoute(Ajustes.make({}));
@@ -30,7 +29,7 @@ const revealApp = (): void => run(splash(() => SplashScreen.hideAsync()));
 
 const AppStack = (): JSX.Element => {
   const signedIn = useAtomValue(signedInAtom);
-  const startedByLogin = useAtomValue(startedByLoginAtom);
+  const justLoggedIn = useAtomValue(justLoggedInAtom);
   const palette = usePalette();
 
   return (
@@ -38,7 +37,7 @@ const AppStack = (): JSX.Element => {
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.canvas } }}
     >
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ animation: startedByLogin ? "default" : "none" }} />
+        <Stack.Screen name="(tabs)" options={{ animation: justLoggedIn ? "default" : "none" }} />
         <Stack.Screen
           name="ajustes"
           listeners={{ focus: observeSettings }}

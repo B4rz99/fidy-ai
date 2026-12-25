@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Match, Option } from "effect";
 import type { ComponentProps, JSX } from "react";
 import { ActivityIndicator, ScrollView, Switch, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,7 +14,13 @@ import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, spacing } from "@/ui/tokens";
 import type { AppLockState, BiometryKind } from "./contract";
 
-type Copy = Readonly<{ offer: string; enable: string; unlock: string; setting: string }>;
+type Copy = Readonly<{
+  offer: string;
+  enable: string;
+  unlock: string;
+  setting: string;
+  Icon: typeof FaceIdIcon;
+}>;
 
 const copy: Readonly<Record<BiometryKind, Copy>> = {
   "face-id": {
@@ -22,24 +28,27 @@ const copy: Readonly<Record<BiometryKind, Copy>> = {
     enable: "Activar Face ID",
     unlock: "Desbloquear con Face ID",
     setting: "Desbloquear con Face ID",
+    Icon: FaceIdIcon,
   },
   "touch-id": {
     offer: "Protege Fidy con Touch ID",
     enable: "Activar Touch ID",
     unlock: "Desbloquear con Touch ID",
     setting: "Desbloquear con Touch ID",
+    Icon: FingerPrintIcon,
   },
   fingerprint: {
     offer: "Protege Fidy con tu huella",
     enable: "Activar huella",
     unlock: "Desbloquear con tu huella",
     setting: "Desbloquear con huella",
+    Icon: FingerPrintIcon,
   },
 };
 
 const settingIconSize = 24;
 
-const longestSettingWord = 104;
+const longestSettingWordWidth = 104;
 
 const switchThumb = "#FFFFFF";
 
@@ -72,12 +81,15 @@ const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string 
       ),
   });
 
-export const OfferScreen = ({
-  state,
-  onAnswer,
-}: Readonly<{ state: AppLockState; onAnswer: (accepted: boolean) => void }>): JSX.Element => (
-  <Screen id="lock-offer">
-    <Mascot />
+type OverlayProps = Readonly<{
+  state: AppLockState;
+  onAnswer: (accepted: boolean) => void;
+  onUnlock: () => void;
+  onLogout: () => void;
+}>;
+
+const Offer = ({ state, onAnswer }: Pick<OverlayProps, "state" | "onAnswer">): JSX.Element => (
+  <>
     <EntryHeading title={copy[state.kind].offer} />
     <Notice state={state} retry="Vuelve a intentarlo." />
     <Button kind="primary" label={copy[state.kind].enable} onPress={() => onAnswer(true)} />
@@ -86,20 +98,15 @@ export const OfferScreen = ({
         Ahora no
       </Link>
     </View>
-  </Screen>
+  </>
 );
 
-export const LockScreen = ({
+const Lock = ({
   state,
   onUnlock,
   onLogout,
-}: Readonly<{
-  state: AppLockState;
-  onUnlock: () => void;
-  onLogout: () => void;
-}>): JSX.Element => (
-  <Screen id="locked">
-    <Mascot />
+}: Pick<OverlayProps, "state" | "onUnlock" | "onLogout">): JSX.Element => (
+  <>
     <EntryHeading title="Desbloquea Fidy" />
     <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
     <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
@@ -108,7 +115,7 @@ export const LockScreen = ({
         {logoutLabel(state)}
       </Link>
     </Footer>
-  </Screen>
+  </>
 );
 
 const openingLabel = "Abriendo Fidy";
@@ -125,12 +132,23 @@ const Opening = (): JSX.Element => (
   </AnnouncedOnIos>
 );
 
-export const Cover = ({ opening }: Readonly<{ opening: boolean }>): JSX.Element => (
-  <Screen id="cover">
-    <Mascot />
-    {opening ? <Opening /> : null}
-  </Screen>
-);
+const overlayIds = { Offer: "lock-offer", Lock: "locked", None: "cover" } as const;
+
+export const Overlay = ({ state, onAnswer, onUnlock, onLogout }: OverlayProps): JSX.Element => {
+  const shown = state.cover === "None" ? state.screen : "None";
+
+  return (
+    <Screen id={overlayIds[shown]}>
+      <Mascot />
+      {Match.value(shown).pipe(
+        Match.when("Offer", () => <Offer state={state} onAnswer={onAnswer} />),
+        Match.when("Lock", () => <Lock state={state} onUnlock={onUnlock} onLogout={onLogout} />),
+        Match.when("None", () => (state.cover === "Opening" ? <Opening /> : null)),
+        Match.exhaustive
+      )}
+    </Screen>
+  );
+};
 
 const UnlockSetting = ({
   state,
@@ -138,20 +156,21 @@ const UnlockSetting = ({
 }: Readonly<{ state: AppLockState; onChange: (enabled: boolean) => void }>): JSX.Element => {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const Icon = state.kind === "face-id" ? FaceIdIcon : FingerPrintIcon;
+  const { setting, Icon } = copy[state.kind];
   const enabled = state.protection === "On";
 
   return (
     <Control
       testID="unlock-setting"
       accessibilityRole="switch"
-      accessibilityLabel={copy[state.kind].setting}
+      accessibilityLabel={setting}
       accessibilityState={{ checked: enabled }}
       onPress={() => onChange(!enabled)}
       style={({ pressed }) => ({
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
+        alignContent: "center",
         gap: spacing.md,
         minHeight: control.recordRowHeight,
         paddingVertical: spacing.sm,
@@ -164,10 +183,10 @@ const UnlockSetting = ({
         tone="primary"
         style={{
           flex: 1,
-          minWidth: longestSettingWord * Math.min(fontScale, largestFontScale.body),
+          minWidth: longestSettingWordWidth * Math.min(fontScale, largestFontScale.body),
         }}
       >
-        {copy[state.kind].setting}
+        {setting}
       </Text>
       <Switch
         {...decorative}

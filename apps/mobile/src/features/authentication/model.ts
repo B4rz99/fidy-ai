@@ -23,6 +23,7 @@ import {
   WebSessionOwner,
   sessionAtom,
   sessionEndedAtom,
+  startedByLoginAtom,
 } from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
@@ -84,6 +85,10 @@ export const signedInAtom = Atom.make(
   (get): boolean =>
     Predicate.isTagged(get(sessionAtom), "SignedIn") &&
     !Predicate.isTagged(get(authenticationAtom), "RecoveryCode")
+);
+
+export const justLoggedInAtom = Atom.make(
+  (get): boolean => get(signedInAtom) && get(startedByLoginAtom)
 );
 
 const currentInstantAtom = Atom.make(

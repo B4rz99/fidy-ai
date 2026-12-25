@@ -6,11 +6,12 @@ model.
 
 ## The gate
 
-- Unlock is off by default. The code calls the setting protection. When it is on, `BearerCustody` in
+- Unlock is off by default. State and commands call the setting protection. When it is on, `BearerCustody` in
   `src/session` gives transport no bearer until the phone confirms the User in this run of the app,
   so a locked app asks the server for nothing. The gate is a check on this phone. The server never
   hears about it, and it never counts as authority or freshness.
-- Fidy locks when it opens and after one minute or more in the background, and asks for the
+- Fidy locks when it opens and after one minute or more out of the front, which includes the app
+  switcher, Control Center and a call, but not a system sheet that Fidy opened. It asks for the
   biometric check when it comes to the front locked. Custody closes the gate by itself after the
   minute, so a request that wakes up before the lock is on screen gets no bearer. The time away is
   the longer of the phone's clock and its monotonic clock, and a clock set back locks at once.
@@ -20,7 +21,8 @@ model.
   passcode can enroll their own and unlock Fidy.
 - When secure storage cannot be read, nothing uses the bearer, the last known setting still locks,
   and logging out fails instead of claiming that the session ended. The last known setting also
-  locks when the phone loses the stored session without a logout.
+  locks when the phone loses the stored session without a logout; the next unlock then ends the
+  session in the app and shows the login.
 - Logging out is the only use of the stored bearer while the app is locked. It revokes the
   WebSession, so a User who cannot pass the gate can still leave.
 - Only biometrics unlock Fidy. The phone's passcode does not, and on Android neither does face
@@ -52,24 +54,28 @@ model.
   or fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
   unless the User once said "Ahora no". It reads "Cerrando sesión…" while the server answers, and
   tapping it again does nothing. If the server cannot be reached, the session stays and the screen
-  says "No pudimos cerrar sesión" until the User tries something else, leaves Fidy or closes
-  Ajustes. A logout that fails after the User left the screen or the app says so the next time
-  Ajustes or the lock shows. A tap anywhere on the row changes the toggle, and a failed check there
+  says "No pudimos cerrar sesión" until the User tries something else, closes Ajustes or leaves Fidy
+  with the notice in view. A logout that fails anywhere else, or while Fidy is covered, says so the
+  next time Ajustes or the lock shows. A tap anywhere on the row changes the toggle, and a failed check there
   shows no notice.
 
 The system prompt says "Desbloquea Fidy" on the lock and "Confirma que eres tú" when the User
 changes the setting; Face ID shows neither.
 
-Screen readers move to the heading of the offer and the lock when they appear.
+Screen readers move to the heading of the offer and the lock when they appear, and what is under
+them or the cover is hidden from them. Android moves keyboard focus to covered controls, so there the
+screens below also take `display: "none"` while Fidy is in front; on iOS that would lose their scroll
+position. Android's Back button leaves Fidy instead of moving the screens below.
 
 The texts say Face ID, Touch ID or, on Android, "huella".
 
 ## Android's recent apps
 
-Android reports no inactive state. `app.config.ts` therefore makes the activity say when another one,
-such as recent apps, takes the front, and the presence adapter reads that as inactive, so the card
-of a Fidy just left shows the cover, as on iOS. Menus and the biometric prompt belong to no other
-activity and do not count. In split screen Fidy stays visible while the User is in the other app.
+React Native reports no inactive state on Android. `app.config.ts` therefore makes the activity say,
+from Android 10, when another one takes the front, such as recent apps or the other half of a split
+screen, and the presence adapter reads that as inactive, so the card of a Fidy just left shows the
+cover, as on iOS. Older versions pause the activity instead, which React Native reports as
+background. Menus and the biometric prompt belong to no other activity and do not count.
 
 For later visits Android keeps a picture that it takes itself, without waiting for the cover.
 `app.config.ts` turns that picture off: from Android 13 with `setRecentsScreenshotEnabled(false)`,

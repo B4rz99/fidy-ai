@@ -35,9 +35,9 @@ const followRegistries = (changed: () => void): Effect.Effect<void, never, Nativ
       });
 
     yield* lock.refresh;
+    yield* Effect.forkChild(followPresence);
     yield* owner.state;
     yield* publish(yield* owner.registry);
-    yield* Effect.forkChild(followPresence);
     yield* Stream.runForEach(owner.registries, publish);
   });
 

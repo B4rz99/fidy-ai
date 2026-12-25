@@ -11,9 +11,8 @@ const hideRecentsPreview = `    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES
 
 const reportFront = `  override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
     super.onTopResumedActivityChanged(isTopResumedActivity)
-    if (isTopResumedActivity || !isInMultiWindowMode) {
-      reactHost?.currentReactContext?.emitDeviceEvent("topResumedActivityChanged", isTopResumedActivity)
-    }
+    reactHost?.currentReactContext?.takeIf { it.hasActiveReactInstance() }
+      ?.emitDeviceEvent("topResumedActivityChanged", isTopResumedActivity)
   }`;
 
 const insertAfter =

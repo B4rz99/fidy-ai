@@ -27,6 +27,7 @@ import {
   ChooseIntent,
   Choosing,
   RecoveryCode,
+  SessionEnded,
   Waiting,
 } from "@/features/authentication/contract";
 import { OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
@@ -440,10 +441,25 @@ it.layer(
       proxy.answerNext(logoutPath, unavailable);
       yield* Effect.flip(app.does(Logout.make({})));
       yield* app.does(Open.make({ route: Movimientos.make({}) }));
+      yield* app.leavesWhile(() => undefined);
 
       const settings = yield* app.does(Open.make({ route: Ajustes.make({}) }));
 
       expect(settings.lock.notice).toBe("LogoutFailed");
+    })
+  );
+
+  it.effect("keeps a logout that failed while Ajustes was covered", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* protectedPhone;
+
+      yield* app.does(Open.make({ route: Ajustes.make({}) }));
+      proxy.answerNext(logoutPath, unavailable);
+      yield* app.becomes("inactive");
+      yield* Effect.flip(app.does(Logout.make({})));
+      yield* app.becomes("background");
+
+      expect((yield* app.becomes("active")).lock.notice).toBe("LogoutFailed");
     })
   );
 
@@ -565,6 +581,48 @@ it.layer(
     })
   );
 
+  it.effect("locks after a minute in the app switcher, but not behind the phone's prompt", () =>
+    Effect.gen(function* () {
+      const { time, app } = yield* protectedPhone;
+
+      yield* app.senses("wait");
+
+      const turningOff = yield* Effect.forkScoped(
+        app.does(SetProtection.make({ enabled: false })),
+        { startImmediately: true }
+      );
+
+      yield* app.becomes("inactive");
+      time.setForward("60 seconds");
+      yield* app.senses("cancel");
+      yield* Fiber.join(turningOff);
+
+      expect((yield* app.becomes("active")).lock.screen).toBe("None");
+
+      yield* app.becomes("inactive");
+      time.setForward("60 seconds");
+
+      expect((yield* app.becomes("active")).lock.screen).toBe("Lock");
+    })
+  );
+
+  it.effect("asks the phone once when the User taps again while it answers", () =>
+    Effect.gen(function* () {
+      const { app } = yield* protectedPhone;
+      const turnsOff = app.does(SetProtection.make({ enabled: false }));
+
+      yield* app.senses("wait");
+
+      const first = yield* Effect.forkScoped(turnsOff, { startImmediately: true });
+
+      expect((yield* turnsOff).lock.protection).toBe("On");
+
+      yield* app.senses("match");
+
+      expect((yield* Fiber.join(first)).lock.protection).toBe("Off");
+    })
+  );
+
   it.effect("asks for the User at once when it locks after a minute away", () =>
     Effect.gen(function* () {
       const { time, app } = yield* protectedPhone;
@@ -655,6 +713,19 @@ it.layer(
       const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
 
       expect(back.lock).toMatchObject({ screen: "Lock", protection: "On" });
+
+      yield* app.senses("match");
+
+      const unlocked = yield* app.does(Unlock.make({}));
+
+      expect(unlocked.session).toEqual(signedOut);
+      expect(unlocked.authentication).toEqual(
+        Choosing.make({ intent: "login", notice: SessionEnded.make({}) })
+      );
+      expect((yield* app.does(Login.make({ as: "bob" }))).lock).toMatchObject({
+        screen: "Offer",
+        protection: "Off",
+      });
     })
   );
 
@@ -674,9 +745,14 @@ it.layer(
 
       const gate = yield* Effect.gen(function* () {
         const custody = yield* BearerCustody.make;
-        const storing = yield* Effect.forkScoped(custody.setProtection(true));
 
+        yield* Effect.forkScoped(custody.gate);
         yield* Deferred.await(asked);
+
+        const storing = yield* Effect.forkScoped(custody.setProtection(true), {
+          startImmediately: true,
+        });
+
         yield* custody.startAbsence(Duration.minutes(1));
         time.setForward("60 seconds");
 

@@ -1,11 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Effect, Match } from "effect";
-import type { JSX, ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Effect } from "effect";
+import type { JSX, ReactNode, RefCallback } from "react";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { run } from "@/native/app-runtime";
-import type { AppLockState } from "./contract";
 import { AppLockModel, appLockAtom } from "./model";
-import { Cover, LockScreen, OfferScreen, SettingsScreen } from "./screen";
+import { Overlay, SettingsScreen } from "./screen";
 
 const withModel = <A, E>(
   use: (model: AppLockModel["Service"]) => Effect.Effect<A, E>
@@ -21,33 +20,33 @@ const changeProtection = (enabled: boolean): void =>
 
 const logout = (): void => run(withModel((model) => model.logout).pipe(Effect.ignore));
 
-const Overlay = ({ state }: Readonly<{ state: AppLockState }>): JSX.Element => {
-  if (state.cover !== "None") return <Cover opening={state.cover === "Opening"} />;
+const leaveOnBack: RefCallback<unknown> = () => {
+  const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+    BackHandler.exitApp();
 
-  return Match.value(state.screen).pipe(
-    Match.when("Lock", () => <LockScreen state={state} onUnlock={unlock} onLogout={logout} />),
-    Match.when("Offer", () => <OfferScreen state={state} onAnswer={answerOffer} />),
-    Match.when("None", () => <></>),
-    Match.exhaustive
-  );
+    return true;
+  });
+
+  return () => subscription.remove();
 };
 
 export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => {
   const state = useAtomValue(appLockAtom);
-  const hidden = state.cover !== "None" || state.screen !== "None";
+  const covered = state.cover !== "None" || state.screen !== "None";
+  const withinKeyboardReach = Platform.OS === "android" && covered && state.cover !== "Away";
 
   return (
     <View style={{ flex: 1 }}>
       <View
-        style={{ flex: 1 }}
-        accessibilityElementsHidden={hidden}
-        importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+        style={{ flex: 1, display: withinKeyboardReach ? "none" : "flex" }}
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
       >
         {children}
       </View>
-      {hidden ? (
-        <View style={StyleSheet.absoluteFill}>
-          <Overlay state={state} />
+      {covered ? (
+        <View ref={leaveOnBack} style={StyleSheet.absoluteFill}>
+          <Overlay state={state} onAnswer={answerOffer} onUnlock={unlock} onLogout={logout} />
         </View>
       ) : null}
     </View>

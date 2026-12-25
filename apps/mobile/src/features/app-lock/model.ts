@@ -13,13 +13,14 @@ import {
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import {
   authenticationAtom,
+  justLoggedInAtom,
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
 import type { SessionFailure, SessionState } from "@/session/contract";
 import { BearerCustody, type Gate } from "@/session/custody";
 import type { AppRoute } from "@/navigation/routes";
-import { WebSessionOwner, loggingOutAtom, sessionAtom, startedByLoginAtom } from "@/session/owner";
+import { WebSessionOwner, loggingOutAtom, sessionAtom } from "@/session/owner";
 import {
   type AppLockState,
   Biometrics,
@@ -53,7 +54,7 @@ const deviceAtom = Atom.make((get): Device =>
   Option.getOrElse(get(readDeviceAtom), () => unreadDevice)
 );
 
-type SystemSheet = "None" | "Login" | "Prompt" | "AnsweredPrompt";
+type SystemSheet = "None" | "Login" | "Prompt";
 
 type Front = Readonly<{ presence: Presence; sheet: SystemSheet; opening: boolean }>;
 
@@ -97,9 +98,9 @@ const screenAtom = Atom.make((get): AppLockState["screen"] => {
   if (get(lockedAtom)) return "Lock";
 
   const { enrolled, declined, isProtected } = get(deviceAtom);
-  const loggedIn = get(startedByLoginAtom) && get(signedInAtom) && !get(offerClosedAtom);
+  const offers = get(justLoggedInAtom) && !get(offerClosedAtom);
 
-  return loggedIn && enrolled && !declined && !isProtected ? "Offer" : "None";
+  return offers && enrolled && !declined && !isProtected ? "Offer" : "None";
 });
 
 const shownNoticeAtom = Atom.make((get) =>
@@ -212,9 +213,9 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
       );
     }
 
-    const enrolledSince = phone.enrolled && Option.exists(known, ({ enrolled }) => !enrolled);
+    const newlyEnrolled = phone.enrolled && Option.exists(known, ({ enrolled }) => !enrolled);
 
-    if (enrolledSince && (yield* read(deps, signedInAtom))) {
+    if (newlyEnrolled && (yield* read(deps, signedInAtom))) {
       yield* deps.owner.writeIfCurrent(registry, offerClosedAtom, true);
     }
 
@@ -238,16 +239,10 @@ const claimPrompt = (deps: Dependencies): Effect.Effect<Prompt, Unconfirmed> =>
   });
 
 const closePrompt = (deps: Dependencies, prompt: Prompt): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    const open = yield* Ref.getAndUpdate(
-      deps.prompt,
-      Option.filter((current) => current !== prompt)
-    );
-
-    if (!Option.contains(open, prompt)) return;
-
-    yield* updateFront(deps, { sheet: "AnsweredPrompt" });
-  });
+  Ref.update(
+    deps.prompt,
+    Option.filter((current) => current !== prompt)
+  );
 
 const abandonPrompt = ({ prompt }: Dependencies): Effect.Effect<void> =>
   prompt.pipe(
@@ -286,6 +281,12 @@ const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =
   Effect.gen(function* () {
     yield* coverUntilInFront(deps);
     yield* deps.custody.openGate;
+
+    if ((yield* deps.custody.gate) === "Missing") {
+      yield* deps.owner.endIfCurrent(registry);
+
+      return yield* refreshWith(deps);
+    }
 
     const unlocked = deps.owner.writeIfCurrent(registry, lockedAtom, false);
 
@@ -397,17 +398,26 @@ const returnWith = (deps: Dependencies): Effect.Effect<void> =>
     if (yield* Ref.getAndSet(deps.unasked, false)) yield* askToUnlock(deps);
   });
 
-const changePresenceWith = (deps: Dependencies): ((presence: Presence) => Effect.Effect<void>) =>
-  Effect.fn("AppLockModel.changePresence")(function* (presence: Presence) {
-    if (presence === "active") return yield* returnWith(deps);
+const leaveFor = (deps: Dependencies, presence: Exclude<Presence, "active">): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const uncovered = (yield* read(deps, coverAtom)) === "None";
 
-    if (presence === "background") {
-      yield* deps.custody.startAbsence(lockingAbsence);
-      yield* clearNotice(deps);
-    }
+    const showsNotices =
+      (yield* Ref.get(deps.inSettings)) || (yield* read(deps, screenAtom)) !== "None";
 
     yield* arriveAt(deps, presence);
+
+    if (!(yield* read(deps, isAwayAtom))) return;
+
+    yield* deps.custody.startAbsence(lockingAbsence);
+
+    if (uncovered && showsNotices) yield* clearNotice(deps);
   });
+
+const changePresenceWith = (deps: Dependencies): ((presence: Presence) => Effect.Effect<void>) =>
+  Effect.fn("AppLockModel.changePresence")((presence: Presence) =>
+    presence === "active" ? returnWith(deps) : leaveFor(deps, presence)
+  );
 
 const followRouteWith = (deps: Dependencies): ((route: AppRoute) => Effect.Effect<void>) =>
   Effect.fn("AppLockModel.followRoute")(function* (route: AppRoute) {

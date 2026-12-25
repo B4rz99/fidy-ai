@@ -100,10 +100,12 @@ with the same `AppState` as headless mode. Login approval is forwarded back to t
 approves through the fixture seam. The bridge reconnects every second for as long as the
 development build runs, so a CLI started later still finds the app. An Android device reaches Metro,
 the API, the fixtures and the CLI through `adb reverse` on ports 8081, 4176, 4177 and 4178, which
-works before the device has a network. The bridge exposes financial state, so it is loaded only behind
-`__DEV__`; `bun run check:store-bundle` exports production iOS and Android bundles and fails if
-either contains it, after proving a development bundle does. Development builds read the API from
-the local server; store builds read `extra.apiOrigin` from `app.config.ts`.
+works before the device has a network. The CI emulator has 4 GB of RAM because `adbd` sends each packet
+from one contiguous 128 KB block; with the default 2.5 GB that allocation can fail and drop every `adb`
+connection. The bridge exposes financial state, so it is loaded only behind `__DEV__`;
+`bun run check:store-bundle` exports production iOS and Android bundles and fails if either contains
+it, after proving a development bundle does. Development builds read the API from the local server;
+store builds read `extra.apiOrigin` from `app.config.ts`.
 
 React Native's fetch exposes no response body stream, so `src/transport` bounds a native response
 after buffering it; a `Content-Length` over the bound is refused before reading. Headless reads

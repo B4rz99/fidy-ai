@@ -13,7 +13,7 @@ type GateState = Readonly<{
   leftAt: Option.Option<Moment>;
 }>;
 
-const lockingAbsence = Duration.minutes(1);
+const lockingAbsence = Duration.fromInputUnsafe("5 minutes");
 
 const isLongEnough = Duration.isGreaterThanOrEqualTo(lockingAbsence);
 

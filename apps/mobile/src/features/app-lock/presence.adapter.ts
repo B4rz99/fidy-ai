@@ -5,12 +5,12 @@ import { AppLockModel } from "./model";
 
 const presenceOf = Schema.decodeUnknownOption(Presence);
 
-const topActivityChanged = "topResumedActivityChanged";
+const activityFrontChanged = "activityFrontChanged";
 
-const androidActivity = { isTop: true };
+const androidActivity = { isInFront: true };
 
-DeviceEventEmitter.addListener(topActivityChanged, (isTop: boolean) => {
-  androidActivity.isTop = isTop;
+DeviceEventEmitter.addListener(activityFrontChanged, (isInFront: boolean) => {
+  androidActivity.isInFront = isInFront;
 });
 
 export const followPresence: Effect.Effect<void, never, AppLockModel> = Effect.gen(function* () {
@@ -19,12 +19,16 @@ export const followPresence: Effect.Effect<void, never, AppLockModel> = Effect.g
 
   const follow = (): void => {
     Option.map(presenceOf(AppState.currentState), (status) =>
-      run(model.changePresence(decidePresence({ status, isTopActivity: androidActivity.isTop })))
+      run(
+        model.changePresence(
+          decidePresence({ status, isActivityInFront: androidActivity.isInFront })
+        )
+      )
     );
   };
 
   AppState.addEventListener("change", follow);
-  DeviceEventEmitter.addListener(topActivityChanged, follow);
+  DeviceEventEmitter.addListener(activityFrontChanged, follow);
 
   follow();
 });

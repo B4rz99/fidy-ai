@@ -21,6 +21,7 @@ const unlockUnavailable: AppLockState = {
   kind: "face-id",
   protection: "Unavailable",
   covered: false,
+  asking: false,
   loggingOut: false,
 };
 

@@ -9,10 +9,25 @@ const hideRecentsPreviewKotlin = `    if (Build.VERSION.SDK_INT >= Build.VERSION
       window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }`;
 
-const reportFrontKotlin = `  override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
-    super.onTopResumedActivityChanged(isTopResumedActivity)
+const reportFrontKotlin = `  private var isTopResumed = true
+
+  private fun reportFront() {
     reactHost?.currentReactContext?.takeIf { it.hasActiveReactInstance() }
-      ?.emitDeviceEvent("topResumedActivityChanged", isTopResumedActivity)
+      ?.emitDeviceEvent("activityFrontChanged", isTopResumed || isInMultiWindowMode)
+  }
+
+  override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+    super.onTopResumedActivityChanged(isTopResumedActivity)
+    isTopResumed = isTopResumedActivity
+    reportFront()
+  }
+
+  override fun onMultiWindowModeChanged(
+    isInMultiWindowMode: Boolean,
+    newConfig: android.content.res.Configuration
+  ) {
+    super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+    reportFront()
   }`;
 
 const insertAfter =
@@ -57,7 +72,10 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-font",
     "expo-apple-authentication",
-    ["expo-local-authentication", { faceIDPermission: "Fidy usa Face ID para abrir tu cuenta." }],
+    [
+      "expo-local-authentication",
+      { faceIDPermission: "Fidy usa Face ID para desbloquear la app." },
+    ],
   ],
   extra: { apiOrigin: "https://api.fidyapp.com" },
 };

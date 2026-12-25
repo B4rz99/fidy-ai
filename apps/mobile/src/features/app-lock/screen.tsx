@@ -1,16 +1,9 @@
-import { Match, Option } from "effect";
+import { Option } from "effect";
 import type { ComponentProps, JSX } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  Switch,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { ScrollView, Switch, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
-import { EntryHeading, Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { EntryHeading, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
 import { Button, Link, pressedOpacity } from "@/ui/button";
 import { Control } from "@/ui/control";
 import { decorative } from "@/ui/decorative";
@@ -18,7 +11,8 @@ import { FaceIdIcon, FingerPrintIcon } from "@/ui/icon";
 import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
-import { control, largestFontScale, spacing } from "@/ui/tokens";
+import { control, largestFontScale, rounded, spacing } from "@/ui/tokens";
+import { BlurredInicio } from "./blurred-inicio";
 import type { AppLockState, BiometryKind } from "./contract";
 
 type BiometryLook = Readonly<{
@@ -114,22 +108,37 @@ const Offer = ({
   </>
 );
 
-const Lock = ({
+const LockActions = ({
   state,
   onUnlock,
   onLogout,
-}: Pick<EntryProps, "state" | "onUnlock" | "onLogout">): JSX.Element => (
-  <>
-    <EntryHeading title="Desbloquea Fidy" />
-    <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
-    <Button kind="primary" label={looks[state.kind].unlock} onPress={onUnlock} />
-    <Footer>
-      <Link accessibilityRole="button" onPress={onLogout} {...whileLoggingOut(state)}>
-        {logoutLabel(state)}
-      </Link>
-    </Footer>
-  </>
-);
+}: Pick<EntryProps, "state" | "onUnlock" | "onLogout">): JSX.Element => {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      style={{
+        marginTop: "auto",
+        gap: spacing.md,
+        paddingTop: screenPadding,
+        paddingHorizontal: screenPadding,
+        paddingBottom: insets.bottom + spacing.md,
+        borderTopLeftRadius: rounded.card,
+        borderTopRightRadius: rounded.card,
+        backgroundColor: palette.surface,
+      }}
+    >
+      <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
+      <Button kind="primary" label={looks[state.kind].unlock} onPress={onUnlock} />
+      <View style={{ alignItems: "center" }}>
+        <Link accessibilityRole="button" onPress={onLogout} {...whileLoggingOut(state)}>
+          {logoutLabel(state)}
+        </Link>
+      </View>
+    </View>
+  );
+};
 
 const openingLabel = "Abriendo Fidy";
 
@@ -140,26 +149,33 @@ const Opening = (): JSX.Element => (
     accessibilityRole="progressbar"
     accessibilityLabel={openingLabel}
     accessibilityLiveRegion="polite"
-  >
-    <ActivityIndicator color={usePalette().text} />
-  </AnnouncedOnIos>
+    style={{ flex: 1 }}
+  />
 );
 
-const entryIds = { Offer: "lock-offer", Lock: "locked", Opening: "opening" } as const;
+export const EntryScreen = ({ screen, ...props }: EntryProps): JSX.Element => {
+  const palette = usePalette();
 
-export const EntryScreen = ({ screen, ...props }: EntryProps): JSX.Element => (
-  <Screen id={entryIds[screen]}>
-    <Mascot />
-    {Match.value(screen).pipe(
-      Match.when("Offer", () => <Offer {...props} />),
-      Match.when("Lock", () => <Lock {...props} />),
-      Match.when("Opening", () => <Opening />),
-      Match.exhaustive
-    )}
-  </Screen>
-);
+  if (screen === "Offer") {
+    return (
+      <Screen id="lock-offer">
+        <Mascot />
+        <Offer {...props} />
+      </Screen>
+    );
+  }
 
-const isAndroid = Platform.OS === "android";
+  return (
+    <View
+      testID={screen === "Lock" ? "locked" : "opening"}
+      style={{ flex: 1, backgroundColor: palette.canvas }}
+    >
+      <BlurredInicio />
+      {screen === "Opening" ? <Opening /> : null}
+      {screen === "Lock" && !props.state.asking ? <LockActions {...props} /> : null}
+    </View>
+  );
+};
 
 const UnlockSetting = ({
   state,
@@ -171,13 +187,8 @@ const UnlockSetting = ({
   const enabled = state.protection === "On";
 
   return (
-    <Control
-      testID="unlock-setting"
-      accessibilityRole="switch"
-      accessibilityLabel={setting}
-      accessibilityState={{ checked: enabled }}
-      onPress={() => onChange(!enabled)}
-      style={({ pressed }) => ({
+    <View
+      style={{
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
@@ -185,11 +196,11 @@ const UnlockSetting = ({
         gap: spacing.md,
         minHeight: control.recordRowHeight,
         paddingVertical: spacing.sm,
-        opacity: pressed ? pressedOpacity : 1,
-      })}
+      }}
     >
       <Icon size={settingIconSize} color={palette.text} />
       <Text
+        {...decorative}
         variant="body"
         tone="primary"
         style={{
@@ -199,10 +210,10 @@ const UnlockSetting = ({
       >
         {setting}
       </Text>
-      <View pointerEvents={isAndroid ? "none" : "auto"} style={{ marginLeft: "auto" }}>
+      <View style={{ marginLeft: "auto" }}>
         <Switch
-          {...decorative}
-          disabled={isAndroid}
+          testID="unlock-setting"
+          accessibilityLabel={setting}
           value={enabled}
           onValueChange={onChange}
           thumbColor={switchThumb}
@@ -210,7 +221,7 @@ const UnlockSetting = ({
           ios_backgroundColor={palette.disabledFill}
         />
       </View>
-    </Control>
+    </View>
   );
 };
 

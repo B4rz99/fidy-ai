@@ -11,6 +11,7 @@ export type LockNotice = typeof LockNotice.Type;
 export const AppLockState = Schema.Struct({
   screen: Schema.Literals(["App", "Offer", "Lock", "Opening"]),
   covered: Schema.Boolean,
+  asking: Schema.Boolean,
   kind: BiometryKind,
   protection: Schema.Literals(["Unavailable", "Off", "On"]),
   notice: Schema.optionalKey(LockNotice),
@@ -25,9 +26,9 @@ export type Presence = typeof Presence.Type;
 
 export const decidePresence = ({
   status,
-  isTopActivity,
-}: Readonly<{ status: Presence; isTopActivity: boolean }>): Presence =>
-  status === "active" && !isTopActivity ? "inactive" : status;
+  isActivityInFront,
+}: Readonly<{ status: Presence; isActivityInFront: boolean }>): Presence =>
+  status === "active" && !isActivityInFront ? "inactive" : status;
 
 export type ConfirmationPurpose = "Unlock" | "ChangeSetting";
 

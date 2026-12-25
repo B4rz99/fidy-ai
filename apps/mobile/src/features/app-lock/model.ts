@@ -33,7 +33,7 @@ import {
   type Unconfirmed,
 } from "./contract";
 
-type SystemSheet = "None" | "Login" | "Prompt";
+type SystemSheet = "None" | "Login" | "Prompt" | "Passed";
 
 type Facts = Readonly<{
   presence: Presence;
@@ -41,6 +41,7 @@ type Facts = Readonly<{
   isProtected: boolean;
   isLocked: boolean;
   isOpening: boolean;
+  checkEnded: boolean;
   kind: BiometryKind;
   enrolled: Option.Option<boolean>;
   offerClosed: boolean;
@@ -53,6 +54,7 @@ const firstFacts: Facts = {
   isProtected: false,
   isLocked: false,
   isOpening: false,
+  checkEnded: false,
   kind: "fingerprint",
   enrolled: Option.none(),
   offerClosed: false,
@@ -66,23 +68,30 @@ const factsAtom: Atom.Writable<Facts, Partial<Facts>> = Atom.writable(
 
 const isEnrolled = ({ enrolled }: Facts): boolean => Option.contains(enrolled, true);
 
+const isStillOpening = ({ isOpening, sheet, presence }: Facts): boolean =>
+  isOpening || (sheet === "Passed" && presence !== "active");
+
+const canOffer = (facts: Facts): boolean =>
+  isEnrolled(facts) && !facts.isProtected && !facts.offerClosed;
+
 const screenAtom = Atom.make((get): AppLockState["screen"] => {
   const facts = get(factsAtom);
 
   if (facts.isLocked) return "Lock";
 
-  if (facts.isOpening) return "Opening";
+  if (isStillOpening(facts)) return "Opening";
 
   const loggedInThisRun = get(signedInAtom) && get(startedByLoginAtom);
-  const canOffer = isEnrolled(facts) && !facts.isProtected && !facts.offerClosed;
 
-  return loggedInThisRun && canOffer ? "Offer" : "App";
+  return loggedInThisRun && canOffer(facts) ? "Offer" : "App";
 });
 
 const coveredAtom = Atom.make((get): boolean => {
   const { presence, sheet } = get(factsAtom);
 
-  if (presence !== "inactive" || sheet === "Prompt") return presence === "background";
+  if (presence !== "inactive" || sheet === "Prompt" || sheet === "Passed") {
+    return presence === "background";
+  }
 
   const showsUser =
     Predicate.isTagged(get(sessionAtom), "SignedIn") ||
@@ -103,6 +112,7 @@ export const appLockAtom = Atom.make((get): AppLockState => {
   return {
     screen: get(screenAtom),
     covered: get(coveredAtom),
+    asking: facts.isLocked && !facts.checkEnded,
     kind: facts.kind,
     protection: protectionOf(facts),
     loggingOut: get(loggingOutAtom),
@@ -187,24 +197,44 @@ const confirm = (
 
 const notConfirmed: OwnFacts = { notice: Option.some("NotConfirmed") };
 
+const afterPassing = (
+  deps: Deps,
+  registry: Registry,
+  { isOpening, step }: Readonly<{ isOpening: boolean; step: Effect.Effect<void> }>
+): Effect.Effect<void> => {
+  const settle = Effect.gen(function* () {
+    const isInFront = (yield* Ref.get(deps.presence)) === "active";
+
+    yield* publishTo(
+      deps,
+      registry,
+      isInFront ? { isOpening: false, sheet: "None" } : { isOpening: false }
+    );
+  });
+
+  return publishTo(deps, registry, { sheet: "Passed", isOpening }).pipe(
+    Effect.andThen(step),
+    Effect.ensuring(settle)
+  );
+};
+
 const open = (deps: Deps, registry: Registry): Effect.Effect<void> =>
   Effect.gen(function* () {
     const isLoaded = Predicate.isTagged(yield* read(deps, sessionAtom), "SignedIn");
 
-    yield* publishTo(deps, registry, { sheet: "None", isOpening: !isLoaded });
+    const step = Effect.gen(function* () {
+      const hasSession = yield* deps.custody.pass;
 
-    const hasSession = yield* deps.custody.pass;
+      yield* publishTo(deps, registry, {});
 
-    yield* publishTo(deps, registry, {});
+      yield* deps.navigator.observe(Inicio.make({}));
 
-    yield* deps.navigator.observe(Inicio.make({}));
+      if (!hasSession) yield* deps.owner.endIfCurrent(registry);
+      else if (!isLoaded) yield* deps.owner.state;
+    }).pipe(Effect.catch(() => publishTo(deps, registry, notConfirmed)));
 
-    if (!hasSession) yield* deps.owner.endIfCurrent(registry);
-    else if (!isLoaded) yield* deps.owner.state;
-  }).pipe(
-    Effect.catch(() => publishTo(deps, registry, notConfirmed)),
-    Effect.ensuring(publishTo(deps, registry, { isOpening: false }))
-  );
+    yield* afterPassing(deps, registry, { isOpening: !isLoaded, step });
+  });
 
 const unlockWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
@@ -213,12 +243,13 @@ const unlockWith = (deps: Deps): Effect.Effect<void> =>
     if (!registry.get(factsAtom).isLocked) return;
 
     yield* Ref.set(deps.owesPrompt, false);
+    yield* publishTo(deps, registry, { checkEnded: false });
 
     yield* confirm(deps, {
       purpose: "Unlock",
       onConfirmed: open(deps, registry),
       onFailed: publishTo(deps, registry, notConfirmed),
-    });
+    }).pipe(Effect.ensuring(publishTo(deps, registry, { checkEnded: true })));
   }).pipe(Effect.withSpan("AppLockModel.unlock"));
 
 const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<void>) =>
@@ -241,7 +272,7 @@ const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<voi
       purpose: "ChangeSetting",
       onConfirmed:
         screen === "Offer"
-          ? Effect.andThen(publishTo(deps, registry, { sheet: "None" }), store)
+          ? afterPassing(deps, registry, { isOpening: false, step: store })
           : store,
       onFailed,
     });
@@ -270,7 +301,10 @@ const logoutWith = (deps: Deps): Effect.Effect<SessionState, SessionFailure> =>
 
 const comeBackWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
-    if (yield* deps.custody.comeBack) yield* Ref.set(deps.owesPrompt, true);
+    if (yield* deps.custody.comeBack) {
+      yield* Ref.set(deps.owesPrompt, true);
+      yield* publish(deps, { checkEnded: false });
+    }
 
     yield* publish(deps, { sheet: "None" });
     yield* refreshWith(deps);

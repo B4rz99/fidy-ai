@@ -6,7 +6,7 @@ redeems the pairing, keeps the returned bearer in secure storage, projects the s
 everything that uses the bearer, and supplies it to transport through `BearerSource`.
 
 - Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer
-  only after the User passed the check and while they have not been away for a minute; transport and
+  only after the User passed the check and while they have not been away for five minutes; transport and
   the owner read that, and get none when secure storage cannot be read. `storedIgnoringGate` serves
   two callers: logout, which must revoke the WebSession even when the app is locked, and the check
   that refuses a second login. Both fail when secure storage cannot be read. `gate` never fails: it

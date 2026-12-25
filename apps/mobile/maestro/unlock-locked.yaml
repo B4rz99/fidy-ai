@@ -9,7 +9,9 @@ name: Stay locked without the User
     visible:
       id: "locked"
     timeout: 30000
-- assertVisible: "Desbloquea Fidy"
+- extendedWaitUntil:
+    visible: "Desbloquear con .*"
+    timeout: 30000
 - assertVisible: "Cerrar sesión"
 - runFlow:
     when:

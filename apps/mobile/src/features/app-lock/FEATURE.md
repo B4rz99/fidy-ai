@@ -4,7 +4,7 @@ Unlocking Fidy with Face ID, Touch ID or a fingerprint, the cover that hides the
 switcher, and Ajustes. `AppLockModel` owns `appLockAtom`; the screens only render it and call the
 model.
 
-The root layout shows exactly one `screen`: the lock, the opening spinner, the offer, or the app.
+The root layout shows exactly one `screen`: the lock, the opening screen, the offer, or the app.
 While Fidy is locked the navigator is not mounted, so no screen with financial content exists behind
 the lock. The only thing drawn over a screen is the cover.
 
@@ -15,14 +15,14 @@ the lock. The only thing drawn over a screen is the cover.
   this run of the app, so a locked app asks the server for nothing. The server never hears about the
   gate, and it never counts as authority or freshness.
 - Custody works out whether Fidy is locked each time somebody asks: it is protected, and the User has
-  not passed the check or has been away for a minute or more. Custody never stores "locked", so a
+  not passed the check or has been away for five minutes or more. Custody never stores "locked", so a
   late answer cannot unlock Fidy; the screen shows the last answer the model published.
 - Fidy counts as away whenever it is not in front, which includes the app switcher, Control Center, a
-  call and a system sheet. A passed check starts the minute again. The time away is the longer of the
+  call and a system sheet. A passed check starts the five minutes again. The time away is the longer of the
   phone's clock and its monotonic clock, and a clock set back locks at once. Neither clock covers one
   case: the monotonic clock stops while the phone sleeps, so someone with the phone's passcode who
-  sets the clock to the minute after the User left keeps Fidy open.
-- Fidy asks for the biometric check by itself once when it opens and once after each minute away, as
+  sets the clock to just after the User left keeps Fidy open.
+- Fidy asks for the biometric check by itself once when it opens and once after each five minutes away, as
   soon as it is in front. Otherwise only the button asks.
 - The phone answers for any face or fingerprint enrolled on it at that moment. Someone with the
   passcode can enroll their own and unlock Fidy. The passcode itself does not unlock Fidy, and on
@@ -41,18 +41,21 @@ the lock. The only thing drawn over a screen is the cover.
   offer does not return; Ajustes can still turn unlock on. Biometrics enrolled later in the same run
   bring only the toggle. A cancelled confirmation leaves the offer as it was, and a failed one says
   "No pudimos confirmar que eres tú".
-- **Lock.** "Desbloquea Fidy". A cancelled check shows no notice. iOS shows its own "Cara no
-  reconocida" with a retry, so Fidy's notice appears when the phone gives up. After the check passes
-  on opening, a spinner shows until the User is loaded. After a minute away the app opens at the top
-  of Inicio, with the data it had already loaded.
+- **Lock.** Inicio, blurred, behind the phone's prompt, which opens by itself. It is a picture made
+  from example data (`assets/lock`, one per platform and color scheme), so nothing of the User's is
+  behind the blur. When the check is cancelled or fails, a sheet at the bottom brings the button that
+  asks again and "Cerrar sesión". A cancelled check shows no notice. iOS shows its own "Cara no
+  reconocida" with a retry, so Fidy's notice appears when the phone gives up. The picture stays until
+  the prompt is gone and, on opening, until the User is loaded. After five minutes away the app opens
+  at the top of Inicio, with the data it had already loaded.
 - **Cover.** Only the logo and the tití, whenever Fidy is not in front, with unlock on or off. iOS
   also reports the app as inactive behind a system sheet: the screen that opened the biometric prompt
   stays visible behind it, and so does the login behind a provider's sheet until there is a User or a
-  recovery code to show. Once the User is confirmed on the lock or the offer, the cover shows until
-  Fidy is in front. On iOS a web page that Fidy opens covers the cover too, so the app switcher shows
-  that page.
+  recovery code to show. Once the User is confirmed on the lock or the offer, the blurred picture
+  shows until Fidy is in front, and Inicio mounts only then. Web pages open in the phone's browser, never inside Fidy, where they would cover
+  the cover.
 - **Ajustes.** The profile button in Inicio opens it. The toggle appears only with biometrics
-  enrolled, asks for the check to turn unlock on or off, and keeps its value when that is cancelled
+  enrolled, changes only from the switch itself, asks for the check to turn unlock on or off, and keeps its value when that is cancelled
   or fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
   unless the User once said "Ahora no". It reads "Cerrando sesión…" while the server answers, and
   tapping it again does nothing. If the server cannot be reached, the session stays and "No pudimos
@@ -72,14 +75,11 @@ choose a screen, so none can lead around the lock.
 ## Android's recent apps
 
 React Native reports no inactive state on Android. `app.config.ts` therefore makes the activity say,
-from Android 10, when another one takes the front, such as recent apps or the other half of a split
-screen, and the presence adapter reads that as inactive. The adapter counts Fidy as in front only
-while its activity is the top one, because React Native reports active whenever the activity
-resumes, even beside the app the User is using. Android sends no report about an activity that was
-never the top one, and the activity drops one that comes before React Native starts, so a Fidy that
-opens beside another app counts as in front until the next report or pause. Older versions pause the
-activity instead. React Native draws nothing while paused, so on Android 7 to 9 the unused half of a
-split screen keeps showing its last content, although the gate closes on time.
+from Android 10, when another one takes the front, such as recent apps, and the presence adapter
+reads that as inactive. In split screen the activity always says that it is in front, so Fidy stays
+visible and does not count as away while the User works in the app beside it. Android sends no report
+about an activity that was never the top one, and the activity drops one that comes before React
+Native starts, so Fidy counts as in front until the next report or pause.
 
 `Cover` draws itself in a window of its own, because an open menu is a window too and would
 float over a plain view. The content takes at least the height of the screen, because Android

@@ -16,6 +16,7 @@ export default defineConfig({
     setupFiles: [
       new URL("../server/src/test-support/egress-guard.setup.ts", import.meta.url).pathname,
     ],
+    maxWorkers: "100%",
     testTimeout: 60_000,
     hookTimeout: 60_000,
   },

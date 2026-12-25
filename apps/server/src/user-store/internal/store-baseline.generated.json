@@ -363,6 +363,13 @@
       "id": "bounded-retained-lookups",
       "checksum": "0e19434272dfe0ad6a2a08647c2bd11e0580088748c07ac94be605bc01a26261",
       "layout": "3313f2d0b544ee7b9e5e737649058c02a5c615c3f913e2ee1e71b645e9dd99fa"
+    },
+    {
+      "owner": "user",
+      "version": 53,
+      "id": "separate-credential-activity",
+      "checksum": "34f38f38359162d51f5d09922801f230c888a17f73141f20e054f469c204d94a",
+      "layout": "13bacb9e911d01651f76afcec970b129eeed1c5c0f73be1f452c5b246e9a082d"
     }
   ],
   "statements": [
@@ -620,7 +627,6 @@
     "CREATE TRIGGER refund_snapshot_immutable BEFORE UPDATE ON refund_attempts\nWHEN NEW.id<>OLD.id OR NEW.user_id<>OLD.user_id\n OR NEW.billing_attempt_id<>OLD.billing_attempt_id OR NEW.transaction_id<>OLD.transaction_id OR NEW.wompi_environment<>OLD.wompi_environment\n OR NEW.request_id<>OLD.request_id OR NEW.intent_json<>OLD.intent_json OR NEW.treatment_json<>OLD.treatment_json\n OR NEW.amount_in_cents<>OLD.amount_in_cents\n OR NEW.kind<>OLD.kind OR NEW.operator_id<>OLD.operator_id OR NEW.created_at_ms<>OLD.created_at_ms\n OR (OLD.status<>'pending' AND (NEW.status<>OLD.status OR NEW.finalized_at_ms IS NOT OLD.finalized_at_ms\n   OR NEW.failure IS NOT OLD.failure OR NEW.progress<>OLD.progress))\nBEGIN\n SELECT RAISE(ABORT, 'refund_history_immutable');\nEND",
     "CREATE TRIGGER refund_verified_settlement AFTER UPDATE OF provider_refund_id,verified_status,observed_at_ms ON refund_attempts\nWHEN OLD.verified_status IS NULL AND NEW.verified_status IS NOT NULL\nBEGIN\n UPDATE refund_attempts SET status=CASE WHEN NEW.verified_status IN ('APPROVED','VOIDED')\n    THEN 'succeeded' ELSE 'failed' END, finalized_at_ms=NEW.observed_at_ms,\n    failure=CASE NEW.verified_status WHEN 'DECLINED' THEN 'provider-declined'\n      WHEN 'CANCELLED' THEN 'provider-cancelled' ELSE NULL END\n    WHERE id=NEW.id AND status='pending';\n UPDATE refund_attempts SET access_ends_at_ms=incoming.ends_at_ms FROM (SELECT id AS refund_id,billing_attempt_id AS attempt_id,NEW.observed_at_ms AS ends_at_ms FROM refund_attempts\n    WHERE id=NEW.id AND status='succeeded') AS incoming WHERE refund_attempts.id=incoming.refund_id AND refund_attempts.access_ends_at_ms IS NULL;\n UPDATE refund_attempts SET renewal_stopped_at_ms=incoming.stopped_at_ms FROM (SELECT id AS refund_id,user_id AS user_id,NEW.observed_at_ms AS stopped_at_ms FROM refund_attempts\n    WHERE id=NEW.id AND status='succeeded') AS incoming WHERE refund_attempts.id=incoming.refund_id AND refund_attempts.renewal_stopped_at_ms IS NULL;\n INSERT OR IGNORE INTO subscription_renewal_fences(user_id) SELECT user_id FROM refund_attempts WHERE id=NEW.id AND status='succeeded';\n UPDATE billing_attempts SET followup_due_at_ms=NULL WHERE id=NEW.billing_attempt_id AND EXISTS(SELECT 1 FROM refund_attempts WHERE id=NEW.id AND status='succeeded');\nEND",
     "CREATE TRIGGER audit_entries_immutable BEFORE UPDATE ON audit_entries BEGIN SELECT RAISE(ABORT,'audit_immutable'); END",
-    "CREATE INDEX audit_entries_oauth_activity ON audit_entries(user_id,oauth_connection_id,occurred_at_ms DESC,id DESC) WHERE record_type='credential_call'",
     "CREATE TRIGGER hosted_credential_origin BEFORE INSERT ON audit_entries WHEN NEW.hosted_turn_id IS NOT NULL AND NOT EXISTS(\n      SELECT 1 FROM hosted_turns t WHERE t.id=NEW.hosted_turn_id AND t.user_id=NEW.user_id AND t.state='running' AND t.deadline_ms>NEW.occurred_at_ms\n    ) BEGIN SELECT RAISE(ABORT,'hosted_authority_unavailable'); END",
     "CREATE INDEX media_receipt_due ON media_capacity_receipts(due_ms)",
     "CREATE INDEX voice_refusal_expiry ON whatsapp_voice_refusals(user_id,claimed_ms)",
@@ -672,6 +678,8 @@
     "CREATE INDEX hosted_turn_session ON hosted_turns(session_id)",
     "CREATE INDEX media_acceptance ON media_submissions(accepted_at_ms,id)",
     "CREATE INDEX retained_media_content ON media_submissions(expires_at_ms) WHERE capacity_held=1 OR media_id IS NOT NULL OR caption IS NOT NULL",
-    "CREATE INDEX retained_review_content ON ingestion_review_items(evidence_expires_at_ms) WHERE evidence_state='retained' OR draft_json IS NOT NULL OR suggestions_json IS NOT NULL"
+    "CREATE INDEX retained_review_content ON ingestion_review_items(evidence_expires_at_ms) WHERE evidence_state='retained' OR draft_json IS NOT NULL OR suggestions_json IS NOT NULL",
+    "CREATE INDEX audit_entries_oauth_activity ON audit_entries(user_id,oauth_connection_id,occurred_at_ms DESC,id DESC) WHERE record_type='credential_call' AND oauth_connection_id IS NOT NULL",
+    "CREATE INDEX audit_entries_pat_activity ON audit_entries(user_id,pat_id,occurred_at_ms DESC,id DESC) WHERE record_type='credential_call' AND pat_id IS NOT NULL"
   ]
 }

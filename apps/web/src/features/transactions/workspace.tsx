@@ -13,7 +13,7 @@ import { TransactionCorrectionContext } from "./correction-context";
 import type { JSX, ReactNode, RefCallback } from "react";
 import { observeContinuation } from "./scroll-continuation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { FilterHorizontalIcon } from "@hugeicons/core-free-icons";
+import FilterHorizontalIcon from "@hugeicons/core-free-icons/FilterHorizontalIcon";
 import { Array, type Data, DateTime, Match, Option, Predicate } from "effect";
 import { Button } from "@/ui/components/button";
 import { SelectionScopeDialog } from "@/ui/components/selection-scope-dialog";

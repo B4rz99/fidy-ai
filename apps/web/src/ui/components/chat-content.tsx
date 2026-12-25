@@ -1,12 +1,10 @@
-import {
-  Alert02Icon,
-  ArrowRight01Icon,
-  BarChartIcon,
-  Calendar03Icon,
-  InformationCircleIcon,
-  SparklesIcon,
-  Wallet01Icon,
-} from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import BarChartIcon from "@hugeicons/core-free-icons/BarChartIcon";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
+import SparklesIcon from "@hugeicons/core-free-icons/SparklesIcon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { JSX, ReactNode } from "react";
 import { Alert, AlertTitle } from "./alert";

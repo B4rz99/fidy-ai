@@ -8,7 +8,10 @@ import type { BudgetWidget } from "./editor-model";
 import { formatMoneyWithCode } from "@/transport/money";
 import { RefreshButton } from "@/ui/components/refresh-button";
 import type { DashboardEditorError } from "./editing";
-import { PencilIcon, Settings01Icon, Tick02Icon, XIcon } from "@hugeicons/core-free-icons";
+import PencilIcon from "@hugeicons/core-free-icons/PencilIcon";
+import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import XIcon from "@hugeicons/core-free-icons/XIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { DateTime, Match, Option, Predicate, Schema } from "effect";
 import type { AsyncResult } from "effect/reactivity";
@@ -24,6 +27,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 import {
@@ -973,8 +977,8 @@ const EditableDashboardTitle = ({
   const renameButton = useRef<HTMLButtonElement>(null);
 
   const cancel = (): void => {
-    setRenaming(false);
-    requestAnimationFrame(() => renameButton.current?.focus());
+    flushSync(() => setRenaming(false));
+    renameButton.current?.focus();
   };
 
   return (

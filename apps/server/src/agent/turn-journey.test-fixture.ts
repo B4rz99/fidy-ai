@@ -6,10 +6,10 @@ import { whatsappSignupDisclosure } from "~/consent/operations";
 import {
   alice,
   bob,
+  makeNativeTransactionJourney,
   nativeBrowserWrite,
-  nativeHostedTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledRows } from "~/test-support/user-store.test-fixture";
+import { native, nativeHostedPlatform, settledRows } from "~/test-support/user-store.test-fixture";
 
 const httpAccepted = 202;
 
@@ -26,7 +26,7 @@ const observeProposal = Effect.fn(function* (
   return yield* Schema.decodeUnknownEffect(HostedTurnProposal)(yield* native(() => res.json()));
 });
 
-type Database = Effect.Success<typeof nativeHostedTransactionJourney>;
+type Database = Effect.Success<ReturnType<typeof makeNativeTransactionJourney>>;
 
 type Stub = ReturnType<
   Awaited<ReturnType<Database["runtime"]["getDurableObjectNamespace"]>>["getByName"]
@@ -44,8 +44,8 @@ type Journey = {
   now: number;
 };
 
-export const journey = Effect.fn(function* () {
-  const db = yield* nativeHostedTransactionJourney;
+export const journey = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
+  const db = yield* makeNativeTransactionJourney(undefined, nativeHostedPlatform, deployment);
 
   const snapshot = yield* Schema.encodeEffect(Schema.fromJsonString(DisclosureSnapshot))(
     whatsappSignupDisclosure()

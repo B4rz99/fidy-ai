@@ -2,7 +2,7 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import type { JSX } from "react";
 
 import { cn } from "@/ui/class-names";
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 const Checkbox = ({ className, ...props }: CheckboxPrimitive.Root.Props): JSX.Element => (

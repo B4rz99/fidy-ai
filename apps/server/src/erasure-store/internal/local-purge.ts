@@ -1,9 +1,13 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Schema } from "effect";
+import { type Cause, Clock, Effect, Schema } from "effect";
 import { ErasureCustodian } from "~/erasure/model.pure";
 import { directoryName } from "~/directory/directory-contract";
 import { pricingName } from "~/subscription/subscription-contract";
-import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import {
+  withObjectCallLimit,
+  withRelayedCallLimit,
+  withStoreCapacity,
+} from "~/runtime/sqlite/sqlite";
 import {
   ErasureHandoff,
   LocalCustody,
@@ -26,17 +30,14 @@ type Target = Pick<DurableObjectNamespace, "getByName">;
 
 type Scope = typeof ErasureHandoff.Type;
 
-const acknowledgedBy = Effect.fn(function* (
+const post = (
   target: Pick<Fetcher, "fetch">,
   url: string,
   body: string
-) {
-  const result = yield* Effect.tryPromise((signal) =>
-    target.fetch(url, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+): Effect.Effect<Response, Cause.UnknownError> =>
+  Effect.tryPromise((signal) => target.fetch(url, { method: "POST", body, signal }));
 
-  return result.status === acknowledged;
-});
+const isAcknowledged = (response: Response): boolean => response.status === acknowledged;
 
 const sealDrain = Effect.fn(function* (record: Scope, drained: Response) {
   const sql = yield* SqliteClient;
@@ -111,8 +112,14 @@ export const advanceLocalPurge = Effect.fn(function* (
   if (record.state === "Draining") {
     const shared = yield* Effect.all(
       [
-        acknowledgedBy(env.DIRECTORY.getByName(directoryName), participantDrainedUrl, body),
-        acknowledgedBy(env.PRICING.getByName(pricingName), participantDrainedUrl, body),
+        post(env.DIRECTORY.getByName(directoryName), participantDrainedUrl, body).pipe(
+          withObjectCallLimit,
+          Effect.map(isAcknowledged)
+        ),
+        post(env.PRICING.getByName(pricingName), participantDrainedUrl, body).pipe(
+          withObjectCallLimit,
+          Effect.map(isAcknowledged)
+        ),
       ],
       { concurrency: 2 }
     );
@@ -122,13 +129,17 @@ export const advanceLocalPurge = Effect.fn(function* (
 
     const drained = yield* Effect.tryPromise((signal) =>
       env.USER_STORE.getByName(record.userId).fetch(localDrainUrl, { method: "POST", body, signal })
-    ).pipe(Effect.timeout("5 seconds"));
+    ).pipe(withRelayedCallLimit);
 
     yield* receiveDrain(record, drained);
   } else if (record.state === "Sealing") {
     yield* sql`UPDATE erasure_cases SET state='Erasing' WHERE ${exact} AND state='Sealing' AND drained_at_ms IS NOT NULL AND (SELECT count(*) FROM erasure_case_custodians WHERE reference=${record.reference})=${ErasureCustodian.literals.length}`;
   } else if (record.state === "Erasing") {
-    if (!(yield* acknowledgedBy(env.USER_STORE.getByName(record.userId), localPurgeUrl, body))) {
+    const purged = yield* post(env.USER_STORE.getByName(record.userId), localPurgeUrl, body).pipe(
+      withRelayedCallLimit
+    );
+
+    if (!isAcknowledged(purged)) {
       return;
     }
 

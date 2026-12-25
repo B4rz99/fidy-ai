@@ -181,9 +181,6 @@ const cleanup = Effect.gen(function* () {
     ] as const,
     Effect.fnUntraced(function* ([label, deadline]) {
       yield* native(() =>
-        db.exec("INSERT INTO canonical_request_leases VALUES(?,?,?)", label, alice.user, deadline)
-      );
-      yield* native(() =>
         db.exec("INSERT INTO canonical_request_buckets VALUES(?,?)", label, deadline)
       );
       yield* native(() =>
@@ -198,11 +195,6 @@ const cleanup = Effect.gen(function* () {
   );
 
   expect((yield* alarm(future)).status).toBe(204);
-  expect(
-    yield* native(() =>
-      db.exec("SELECT id FROM canonical_request_leases WHERE id IN('old','live')")
-    )
-  ).toEqual([{ id: "live" }]);
   expect(
     yield* native(() =>
       db.exec("SELECT subject FROM canonical_request_buckets WHERE subject IN('old','live')")

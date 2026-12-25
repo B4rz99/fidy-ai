@@ -13,10 +13,13 @@ import {
   seedNativePAT,
 } from "~/test-support/financial-user-store.test-fixture";
 import {
+  advanceTimers,
   native,
   nativeConnectionPlatform,
+  scheduledTimers,
   settledRows,
   userStoreOf,
+  virtualTimersDeployment,
   workflowReaches,
 } from "~/test-support/user-store.test-fixture";
 
@@ -169,7 +172,12 @@ const runningSynchronization = Effect.fn(function* () {
 });
 
 const rejectedGrantJourney = Effect.gen(function* () {
-  const journey = yield* makeNativeTransactionJourney(undefined, nativeConnectionPlatform);
+  const journey = yield* makeNativeTransactionJourney(
+    undefined,
+    nativeConnectionPlatform,
+    virtualTimersDeployment
+  );
+
   const first = yield* startBankAttempt(journey);
   expect((yield* first.callback(alice, "reject-held")).status).toBe(303);
 
@@ -205,6 +213,44 @@ const rejectedGrantJourney = Effect.gen(function* () {
       String(failed.attempt_id)
     )
   ).toEqual([{ released: 1, observed: 1, deferred: 1 }]);
+
+  const users = yield* native(() =>
+    journey.runtime.getDurableObjectNamespace("USER_STORE", "core")
+  );
+
+  const recover = (): Effect.Effect<Pick<Response, "status">> =>
+    native(() => users.getByName(alice.user).fetch("https://fixture.invalid/connection-recovery"));
+
+  const user = yield* userStoreOf(journey.runtime)(alice.user);
+  yield* native(() => newer.provider.fetch("https://fixture.invalid/hold-cleanup"));
+  yield* native(() =>
+    journey.exec(
+      "UPDATE connection_grants SET cleanup_after_ms=0 WHERE attempt_id=?",
+      failed.attempt_id
+    )
+  );
+  const cutStarted = yield* Clock.currentTimeMillis;
+  yield* Effect.all(
+    [
+      recover(),
+      native(() =>
+        newer.provider.fetch("https://fixture.invalid/status?revocationRequests=2")
+      ).pipe(
+        Effect.andThen(scheduledTimers(user)({ count: 1, minDelay: 45000, maxDelay: 45000 })),
+        Effect.andThen(advanceTimers(user)(45000))
+      ),
+    ],
+    { concurrency: 2 }
+  );
+  expect(
+    yield* native(() =>
+      journey.exec(
+        "SELECT cleanup_claim IS NULL AS released,cleanup_after_ms>=? AS retried,cleaned_at_ms IS NULL AS pending FROM connection_grants WHERE attempt_id=?",
+        cutStarted + 300000,
+        failed.attempt_id
+      )
+    )
+  ).toEqual([{ released: 1, retried: 1, pending: 1 }]);
   yield* native(() => newer.provider.fetch("https://fixture.invalid/allow-cleanup"));
   yield* native(() =>
     journey.exec(
@@ -213,13 +259,7 @@ const rejectedGrantJourney = Effect.gen(function* () {
     )
   );
 
-  const users = yield* native(() =>
-    journey.runtime.getDurableObjectNamespace("USER_STORE", "core")
-  );
-
-  const recovery = yield* native(() =>
-    users.getByName(alice.user).fetch("https://fixture.invalid/connection-recovery")
-  );
+  const recovery = yield* recover();
 
   expect(recovery.status).toBe(204);
   expect(yield* native(() => journey.exec(grants))).toMatchObject([
@@ -235,7 +275,7 @@ const rejectedGrantJourney = Effect.gen(function* () {
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
-    "quarantines a rejected bank exchange and revokes only its held generation after a later activation",
+    "quarantines a rejected bank exchange, defers a cleanup the alarm deadline cuts, and revokes only its held generation after a later activation",
     () => rejectedGrantJourney
   );
   test.effect("discovers the gated institution through its User and audits the read locally", () =>

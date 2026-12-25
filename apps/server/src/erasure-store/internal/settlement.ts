@@ -15,6 +15,7 @@ import {
   erasureRecoveryWindowMs,
   participantCleanupUrl,
 } from "~/erasure-store/erasure-store-contract";
+import { withRelayedCallLimit } from "~/runtime/sqlite/sqlite";
 
 const acknowledged = 204,
   okStatus = 200;
@@ -71,7 +72,7 @@ const cleanup = Effect.fn(function* (
 
   return yield* Effect.tryPromise((signal) =>
     owner.fetch(participantCleanupUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withRelayedCallLimit);
 });
 
 const lifetime = Effect.fn(function* (env: Participants, scope: Scope, url: string) {
@@ -81,7 +82,7 @@ const lifetime = Effect.fn(function* (env: Participants, scope: Scope, url: stri
       headers: { "fidy-user-id": scope.userId, "fidy-erasure-reference": scope.reference },
       signal,
     })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withRelayedCallLimit);
 
   return response.status === acknowledged;
 });

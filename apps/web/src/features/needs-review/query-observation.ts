@@ -40,8 +40,16 @@ export const observeReviewQuery = (source: ReviewWorkspaceQuery): ReviewWorkspac
     get.subscribe(focusSignal, refresh);
     get.subscribe(source, (value) => get.setSelf(value));
 
+    const refreshVisible = (): void => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+
     const timer = browserRuntime.runFork(
-      Effect.forever(Effect.sleep(pollMilliseconds).pipe(Effect.andThen(Effect.sync(refresh))))
+      Effect.forever(
+        Effect.sleep(pollMilliseconds).pipe(Effect.andThen(Effect.sync(refreshVisible)))
+      )
     );
 
     get.addFinalizer(() => timer.interruptUnsafe());

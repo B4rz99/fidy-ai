@@ -264,12 +264,17 @@ const stageDocument = Effect.fn(function* (
   return { sha256: sha, sourceFormat: format, byteLength: media.bytes.length };
 });
 
-const refuseUnsupported = Effect.fn(function* (id: string, user: string) {
+const refuseUnsupported = Effect.fn(function* (
+  id: string,
+  user: string,
+  storage: DurableObjectStorage
+) {
   const sql = yield* SqliteClient;
   yield* withStoreCapacity("required")(
     Effect.gen(function* () {
       yield* sql`UPDATE statement_documents SET unsupported=1,last_stage_attempt_at_ms=expires_at_ms WHERE id=${id} AND user_id=${user}`;
       yield* sql`DELETE FROM statement_backfill WHERE user_id=${user} AND submission_id=${id} AND consumed_at_ms IS NULL`;
+      yield* preserveStoreAlarm(storage, yield* Clock.currentTimeMillis);
     })
   );
 
@@ -304,7 +309,7 @@ const publishDocument = Effect.fn(function* (
 
   if (isResponse(material)) {
     return material.status === unprocessable
-      ? yield* refuseUnsupported(row.id, doc.userId)
+      ? yield* refuseUnsupported(row.id, doc.userId, storage)
       : material;
   }
 

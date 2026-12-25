@@ -3,7 +3,7 @@ import { Predicate } from "effect";
 // Adapted from the AI Elements conversation registry; Fidy primitives and instant scrolling.
 import { Button } from "@/ui/components/button";
 import { cn } from "@/ui/class-names";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps, JSX } from "react";
 import { useCallback } from "react";

@@ -1,17 +1,10 @@
-import { Predicate } from "effect";
 import type { JSX, ReactNode } from "react";
-import {
-  AccessibilityInfo,
-  Image,
-  type LayoutChangeEvent,
-  Platform,
-  ScrollView,
-  View,
-} from "react-native";
+import { Image, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logo from "../../assets/login/fidy-logo.png";
 import mascot from "../../assets/login/mascot.png";
 import { decorative } from "./decorative";
+import { takeReaderFocus } from "./reader-focus";
 import { Text } from "./text";
 import { usePalette } from "./theme";
 import { rounded, spacing } from "./tokens";
@@ -65,12 +58,6 @@ const heading = {
 export const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
   <Text {...heading}>{title}</Text>
 );
-
-const takeReaderFocus = ({ currentTarget }: LayoutChangeEvent): void => {
-  if (!Predicate.isNumber(currentTarget)) {
-    AccessibilityInfo.sendAccessibilityEvent(currentTarget, "focus");
-  }
-};
 
 export const EntryHeading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
   <Text {...heading} onLayout={takeReaderFocus}>

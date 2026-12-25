@@ -38,14 +38,16 @@ const buttonBorder = (
 export const Button = ({
   label,
   kind,
-  onPress,
-}: Readonly<{ label: string; kind: ButtonKind; onPress: () => void }>): JSX.Element => {
+  ...props
+}: Readonly<
+  { label: string; kind: ButtonKind } & Pick<ComponentProps<typeof Control>, "onPress" | "onLayout">
+>): JSX.Element => {
   const palette = usePalette();
 
   return (
     <Control
+      {...props}
       accessibilityRole="button"
-      onPress={onPress}
       style={({ pressed }) => ({
         minHeight: control.minimumHeight + spacing.xs,
         alignItems: "center",

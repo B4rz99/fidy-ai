@@ -17,7 +17,7 @@ import {
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
-import { DashboardModel } from "@/features/dashboard/model";
+import { DashboardModel, dashboardAtom, feedAtom } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, Inicio } from "@/navigation/routes";
 import type { SessionFailure, SessionState } from "@/session/contract";
@@ -34,7 +34,7 @@ import {
   type Unconfirmed,
 } from "./contract";
 
-type SystemSheet = "None" | "Login" | "Prompt" | "Passed";
+type SystemSheet = "None" | "Login" | "Prompt" | "PromptClosing";
 
 type Facts = Readonly<{
   presence: Presence;
@@ -42,7 +42,7 @@ type Facts = Readonly<{
   isProtected: boolean;
   isLocked: boolean;
   isOpening: boolean;
-  checkEnded: boolean;
+  checkPending: boolean;
   kind: BiometryKind;
   enrolled: Option.Option<boolean>;
   offerClosed: boolean;
@@ -55,7 +55,7 @@ const firstFacts: Facts = {
   isProtected: false,
   isLocked: false,
   isOpening: false,
-  checkEnded: false,
+  checkPending: true,
   kind: "fingerprint",
   enrolled: Option.none(),
   offerClosed: false,
@@ -70,7 +70,7 @@ const factsAtom: Atom.Writable<Facts, Partial<Facts>> = Atom.writable(
 const isEnrolled = ({ enrolled }: Facts): boolean => Option.contains(enrolled, true);
 
 const isStillOpening = ({ isOpening, sheet, presence }: Facts): boolean =>
-  isOpening || (sheet === "Passed" && presence !== "active");
+  isOpening || (sheet === "PromptClosing" && presence !== "active");
 
 const canOffer = (facts: Facts): boolean =>
   isEnrolled(facts) && !facts.isProtected && !facts.offerClosed;
@@ -90,7 +90,7 @@ const screenAtom = Atom.make((get): AppLockState["screen"] => {
 const coveredAtom = Atom.make((get): boolean => {
   const { presence, sheet } = get(factsAtom);
 
-  if (presence !== "inactive" || sheet === "Prompt" || sheet === "Passed") {
+  if (presence !== "inactive" || sheet === "Prompt" || sheet === "PromptClosing") {
     return presence === "background";
   }
 
@@ -113,7 +113,7 @@ export const appLockAtom = Atom.make((get): AppLockState => {
   return {
     screen: get(screenAtom),
     covered: get(coveredAtom),
-    asking: facts.isLocked && !facts.checkEnded,
+    asking: facts.isLocked && facts.checkPending,
     kind: facts.kind,
     protection: protectionOf(facts),
     loggingOut: get(loggingOutAtom),
@@ -133,6 +133,7 @@ type Deps = Readonly<{
   prompt: FiberHandle.FiberHandle<void, Unconfirmed>;
   presence: Ref.Ref<Presence>;
   owesPrompt: Ref.Ref<boolean>;
+  lastAttempt: Ref.Ref<number>;
   publishing: Semaphore.Semaphore;
 }>;
 
@@ -199,59 +200,89 @@ const confirm = (
 
 const notConfirmed: OwnFacts = { notice: Option.some("NotConfirmed") };
 
+type Attempt = Readonly<{
+  publish: (change: OwnFacts) => Effect.Effect<void>;
+}>;
+
+const newAttempt = (deps: Deps, registry: Registry): Effect.Effect<Attempt> =>
+  Effect.gen(function* () {
+    const attempt = yield* Ref.updateAndGet(deps.lastAttempt, (last) => last + 1);
+
+    yield* publishTo(deps, registry, { checkPending: true, isOpening: false });
+
+    return {
+      publish: (change) =>
+        deps.lastAttempt.pipe(
+          Ref.get,
+          Effect.flatMap((last) =>
+            last === attempt ? publishTo(deps, registry, change) : Effect.void
+          )
+        ),
+    };
+  });
+
+const isInicioLoaded = (registry: Registry): boolean =>
+  Predicate.isTagged(registry.get(sessionAtom), "SignedIn") &&
+  Predicate.isTagged(registry.get(dashboardAtom), "Ready") &&
+  Predicate.isTagged(registry.get(feedAtom), "Ready");
+
 const afterPassing = (
   deps: Deps,
   registry: Registry,
-  { isOpening, step }: Readonly<{ isOpening: boolean; step: Effect.Effect<void> }>
-): Effect.Effect<void> => {
-  const settle = Effect.gen(function* () {
-    const isInFront = (yield* Ref.get(deps.presence)) === "active";
-
-    yield* publishTo(
-      deps,
-      registry,
-      isInFront ? { isOpening: false, sheet: "None" } : { isOpening: false }
-    );
-  });
-
-  return publishTo(deps, registry, { sheet: "Passed", isOpening }).pipe(
-    Effect.andThen(step),
-    Effect.ensuring(settle)
-  );
-};
-
-const open = (deps: Deps, registry: Registry): Effect.Effect<void> =>
+  { attempt, step }: Readonly<{ attempt: Attempt; step: Effect.Effect<boolean> }>
+): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const isLoaded = Predicate.isTagged(yield* read(deps, sessionAtom), "SignedIn");
+    const isLoaded = isInicioLoaded(registry);
 
-    const step = Effect.gen(function* () {
-      const hasSession = yield* deps.custody.pass;
+    yield* attempt.publish({ sheet: "PromptClosing", isOpening: !isLoaded });
 
-      yield* publishTo(deps, registry, {});
+    const opensInicio = yield* step;
 
-      yield* deps.navigator.observe(Inicio.make({}));
+    if (opensInicio && !isLoaded) {
+      yield* Effect.andThen(deps.owner.state, deps.dashboard.reload);
+    }
+  }).pipe(
+    Effect.ensuring(
+      deps.presence.pipe(
+        Ref.get,
+        Effect.flatMap((presence) =>
+          attempt.publish(
+            presence === "active" ? { isOpening: false, sheet: "None" } : { isOpening: false }
+          )
+        )
+      )
+    )
+  );
 
-      if (!hasSession) yield* deps.owner.endIfCurrent(registry);
-      else if (!isLoaded) yield* Effect.andThen(deps.owner.state, deps.dashboard.ensureLoaded);
-    }).pipe(Effect.catch(() => publishTo(deps, registry, notConfirmed)));
+const passWith = (deps: Deps, registry: Registry): Effect.Effect<boolean> =>
+  Effect.gen(function* () {
+    const hasSession = yield* deps.custody.pass;
 
-    yield* afterPassing(deps, registry, { isOpening: !isLoaded, step });
-  });
+    yield* publishTo(deps, registry, {});
+    yield* deps.navigator.observe(Inicio.make({}));
+
+    if (!hasSession) yield* deps.owner.endIfCurrent(registry);
+
+    return hasSession;
+  }).pipe(Effect.catch(() => Effect.as(publishTo(deps, registry, notConfirmed), false)));
 
 const unlockWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
 
-    if (!registry.get(factsAtom).isLocked) return;
+    if (!registry.get(factsAtom).isLocked) {
+      return yield* publishTo(deps, registry, { checkPending: false });
+    }
 
     yield* Ref.set(deps.owesPrompt, false);
-    yield* publishTo(deps, registry, { checkEnded: false });
+
+    const attempt = yield* newAttempt(deps, registry);
 
     yield* confirm(deps, {
       purpose: "Unlock",
-      onConfirmed: open(deps, registry),
+      onConfirmed: afterPassing(deps, registry, { attempt, step: passWith(deps, registry) }),
       onFailed: publishTo(deps, registry, notConfirmed),
-    }).pipe(Effect.ensuring(publishTo(deps, registry, { checkEnded: true })));
+    }).pipe(Effect.ensuring(attempt.publish({ checkPending: false })));
   }).pipe(Effect.withSpan("AppLockModel.unlock"));
 
 const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<void>) =>
@@ -267,15 +298,18 @@ const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<voi
 
     const store = deps.custody.setProtection(enabled).pipe(
       Effect.andThen(publishTo(deps, registry, { offerClosed: true })),
-      Effect.catch(() => onFailed)
+      Effect.as(true),
+      Effect.catch(() => Effect.as(onFailed, false))
     );
+
+    const attempt = yield* newAttempt(deps, registry);
 
     yield* confirm(deps, {
       purpose: "ChangeSetting",
       onConfirmed:
         screen === "Offer"
-          ? afterPassing(deps, registry, { isOpening: false, step: store })
-          : store,
+          ? afterPassing(deps, registry, { attempt, step: store })
+          : Effect.asVoid(store),
       onFailed,
     });
   });
@@ -305,7 +339,7 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     if (yield* deps.custody.comeBack) {
       yield* Ref.set(deps.owesPrompt, true);
-      yield* publish(deps, { checkEnded: false });
+      yield* publish(deps, { checkPending: true });
     }
 
     yield* publish(deps, { sheet: "None" });
@@ -373,6 +407,7 @@ export class AppLockModel extends Context.Service<
       prompt: yield* FiberHandle.make<void, Unconfirmed>(),
       presence: yield* Ref.make<Presence>("active"),
       owesPrompt: yield* Ref.make(true),
+      lastAttempt: yield* Ref.make(0),
       publishing: yield* Semaphore.make(1),
     };
 

@@ -15,11 +15,11 @@ import type {
 import {
   nativeExternalPage,
   nativeRecoveryClipboard,
+  nativeWhatsApp,
 } from "@/features/authentication/external.adapter";
 import { nativeAppleSignIn } from "@/features/authentication/apple-sign-in.adapter";
 import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
 import type { WhatsApp } from "@/features/authentication/whatsapp";
-import { nativeWhatsApp } from "@/features/authentication/whatsapp.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
 import { ApiOrigin } from "@/session/owner";

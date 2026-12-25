@@ -1,6 +1,12 @@
 import { Option } from "effect";
-import type { ComponentProps, JSX } from "react";
-import { ScrollView, Switch, View, useWindowDimensions } from "react-native";
+import { type ComponentProps, type JSX, useRef } from "react";
+import {
+  type LayoutChangeEvent,
+  ScrollView,
+  Switch,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { EntryHeading, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
@@ -9,6 +15,7 @@ import { Control } from "@/ui/control";
 import { decorative } from "@/ui/decorative";
 import { FaceIdIcon, FingerPrintIcon } from "@/ui/icon";
 import { NoticeView } from "@/ui/notice";
+import { takeReaderFocus } from "@/ui/reader-focus";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, rounded, spacing } from "@/ui/tokens";
@@ -116,27 +123,44 @@ const LockActions = ({
   const palette = usePalette();
   const insets = useSafeAreaInsets();
 
+  const hasReaderFocus = useRef(false);
+
+  const focusOnce = (event: LayoutChangeEvent): void => {
+    if (!hasReaderFocus.current) takeReaderFocus(event);
+
+    hasReaderFocus.current = true;
+  };
+
   return (
-    <View
+    <ScrollView
       style={{
+        flexGrow: 0,
         marginTop: "auto",
-        gap: spacing.md,
-        paddingTop: screenPadding,
-        paddingHorizontal: screenPadding,
-        paddingBottom: insets.bottom + spacing.md,
         borderTopLeftRadius: rounded.card,
         borderTopRightRadius: rounded.card,
         backgroundColor: palette.surface,
       }}
+      contentContainerStyle={{
+        gap: spacing.md,
+        paddingTop: screenPadding,
+        paddingHorizontal: screenPadding,
+        paddingBottom: insets.bottom + spacing.md,
+      }}
+      alwaysBounceVertical={false}
     >
       <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
-      <Button kind="primary" label={looks[state.kind].unlock} onPress={onUnlock} />
+      <Button
+        kind="primary"
+        label={looks[state.kind].unlock}
+        onPress={onUnlock}
+        onLayout={focusOnce}
+      />
       <View style={{ alignItems: "center" }}>
         <Link accessibilityRole="button" onPress={onLogout} {...whileLoggingOut(state)}>
           {logoutLabel(state)}
         </Link>
       </View>
-    </View>
+    </ScrollView>
   );
 };
 

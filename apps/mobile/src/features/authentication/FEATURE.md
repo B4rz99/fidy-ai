@@ -67,8 +67,8 @@ the login visible behind the sheet.
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
   system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet,
-  `whatsapp.adapter.ts` opens WhatsApp with React Native's `Linking`, and `external.adapter.ts` opens
-  external pages and copies recovery codes; `src/native/runtime.ts` supplies them to the native
+  and `external.adapter.ts` opens WhatsApp and web pages with React Native's `Linking` and copies
+  recovery codes; `src/native/runtime.ts` supplies them to the native
   runtime.
 - The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
   `src/commands/` and reaches only the headless runtime and the development bridge; store bundles

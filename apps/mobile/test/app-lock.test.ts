@@ -189,7 +189,7 @@ const coversUnlessInFront = Effect.fnUntraced(function* ({
   expect((yield* becomes("active")).lock).toMatchObject({ screen: "App", covered: false });
 });
 
-it("counts Fidy as in front on Android only while its activity is in front", () => {
+it("counts an active Fidy as inactive when Android reports another activity in front", () => {
   expect(decidePresence({ status: "active", isActivityInFront: true })).toBe("active");
   expect(decidePresence({ status: "active", isActivityInFront: false })).toBe("inactive");
   expect(decidePresence({ status: "background", isActivityInFront: false })).toBe("background");
@@ -260,6 +260,82 @@ it.layer(
       expect(opened.lock.screen).toBe("App");
       expect(opened.dashboard._tag).toBe("Ready");
       expect(opened.feed._tag).toBe("Ready");
+    })
+  );
+
+  it.effect("keeps asking when an unlock from before five minutes away finishes meanwhile", () =>
+    Effect.gen(function* () {
+      const { app, time, finishes } = yield* openingPhone;
+
+      yield* app.senses("wait");
+
+      const returning = yield* Effect.forkScoped(
+        app.leavesWhile(() => time.setForward("301 seconds")),
+        { startImmediately: true }
+      );
+
+      const waiting = app
+        .does(State.make({}))
+        .pipe(Effect.repeat({ until: ({ lock }) => lock.screen === "Lock" && !lock.covered }));
+
+      expect((yield* waiting).lock.asking).toBe(true);
+
+      yield* finishes;
+
+      expect((yield* app.does(State.make({}))).lock).toMatchObject({
+        screen: "Lock",
+        asking: true,
+      });
+
+      yield* app.senses("match");
+
+      expect((yield* Fiber.join(returning)).dashboard._tag).toBe("Ready");
+    })
+  );
+
+  it.effect("waits for Inicio's data again when the User left while it loaded", () =>
+    Effect.gen(function* () {
+      const { proxy, time, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+      const answered = yield* Deferred.make<void>();
+      const { asked } = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+
+      yield* Effect.forkScoped(app.becomes("active"));
+      yield* asked;
+
+      const returning = yield* Effect.forkScoped(
+        app.leavesWhile(() => time.setForward("301 seconds")),
+        { startImmediately: true }
+      );
+
+      const reopening = app
+        .does(State.make({}))
+        .pipe(Effect.repeat({ until: ({ lock }) => !lock.covered && lock.screen !== "Lock" }));
+
+      expect((yield* reopening).lock.screen).toBe("Opening");
+
+      yield* Deferred.succeed(answered, undefined);
+
+      const opened = yield* Fiber.join(returning);
+
+      expect(opened.lock.screen).toBe("App");
+      expect(opened.dashboard._tag).toBe("Ready");
+    })
+  );
+
+  it.effect("offers the button when the lock is known only after Fidy should have asked", () =>
+    Effect.gen(function* () {
+      const { storage, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      storage.readable = false;
+      yield* app.becomes("active");
+      storage.readable = true;
+
+      expect((yield* app.does(State.make({}))).lock).toMatchObject({
+        screen: "Lock",
+        asking: false,
+      });
     })
   );
 

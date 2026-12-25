@@ -71,6 +71,21 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
 
+  test.effect("an accepted code redeems at once although its pending polls were slowed down", () =>
+    Effect.gen(function* () {
+      const { proof, code, verify, post } = yield* deliveredProof();
+      expect((yield* post("/web/pairings/redeem", proof)).status).toBe(202);
+      const tooSoon = yield* post("/web/pairings/redeem", proof);
+      expect(tooSoon.status).toBe(429);
+      expect(Number(tooSoon.headers.get("retry-after"))).toBeGreaterThan(5);
+
+      expect((yield* verify(code)).status).toBe(200);
+      const redeemed = yield* post("/web/pairings/redeem", proof);
+      expect(redeemed.status).toBe(200);
+      expect(redeemed.headers.get("set-cookie")).toContain("__Host-fidy_session=");
+    })
+  );
+
   test.effect.each(["RAISE(ABORT,'fixture')", "RAISE(IGNORE)"])(
     "one redemption issues a fresh bearer after a refused session insert using %s",
     (refusal) =>

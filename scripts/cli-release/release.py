@@ -15,6 +15,7 @@ VERSION = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+$')
 SHA = re.compile(r'^[a-f0-9]{40}$')
 DIGEST = re.compile(r'^[a-f0-9]{64}$')
 ROOT = Path(__file__).resolve().parents[2]
+RESOLUTION = re.compile(r'(^|/)(package\.json|bunfig\.toml|tsconfig[^/]*\.json)$')
 
 
 def run(*args):
@@ -122,7 +123,17 @@ def plan(sha, output):
     print(json.dumps(result))
 
 
-def compare(covering, harness):
+def leaves_cli_unchanged(base, inputs):
+    for name in filter(None, run('git', 'diff', '--name-only', '--no-renames', '-z', base, 'HEAD').split('\0')):
+        directory = name[:name.rfind('/') + 1]
+        redirects_imports = RESOLUTION.search(name) or not (ROOT / name).exists()
+        if (name in inputs or name == 'bun.lock' or name.startswith('patches/')
+                or (redirects_imports and any(path.startswith(directory) for path in inputs))):
+            return False
+    return True
+
+
+def compare(covering, harness, base):
     digest, inputs = release_identity()
     uncovered = []
     if covering:
@@ -135,12 +146,14 @@ def compare(covering, harness):
     previous = published_manifest(cli_releases())
     if uncovered:
         changed, reason = True, f'{covering} reads inputs outside the CLI release identity: {", ".join(uncovered)}.'
+    elif previous is not None and previous['fingerprint'] == digest:
+        changed, reason = False, f'The CLI matches published cli-v{previous["version"]} (fingerprint {digest}).'
+    elif base and leaves_cli_unchanged(base, inputs):
+        changed, reason = False, 'The pull request leaves the CLI on trunk unchanged.'
     elif previous is None:
         changed, reason = True, 'No published CLI release to compare with.'
-    elif previous['fingerprint'] != digest:
-        changed, reason = True, f'The CLI differs from published cli-v{previous["version"]} (fingerprint {digest}).'
     else:
-        changed, reason = False, f'The CLI matches published cli-v{previous["version"]} (fingerprint {digest}).'
+        changed, reason = True, f'The CLI differs from published cli-v{previous["version"]} (fingerprint {digest}).'
     append_environment_file('GITHUB_OUTPUT', f'changed={str(changed).lower()}\n')
     append_environment_file('GITHUB_STEP_SUMMARY', reason + '\n')
     print(reason)
@@ -210,6 +223,7 @@ if __name__ == '__main__':
     comparing = commands.add_parser('compare')
     comparing.add_argument('--covering')
     comparing.add_argument('--harness')
+    comparing.add_argument('--base')
     publishing = commands.add_parser('publish')
     publishing.add_argument('--plan', required=True)
     publishing.add_argument('--directory', required=True)
@@ -221,6 +235,6 @@ if __name__ == '__main__':
     elif args.command == 'compare':
         if args.harness and not args.covering:
             parser.error('--harness requires --covering')
-        compare(args.covering, args.harness)
+        compare(args.covering, args.harness, args.base)
     else:
         publish(args.plan, args.directory)

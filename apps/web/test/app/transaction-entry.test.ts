@@ -740,7 +740,6 @@ it.live("each empty dashboard card offers to register a transaction in its own w
         "Registrar una transacción para Transacciones recientes",
         "Registrar una transacción para Ingresos y gastos del mes",
       ]);
-      expect(container.textContent).not.toContain("El gráfico aparecerá");
       expect(container.textContent).not.toContain("Restaurantes · COP");
       expect(container.textContent).not.toContain("Ir a Presupuestos");
       expect(container.textContent).toContain("No hay presupuesto para este mes");

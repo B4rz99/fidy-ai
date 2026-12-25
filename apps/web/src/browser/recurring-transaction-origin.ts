@@ -13,7 +13,10 @@ const HistoryState = Schema.Struct({
 export const useRecurringTransactionMonth = (): Option.Option<string> => {
   const router = useRouter();
   const state = useRouterState({ select: (value) => value.location.state });
-  const { transaction } = useSearch({ from: "/independent-application/app/transactions" });
+
+  const { transaction } = useSearch({
+    from: "/application/independent-application/app/transactions",
+  });
 
   return Schema.decodeUnknownOption(HistoryState)(state).pipe(
     Option.map(({ recurringTransactionOrigin }) => recurringTransactionOrigin),

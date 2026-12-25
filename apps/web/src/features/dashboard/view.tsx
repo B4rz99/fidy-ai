@@ -51,7 +51,9 @@ import {
   type DashboardView,
   type DashboardWidget,
   type DashboardWidgetView,
+  type SpendingResult,
   responsiveSplitClass,
+  spendingCurrencies,
   weightedChildStyle,
 } from "./presentation";
 import { type PlacementLayout, applyDraftToLayout, applyDraftToTitle } from "./placement-preview";
@@ -265,6 +267,31 @@ const CustomMetric = ({
     </div>
   );
 
+const SpendingWidget = ({
+  card,
+  data,
+  locale,
+}: Readonly<{ card: string; data: SpendingResult; locale: DashboardLocale }>): JSX.Element => {
+  const currencies = spendingCurrencies(data);
+
+  if (currencies.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No hay transacciones en este periodo</EmptyTitle>
+        </EmptyHeader>
+        <RegisterTransactionAction card={card} />
+      </Empty>
+    );
+  }
+
+  return (
+    <Suspense fallback={<PendingRead label="Cargando gráfico" />}>
+      <SpendingChart currencies={currencies} data={data} locale={locale} />
+    </Suspense>
+  );
+};
+
 const RenderWidget = ({
   view: { widget, result },
   context,
@@ -283,11 +310,7 @@ const RenderWidget = ({
   if ("buckets" in result) {
     content = Option.match(ChartPresentation, {
       onSome: (render) => render({ data: result, locale: context.locale }),
-      onNone: () => (
-        <Suspense fallback={<PendingRead label="Cargando gráfico" />}>
-          <SpendingChart card={title} data={result} locale={context.locale} />
-        </Suspense>
-      ),
+      onNone: () => <SpendingWidget card={title} data={result} locale={context.locale} />,
     });
   } else if ("availability" in result) {
     content =

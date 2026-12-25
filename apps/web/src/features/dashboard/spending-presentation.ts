@@ -1,9 +1,7 @@
 import { BigDecimal } from "effect";
 import { dashboardCategoryVisual } from "@/ui/components/dashboard-category";
 import { moneyDecimalText, moneySeriesGeometry } from "./money-presentation";
-import type { DashboardWidgetView } from "./presentation";
-
-type SpendingResult = Extract<DashboardWidgetView["result"], { readonly buckets: unknown }>;
+import type { SpendingResult } from "./presentation";
 
 const bucketLabel = (key: SpendingResult["buckets"][number]["key"]): string => {
   switch (key.kind) {

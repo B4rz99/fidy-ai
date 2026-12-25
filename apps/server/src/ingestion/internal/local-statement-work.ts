@@ -195,10 +195,19 @@ const extractorRevision = "statement-mechanical-v1";
 
 type Outcome = InterpretedStatementRow<TransactionExtraction>;
 
+const retainedEvidence = Effect.fnUntraced(function* (current: number) {
+  const sql = yield* SqliteClient;
+
+  const [quota] =
+    yield* sql`SELECT count(*) AS n FROM ingestion_review_items WHERE evidence_state='retained' AND evidence_expires_at_ms>${current}`;
+
+  return Number(quota?.n);
+});
+
 const retainRejected = Effect.fn(function* (
   row: typeof Stored.Type,
   current: number,
-  value: Outcome
+  { value, retain }: Readonly<{ value: Outcome; retain: boolean }>
 ) {
   const sql = yield* SqliteClient;
 
@@ -212,46 +221,71 @@ const retainRejected = Effect.fn(function* (
           issues: [],
         };
 
-  const [quota] =
-    yield* sql`SELECT count(*) AS n FROM ingestion_review_items WHERE evidence_state='retained' AND evidence_expires_at_ms>${current}`;
-
-  const retain = Number(quota?.n) < maximumRetainedReviewEvidence;
   yield* sql`INSERT INTO ingestion_review_items(id,user_id,source_kind,statement_submission_id,record_number,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,source_format,parser_revision,extractor_revision,original_evidence,issues_json,evidence_state,suggestions_json)
         VALUES(${newId()},${row.user},'statement',${row.id},${value.recordNumber},${rejected.reason},${current},${row.expires},${row.serviceMarket},${row.locale},${row.timeZone},${row.format},${row.revision},${extractorRevision},${retain ? yield* Schema.encodeEffect(StatementRowEvidence.pipe(Schema.toCodecJson, Schema.fromJsonString))(value.evidence) : null},${yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(rejected.issues)},${retain ? "retained" : "expired"},${Option.isSome(rejected.suggestions) ? yield* Schema.encodeEffect(ReviewDraft.pipe(Schema.toCodecJson, Schema.fromJsonString))(rejected.suggestions.value) : null})`;
 });
 
-const settleRow = Effect.fn(function* (row: typeof Stored.Type, current: number, value: Outcome) {
-  if (
-    value.outcome === "accepted" &&
-    DateTime.toEpochMillis(value.extraction.occurredAt) <= current
-  ) {
-    const plan = yield* prepareSourcedCapture(
-      { ...value.extraction, notes: Option.none(), categoryId: Option.none() },
-      { userId: row.user, current },
+const isCapturable = (
+  value: Outcome,
+  current: number
+): value is Extract<Outcome, { outcome: "accepted" }> =>
+  value.outcome === "accepted" && DateTime.toEpochMillis(value.extraction.occurredAt) <= current;
 
-      {
-        kind: "statement-line",
-        context: row,
-        revision: row.revision,
-        submissionId: row.id,
-        recordNumber: value.recordNumber,
-        sha256: row.sha,
-        format: row.format,
-      }
-    );
+const captureRow = Effect.fn(function* (
+  row: typeof Stored.Type,
+  current: number,
+  value: Extract<Outcome, { outcome: "accepted" }>
+) {
+  const plan = yield* prepareSourcedCapture(
+    { ...value.extraction, notes: Option.none(), categoryId: Option.none() },
+    { userId: row.user, current },
 
-    if ((yield* commitLocalPlan(plan)).status !== createdStatus) {
-      return yield* new CanonicalAdmissionUnavailable({ cause: "statement_capture" });
+    {
+      kind: "statement-line",
+      context: row,
+      revision: row.revision,
+      submissionId: row.id,
+      recordNumber: value.recordNumber,
+      sha256: row.sha,
+      format: row.format,
     }
+  );
 
-    return 1;
+  if ((yield* commitLocalPlan(plan)).status !== createdStatus) {
+    return yield* new CanonicalAdmissionUnavailable({ cause: "statement_capture" });
   }
+});
 
-  {
-    yield* retainRejected(row, current, value);
+const settleRows = Effect.fn(function* (
+  row: typeof Stored.Type,
+  current: number,
+  results: ReadonlyArray<Outcome>
+) {
+  let accepted = 0;
 
-    return 0;
-  }
+  let retained = results.every((value) => isCapturable(value, current))
+    ? 0
+    : yield* retainedEvidence(current);
+
+  yield* Effect.forEach(
+    results,
+    Effect.fnUntraced(function* (value) {
+      if (isCapturable(value, current)) {
+        yield* captureRow(row, current, value);
+        accepted += 1;
+
+        return;
+      }
+
+      const retain = retained < maximumRetainedReviewEvidence;
+      yield* retainRejected(row, current, { value, retain });
+
+      if (retain) retained += 1;
+    }),
+    { discard: true }
+  );
+
+  return accepted;
 });
 
 const finalize = Effect.fn(function* (work: typeof StatementWork.Type) {
@@ -299,15 +333,7 @@ const finalize = Effect.fn(function* (work: typeof StatementWork.Type) {
     return yield* fail(row, current, "resource-limit");
   }
 
-  let accepted = 0;
-
-  yield* Effect.forEach(
-    results,
-    Effect.fnUntraced(function* (value) {
-      accepted += yield* settleRow(row, current, value);
-    }),
-    { discard: true }
-  );
+  const accepted = yield* settleRows(row, current, results);
 
   if (accepted > 0) {
     yield* sql`UPDATE statement_backfill SET consumed_at_ms=coalesce(consumed_at_ms,${current}) WHERE user_id=${row.user} AND submission_id=${row.id}`;

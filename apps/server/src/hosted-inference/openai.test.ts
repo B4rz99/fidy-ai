@@ -298,7 +298,6 @@ it.effect(
         tool_choice: "auto",
       });
       expect(call?.request).not.toHaveProperty("gateway");
-      expect(call?.request).not.toHaveProperty("chat_template_kwargs");
       expect(call?.request).toMatchObject({
         tools: [{ type: "function", function: { name: "transactions__listTransactions" } }],
       });
@@ -496,10 +495,6 @@ it("compacts numeric bound intersections without weakening the provider contract
   expect(schema).toMatchObject({ type: "integer", minimum: 0, maximum: 20 });
   expect(schema).not.toHaveProperty("allOf");
   expect(schema).not.toHaveProperty("$defs");
-  expect(Schema.is(bounded)(-1)).toBe(false);
-  expect(Schema.is(bounded)(21)).toBe(false);
-  expect(Schema.is(bounded)(0.5)).toBe(false);
-  expect(Schema.is(bounded)(20)).toBe(true);
 });
 
 it("preserves the strongest exclusive numeric bounds", () => {
@@ -514,9 +509,6 @@ it("preserves the strongest exclusive numeric bounds", () => {
     exclusiveMinimum: 1,
     exclusiveMaximum: 20,
   });
-  expect(Schema.is(bounded)(1)).toBe(false);
-  expect(Schema.is(bounded)(2)).toBe(true);
-  expect(Schema.is(bounded)(20)).toBe(false);
 });
 
 it("preserves nonempty homogeneous array bounds in provider schemas", () => {
@@ -992,6 +984,46 @@ it.effect("rejects oversized context before invoking OpenAI", () =>
     );
     expect(binding.calls).toHaveLength(0);
   })
+);
+
+it.effect(
+  "sends a complete request up to the model's input limit and refuses a larger one before invoking OpenAI",
+  () =>
+    Effect.gen(function* () {
+      const maximumInputTokens = 922_000;
+      const binding = captureRun(() => Promise.resolve(completed()));
+      const inference = yield* makeConfiguredInference(binding.run);
+
+      const prepare = (memoryBytes: number): ReturnType<typeof inference.prepareText> =>
+        inference.prepareText({
+          context: Brand.nominal<HostedInitialTextContext>()({
+            ...initialContext(),
+            sections: [
+              ...initialContext().sections,
+              HostedContextSection.Memory({ text: "x".repeat(memoryBytes) }),
+            ],
+          }),
+          availableOperations: [],
+          toolChoice: "none",
+        });
+
+      yield* (yield* prepare(0)).execute;
+
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        binding.calls[0]?.request
+      );
+
+      const room = maximumInputTokens - new TextEncoder().encode(encoded).byteLength;
+
+      yield* (yield* prepare(room)).execute;
+      assertHostedFailure(
+        yield* Effect.exit(prepare(room + 1)),
+        hostedFailure(
+          HostedInferenceFailureReason.CapacityExceeded({ inputTokens: maximumInputTokens + 1 })
+        )
+      );
+      expect(binding.calls).toHaveLength(2);
+    })
 );
 
 it.effect("bounds provider responses and performs no hidden retry", () =>

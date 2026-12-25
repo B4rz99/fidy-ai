@@ -630,7 +630,7 @@ const TransactionPeriod = (
     children: ReactNode;
   }>
 ): JSX.Element => {
-  const search = useSearch({ from: "/independent-application/app/transactions" });
+  const search = useSearch({ from: "/application/independent-application/app/transactions" });
   const [now] = useState(() => DateTime.nowUnsafe());
 
   const month = transactionMonth(

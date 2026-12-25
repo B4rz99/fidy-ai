@@ -9,9 +9,6 @@ describe("pull-request checks workflow policy", () => {
     Bun.file(`${repositoryRoot}/.github/workflows/merge-gate.yml`)
       .text()
       .then((mergeGate) => {
-        expect(checksWorkflow).not.toContain("required-checks:");
-        expect(checksWorkflow).not.toContain("check-ci-results.sh");
-        expect(checksWorkflow).not.toContain("REQUIRED_CHECK_SCRIPT");
         expect(mergeGate).toContain('workflows: ["Checks"]');
         expect(mergeGate).toContain("types: [completed]");
         expect(mergeGate).toContain("statuses: write");

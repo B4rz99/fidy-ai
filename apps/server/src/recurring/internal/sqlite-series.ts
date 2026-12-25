@@ -24,7 +24,11 @@ const unavailable = (): RecurringUnavailable => new RecurringUnavailable({ cause
 
 const weekMs = 604800000;
 
-const checkpointDelayMs = 60_000;
+const checkpointDelayMs = 5_000;
+
+const stepsPerAlarm = 64;
+
+const factsPerAlarm = 2048;
 
 const schedule = Schema.Struct({
   phase: Schema.Literals(["complete", "scan", "detect"]),
@@ -113,7 +117,7 @@ export const repairSeriesAlarm = Effect.fn(function* (
     : false;
 });
 
-export const recoverSeries = Effect.fn(function* (
+const advanceSeries = Effect.fn(function* (
   current: number,
   storage: DurableObjectStorage,
   owns: (id: string) => boolean
@@ -121,25 +125,44 @@ export const recoverSeries = Effect.fn(function* (
   return yield* withStoreAdmission((admitGrowth) =>
     Effect.gen(function* () {
       const pending = yield* ownerSchedule(current, owns);
-      const idle = { attempted: 0, failed: 0 };
 
-      if (Option.isNone(pending)) return idle;
+      if (Option.isNone(pending)) return Option.none();
       const { context, snapshot, due } = pending.value;
 
       if (due > current) {
         yield* preserveStoreAlarm(storage, due);
 
-        return idle;
+        return Option.none();
       }
 
       yield* admitGrowth;
       const store = localEvaluation(yield* SqliteClient, context);
-      yield* advanceEvaluation({ work: store, snapshot });
+      const examinedFacts = yield* advanceEvaluation({ work: store, snapshot });
       yield* preserveStoreAlarm(storage, current + checkpointDelayMs);
 
-      return { attempted: 1, failed: 0 };
+      return Option.some(examinedFacts);
     })
   );
+});
+
+export const recoverSeries = Effect.fn(function* (
+  current: number,
+  storage: DurableObjectStorage,
+  owns: (id: string) => boolean
+) {
+  let attempted = 0,
+    examinedFacts = 0;
+
+  while (attempted < stepsPerAlarm && examinedFacts < factsPerAlarm) {
+    const step = yield* advanceSeries(current, storage, owns);
+
+    if (Option.isNone(step)) break;
+    attempted += 1;
+    examinedFacts += step.value;
+    yield* Effect.yieldNow;
+  }
+
+  return { attempted, failed: 0 };
 });
 
 const invalid = (): CanonicalRejection => validationRejection("Invalid recurring-series cursor.");

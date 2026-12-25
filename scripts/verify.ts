@@ -155,8 +155,14 @@ const checks: Array<Check> = [
     ]),
     env: { ...Bun.env, RELEASE_GIT_SHA: gitRevision },
   },
+  rootCheck("unit", "Web tests and Istanbul coverage", [
+    "bun",
+    "run",
+    "--cwd",
+    "apps/web",
+    "test:coverage",
+  ]),
   rootCheck("unit", "CLI behavior tests", ["bun", "run", "--cwd", "apps/cli", "test"]),
-  rootCheck("unit", "Headless app tests", ["bun", "run", "--cwd", "apps/mobile", "test"]),
   rootCheck("builds", "Store app bundles exclude the remote bridge", [
     "bun",
     "run",
@@ -190,12 +196,12 @@ const checks: Array<Check> = [
     "test",
     ...cloudflareReportArguments("cloudflare-infra"),
   ]),
-  rootCheck("unit", "Web tests and Istanbul coverage", [
+  rootCheck("cloudflare-infra", "Headless app tests", [
     "bun",
     "run",
     "--cwd",
-    "apps/web",
-    "test:coverage",
+    "apps/mobile",
+    "test",
   ]),
   rootCheck("unit", "CI tooling", ["bun", "run", "test:ci-tools"]),
   rootCheck("unit", "Contract checker tests", ["bun", "run", "test:contracts"]),

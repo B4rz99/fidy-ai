@@ -72,7 +72,7 @@ const contextFor = Effect.fn(function* (turn: LocalTurn, state: "queued" | "runn
     Schema.Array(Schema.Struct({ text: MemoryText }))
   )(yield* sql`SELECT text FROM memories WHERE user_id=${turn.user_id} ORDER BY created_at_ms,id`);
 
-  const { summary, rows } = yield* continuity(turn, state === "queued" ? "prefix" : "full");
+  const { summary, rows } = yield* continuity(turn);
 
   const [reply] =
     yield* sql`SELECT p.entry_json FROM hosted_whatsapp_inbound i JOIN whatsapp_deliveries w ON w.user_id=i.user_id AND w.portfolio=i.portfolio AND w.bsuid=i.bsuid AND w.endpoint=i.endpoint AND w.provider_message_id=i.reply_to AND w.state='delivered' AND w.family='proactivity' JOIN proactive_transcript p ON p.user_id=w.user_id AND p.id=w.operation_id WHERE i.turn_id=${turn.id} AND i.user_id=${turn.user_id} AND p.occurred_ms<=i.occurred_ms+999`;

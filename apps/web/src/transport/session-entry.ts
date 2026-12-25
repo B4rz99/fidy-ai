@@ -1,13 +1,47 @@
-import { type InitialBrowserRequest, initialRequestFetch } from "./initial-request";
+import { type InitialBrowserRequest, settleResponse } from "./initial-request";
 import {
   BrowserBootstrapApi,
   type BrowserSessionBinding,
   type BrowserSessionInitialContext,
 } from "@fidy/server/browser-bootstrap";
-import { Clock, Context, Effect, Layer, Option } from "effect";
+import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { browserHttpClientLayer } from "./browser-http-policy";
+
+const isRequest = Schema.is(Schema.instanceOf(Request));
+
+const requestMethod = (...args: Parameters<typeof globalThis.fetch>): string =>
+  args[1]?.method ?? (isRequest(args[0]) ? args[0].method : "GET");
+
+export const initialRequestFetch = (initial: InitialBrowserRequest): typeof globalThis.fetch => {
+  const nativeFetch = globalThis.fetch;
+
+  const preparedFetch = (...args: Parameters<typeof globalThis.fetch>): Promise<Response> =>
+    Promise.resolve().then(() => {
+      const [input, init] = args;
+
+      if (!initial.isCurrent()) {
+        throw new DOMException("Authentication lifetime ended", "AbortError");
+      }
+
+      const url = isRequest(input) ? input.url : String(input);
+
+      const network = (): ReturnType<typeof settleResponse> =>
+        settleResponse(nativeFetch, input, init);
+
+      const outcome =
+        requestMethod(...args) === "GET" ? initial.takeResponse(url, network) : network();
+
+      return outcome.then((result) => {
+        if (result.status === "rejected") throw result.reason;
+
+        return result.value;
+      });
+    });
+
+  return Object.assign(preparedFetch, nativeFetch);
+};
 
 export type BrowserSessionObservation = Readonly<{
   binding: string;

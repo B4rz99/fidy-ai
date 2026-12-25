@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import type { OwnedStatement } from "~/owner-write/declarations";
 
 type BoundStatement = Readonly<{
@@ -35,6 +36,8 @@ type HistoryFilters = Readonly<{
   limit: number;
 }>;
 
+type LeafSelection = Readonly<{ source: string }> & Pick<HistoryFilters, "where" | "bindings">;
+
 const ordinaryPresentation = [
   "user_id",
   "id",
@@ -63,7 +66,9 @@ const historyPage = ({
   bindings,
   limit,
   taxonomyRevision,
+  leaf = { source: "transaction_projection_leaf", where, bindings },
 }: HistoryFilters &
+  Partial<Readonly<{ leaf: LeafSelection }>> &
   Readonly<{
     taxonomyRevision: boolean;
     userSql: string;
@@ -87,9 +92,9 @@ const historyPage = ({
         WHERE (${where}) ORDER BY occurred_at_ms DESC, created_at_ms DESC, id DESC
         LIMIT CASE WHEN (SELECT available FROM readiness) THEN 0 ELSE ${limit} END)
       SELECT ${presentation}, occurred_at_ms, created_at_ms
-        FROM transaction_projection_leaf
+        FROM ${leaf.source}
         WHERE user_id = CASE WHEN (SELECT available FROM readiness) THEN ${userSql} END
-          AND (${where})
+          AND (${leaf.where})
       UNION ALL
       SELECT * FROM repair_page
       ${ordered}`,
@@ -99,7 +104,7 @@ const historyPage = ({
       ...relation.bindings,
       ...bindings,
       ...userBindings,
-      ...bindings,
+      ...leaf.bindings,
     ],
   };
 };
@@ -116,6 +121,8 @@ export const effectiveHistoryPage = ({
     prefix: { sql: "", params: [] },
   });
 
+const selectedUser = "(SELECT userId FROM transaction_history_user)";
+
 export const selectedEffectiveHistoryPage = ({
   userSelection,
   ...filters
@@ -125,10 +132,39 @@ export const selectedEffectiveHistoryPage = ({
   historyPage({
     ...filters,
     taxonomyRevision: filters.taxonomyRevision === true,
-    userSql: "(SELECT userId FROM transaction_history_user)",
+    userSql: selectedUser,
     userBindings: [],
     prefix: {
       sql: `transaction_history_user AS (${userSelection.sql}), `,
       params: userSelection.params,
+    },
+  });
+
+export const identifiedEffectiveHistoryPage = ({
+  userId,
+  ids,
+  limit,
+}: Readonly<{ userId: string; ids: ReadonlyArray<string>; limit: number }>): ReturnType<
+  typeof historyPage
+> =>
+  historyPage({
+    where: `user_id = ${selectedUser} AND id IN (SELECT selected_id FROM selected_identity)`,
+    bindings: [],
+    limit,
+    taxonomyRevision: true,
+    userSql: selectedUser,
+    userBindings: [],
+    prefix: {
+      sql: `transaction_history_user AS (SELECT ? AS userId),
+      selected_identity AS (SELECT DISTINCT value AS selected_id FROM json_each(?)), `,
+      params: [
+        userId,
+        Schema.encodeSync(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(ids),
+      ],
+    },
+    leaf: {
+      source: "selected_identity CROSS JOIN transaction_projection_leaf",
+      where: "id = selected_id",
+      bindings: [],
     },
   });

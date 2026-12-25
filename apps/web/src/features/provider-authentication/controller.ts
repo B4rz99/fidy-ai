@@ -56,7 +56,7 @@ const redeem = (
     isCurrent: () => boolean;
   }>
 ): Effect.Effect<void, "rejected"> =>
-  settlePairing(input).pipe(
+  settlePairing({ ...input, approved: Effect.never }).pipe(
     Effect.flatMap((settlement) =>
       PairingSettlement.$is("Authenticated")(settlement)
         ? Effect.sync(() => {

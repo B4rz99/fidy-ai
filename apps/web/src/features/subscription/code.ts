@@ -1,18 +1,15 @@
-import { lazyRouteComponent } from "@tanstack/react-router";
+import type { JSX } from "react";
 
-const SubscriptionOffersFeature = lazyRouteComponent(
-  () => import("./feature"),
-  "SubscriptionOffersFeature"
-);
-
-const SubscriptionOffersPreview = lazyRouteComponent(
-  () => import("./dev-preview"),
-  "SubscriptionDataPreview"
-);
-
-export const SubscriptionOffersRoute = import.meta.env.DEV
-  ? SubscriptionOffersPreview
-  : SubscriptionOffersFeature;
+export const loadSubscriptionOffersRoute = (): Promise<
+  Readonly<{ SubscriptionOffersRoute: () => JSX.Element }>
+> =>
+  import.meta.env.DEV
+    ? import("./dev-preview").then((module) => ({
+        SubscriptionOffersRoute: module.SubscriptionDataPreview,
+      }))
+    : import("./feature").then((module) => ({
+        SubscriptionOffersRoute: module.SubscriptionOffersFeature,
+      }));
 
 export const preloadSubscriptionScreen = (): Promise<void> =>
   Promise.all([

@@ -58,7 +58,7 @@ type ReviewFilters = Readonly<{
 }>;
 
 export const NeedsReviewRoute = (): JSX.Element => {
-  const search = useSearch({ from: "/authenticated/app/needs-review" });
+  const search = useSearch({ from: "/application/authenticated/app/needs-review" });
   const filter = search.status ?? "pending";
   const page = search.offset ?? 0;
 

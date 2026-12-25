@@ -135,6 +135,25 @@ const fullWorkspace = Effect.gen(function* () {
   return { db, alice, token };
 });
 
+const seedMovements = (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string,
+  { day, count, varied }: Readonly<{ day: string; count: number; varied: boolean }>
+): Effect.Effect<void> =>
+  native(() =>
+    db.exec(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<${count - 1}), kind AS (SELECT i,iif(?,i%3,3) AS differs FROM n)
+      INSERT INTO transactions(id,user_id,amount,currency,direction,counterparty,category_id,occurred_at_ms,created_at_ms)
+      SELECT printf('2%s-0000-4000-8000-%012d',substr(replace(?,'-',''),2),i),?,iif(differs=0,'5',?),iif(differs=1,'COP','USD'),iif(differs=2,'inflow','outflow'),'Arrendador',?,unixepoch(?,'+18 hours')*1000+i,i FROM kind`,
+      varied ? 1 : 0,
+      day,
+      owner,
+      money.amount,
+      category,
+      day
+    )
+  ).pipe(Effect.asVoid);
+
 const seedPaidPlans = (
   db: Effect.Success<typeof sharedNativeTransactionJourney>,
   owner: string
@@ -340,6 +359,48 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           db.exec("UPDATE web_sessions SET revoked_at_ms=created_at_ms WHERE id=?", alice.session)
         );
         expect((yield* native(() => db.browser(0, month))).status).toBe(401);
+      })
+  );
+  test.effect(
+    "edits a plan in a month with more Transactions than one read holds, unless they all could be its payment",
+    () =>
+      Effect.gen(function* () {
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
+        const rent = { ...plan, counterparty: "Arrendador" };
+
+        const edit = (
+          expectedRevision: number,
+          change: typeof RecurringEdit.Encoded
+        ): Effect.Effect<Response> =>
+          browserWrite(db, alice, {
+            path: "/recurring-plans/edits",
+            method: "POST",
+            body: { expectedRevision, edit: change },
+          });
+
+        yield* seedMovements(db, alice.user, { day: "2024-02-28", count: 400, varied: true });
+        yield* seedMovements(db, alice.user, { day: "2024-02-29", count: 1, varied: false });
+        expect((yield* edit(0, { kind: "create", id: planId, plan: rent })).status).toBe(200);
+        const viewed = yield* read(yield* native(() => db.browser(0, month)));
+        expect(viewed.matchesComplete).toBe(true);
+        expect(viewed.occurrences[0]?.status).toBe("completed");
+
+        const pause = { kind: "lifecycle", planId, date: "2026-01-01", action: "pause" } as const;
+        const paused = yield* edit(1, pause);
+        expect(paused.status).toBe(200);
+        expect(
+          yield* native(() =>
+            db.exec("SELECT local_date,actual_date,automatic FROM recurring_plan_fulfillments")
+          )
+        ).toEqual([{ local_date: "2024-02-29", actual_date: "2024-02-29", automatic: 1 }]);
+
+        yield* seedMovements(db, alice.user, { day: "2024-03-30", count: 129, varied: false });
+        expect((yield* edit(2, { ...pause, action: "resume" })).status).toBe(503);
+        expect(
+          (yield* read(yield* native(() => db.browser(0, "/recurring-plans?month=2024-03"))))
+            .matchesComplete
+        ).toBe(false);
       })
   );
   test.effect(

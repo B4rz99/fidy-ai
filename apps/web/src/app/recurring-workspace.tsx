@@ -22,7 +22,7 @@ export const RetainedRecurringWorkspace = (): JSX.Element => {
 const VisitedRecurringWorkspace = (): JSX.Element => {
   const search = Option.fromUndefinedOr(
     useMatch({
-      from: "/authenticated/app/recurring",
+      from: "/application/authenticated/app/recurring",
       shouldThrow: false,
       select: (match) => (match.status === "success" ? match.search : undefined),
     })

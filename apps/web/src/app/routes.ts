@@ -6,8 +6,8 @@ import { BudgetRoute, RecurringRoute } from "./destination-components";
 import { retainPreparedWorkspaceMetadata } from "@/transport/workspace-query";
 import { RecurringWorkspace, ReviewWorkspace } from "./workspace-components";
 import { NeedsReviewRoute } from "@/features/needs-review/feature";
-import { PrivacyRoute } from "@/features/privacy/code";
-import { SubscriptionOffersRoute } from "@/features/subscription/code";
+import { loadPrivacyRoute } from "@/features/privacy/code";
+import { loadSubscriptionOffersRoute } from "@/features/subscription/code";
 import { LoginSearch } from "@/session/login-destination";
 import type { WebRouterContext } from "./router-context";
 import {
@@ -62,9 +62,12 @@ const AccessManagementPage = lazyRouteComponent(
   "AccessManagementPage"
 );
 
-const SubscriptionOffersComponent = SubscriptionOffersRoute;
+const SubscriptionOffersComponent = lazyRouteComponent(
+  loadSubscriptionOffersRoute,
+  "SubscriptionOffersRoute"
+);
 
-const PrivacyComponent = PrivacyRoute;
+const PrivacyComponent = lazyRouteComponent(loadPrivacyRoute, "PrivacyRoute");
 
 const TransactionListFeature = lazyRouteComponent(
   () => import("./transactions-page"),
@@ -81,8 +84,13 @@ const ApplicationFrame = lazyRouteComponent(
 const PageNotFound = lazyRouteComponent(() => import("./not-found"), "PageNotFound");
 
 const rootRoute = createRootRouteWithContext<WebRouterContext>()({
-  component: ApplicationFrame,
   notFoundComponent: PageNotFound,
+});
+
+const applicationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "application",
+  component: ApplicationFrame,
 });
 
 const AuthenticatedRoute = lazyRouteComponent(
@@ -91,7 +99,7 @@ const AuthenticatedRoute = lazyRouteComponent(
 );
 
 const authenticatedRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => applicationRoute,
   id: "authenticated",
   component: AuthenticatedRoute,
 });
@@ -280,7 +288,7 @@ const accessManagementRoute = createRoute({
 });
 
 const independentApplicationRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => applicationRoute,
   id: "independent-application",
 });
 
@@ -405,24 +413,26 @@ const routeTree = rootRoute.addChildren([
   microsoftReturnRoute,
   appleReturnRoute,
   connectionContinuationRoute,
-  independentApplicationRoute.addChildren([
-    connectionResultRoute,
-    oauthReviewRoute,
-    privacyRoute,
-    transactionsRoute,
-    subscriptionOffersRoute,
-  ]),
-  authenticatedRoute.addChildren([
-    signedInRoute.addChildren([
-      signedInIndexRoute,
-      dashboardRoute,
-      budgetsRoute,
-      recurringPlansRoute,
-      needsReviewRoute,
+  applicationRoute.addChildren([
+    independentApplicationRoute.addChildren([
+      connectionResultRoute,
+      oauthReviewRoute,
+      privacyRoute,
+      transactionsRoute,
+      subscriptionOffersRoute,
     ]),
-    accessManagementRoute,
-    accountRoute,
-    recurringDigestRoute,
+    authenticatedRoute.addChildren([
+      signedInRoute.addChildren([
+        signedInIndexRoute,
+        dashboardRoute,
+        budgetsRoute,
+        recurringPlansRoute,
+        needsReviewRoute,
+      ]),
+      accessManagementRoute,
+      accountRoute,
+      recurringDigestRoute,
+    ]),
   ]),
 ]);
 

@@ -43,7 +43,9 @@ Snapshot mutable context before executing it, and reconstruct Effect DateTime in
 because structured cloning loses their identity. Share the immutable Option for prior context
 and clone its mutable entry array separately. Provider Transcript and tool evidence use the
 encoded JSON representation. The local UTF-8 byte bound is conservative and keeps content out
-of a second tokenizer. The hosted Turn owns the Work span and emits safe provider outcomes once.
+of a second tokenizer. Compare it with the approved model's documented maximum input, 922,000
+tokens for `gpt-6-luna`, and replace that limit whenever another model is approved.
+The hosted Turn owns the Work span and emits safe provider outcomes once.
 Live conformance returns a closed capability failure instead of provider content.
 
 Provider schema normalization may collapse a homogeneous tuple into its equivalent item schema

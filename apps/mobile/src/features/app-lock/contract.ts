@@ -14,6 +14,7 @@ export const AppLockState = Schema.Struct({
   protection: Schema.Literals(["Unavailable", "Off", "On"]),
   notice: Schema.optionalKey(LockNotice),
   covered: Schema.Boolean,
+  loggingOut: Schema.Boolean,
 });
 
 export type AppLockState = typeof AppLockState.Type;

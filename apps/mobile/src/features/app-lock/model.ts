@@ -44,6 +44,8 @@ const offerClosedAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 const noticeAtom = Atom.make(Option.none<LockNotice>()).pipe(Atom.keepAlive);
 
+const loggingOutAtom = Atom.make(false).pipe(Atom.keepAlive);
+
 const showsUserAtom = Atom.make(
   (get): boolean =>
     Predicate.isTagged(get(sessionAtom), "SignedIn") ||
@@ -84,6 +86,7 @@ export const appLockAtom = Atom.make((get): AppLockState => {
     protection: protectionOf(device),
     ...Option.match(get(noticeAtom), { onNone: () => ({}), onSome: (notice) => ({ notice }) }),
     covered: get(coveredAtom),
+    loggingOut: get(loggingOutAtom),
   };
 });
 
@@ -227,6 +230,20 @@ const setProtectionWith = (deps: Dependencies): ((enabled: boolean) => Effect.Ef
     yield* confirm(deps, { onConfirmed: protect(deps, enabled), onRefused: Effect.void });
   });
 
+const logoutWith = (deps: Dependencies): Effect.Effect<SessionState, SessionFailure> =>
+  Effect.gen(function* () {
+    if (yield* read(deps, loggingOutAtom)) return yield* read(deps, sessionAtom);
+
+    yield* write(deps, loggingOutAtom, true);
+    yield* clearNotice(deps);
+
+    return yield* deps.owner.logout.pipe(
+      Effect.tapError(() => showNotice(deps, "LogoutFailed")),
+      Effect.tap(refreshWith(deps)),
+      Effect.ensuring(write(deps, loggingOutAtom, false))
+    );
+  }).pipe(Effect.withSpan("AppLockModel.logout"));
+
 const isTooLong = Duration.isGreaterThanOrEqualTo(longestAbsence);
 
 const wasAwayTooLong = (left: Moment, returned: Moment): boolean =>
@@ -315,12 +332,7 @@ export class AppLockModel extends Context.Service<
       setProtection: setProtectionWith(deps),
       changePresence: changePresenceWith(deps),
       dismissNotice: clearNotice(deps),
-      logout: clearNotice(deps).pipe(
-        Effect.andThen(deps.owner.logout),
-        Effect.tapError(() => showNotice(deps, "LogoutFailed")),
-        Effect.tap(refreshWith(deps)),
-        Effect.withSpan("AppLockModel.logout")
-      ),
+      logout: logoutWith(deps),
     });
   });
 

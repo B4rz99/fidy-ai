@@ -40,6 +40,9 @@ const settingIconSize = 24;
 
 const switchThumb = "#FFFFFF";
 
+const logoutLabel = ({ loggingOut }: AppLockState): string =>
+  loggingOut ? "Cerrando sesión…" : "Cerrar sesión";
+
 const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string }>): JSX.Element =>
   Option.match(Option.fromUndefinedOr(state.notice), {
     onNone: () => <></>,
@@ -88,7 +91,7 @@ export const LockScreen = ({
     <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
     <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
       <Link accessibilityRole="button" onPress={onLogout}>
-        Cerrar sesión
+        {logoutLabel(state)}
       </Link>
     </View>
   </Screen>
@@ -127,7 +130,7 @@ const UnlockSetting = ({
         value={state.protection === "On"}
         onValueChange={onChange}
         thumbColor={switchThumb}
-        trackColor={{ true: palette.primary, false: palette.disabledFill }}
+        trackColor={{ true: palette.primary, false: palette.borderControl }}
         ios_backgroundColor={palette.disabledFill}
         style={{ alignSelf: "center" }}
       />
@@ -177,7 +180,7 @@ export const SettingsScreen = ({
           })}
         >
           <Text variant="body" tone="primary">
-            Cerrar sesión
+            {logoutLabel(state)}
           </Text>
         </Control>
       </View>

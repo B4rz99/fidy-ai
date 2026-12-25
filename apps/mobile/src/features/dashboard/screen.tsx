@@ -92,37 +92,39 @@ const Header = ({
   const stacked = useStacked();
 
   return (
-    <View
-      style={{
-        flexDirection: stacked ? "column" : "row",
-        alignItems: stacked ? "flex-start" : "center",
-        gap: spacing.sm,
-      }}
-    >
-      <View style={{ flexGrow: 1, flexShrink: stacked ? 0 : 1 }}>
-        <Text variant="screenTitle" tone="primary" accessibilityRole="header">
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <Text
+          variant="screenTitle"
+          tone="primary"
+          accessibilityRole="header"
+          style={{ flexGrow: 1, flexShrink: 1 }}
+        >
           Inicio
         </Text>
-        {Option.match(caption, {
-          onNone: () => <></>,
-          onSome: (text) => (
-            <Text variant="caption" tone="secondary">
-              {text}
-            </Text>
-          ),
-        })}
-      </View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          alignSelf: stacked ? "flex-end" : "auto",
-          gap: spacing.sm,
-        }}
-      >
-        {trailing}
+        {stacked ? null : trailing}
         <ProfileButton onPress={onOpenSettings} />
       </View>
+      {Option.match(caption, {
+        onNone: () => <></>,
+        onSome: (text) => (
+          <Text variant="caption" tone="secondary">
+            {text}
+          </Text>
+        ),
+      })}
+      {stacked ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            alignSelf: "flex-end",
+            gap: spacing.sm,
+          }}
+        >
+          {trailing}
+        </View>
+      ) : null}
     </View>
   );
 };

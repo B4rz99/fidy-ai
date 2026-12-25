@@ -278,6 +278,27 @@ it.layer(
     })
   );
 
+  it.effect("logs out once when Cerrar sesión is tapped again while it waits", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* protectedPhone;
+      const released = yield* Deferred.make<void>();
+      const { asked } = yield* proxy.askedNext(logoutPath, heldUntil(Deferred.await(released)));
+      const first = yield* Effect.forkScoped(app.does(Logout.make({})));
+
+      yield* asked;
+
+      expect((yield* app.does(Logout.make({}))).lock.loggingOut).toBe(true);
+
+      yield* Deferred.succeed(released, undefined);
+
+      const left = yield* Fiber.join(first);
+
+      expect(left.session).toEqual(signedOut);
+      expect(left.lock.loggingOut).toBe(false);
+      expect(proxy.requests(logoutPath)).toBe(1);
+    })
+  );
+
   it.effect("locks after a minute away and keeps the bearer unused until unlocked", () =>
     Effect.gen(function* () {
       const { proxy, time, app } = yield* protectedPhone;

@@ -40,8 +40,11 @@ model.
 - **Ajustes.** The profile button in Inicio opens it. The toggle appears only with biometrics
   enrolled, asks for the check to turn unlock on or off, and keeps its value when that is cancelled or
   fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
-  unless the User once said "Ahora no". If the server cannot be reached, the session stays and the
-  screen says "No pudimos cerrar sesión".
+  unless the User once said "Ahora no". It reads "Cerrando sesión…" while the server answers, and
+  tapping it again does nothing. If the server cannot be reached, the session stays and the screen
+  says "No pudimos cerrar sesión".
+
+Screen readers move to the heading of the offer and the lock when they appear.
 
 The texts say Face ID, Touch ID or, on Android, "huella".
 

@@ -22,6 +22,7 @@ const unlockUnavailable: AppLockState = {
   kind: "face-id",
   protection: "Unavailable",
   covered: false,
+  loggingOut: false,
 };
 
 const Projection = Schema.fromJsonString(Schema.Unknown);

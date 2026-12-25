@@ -53,6 +53,7 @@ import {
   admitLocalHostedDocument,
   handleLocalHosted,
   isLocalHostedPath,
+  makeTurnSettlement,
   offerLocalHostedReply,
   recoverLocalHosted,
   repairLocalHostedAlarm,
@@ -468,6 +469,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
   }
   private readonly runtime;
   private readonly recovery;
+  private readonly turnSettlement = makeTurnSettlement();
   private erased = false;
   private mcp?: McpResidency;
   private protocol(request: Request, owns: (id: string) => boolean): Promise<Response> {
@@ -609,6 +611,13 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       }),
     ] as const;
   }
+  private hostedWork(): ReturnType<typeof recoverLocalHosted> {
+    return recoverLocalHosted(this.env, {
+      storage: this.ctx.storage,
+      owns: this.owns,
+      settlement: this.turnSettlement,
+    });
+  }
   private checkWork(): Promise<void> {
     return this.runtime.runPromise(
       Effect.flatMap(Clock.currentTimeMillis, (current) => {
@@ -656,7 +665,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
 
         return recoverUserWork<Effect.Error<Work>, Effect.Services<Work>>({
           families,
-          hosted: recoverLocalHosted(this.env, this.ctx.storage, this.owns).pipe(
+          hosted: this.hostedWork().pipe(
             Effect.provideService(
               ConnectionSandboxAdmission,
               bancolombiaSandboxAdmission(this.env)
@@ -1075,7 +1084,11 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
       case "https://coordinator.internal/statement-work":
         return Option.some(
           this.runtime.runPromise(
-            localStatementActivity(request, this.env.STATEMENT_STAGING_BUCKET, owns).pipe(
+            localStatementActivity(
+              request,
+              { bucket: this.env.STATEMENT_STAGING_BUCKET, storage: this.ctx.storage },
+              owns
+            ).pipe(
               Effect.tapCause(Effect.logDebug),
               Effect.catchCause(() => Effect.succeed(canonicalAdmissionUnavailable()))
             )
@@ -1455,6 +1468,7 @@ export class UserStore extends DurableObject<UserStoreEnvironment> {
           handleLocalHosted(request, owns, {
             env: this.env,
             storage: this.ctx.storage,
+            settlement: this.turnSettlement,
           }),
           { signal: request.signal }
         )

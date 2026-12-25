@@ -8,6 +8,7 @@ import {
 } from "~/erasure/erasure-contract";
 import { directoryName } from "~/directory/directory-contract";
 import { validContinuation } from "./control-admission";
+import { withRelayedCallLimit } from "~/runtime/sqlite/sqlite";
 
 const conflict = (): Response => new Response(null, { status: 409 });
 
@@ -62,7 +63,7 @@ export const nativeScopeRequest = Effect.fn(function* (
 
   const page = yield* Effect.tryPromise((signal) =>
     directory.getByName(directoryName).fetch(scopeDirectoryUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withRelayedCallLimit);
 
   return (yield* available) ? page : conflict();
 });

@@ -1,10 +1,19 @@
-import { Option, Predicate, Schema } from "effect";
-import { expect, it } from "vitest";
-import { HostedTurnProposal } from "@/transport/hosted-turn-client";
+import { Effect, Layer, Option, Predicate, Schema } from "effect";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import { AtomRegistry } from "effect/reactivity";
+import { it } from "@effect/vitest";
+import { afterEach, expect, vi } from "vitest";
+import {
+  HostedTurnProposal,
+  HostedTurnRequest,
+  makeHostedTurnClient,
+} from "@/transport/hosted-turn-client";
 import {
   type Conversation,
   type HostedConversation,
   type SetConversation,
+  conversationCommands,
+  initialConversation,
   presentHostedConversation,
 } from "@/features/agent/conversation-state";
 
@@ -63,6 +72,164 @@ const discard = (view: HostedConversation): void => {
   const reply = Option.getOrThrow(view.display.reply);
   Option.getOrThrow(reply.decision).discard();
 };
+
+type Reply = Readonly<{ status: number; body: unknown; heldMs: number }>;
+
+const processing: Reply = {
+  status: 202,
+  body: { status: "processing", turnId: proposalText.turnId },
+  heldMs: 0,
+};
+
+const heldRead: Reply = { ...processing, heldMs: 25_000 };
+
+const interrupted: Reply = { status: 503, body: { status: "interrupted" }, heldMs: 0 };
+
+const unavailable: Reply = { status: 503, body: { status: "unavailable" }, heldMs: 0 };
+
+const cleanup: Array<() => void> = [];
+
+afterEach(() => {
+  cleanup
+    .splice(0)
+    .reverse()
+    .forEach((dispose) => dispose());
+  vi.useRealTimers();
+});
+
+type Submitted = Readonly<{
+  current: () => Conversation;
+  reads: () => number;
+  retire: () => void;
+}>;
+
+const advance = (milliseconds: number): Effect.Effect<void> =>
+  Effect.tryPromise(() => vi.advanceTimersByTimeAsync(milliseconds)).pipe(
+    Effect.asVoid,
+    Effect.orDie
+  );
+
+const submitted = (progress: (read: number) => Reply): Submitted => {
+  vi.useFakeTimers();
+  let conversation: Conversation = initialConversation;
+  let active = true;
+  let reads = 0;
+
+  const client = makeHostedTurnClient({
+    apiOrigin: "https://api.test.fidyapp.com",
+    httpClient: Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) => {
+        const reading = new URL(request.url).pathname.endsWith("/progress");
+        const reply = reading ? progress(reads) : processing;
+        reads += reading ? 1 : 0;
+
+        return Effect.sleep(reply.heldMs).pipe(
+          Effect.as(
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(JSON.stringify(reply.body), {
+                status: reply.status,
+                headers: { "content-type": "application/json" },
+              })
+            )
+          )
+        );
+      })
+    ),
+  });
+
+  const commands = conversationCommands({
+    client,
+    capture: () => ({
+      active: (): boolean => active,
+      clearDraft: (): void => undefined,
+      setConversation: (update): void => {
+        conversation = Predicate.isFunction(update) ? update(conversation) : update;
+      },
+    }),
+  });
+
+  const registry = AtomRegistry.make();
+  cleanup.push(() => registry.dispose(), registry.mount(commands.propose));
+  registry.set(commands.propose, {
+    payload: Schema.decodeSync(HostedTurnRequest)({ text: "¿Cuánto gasté este mes?" }),
+    entryId: "entry-1",
+  });
+
+  return {
+    current: () => conversation,
+    reads: () => reads,
+    retire: (): void => {
+      active = false;
+    },
+  };
+};
+
+it.effect("follows a slow turn past one minute and through a failed read to its reply", () =>
+  Effect.gen(function* () {
+    const replies: ReadonlyArray<Reply> = [
+      heldRead,
+      heldRead,
+      heldRead,
+      unavailable,
+      { status: 502, body: "bad gateway", heldMs: 0 },
+    ];
+
+    const turn = submitted(
+      (read) => replies[read] ?? { status: 202, body: proposalText, heldMs: 0 }
+    );
+
+    yield* advance(75_000);
+    expect(turn.current().turn.tag).toBe("polling");
+
+    yield* advance(10_000);
+    expect(turn.current().turn).toEqual({ tag: "proposal", value: proposal(false) });
+    expect(turn.reads()).toBe(6);
+  })
+);
+
+it.effect("stops at the first settled refusal and keeps the turn recoverable", () =>
+  Effect.gen(function* () {
+    const turn = submitted(() => interrupted);
+
+    yield* advance(60_000);
+
+    expect(turn.current().turn.tag).toBe("uncertain");
+    expect(turn.reads()).toBe(1);
+  })
+);
+
+it.effect(
+  "returns the turn to the User when the server cannot be read during its whole lifetime",
+  () =>
+    Effect.gen(function* () {
+      const turn = submitted(() => unavailable);
+
+      yield* advance(130_000);
+      expect(turn.current().turn.tag).toBe("polling");
+
+      yield* advance(10_000);
+      expect(turn.current().turn.tag).toBe("uncertain");
+      const settledReads = turn.reads();
+
+      yield* advance(60_000);
+      expect(turn.reads()).toBe(settledReads);
+    })
+);
+
+it.effect("stops reading once the conversation is retired", () =>
+  Effect.gen(function* () {
+    const turn = submitted(() => processing);
+    yield* advance(6_000);
+    const reads = turn.reads();
+    turn.retire();
+
+    yield* advance(60_000);
+
+    expect(turn.reads()).toBe(reads);
+  })
+);
 
 it("archives a discarded proposal with its outcome and unblocks a new submission", () => {
   const mountedConversation = mounted({

@@ -1,9 +1,16 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Effect, Fiber, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, bob } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledRows } from "~/test-support/user-store.test-fixture";
+import {
+  advanceTimers,
+  native,
+  scheduledTimers,
+  settledRows,
+  virtualTimersDeployment,
+} from "~/test-support/user-store.test-fixture";
+import { HostedTurnProposal } from "./declarations";
 
 import { journey } from "./turn-journey.test-fixture";
 
@@ -125,6 +132,38 @@ const abortedPoll = Effect.gen(function* () {
   expect(yield* entries()).not.toContainEqual({ tag: "AssistantTranscriptEntry" });
 });
 
+const heldRead = { count: 1, minDelay: 25_000, maxDelay: 25_000 };
+
+const observedSettlement = Effect.gen(function* () {
+  const { user, provider, start, post } = yield* journey(virtualTimersDeployment);
+  const turnId = yield* start();
+  yield* signaled(provider, "https://fixture.invalid/inference-held");
+  const read = yield* Effect.forkChild(post("/progress", { turnId }));
+  yield* scheduledTimers(user)(heldRead);
+  yield* native(() => provider.fetch("https://fixture.invalid/release"));
+
+  const reply = yield* Fiber.join(read);
+
+  const proposal = yield* Schema.decodeUnknownEffect(HostedTurnProposal)(
+    yield* native(() => reply.json())
+  );
+
+  expect(proposal).toMatchObject({ turnId, text: "Listo." });
+});
+
+const boundedRead = Effect.gen(function* () {
+  const { user, provider, start, post } = yield* journey(virtualTimersDeployment);
+  const turnId = yield* start();
+  yield* signaled(provider, "https://fixture.invalid/inference-held");
+  const read = yield* Effect.forkChild(post("/progress", { turnId }));
+  yield* scheduledTimers(user)(heldRead);
+  yield* advanceTimers(user)(25_000);
+
+  const reply = yield* Fiber.join(read);
+  expect(reply.status).toBe(202);
+  expect(yield* native(() => reply.json())).toEqual({ status: "processing", turnId });
+});
+
 const missedAlarm = Effect.gen(function* () {
   const { db, user, provider, start, state, entries, now } = yield* journey();
   yield* native(() => user.fetch("https://fixture.invalid/hold-alarm"));
@@ -220,6 +259,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "an aborted browser poll during inference cannot acknowledge a reply; the undelivered proposal expires without an assistant entry",
     () => abortedPoll
+  );
+  test.effect(
+    "holds a browser progress read until the running Turn settles and answers it with the proposal",
+    () => observedSettlement
+  );
+  test.effect(
+    "returns a held progress read as processing when the Turn outlasts it",
+    () => boundedRead
   );
   test.effect(
     "recovers a committed Turn after a lost alarm delivery and fences the expired provider work on repeated probes",

@@ -66,7 +66,7 @@ const browserHttpPolicies: Readonly<Record<BrowserHttpBoundary, BrowserHttpPolic
     maximumResponseBytes: enrollmentResponseKibibytes * bytesPerKibibyte,
   },
   "hosted-turn": {
-    deadline: "135 seconds",
+    deadline: "35 seconds",
     maximumResponseBytes: canonicalResponseKibibytes * bytesPerKibibyte,
   },
 };

@@ -324,8 +324,6 @@ export type CanonicalAdmissionFailure = CanonicalAdmissionUnavailable | Canonica
 export const canonicalRequestProtection = {
   intervalMs: 100,
   burst: 10,
-  concurrency: 2,
-  leaseMs: 90000,
   retryAfterSeconds: 1,
 } as const;
 

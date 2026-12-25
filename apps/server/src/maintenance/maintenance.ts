@@ -3,7 +3,7 @@ import { type ErasureRegistryNamespace, erasureRegistryName } from "~/erasure/er
 import { ErasureReference } from "~/erasure/model.pure";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "~/identity/model.pure";
-import { withStoreAdmission } from "~/runtime/sqlite/sqlite";
+import { withObjectCallLimit, withStoreAdmission } from "~/runtime/sqlite/sqlite";
 import {
   type ScheduledActivity,
   ScheduledWorkFailed,
@@ -209,7 +209,7 @@ const changeLifetime = Effect.fn(function* (
     erasure.value
       .getByName(erasureRegistryName)
       .fetch(confirmLifetimeCaseUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (verified.status !== registrationAcceptedStatus) return acknowledgement(false);
 

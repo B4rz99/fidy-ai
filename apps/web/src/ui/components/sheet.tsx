@@ -4,7 +4,7 @@ import { cn } from "@/ui/class-names";
 
 import { Button } from "./button";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 
 const Sheet = ({ ...props }: SheetPrimitive.Root.Props): React.JSX.Element => (
   <SheetPrimitive.Root data-slot="sheet" {...props} />

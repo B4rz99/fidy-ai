@@ -1,7 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { Clock, Effect, Schema } from "effect";
 import { ErasureHandoff, registerCaseUrl } from "~/erasure-store/erasure-store-contract";
-import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import {
+  preserveStoreAlarm,
+  withRelayedCallLimit,
+  withStoreCapacity,
+} from "~/runtime/sqlite/sqlite";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 
 const acknowledged = 204;
@@ -53,7 +57,7 @@ export const offerErasureHandoff = Effect.fn(function* (
     erasure.getByName(erasureRegistryName).fetch(registerCaseUrl, { method: "POST", body, signal })
   ).pipe(
     Effect.map((response) => response.status === acknowledged),
-    Effect.timeout("5 seconds"),
+    withRelayedCallLimit,
     Effect.tapError(Effect.logDebug),
     Effect.orElseSucceed(() => false)
   );

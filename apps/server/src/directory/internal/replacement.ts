@@ -1,6 +1,6 @@
 import { Clock, Effect, Schema, Struct } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import { withObjectCallLimit, withStoreCapacity } from "~/runtime/sqlite/sqlite";
 import {
   DirectoryWriteUnavailable,
   IdentityOutcome,
@@ -195,7 +195,7 @@ export const reconcileIdentityReplacements = Effect.fn(function* (
     (row) =>
       Schema.decodeUnknownEffect(ReservedIdentity)(row).pipe(
         Effect.flatMap((record) => reconcile(record, users, true)),
-        Effect.timeout("5 seconds"),
+        withObjectCallLimit,
         Effect.result
       ),
     { concurrency: 4, discard: true }

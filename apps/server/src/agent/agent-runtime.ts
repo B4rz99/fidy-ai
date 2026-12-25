@@ -12,6 +12,8 @@ export {
   hostedText as acceptLocalHostedText,
 } from "~/agent/internal/local-whatsapp";
 
+export { type TurnSettlement, makeTurnSettlement } from "~/agent/internal/turn-settlement";
+
 export { offerChannel as offerLocalHostedReply } from "~/agent/internal/local-channel-delivery";
 
 export const isLocalHostedPath = (path: string): boolean => browserHostedPaths.includes(path);

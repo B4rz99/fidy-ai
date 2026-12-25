@@ -10,7 +10,12 @@ import {
   confirmHandoffUrl,
   participantFenceUrl,
 } from "~/erasure-store/erasure-store-contract";
-import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import {
+  preserveStoreAlarm,
+  withObjectCallLimit,
+  withRelayedCallLimit,
+  withStoreCapacity,
+} from "~/runtime/sqlite/sqlite";
 
 const acknowledged = 204;
 
@@ -33,7 +38,7 @@ export const registerErasureCase = Effect.fn(function* (
 
   const confirmed = yield* Effect.tryPromise((signal) =>
     users.getByName(handoff.userId).fetch(confirmHandoffUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (confirmed.status !== acknowledged) return new Response(null, { status: 409 });
 
@@ -99,7 +104,7 @@ const fenceParticipant = Effect.fn(function* (
       .fetch(participant.url, { method: "POST", body, headers, signal })
   ).pipe(
     Effect.map((response) => response.status === acknowledged),
-    Effect.timeout("5 seconds"),
+    withRelayedCallLimit,
     Effect.tapError(() =>
       Effect.logWarning({
         component: "erasure-store",

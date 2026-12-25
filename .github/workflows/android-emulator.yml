@@ -42,13 +42,10 @@ jobs:
           mkdir -p apps/mobile/test-results
           nohup bun run dev:app > apps/mobile/test-results/dev-app.log 2>&1 &
           (cd apps/mobile && CI=1 nohup bunx expo start --dev-client --port 8081 > test-results/metro.log 2>&1 &)
-          nohup bash -c '
-            for port in 4176 4177 8081; do
-              until curl -s -o /dev/null "http://127.0.0.1:$port"; do sleep 0.5; done
-            done
-            touch "$RUNNER_TEMP/servers-ready"
-            bun run --cwd apps/mobile bundle:dev android
-          ' > apps/mobile/test-results/bundle.log 2>&1 &
+          for port in 4176 4177 8081; do
+            timeout 180 bash -c "until curl -s -o /dev/null http://127.0.0.1:$port; do sleep 0.5; done"
+          done
+          nohup bun run --cwd apps/mobile bundle:dev android > apps/mobile/test-results/bundle.log 2>&1 &
       - name: Finish the emulator download
         run: |
           flock --timeout 300 "$RUNNER_TEMP/sdk.lock" true
@@ -66,7 +63,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: apps/mobile
           script: |
-            timeout 180 sh -c 'until [ -e "$RUNNER_TEMP/servers-ready" ]; do sleep 0.5; done'
             adb shell settings put global hide_error_dialogs 1
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             for port in 8081 4176 4177 4178; do adb reverse tcp:$port tcp:$port; done

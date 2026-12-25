@@ -155,6 +155,13 @@ const checks: Array<Check> = [
     ]),
     env: { ...Bun.env, RELEASE_GIT_SHA: gitRevision },
   },
+  rootCheck("unit", "Web tests and Istanbul coverage", [
+    "bun",
+    "run",
+    "--cwd",
+    "apps/web",
+    "test:coverage",
+  ]),
   rootCheck("unit", "CLI behavior tests", ["bun", "run", "--cwd", "apps/cli", "test"]),
   rootCheck("builds", "Store app bundles exclude the remote bridge", [
     "bun",
@@ -195,13 +202,6 @@ const checks: Array<Check> = [
     "--cwd",
     "apps/mobile",
     "test",
-  ]),
-  rootCheck("unit", "Web tests and Istanbul coverage", [
-    "bun",
-    "run",
-    "--cwd",
-    "apps/web",
-    "test:coverage",
   ]),
   rootCheck("unit", "CI tooling", ["bun", "run", "test:ci-tools"]),
   rootCheck("unit", "Contract checker tests", ["bun", "run", "test:contracts"]),

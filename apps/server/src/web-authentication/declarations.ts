@@ -16,7 +16,6 @@ import { WhatsAppConnectionGroup } from "~/onboarding/declarations";
 export {
   AppLoginApi,
   AuthenticatedAppPairing,
-  browserLoginApprovalMessage,
   browserLoginApprovalUrl,
 } from "~/browser-login/declarations";
 

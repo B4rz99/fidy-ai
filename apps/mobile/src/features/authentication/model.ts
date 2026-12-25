@@ -41,7 +41,6 @@ import {
   type DisclosureState,
   ExternalPage,
   type Intent,
-  type LoginMethod,
   type Provider,
   type ProviderSurfaces,
   RecoveryClipboard,
@@ -130,12 +129,6 @@ const whatsAppNotices: Notices = {
   Unavailable: unavailableNotice,
 };
 
-const noticeFor = (
-  reason: SessionFailure["reason"],
-  method: LoginMethod
-): Option.Option<AuthenticationNotice> =>
-  (method === "whatsapp" ? whatsAppNotices : providerNotices(method))[reason];
-
 type Owner = WebSessionOwner["Service"];
 
 type Attempt =
@@ -219,8 +212,8 @@ type SignInView = Readonly<{
 
 type SignIn = Readonly<{
   attempt: Attempt;
-  method: LoginMethod;
-  waiting: AuthenticationState;
+  notices: Notices;
+  waiting: typeof Waiting.Type | typeof StartingWhatsApp.Type;
   approverWith: (view: SignInView) => PairingApprover;
   onRefusal: RefusalPolicy;
 }>;
@@ -228,9 +221,9 @@ type SignIn = Readonly<{
 const signInWith = Effect.fnUntraced(function* (
   owner: Owner,
   registry: AtomRegistry.AtomRegistry,
-  { attempt, method, waiting, approverWith, onRefusal }: SignIn
+  { attempt, notices, waiting, approverWith, onRefusal }: SignIn
 ): Effect.fn.Return<void> {
-  const shown = yield* Ref.make(waiting);
+  const shown = yield* Ref.make<AuthenticationState>(waiting);
 
   const replace = (next: AuthenticationState): Effect.Effect<void> =>
     shown.pipe(
@@ -242,10 +235,8 @@ const signInWith = Effect.fnUntraced(function* (
 
   yield* owner.login(approverWith({ registry, replace }), onRefusal).pipe(
     Effect.andThen(replace(choosingLogin)),
-    Effect.catch(({ reason }) => replace(restartChoosing(attempt, noticeFor(reason, method)))),
-    Effect.onInterrupt(() =>
-      replace(restartChoosing(attempt, noticeFor("ApprovalCancelled", method)))
-    ),
+    Effect.catch(({ reason }) => replace(restartChoosing(attempt, notices[reason]))),
+    Effect.onInterrupt(() => replace(restartChoosing(attempt, notices.ApprovalCancelled))),
     Effect.withSpan("AuthenticationModel.signIn")
   );
 });
@@ -267,12 +258,12 @@ const attemptOf = (state: Choosing): Option.Option<Attempt> => {
 const resumedOrFailed = (
   owner: Owner,
   registry: AtomRegistry.AtomRegistry,
-  { attempt, method }: SignIn
+  { attempt, notices }: SignIn
 ): Effect.Effect<boolean> =>
   owner.resume.pipe(
     Effect.map(Option.isSome),
     Effect.catch(({ reason }) =>
-      updateState(owner, registry, () => restartChoosing(attempt, noticeFor(reason, method))).pipe(
+      updateState(owner, registry, () => restartChoosing(attempt, notices[reason])).pipe(
         Effect.as(true)
       )
     )
@@ -338,7 +329,7 @@ const continueWithProvider = (
 
     yield* startSignIn(owner, attempts, {
       attempt,
-      method: provider,
+      notices: providerNotices(provider),
       waiting: Waiting.make({ provider, intent: attempt.intent }),
       approverWith,
       onRefusal: "final",
@@ -370,7 +361,7 @@ const continueWithWhatsAppWith = (
 
     yield* startSignIn(owner, attempts, {
       attempt: { intent: "login" },
-      method: "whatsapp",
+      notices: whatsAppNotices,
       waiting: StartingWhatsApp.make({}),
       approverWith,
       onRefusal: "askAgain",

@@ -1,7 +1,7 @@
 import { PendingRead } from "./pending-read";
 import type { JSX, ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { InformationCircleIcon } from "@hugeicons/core-free-icons";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import { Alert, AlertDescription } from "./alert";
 import { Empty, EmptyHeader, EmptyTitle } from "./empty";
 import "./review-workspace.css";

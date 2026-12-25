@@ -9,7 +9,7 @@ import { presentCanonicalQuery } from "@/transport/canonical-query";
 import { Button } from "@/ui/components/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/ui/components/empty";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { RecurringPlanBadge } from "@/ui/components/recurring";
 import { ChoiceDropdown } from "@/ui/components/choice-dropdown";
 import { RecurringIdentity } from "./visuals";

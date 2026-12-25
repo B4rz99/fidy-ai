@@ -1,5 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { JSX } from "react";
 import { cn } from "@/ui/class-names";

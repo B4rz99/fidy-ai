@@ -1,4 +1,7 @@
-import { Cancel01Icon, Moon02Icon, SparklesIcon, Sun03Icon } from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
+import SparklesIcon from "@hugeicons/core-free-icons/SparklesIcon";
+import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type JSX, type ReactNode, type SubmitEvent, useId, useSyncExternalStore } from "react";
 import { Button } from "./button";

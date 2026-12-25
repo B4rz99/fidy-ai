@@ -8,7 +8,7 @@ const priorConsentTypes = "'processing_renewal','pat_grant'";
 const widenedConsentTypes = (tables: ReadonlyArray<string>): string => {
   const [table] = tables;
 
-  if (tables.length !== 1 || table === undefined || !table.includes(priorConsentTypes)) {
+  if (tables.length !== 1 || table?.includes(priorConsentTypes) !== true) {
     throw new Error("consent_history no longer declares the prior record types");
   }
 

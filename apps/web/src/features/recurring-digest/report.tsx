@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import { makeCompactDateFormatter } from "@/ui/compact-date";
-import { InformationCircleIcon } from "@hugeicons/core-free-icons";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { RecurringDigestReport } from "@/transport/client";
 import { formatMoney } from "@/transport/money";

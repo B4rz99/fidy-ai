@@ -1,5 +1,10 @@
+import { totalmem } from "node:os";
 import { defineConfig } from "vitest/config";
 import { CloudflareTestSequencer } from "./test-sequencer";
+
+const workerMemoryBytes = 1_500_000_000;
+
+const workersInMemory = Math.max(1, Math.floor(totalmem() / workerMemoryBytes));
 
 export default defineConfig({
   resolve: {
@@ -22,7 +27,7 @@ export default defineConfig({
     isolate: false,
     restoreMocks: true,
     unstubGlobals: true,
-    maxWorkers: 4,
+    maxWorkers: Math.min(4, workersInMemory),
     testTimeout: 15_000,
     silent: "passed-only",
   },

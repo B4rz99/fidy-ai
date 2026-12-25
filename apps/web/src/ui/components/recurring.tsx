@@ -1,5 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Cancel01Icon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
+import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   type JSX,

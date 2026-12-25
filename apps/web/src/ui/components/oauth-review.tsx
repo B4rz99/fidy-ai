@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import type { JSX, ReactNode } from "react";
 import { Alert, AlertDescription } from "./alert";
 import { WorkspaceHeader } from "./workspace-layout";

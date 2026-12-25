@@ -6,7 +6,7 @@ import {
   defaultCompactionTriggerTokens,
   shouldCompactConversation,
 } from "~/agent/decisions.pure";
-import type { HostedInferenceService } from "~/hosted-inference/declarations";
+import type { HostedInferenceError, HostedInferenceService } from "~/hosted-inference/declarations";
 import type { SqlClient } from "effect/sql";
 import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
@@ -84,6 +84,54 @@ const reserve = Effect.fn(function* (turn: LocalTurn) {
 
 export type LocalInferenceServices = SqliteClient | SqlClient.SqlClient | StoreCapacity;
 
+type Continuity = Effect.Success<ReturnType<typeof continuity>>;
+
+const exceedsCapacity = ({ reason }: HostedInferenceError): boolean =>
+  Predicate.isTagged(reason, "CapacityExceeded");
+
+const prepareLongestPrefix = Effect.fn(function* (
+  { summary, rows }: Continuity,
+  inference: HostedInferenceService<LocalInferenceServices>
+) {
+  const turns = Array.from(Map.groupBy(rows, (row) => row.entry_json.turnId).values());
+
+  const prepare = Effect.fn(
+    function* (count: number) {
+      const prefix = turns.slice(0, count).flat();
+
+      const prepared = yield* inference.prepareStructured({
+        purpose: "conversation-compaction",
+        outputSchema: CompactedConversationOutput,
+        context: {
+          prior: Option.fromNullishOr(summary.text),
+          entries: prefix.map((row) => row.entry_json),
+        },
+      });
+
+      return Option.some({ prefix, prepared });
+    },
+    Effect.catchIf(exceedsCapacity, () => Effect.succeedNone)
+  );
+
+  let longest = yield* prepare(turns.length);
+  let fitting = Option.isSome(longest) ? turns.length : 0;
+  let tooLong = turns.length;
+
+  while (tooLong - fitting > 1) {
+    const count = Math.floor((fitting + tooLong) / 2);
+    const shorter = yield* prepare(count);
+
+    if (Option.isSome(shorter)) {
+      longest = shorter;
+      fitting = count;
+    } else {
+      tooLong = count;
+    }
+  }
+
+  return longest;
+});
+
 export const compact = Effect.fn(function* (
   turn: LocalTurn,
   inference: HostedInferenceService<LocalInferenceServices>
@@ -94,9 +142,6 @@ export const compact = Effect.fn(function* (
     return yield* continuity(turn, "prefix");
   }).pipe(withStoreCapacity("required"));
 
-  const newest = snapshot.rows.at(-1);
-
-  if (newest === undefined) return;
   const entries = snapshot.rows.map((row) => row.entry_json);
 
   if (
@@ -108,11 +153,13 @@ export const compact = Effect.fn(function* (
     return;
   }
 
-  const prepared = yield* inference.prepareStructured({
-    purpose: "conversation-compaction",
-    outputSchema: CompactedConversationOutput,
-    context: { prior: Option.fromNullishOr(snapshot.summary.text), entries },
-  });
+  const longest = yield* prepareLongestPrefix(snapshot, inference);
+
+  if (Option.isNone(longest)) return;
+  const { prefix, prepared } = longest.value;
+  const newest = prefix.at(-1);
+
+  if (newest === undefined) return;
 
   if (!(yield* reserve(turn).pipe(withStoreCapacity("required")))) return;
 
@@ -125,12 +172,12 @@ export const compact = Effect.fn(function* (
 
     const selected = yield* Schema.encodeEffect(
       Schema.Tuple([Schema.Int, Schema.String]).pipe(Schema.Array, Schema.fromJsonString)
-    )(snapshot.rows.map(({ sequence, entry_json }) => [sequence, entry_json.id] as const));
+    )(prefix.map(({ sequence, entry_json }) => [sequence, entry_json.id] as const));
 
     const written =
       yield* sql`UPDATE hosted_agent_sessions SET compacted_text=${compactedConversation},compacted_through=${newest.sequence}
       WHERE user_id=${turn.user_id} AND id=${turn.session_id} AND compacted_through=${snapshot.summary.cursor}
-      AND (SELECT count(*) FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence})=${entries.length}
+      AND (SELECT count(*) FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence})=${prefix.length}
       AND NOT EXISTS(SELECT 1 FROM json_each(${selected}) AS expected WHERE NOT EXISTS(
         SELECT 1 FROM hosted_transcript e JOIN hosted_turns t ON t.id=e.turn_id AND t.user_id=${turn.user_id}
         WHERE e.session_id=${turn.session_id} AND e.sequence=json_extract(expected.value,'$[0]') AND json_extract(e.entry_json,'$.id')=json_extract(expected.value,'$[1]') AND t.state IN ('completed','interrupted','failed')
@@ -140,7 +187,7 @@ export const compact = Effect.fn(function* (
       const removed =
         yield* sql`DELETE FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence} RETURNING 1`;
 
-      if (removed.length !== entries.length) return yield* new AgentUnavailable();
+      if (removed.length !== prefix.length) return yield* new AgentUnavailable();
     }
   }).pipe(withStoreCapacity("required"));
 });

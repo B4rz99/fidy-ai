@@ -108,13 +108,13 @@ export const compact = Effect.fn(function* (
     return;
   }
 
-  if (!(yield* reserve(turn).pipe(withStoreCapacity("required")))) return;
-
   const prepared = yield* inference.prepareStructured({
     purpose: "conversation-compaction",
     outputSchema: CompactedConversationOutput,
     context: { prior: Option.fromNullishOr(snapshot.summary.text), entries },
   });
+
+  if (!(yield* reserve(turn).pipe(withStoreCapacity("required")))) return;
 
   const { compactedConversation } = yield* prepared.execute;
 

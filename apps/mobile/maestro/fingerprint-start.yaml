@@ -1,0 +1,21 @@
+appId: com.android.settings
+name: Reach the fingerprint sensor screen of Android
+---
+- extendedWaitUntil:
+    visible: ".*PIN.*"
+    timeout: 60000
+- inputText: ${PIN}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "More|I agree"
+    timeout: 60000
+- repeat:
+    while:
+      notVisible: "I agree"
+    times: 10
+    commands:
+      - tapOn: "More"
+- tapOn: "I agree"
+- extendedWaitUntil:
+    visible: "Touch the sensor"
+    timeout: 60000

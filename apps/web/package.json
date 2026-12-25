@@ -18,7 +18,7 @@
     "lint:deps": "bun ../../tools/depcruise/run.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@dnd-kit/dom": "0.5.4",
     "@dnd-kit/react": "0.5.4",
     "@effect/atom-react": "4.2.1",

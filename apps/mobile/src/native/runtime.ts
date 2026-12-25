@@ -3,6 +3,9 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "@/composition";
+import { nativeBiometrics } from "@/features/app-lock/biometrics.adapter";
+import type { Biometrics, OfferAnswer } from "@/features/app-lock/contract";
+import { nativeOfferAnswer } from "@/features/app-lock/offer-answer.adapter";
 import type {
   AppleSignIn,
   ExternalPage,
@@ -12,15 +15,14 @@ import type {
 import {
   nativeExternalPage,
   nativeRecoveryClipboard,
+  nativeWhatsApp,
 } from "@/features/authentication/external.adapter";
 import { nativeAppleSignIn } from "@/features/authentication/apple-sign-in.adapter";
 import { nativeProviderSheet } from "@/features/authentication/provider-sheet.adapter";
 import type { WhatsApp } from "@/features/authentication/whatsapp";
-import { nativeWhatsApp } from "@/features/authentication/whatsapp.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
 import { ApiOrigin } from "@/session/owner";
-import type { SecureStorage } from "@/session/secure-storage";
 import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
@@ -38,7 +40,8 @@ export type NativeApp =
   | WhatsApp
   | ExternalPage
   | RecoveryClipboard
-  | SecureStorage
+  | Biometrics
+  | OfferAnswer
   | HttpClient.HttpClient;
 
 const apiOrigin = __DEV__
@@ -60,8 +63,10 @@ export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(
   Layer.provideMerge(nativeWhatsApp),
   Layer.provideMerge(nativeExternalPage),
   Layer.provideMerge(nativeRecoveryClipboard),
+  Layer.provideMerge(nativeBiometrics),
+  Layer.provideMerge(nativeOfferAnswer),
   Layer.provideMerge(routerNavigator),
-  Layer.provideMerge(nativeSecureStorage),
+  Layer.provide(nativeSecureStorage),
   Layer.provideMerge(httpClient),
   Layer.provide(Layer.succeed(ApiOrigin, apiOrigin))
 );

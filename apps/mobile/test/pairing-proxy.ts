@@ -17,10 +17,28 @@ export const lostAnswer: Answer = (forwarded) =>
 
 export const noAnswer: Answer = () => Effect.never;
 
+export const heldUntil =
+  (released: Effect.Effect<void>): Answer =>
+  (forwarded) =>
+    Effect.andThen(released, forwarded);
+
+export const answeredLate =
+  ({
+    processed,
+    released,
+  }: Readonly<{ processed: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>): Answer =>
+  (forwarded) =>
+    forwarded.pipe(
+      Effect.tap(Deferred.succeed(processed, undefined)),
+      Effect.tap(Deferred.await(released))
+    );
+
 export const limited: Answer = () =>
   Effect.sync(() =>
     Response.json({ error: { code: "rate_limited", retryAfterSeconds: 60 } }, { status: 429 })
   );
+
+export const unavailable: Answer = () => Effect.sync(() => new Response(null, { status: 503 }));
 
 export const undecodable: Answer = () => Effect.sync(() => Response.json({ status: "unknown" }));
 
@@ -111,5 +129,6 @@ export const pairingProxy = Effect.fn(function* (api: string) {
       return { asked: Deferred.await(asked) };
     }),
     requests: (path: string): number => seen.filter((pathname) => pathname === path).length,
+    allRequests: (): number => seen.length,
   };
 });

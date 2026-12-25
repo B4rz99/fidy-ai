@@ -1,23 +1,23 @@
 import { Match, Option, Predicate } from "effect";
-import { type JSX, type ReactNode, useState } from "react";
+import { type JSX, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Platform,
-  ScrollView,
   View,
   type ViewProps,
   useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
-import logo from "../../../assets/login/fidy-logo.png";
-import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
+import { Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { Button, Link } from "@/ui/button";
 import { Control } from "@/ui/control";
+import { decorative } from "@/ui/decorative";
 import { TickIcon } from "@/ui/icon";
+import { type NoticeCopy, NoticeView } from "@/ui/notice";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, rounded, spacing, typography } from "@/ui/tokens";
@@ -35,34 +35,13 @@ import {
   loginChoice,
 } from "./contract";
 
-const pressedOpacity = 0.6;
-
-const linkHitSlop = {
-  top: spacing.sm + spacing.xs,
-  bottom: spacing.sm + spacing.xs,
-  left: spacing.sm,
-  right: spacing.sm,
-} as const;
-
-const decorative = {
-  accessible: false,
-  accessibilityElementsHidden: true,
-  importantForAccessibility: "no-hide-descendants",
-} as const;
-
 const iconSize = 20;
-
-const logoSize = { width: 76, height: 48 } as const;
-
-const mascotSize = 168;
 
 const checkboxSize = 24;
 
 const checkboxRadius = 6;
 
 const checkboxBorder = 1.5;
-
-const screenPadding = 20;
 
 const codeLetterSpacing = 1;
 
@@ -178,8 +157,6 @@ const LogoButton = ({
   );
 };
 
-type ButtonKind = "primary" | "outline";
-
 const methodFill = (
   palette: ReturnType<typeof usePalette>,
   disabled: boolean,
@@ -189,99 +166,6 @@ const methodFill = (
 
   return pressed ? palette.secondaryPressed : palette.surface;
 };
-
-const buttonFill = (
-  palette: ReturnType<typeof usePalette>,
-  kind: ButtonKind,
-  pressed: boolean
-): string => {
-  if (kind === "primary") return pressed ? palette.primaryPressed : palette.primary;
-
-  return pressed ? palette.secondaryPressed : "transparent";
-};
-
-const buttonBorder = (
-  palette: ReturnType<typeof usePalette>,
-  kind: ButtonKind,
-  pressed: boolean
-): string => {
-  if (kind === "outline") return palette.borderControl;
-
-  return pressed ? palette.primaryPressedBorder : palette.primaryBorder;
-};
-
-const Button = ({
-  label,
-  kind,
-  onPress,
-}: Readonly<{ label: string; kind: ButtonKind; onPress: () => void }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <Control
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: control.minimumHeight + spacing.xs,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
-        borderRadius: rounded.control,
-        borderWidth: 1,
-        borderColor: buttonBorder(palette, kind, pressed),
-        backgroundColor: buttonFill(palette, kind, pressed),
-      })}
-    >
-      <Text
-        variant="label"
-        tone="primary"
-        style={[{ textAlign: "center" }, kind === "primary" ? { color: palette.onPrimary } : null]}
-      >
-        {label}
-      </Text>
-    </Control>
-  );
-};
-
-const Link = ({
-  children,
-  accessibilityRole,
-  onPress,
-}: Readonly<{
-  children: string;
-  accessibilityRole: "link" | "button";
-  onPress: () => void;
-}>): JSX.Element => (
-  <Control
-    accessibilityRole={accessibilityRole}
-    onPress={onPress}
-    hitSlop={linkHitSlop}
-    style={({ pressed }) => ({ justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
-  >
-    <Text
-      variant="label"
-      tone="primary"
-      style={{ textAlign: "center", textDecorationLine: "underline" }}
-    >
-      {children}
-    </Text>
-  </Control>
-);
-
-type NoticeTone = "error" | "warning" | "information";
-
-type NoticeCopy = Readonly<{ tone: NoticeTone; title: string; body: string }>;
-
-const noticeColors = (
-  palette: ReturnType<typeof usePalette>,
-  tone: NoticeTone
-): Readonly<{ background: string; title: string }> =>
-  ({
-    error: { background: palette.errorSubtle, title: palette.errorForeground },
-    warning: { background: palette.warningSubtle, title: palette.warningForeground },
-    information: { background: palette.informationSubtle, title: palette.informationForeground },
-  })[tone];
 
 const failedTitle: Readonly<Record<Intent, string>> = {
   login: "No pudimos iniciar sesión",
@@ -338,32 +222,6 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
       }),
     })
   );
-
-const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
-  const colors = noticeColors(usePalette(), tone);
-
-  return (
-    <AnnouncedOnIos
-      message={`${title}. ${body}`}
-      testID="authentication-notice"
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={{
-        gap: spacing.xs,
-        padding: spacing.md,
-        borderRadius: rounded.control,
-        backgroundColor: colors.background,
-      }}
-    >
-      <Text variant="label" tone="primary" style={{ color: colors.title }}>
-        {title}
-      </Text>
-      <Text variant="body" tone="primary">
-        {body}
-      </Text>
-    </AnnouncedOnIos>
-  );
-};
 
 const checkboxFill = (
   palette: ReturnType<typeof usePalette>,
@@ -435,52 +293,12 @@ const Consent = ({
   );
 };
 
-const Screen = ({ id, children }: Readonly<{ id: string; children: ReactNode }>): JSX.Element => {
-  const palette = usePalette();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <ScrollView
-      testID={id}
-      style={{ flex: 1, backgroundColor: palette.canvas }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        gap: spacing.md,
-        paddingTop: insets.top + spacing.md,
-        paddingBottom: insets.bottom + spacing.lg,
-        paddingHorizontal: screenPadding,
-      }}
-    >
-      <Image
-        source={logo}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel="Fidy"
-        style={{ ...logoSize, borderRadius: rounded.control }}
-      />
-      {children}
-    </ScrollView>
-  );
-};
-
-const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
-  <Text variant="screenTitle" tone="primary" accessibilityRole="header">
-    {title}
-  </Text>
-);
-
-const Mascot = (): JSX.Element => (
-  <View style={{ alignItems: "center", paddingVertical: spacing.sm }}>
-    <Image source={mascot} {...decorative} style={{ width: mascotSize, height: mascotSize }} />
-  </View>
-);
-
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
-  <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
+  <Footer>
     <Link accessibilityRole="link" onPress={onOpen}>
       Recupera tu cuenta
     </Link>
-  </View>
+  </Footer>
 );
 
 const IntentSwitch = ({

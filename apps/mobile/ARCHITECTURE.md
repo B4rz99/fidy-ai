@@ -8,18 +8,18 @@ to the server through the same public client declarations as the web and CLI. Re
 
 ## Ownership
 
-| Area             | Responsibility                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- |
-| `src/app`        | Expo Router routes; composes features only                                                                      |
-| `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                            |
-| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                                      |
-| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                         |
-| `src/commands`   | The command catalog plus the login, provider, Apple and WhatsApp fixtures, shared by tests, CLI and remote mode |
-| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                     |
-| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`                       |
-| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills                            |
-| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                                              |
-| `cli`            | The `fidy-app` host process and its command-line client                                                         |
+| Area             | Responsibility                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/app`        | Expo Router routes; composes features only                                                                              |
+| `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                                    |
+| `src/session`    | The app's WebSession owner, the bearer's custody and unlock gate, their secure-storage seam and its native adapter      |
+| `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                                 |
+| `src/commands`   | The command catalog plus the login, provider, Apple, WhatsApp and sensor fixtures, shared by tests, CLI and remote mode |
+| `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                             |
+| `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`                               |
+| `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills                                    |
+| `src/ui`         | The Fidy kit, tokens mirrored from `design/tokens.css`, and charts                                                      |
+| `cli`            | The `fidy-app` host process and its command-line client                                                                 |
 
 Features import each other only through `feature.tsx` for screens, or `contract.ts` and `model.ts`
 for headless behavior. Session, transport and UI never import features, commands, the bridge or
@@ -33,7 +33,8 @@ Cross-directory imports use the `@/` alias for `src/`, while same-directory impo
 sibling imports there are reported by `lint:deps`. `lint:deps` enforces these rules.
 The slice that uses a native integration owns its Effect service; its React Native or Expo
 implementation is the `<name>.adapter.ts` beside the seam, and `src/native/runtime.ts` supplies it
-to the native runtime.
+to the native runtime. An adapter that only reports system events has no service: it calls the slice's
+model, and `src/native/app-runtime.ts` runs it.
 Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
 web uses, so an amount reads identically on every client.
 The app uses the workspace's single React version, inside React Native's peer range: React-peering
@@ -49,7 +50,10 @@ tests and agents drive the app through the same commands in milliseconds:
 ```text
 bun run dev:app                 # local server with fixture Users alice and bob
 bun run fidy-app host           # one persistent runtime on a private Unix socket
+bun run fidy-app sensor match
 bun run fidy-app login --as alice
+bun run fidy-app offer accept
+bun run fidy-app open ajustes
 bun run fidy-app state
 bun run fidy-app logout
 bun run fidy-app open movimientos
@@ -73,6 +77,9 @@ plays Apple, Google or Microsoft and approves as the named User (`new` signs up,
 `dismiss` closes the sheet). `continue whatsapp --as` sends the WhatsApp message and taps the matching
 number as `alice` or `bob`; `dismiss` leaves the app waiting with its code, and `cancel` returns to
 login. See the [authentication feature](src/features/authentication/FEATURE.md).
+`sensor` enrolls the headless phone's biometrics and sets what the sensor answers; the unlock offer
+follows only a login made after it. `presence` moves the app to the background and back; see the
+[app lock](src/features/app-lock/FEATURE.md).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.
@@ -91,9 +98,12 @@ bun run fidy-app --remote state
 ```
 
 `bun run smoke ios` (or `android`) drives login, a refused login, Inicio, WhatsApp login, a WhatsApp
-login refused with another number, and signup through the real screens with Maestro; on a simulator the
-system sheet opens the local fixture provider. Simulators have no WhatsApp, so its button opens the browser; the flow returns to the app and
-approves the code on screen through the fixture server.
+login refused with another number, signup, and turning on unlock, staying locked and unlocking through
+the real screens with Maestro; on a simulator the system sheet opens the local fixture provider. On
+iOS it resets the simulator's keychain and enrolls Face ID. On Android it sets the PIN `1111` and
+enrolls a fingerprint through the system settings, then removes both. Simulators have no WhatsApp, so
+its button opens the browser; the flow returns to the app and approves the code on screen through the
+fixture server.
 
 The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
 with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which
@@ -115,7 +125,8 @@ stream and are refused as soon as the bound is crossed.
 
 The app carries its WebSession as `Authorization: Bearer`. The bearer is returned once by
 `/app/pairings/redeem` and lives only in secure storage: never in an Atom, plain storage, logs,
-command arguments, URLs or caches. Logout revokes the WebSession on the server, deletes the bearer
+command arguments, URLs or caches. When the User turns on unlock, the app uses it only after the phone
+confirms the User, except to log out. Logout revokes the WebSession on the server, deletes the bearer
 and replaces the Atom registry so no session-bound state survives. Reading state reloads the User,
 so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
 the same way. The app never holds a PAT or an OAuthConnection. The Directory records which carrier

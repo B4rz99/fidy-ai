@@ -15,6 +15,8 @@ import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryEmoji } from "@/ui/category-tone";
 import { Control } from "@/ui/control";
+import { decorative } from "@/ui/decorative";
+import { UserCircleIcon } from "@/ui/icon";
 import { MenuPicker } from "@/ui/menu-picker";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
@@ -39,9 +41,12 @@ export type DashboardScreenProps = Readonly<{
   onSelectPeriod: (period: DashboardPeriod) => void;
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
+  onOpenSettings: () => void;
 }>;
 
 const stackedFontScale = 1.5;
+
+const datesHeight = 20;
 
 const periodMenu = periodChoices.map(({ period, label }) => ({ value: period, label }));
 
@@ -53,46 +58,89 @@ const Overline = ({ children }: Readonly<{ children: string }>): JSX.Element => 
   </Text>
 );
 
-const Header = ({
-  caption,
-  trailing,
-}: Readonly<{
-  caption: Option.Option<string>;
-  trailing: ReactNode;
-}>): JSX.Element => {
-  const stacked = useStacked();
+const profileIconSize = 24;
+
+const ProfileButton = ({ onPress }: Readonly<{ onPress: () => void }>): JSX.Element => {
+  const palette = usePalette();
 
   return (
-    <View
-      style={{
-        flexDirection: stacked ? "column" : "row",
-        alignItems: stacked ? "flex-start" : "center",
-        gap: spacing.sm,
-      }}
+    <Control
+      testID="open-settings"
+      accessibilityRole="button"
+      accessibilityLabel="Ajustes"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: control.minimumHeight,
+        height: control.minimumHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: rounded.full,
+        backgroundColor: pressed ? palette.secondaryPressed : "transparent",
+      })}
     >
-      <View style={{ flexGrow: 1, flexShrink: stacked ? 0 : 1 }}>
-        <Text variant="screenTitle" tone="primary" accessibilityRole="header">
+      <UserCircleIcon size={profileIconSize} color={palette.text} />
+    </Control>
+  );
+};
+
+const menuPadding = 32;
+
+const headerFixedWidth = 2 * spacing.md + 2 * spacing.sm + control.minimumHeight + menuPadding;
+
+const headerTextWidth = 220;
+
+const useStackedHeader = (): boolean => {
+  const { width, fontScale } = useWindowDimensions();
+
+  return width < headerFixedWidth + headerTextWidth * fontScale;
+};
+
+const Dates = ({
+  children,
+  reloading,
+}: Readonly<{ children: string; reloading: boolean }>): JSX.Element => (
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: datesHeight,
+    }}
+  >
+    <Text variant="caption" tone="secondary" style={{ flexShrink: 1 }}>
+      {children}
+    </Text>
+    {reloading ? <Loading label="Actualizando resumen" /> : null}
+  </View>
+);
+
+const Header = ({
+  dates,
+  menu,
+  onOpenSettings,
+}: Readonly<{
+  dates: ReactNode;
+  menu: ReactNode;
+  onOpenSettings: () => void;
+}>): JSX.Element => {
+  const stacked = useStackedHeader();
+
+  return (
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <Text
+          variant="screenTitle"
+          tone="primary"
+          accessibilityRole="header"
+          style={{ flexGrow: 1, flexShrink: 1 }}
+        >
           Inicio
         </Text>
-        {Option.match(caption, {
-          onNone: () => <></>,
-          onSome: (text) => (
-            <Text variant="caption" tone="secondary">
-              {text}
-            </Text>
-          ),
-        })}
+        {stacked ? null : menu}
+        <ProfileButton onPress={onOpenSettings} />
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          alignSelf: stacked ? "flex-end" : "auto",
-          gap: spacing.sm,
-        }}
-      >
-        {trailing}
-      </View>
+      {dates}
+      {stacked ? <View style={{ alignSelf: "flex-end" }}>{menu}</View> : null}
     </View>
   );
 };
@@ -175,11 +223,6 @@ const popIn = new Keyframe({
 }).duration(popDuration);
 
 const bubbleGap = spacing.xs;
-
-const decorative = {
-  accessibilityElementsHidden: true,
-  importantForAccessibility: "no-hide-descendants",
-} as const;
 
 const BarColumn = ({
   label,
@@ -555,9 +598,11 @@ const Summary = ({
     </>
   );
 
-const SignedOutTop = (): JSX.Element => (
+const SignedOutTop = ({
+  onOpenSettings,
+}: Pick<DashboardScreenProps, "onOpenSettings">): JSX.Element => (
   <>
-    <Header caption={Option.none()} trailing={<></>} />
+    <Header dates={null} menu={null} onOpenSettings={onOpenSettings} />
     <Text variant="body" tone="secondary">
       Inicia sesión para ver tu resumen.
     </Text>
@@ -580,29 +625,35 @@ const PeriodMenu = ({
   />
 );
 
+const Loading = ({ label }: Readonly<{ label: string }>): JSX.Element => (
+  <ActivityIndicator accessibilityLabel={label} color={usePalette().text} />
+);
+
+type TopProps = Omit<DashboardScreenProps, "feed" | "refreshing" | "onRetryFeed" | "onLoadMore">;
+
 const Top = ({
   state,
   onRefresh,
   onSelectPeriod,
   onOpenCategory,
   onOpenHistory,
-}: Pick<
-  DashboardScreenProps,
-  "state" | "onRefresh" | "onSelectPeriod" | "onOpenCategory" | "onOpenHistory"
->): JSX.Element => {
-  const palette = usePalette();
-
+  onOpenSettings,
+}: TopProps): JSX.Element => {
   const menu = (period: DashboardPeriod): JSX.Element => (
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
   );
 
+  const header = (period: DashboardPeriod, dates: ReactNode): JSX.Element => (
+    <Header dates={dates} menu={menu(period)} onOpenSettings={onOpenSettings} />
+  );
+
   const loaded = (
+    period: DashboardPeriod,
     summary: InicioSummary,
-    trailing: ReactNode,
-    refreshFailed: boolean
+    { reloading, refreshFailed }: Readonly<{ reloading: boolean; refreshFailed: boolean }>
   ): JSX.Element => (
     <>
-      <Header caption={Option.some(summary.period)} trailing={trailing} />
+      {header(period, <Dates reloading={reloading}>{summary.period}</Dates>)}
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
@@ -612,32 +663,25 @@ const Top = ({
 
   return Match.value(state).pipe(
     Match.tagsExhaustive({
-      SignedOut: () => <SignedOutTop />,
+      SignedOut: () => <SignedOutTop onOpenSettings={onOpenSettings} />,
       Loading: ({ period, previous }) =>
         Option.match(previous, {
           onNone: () => (
             <>
-              <Header caption={Option.none()} trailing={menu(period)} />
-              <ActivityIndicator accessibilityLabel="Cargando resumen" color={palette.text} />
+              {header(period, null)}
+              <Loading label="Cargando resumen" />
             </>
           ),
-          onSome: (summary) =>
-            loaded(
-              summary,
-              <>
-                <ActivityIndicator accessibilityLabel="Actualizando resumen" color={palette.text} />
-                {menu(period)}
-              </>,
-              false
-            ),
+          onSome: (summary) => loaded(period, summary, { reloading: true, refreshFailed: false }),
         }),
       Failed: ({ period }) => (
         <>
-          <Header caption={Option.none()} trailing={menu(period)} />
+          {header(period, null)}
           <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),
-      Ready: ({ period, summary, refreshFailed }) => loaded(summary, menu(period), refreshFailed),
+      Ready: ({ period, summary, refreshFailed }) =>
+        loaded(period, summary, { reloading: false, refreshFailed }),
     })
   );
 };

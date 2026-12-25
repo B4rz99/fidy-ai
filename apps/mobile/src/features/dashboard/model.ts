@@ -20,7 +20,7 @@ import {
 } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, type AtomRegistry } from "effect/reactivity";
-import { Movimientos } from "@/navigation/routes";
+import { Ajustes, Movimientos } from "@/navigation/routes";
 import { Navigator } from "@/navigation/navigator";
 import type { SignedInUser } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner, isUnauthenticatedError, sessionAtom } from "@/session/owner";
@@ -309,6 +309,7 @@ export class DashboardModel extends Context.Service<
     readonly loadMore: Effect.Effect<void>;
     readonly openCategory: (category: CategoryId) => Effect.Effect<void>;
     readonly openHistory: Effect.Effect<void>;
+    readonly openSettings: Effect.Effect<void>;
   }
 >()("@fidy/mobile/features/dashboard/model/DashboardModel") {
   static readonly make = Effect.gen(function* () {
@@ -366,6 +367,9 @@ export class DashboardModel extends Context.Service<
       openHistory: navigator
         .open(Movimientos.make({}))
         .pipe(Effect.withSpan("DashboardModel.openHistory")),
+      openSettings: navigator
+        .open(Ajustes.make({}))
+        .pipe(Effect.withSpan("DashboardModel.openSettings")),
     });
   });
 

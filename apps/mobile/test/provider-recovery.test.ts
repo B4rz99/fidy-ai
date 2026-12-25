@@ -16,6 +16,7 @@ import {
 } from "@/features/authentication/contract";
 import { AuthenticationModel } from "@/features/authentication/model";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
+import { BearerCustody } from "@/session/custody";
 import { SecureStorage } from "@/session/secure-storage";
 import { BearerTransport, fetchHttpClient } from "@/transport/http";
 import { invalidBody } from "./pairing-proxy";
@@ -144,7 +145,7 @@ const attemptWith = Effect.fn(function* (provider: Provider, script: Script) {
       Layer.provide(Layer.merge(ExternalPage.memory, RecoveryClipboard.memory)),
       Layer.provideMerge(WebSessionOwner.layer),
       Layer.provide(BearerTransport.layer),
-      Layer.provide(SecureStorage.bearerSource),
+      Layer.provide(BearerCustody.supplyingTransport),
       Layer.provideMerge(SecureStorage.memory),
       Layer.provide(fetchHttpClient(server.fetch)),
       Layer.provide(Layer.succeed(ApiOrigin, "https://api.test.fidyapp.com"))

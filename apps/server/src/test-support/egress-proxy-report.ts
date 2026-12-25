@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 
-export const ProxyListening = Schema.TaggedStruct("Listening", { port: Schema.Int });
+const ProxyListening = Schema.TaggedStruct("Listening", { port: Schema.Int });
 
-export const ProxyEscape = Schema.TaggedStruct("Escape", { destination: Schema.String });
+const ProxyEscape = Schema.TaggedStruct("Escape", { destination: Schema.String });
 
-export const ProxyFlushed = Schema.TaggedStruct("Flushed", {});
+const ProxyFlushed = Schema.TaggedStruct("Flushed", {});
 
 export const ProxyReport = Schema.Union([ProxyListening, ProxyEscape, ProxyFlushed]);

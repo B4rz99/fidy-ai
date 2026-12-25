@@ -1,4 +1,5 @@
-import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
 import { type JSX, type ReactNode, useId } from "react";

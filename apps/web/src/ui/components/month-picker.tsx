@@ -1,5 +1,6 @@
 import { type JSX, useState } from "react";
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./popover";

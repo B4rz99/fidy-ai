@@ -1,7 +1,9 @@
 import { BigDecimal } from "effect";
 import type { JSX } from "react";
 import { Progress } from "@/ui/components/progress";
-import { ArrowDown01Icon, ArrowUp01Icon, CreditCardIcon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import { IconIndicator } from "@/ui/components/icon-indicator";
 import { type Workspace, kinds, money, transferLabel } from "./model";
 

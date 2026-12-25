@@ -1,7 +1,7 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
 import type { JSX, ReactNode } from "react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/ui/components/button";
 import { Alert, AlertDescription } from "@/ui/components/alert";

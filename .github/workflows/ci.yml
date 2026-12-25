@@ -453,6 +453,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 2
           persist-credentials: false
           sparse-checkout: |
             /*
@@ -471,10 +472,10 @@ jobs:
         if: ${{ needs.changes.outputs.cli-native-harness == 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/cli-release/release.py compare
+        run: python3 scripts/cli-release/release.py compare --base HEAD^1
       - name: Skip CLI candidates for the published CLI
         if: ${{ steps.cli-release.outputs.changed == 'false' }}
-        run: echo 'The CLI matches its published trunk release; candidates are not packaged.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'The CLI matches trunk or its published release; candidates are not packaged.' >> "$GITHUB_STEP_SUMMARY"
 
   cli-candidates:
     needs: cli-candidate-plan
@@ -549,6 +550,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 2
           sparse-checkout: |
             /*
             !/.repos/
@@ -567,7 +569,7 @@ jobs:
         id: cli-release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/cli-release/release.py compare --covering apps/cli/test/native-store.ts --harness apps/cli/test/
+        run: python3 scripts/cli-release/release.py compare --covering apps/cli/test/native-store.ts --harness apps/cli/test/ --base HEAD^1
       - name: Skip native stores for the published CLI
         id: published-cli
         if: ${{ steps.cli-release.outputs.changed == 'false' && needs.changes.outputs.cli-native-harness == 'false' }}

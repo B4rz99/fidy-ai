@@ -6,7 +6,9 @@ import {
 } from "./source-context";
 import { useId } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { File01Icon, Image01Icon, Mail01Icon } from "@hugeicons/core-free-icons";
+import File01Icon from "@hugeicons/core-free-icons/File01Icon";
+import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
+import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
 import { Badge } from "@/ui/components/badge";
 import { reviewHasExpired, useReviewExpired } from "./expiry";
 import { Option } from "effect";

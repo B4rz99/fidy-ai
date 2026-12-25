@@ -17,7 +17,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/ui/components/dropdown-menu";
-import { Fragment, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import type { JSX, RefCallback } from "react";
 import { BigDecimal, Option } from "effect";
 import { Checkbox } from "@/ui/components/checkbox";
@@ -32,7 +32,9 @@ import {
 } from "@/ui/components/table";
 import { cn } from "@/ui/class-names";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowRight01Icon, PencilIcon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import PencilIcon from "@hugeicons/core-free-icons/PencilIcon";
 import { RecordToolbar } from "@/ui/components/workspace-layout";
 import { ChoiceDropdown } from "@/ui/components/choice-dropdown";
 import { CategoryVisual } from "@/ui/components/category-visual";
@@ -83,13 +85,18 @@ type LedgerProps = Readonly<{
   }>;
 }>;
 
-const transactionAction = (
-  row: TransactionListRow,
-  selection: LedgerProps["selection"]
-): string => {
-  if (!selection.active) return "Ver transacción";
+type RowSelection = Readonly<{ checked: boolean }> &
+  Pick<LedgerProps["selection"], "active" | "onToggle">;
 
-  return `${selection.ids.includes(row.id) ? "Deseleccionar" : "Seleccionar"} transacción`;
+type RowActions = Pick<LedgerProps, "onSelect" | "disabled" | "renderCategory" | "canEdit">;
+
+type CellProps = Readonly<{ row: TransactionListRow; selection: RowSelection }> &
+  Pick<LedgerProps, "onSelect" | "disabled">;
+
+const transactionAction = ({ active, checked }: RowSelection): string => {
+  if (!active) return "Ver transacción";
+
+  return `${checked ? "Deseleccionar" : "Seleccionar"} transacción`;
 };
 
 const TransactionIdentity = ({
@@ -98,14 +105,13 @@ const TransactionIdentity = ({
   onSelect,
   disabled,
   selection,
-}: Readonly<{ row: TransactionListRow }> &
-  Pick<LedgerProps, "selected" | "onSelect" | "disabled" | "selection">): JSX.Element => (
+}: CellProps & Readonly<{ selected: boolean }>): JSX.Element => (
   <TableCell>
     <div className="flex min-w-0 items-center gap-3">
       {selection.active ? (
         <Checkbox
           aria-label={`Seleccionar ${row.counterpartyLabel}`}
-          checked={selection.ids.includes(row.id)}
+          checked={selection.checked}
           disabled={disabled}
           onCheckedChange={() => selection.onToggle(row.id)}
         />
@@ -115,12 +121,12 @@ const TransactionIdentity = ({
         id={`transaction-${row.id}`}
         disabled={disabled}
         onClick={() => (selection.active ? selection.onToggle(row.id) : onSelect(row.id))}
-        aria-pressed={selection.active ? selection.ids.includes(row.id) : undefined}
+        aria-pressed={selection.active ? selection.checked : undefined}
         data-transaction-slot="transaction-identity-control"
-        aria-expanded={Option.contains(selected, row.id)}
+        aria-expanded={selected}
         className="flex w-full min-w-0 items-center gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
-        <span className="sr-only">{transactionAction(row, selection)} </span>
+        <span className="sr-only">{transactionAction(selection)} </span>
         <span className="transaction-identity-icon">
           <CategoryVisual label={row.categoryLabel} bubble large={false} />
         </span>
@@ -142,11 +148,7 @@ const TransactionClassification = ({
   selection,
   renderCategory,
   canEdit,
-}: Readonly<{ row: TransactionListRow }> &
-  Pick<
-    LedgerProps,
-    "onSelect" | "disabled" | "selection" | "renderCategory" | "canEdit"
-  >): JSX.Element => (
+}: CellProps & Pick<LedgerProps, "renderCategory" | "canEdit">): JSX.Element => (
   <>
     <TableCell className="hidden @min-[600px]/ledger:table-cell">
       {renderCategory(row, disabled || selection.active || !canEdit)}
@@ -156,8 +158,8 @@ const TransactionClassification = ({
         type="button"
         disabled={disabled}
         onClick={() => (selection.active ? selection.onToggle(row.id) : onSelect(row.id))}
-        aria-label={`${row.transactionTypeLabel}; ${transactionAction(row, selection)} ${row.counterpartyLabel}`}
-        aria-pressed={selection.active ? selection.ids.includes(row.id) : undefined}
+        aria-label={`${row.transactionTypeLabel}; ${transactionAction(selection)} ${row.counterpartyLabel}`}
+        aria-pressed={selection.active ? selection.checked : undefined}
         className="flex w-full items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
         <DirectionIndicator inflow={row.direction === "inflow"} />
@@ -167,36 +169,27 @@ const TransactionClassification = ({
   </>
 );
 
-const useTransactionReveal = (
-  locate: Option.Option<string>,
-  id: string
-): RefCallback<HTMLTableRowElement> => {
+const useTransactionReveal = (located: boolean): RefCallback<HTMLTableRowElement> => {
   const revealed = useRef(false);
 
   return useCallback<RefCallback<HTMLTableRowElement>>(
     (node): void => {
-      if (node === null || revealed.current || !Option.contains(locate, id)) return;
+      if (node === null || revealed.current || !located) return;
       node.scrollIntoView({ block: "center", behavior: "instant" });
       revealed.current = true;
     },
-    [locate, id]
+    [located]
   );
 };
 
-const TransactionAmount = ({
-  row,
-  disabled,
-  selection,
-  onSelect,
-}: Readonly<{ row: TransactionListRow }> &
-  Pick<LedgerProps, "disabled" | "selection" | "onSelect">): JSX.Element => (
+const TransactionAmount = ({ row, disabled, selection, onSelect }: CellProps): JSX.Element => (
   <TableCell className="text-right font-medium tabular-nums">
     <button
       type="button"
       disabled={disabled}
       onClick={() => (selection.active ? selection.onToggle(row.id) : onSelect(row.id))}
-      aria-label={`${row.moneyText}, ${row.transactionTypeLabel}; ${transactionAction(row, selection)} ${row.counterpartyLabel}`}
-      aria-pressed={selection.active ? selection.ids.includes(row.id) : undefined}
+      aria-label={`${row.moneyText}, ${row.transactionTypeLabel}; ${transactionAction(selection)} ${row.counterpartyLabel}`}
+      aria-pressed={selection.active ? selection.checked : undefined}
       className="flex w-full items-center justify-end gap-2 rounded-md py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
     >
       <span className="transaction-amount-direction inline-flex shrink-0 @min-[481px]/ledger:hidden">
@@ -214,45 +207,49 @@ const TransactionAmount = ({
   </TableCell>
 );
 
-const TransactionRow = ({
-  row,
-  selected,
-  onSelect,
-  disabled,
-  selection,
-  renderCategory,
-  canEdit,
-  locate,
-}: Readonly<{ row: TransactionListRow }> & Omit<LedgerProps, "rows">): JSX.Element => {
-  const reveal = useTransactionReveal(locate, row.id);
+const TransactionRow = memo(
+  ({
+    row,
+    selected,
+    located,
+    selecting,
+    checked,
+    onToggle,
+    onSelect,
+    disabled,
+    renderCategory,
+    canEdit,
+  }: RowActions &
+    Readonly<{
+      row: TransactionListRow;
+      selected: boolean;
+      located: boolean;
+      selecting: boolean;
+      checked: boolean;
+      onToggle: (id: string) => void;
+    }>): JSX.Element => {
+    const reveal = useTransactionReveal(located);
 
-  return (
-    <TableRow
-      ref={reveal}
-      className="[clip-path:inset(0_round_var(--radius-md))]"
-      data-state={
-        Option.contains(selected, row.id) || selection.ids.includes(row.id) ? "selected" : "idle"
-      }
-    >
-      <TransactionIdentity
-        row={row}
-        selected={selected}
-        onSelect={onSelect}
-        disabled={disabled}
-        selection={selection}
-      />
-      <TransactionClassification
-        row={row}
-        onSelect={onSelect}
-        disabled={disabled}
-        selection={selection}
-        renderCategory={renderCategory}
-        canEdit={canEdit}
-      />
-      <TransactionAmount row={row} disabled={disabled} selection={selection} onSelect={onSelect} />
-    </TableRow>
-  );
-};
+    const cell: CellProps = {
+      row,
+      onSelect,
+      disabled,
+      selection: { active: selecting, checked, onToggle },
+    };
+
+    return (
+      <TableRow
+        ref={reveal}
+        className="[clip-path:inset(0_round_var(--radius-md))]"
+        data-state={selected || checked ? "selected" : "idle"}
+      >
+        <TransactionIdentity {...cell} selected={selected} />
+        <TransactionClassification {...cell} renderCategory={renderCategory} canEdit={canEdit} />
+        <TransactionAmount {...cell} />
+      </TableRow>
+    );
+  }
+);
 
 const LedgerHeader = ({
   table,
@@ -477,54 +474,88 @@ const useInitialViewportRows = (sortedRows: LedgerRows): InitialViewportRows => 
   return { visible: preparing ? sortedRows.slice(0, count) : sortedRows, measure };
 };
 
+type DayGroup = Readonly<{
+  date: string;
+  label: string;
+  totals: ReadonlyArray<string>;
+  items: LedgerRows;
+}>;
+
+const dayGroups = (
+  rows: ReadonlyArray<TransactionListRow>,
+  visible: LedgerRows,
+  locale: string
+): ReadonlyArray<DayGroup> => {
+  const shown = Map.groupBy(visible, (item) => item.original.occurredOnText);
+
+  return Array.from(Map.groupBy(rows, (row) => row.occurredOnText)).flatMap(([date, day]) => {
+    const items = shown.get(date) ?? [];
+    const [first] = items;
+
+    return first === undefined
+      ? []
+      : [{ date, label: first.original.dateLabel, totals: dailyTotals(day, locale), items }];
+  });
+};
+
+const DayHeading = ({ label, totals }: Pick<DayGroup, "label" | "totals">): JSX.Element => (
+  <TableRow data-date-group="true">
+    <TableCell colSpan={4}>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <span>{label}</span>
+        <ul
+          aria-label="Totales del día por moneda"
+          className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums"
+        >
+          {totals.map((total) => (
+            <li key={total} className="whitespace-nowrap">
+              {total}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </TableCell>
+  </TableRow>
+);
+
 const LedgerBody = ({
-  dates,
   rows,
   sortedRows,
   locale,
-  rowProps,
-}: Readonly<{
-  dates: ReadonlyArray<string>;
-  rows: ReadonlyArray<TransactionListRow>;
-  sortedRows: ReturnType<LedgerTable["getRowModel"]>["rows"];
-  locale: string;
-  rowProps: Omit<LedgerProps, "rows">;
-}>): JSX.Element => {
+  selected,
+  locate,
+  selection,
+  onSelect,
+  disabled,
+  renderCategory,
+  canEdit,
+}: RowActions &
+  Pick<LedgerProps, "rows" | "locale" | "selected" | "locate" | "selection"> &
+  Readonly<{ sortedRows: LedgerRows }>): JSX.Element => {
   const { visible, measure } = useInitialViewportRows(sortedRows);
-
-  const visibleDates = dates.filter((date) =>
-    visible.some((item) => item.original.occurredOnText === date)
-  );
+  const groups = useMemo(() => dayGroups(rows, visible, locale), [rows, visible, locale]);
+  const chosen = useMemo(() => new Set(selection.ids), [selection.ids]);
 
   return (
     <TableBody ref={measure}>
-      {visibleDates.map((date) => (
-        <Fragment key={date}>
-          <TableRow data-date-group="true">
-            <TableCell colSpan={4}>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-                <span>{rows.find((row) => row.occurredOnText === date)?.dateLabel}</span>
-                <ul
-                  aria-label="Totales del día por moneda"
-                  className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums"
-                >
-                  {dailyTotals(
-                    rows.filter((row) => row.occurredOnText === date),
-                    locale
-                  ).map((total) => (
-                    <li key={total} className="whitespace-nowrap">
-                      {total}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </TableCell>
-          </TableRow>
-          {visible.flatMap((item) =>
-            item.original.occurredOnText === date
-              ? [<TransactionRow key={item.id} row={item.original} {...rowProps} />]
-              : []
-          )}
+      {groups.map((group) => (
+        <Fragment key={group.date}>
+          <DayHeading label={group.label} totals={group.totals} />
+          {group.items.map(({ id, original }) => (
+            <TransactionRow
+              key={id}
+              row={original}
+              selected={Option.contains(selected, id)}
+              located={Option.contains(locate, id)}
+              selecting={selection.active}
+              checked={chosen.has(id)}
+              onToggle={selection.onToggle}
+              onSelect={onSelect}
+              disabled={disabled}
+              renderCategory={renderCategory}
+              canEdit={canEdit}
+            />
+          ))}
         </Fragment>
       ))}
     </TableBody>
@@ -590,7 +621,6 @@ const LedgerContents = ({
   ...props
 }: LedgerProps & Readonly<{ table: LedgerTable }>): JSX.Element => {
   const sortedRows = table.getRowModel().rows;
-  const dates = Array.from(new Set(rows.map((row) => row.occurredOnText)));
 
   return (
     <>
@@ -601,13 +631,7 @@ const LedgerContents = ({
       ) : (
         <Table aria-label="Tabla de transacciones">
           <LedgerHeader table={table} />
-          <LedgerBody
-            dates={dates}
-            rows={rows}
-            sortedRows={sortedRows}
-            locale={props.locale}
-            rowProps={props}
-          />
+          <LedgerBody {...props} rows={rows} sortedRows={sortedRows} />
         </Table>
       )}
       {props.continuation === "loading" ? (

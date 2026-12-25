@@ -1,4 +1,4 @@
-import { Mail01Icon } from "@hugeicons/core-free-icons";
+import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
 import { type JSX, useId } from "react";
 import { Checkbox } from "@/ui/components/checkbox";
 import { Input } from "@/ui/components/input";

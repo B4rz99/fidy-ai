@@ -310,6 +310,21 @@ sleep 2
 unlock
 sleep 4
 shot 8-login
+flow maestro/login.yaml
+tap 'Activar .*'
+finger 1
+sleep 3
+remote open inicio
+sleep 2
+shot 8-inicio-antes-de-salir
+animations 1
+lock_after_a_minute
+record 8-cerrar-sesion 12
+tap 'Cerrar sesión'
+recorded 8-cerrar-sesion
+shot 8-login-desde-el-bloqueo
+state 8-login-desde-el-bloqueo
+animations 0
 adb shell locksettings clear --old 1111
 sleep 2
 flow maestro/login.yaml

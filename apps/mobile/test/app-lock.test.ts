@@ -224,7 +224,7 @@ it.layer(
     })
   );
 
-  it.effect("covers the app until the User is loaded after unlocking on opening", () =>
+  it.effect("shows the opening spinner until the User is loaded after unlocking on opening", () =>
     Effect.gen(function* () {
       const { app, finishes } = yield* openingPhone;
 
@@ -466,6 +466,7 @@ it.layer(
         proxy.answerNext(logoutPath, unavailable);
         yield* app.becomes("background");
         yield* Effect.flip(app.does(Logout.make({})));
+        yield* app.becomes("inactive");
         time.setForward("61 seconds");
 
         return (yield* app.becomes("active")).lock;
@@ -478,6 +479,57 @@ it.layer(
       yield* app.senses("match");
 
       expect(yield* returnsAfterFailing).toMatchObject({ screen: "App", notice: "LogoutFailed" });
+    })
+  );
+
+  it.effect("forgets a notice once the User leaves Fidy with it in view", () =>
+    Effect.gen(function* () {
+      const { proxy, time, app } = yield* protectedPhone;
+      const leavesForAMinute = app.leavesWhile(() => time.setForward("60 seconds"));
+
+      proxy.answerNext(logoutPath, unavailable);
+      yield* Effect.flip(app.does(Logout.make({})));
+      yield* app.senses("cancel");
+
+      const locked = yield* leavesForAMinute;
+
+      expect(locked.lock.screen).toBe("Lock");
+      expect(locked.lock.notice).toBeUndefined();
+
+      yield* app.senses("mismatch");
+
+      expect((yield* app.does(Unlock.make({}))).lock.notice).toBe("NotConfirmed");
+
+      yield* app.senses("cancel");
+
+      expect((yield* leavesForAMinute).lock.notice).toBeUndefined();
+    })
+  );
+
+  it.effect("opens at Inicio after a minute away, wherever the User was", () =>
+    Effect.gen(function* () {
+      const { time, app } = yield* protectedPhone;
+
+      yield* app.does(Open.make({ route: Ajustes.make({}) }));
+
+      const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
+
+      expect(back.lock.screen).toBe("App");
+      expect(back.route).toEqual(Inicio.make({}));
+    })
+  );
+
+  it.effect("asks by itself once storage answers again after failing on opening", () =>
+    Effect.gen(function* () {
+      const { storage, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      storage.readable = false;
+      yield* app.becomes("active");
+      storage.readable = true;
+
+      expect((yield* app.leavesWhile(() => undefined)).lock.screen).toBe("App");
+      expect((yield* app.does(State.make({}))).session._tag).toBe("SignedIn");
     })
   );
 

@@ -1,16 +1,9 @@
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect";
-import { Biometrics, type Confirmation } from "@/features/app-lock/contract";
+import { Biometrics, Unconfirmed } from "@/features/app-lock/contract";
 
 export const SensorAnswer = Schema.Literals(["match", "mismatch", "cancel", "wait", "unenrolled"]);
 
 export type SensorAnswer = typeof SensorAnswer.Type;
-
-const confirmations: Readonly<Record<Exclude<SensorAnswer, "wait">, Confirmation>> = {
-  match: "Confirmed",
-  mismatch: "Failed",
-  cancel: "Cancelled",
-  unenrolled: "Failed",
-};
 
 const answeringWith = (
   answers: SubscriptionRef.SubscriptionRef<SensorAnswer>
@@ -26,9 +19,13 @@ const answeringWith = (
         SubscriptionRef.changes,
         Stream.filter((given) => given !== "wait"),
         Stream.runHead,
-        Effect.map(
-          Option.match({ onNone: () => "Cancelled", onSome: (given) => confirmations[given] })
-        )
+        Effect.flatMap((given) => {
+          if (Option.contains(given, "match")) return Effect.void;
+
+          return Effect.fail(
+            Unconfirmed.make({ reason: Option.contains(given, "cancel") ? "Cancelled" : "Failed" })
+          );
+        })
       ),
   });
 

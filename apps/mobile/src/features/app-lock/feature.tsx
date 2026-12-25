@@ -3,9 +3,9 @@ import { Effect } from "effect";
 import type { JSX, ReactNode } from "react";
 import { View } from "react-native";
 import { run } from "@/native/app-runtime";
-import { OverScreens } from "@/ui/over-screens";
+import { Cover } from "@/ui/cover";
 import { AppLockModel, appLockAtom } from "./model";
-import { Cover, EntryScreen, SettingsScreen } from "./screen";
+import { EntryScreen, SettingsScreen } from "./screen";
 
 const withModel = <A, E>(
   use: (model: AppLockModel["Service"]) => Effect.Effect<A, E>
@@ -39,9 +39,7 @@ export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>):
           />
         )}
       </View>
-      <OverScreens visible={state.covered}>
-        <Cover />
-      </OverScreens>
+      <Cover visible={state.covered} />
     </View>
   );
 };

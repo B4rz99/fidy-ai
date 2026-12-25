@@ -145,12 +145,6 @@ const Opening = (): JSX.Element => (
   </AnnouncedOnIos>
 );
 
-export const Cover = (): JSX.Element => (
-  <Screen id="cover">
-    <Mascot />
-  </Screen>
-);
-
 const entryIds = { Offer: "lock-offer", Lock: "locked", Opening: "opening" } as const;
 
 export const EntryScreen = ({ screen, ...props }: EntryProps): JSX.Element => (

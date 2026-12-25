@@ -2,12 +2,7 @@ import { Effect, Layer } from "effect";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Platform } from "react-native";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import {
-  Biometrics,
-  type BiometryKind,
-  type Confirmation,
-  type ConfirmationPurpose,
-} from "./contract";
+import { Biometrics, type BiometryKind, type ConfirmationPurpose, Unconfirmed } from "./contract";
 
 const dismissals: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new Set([
   "user_cancel",
@@ -42,14 +37,14 @@ const promptMessage: Readonly<Record<ConfirmationPurpose, string>> = {
 
 const refusal = (
   error: LocalAuthentication.LocalAuthenticationError
-): Effect.Effect<Confirmation> =>
+): Effect.Effect<never, Unconfirmed> =>
   dismissals.has(error)
-    ? Effect.succeed("Cancelled")
+    ? Effect.fail(Unconfirmed.make({ reason: "Cancelled" }))
     : Effect.logInfo("The phone did not confirm the User", { code: error.split(":")[0] }).pipe(
-        Effect.as("Failed")
+        Effect.andThen(Effect.fail(Unconfirmed.make({ reason: "Failed" })))
       );
 
-const confirm = (purpose: ConfirmationPurpose): Effect.Effect<Confirmation> =>
+const confirm = (purpose: ConfirmationPurpose): Effect.Effect<void, Unconfirmed> =>
   Effect.tryPromise(() =>
     LocalAuthentication.authenticateAsync({
       promptMessage: promptMessage[purpose],
@@ -59,14 +54,11 @@ const confirm = (purpose: ConfirmationPurpose): Effect.Effect<Confirmation> =>
       biometricsSecurityLevel: "strong",
     })
   ).pipe(
-    Effect.flatMap((result) =>
-      result.success ? Effect.succeed<Confirmation>("Confirmed") : refusal(result.error)
+    Effect.tapError((cause) =>
+      Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause))
     ),
-    Effect.catch((cause) =>
-      Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause)).pipe(
-        Effect.as("Failed" as const)
-      )
-    )
+    Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
+    Effect.flatMap((result) => (result.success ? Effect.void : refusal(result.error)))
   );
 
 const dismissPrompt = answered(LocalAuthentication.cancelAuthenticate, undefined);

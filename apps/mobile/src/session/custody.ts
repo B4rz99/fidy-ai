@@ -80,6 +80,10 @@ const makeGate = Effect.gen(function* () {
   };
 });
 
+const nothingToProtect = Effect.logWarning("There was no stored session to protect").pipe(
+  Effect.andThen(Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
+);
+
 export class BearerCustody extends Context.Service<
   BearerCustody,
   {
@@ -88,7 +92,7 @@ export class BearerCustody extends Context.Service<
     readonly gate: Effect.Effect<Gate>;
     readonly keep: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly discard: Effect.Effect<void>;
-    readonly readProtection: Effect.Effect<boolean, SessionFailure>;
+    readonly refreshProtection: Effect.Effect<void, SessionFailure>;
     readonly pass: Effect.Effect<boolean, SessionFailure>;
     readonly setProtection: (isProtected: boolean) => Effect.Effect<void, SessionFailure>;
     readonly leave: Effect.Effect<void>;
@@ -100,18 +104,18 @@ export class BearerCustody extends Context.Service<
     const gate = yield* makeGate;
     const serial = (yield* Semaphore.make(1)).withPermit;
 
-    const readProtection = Effect.gen(function* () {
+    const rememberProtection = Effect.gen(function* () {
       const session = yield* storage.read;
 
       if (Option.isSome(session)) yield* gate.protect(session.value.isProtected);
 
       return Option.isSome(session);
-    }).pipe(serial, Effect.withSpan("BearerCustody.readProtection"));
+    }).pipe(serial);
 
     const writeProtection = Effect.fnUntraced(function* (isProtected: boolean) {
       const session = yield* storage.read;
 
-      if (Option.isNone(session)) return yield* SessionFailure.make({ reason: "SignedOut" });
+      if (Option.isNone(session)) return yield* nothingToProtect;
 
       yield* storage.write({ bearer: session.value.bearer, isProtected });
       yield* gate.protect(isProtected);
@@ -144,9 +148,11 @@ export class BearerCustody extends Context.Service<
         serial,
         Effect.withSpan("BearerCustody.discard")
       ),
-      readProtection,
+      refreshProtection: Effect.asVoid(rememberProtection).pipe(
+        Effect.withSpan("BearerCustody.refreshProtection")
+      ),
       pass: gate.pass.pipe(
-        Effect.andThen(readProtection),
+        Effect.andThen(rememberProtection),
         Effect.tapError(() => gate.close),
         Effect.withSpan("BearerCustody.pass")
       ),

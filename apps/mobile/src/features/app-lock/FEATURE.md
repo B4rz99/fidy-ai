@@ -15,8 +15,8 @@ the lock. The only thing drawn over a screen is the cover.
   this run of the app, so a locked app asks the server for nothing. The server never hears about the
   gate, and it never counts as authority or freshness.
 - Custody works out whether Fidy is locked each time somebody asks: it is protected, and the User has
-  not passed the check or has been away for a minute or more. Nobody stores "locked", so a late
-  answer cannot unlock Fidy.
+  not passed the check or has been away for a minute or more. Custody never stores "locked", so a
+  late answer cannot unlock Fidy; the screen shows the last answer the model published.
 - Fidy counts as away whenever it is not in front, which includes the app switcher, Control Center, a
   call and a system sheet. A passed check starts the minute again. The time away is the longer of the
   phone's clock and its monotonic clock, and a clock set back locks at once. Neither clock covers one
@@ -56,7 +56,8 @@ the lock. The only thing drawn over a screen is the cover.
   or fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
   unless the User once said "Ahora no". It reads "Cerrando sesión…" while the server answers, and
   tapping it again does nothing. If the server cannot be reached, the session stays and "No pudimos
-  cerrar sesión" shows until the next logout, unlock or change of the setting.
+  cerrar sesión" shows until the next logout, a tap on the unlock button, a change of the setting, or
+  the User leaves Fidy with the notice in view. The other notices clear in the same way.
 
 A prompt is dropped, and a later answer to it ignored, when Fidy goes to the background, when the
 User says "Ahora no" and when they leave Ajustes. Android can drop its prompt in the background
@@ -80,7 +81,7 @@ opens beside another app counts as in front until the next report or pause. Olde
 activity instead. React Native draws nothing while paused, so on Android 7 to 9 the unused half of a
 split screen keeps showing its last content, although the gate closes on time.
 
-`OverScreens` draws the cover in a window of its own, because an open menu is a window too and would
+`Cover` draws itself in a window of its own, because an open menu is a window too and would
 float over a plain view. The content takes at least the height of the screen, because Android
 first measures that window without the system bars. The logo and the tití are also in the activity's window under it,
 because Android draws the activity first when the window grows out of split screen or shrinks into

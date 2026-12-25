@@ -2,15 +2,19 @@ import type { JSX } from "react";
 import { BackHandler, Modal, StyleSheet, View } from "react-native";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
 import { Mascot, Screen } from "./brand-screen";
-import type { OverScreensProps } from "./over-screens";
+import type { CoverProps } from "./cover";
 
-export const OverScreens = ({ visible, children }: OverScreensProps): JSX.Element => (
+const LogoAndMascot = (): JSX.Element => (
+  <Screen id="cover">
+    <Mascot />
+  </Screen>
+);
+
+export const Cover = ({ visible }: CoverProps): JSX.Element => (
   <>
     {visible ? (
       <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
-        <Screen id="under-overlay">
-          <Mascot />
-        </Screen>
+        <LogoAndMascot />
       </View>
     ) : null}
     <Modal
@@ -20,7 +24,9 @@ export const OverScreens = ({ visible, children }: OverScreensProps): JSX.Elemen
       navigationBarTranslucent
       onRequestClose={() => BackHandler.exitApp()}
     >
-      <View style={{ flex: 1, minHeight: useSafeAreaFrame().height }}>{children}</View>
+      <View style={{ flex: 1, minHeight: useSafeAreaFrame().height }}>
+        <LogoAndMascot />
+      </View>
     </Modal>
   </>
 );

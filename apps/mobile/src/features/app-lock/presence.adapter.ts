@@ -1,4 +1,4 @@
-import { Effect, FiberSet, Option, Schema, type Scope } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { AppState, DeviceEventEmitter } from "react-native";
 import { Presence, decidePresence } from "./contract";
 import { AppLockModel } from "./model";
@@ -13,18 +13,9 @@ DeviceEventEmitter.addListener(topActivityChanged, (isTop: boolean) => {
   androidActivity.isTop = isTop;
 });
 
-type Subscription = Readonly<{ remove: () => void }>;
-
-const listening = (
-  subscribe: () => Subscription
-): Effect.Effect<Subscription, never, Scope.Scope> =>
-  Effect.acquireRelease(Effect.sync(subscribe), (subscription) =>
-    Effect.sync(() => subscription.remove())
-  );
-
-export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.gen(function* () {
+export const followPresence: Effect.Effect<void, never, AppLockModel> = Effect.gen(function* () {
   const model = yield* AppLockModel;
-  const run = yield* FiberSet.makeRuntime();
+  const run = Effect.runForkWith(yield* Effect.context());
 
   const follow = (): void => {
     Option.map(presenceOf(AppState.currentState), (status) =>
@@ -32,10 +23,8 @@ export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.
     );
   };
 
-  yield* listening(() => AppState.addEventListener("change", follow));
-  yield* listening(() => DeviceEventEmitter.addListener(topActivityChanged, follow));
+  AppState.addEventListener("change", follow);
+  DeviceEventEmitter.addListener(topActivityChanged, follow);
 
   follow();
-
-  return yield* Effect.never;
-}).pipe(Effect.scoped);
+});

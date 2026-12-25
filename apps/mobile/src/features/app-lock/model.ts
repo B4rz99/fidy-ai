@@ -17,7 +17,8 @@ import {
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
-import type { AppRoute } from "@/navigation/routes";
+import { Navigator } from "@/navigation/navigator";
+import { type AppRoute, Inicio } from "@/navigation/routes";
 import type { SessionFailure, SessionState } from "@/session/contract";
 import { BearerCustody } from "@/session/custody";
 import { WebSessionOwner, loggingOutAtom, sessionAtom, startedByLoginAtom } from "@/session/owner";
@@ -25,11 +26,11 @@ import {
   type AppLockState,
   Biometrics,
   type BiometryKind,
-  type Confirmation,
   type ConfirmationPurpose,
   type LockNotice,
   OfferAnswer,
   type Presence,
+  type Unconfirmed,
 } from "./contract";
 
 type SystemSheet = "None" | "Login" | "Prompt";
@@ -116,7 +117,8 @@ type Deps = Readonly<{
   custody: BearerCustody["Service"];
   biometrics: Biometrics["Service"];
   answer: OfferAnswer["Service"];
-  prompt: FiberHandle.FiberHandle<Confirmation>;
+  navigator: Navigator["Service"];
+  prompt: FiberHandle.FiberHandle<void, Unconfirmed>;
   presence: Ref.Ref<Presence>;
   owesPrompt: Ref.Ref<boolean>;
   publishing: Semaphore.Semaphore;
@@ -148,7 +150,7 @@ const refreshWith = (deps: Deps): Effect.Effect<void> =>
       kind: deps.biometrics.kind,
       enrolled: deps.biometrics.enrolled,
       declined: deps.answer.declined,
-      protection: Effect.ignore(deps.custody.readProtection),
+      protection: Effect.ignore(deps.custody.refreshProtection),
     });
 
     const enrolledLater = enrolled && wasSignedIn && Option.contains(wasEnrolled, false);
@@ -158,17 +160,30 @@ const refreshWith = (deps: Deps): Effect.Effect<void> =>
     yield* publishTo(deps, registry, { kind, enrolled: Option.some(enrolled) });
   }).pipe(Effect.withSpan("AppLockModel.refresh"));
 
-const ask = (deps: Deps, purpose: ConfirmationPurpose): Effect.Effect<Confirmation> =>
+type Confirmation = Readonly<{
+  purpose: ConfirmationPurpose;
+  onConfirmed: Effect.Effect<void>;
+  onFailed: Effect.Effect<void>;
+}>;
+
+const confirm = (
+  { biometrics, prompt }: Deps,
+  { purpose, onConfirmed, onFailed }: Confirmation
+): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const prompt = yield* FiberHandle.run(deps.prompt, deps.biometrics.confirm(purpose), {
+    const asking = yield* FiberHandle.run(prompt, biometrics.confirm(purpose), {
       onlyIfMissing: true,
     });
 
-    return yield* Fiber.await(prompt).pipe(
-      Effect.map(Exit.getSuccess),
-      Effect.map(Option.getOrElse(() => "Cancelled" as const))
-    );
-  });
+    const answer = yield* Fiber.await(asking);
+
+    if (Exit.hasInterrupts(answer)) return;
+
+    yield* answer;
+    yield* onConfirmed;
+  }).pipe(
+    Effect.catchTag("Unconfirmed", ({ reason }) => (reason === "Failed" ? onFailed : Effect.void))
+  );
 
 const notConfirmed: OwnFacts = { notice: Option.some("NotConfirmed") };
 
@@ -181,6 +196,8 @@ const open = (deps: Deps, registry: Registry): Effect.Effect<void> =>
     const hasSession = yield* deps.custody.pass;
 
     yield* publishTo(deps, registry, {});
+
+    yield* deps.navigator.observe(Inicio.make({}));
 
     if (!hasSession) yield* deps.owner.endIfCurrent(registry);
     else if (!isLoaded) yield* deps.owner.state;
@@ -195,11 +212,11 @@ const unlockWith = (deps: Deps): Effect.Effect<void> =>
 
     if (!registry.get(factsAtom).isLocked) return;
 
-    const confirmation = yield* ask(deps, "Unlock");
-
-    if (confirmation === "Confirmed") yield* open(deps, registry);
-
-    if (confirmation === "Failed") yield* publishTo(deps, registry, notConfirmed);
+    yield* confirm(deps, {
+      purpose: "Unlock",
+      onConfirmed: open(deps, registry),
+      onFailed: publishTo(deps, registry, notConfirmed),
+    });
   }).pipe(Effect.withSpan("AppLockModel.unlock"));
 
 const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<void>) =>
@@ -211,19 +228,21 @@ const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<voi
 
     yield* publishTo(deps, registry, { notice: Option.none() });
 
-    const refused = publishTo(deps, registry, screen === "Offer" ? notConfirmed : {});
-    const confirmation = yield* ask(deps, "ChangeSetting");
+    const onFailed = screen === "Offer" ? publishTo(deps, registry, notConfirmed) : Effect.void;
 
-    if (confirmation === "Failed") return yield* refused;
-
-    if (confirmation === "Cancelled") return;
-
-    if (screen === "Offer") yield* publishTo(deps, registry, { sheet: "None" });
-
-    yield* deps.custody.setProtection(enabled).pipe(
+    const store = deps.custody.setProtection(enabled).pipe(
       Effect.andThen(publishTo(deps, registry, { offerClosed: true })),
-      Effect.catch(() => refused)
+      Effect.catch(() => onFailed)
     );
+
+    yield* confirm(deps, {
+      purpose: "ChangeSetting",
+      onConfirmed:
+        screen === "Offer"
+          ? Effect.andThen(publishTo(deps, registry, { sheet: "None" }), store)
+          : store,
+      onFailed,
+    });
   });
 
 const declineOfferWith = (deps: Deps): Effect.Effect<void> =>
@@ -256,6 +275,8 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
 
     if ((yield* Ref.get(deps.presence)) !== "active") return;
 
+    if (!(yield* read(deps, factsAtom)).isLocked) return;
+
     if (yield* Ref.getAndSet(deps.owesPrompt, false)) yield* unlockWith(deps);
   });
 
@@ -263,6 +284,8 @@ const leaveWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     const behindPrompt = Option.isSome(yield* FiberHandle.get(deps.prompt));
     const behindLogin = (yield* read(deps, providerSheetOpenAtom)) ? "Login" : "None";
+
+    if (!(yield* read(deps, coveredAtom))) yield* publish(deps, { notice: Option.none() });
 
     yield* deps.custody.leave;
     yield* publish(deps, { sheet: behindPrompt ? "Prompt" : behindLogin });
@@ -298,7 +321,8 @@ export class AppLockModel extends Context.Service<
       custody: yield* BearerCustody,
       biometrics: yield* Biometrics,
       answer: yield* OfferAnswer,
-      prompt: yield* FiberHandle.make<Confirmation, never>(),
+      navigator: yield* Navigator,
+      prompt: yield* FiberHandle.make<void, Unconfirmed>(),
       presence: yield* Ref.make<Presence>("active"),
       owesPrompt: yield* Ref.make(true),
       publishing: yield* Semaphore.make(1),

@@ -31,14 +31,17 @@ export const decidePresence = ({
 
 export type ConfirmationPurpose = "Unlock" | "ChangeSetting";
 
-export type Confirmation = "Confirmed" | "Cancelled" | "Failed";
+export class Unconfirmed extends Schema.TaggedError<
+  Unconfirmed,
+  { readonly brand: unique symbol }
+>()("Unconfirmed", { reason: Schema.Literals(["Cancelled", "Failed"]) }) {}
 
 export class Biometrics extends Context.Service<
   Biometrics,
   {
     readonly kind: Effect.Effect<BiometryKind>;
     readonly enrolled: Effect.Effect<boolean>;
-    readonly confirm: (purpose: ConfirmationPurpose) => Effect.Effect<Confirmation>;
+    readonly confirm: (purpose: ConfirmationPurpose) => Effect.Effect<void, Unconfirmed>;
   }
 >()("@fidy/mobile/features/app-lock/contract/Biometrics") {}
 

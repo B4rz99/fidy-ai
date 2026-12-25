@@ -42,7 +42,7 @@ it("distinguishes equal date labels after backward travel and preserves daylight
   );
 });
 
-it("rejects empty and duplicate digest items without losing exact Money", () => {
+it("rejects empty, duplicate, unordered and out-of-window digest items without losing exact Money", () => {
   const day = captureConfirmationDay({
     confirmedAt: DateTime.makeUnsafe("2026-10-06T18:00:00Z"),
     timeZone: IanaTimeZone.make("America/Bogota"),
@@ -62,7 +62,16 @@ it("rejects empty and duplicate digest items without losing exact Money", () => 
   const decoded = Schema.decodeSync(codec)({ confirmationDay, items: [item] });
   expect(Schema.encodeSync(codec)(decoded)).toEqual({ confirmationDay, items: [item] });
 
-  for (const items of [[], [item, item], [{ ...item, money: { ...item.money, amount: "0" } }]]) {
+  for (const items of [
+    [],
+    [item, item],
+    [{ ...item, money: { ...item.money, amount: "0" } }],
+    [{ ...item, confirmedAt: "2026-10-07T05:00:00.000Z" }],
+    [
+      item,
+      { ...item, confirmationId: "10000000-0000-4000-8000-000000000002", counterparty: "Amazon" },
+    ],
+  ]) {
     expect(Schema.decodeOption(codec)({ confirmationDay, items })._tag).toBe("None");
   }
 });

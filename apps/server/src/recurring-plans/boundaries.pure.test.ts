@@ -65,6 +65,26 @@ const mark = (number: number, planId: RecurringPlanId, date: string): RecurringF
   settled: false,
 });
 
+it("preserves quarterly alignment when selecting months long after the first date", () => {
+  expect(
+    projectDates({
+      plan: { ...settings, frequency: "quarterly" },
+      from: "2026-04-01",
+      through: "2026-04-30",
+    })
+  ).toEqual(["2026-04-15"]);
+});
+
+it("preserves weekly alignment when selecting a month long after the first date", () => {
+  expect(
+    projectDates({
+      plan: { ...settings, frequency: "weekly" },
+      from: "2026-04-01",
+      through: "2026-04-30",
+    })
+  ).toEqual(["2026-04-02", "2026-04-09", "2026-04-16", "2026-04-23", "2026-04-30"]);
+});
+
 it("never projects a revision before its effective start", () => {
   const plan: RecurringPlan = {
     ...tracked(1, { ...settings, frequency: "weekly", firstDate: "2026-01-01" }),

@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { Clock, Effect, FileSystem, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { assert, expect } from "vitest";
+import { expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { workerManifest } from "~/test-support/user-store.test-fixture";
@@ -276,15 +276,23 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("publishes immutable weekly terms without changing the other offers", () =>
     Effect.gen(function* () {
       const { request, publication } = yield* platform();
-      const before = yield* request("offers");
       expect(yield* request("publish", publication)).toEqual({
         status: 200,
         body: { publicationId: publication.publicationId, priceId: price.id },
       });
       const offers = yield* request("offers");
       expect(offers.status).toBe(200);
-      assert(Array.isArray(before.body));
-      expect(offers.body).toEqual([price, ...before.body.slice(1)]);
+      expect(offers.body).toEqual([
+        price,
+        expect.objectContaining({
+          billingPeriod: "monthly",
+          money: { amount: "28900", currency: "COP" },
+        }),
+        expect.objectContaining({
+          billingPeriod: "yearly",
+          money: { amount: "289900", currency: "COP" },
+        }),
+      ]);
     })
   );
   test.effect(

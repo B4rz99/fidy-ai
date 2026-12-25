@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { Miniflare } from "miniflare";
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
-import { native } from "~/test-support/user-store.test-fixture";
+import { directoryOf, native } from "~/test-support/user-store.test-fixture";
 import { directoryName } from "./directory-contract";
 
 const reference = "20000000-0000-4000-8000-000000000902";
@@ -31,9 +31,7 @@ export const eraseFromDirectory = Effect.fn(function* (runtime: Miniflare, userI
     )
   );
 
-  const owner = (yield* native(() =>
-    runtime.getDurableObjectNamespace("DIRECTORY", "core")
-  )).getByName(directoryName);
+  const owner = yield* directoryOf(runtime);
 
   return yield* native(() =>
     owner.fetch(participantCleanupUrl, {

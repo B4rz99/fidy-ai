@@ -16,20 +16,20 @@ name: WhatsApp login
 - assertVisible: "Válido durante .*"
 - assertVisible: "Volver a WhatsApp"
 - takeScreenshot: 11-waiting-whatsapp
-- copyTextFrom:
-    id: "whatsapp-code"
-- evalScript: '${output.refusal = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice", answer: "other" }) })}'
-- assertTrue: ${output.refusal.ok}
+- runFlow:
+    file: answer-whatsapp.yaml
+    env:
+      ANSWER: other
 - extendedWaitUntil:
     visible: "No pudimos iniciar sesión"
     timeout: 30000
 - assertVisible: "Vuelve a continuar con WhatsApp."
 - takeScreenshot: 12-whatsapp-refused
 - runFlow: continue-whatsapp.yaml
-- copyTextFrom:
-    id: "whatsapp-code"
-- evalScript: '${output.approval = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice" }) })}'
-- assertTrue: ${output.approval.ok}
+- runFlow:
+    file: answer-whatsapp.yaml
+    env:
+      ANSWER: matching
 - extendedWaitUntil:
     visible:
       id: "inicio"

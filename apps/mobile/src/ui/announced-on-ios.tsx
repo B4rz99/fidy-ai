@@ -1,7 +1,7 @@
 import { type JSX, type RefCallback, useCallback } from "react";
 import { AccessibilityInfo, Platform, View, type ViewProps } from "react-native";
 
-export const Announced = ({
+export const AnnouncedOnIos = ({
   message,
   ...props
 }: Readonly<Omit<ViewProps, "ref"> & { message: string }>): JSX.Element => {

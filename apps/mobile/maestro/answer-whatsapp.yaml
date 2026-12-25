@@ -1,0 +1,7 @@
+appId: ${APP_ID}
+name: Send the code and tap a number through the fixture
+---
+- copyTextFrom:
+    id: "whatsapp-code"
+- evalScript: '${output.answer = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice", answer: ANSWER }) })}'
+- assertTrue: ${output.answer.ok}

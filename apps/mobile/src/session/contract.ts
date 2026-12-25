@@ -22,6 +22,7 @@ export const SessionFailureReason = Schema.Literals([
   "SignedOut",
   "PairingExpired",
   "PairingRefused",
+  "RefusedAfterLostAnswer",
   "ApprovalRefused",
   "ApprovalCancelled",
   "ApprovalUncertain",

@@ -7,7 +7,7 @@ import googleIcon from "../../../assets/login/google.png";
 import logo from "../../../assets/login/fidy-logo.png";
 import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
-import { Announced } from "@/ui/announced";
+import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { Control } from "@/ui/control";
 import { TickIcon } from "@/ui/icon";
 import { Amount, Text } from "@/ui/text";
@@ -333,7 +333,7 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
   const colors = noticeColors(usePalette(), tone);
 
   return (
-    <Announced
+    <AnnouncedOnIos
       message={`${title}. ${body}`}
       testID="authentication-notice"
       accessibilityRole="alert"
@@ -351,7 +351,7 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
       <Text variant="body" tone="primary">
         {body}
       </Text>
-    </Announced>
+    </AnnouncedOnIos>
   );
 };
 
@@ -627,7 +627,7 @@ const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Eleme
   const instruction = "Toca este número en WhatsApp";
 
   return (
-    <Announced message={`${instruction}: ${number}`} style={{ gap: spacing.sm }}>
+    <AnnouncedOnIos message={`${instruction}: ${number}`} style={{ gap: spacing.sm }}>
       <Text variant="body" tone="secondary">
         {instruction}
       </Text>
@@ -639,7 +639,7 @@ const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Eleme
       >
         {number}
       </Amount>
-    </Announced>
+    </AnnouncedOnIos>
   );
 };
 

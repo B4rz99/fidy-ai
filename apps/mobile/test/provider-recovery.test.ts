@@ -10,6 +10,7 @@ import {
   RecoveryClipboard,
   Refused,
   SheetReturned,
+  Unavailable,
   Uncertain,
   choosingLogin,
 } from "@/features/authentication/contract";
@@ -32,6 +33,16 @@ const answers =
 const limited = answers({ error: { code: "rate_limited", retryAfterSeconds: 7 } }, 429);
 
 const refused = answers({ status: "invalid" }, 400);
+
+const pairingRefused = answers(
+  {
+    error: {
+      code: "pairing_invalid",
+      message: "Esta vinculación ya no es válida. Inicia de nuevo.",
+    },
+  },
+  400
+);
 
 const verified = answers({ status: "verified" });
 
@@ -166,6 +177,8 @@ const statusPath = "/app/providers/google/status";
 
 const completePath = "/app/providers/google/complete";
 
+const redeemPath = "/app/pairings/redeem";
+
 const signedInOutcome: Outcome = { state: choosingLogin, signedIn: true };
 
 it.each([
@@ -216,6 +229,22 @@ it.each([
     expect(login.requestedAt(completePath)).toEqual([0]);
   }).pipe(Effect.scoped, Effect.runPromise)
 );
+
+it("asks the User to check the connection when the login is refused after a lost answer", () =>
+  Effect.gen(function* () {
+    const login = yield* attemptWith("google", {
+      [statusPath]: [verified],
+      [completePath]: [approved],
+      [redeemPath]: [unreachable, pairingRefused],
+    });
+
+    yield* elapse(5);
+    expect(yield* login.outcome).toMatchObject({
+      state: { notice: Unavailable.make({}) },
+      signedIn: false,
+    });
+    expect(login.requestedAt(redeemPath)).toEqual([0, 5]);
+  }).pipe(Effect.scoped, Effect.runPromise));
 
 it("stops reading the status when the pairing expires", () =>
   Effect.gen(function* () {

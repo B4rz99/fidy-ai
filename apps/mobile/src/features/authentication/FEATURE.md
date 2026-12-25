@@ -53,9 +53,11 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   cannot delete its successor's bearer.
 - Dismissing the sheet or cancelling a provider shows "Cancelaste el acceso"; an unknown account or
   a refusal shows "No pudimos iniciar sesión" ("No pudimos crear tu cuenta" during signup), which
-  after WhatsApp asks the User to continue with WhatsApp again; a completion whose outcome the app
-  cannot learn shows "No pudimos confirmar el acceso" and asks the User to log in to check, because
-  the account may exist and its recovery code is not shown again.
+  after WhatsApp asks the User to continue with WhatsApp again; a provider login refused after its
+  session answer was lost asks the User to check the connection instead, because the approval may
+  have created a User; a completion whose outcome the app cannot learn shows "No pudimos confirmar el
+  acceso" and asks the User to log in to check, because the account may exist and its recovery code
+  is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
   web, returns the User to login with "Tu sesión terminó".
 - "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the

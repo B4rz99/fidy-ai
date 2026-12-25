@@ -36,6 +36,7 @@ const signedIn = SignedIn.make({ user: Schema.decodeSync(SignedInUser)(user) });
 type Delivery =
   | "answered"
   | "late"
+  | "late-pending"
   | "unreachable"
   | "silent"
   | "unavailable"
@@ -83,6 +84,19 @@ const refusedPairing = (): Response =>
     { status: 400 }
   );
 
+const pendingPairing = (): Response =>
+  Response.json(
+    {
+      status: "pending_approval",
+      expiresAt: DateTime.formatIso(DateTime.nowUnsafe()),
+      pollingIntervalSeconds: 5,
+    },
+    { status: 202 }
+  );
+
+const late = (answer: () => Response): Promise<Response> =>
+  Effect.runPromise(Effect.sync(answer).pipe(Effect.delay("2 seconds")));
+
 const pairingServer = (
   deliveries: ReadonlyArray<Delivery>,
   lifetimeSeconds: number
@@ -100,7 +114,8 @@ const pairingServer = (
 
   const deliver: Readonly<Record<Delivery, () => Promise<Response>>> = {
     answered: () => Promise.resolve(redeem()),
-    late: () => Effect.runPromise(Effect.sync(redeem).pipe(Effect.delay("2 seconds"))),
+    late: () => late(redeem),
+    "late-pending": () => late(pendingPairing),
     unreachable,
     silent,
     unavailable: () => Promise.resolve(Response.json({ status: "unavailable" }, { status: 503 })),
@@ -250,14 +265,14 @@ it.each([
   )
 );
 
-it("reports the login as unavailable when the only bearer disclosure was lost", () =>
+it("reports a refusal after the only bearer disclosure was lost", () =>
   journey(
     Effect.gen(function* () {
       const login = yield* startedLogin(["response-lost"]);
 
       yield* elapse(5);
       expect(yield* login.attempt).toEqual({
-        outcome: failed("Unavailable"),
+        outcome: failed("RefusedAfterLostAnswer"),
         stored: Option.none(),
       });
       expect(login.pollSeconds()).toEqual([0, 5]);
@@ -302,9 +317,9 @@ it("keeps the delay the server asked for after a poll fails", () =>
 it("expires on time when every poll fails and the last one is still unanswered", () =>
   journey(
     Effect.gen(function* () {
-      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 14);
+      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 17);
 
-      yield* elapse(13);
+      yield* elapse(16);
       expect(login.settled()).toBe(false);
 
       yield* elapse(1);
@@ -312,18 +327,18 @@ it("expires on time when every poll fails and the last one is still unanswered",
         outcome: failed("PairingExpired"),
         stored: Option.none(),
       });
-      expect(login.pollSeconds()).toEqual([0, 5, 11]);
+      expect(login.pollSeconds()).toEqual([0, 5, 14]);
     })
   ));
 
-it("asks for the last time early enough to receive a slow answer before the code expires", () =>
+it("asks for the last time early enough when the server answers slowly", () =>
   journey(
     Effect.gen(function* () {
-      const login = yield* startedLogin(["unreachable", "late"], 10);
+      const login = yield* startedLogin(["late-pending", "late"], 15);
 
-      yield* elapse(10);
+      yield* elapse(15);
       expect((yield* login.attempt).outcome).toEqual(Result.succeed(signedIn));
-      expect(login.pollSeconds()).toEqual([0, 7]);
+      expect(login.pollSeconds()).toEqual([0, 12]);
     })
   ));
 

@@ -15,8 +15,6 @@ import {
   smallestConfirmationNumber,
 } from "./model.pure";
 
-const unbiasedBase20ByteLimit = 240;
-
 const byteValues = 256;
 
 const offeredNumbers = 3;
@@ -25,23 +23,17 @@ const millisecondsPerSecond = 1_000;
 
 const pollingSlowdownIncrementSeconds = 5;
 
-export const selectPublicCodeSymbols = (
-  input: Readonly<{ readonly bytes: ReadonlyArray<number>; readonly maximum: number }>
-): string => {
-  let accepted = "";
-
-  for (const byte of input.bytes) {
-    if (byte >= unbiasedBase20ByteLimit) continue;
-    accepted += browserLoginPublicCodeAlphabet[byte % browserLoginPublicCodeAlphabet.length];
-
-    if (accepted.length === input.maximum) break;
-  }
-
-  return accepted;
-};
-
 const unbiasedRemainders = (bytes: ReadonlyArray<number>, size: number): ReadonlyArray<number> =>
   bytes.flatMap((byte) => (byte < byteValues - (byteValues % size) ? [byte % size] : []));
+
+export const selectPublicCodeSymbols = ({
+  bytes,
+  maximum,
+}: Readonly<{ bytes: ReadonlyArray<number>; maximum: number }>): string =>
+  unbiasedRemainders(bytes, browserLoginPublicCodeAlphabet.length)
+    .slice(0, maximum)
+    .map((remainder) => browserLoginPublicCodeAlphabet[remainder])
+    .join("");
 
 const decodeChallenge = Schema.decodeUnknownOption(ConfirmationNumberChallenge);
 

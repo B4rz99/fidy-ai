@@ -96,9 +96,7 @@ export const redeemApprovedPairing = ({
   const expired = Effect.fail(SessionFailure.make({ reason: "PairingExpired" }));
 
   const refusalAfter = ({ responseLost }: PollProgress): SessionFailure =>
-    responseLost && onRefusal === "final"
-      ? unavailable()
-      : SessionFailure.make({ reason: "PairingRefused" });
+    SessionFailure.make({ reason: responseLost ? "RefusedAfterLostAnswer" : "PairingRefused" });
 
   const poll = (progress: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
@@ -113,7 +111,7 @@ export const redeemApprovedPairing = ({
 
           const oneWaitLeft = Duration.isLessThan(
             untilLastPoll,
-            Duration.times(following.interval, 2)
+            following.interval.pipe(Duration.times(2), Duration.sum(lastPollMargin))
           );
 
           yield* Effect.sleep(

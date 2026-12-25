@@ -13,6 +13,8 @@ export const run = <A>(effect: Effect.Effect<A, never, NativeApp>): void => {
   runtime.runFork(effect);
 };
 
+run(followPresence);
+
 export const observeRoute = (route: AppRoute): void =>
   run(
     Effect.gen(function* () {
@@ -35,7 +37,6 @@ const followRegistries = (changed: () => void): Effect.Effect<void, never, Nativ
       });
 
     yield* lock.refresh;
-    yield* Effect.forkChild(followPresence);
     yield* owner.state;
     yield* Stream.runForEach(owner.registries, publish);
   });

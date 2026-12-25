@@ -4,14 +4,17 @@ import { useSafeAreaFrame } from "react-native-safe-area-context";
 import { Mascot, Screen } from "./brand-screen";
 import type { OverScreensProps } from "./over-screens";
 
-export const OverScreens = ({ children }: OverScreensProps): JSX.Element => (
+export const OverScreens = ({ visible, children }: OverScreensProps): JSX.Element => (
   <>
-    <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
-      <Screen id="under-overlay">
-        <Mascot />
-      </Screen>
-    </View>
+    {visible ? (
+      <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+        <Screen id="under-overlay">
+          <Mascot />
+        </Screen>
+      </View>
+    ) : null}
     <Modal
+      visible={visible}
       transparent
       statusBarTranslucent
       navigationBarTranslucent

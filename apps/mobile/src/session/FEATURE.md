@@ -6,13 +6,13 @@ redeems the pairing, keeps the returned bearer in secure storage, projects the s
 everything that uses the bearer, and supplies it to transport through `BearerSource`.
 
 - Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer
-  only while the gate is open; transport and the owner read that, and get none when secure storage
-  cannot be read. `storedIgnoringGate` serves two callers: logout, which must revoke the WebSession
-  even when the app is locked, and the check that refuses a second login. Both fail when secure
-  storage cannot be read, and so does `gate`. A new bearer is never protected. The [app
-  lock](../features/app-lock/FEATURE.md) opens the gate, closes it again when the stored session
-  cannot be read after the check, and says how long the User may be away; custody measures the
-  absence and closes the gate by itself.
+  only after the User passed the check and while they have not been away for a minute; transport and
+  the owner read that, and get none when secure storage cannot be read. `storedIgnoringGate` serves
+  two callers: logout, which must revoke the WebSession even when the app is locked, and the check
+  that refuses a second login. Both fail when secure storage cannot be read. `gate` never fails: it
+  answers from memory and the clocks with the last protection read. A new bearer is never protected.
+  The [app lock](../features/app-lock/FEATURE.md) tells custody when the User passes the check,
+  leaves Fidy and comes back.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay

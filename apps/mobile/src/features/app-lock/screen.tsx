@@ -19,7 +19,7 @@ import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, spacing } from "@/ui/tokens";
-import type { AppLockState, BiometryKind, OverlayKind } from "./contract";
+import type { AppLockState, BiometryKind } from "./contract";
 
 type BiometryLook = Readonly<{
   offer: string;
@@ -88,21 +88,26 @@ const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string 
       ),
   });
 
-type OverlayProps = Readonly<{
-  shown: Exclude<OverlayKind, "None">;
+type EntryProps = Readonly<{
+  screen: Exclude<AppLockState["screen"], "App">;
   state: AppLockState;
-  onAnswer: (accepted: boolean) => void;
+  onAccept: () => void;
+  onDecline: () => void;
   onUnlock: () => void;
   onLogout: () => void;
 }>;
 
-const Offer = ({ state, onAnswer }: Pick<OverlayProps, "state" | "onAnswer">): JSX.Element => (
+const Offer = ({
+  state,
+  onAccept,
+  onDecline,
+}: Pick<EntryProps, "state" | "onAccept" | "onDecline">): JSX.Element => (
   <>
     <EntryHeading title={looks[state.kind].offer} />
     <Notice state={state} retry="Vuelve a intentarlo." />
-    <Button kind="primary" label={looks[state.kind].enable} onPress={() => onAnswer(true)} />
+    <Button kind="primary" label={looks[state.kind].enable} onPress={onAccept} />
     <View style={{ alignItems: "center" }}>
-      <Link accessibilityRole="button" onPress={() => onAnswer(false)}>
+      <Link accessibilityRole="button" onPress={onDecline}>
         Ahora no
       </Link>
     </View>
@@ -113,7 +118,7 @@ const Lock = ({
   state,
   onUnlock,
   onLogout,
-}: Pick<OverlayProps, "state" | "onUnlock" | "onLogout">): JSX.Element => (
+}: Pick<EntryProps, "state" | "onUnlock" | "onLogout">): JSX.Element => (
   <>
     <EntryHeading title="Desbloquea Fidy" />
     <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
@@ -140,21 +145,21 @@ const Opening = (): JSX.Element => (
   </AnnouncedOnIos>
 );
 
-const overlayIds = { Offer: "lock-offer", Lock: "locked", Cover: "cover" } as const;
-
-export const Overlay = ({
-  shown,
-  state,
-  onAnswer,
-  onUnlock,
-  onLogout,
-}: OverlayProps): JSX.Element => (
-  <Screen id={overlayIds[shown]}>
+export const Cover = (): JSX.Element => (
+  <Screen id="cover">
     <Mascot />
-    {Match.value(shown).pipe(
-      Match.when("Offer", () => <Offer state={state} onAnswer={onAnswer} />),
-      Match.when("Lock", () => <Lock state={state} onUnlock={onUnlock} onLogout={onLogout} />),
-      Match.when("Cover", () => (state.cover === "Opening" ? <Opening /> : null)),
+  </Screen>
+);
+
+const entryIds = { Offer: "lock-offer", Lock: "locked", Opening: "opening" } as const;
+
+export const EntryScreen = ({ screen, ...props }: EntryProps): JSX.Element => (
+  <Screen id={entryIds[screen]}>
+    <Mascot />
+    {Match.value(screen).pipe(
+      Match.when("Offer", () => <Offer {...props} />),
+      Match.when("Lock", () => <Lock {...props} />),
+      Match.when("Opening", () => <Opening />),
       Match.exhaustive
     )}
   </Screen>
@@ -238,7 +243,7 @@ export const SettingsScreen = ({
       }}
     >
       <Heading title="Ajustes" />
-      {state.notice === "LogoutFailed" && state.screen === "None" ? <LogoutFailed /> : null}
+      {state.notice === "LogoutFailed" ? <LogoutFailed /> : null}
       <View>
         {state.protection === "Unavailable" ? null : (
           <>

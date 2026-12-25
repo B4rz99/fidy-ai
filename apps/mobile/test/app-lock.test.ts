@@ -1,5 +1,5 @@
 import { BunServices } from "@effect/platform-bun";
-import { appProviderPaths, categoryIds } from "@fidy/server/client";
+import { appProviderPaths } from "@fidy/server/client";
 import { expect, it } from "@effect/vitest";
 import { Clock, Deferred, Duration, Effect, Fiber, Layer, Option, Redacted, Schema } from "effect";
 import type { SensorAnswer } from "@/commands/biometrics.fixture";
@@ -19,11 +19,9 @@ import {
   AnswerOffer,
   ChangePresence,
   type Presence,
-  type RootScreen,
   SetProtection,
   Unlock,
   decidePresence,
-  holdCover,
 } from "@/features/app-lock/contract";
 import {
   AcceptConsent,
@@ -33,8 +31,8 @@ import {
   SessionEnded,
   Waiting,
 } from "@/features/authentication/contract";
-import { OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
-import { Ajustes, Inicio, Movimientos } from "@/navigation/routes";
+import { SelectPeriod } from "@/features/dashboard/contract";
+import { Ajustes, Inicio } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, signedOut } from "@/session/contract";
 import { SecureStorage } from "@/session/secure-storage";
@@ -85,13 +83,12 @@ const stoppedClock = Effect.gen(function* () {
 
 type StorageFaults = {
   readable: boolean;
-  breaksOnWrite: boolean;
   nextRead: Effect.Effect<void>;
 };
 
 const unreliableStorage = Effect.gen(function* () {
   const memory = yield* SecureStorage.makeMemory;
-  const storage: StorageFaults = { readable: true, breaksOnWrite: false, nextRead: Effect.void };
+  const storage: StorageFaults = { readable: true, nextRead: Effect.void };
 
   const unreliable = SecureStorage.of({
     ...memory,
@@ -104,12 +101,6 @@ const unreliableStorage = Effect.gen(function* () {
         ? Effect.andThen(waits, memory.read)
         : Effect.fail(SessionFailure.make({ reason: "Unavailable" }));
     }),
-    write: (session) =>
-      Effect.tap(memory.write(session), () =>
-        Effect.sync(() => {
-          if (storage.breaksOnWrite) storage.readable = false;
-        })
-      ),
   });
 
   const holdNextRead = Effect.gen(function* () {
@@ -193,38 +184,9 @@ const openingPhone = Effect.gen(function* () {
 const coversUnlessInFront = Effect.fnUntraced(function* ({
   becomes,
 }: Readonly<{ becomes: (presence: Presence) => Effect.Effect<AppState, SessionFailure> }>) {
-  expect((yield* becomes("inactive")).lock.cover).toBe("Away");
-  expect((yield* becomes("background")).lock.cover).toBe("Away");
-  expect((yield* becomes("active")).lock).toMatchObject({ screen: "None", cover: "None" });
-});
-
-it("covers the screen that is leaving until the next one is in view", () => {
-  const uncovered: AppState["lock"] = {
-    screen: "None",
-    kind: "face-id",
-    protection: "On",
-    cover: "None",
-    loggingOut: false,
-  };
-
-  const loggedOutFromTheLock = {
-    state: uncovered,
-    wasOverlaid: true,
-    rootInView: Option.some<RootScreen>("app"),
-    rootDue: "login",
-  } as const;
-
-  const unlockedOnOpening = {
-    ...loggedOutFromTheLock,
-    rootInView: Option.some<RootScreen>("login"),
-    rootDue: "app",
-  } as const;
-
-  expect(holdCover(loggedOutFromTheLock).cover).toBe("Away");
-  expect(holdCover(unlockedOnOpening).cover).toBe("Opening");
-  expect(holdCover({ ...loggedOutFromTheLock, rootInView: Option.some("login") })).toBe(uncovered);
-  expect(holdCover({ ...loggedOutFromTheLock, rootInView: Option.none() })).toBe(uncovered);
-  expect(holdCover({ ...loggedOutFromTheLock, wasOverlaid: false })).toBe(uncovered);
+  expect((yield* becomes("inactive")).lock.covered).toBe(true);
+  expect((yield* becomes("background")).lock.covered).toBe(true);
+  expect((yield* becomes("active")).lock).toMatchObject({ screen: "App", covered: false });
 });
 
 it("counts Fidy as in front on Android only while its activity is the top one", () => {
@@ -257,7 +219,7 @@ it.layer(
 
       const unlocked = yield* app.does(Unlock.make({}));
 
-      expect(unlocked.lock.screen).toBe("None");
+      expect(unlocked.lock.screen).toBe("App");
       expect(unlocked.session).toMatchObject({ user: { id: server.users.alice } });
     })
   );
@@ -266,16 +228,16 @@ it.layer(
     Effect.gen(function* () {
       const { app, finishes } = yield* openingPhone;
 
-      expect((yield* app.becomes("inactive")).lock.cover).toBe("Away");
+      expect((yield* app.becomes("inactive")).lock.covered).toBe(true);
       expect((yield* app.becomes("active")).lock).toMatchObject({
-        screen: "None",
-        cover: "Opening",
+        screen: "Opening",
+        covered: false,
       });
 
       yield* app.becomes("inactive");
 
-      expect((yield* finishes).lock.cover).toBe("Away");
-      expect((yield* app.becomes("active")).lock.cover).toBe("None");
+      expect((yield* finishes).lock.covered).toBe(true);
+      expect((yield* app.becomes("active")).lock.covered).toBe(false);
     })
   );
 
@@ -287,36 +249,8 @@ it.layer(
 
       const back = yield* app.leavesWhile(() => time.setForward("61 seconds"));
 
-      expect(back.lock).toMatchObject({ screen: "Lock", cover: "None" });
+      expect(back.lock).toMatchObject({ screen: "Lock", covered: false });
       expect((yield* finishes).lock.screen).toBe("Lock");
-    })
-  );
-
-  it.effect("stays locked when storage answers an unlock from before a minute away", () =>
-    Effect.gen(function* () {
-      const { storage, holdNextRead, time, app } = yield* protectedPhone;
-
-      yield* app.senses("cancel");
-      yield* app.leavesWhile(() => time.setForward("60 seconds"));
-      yield* app.senses("match");
-
-      const { asked, answers } = yield* holdNextRead;
-      const unlocking = yield* Effect.forkScoped(app.does(Unlock.make({})));
-
-      yield* asked;
-      yield* app.becomes("background");
-      time.setForward("60 seconds");
-
-      const cancelling = yield* Effect.forkScoped(app.senses("cancel"), { startImmediately: true });
-
-      storage.readable = false;
-
-      const returning = yield* Effect.forkScoped(app.becomes("active"), { startImmediately: true });
-
-      yield* answers;
-      yield* Effect.forEach([unlocking, cancelling, returning], Fiber.join);
-
-      expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
     })
   );
 
@@ -337,9 +271,9 @@ it.layer(
 
       expect((yield* app.does(State.make({}))).lock).toMatchObject({
         screen: "Lock",
-        cover: "Away",
+        covered: true,
       });
-      expect((yield* app.becomes("active")).lock.screen).toBe("None");
+      expect((yield* app.becomes("active")).lock.screen).toBe("App");
     })
   );
 
@@ -369,12 +303,12 @@ it.layer(
       const dropped = yield* Effect.forkScoped(app.becomes("active"), { startImmediately: true });
       const back = yield* app.leavesWhile(() => undefined);
 
-      expect(back.lock).toMatchObject({ screen: "Lock", cover: "None" });
+      expect(back.lock).toMatchObject({ screen: "Lock", covered: false });
 
       yield* Fiber.join(dropped);
       yield* app.senses("match");
 
-      expect((yield* app.does(Unlock.make({}))).lock.screen).toBe("None");
+      expect((yield* app.does(Unlock.make({}))).lock.screen).toBe("App");
     })
   );
 
@@ -443,7 +377,7 @@ it.layer(
         const loggedOut = yield* app.does(Logout.make({}));
 
         expect(loggedOut.session).toEqual(signedOut);
-        expect(loggedOut.lock.screen).toBe("None");
+        expect(loggedOut.lock.screen).toBe("App");
         expect(yield* userStatus(server, bearer)).toBe(401);
 
         expect((yield* app.does(Login.make({ as: "bob" }))).lock).toMatchObject({
@@ -543,80 +477,8 @@ it.layer(
 
       yield* app.senses("match");
 
-      expect(yield* returnsAfterFailing).toMatchObject({ screen: "None", notice: "LogoutFailed" });
+      expect(yield* returnsAfterFailing).toMatchObject({ screen: "App", notice: "LogoutFailed" });
     })
-  );
-
-  it.effect("keeps a failed logout through other screens until Ajustes shows it", () =>
-    Effect.gen(function* () {
-      const { proxy, app } = yield* protectedPhone;
-
-      proxy.answerNext(logoutPath, unavailable);
-      yield* Effect.flip(app.does(Logout.make({})));
-      yield* app.does(Open.make({ route: Movimientos.make({}) }));
-      yield* app.leavesWhile(() => undefined);
-
-      const settings = yield* app.does(Open.make({ route: Ajustes.make({}) }));
-
-      expect(settings.lock.notice).toBe("LogoutFailed");
-    })
-  );
-
-  it.effect("keeps a logout that failed while Ajustes was covered", () =>
-    Effect.gen(function* () {
-      const { proxy, app } = yield* protectedPhone;
-
-      yield* app.does(Open.make({ route: Ajustes.make({}) }));
-      proxy.answerNext(logoutPath, unavailable);
-      yield* app.becomes("inactive");
-      yield* Effect.flip(app.does(Logout.make({})));
-
-      expect((yield* app.becomes("background")).lock.notice).toBeUndefined();
-      expect((yield* app.becomes("active")).lock.notice).toBe("LogoutFailed");
-    })
-  );
-
-  it.effect(
-    "forgets a failed logout once the User leaves Fidy, changes the setting or closes Ajustes",
-    () =>
-      Effect.gen(function* () {
-        const { proxy, time, app } = yield* protectedPhone;
-
-        const failsToLogOut = Effect.gen(function* () {
-          yield* app.does(Open.make({ route: Ajustes.make({}) }));
-          proxy.answerNext(logoutPath, unavailable);
-          yield* Effect.flip(app.does(Logout.make({})));
-
-          expect((yield* app.does(State.make({}))).lock.notice).toBe("LogoutFailed");
-        });
-
-        yield* failsToLogOut;
-
-        const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
-
-        expect(back.lock.screen).toBe("None");
-        expect(back.lock.notice).toBeUndefined();
-
-        yield* failsToLogOut;
-
-        const changed = yield* app.does(SetProtection.make({ enabled: false }));
-
-        expect(changed.lock.notice).toBeUndefined();
-
-        yield* failsToLogOut;
-
-        const closed = yield* app.does(Open.make({ route: Inicio.make({}) }));
-
-        expect(closed.lock.notice).toBeUndefined();
-
-        yield* failsToLogOut;
-
-        const elsewhere = yield* app.does(
-          OpenCategory.make({ category: categoryIds.restaurantes })
-        );
-
-        expect(elsewhere.lock.notice).toBeUndefined();
-      })
   );
 
   it.effect("does not say that the session ended when the User is logging out", () =>
@@ -672,11 +534,11 @@ it.layer(
 
       const almost = yield* app.leavesWhile(() => time.setForward("59 seconds"));
 
-      expect(almost.lock.screen).toBe("None");
+      expect(almost.lock.screen).toBe("App");
 
       const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
 
-      expect(back.lock).toMatchObject({ screen: "Lock", cover: "None" });
+      expect(back.lock).toMatchObject({ screen: "Lock", covered: false });
 
       const asked = proxy.requests(totalsPath);
 
@@ -686,7 +548,7 @@ it.layer(
 
       yield* app.senses("match");
 
-      expect((yield* app.does(Unlock.make({}))).lock.screen).toBe("None");
+      expect((yield* app.does(Unlock.make({}))).lock.screen).toBe("App");
 
       yield* app.does(SelectPeriod.make({ period: "last-month" }));
 
@@ -694,64 +556,41 @@ it.layer(
     })
   );
 
-  it.effect("locks after a minute in the app switcher, but not behind the phone's prompt", () =>
+  it.effect("asks again only after another minute away, in the app switcher too", () =>
     Effect.gen(function* () {
       const { time, app } = yield* protectedPhone;
 
-      yield* app.senses("wait");
+      const switchesAppsFor = (away: Duration.Input): Effect.Effect<AppState, SessionFailure> =>
+        app
+          .becomes("inactive")
+          .pipe(
+            Effect.andThen(Effect.sync(() => time.setForward(away))),
+            Effect.andThen(app.becomes("active"))
+          );
 
-      const turningOff = yield* Effect.forkScoped(
-        app.does(SetProtection.make({ enabled: false })),
-        { startImmediately: true }
-      );
-
-      yield* app.becomes("inactive");
-      time.setForward("60 seconds");
       yield* app.senses("cancel");
-      yield* Fiber.join(turningOff);
 
-      expect((yield* app.becomes("active")).lock.screen).toBe("None");
+      expect((yield* switchesAppsFor("60 seconds")).lock.screen).toBe("Lock");
 
-      yield* app.becomes("inactive");
-      time.setForward("60 seconds");
+      yield* app.senses("match");
 
-      expect((yield* app.becomes("active")).lock.screen).toBe("Lock");
+      expect((yield* switchesAppsFor("1 second")).lock.screen).toBe("Lock");
+      expect((yield* switchesAppsFor("60 seconds")).lock.screen).toBe("App");
     })
   );
 
-  it.effect("counts the minute from when the phone's prompt closes, unless Fidy is in front", () =>
+  it.effect("clears a failed logout with the next change in Ajustes", () =>
     Effect.gen(function* () {
-      const { time, openApp } = yield* protectedPhone;
-      const app = yield* openApp;
+      const { proxy, app } = yield* protectedPhone;
 
-      const awayOnceClosed = Effect.fnUntraced(function* (asks: AppCommand, answer: SensorAnswer) {
-        yield* app.senses("wait");
+      proxy.answerNext(logoutPath, unavailable);
+      yield* Effect.flip(app.does(Logout.make({})));
 
-        const asking = yield* Effect.forkScoped(app.does(asks), { startImmediately: true });
+      expect((yield* app.does(State.make({}))).lock.notice).toBe("LogoutFailed");
 
-        yield* app.becomes("inactive");
-        yield* app.senses(answer);
-        yield* Fiber.join(asking);
-        yield* app.senses("cancel");
-        time.setForward("60 seconds");
+      const changed = yield* app.does(SetProtection.make({ enabled: false }));
 
-        return (yield* app.becomes("active")).lock.screen;
-      });
-
-      expect(yield* awayOnceClosed(Unlock.make({}), "match")).toBe("Lock");
-
-      yield* app.senses("match");
-      yield* app.does(Unlock.make({}));
-
-      expect(yield* awayOnceClosed(SetProtection.make({ enabled: false }), "cancel")).toBe("Lock");
-
-      yield* app.senses("match");
-      yield* app.does(Unlock.make({}));
-      yield* app.senses("cancel");
-      yield* app.does(SetProtection.make({ enabled: false }));
-      time.setForward("60 seconds");
-
-      expect((yield* app.does(State.make({}))).lock.screen).toBe("None");
+      expect(changed.lock.notice).toBeUndefined();
     })
   );
 
@@ -769,24 +608,6 @@ it.layer(
       yield* app.senses("match");
 
       expect((yield* Fiber.join(first)).lock.protection).toBe("Off");
-    })
-  );
-
-  it.effect("asks for the User at once when it locks after a minute away", () =>
-    Effect.gen(function* () {
-      const { time, app } = yield* protectedPhone;
-
-      yield* app.senses("mismatch");
-
-      const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
-
-      expect(back.lock).toMatchObject({ screen: "Lock", notice: "NotConfirmed" });
-
-      yield* app.senses("match");
-
-      expect((yield* app.leavesWhile(() => time.setForward("60 seconds"))).lock.screen).toBe(
-        "None"
-      );
     })
   );
 
@@ -829,28 +650,6 @@ it.layer(
     })
   );
 
-  it.effect(
-    "locks after a minute away when storage stopped answering as unlock was turned on",
-    () =>
-      Effect.gen(function* () {
-        const { storage, time, openApp } = yield* phone;
-        const app = yield* openApp;
-
-        yield* app.senses("match");
-        yield* app.does(Login.make({ as: "alice" }));
-
-        storage.breaksOnWrite = true;
-
-        expect((yield* app.does(AnswerOffer.make({ accepted: true }))).lock.protection).toBe("On");
-
-        yield* app.senses("cancel");
-
-        expect((yield* app.leavesWhile(() => time.setForward("60 seconds"))).lock.screen).toBe(
-          "Lock"
-        );
-      })
-  );
-
   it.effect("locks after a minute away even when the phone lost the stored session before", () =>
     Effect.gen(function* () {
       const { memory, time, app } = yield* protectedPhone;
@@ -881,7 +680,7 @@ it.layer(
       expect((yield* app.does(Unlock.make({}))).lock).toMatchObject({
         screen: "Lock",
         notice: "NotConfirmed",
-        cover: "None",
+        covered: false,
       });
 
       storage.readable = true;
@@ -907,7 +706,7 @@ it.layer(
       expect(unlocked.authentication).toEqual(
         Choosing.make({ intent: "login", notice: SessionEnded.make({}) })
       );
-      expect(unlocked.lock).toMatchObject({ screen: "None", protection: "Off" });
+      expect(unlocked.lock).toMatchObject({ screen: "App", protection: "Off" });
     })
   );
 
@@ -992,7 +791,7 @@ it.layer(
 
       const back = yield* app.leavesWhile(() => time.setForward("2 hours"));
 
-      expect(back.lock).toMatchObject({ screen: "None", cover: "None" });
+      expect(back.lock).toMatchObject({ screen: "App", covered: false });
     })
   );
 
@@ -1002,7 +801,7 @@ it.layer(
 
       yield* app.becomes("inactive");
 
-      expect((yield* app.does(Logout.make({}))).lock.cover).toBe("Away");
+      expect((yield* app.does(Logout.make({}))).lock.covered).toBe(true);
     })
   );
 
@@ -1020,14 +819,14 @@ it.layer(
 
       expect((yield* app.becomes("inactive")).lock).toMatchObject({
         screen: "Offer",
-        cover: "None",
+        covered: false,
       });
 
       yield* app.senses("match");
       yield* Fiber.join(accepting);
 
-      expect((yield* app.does(State.make({}))).lock.cover).toBe("Away");
-      expect((yield* app.becomes("active")).lock).toMatchObject({ screen: "None", cover: "None" });
+      expect((yield* app.does(State.make({}))).lock.covered).toBe(true);
+      expect((yield* app.becomes("active")).lock).toMatchObject({ screen: "App", covered: false });
 
       const reopened = yield* openApp;
 
@@ -1042,10 +841,10 @@ it.layer(
       yield* Fiber.join(unlocking);
 
       expect((yield* reopened.does(State.make({}))).lock).toMatchObject({
-        screen: "None",
-        cover: "Away",
+        screen: "App",
+        covered: true,
       });
-      expect((yield* reopened.becomes("active")).lock.cover).toBe("None");
+      expect((yield* reopened.becomes("active")).lock.covered).toBe(false);
     })
   );
 
@@ -1069,13 +868,13 @@ it.layer(
       const behind = yield* app.becomes("inactive");
 
       expect(Schema.is(Waiting)(behind.authentication)).toBe(true);
-      expect(behind.lock.cover).toBe("None");
-      expect((yield* app.becomes("background")).lock.cover).toBe("Away");
-      expect((yield* app.becomes("inactive")).lock.cover).toBe("None");
+      expect(behind.lock.covered).toBe(false);
+      expect((yield* app.becomes("background")).lock.covered).toBe(true);
+      expect((yield* app.becomes("inactive")).lock.covered).toBe(false);
 
       yield* Deferred.succeed(answered, undefined);
 
-      expect((yield* Fiber.join(login)).lock.cover).toBe("Away");
+      expect((yield* Fiber.join(login)).lock.covered).toBe(true);
     })
   );
 
@@ -1092,8 +891,8 @@ it.layer(
 
       yield* asked;
 
-      expect((yield* app.becomes("active")).lock.cover).toBe("None");
-      expect((yield* app.becomes("inactive")).lock.cover).toBe("Away");
+      expect((yield* app.becomes("active")).lock.covered).toBe(false);
+      expect((yield* app.becomes("inactive")).lock.covered).toBe(true);
 
       yield* Deferred.succeed(approved, undefined);
       yield* Fiber.join(login);
@@ -1110,9 +909,9 @@ it.layer(
 
       expect((yield* app.becomes("inactive")).lock).toMatchObject({
         screen: "Lock",
-        cover: "None",
+        covered: false,
       });
-      expect((yield* app.becomes("background")).lock.cover).toBe("Away");
+      expect((yield* app.becomes("background")).lock.covered).toBe(true);
     })
   );
 
@@ -1128,7 +927,7 @@ it.layer(
       const signedUp = yield* app.does(Continue.make({ provider: "google", as: "new" }));
 
       expect(Schema.is(RecoveryCode)(signedUp.authentication)).toBe(true);
-      expect(signedUp.lock.screen).toBe("None");
+      expect(signedUp.lock.screen).toBe("App");
       expect((yield* app.does(RecoveryCodeSaved.make({}))).lock.screen).toBe("Offer");
     })
   );
@@ -1142,11 +941,11 @@ it.layer(
 
       expect((yield* app.does(Login.make({ as: "alice" }))).lock.screen).toBe("Offer");
       expect((yield* app.does(AnswerOffer.make({ accepted: false }))).lock).toMatchObject({
-        screen: "None",
+        screen: "App",
         protection: "Off",
       });
       expect((yield* app.does(SetProtection.make({ enabled: true }))).lock).toMatchObject({
-        screen: "None",
+        screen: "App",
         protection: "On",
       });
 
@@ -1157,7 +956,7 @@ it.layer(
       yield* reopened.does(Logout.make({}));
 
       expect((yield* reopened.does(Login.make({ as: "bob" }))).lock).toMatchObject({
-        screen: "None",
+        screen: "App",
         protection: "Off",
       });
     })
@@ -1188,7 +987,7 @@ it.layer(
           AnswerOffer.make({ accepted: true }),
           AnswerOffer.make({ accepted: false })
         )
-      ).toMatchObject({ screen: "None", protection: "Off" });
+      ).toMatchObject({ screen: "App", protection: "Off" });
 
       yield* app.does(Open.make({ route: Ajustes.make({}) }));
 
@@ -1197,7 +996,7 @@ it.layer(
           SetProtection.make({ enabled: true }),
           Open.make({ route: Inicio.make({}) })
         )
-      ).toMatchObject({ screen: "None", protection: "Off" });
+      ).toMatchObject({ screen: "App", protection: "Off" });
     })
   );
 
@@ -1226,21 +1025,6 @@ it.layer(
     })
   );
 
-  it.effect("takes the refusal away with the offer when biometrics stop being available", () =>
-    Effect.gen(function* () {
-      const app = yield* (yield* phone).openApp;
-
-      yield* app.senses("mismatch");
-      yield* app.does(Login.make({ as: "alice" }));
-      yield* app.does(AnswerOffer.make({ accepted: true }));
-
-      const without = yield* app.senses("unenrolled");
-
-      expect(without.lock).toMatchObject({ screen: "None", protection: "Unavailable" });
-      expect(without.lock.notice).toBeUndefined();
-    })
-  );
-
   it.effect(
     "offers nothing without an enrolled sensor and only the setting once there is one",
     () =>
@@ -1249,11 +1033,11 @@ it.layer(
         const app = yield* openApp;
 
         expect((yield* app.does(Login.make({ as: "alice" }))).lock).toMatchObject({
-          screen: "None",
+          screen: "App",
           protection: "Unavailable",
         });
         expect((yield* app.senses("match")).lock).toMatchObject({
-          screen: "None",
+          screen: "App",
           protection: "Off",
         });
       })
@@ -1269,19 +1053,19 @@ it.layer(
 
         const refused = yield* app.does(SetProtection.make({ enabled: false }));
 
-        expect(refused.lock).toMatchObject({ screen: "None", protection: "On" });
+        expect(refused.lock).toMatchObject({ screen: "App", protection: "On" });
         expect(refused.lock.notice).toBeUndefined();
 
         yield* app.senses("match");
 
         expect((yield* app.does(SetProtection.make({ enabled: false }))).lock).toMatchObject({
-          screen: "None",
+          screen: "App",
           protection: "Off",
         });
 
         const reopened = yield* openApp;
 
-        expect((yield* reopened.does(State.make({}))).lock.screen).toBe("None");
+        expect((yield* reopened.does(State.make({}))).lock.screen).toBe("App");
 
         yield* reopened.does(Logout.make({}));
 

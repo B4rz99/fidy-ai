@@ -3,70 +3,81 @@ import { BearerSource } from "@/transport/http";
 import { SessionFailure } from "./contract";
 import { SecureStorage, type StoredBearer } from "./secure-storage";
 
-export type Gate = "Missing" | "Off" | "Open" | "Closed";
+export type Gate = Readonly<{ isProtected: boolean; isLocked: boolean }>;
 
 type Moment = Readonly<{ wall: DateTime.Utc; awake: bigint }>;
 
-type Absence = Readonly<{ since: Moment; allowed: Duration.Duration }>;
+type GateState = Readonly<{
+  isProtected: boolean;
+  passed: boolean;
+  leftAt: Option.Option<Moment>;
+}>;
+
+const lockingAbsence = Duration.minutes(1);
+
+const isLongEnough = Duration.isGreaterThanOrEqualTo(lockingAbsence);
 
 const currentMoment: Effect.Effect<Moment> = Effect.all({
   wall: DateTime.now,
   awake: Clock.monotonicTimeNanos,
 });
 
-const isTooLong = ({ since, allowed }: Absence, now: Moment): boolean => {
-  const reachesLimit = Duration.isGreaterThanOrEqualTo(allowed);
-
-  return (
-    DateTime.isLessThan(now.wall, since.wall) ||
-    since.wall.pipe(DateTime.distance(now.wall), reachesLimit) ||
-    reachesLimit(Duration.nanos(now.awake - since.awake))
+const isTooLongAgo = (leftAt: Option.Option<Moment>, now: Moment): boolean =>
+  Option.exists(
+    leftAt,
+    ({ wall, awake }) =>
+      DateTime.isLessThan(now.wall, wall) ||
+      wall.pipe(DateTime.distance(now.wall), isLongEnough) ||
+      isLongEnough(Duration.nanos(now.awake - awake))
   );
-};
 
 const makeGate = Effect.gen(function* () {
-  const passed = yield* Ref.make(false);
-  const absence = yield* Ref.make(Option.none<Absence>());
+  const state = yield* Ref.make<GateState>({
+    isProtected: false,
+    passed: false,
+    leftAt: Option.none(),
+  });
 
-  const closeWhenAwayTooLong = Effect.gen(function* () {
-    const current = yield* Ref.get(absence);
+  const change = (next: (current: GateState, now: Moment) => GateState): Effect.Effect<void> =>
+    Effect.flatMap(currentMoment, (now) => Ref.update(state, (current) => next(current, now)));
 
-    if (Option.isNone(current) || !isTooLong(current.value, yield* currentMoment)) return false;
+  const isPassed = Effect.gen(function* () {
+    const now = yield* currentMoment;
+    const { passed, leftAt } = yield* Ref.get(state);
 
-    yield* Ref.set(passed, false);
-
-    return true;
+    return passed && !isTooLongAgo(leftAt, now);
   });
 
   return {
-    open: Ref.set(passed, true),
-    close: Ref.set(passed, false),
-    isOpen: Effect.andThen(closeWhenAwayTooLong, Ref.get(passed)),
-    closeWhenAwayTooLong,
-    startAbsence: (allowed: Duration.Duration): Effect.Effect<void> =>
-      Effect.flatMap(currentMoment, (since) =>
-        Ref.update(
-          absence,
-          Option.orElseSome(() => ({ since, allowed }))
-        )
-      ),
-    endAbsence: absence.pipe(Ref.getAndSet(Option.none()), Effect.map(Option.isSome)),
+    isPassed,
+    current: Effect.gen(function* () {
+      const { isProtected } = yield* Ref.get(state);
+
+      return { isProtected, isLocked: isProtected && !(yield* isPassed) };
+    }),
+    protect: (isProtected: boolean): Effect.Effect<void> =>
+      change((current) => ({ ...current, isProtected })),
+    reset: change(({ leftAt }) => ({ isProtected: false, passed: false, leftAt })),
+    pass: change(({ isProtected, leftAt }, now) => ({
+      isProtected,
+      passed: true,
+      leftAt: Option.map(leftAt, () => now),
+    })),
+    close: change((current) => ({ ...current, passed: false })),
+    leave: change((current, now) => ({
+      ...current,
+      leftAt: Option.orElseSome(current.leftAt, () => now),
+    })),
+    comeBack: Effect.gen(function* () {
+      const now = yield* currentMoment;
+
+      return yield* Ref.modify(state, ({ isProtected, passed, leftAt }) => {
+        const tooLong = isTooLongAgo(leftAt, now);
+
+        return [tooLong, { isProtected, passed: passed && !tooLong, leftAt: Option.none() }];
+      });
+    }),
   };
-});
-
-const writeProtection = Effect.fnUntraced(function* (
-  storage: SecureStorage["Service"],
-  isProtected: boolean
-) {
-  const session = yield* storage.read;
-
-  if (Option.isNone(session)) {
-    yield* Effect.logWarning("There was no stored session to protect");
-
-    return yield* SessionFailure.make({ reason: "SignedOut" });
-  }
-
-  yield* storage.write({ bearer: session.value.bearer, isProtected });
 });
 
 export class BearerCustody extends Context.Service<
@@ -74,21 +85,37 @@ export class BearerCustody extends Context.Service<
   {
     readonly storedIgnoringGate: Effect.Effect<Option.Option<StoredBearer>, SessionFailure>;
     readonly usable: Effect.Effect<Option.Option<StoredBearer>>;
-    readonly gate: Effect.Effect<Gate, SessionFailure>;
+    readonly gate: Effect.Effect<Gate>;
     readonly keep: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly discard: Effect.Effect<void>;
+    readonly readProtection: Effect.Effect<boolean, SessionFailure>;
+    readonly pass: Effect.Effect<boolean, SessionFailure>;
     readonly setProtection: (isProtected: boolean) => Effect.Effect<void, SessionFailure>;
-    readonly openGate: Effect.Effect<void>;
-    readonly closeGate: Effect.Effect<void>;
-    readonly closeGateWhenAwayTooLong: Effect.Effect<boolean>;
-    readonly startAbsence: (allowed: Duration.Duration) => Effect.Effect<void>;
-    readonly endAbsence: Effect.Effect<boolean>;
+    readonly leave: Effect.Effect<void>;
+    readonly comeBack: Effect.Effect<boolean>;
   }
 >()("@fidy/mobile/session/custody/BearerCustody") {
   static readonly make = Effect.gen(function* () {
     const storage = yield* SecureStorage;
     const gate = yield* makeGate;
     const serial = (yield* Semaphore.make(1)).withPermit;
+
+    const readProtection = Effect.gen(function* () {
+      const session = yield* storage.read;
+
+      if (Option.isSome(session)) yield* gate.protect(session.value.isProtected);
+
+      return Option.isSome(session);
+    }).pipe(serial, Effect.withSpan("BearerCustody.readProtection"));
+
+    const writeProtection = Effect.fnUntraced(function* (isProtected: boolean) {
+      const session = yield* storage.read;
+
+      if (Option.isNone(session)) return yield* SessionFailure.make({ reason: "SignedOut" });
+
+      yield* storage.write({ bearer: session.value.bearer, isProtected });
+      yield* gate.protect(isProtected);
+    }, serial);
 
     return BearerCustody.of({
       storedIgnoringGate: storage.read.pipe(
@@ -97,48 +124,39 @@ export class BearerCustody extends Context.Service<
       ),
       usable: Effect.gen(function* () {
         const session = yield* storage.read;
-        const open = yield* gate.isOpen;
+        const isPassed = yield* gate.isPassed;
 
         return session.pipe(
-          Option.filter(({ isProtected }) => open || !isProtected),
+          Option.filter(({ isProtected }) => isPassed || !isProtected),
           Option.map(({ bearer }) => bearer)
         );
       }).pipe(
         Effect.orElseSucceed(() => Option.none<StoredBearer>()),
         Effect.withSpan("BearerCustody.usable")
       ),
-      gate: serial(
-        Effect.gen(function* () {
-          const session = yield* storage.read;
-
-          if (Option.isNone(session)) return "Missing" as const;
-
-          if (!session.value.isProtected) return "Off" as const;
-
-          return (yield* gate.isOpen) ? ("Open" as const) : ("Closed" as const);
-        })
-      ).pipe(Effect.withSpan("BearerCustody.gate")),
+      gate: gate.current.pipe(Effect.withSpan("BearerCustody.gate")),
       keep: (bearer) =>
-        gate.close.pipe(
-          Effect.andThen(storage.write({ bearer, isProtected: false })),
-          serial,
-          Effect.withSpan("BearerCustody.keep")
-        ),
+        storage
+          .write({ bearer, isProtected: false })
+          .pipe(Effect.andThen(gate.reset), serial, Effect.withSpan("BearerCustody.keep")),
       discard: storage.remove.pipe(
-        Effect.andThen(gate.close),
+        Effect.andThen(gate.reset),
         serial,
         Effect.withSpan("BearerCustody.discard")
       ),
+      readProtection,
+      pass: gate.pass.pipe(
+        Effect.andThen(readProtection),
+        Effect.tapError(() => gate.close),
+        Effect.withSpan("BearerCustody.pass")
+      ),
       setProtection: (isProtected) =>
-        gate.open.pipe(
-          Effect.andThen(serial(writeProtection(storage, isProtected))),
+        gate.pass.pipe(
+          Effect.andThen(writeProtection(isProtected)),
           Effect.withSpan("BearerCustody.setProtection")
         ),
-      openGate: gate.open,
-      closeGate: gate.close,
-      closeGateWhenAwayTooLong: gate.closeWhenAwayTooLong,
-      startAbsence: gate.startAbsence,
-      endAbsence: gate.endAbsence,
+      leave: gate.leave.pipe(Effect.withSpan("BearerCustody.leave")),
+      comeBack: gate.comeBack.pipe(Effect.withSpan("BearerCustody.comeBack")),
     });
   });
 

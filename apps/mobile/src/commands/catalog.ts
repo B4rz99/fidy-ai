@@ -118,16 +118,14 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       sensor: ({ answer }) => Effect.andThen(sensor.answerWith(answer), lock.refresh),
       unlock: () => lock.unlock,
       protection: ({ enabled }) => lock.setProtection(enabled),
-      offer: ({ accepted }) => lock.answerOffer(accepted),
+      offer: ({ accepted }) => (accepted ? lock.setProtection(true) : lock.declineOffer),
       presence: ({ presence }) => lock.changePresence(presence),
-      open: ({ route }) => navigator.open(route),
+      open: ({ route }) => Effect.andThen(navigator.open(route), lock.followRoute(route)),
       period: ({ period }) => dashboard.selectPeriod(period),
       category: ({ category }) => dashboard.openCategory(category),
       more: () => dashboard.loadMore,
     })
   );
-
-  yield* lock.followRoute(yield* navigator.current);
 
   return {
     session: yield* owner.state,

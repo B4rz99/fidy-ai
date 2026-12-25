@@ -17,10 +17,10 @@ import { CommandReply } from "../cli/host";
 const CommandOutput = Schema.fromJsonString(CommandReply);
 
 const unlockUnavailable: AppLockState = {
-  screen: "None",
+  screen: "App",
   kind: "face-id",
   protection: "Unavailable",
-  cover: "None",
+  covered: false,
   loggingOut: false,
 };
 

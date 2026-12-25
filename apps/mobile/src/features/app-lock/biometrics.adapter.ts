@@ -2,7 +2,12 @@ import { Effect, Layer } from "effect";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Platform } from "react-native";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import { Biometrics, type BiometryKind, type ConfirmationPurpose, Unconfirmed } from "./contract";
+import {
+  Biometrics,
+  type BiometryKind,
+  type Confirmation,
+  type ConfirmationPurpose,
+} from "./contract";
 
 const dismissals: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new Set([
   "user_cancel",
@@ -37,14 +42,14 @@ const promptMessage: Readonly<Record<ConfirmationPurpose, string>> = {
 
 const refusal = (
   error: LocalAuthentication.LocalAuthenticationError
-): Effect.Effect<never, Unconfirmed> =>
+): Effect.Effect<Confirmation> =>
   dismissals.has(error)
-    ? Effect.fail(Unconfirmed.make({ reason: "Cancelled" }))
+    ? Effect.succeed("Cancelled")
     : Effect.logInfo("The phone did not confirm the User", { code: error.split(":")[0] }).pipe(
-        Effect.andThen(Effect.fail(Unconfirmed.make({ reason: "Failed" })))
+        Effect.as("Failed")
       );
 
-const confirm = (purpose: ConfirmationPurpose): Effect.Effect<void, Unconfirmed> =>
+const confirm = (purpose: ConfirmationPurpose): Effect.Effect<Confirmation> =>
   Effect.tryPromise(() =>
     LocalAuthentication.authenticateAsync({
       promptMessage: promptMessage[purpose],
@@ -54,11 +59,14 @@ const confirm = (purpose: ConfirmationPurpose): Effect.Effect<void, Unconfirmed>
       biometricsSecurityLevel: "strong",
     })
   ).pipe(
-    Effect.tapError((cause) =>
-      Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause))
+    Effect.flatMap((result) =>
+      result.success ? Effect.succeed<Confirmation>("Confirmed") : refusal(result.error)
     ),
-    Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
-    Effect.flatMap((result) => (result.success ? Effect.void : refusal(result.error)))
+    Effect.catch((cause) =>
+      Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause)).pipe(
+        Effect.as("Failed" as const)
+      )
+    )
   );
 
 const dismissPrompt = answered(LocalAuthentication.cancelAuthenticate, undefined);

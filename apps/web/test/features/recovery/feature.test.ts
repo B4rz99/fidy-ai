@@ -116,7 +116,7 @@ it.each(["matching", "unrelated", "pending"] as const)(
           );
           yield* Effect.tryPromise(() => click(container, "Copiar código"));
 
-          expect(scenario === "pending" || text === recoveryCode).toBe(true);
+          expect(text).toBe(scenario === "pending" ? "" : recoveryCode);
 
           if (scenario === "unrelated") {
             text = "unrelated text";

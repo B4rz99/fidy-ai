@@ -8,10 +8,16 @@ import {
   type NativeSubject,
   category,
   closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledCount, userStoreOf } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeTransactionReadPlatform,
+  settledCount,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -127,6 +133,80 @@ const fullWorkspace = Effect.gen(function* () {
   );
 
   return { db, alice, token };
+});
+
+const seedMovements = (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string,
+  { day, count, varied }: Readonly<{ day: string; count: number; varied: boolean }>
+): Effect.Effect<void> =>
+  native(() =>
+    db.exec(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<${count - 1}), kind AS (SELECT i,iif(?,i%3,3) AS differs FROM n)
+      INSERT INTO transactions(id,user_id,amount,currency,direction,counterparty,category_id,occurred_at_ms,created_at_ms)
+      SELECT printf('2%s-0000-4000-8000-%012d',substr(replace(?,'-',''),2),i),?,iif(differs=0,'5',?),iif(differs=1,'COP','USD'),iif(differs=2,'inflow','outflow'),'Arrendador',?,unixepoch(?,'+18 hours')*1000+i,i FROM kind`,
+      varied ? 1 : 0,
+      day,
+      owner,
+      money.amount,
+      category,
+      day
+    )
+  ).pipe(Effect.asVoid);
+
+const seedPaidPlans = (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string
+): Promise<void> =>
+  db
+    .exec(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<3999)
+      INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms)
+      SELECT printf('20000000-0000-4000-8000-%012d',i),?,'100','USD','outflow',?,unixepoch('2010-01-31T18:00:00Z',printf('+%d day',i%365))*1000,i FROM n`,
+      owner,
+      category
+    )
+    .then(() =>
+      db.exec(
+        "INSERT INTO user_documents VALUES(?,'recurring-plan',?,1)",
+        owner,
+        JSON.stringify({ excludedTransactionIds: [], suggestions: [] })
+      )
+    )
+    .then(() =>
+      db.exec(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<19) INSERT INTO recurring_plans SELECT ?,printf('40000000-0000-4000-8000-%012d',i),i,'[]',NULL FROM n",
+        owner
+      )
+    )
+    .then(() =>
+      db.exec(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<99) INSERT INTO recurring_plan_revisions SELECT p.user_id,p.id,i,date('2000-01-01',printf('+%d month',i)),? FROM recurring_plans p CROSS JOIN n WHERE p.user_id=?",
+        JSON.stringify({ ...plan, money: { amount: "100", currency: "USD" } }),
+        owner
+      )
+    )
+    .then(() =>
+      db.exec(
+        `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<199), paid AS (SELECT i,date('2010-01-31',printf('+%d day',i)) AS day FROM n)
+        INSERT INTO recurring_plan_fulfillments
+        SELECT ?,printf('41000000-0000-4000-8000-%012d',i),printf('40000000-0000-4000-8000-%012d',i%20),i,day,day,'100','USD',1,NULL,printf('20000000-0000-4000-8000-%012d',i) FROM paid`,
+        owner
+      )
+    )
+    .then(() => undefined);
+
+const takeRowsRead = Effect.fn(function* (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string
+) {
+  const stores = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core"));
+
+  const reply = yield* native(() =>
+    stores.getByName(owner).fetch("https://fixture.invalid/rows-read")
+  );
+
+  return yield* Schema.decodeUnknownEffect(Schema.Int)(yield* native(() => reply.json()));
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -282,6 +362,48 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "edits a plan in a month with more Transactions than one read holds, unless they all could be its payment",
+    () =>
+      Effect.gen(function* () {
+        const db = yield* sharedNativeTransactionJourney;
+        const [alice] = db.subjects;
+        const rent = { ...plan, counterparty: "Arrendador" };
+
+        const edit = (
+          expectedRevision: number,
+          change: typeof RecurringEdit.Encoded
+        ): Effect.Effect<Response> =>
+          browserWrite(db, alice, {
+            path: "/recurring-plans/edits",
+            method: "POST",
+            body: { expectedRevision, edit: change },
+          });
+
+        yield* seedMovements(db, alice.user, { day: "2024-02-28", count: 400, varied: true });
+        yield* seedMovements(db, alice.user, { day: "2024-02-29", count: 1, varied: false });
+        expect((yield* edit(0, { kind: "create", id: planId, plan: rent })).status).toBe(200);
+        const viewed = yield* read(yield* native(() => db.browser(0, month)));
+        expect(viewed.matchesComplete).toBe(true);
+        expect(viewed.occurrences[0]?.status).toBe("completed");
+
+        const pause = { kind: "lifecycle", planId, date: "2026-01-01", action: "pause" } as const;
+        const paused = yield* edit(1, pause);
+        expect(paused.status).toBe(200);
+        expect(
+          yield* native(() =>
+            db.exec("SELECT local_date,actual_date,automatic FROM recurring_plan_fulfillments")
+          )
+        ).toEqual([{ local_date: "2024-02-29", actual_date: "2024-02-29", automatic: 1 }]);
+
+        yield* seedMovements(db, alice.user, { day: "2024-03-30", count: 129, varied: false });
+        expect((yield* edit(2, { ...pause, action: "resume" })).status).toBe(503);
+        expect(
+          (yield* read(yield* native(() => db.browser(0, "/recurring-plans?month=2024-03"))))
+            .matchesComplete
+        ).toBe(false);
+      })
+  );
+  test.effect(
     "returns every supported plan revision and compacts the requested comparison month",
     () =>
       Effect.gen(function* () {
@@ -299,6 +421,24 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(earlier.previous).toHaveLength(100);
         expect(earlier.previous.every((item) => item.plan.name === "Renta 37")).toBe(true);
         expect(earlier.document.plans.every((entry) => entry.revisions.length === 2)).toBe(true);
+      })
+  );
+
+  test.effect(
+    "reads a workspace without work proportional to retained Transactions or to plans times payments",
+    () =>
+      Effect.gen(function* () {
+        const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+        const owner = db.subjects[0].user;
+        yield* native(() => seedPaidPlans(db, owner));
+
+        yield* takeRowsRead(db, owner);
+        const workspace = yield* read(yield* native(() => db.browser(0, month + "&view=compact")));
+        const rowsRead = yield* takeRowsRead(db, owner);
+        expect(workspace.document.fulfillments).toHaveLength(200);
+        expect(workspace.invalidFulfillmentIds).toEqual([]);
+        expect(rowsRead).toBeGreaterThan(200);
+        expect(rowsRead).toBeLessThan(4000);
       })
   );
 

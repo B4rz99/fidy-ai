@@ -68,6 +68,57 @@ const maintenance = Effect.fn(function* (runtime: Miniflare) {
   return namespace.getByName("core-maintenance-v1");
 });
 
+const restrictedSweepSignals = [
+  "fidy.operational component=sqlite operation=directory state=restricted severity=critical",
+  "fidy.operational component=inspection-coverage operation=ownerInspections state=complete",
+];
+
+const reportsRestrictedSweep = (lines: ReadonlyArray<string>): boolean =>
+  restrictedSweepSignals.every((signal) => lines.some((line) => line.includes(signal)));
+
+const earliestDueCoverage = Effect.gen(function* () {
+  const logs = recording<string>();
+  const runtime = yield* (yield* nativeBrowserPlatform)(undefined, logs);
+  const executor = yield* maintenance(runtime);
+  const now = yield* Clock.currentTimeMillis;
+  yield* native(() => executor.fetch("https://store.invalid/release-readiness"));
+
+  const registry = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Maintenance", { name: "core-maintenance-v1" })
+  );
+
+  const statements = [
+    [
+      "INSERT INTO lifetime_registry(user_id,erasure_reference,retired,recovery_seeded) VALUES('retired','case',1,1),('earliest',NULL,0,1),('later',NULL,0,1)",
+    ],
+    [
+      "INSERT INTO user_recovery VALUES('retired','a',?,0),('earliest','b',?,0),('later','c',?,0)",
+      now - 1200000,
+      now - 400000,
+      now - 100000,
+    ],
+    ["UPDATE watchdog_progress SET started_ms=?1,wrapped_at=?1,cursor='retired'", now],
+  ] as const;
+
+  yield* Effect.forEach(
+    statements,
+    ([statement, ...values]) => native(() => registry.exec(statement, ...values)),
+    { discard: true }
+  );
+  yield* native(() =>
+    executor.fetch("https://maintenance.invalid/watchdog", {
+      method: "POST",
+      headers: { "x-maintenance-scheduled-at": String(now) },
+    })
+  );
+
+  const isCoverage = (line: string): boolean =>
+    line.includes("fidy.operational component=watchdog operation=coverage");
+
+  yield* native(() => logs.until((lines) => lines.some(isCoverage)));
+  expect(logs.items.filter(isCoverage)).toEqual([expect.stringContaining("severity=warning")]);
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "coalesces overlapping ticks, recovers committed work through a missing User alarm and reports unavailable owners",
@@ -271,10 +322,14 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
+    "ages coverage from the earliest due User that is not retired",
+    () => earliestDueCoverage
+  );
+  test.effect(
     "emits the monitored restricted-capacity critical signal and a native-only completed sweep",
     () =>
       Effect.gen(function* () {
-        const logs: string[] = [];
+        const logs = recording<string>();
         const runtime = yield* (yield* nativeBrowserPlatform)("1", logs);
         const ns = yield* native(() => runtime.getDurableObjectNamespace("MAINTENANCE", "core"));
 
@@ -297,20 +352,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             })
           )).status
         ).toBe(204);
-        expect(
-          logs.some((line) =>
-            line.includes(
-              "fidy.operational component=sqlite operation=directory state=restricted severity=critical"
-            )
-          )
-        ).toBe(true);
-        expect(
-          logs.some((line) =>
-            line.includes(
-              "fidy.operational component=inspection-coverage operation=ownerInspections state=complete"
-            )
-          )
-        ).toBe(true);
+
+        yield* native(() => logs.until(reportsRestrictedSweep));
       })
   );
 });

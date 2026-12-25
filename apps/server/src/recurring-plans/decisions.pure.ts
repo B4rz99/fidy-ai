@@ -307,20 +307,34 @@ const generatedDates = (
   from: string,
   through: string
 ): ReadonlyArray<string> =>
-  plan.revisions.flatMap((revision, index) =>
-    projectDates({
+  plan.revisions.flatMap((revision, index) => {
+    const next = plan.revisions[index + 1];
+
+    if (revision.from > through || (next !== undefined && next.from <= from)) return [];
+
+    return projectDates({
       plan: revision.plan,
       from: revision.from > from ? revision.from : from,
       through,
-    }).filter((date) => {
-      const next = plan.revisions[index + 1];
-
-      return (next === undefined || date < next.from) && trackedOn({ plan, date });
-    })
-  );
+    }).filter((date) => (next === undefined || date < next.from) && trackedOn({ plan, date }));
+  });
 
 const occurrenceKey = (entry: Readonly<{ planId: string; date: string }>): string =>
   `${entry.planId}:${entry.date}`;
+
+const todayByTimeZone = (now: DateTime.Utc): ((plan: RecurringPlanInput) => string) => {
+  const dates = new Map<string, string>();
+
+  return ({ timeZone }) => {
+    const known = dates.get(timeZone);
+
+    if (known !== undefined) return known;
+    const today = DateTime.formatIsoDate(DateTime.makeZonedUnsafe(now, { timeZone }));
+    dates.set(timeZone, today);
+
+    return today;
+  };
+};
 
 export const projectRecurringMonth = ({
   document,
@@ -345,6 +359,8 @@ export const projectRecurringMonth = ({
     (entry) => entry.planId
   );
 
+  const today = todayByTimeZone(now);
+
   type SchedulePlan = RecurringSchedule["plans"][number];
 
   const expectedInMonth = (plan: SchedulePlan, date: string): boolean => {
@@ -363,8 +379,7 @@ export const projectRecurringMonth = ({
       },
       plan,
       date,
-      today: (input) =>
-        DateTime.formatIsoDate(DateTime.makeZonedUnsafe(now, { timeZone: input.timeZone })),
+      today,
     });
 
   const isShown = (plan: SchedulePlan, item: RecurringOccurrence): boolean =>
@@ -429,17 +444,23 @@ export const validAssociation = ({
   plan,
   fact,
 }: Readonly<{ plan: RecurringPlanInput; fact: RecurringMatchFact }>): boolean =>
-  plan.currency === fact.money.currency &&
-  (plan.kind === "income" ? fact.direction === "inflow" : fact.direction === "outflow");
+  plan.currency === fact.money.currency && fact.direction === expectedDirection(plan);
+
+const expectedDirection = (plan: RecurringPlanInput): RecurringMatchFact["direction"] =>
+  plan.kind === "income" ? "inflow" : "outflow";
+
+const exactAmount = (plan: RecurringPlanInput): Option.Option<ReadonlyMoney["amount"]> =>
+  plan.amountMode === "fixed" && plan.accountId === undefined && plan.counterparty !== undefined
+    ? Option.fromUndefinedOr(plan.money?.amount)
+    : Option.none();
 
 const comparable = (plan: RecurringPlanInput, fact: RecurringMatchFact): boolean => {
-  if (plan.amountMode !== "fixed" || plan.accountId !== undefined) return false;
-
   if (plan.counterparty === undefined || fact.counterparty === undefined) return false;
 
-  if (normalized(plan.counterparty) !== normalized(fact.counterparty)) return false;
-
-  return plan.money !== undefined && BigDecimal.equals(plan.money.amount, fact.money.amount);
+  return (
+    Option.exists(exactAmount(plan), (amount) => BigDecimal.equals(amount, fact.money.amount)) &&
+    normalized(plan.counterparty) === normalized(fact.counterparty)
+  );
 };
 
 export const validRecurringFulfillment = ({
@@ -458,12 +479,21 @@ export const validRecurringFulfillment = ({
   validAssociation({ plan, fact }) &&
   (mark.automatic !== true || comparable(plan, fact));
 
-const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean => {
-  if (item.status === "completed" || item.status === "skipped" || item.fulfillments.length > 0) {
-    return false;
-  }
+const awaitsPayment = (item: RecurringOccurrence): boolean =>
+  item.status !== "completed" && item.status !== "skipped" && item.fulfillments.length === 0;
 
-  if (!comparable(item.plan, fact)) return false;
+export const expectedPayments = (
+  items: ReadonlyArray<RecurringOccurrence>
+): ReadonlyArray<Pick<RecurringMatchFact, "money" | "direction">> =>
+  items.filter(awaitsPayment).flatMap(({ plan }) =>
+    Option.toArray(exactAmount(plan)).map((amount) => ({
+      money: { amount, currency: plan.currency },
+      direction: expectedDirection(plan),
+    }))
+  );
+
+const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean => {
+  if (!awaitsPayment(item) || !comparable(item.plan, fact)) return false;
 
   const drift =
     Math.abs(
@@ -477,11 +507,11 @@ const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean
 export const recurringMatchCandidates = ({
   document,
   items,
-  facts,
+  factsFor,
 }: Readonly<{
   document: RecurringSchedule;
   items: ReadonlyArray<RecurringOccurrence>;
-  facts: ReadonlyArray<RecurringMatchFact>;
+  factsFor: (item: RecurringOccurrence) => ReadonlyArray<RecurringMatchFact>;
 }>): ReadonlyArray<Readonly<{ item: RecurringOccurrence; fact: RecurringMatchFact }>> => {
   const allocated = new Set([
     ...document.excludedTransactionIds,
@@ -491,7 +521,7 @@ export const recurringMatchCandidates = ({
   ]);
 
   const pairs = items.flatMap((item) =>
-    facts
+    factsFor(item)
       .filter((fact) => !allocated.has(fact.id) && qualifies(item, fact))
       .map((fact) => ({ item, fact }))
   );
@@ -517,9 +547,16 @@ export const uniqueRecurringMatches = (
   );
 };
 
-export const proposeRecurringMatches = (
-  input: Parameters<typeof recurringMatchCandidates>[0]
-): ReadonlyArray<RecurringMatch> => uniqueRecurringMatches(recurringMatchCandidates(input));
+export const proposeRecurringMatches = ({
+  document,
+  items,
+  facts,
+}: Readonly<{
+  document: RecurringSchedule;
+  items: ReadonlyArray<RecurringOccurrence>;
+  facts: ReadonlyArray<RecurringMatchFact>;
+}>): ReadonlyArray<RecurringMatch> =>
+  uniqueRecurringMatches(recurringMatchCandidates({ document, items, factsFor: () => facts }));
 
 export const filterRecurring = ({
   items,

@@ -15,6 +15,8 @@ export class RecurringFactsUnavailable extends Data.TaggedError("RecurringFactsU
 
 export type PlanningTransactionRange = Readonly<{ from: string; through: string }>;
 
+export type PlanningPayment = Pick<Transaction, "money" | "direction">;
+
 export type PlanningTransactionFacts = Readonly<{
   transactions: ReadonlyArray<Transaction>;
   complete: boolean;

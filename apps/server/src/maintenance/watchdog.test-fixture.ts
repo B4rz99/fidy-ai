@@ -3,7 +3,14 @@ import { ownerCheckResponse, recoveryAlarmHeader } from "./maintenance-contract"
 
 type Environment = ConstructorParameters<typeof Maintenance>[1] & Readonly<{ MODE: string }>;
 
-type Ledger = { names: string[]; active: number; peak: number; aborted: number; cancelled: number };
+type Ledger = {
+  names: string[];
+  active: number;
+  peak: number;
+  aborted: number;
+  cancelled: number;
+  cursors: Array<Readonly<{ rowsRead: number }>>;
+};
 
 const slowReplyMs = 990;
 
@@ -98,7 +105,24 @@ const reply = ({
 export class WatchdogFixture extends Maintenance {
   private readonly ledger;
   constructor(state: DurableObjectState, env: Environment) {
-    const ledger: Ledger = { names: [], active: 0, peak: 0, aborted: 0, cancelled: 0 };
+    const ledger: Ledger = {
+      names: [],
+      active: 0,
+      peak: 0,
+      aborted: 0,
+      cancelled: 0,
+      cursors: [],
+    };
+
+    const exec = state.storage.sql.exec.bind(state.storage.sql);
+    Object.assign(state.storage.sql, {
+      exec: (query: string, ...bindings: ReadonlyArray<unknown>) => {
+        const cursor = exec(query, ...bindings);
+        ledger.cursors.push(cursor);
+
+        return cursor;
+      },
+    });
 
     const peer = {
       getByName: (name: string): Pick<Fetcher, "fetch"> => ({
@@ -114,7 +138,10 @@ export class WatchdogFixture extends Maintenance {
   }
   override fetch(request: Request): Promise<Response> {
     if (request.url === "https://fixture.invalid/ledger") {
-      return Promise.resolve(Response.json(this.ledger));
+      const { cursors, ...observed } = this.ledger;
+      const rowsRead = cursors.reduce((total, cursor) => total + cursor.rowsRead, 0);
+
+      return Promise.resolve(Response.json({ ...observed, rowsRead }));
     }
 
     return super.fetch(request);

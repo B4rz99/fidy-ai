@@ -32,6 +32,7 @@ export type {
 } from "@fidy/server/client";
 
 export {
+  browserLoginApprovalUrl,
   connectCommand,
   fidyWhatsAppUrl,
   TransactionId,

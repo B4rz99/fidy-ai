@@ -1,4 +1,4 @@
-import { EmailAddress } from "@/transport/client";
+import { EmailAddress, browserLoginApprovalUrl } from "@/transport/client";
 import { DateTime, Option, Predicate, Schema } from "effect";
 import { type FormEvent, type JSX, type ReactNode, useState, useSyncExternalStore } from "react";
 import {
@@ -18,7 +18,6 @@ import {
   invalidPairingMessage,
   useBrowserLoginPairing,
 } from "./pairing-controller";
-import { browserLoginPairingWhatsAppUrl } from "./whatsapp-link";
 
 type BrowserLoginPairing = Omit<PairingController, "mounted">;
 
@@ -281,7 +280,7 @@ const WhatsAppStatus = ({ pairing }: Pick<PairingViewProps, "pairing">): JSX.Ele
             render={
               <a
                 aria-label="Abrir WhatsApp"
-                href={browserLoginPairingWhatsAppUrl(state.publicCode)}
+                href={browserLoginApprovalUrl(state.publicCode)}
                 rel="noreferrer"
               />
             }

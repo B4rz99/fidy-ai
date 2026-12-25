@@ -8,7 +8,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-const requestDeadline = "15 seconds";
+export const requestDeadline = "15 seconds";
 
 const maximumResponseBytes = 1_048_576;
 

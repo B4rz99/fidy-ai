@@ -8,8 +8,21 @@ through `BearerSource`.
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
   on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
-  polling continues until the pairing expires. The bearer is disclosed once, so a refusal after such
-  a failure reports `Unavailable` rather than `PairingRefused`.
+  polling continues until the pairing expires, because the app may be in the background while the
+  User approves. An answer that does not decode fails as `Unavailable` at once.
+- The server gives expired, refused, redeemed and unknown pairings one answer, and gives it briefly
+  while an approval is being recorded. The caller chooses what a refusal means: `final`, used by
+  Apple, Google, Microsoft and `login --as`, ends the login; `askAgain`, used by WhatsApp, polls once
+  more after the interval. If the pairing has expired by the phone's clock it reads as expired, and
+  a second refusal is final. A phone clock several seconds behind the server can therefore show an
+  expired code as refused.
+- The bearer is disclosed once, so a final refusal after an unanswered poll reports `Unavailable`
+  rather than `PairingRefused`. The bearer never reached the app, so the app cannot end that
+  WebSession; it lasts until it expires or the User closes every session.
+- Cancelling a login after its bearer arrived, or failing to store the bearer, revokes the
+  WebSession on the server for at most three seconds, then deletes the bearer and projects no User.
+  A failed revocation is logged and ignored. Cancelling while a redeeming poll is in flight is a
+  lost answer.
 - Logout revokes the WebSession on the server; a server that already forgot it still retires
   locally. Any other failure leaves the session in place so the User can retry.
 - Reading state while signed in reloads the User, so a `401` from server-side expiry, revocation,

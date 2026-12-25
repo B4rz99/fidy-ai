@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: WhatsApp login
+---
+- extendedWaitUntil:
+    visible:
+      id: "login"
+    timeout: 30000
+- assertVisible: "Continúa con"
+- takeScreenshot: 10-login-whatsapp
+- tapOn:
+    id: "continue-whatsapp"
+- extendedWaitUntil:
+    notVisible:
+      id: "login|whatsapp"
+    timeout: 30000
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "whatsapp-code"
+    timeout: 30000
+- assertVisible: "Confirma en WhatsApp"
+- assertVisible: "Válido durante .*"
+- assertVisible: "Volver a WhatsApp"
+- takeScreenshot: 11-waiting-whatsapp
+- copyTextFrom:
+    id: "whatsapp-code"
+- evalScript: '${output.approval = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText, as: "alice" }) })}'
+- assertTrue: ${output.approval.ok}
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000

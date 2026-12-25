@@ -28,10 +28,11 @@ export type HeadlessApp =
   | SecureStorage
   | HttpClient.HttpClient;
 
-export const headlessApp = ({
+export const headlessAppStoringIn = ({
   apiOrigin,
   fixtureOrigin,
-}: HeadlessConfig): Layer.Layer<HeadlessApp> =>
+  storage,
+}: HeadlessConfig & Readonly<{ storage: Layer.Layer<SecureStorage> }>): Layer.Layer<HeadlessApp> =>
   appCore.pipe(
     Layer.provideMerge(Navigator.memory),
     Layer.provideMerge(LoginApproval.layer(fixtureOrigin)),
@@ -39,7 +40,10 @@ export const headlessApp = ({
     Layer.provideMerge(AppleSignIns.layer(fixtureOrigin)),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
-    Layer.provideMerge(SecureStorage.memory),
+    Layer.provideMerge(storage),
     Layer.provideMerge(nativeHttpClient),
     Layer.provide(Layer.succeed(ApiOrigin, apiOrigin))
   );
+
+export const headlessApp = (config: HeadlessConfig): Layer.Layer<HeadlessApp> =>
+  headlessAppStoringIn({ ...config, storage: SecureStorage.memory });

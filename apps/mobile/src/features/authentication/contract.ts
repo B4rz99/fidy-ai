@@ -1,6 +1,7 @@
 import {
   AuthenticationProviderSchema,
   type BackupRecoveryCode,
+  StartedBrowserLoginPairing,
   type appProviderPaths,
 } from "@fidy/server/client";
 import { Context, Effect, Layer, type Redacted, Schema } from "effect";
@@ -8,6 +9,10 @@ import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 export const Provider = AuthenticationProviderSchema;
 
 export type Provider = typeof Provider.Type;
+
+export const LoginMethod = Schema.Union([Provider, Schema.Literal("whatsapp")]);
+
+export type LoginMethod = typeof LoginMethod.Type;
 
 export type SheetProvider = keyof typeof appProviderPaths;
 
@@ -44,6 +49,10 @@ export const Refused = Schema.TaggedStruct("Refused", {});
 
 export const Unavailable = Schema.TaggedStruct("Unavailable", {});
 
+export const CodeExpired = Schema.TaggedStruct("CodeExpired", {});
+
+export const CodeRefused = Schema.TaggedStruct("CodeRefused", {});
+
 export const SessionEnded = Schema.TaggedStruct("SessionEnded", {});
 
 export const AuthenticationNotice = Schema.Union([
@@ -51,6 +60,8 @@ export const AuthenticationNotice = Schema.Union([
   Uncertain,
   Refused,
   Unavailable,
+  CodeExpired,
+  CodeRefused,
   SessionEnded,
 ]);
 
@@ -75,6 +86,15 @@ export type Choosing = typeof Choosing.Type;
 
 export const Waiting = Schema.TaggedStruct("Waiting", { provider: Provider, intent: Intent });
 
+export const StartingWhatsApp = Schema.TaggedStruct("StartingWhatsApp", {});
+
+export const WaitingForWhatsApp = Schema.TaggedStruct("WaitingForWhatsApp", {
+  publicCode: StartedBrowserLoginPairing.fields.publicCode,
+  expiresAt: StartedBrowserLoginPairing.fields.expiresAt,
+});
+
+export type WaitingForWhatsApp = typeof WaitingForWhatsApp.Type;
+
 export const CopyStatus = Schema.Literals(["Idle", "Copied", "Failed"]);
 
 export type CopyStatus = typeof CopyStatus.Type;
@@ -87,7 +107,13 @@ export type AttemptIntent =
   | Readonly<{ intent: "login" }>
   | Readonly<{ intent: "signup"; consentRevision: string }>;
 
-export const AuthenticationState = Schema.Union([Choosing, Waiting, RecoveryCode]);
+export const AuthenticationState = Schema.Union([
+  Choosing,
+  Waiting,
+  StartingWhatsApp,
+  WaitingForWhatsApp,
+  RecoveryCode,
+]);
 
 export type AuthenticationState = typeof AuthenticationState.Type;
 
@@ -161,4 +187,6 @@ export const ChooseIntent = Schema.TaggedStruct("intent", { intent: Intent });
 
 export const AcceptConsent = Schema.TaggedStruct("consent", { accepted: Schema.Boolean });
 
-export const AuthenticationCommand = Schema.Union([ChooseIntent, AcceptConsent]);
+export const Cancel = Schema.TaggedStruct("cancel", {});
+
+export const AuthenticationCommand = Schema.Union([ChooseIntent, AcceptConsent, Cancel]);

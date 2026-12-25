@@ -195,7 +195,7 @@ const startedLogin = Effect.fn(function* (
   const attempt = yield* Effect.gen(function* () {
     const owner = yield* WebSessionOwner;
     const storage = yield* SecureStorage;
-    const outcome = yield* Effect.result(owner.login(() => Effect.void));
+    const outcome = yield* Effect.result(owner.login(() => Effect.void, "final"));
 
     return { outcome, stored: Option.map(yield* storage.read, Redacted.value) };
   }).pipe(

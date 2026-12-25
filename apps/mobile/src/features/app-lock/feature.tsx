@@ -1,9 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Effect } from "effect";
 import type { JSX, ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { run } from "@/native/app-runtime";
-import { LeavesOnBack } from "@/ui/leaves-on-back";
+import { OverScreens } from "@/ui/over-screens";
 import { ScreensCovered } from "@/ui/screens-covered";
 import { overlayOf } from "./contract";
 import { AppLockModel, appLockAtom } from "./model";
@@ -27,19 +27,14 @@ export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>):
   const state = useAtomValue(appLockAtom);
   const shown = overlayOf(state);
   const covered = shown !== "None";
-  const removesScreens = Platform.OS === "android" && covered && state.cover !== "Away";
 
   return (
     <View style={{ flex: 1 }}>
-      <View
-        style={{ flex: 1, display: removesScreens ? "none" : "flex" }}
-        accessibilityElementsHidden={covered}
-        importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
-      >
+      <View style={{ flex: 1 }} accessibilityElementsHidden={covered}>
         <ScreensCovered value={covered}>{children}</ScreensCovered>
       </View>
       {shown === "None" ? null : (
-        <LeavesOnBack style={StyleSheet.absoluteFill}>
+        <OverScreens>
           <Overlay
             shown={shown}
             state={state}
@@ -47,7 +42,7 @@ export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>):
             onUnlock={unlock}
             onLogout={logout}
           />
-        </LeavesOnBack>
+        </OverScreens>
       )}
     </View>
   );

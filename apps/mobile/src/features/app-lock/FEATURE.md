@@ -67,12 +67,12 @@ model.
 The system prompt says "Desbloquea Fidy" on the lock and "Confirma que eres tú" when the User
 changes the setting; Face ID shows neither.
 
-Screen readers move to the heading of the offer and the lock when they appear, and what is under
-them or the cover is hidden from them. Android moves keyboard focus to covered controls, so there the
-screens below also take `display: "none"` while Fidy is in front; on iOS that would lose their scroll
-position. Android's Back button leaves Fidy instead of moving the screens below. Android draws an open
-menu above everything else, so `ScreensCovered` tells it to close when something covers the screens;
-iOS closes its own.
+Screen readers move to the heading of the offer and the lock when they appear, and what is under them
+or the cover is hidden from them. On Android `OverScreens` draws all three in a window of their own.
+Keyboard focus and screen readers stay in that window, Inicio keeps its scroll position under it, and
+Back leaves Fidy instead of moving the screens below. `ScreensCovered` closes an open menu on Android,
+as iOS does by itself. Android removes the menu's window only once recent apps closes, and until then
+this window covers it.
 
 The texts say Face ID, Touch ID or, on Android, "huella".
 

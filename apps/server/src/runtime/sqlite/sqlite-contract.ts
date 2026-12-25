@@ -15,6 +15,15 @@ export type StoreHistory = Readonly<{
   steps: ReadonlyArray<StoreMigration>;
 }>;
 
+export type StoreBaseline = Readonly<{
+  markers: ReadonlyArray<
+    Readonly<{ owner: string; version: number; id: string; checksum: string; layout: string }>
+  >;
+  statements: ReadonlyArray<string>;
+}>;
+
+export type BaselinedStoreHistory = StoreHistory & Readonly<{ baseline: StoreBaseline }>;
+
 export type StoreReleaseEnvironment = Readonly<{
   CF_VERSION_METADATA: Readonly<{ id: string }>;
   SQLITE_STORE_CAPACITY_BYTES: string;

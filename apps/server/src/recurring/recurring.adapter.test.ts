@@ -7,7 +7,7 @@ import {
 } from "~/test-support/financial-user-store.test-fixture";
 import { afterAll, expect } from "vitest";
 import { it } from "@effect/vitest";
-import { Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { RecurringSeriesPage } from "./model.pure";
 import { Transaction } from "~/transactions/model.pure";
@@ -204,7 +204,7 @@ const historicalPatternJourney = Effect.gen(function* () {
   expect((yield* read()).series).toHaveLength(0);
 });
 
-const pagedSeriesJourney = Effect.gen(function* () {
+const syntheticEvaluation = Effect.gen(function* () {
   const db = yield* sharedJourney;
   const [alice] = db.subjects;
 
@@ -221,7 +221,7 @@ const pagedSeriesJourney = Effect.gen(function* () {
     db.runtime.getDurableObjectNamespace("USER_STORE", "core")
   )).getByName(user);
 
-  const fixed = Date.UTC(2026, 9, 20),
+  const fixed = (yield* TestClock.withLive(Clock.currentTimeMillis)) + 600_000,
     captured = Date.UTC(2025, 10, 1);
 
   const advance = (): Effect.Effect<number> =>
@@ -271,9 +271,12 @@ const pagedSeriesJourney = Effect.gen(function* () {
     );
   });
 
-  const finishStep = (revision: number, step: number): Effect.Effect<number, Schema.SchemaError> =>
+  const finishWithin = (
+    revision: number,
+    alarms: number
+  ): Effect.Effect<number, Schema.SchemaError> =>
     Effect.gen(function* () {
-      if (step >= revision + 30) {
+      if (alarms === 0) {
         return yield* Effect.die("User alarm did not finish bounded recurring discovery");
       }
 
@@ -287,17 +290,11 @@ const pagedSeriesJourney = Effect.gen(function* () {
 
       if (record?.phase === "complete" && record.evaluated_revision === revision) return status;
 
-      return yield* finishStep(revision, step + 1);
+      return yield* finishWithin(revision, alarms - 1);
     });
 
   const finish = (revision: number): Effect.Effect<number, Schema.SchemaError> =>
-    finishStep(revision, 0);
-
-  yield* seed(1, 33);
-  expect(yield* advance()).toBe(204);
-  expect(yield* advance()).toBe(204);
-  yield* fromPromise(() => db.exec("UPDATE transaction_projection_state SET fact_revision=34"));
-  expect(yield* finish(34)).toBe(204);
+    finishWithin(revision, 5);
 
   const read = Effect.fn(function* (path: string) {
     const res = yield* fromPromise(() => db.browser(0, path));
@@ -308,6 +305,15 @@ const pagedSeriesJourney = Effect.gen(function* () {
     )(yield* fromPromise(() => res.json()))).data;
   });
 
+  return { db, user, advance, progress, seed, finish, read };
+});
+
+const pagedSeriesJourney = Effect.gen(function* () {
+  const { db, advance, progress, seed, finish, read } = yield* syntheticEvaluation;
+
+  yield* seed(1, 33);
+  expect(yield* finish(33)).toBe(204);
+
   const first = yield* read("/recurring-series");
   expect(first.series.length).toBe(32);
   const cursor = Option.getOrThrow(first.cursor);
@@ -315,7 +321,10 @@ const pagedSeriesJourney = Effect.gen(function* () {
   expect(last.series.length).toBe(1);
   expect(last.cursor).toEqual(Option.none());
   expect(new Set([...first.series, ...last.series].map((item) => item.id)).size).toBe(33);
-  yield* seed(34, 128);
+  yield* seed(34, 127);
+  expect(yield* advance()).toBe(204);
+  expect(yield* progress()).toEqual([{ phase: "detect", revision: 127, evaluated_revision: 33 }]);
+  yield* seed(128, 128);
   expect(yield* finish(128)).toBe(204);
   expect(
     (yield* fromPromise(() =>
@@ -330,13 +339,53 @@ const pagedSeriesJourney = Effect.gen(function* () {
   expect((yield* read("/recurring-series")).evaluation.kind).toBe("updating");
 });
 
+const longHistoryJourney = Effect.gen(function* () {
+  const { advance, progress, seed } = yield* syntheticEvaluation;
+
+  yield* seed(1, 800);
+  expect(yield* advance()).toBe(204);
+  expect(yield* progress()).toEqual([{ phase: "scan", revision: 800, evaluated_revision: 0 }]);
+});
+
+const withdrawnConsentJourney = Effect.gen(function* () {
+  const { db, user, advance, progress, seed, finish, read } = yield* syntheticEvaluation;
+
+  yield* seed(1, 3);
+  yield* fromPromise(() =>
+    db.exec(
+      `CREATE TRIGGER withdraw_after_scan AFTER UPDATE OF phase ON recurring_evaluation_records WHEN NEW.phase='detect' AND OLD.phase='scan'
+      BEGIN INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,grant_record_id) SELECT 'withdrawal',user_id,'processing_withdrawal',1,id FROM consent_history WHERE record_type='processing_grant'; END`
+    )
+  );
+  expect(yield* advance()).toBe(204);
+  expect(yield* advance()).toBe(204);
+  expect(yield* progress()).toEqual([{ phase: "detect", revision: 3, evaluated_revision: 0 }]);
+  yield* fromPromise(() => db.exec("DROP TRIGGER withdraw_after_scan"));
+  yield* fromPromise(() =>
+    db.exec(
+      "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms,withdrawal_id) VALUES('renewal',?,'processing_renewal',2,'withdrawal')",
+      user
+    )
+  );
+  expect(yield* finish(3)).toBe(204);
+  expect((yield* read("/recurring-series")).series).toHaveLength(3);
+});
+
 it.layer(NodeFileSystem.layer)((nativeTest) => {
   nativeTest.effect(
     "public capture, correction and deletion invalidate and repair the same historical pattern",
     () => historicalPatternJourney
   );
   nativeTest.effect(
-    "restarts a changed native evaluation, pages published series and withholds 129 proposals above its 128-series bound",
+    "evaluates 128 patterns within five alarms, restarts when facts change between them, pages published series and withholds 129 proposals above its 128-series bound",
     () => pagedSeriesJourney
+  );
+  nativeTest.effect(
+    "leaves the rest of a 2,400-Transaction history to later alarms instead of examining it in one",
+    () => longHistoryJourney
+  );
+  nativeTest.effect(
+    "stops within the same alarm when Consent is withdrawn between its steps and resumes after renewal",
+    () => withdrawnConsentJourney
   );
 });

@@ -97,7 +97,7 @@ export const initialize = ({
 export const scan = ({
   work,
   progress,
-}: Readonly<{ work: Work; progress: Progress }>): Effect.Effect<void, RecurringUnavailable> =>
+}: Readonly<{ work: Work; progress: Progress }>): Effect.Effect<number, RecurringUnavailable> =>
   Effect.gen(function* () {
     const read = yield* work.facts(progress.revision, {
       occurredAt: progress.cursor_at_ms === null ? "" : DateTime.formatIso(progress.cursor_at_ms),
@@ -145,6 +145,8 @@ export const scan = ({
       )
     );
     yield* work.commit(progress.revision, statements);
+
+    return read.value.facts.length;
   }).pipe(Effect.mapError((cause) => new RecurringUnavailable({ cause: Option.some(cause) })));
 
 export const processGroup = ({
@@ -152,7 +154,7 @@ export const processGroup = ({
   progress,
   group,
 }: Readonly<{ work: Work; progress: Progress; group: string }>): Effect.Effect<
-  void,
+  number,
   RecurringUnavailable
 > =>
   Effect.gen(function* () {
@@ -195,6 +197,8 @@ export const processGroup = ({
       )
     );
     yield* work.commit(progress.revision, statements);
+
+    return facts.length;
   }).pipe(Effect.mapError((cause) => new RecurringUnavailable({ cause: Option.some(cause) })));
 
 type Retained = Readonly<{
@@ -424,7 +428,7 @@ export const advanceEvaluation = ({
 }: {
   work: EvaluationStore;
   snapshot: RecurringFactSnapshot;
-}): Effect.Effect<void, RecurringUnavailable> =>
+}): Effect.Effect<number, RecurringUnavailable> =>
   Effect.gen(function* () {
     const rows = yield* work.select(
       "SELECT revision, phase, cursor_at_ms, cursor_id, group_key, evaluated_at_ms, first_captured_at_ms, time_zone FROM (SELECT rowid,user_id,revision,phase,cursor_at_ms,cursor_id,group_key,evaluated_at_ms,evaluated_revision,first_captured_at_ms,time_zone FROM recurring_evaluation_records WHERE kind='progress') WHERE user_id = ?",
@@ -433,16 +437,16 @@ export const advanceEvaluation = ({
 
     const first = rows[0];
 
-    if (first === undefined) return yield* initialize({ work, snapshot });
+    if (first === undefined) return yield* initialize({ work, snapshot }).pipe(Effect.as(0));
     const progress = yield* decode({ schema: Progress, input: first });
 
     if (progress.revision !== snapshot.revision) {
-      return yield* initialize({ work, snapshot });
+      return yield* initialize({ work, snapshot }).pipe(Effect.as(0));
     }
 
     if (progress.phase === "scan") return yield* scan({ work, progress });
 
-    if (progress.phase === "complete") return;
+    if (progress.phase === "complete") return 0;
 
     const groups = yield* work.select(
       "SELECT group_key AS value FROM (SELECT rowid,user_id,id,group_key,occurred_at_ms,fact_json FROM recurring_evaluation_records WHERE kind='fact') WHERE user_id = ? AND group_key > ? GROUP BY group_key ORDER BY group_key LIMIT 1",
@@ -451,7 +455,7 @@ export const advanceEvaluation = ({
 
     const group = groups[0];
 
-    if (group === undefined) return yield* cutover({ work, progress });
+    if (group === undefined) return yield* cutover({ work, progress }).pipe(Effect.as(0));
 
     return yield* processGroup({
       work,

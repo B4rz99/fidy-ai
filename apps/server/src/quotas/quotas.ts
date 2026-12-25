@@ -26,7 +26,7 @@ export const allowanceConsumptionCount = ({
   allowance,
   current,
 }: Readonly<{ userId: string; allowance: AllowanceKind; current: number }>): OwnedStatement => ({
-  sql: "SELECT coalesce(sum(units),0) FROM commercial_allowance_consumptions WHERE user_id = ? AND allowance = ? AND period_start_ms = ?",
+  sql: "SELECT coalesce(sum(units),0) FROM commercial_allowance_consumptions WHERE user_id = ? AND allowance = ? AND period_start_ms = ? AND units > 0",
   params: [
     userId,
     allowance,
@@ -48,7 +48,7 @@ export const quotaStatusSelection = (
     coalesce(sum(CASE WHEN allowance = 'canonical_call' THEN units ELSE 0 END),0) AS canonical_call
     FROM commercial_allowance_consumptions WHERE user_id IN (${input.users.sql})
     AND allowance IN ('forwarded_email','media_submission','hosted_history_turn','canonical_call')
-    AND period_start_ms = ?`,
+    AND period_start_ms = ? AND units > 0`,
     params: [...pro.params, ...input.users.params, DateTime.toEpochMillis(period.startsAt)],
   };
 };

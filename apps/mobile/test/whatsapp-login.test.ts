@@ -334,7 +334,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a refusal is asked about once more, unless two arrive in a row", () =>
+  it.effect("a refusal is asked about again after an earlier one was answered as pending", () =>
     Effect.gen(function* () {
       const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 

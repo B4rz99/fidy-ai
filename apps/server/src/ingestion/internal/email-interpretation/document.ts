@@ -1,4 +1,4 @@
-import { Array as EffectArray, Option } from "effect";
+import { Data, Array as EffectArray, Option, Predicate, Result } from "effect";
 import { type DefaultTreeAdapterMap, defaultTreeAdapter, parse } from "parse5";
 
 type Node = DefaultTreeAdapterMap["node"];
@@ -8,6 +8,8 @@ type Element = DefaultTreeAdapterMap["element"];
 const maximumNodes = 4_000;
 
 const maximumDepth = 64;
+
+const maximumOpenElements = 512;
 
 const maximumNormalizedText = 80_000;
 
@@ -25,10 +27,12 @@ const ignoredElements = new Set([
 const hiddenStyle =
   /(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|opacity\s*:\s*0)(?:\s*!important)?/iu;
 
+type AttributeList = Element["attrs"];
+
 type TraversalState = {
   nodes: number;
-  cellNodes: number;
   overflow: boolean;
+  readonly hiddenAttributes: Map<AttributeList, boolean>;
 };
 
 type PendingNode = Readonly<{ node: Node; depth: number }>;
@@ -36,15 +40,21 @@ type PendingNode = Readonly<{ node: Node; depth: number }>;
 const exceedsTraversalBounds = (nodes: number, depth: number): boolean =>
   nodes > maximumNodes || depth > maximumDepth;
 
-const isHidden = (element: Element): boolean =>
-  defaultTreeAdapter
-    .getAttrList(element)
-    .some(
-      ({ name, value }) =>
-        name === "hidden" ||
-        (name === "aria-hidden" && value.trim().toLowerCase() === "true") ||
-        (name === "style" && hiddenStyle.test(value))
-    );
+const hidesContent = (attributes: AttributeList): boolean =>
+  attributes.some(
+    ({ name, value }) =>
+      name === "hidden" ||
+      (name === "aria-hidden" && value.trim().toLowerCase() === "true") ||
+      (name === "style" && hiddenStyle.test(value))
+  );
+
+const isHidden = (element: Element, { hiddenAttributes }: TraversalState): boolean => {
+  const attributes = defaultTreeAdapter.getAttrList(element);
+  const hidden = hiddenAttributes.get(attributes) ?? hidesContent(attributes);
+  hiddenAttributes.set(attributes, hidden);
+
+  return hidden;
+};
 
 export type EmailText = Readonly<{ normalized: string; readable: string }>;
 
@@ -94,9 +104,9 @@ type CellTextState = Readonly<{
 }>;
 
 const inspectPendingNode = (current: PendingNode, state: CellTextState): void => {
-  state.traversal.cellNodes += 1;
+  state.traversal.nodes += 1;
 
-  if (exceedsTraversalBounds(state.traversal.cellNodes, current.depth)) {
+  if (exceedsTraversalBounds(state.traversal.nodes, current.depth)) {
     state.traversal.overflow = true;
 
     return;
@@ -113,7 +123,7 @@ const inspectPendingNode = (current: PendingNode, state: CellTextState): void =>
     {
       onNone: () => undefined,
       onSome: (element) => {
-        if (!isHidden(element) && !ignoredElements.has(element.tagName)) {
+        if (!isHidden(element, state.traversal) && !ignoredElements.has(element.tagName)) {
           appendChildren(element, current.depth, state.pending);
         }
       },
@@ -156,25 +166,59 @@ const directCells = (
       });
 };
 
-export const parseEmailDocument = (html: string): Option.Option<EmailDocument> => {
-  const root = parse(html);
+class MarkupBoundsExceeded extends Data.TaggedError("MarkupBoundsExceeded") {}
 
-  const traversal: TraversalState = {
-    nodes: 0,
-    cellNodes: 0,
-    overflow: false,
+const parseBounded = (html: string): Option.Option<DefaultTreeAdapterMap["document"]> => {
+  const attributeLists = new Set<AttributeList>();
+  let reopenedElements = 0;
+  let openElements = 0;
+
+  const treeAdapter: typeof defaultTreeAdapter = {
+    ...defaultTreeAdapter,
+    createElement: (tag, namespace, attributes) => {
+      if (attributeLists.has(attributes)) reopenedElements += 1;
+
+      if (reopenedElements > maximumNodes) throw new MarkupBoundsExceeded();
+      attributeLists.add(attributes);
+
+      return defaultTreeAdapter.createElement(tag, namespace, attributes);
+    },
+    onItemPush: () => {
+      openElements += 1;
+
+      if (openElements > maximumOpenElements) throw new MarkupBoundsExceeded();
+    },
+    onItemPop: () => {
+      openElements -= 1;
+    },
   };
 
+  return Result.getSuccess(
+    Result.try({
+      try: () => parse(html, { treeAdapter }),
+      catch: (cause) => {
+        if (Predicate.isTagged(cause, "MarkupBoundsExceeded")) return cause;
+
+        throw cause;
+      },
+    })
+  );
+};
+
+type TableRow = Readonly<{ element: Element; depth: number }>;
+
+const readDocument = (root: DefaultTreeAdapterMap["document"]): Option.Option<EmailDocument> => {
+  const traversal: TraversalState = { nodes: 0, overflow: false, hiddenAttributes: new Map() };
   const text: Array<string> = [];
-  const rows: Array<EmailRow> = [];
+  const tableRows: Array<TableRow> = [];
 
   const visitElement = (element: Element, depth: number): void => {
-    if (isHidden(element) || ignoredElements.has(element.tagName)) {
+    if (isHidden(element, traversal) || ignoredElements.has(element.tagName)) {
       return;
     }
 
     if (element.tagName === "tr") {
-      rows.push(...Option.toArray(directCells(element, depth, traversal)));
+      tableRows.push({ element, depth });
     }
 
     for (const child of defaultTreeAdapter.getChildNodes(element)) {
@@ -206,8 +250,18 @@ export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =
     visit(child, 1);
   }
 
+  if (traversal.overflow) return Option.none();
   const documentText = emailText(text.join(" "));
-  const unsafe = traversal.overflow || documentText.normalized.length > maximumNormalizedText;
 
-  return unsafe ? Option.none() : Option.some({ text: documentText, rows });
+  if (documentText.normalized.length > maximumNormalizedText) return Option.none();
+  const cells: TraversalState = { ...traversal, nodes: 0 };
+
+  const rows = tableRows.flatMap(({ element, depth }) =>
+    Option.toArray(directCells(element, depth, cells))
+  );
+
+  return cells.overflow ? Option.none() : Option.some({ text: documentText, rows });
 };
+
+export const parseEmailDocument = (html: string): Option.Option<EmailDocument> =>
+  Option.flatMap(parseBounded(html), readDocument);

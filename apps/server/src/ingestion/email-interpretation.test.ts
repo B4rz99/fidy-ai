@@ -357,3 +357,36 @@ it.effect(
       );
     })
 );
+
+it.effect("leaves markup that reopens or nests too many elements for the User to review", () =>
+  Effect.gen(function* () {
+    const interpretHidden = (markup: string): Effect.Effect<NotificationEmailInterpretation> =>
+      interpretContent({
+        content: {
+          subject: "Untrusted subject",
+          html: Option.some(`Compra aprobada<div hidden>${markup}</div>`),
+          text: Option.none(),
+          createdAt: "2026-01-18T12:00:00Z",
+        },
+        context,
+      });
+
+    const unclosed = Array.from({ length: 100 }, (_, index) => `<b x${index}>`).join("");
+
+    expect((yield* interpretHidden(`<p>${unclosed}${"<p>x".repeat(39)}`))._tag).toBe(
+      "Unrecognized"
+    );
+    expect((yield* interpretHidden("<div>".repeat(500)))._tag).toBe("Unrecognized");
+
+    yield* Effect.forEach(
+      [`<p>${unclosed}${"<p>x".repeat(41)}`, "<div>".repeat(520)],
+      (markup) =>
+        Effect.gen(function* () {
+          expect(yield* interpretHidden(markup)).toEqual(
+            NotificationEmailInterpretation.NeedsReview({ reason: "unsupported-content" })
+          );
+        }),
+      { discard: true }
+    );
+  })
+);

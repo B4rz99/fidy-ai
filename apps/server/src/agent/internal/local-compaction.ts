@@ -1,12 +1,17 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Array as Arr, Clock, Effect, Option, Predicate, Schema } from "effect";
-import { CompactedConversationOutput, TranscriptEntry, TranscriptText } from "~/agent/model.pure";
+import { Array as Arr, Clock, Effect, Option, Order, Predicate, Schema } from "effect";
+import {
+  CompactedConversationOutput,
+  ToolSucceeded,
+  TranscriptEntry,
+  TranscriptText,
+} from "~/agent/model.pure";
 import {
   defaultCompactionMaximumTokens,
   defaultCompactionTriggerTokens,
   shouldCompactConversation,
 } from "~/agent/decisions.pure";
-import type { HostedInferenceService } from "~/hosted-inference/declarations";
+import type { HostedInferenceError, HostedInferenceService } from "~/hosted-inference/declarations";
 import type { SqlClient } from "effect/sql";
 import type { StoreCapacity } from "~/runtime/sqlite/sqlite-contract";
 import { withStoreCapacity } from "~/runtime/sqlite/sqlite";
@@ -84,6 +89,91 @@ const reserve = Effect.fn(function* (turn: LocalTurn) {
 
 export type LocalInferenceServices = SqliteClient | SqlClient.SqlClient | StoreCapacity;
 
+type Continuity = Effect.Success<ReturnType<typeof continuity>>;
+
+type HeldEntry = Continuity["rows"][number];
+
+const succeededResult = ({ entry_json }: HeldEntry): boolean =>
+  Predicate.isTagged(entry_json, "CanonicalToolResultEntry") &&
+  Predicate.isTagged(entry_json.outcome, "Succeeded");
+
+const smallestFirst = Order.mapInput(Order.Number, (row: HeldEntry) => row.bytes);
+
+const leaveOutResult = (entry: TranscriptEntry): TranscriptEntry =>
+  Predicate.isTagged(entry, "CanonicalToolResultEntry")
+    ? {
+        ...entry,
+        outcome: ToolSucceeded.make({
+          output: {
+            code: "tool_result_too_large",
+            message:
+              "The call succeeded. Its result was left out because the Turn is too large to send.",
+          },
+        }),
+      }
+    : entry;
+
+const exceedsCapacity = ({ reason }: HostedInferenceError): boolean =>
+  Predicate.isTagged(reason, "CapacityExceeded");
+
+const largestFit = Effect.fnUntraced(function* <A, E, R>(
+  most: number,
+  prepare: (count: number) => Effect.Effect<Option.Option<A>, E, R>
+) {
+  let largest = yield* prepare(most);
+  let fitting = Option.isSome(largest) ? most : 0;
+  let tooLarge = most;
+
+  while (tooLarge - fitting > 1) {
+    const count = Math.floor((fitting + tooLarge) / 2);
+    const smaller = yield* prepare(count);
+
+    if (Option.isSome(smaller)) {
+      largest = smaller;
+      fitting = count;
+    } else {
+      tooLarge = count;
+    }
+  }
+
+  return largest;
+});
+
+const prepareLargestRequest = Effect.fn(function* (
+  { summary, rows }: Continuity,
+  inference: HostedInferenceService<LocalInferenceServices>
+) {
+  const turns = Array.from(Map.groupBy(rows, (row) => row.entry_json.turnId).values());
+
+  const prepare = Effect.fn(
+    function* (prefix: ReadonlyArray<HeldEntry>, leftOut: ReadonlyArray<HeldEntry>) {
+      const prepared = yield* inference.prepareStructured({
+        purpose: "conversation-compaction",
+        outputSchema: CompactedConversationOutput,
+        context: {
+          prior: Option.fromNullishOr(summary.text),
+          entries: prefix.map((row) =>
+            leftOut.includes(row) ? leaveOutResult(row.entry_json) : row.entry_json
+          ),
+        },
+      });
+
+      return Option.some({ prefix, prepared });
+    },
+    Effect.catchIf(exceedsCapacity, () => Effect.succeedNone)
+  );
+
+  const completeTurns = yield* largestFit(turns.length, (count) =>
+    prepare(turns.slice(0, count).flat(), [])
+  );
+
+  if (Option.isSome(completeTurns)) return completeTurns;
+  const oldest = turns.slice(0, 1).flat();
+  const results = Arr.sort(oldest.filter(succeededResult), smallestFirst);
+
+  return yield* largestFit(results.length, (count) => prepare(oldest, results.slice(count - 1)));
+});
+
 export const compact = Effect.fn(function* (
   turn: LocalTurn,
   inference: HostedInferenceService<LocalInferenceServices>
@@ -94,9 +184,6 @@ export const compact = Effect.fn(function* (
     return yield* continuity(turn, "prefix");
   }).pipe(withStoreCapacity("required"));
 
-  const newest = snapshot.rows.at(-1);
-
-  if (newest === undefined) return;
   const entries = snapshot.rows.map((row) => row.entry_json);
 
   if (
@@ -108,11 +195,13 @@ export const compact = Effect.fn(function* (
     return;
   }
 
-  const prepared = yield* inference.prepareStructured({
-    purpose: "conversation-compaction",
-    outputSchema: CompactedConversationOutput,
-    context: { prior: Option.fromNullishOr(snapshot.summary.text), entries },
-  });
+  const largest = yield* prepareLargestRequest(snapshot, inference);
+
+  if (Option.isNone(largest)) return;
+  const { prefix, prepared } = largest.value;
+  const newest = prefix.at(-1);
+
+  if (newest === undefined) return;
 
   if (!(yield* reserve(turn).pipe(withStoreCapacity("required")))) return;
 
@@ -125,12 +214,12 @@ export const compact = Effect.fn(function* (
 
     const selected = yield* Schema.encodeEffect(
       Schema.Tuple([Schema.Int, Schema.String]).pipe(Schema.Array, Schema.fromJsonString)
-    )(snapshot.rows.map(({ sequence, entry_json }) => [sequence, entry_json.id] as const));
+    )(prefix.map(({ sequence, entry_json }) => [sequence, entry_json.id] as const));
 
     const written =
       yield* sql`UPDATE hosted_agent_sessions SET compacted_text=${compactedConversation},compacted_through=${newest.sequence}
       WHERE user_id=${turn.user_id} AND id=${turn.session_id} AND compacted_through=${snapshot.summary.cursor}
-      AND (SELECT count(*) FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence})=${entries.length}
+      AND (SELECT count(*) FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence})=${prefix.length}
       AND NOT EXISTS(SELECT 1 FROM json_each(${selected}) AS expected WHERE NOT EXISTS(
         SELECT 1 FROM hosted_transcript e JOIN hosted_turns t ON t.id=e.turn_id AND t.user_id=${turn.user_id}
         WHERE e.session_id=${turn.session_id} AND e.sequence=json_extract(expected.value,'$[0]') AND json_extract(e.entry_json,'$.id')=json_extract(expected.value,'$[1]') AND t.state IN ('completed','interrupted','failed')
@@ -140,7 +229,7 @@ export const compact = Effect.fn(function* (
       const removed =
         yield* sql`DELETE FROM hosted_transcript WHERE session_id=${turn.session_id} AND sequence<=${newest.sequence} RETURNING 1`;
 
-      if (removed.length !== entries.length) return yield* new AgentUnavailable();
+      if (removed.length !== prefix.length) return yield* new AgentUnavailable();
     }
   }).pipe(withStoreCapacity("required"));
 });

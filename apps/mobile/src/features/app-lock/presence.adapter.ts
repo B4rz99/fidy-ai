@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, FiberSet, Option, Schema } from "effect";
 import { AppState } from "react-native";
 import { Presence } from "./contract";
 import { AppLockModel } from "./model";
@@ -7,7 +7,7 @@ const presenceOf = Schema.decodeUnknownOption(Presence);
 
 export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.gen(function* () {
   const model = yield* AppLockModel;
-  const run = Effect.runForkWith(yield* Effect.context());
+  const run = yield* FiberSet.makeRuntime();
 
   const follow = (status: unknown): void => {
     Option.map(presenceOf(status), (presence) => run(model.changePresence(presence)));

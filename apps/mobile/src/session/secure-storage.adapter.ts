@@ -14,6 +14,8 @@ const StoredValue = Schema.fromJsonString(StoredSession);
 
 const decodeSession = Schema.decodeUnknownOption(StoredValue);
 
+const unavailable = (): SessionFailure => SessionFailure.make({ reason: "Unavailable" });
+
 const reportedFailure =
   (operation: string) =>
   (failure: unknown): Effect.Effect<void> =>
@@ -25,7 +27,7 @@ export const nativeSecureStorage: Layer.Layer<SecureStorage> = Layer.succeed(
     read: Effect.tryPromise(() => SecureStore.getItemAsync(sessionKey, keychain)).pipe(
       Effect.map((stored) => Option.flatMap(Option.fromNullishOr(stored), decodeSession)),
       Effect.tapError(reportedFailure("read")),
-      Effect.orElseSucceed(Option.none)
+      Effect.mapError(unavailable)
     ),
     write: (session) =>
       Schema.encodeEffect(StoredValue)(session).pipe(
@@ -33,7 +35,7 @@ export const nativeSecureStorage: Layer.Layer<SecureStorage> = Layer.succeed(
           Effect.tryPromise(() => SecureStore.setItemAsync(sessionKey, value, keychain))
         ),
         Effect.tapError(reportedFailure("write")),
-        Effect.mapError(() => SessionFailure.make({ reason: "Unavailable" }))
+        Effect.mapError(unavailable)
       ),
     remove: Effect.tryPromise(() => SecureStore.deleteItemAsync(sessionKey, keychain)).pipe(
       Effect.catch(reportedFailure("removal"))

@@ -91,10 +91,11 @@ const makeAppLoginClients = Effect.gen(function* () {
     revoke,
     revokeAbandoned: (bearer: StoredBearer): Effect.Effect<void> =>
       revoke(bearer).pipe(
-        Effect.timeout(abandonedRevocationDeadline),
-        Effect.catch((failure) =>
-          Effect.logWarning("The abandoned WebSession was not revoked", failureDiagnostic(failure))
-        )
+        Effect.timeoutOrElse({
+          duration: abandonedRevocationDeadline,
+          orElse: () => Effect.logWarning("The abandoned WebSession was not revoked in time"),
+        }),
+        Effect.ignore
       ),
   };
 });
@@ -121,34 +122,26 @@ const makeSessionRegistry = Effect.gen(function* () {
   const replaceIfCurrent = (
     expected: AtomRegistry.AtomRegistry,
     ended: boolean
-  ): Effect.Effect<Option.Option<AtomRegistry.AtomRegistry>> =>
-    SubscriptionRef.modifySome(registry, (current) =>
-      current === expected
-        ? [Option.some(current), Option.some(successor(ended))]
-        : [Option.none(), Option.none()]
+  ): Effect.Effect<SessionState> =>
+    registry.pipe(
+      SubscriptionRef.modifySomeEffect((current) =>
+        current === expected
+          ? Effect.as(custody.discard, [
+              Option.some(current),
+              Option.some(successor(ended)),
+            ] as const)
+          : Effect.succeed([Option.none(), Option.none()] as const)
+      ),
+      Effect.map(Option.map(disposeRegistry)),
+      Effect.uninterruptible,
+      Effect.as(signedOut)
     );
 
-  const replace = Effect.fnUntraced(function* (
-    expected: AtomRegistry.AtomRegistry,
-    ended: boolean
-  ): Effect.fn.Return<SessionState> {
-    const retired = yield* replaceIfCurrent(expected, ended);
-
-    if (Option.isNone(retired)) return signedOut;
-
-    yield* custody.discard;
-    retired.value.dispose();
-
-    return signedOut;
-  });
-
   const endIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
-    replace(expected, true);
+    replaceIfCurrent(expected, true);
 
-  const retire = registry.pipe(
-    SubscriptionRef.get,
-    Effect.flatMap((current) => replace(current, false))
-  );
+  const retireIfCurrent = (expected: AtomRegistry.AtomRegistry): Effect.Effect<SessionState> =>
+    replaceIfCurrent(expected, false);
 
   const writeIfCurrent = <Value, Update>(
     expected: AtomRegistry.AtomRegistry,
@@ -162,7 +155,7 @@ const makeSessionRegistry = Effect.gen(function* () {
   return {
     current: SubscriptionRef.get(registry),
     changes: SubscriptionRef.changes(registry),
-    retire,
+    retireIfCurrent,
     endIfCurrent,
     writeIfCurrent,
   };
@@ -291,7 +284,7 @@ export class WebSessionOwner extends Context.Service<
       approve: PairingApprover,
       onRefusal: RefusalPolicy
     ) {
-      if (Option.isSome(yield* custody.stored)) {
+      if (Option.isSome(yield* custody.storedIgnoringGate)) {
         return yield* SessionFailure.make({ reason: "AlreadySignedIn" });
       }
 
@@ -308,11 +301,12 @@ export class WebSessionOwner extends Context.Service<
     });
 
     const logout = Effect.gen(function* () {
-      const bearer = yield* custody.stored;
+      const leaving = yield* registry.current;
+      const bearer = yield* custody.storedIgnoringGate;
 
       if (Option.isSome(bearer)) yield* revoke(bearer.value);
 
-      return yield* registry.retire;
+      return yield* registry.retireIfCurrent(leaving);
     }).pipe(Effect.withSpan("WebSessionOwner.logout"));
 
     const state = Effect.gen(function* () {

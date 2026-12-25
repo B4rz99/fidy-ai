@@ -1,5 +1,6 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Effect, Match } from "effect";
+import { Atom } from "effect/reactivity";
 import type { JSX, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { run } from "@/native/app-runtime";
@@ -21,8 +22,12 @@ const changeProtection = (enabled: boolean): void =>
 
 const logout = (): void => run(withModel((model) => model.logout).pipe(Effect.ignore));
 
-const Front = ({ state }: Readonly<{ state: AppLockState }>): JSX.Element => {
-  if (state.covered) return <Cover />;
+const settingsAtom = Atom.make((get): void => {
+  get.addFinalizer(() => run(withModel((model) => model.dismissNotice)));
+});
+
+const Overlay = ({ state }: Readonly<{ state: AppLockState }>): JSX.Element => {
+  if (state.cover !== "None") return <Cover opening={state.cover === "Opening"} />;
 
   return Match.value(state.screen).pipe(
     Match.when("Lock", () => <LockScreen state={state} onUnlock={unlock} onLogout={logout} />),
@@ -34,7 +39,7 @@ const Front = ({ state }: Readonly<{ state: AppLockState }>): JSX.Element => {
 
 export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => {
   const state = useAtomValue(appLockAtom);
-  const hidden = state.covered || state.screen !== "None";
+  const hidden = state.cover !== "None" || state.screen !== "None";
 
   return (
     <View style={{ flex: 1 }}>
@@ -47,17 +52,21 @@ export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>):
       </View>
       {hidden ? (
         <View style={StyleSheet.absoluteFill}>
-          <Front state={state} />
+          <Overlay state={state} />
         </View>
       ) : null}
     </View>
   );
 };
 
-export const SettingsFeature = (): JSX.Element => (
-  <SettingsScreen
-    state={useAtomValue(appLockAtom)}
-    onChangeProtection={changeProtection}
-    onLogout={logout}
-  />
-);
+export const SettingsFeature = (): JSX.Element => {
+  useAtomMount(settingsAtom);
+
+  return (
+    <SettingsScreen
+      state={useAtomValue(appLockAtom)}
+      onChangeProtection={changeProtection}
+      onLogout={logout}
+    />
+  );
+};

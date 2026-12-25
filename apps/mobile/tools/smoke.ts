@@ -41,10 +41,10 @@ const step = Effect.fn("smokeStep")(function* (
 
 type Command = readonly [command: string, ...args: ReadonlyArray<string>];
 
-type Sensor = Readonly<{
+type PhoneSensor = Readonly<{
   forget: ReadonlyArray<Command>;
   enroll: ReadonlyArray<Command>;
-  refuse: ReadonlyArray<Command>;
+  mismatch: ReadonlyArray<Command>;
   match: ReadonlyArray<Command>;
 }>;
 
@@ -92,11 +92,11 @@ const systemSettings = (flow: string): Command => [
   flow,
 ];
 
-const sensors: Readonly<Record<Platform, Sensor>> = {
+const sensors: Readonly<Record<Platform, PhoneSensor>> = {
   ios: {
     forget: [["xcrun", "simctl", "keychain", "booted", "reset"], ...enrollment("0")],
     enroll: enrollment("1"),
-    refuse: [notify("-p", "com.apple.BiometricKit_Sim.pearl.nomatch")],
+    mismatch: [notify("-p", "com.apple.BiometricKit_Sim.pearl.nomatch")],
     match: [notify("-p", "com.apple.BiometricKit_Sim.pearl.match")],
   },
   android: {
@@ -110,7 +110,7 @@ const sensors: Readonly<Record<Platform, Sensor>> = {
       systemSettings("maestro/fingerprint-added.yaml"),
       ["adb", "shell", "am", "start", "-n", `${appIds.android}/.MainActivity`],
     ],
-    refuse: touch("2"),
+    mismatch: touch("2"),
     match: touch("1"),
   },
 };
@@ -134,7 +134,7 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   const app = (args: ReadonlyArray<string>): ReadonlyArray<string> => ["cli/main.ts", ...args];
 
   const sense = (
-    answer: keyof Sensor
+    answer: keyof PhoneSensor
   ): Effect.Effect<void, SmokeFailure | PlatformError.PlatformError, SmokeServices> =>
     Effect.forEach(sensors[platform][answer], ([command, ...args]) =>
       step(`sensor ${answer}`, command, args)
@@ -162,7 +162,7 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   yield* sense("match");
   yield* step("unlock setting", "maestro", maestro("maestro/unlock-reopen.yaml"));
   yield* step("locked state", process.execPath, app(["--remote", "state"]));
-  yield* sense("refuse");
+  yield* sense("mismatch");
   yield* step("locked", "maestro", maestro("maestro/unlock-locked.yaml"));
   yield* sense("match");
   yield* step("unlocked", "maestro", maestro("maestro/unlock-opened.yaml"));

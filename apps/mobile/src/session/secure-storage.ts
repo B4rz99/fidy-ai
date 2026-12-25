@@ -6,7 +6,7 @@ export type StoredBearer = AuthenticatedAppPairing["session"];
 
 export const StoredSession = Schema.Struct({
   bearer: AuthenticatedAppPairing.fields.session,
-  gated: Schema.Boolean,
+  isProtected: Schema.Boolean,
 });
 
 export type StoredSession = typeof StoredSession.Type;
@@ -14,7 +14,7 @@ export type StoredSession = typeof StoredSession.Type;
 export class SecureStorage extends Context.Service<
   SecureStorage,
   {
-    readonly read: Effect.Effect<Option.Option<StoredSession>>;
+    readonly read: Effect.Effect<Option.Option<StoredSession>, SessionFailure>;
     readonly write: (session: StoredSession) => Effect.Effect<void, SessionFailure>;
     readonly remove: Effect.Effect<void>;
   }

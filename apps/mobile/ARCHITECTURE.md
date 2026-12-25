@@ -33,7 +33,8 @@ Cross-directory imports use the `@/` alias for `src/`, while same-directory impo
 sibling imports there are reported by `lint:deps`. `lint:deps` enforces these rules.
 The slice that uses a native integration owns its Effect service; its React Native or Expo
 implementation is the `<name>.adapter.ts` beside the seam, and `src/native/runtime.ts` supplies it
-to the native runtime.
+to the native runtime. An adapter that only reports system events has no service: it calls the slice's
+model, and `src/native/app-runtime.ts` runs it.
 Money is formatted by the server's `@fidy/server/money` publication, the same exact formatter the
 web uses, so an amount reads identically on every client.
 The app uses the workspace's single React version, inside React Native's peer range: React-peering

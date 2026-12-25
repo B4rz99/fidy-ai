@@ -106,7 +106,7 @@ const host = Effect.gen(function* () {
 const argument = <A>(schema: Schema.Decoder<A>, value: unknown): Option.Option<A> =>
   Schema.decodeUnknownOption(schema)(value);
 
-const Answer = Schema.Literals(["accept", "decline"]);
+const Acceptance = Schema.Literals(["accept", "decline"]);
 
 const Toggle = Schema.Literals(["on", "off"]);
 
@@ -141,7 +141,7 @@ const commandParsers = new Map<string, CommandParser>([
   [
     "consent",
     ([, value]): Option.Option<AppCommand> =>
-      Option.map(argument(Answer, value), (answer) =>
+      Option.map(argument(Acceptance, value), (answer) =>
         AcceptConsent.make({ accepted: answer === "accept" })
       ),
   ],
@@ -149,7 +149,7 @@ const commandParsers = new Map<string, CommandParser>([
   [
     "offer",
     ([, value]): Option.Option<AppCommand> =>
-      Option.map(argument(Answer, value), (answer) =>
+      Option.map(argument(Acceptance, value), (answer) =>
         AnswerOffer.make({ accepted: answer === "accept" })
       ),
   ],

@@ -4,8 +4,6 @@ import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
 import { type JSX, useCallback, useState } from "react";
 import { run } from "@/native/app-runtime";
-import { Navigator } from "@/navigation/navigator";
-import { Ajustes } from "@/navigation/routes";
 import { sessionAtom } from "@/session/owner";
 import { DashboardModel, dashboardAtom, feedAtom } from "./model";
 import { DashboardScreen } from "./screen";
@@ -32,12 +30,7 @@ const selectPeriod = (period: DashboardPeriod): void =>
 const openCategory = (category: CategoryId): void =>
   run(withModel((model) => model.openCategory(category)));
 
-const openSettings = (): void =>
-  Navigator.pipe(
-    Effect.service,
-    Effect.flatMap((navigator) => navigator.open(Ajustes.make({}))),
-    run
-  );
+const openSettings = (): void => run(withModel((model) => model.openSettings));
 
 export const DashboardFeature = (): JSX.Element => {
   const state = useAtomValue(dashboardAtom);

@@ -12,7 +12,7 @@ import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
-import { Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
 import { Button, Link } from "@/ui/button";
 import { Control } from "@/ui/control";
 import { decorative } from "@/ui/decorative";
@@ -294,11 +294,11 @@ const Consent = ({
 };
 
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
-  <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
+  <Footer>
     <Link accessibilityRole="link" onPress={onOpen}>
       Recupera tu cuenta
     </Link>
-  </View>
+  </Footer>
 );
 
 const IntentSwitch = ({

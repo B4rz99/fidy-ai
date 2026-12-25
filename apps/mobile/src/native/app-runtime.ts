@@ -33,13 +33,11 @@ const followRegistries = (changed: () => void): Effect.Effect<void, never, Nativ
         changed();
       });
 
-    yield* owner.state;
     yield* lock.refresh;
+    yield* owner.state;
     yield* publish(yield* owner.registry);
     yield* Effect.forkChild(followPresence);
-    yield* Stream.runForEach(owner.registries, (registry) =>
-      Effect.andThen(publish(registry), lock.refresh)
-    );
+    yield* Stream.runForEach(owner.registries, publish);
   });
 
 export const subscribeRegistry = (changed: () => void): (() => void) => {

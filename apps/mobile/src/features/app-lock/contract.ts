@@ -13,7 +13,7 @@ export const AppLockState = Schema.Struct({
   kind: BiometryKind,
   protection: Schema.Literals(["Unavailable", "Off", "On"]),
   notice: Schema.optionalKey(LockNotice),
-  covered: Schema.Boolean,
+  cover: Schema.Literals(["None", "Away", "Opening"]),
   loggingOut: Schema.Boolean,
 });
 
@@ -22,6 +22,8 @@ export type AppLockState = typeof AppLockState.Type;
 export const Presence = Schema.Literals(["active", "inactive", "background"]);
 
 export type Presence = typeof Presence.Type;
+
+export type ConfirmationPurpose = "Unlock" | "ChangeSetting";
 
 export class Unconfirmed extends Schema.TaggedError<
   Unconfirmed,
@@ -33,7 +35,7 @@ export class Biometrics extends Context.Service<
   {
     readonly kind: Effect.Effect<BiometryKind>;
     readonly enrolled: Effect.Effect<boolean>;
-    readonly confirm: Effect.Effect<void, Unconfirmed>;
+    readonly confirm: (purpose: ConfirmationPurpose) => Effect.Effect<void, Unconfirmed>;
   }
 >()("@fidy/mobile/features/app-lock/contract/Biometrics") {}
 

@@ -1,7 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema, Stream } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
@@ -11,7 +10,7 @@ import { choosingLogin } from "@/features/authentication/contract";
 import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
 import { WebSessionOwner, sessionAtom } from "@/session/owner";
 import { nativeHttpClient } from "@/runtime";
-import { localApp, storedBearer, userStatus } from "./local-app";
+import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
 import { type LocalServer, LocalServerProcess, localServer } from "./local-server";
 import { CommandReply } from "../cli/host";
 
@@ -21,7 +20,7 @@ const unlockUnavailable: AppLockState = {
   screen: "None",
   kind: "face-id",
   protection: "Unavailable",
-  covered: false,
+  cover: "None",
   loggingOut: false,
 };
 
@@ -129,15 +128,9 @@ it.layer(
 
       const stored = yield* inApp(storedBearer);
       const bearer = stored.pipe(Option.getOrThrow, Redacted.value);
-      const client = yield* HttpClient.HttpClient;
 
-      const revoked = yield* client.execute(
-        HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
-          HttpClientRequest.bearerToken(bearer)
-        )
-      );
+      yield* endOnServer(server, bearer);
 
-      expect(revoked.status).toBe(204);
       expect((yield* inApp(runCommand(State.make({})))).session).toEqual(signedOut);
       expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
     }).pipe(Effect.scoped)

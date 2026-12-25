@@ -9,8 +9,8 @@ const answeringWith = (answer: Effect.Effect<SensorAnswer>): Biometrics["Service
   Biometrics.of({
     kind: Effect.succeed("face-id"),
     enrolled: answer.pipe(Effect.map((given) => given !== "unenrolled")),
-    confirm: answer.pipe(
-      Effect.flatMap((given) => {
+    confirm: () =>
+      Effect.flatMap(answer, (given) => {
         if (given === "match") return Effect.void;
 
         if (given === "wait") return Effect.never;
@@ -18,8 +18,7 @@ const answeringWith = (answer: Effect.Effect<SensorAnswer>): Biometrics["Service
         return Effect.fail(
           Unconfirmed.make({ reason: given === "cancel" ? "Cancelled" : "Failed" })
         );
-      })
-    ),
+      }),
   });
 
 export class Sensor extends Context.Service<

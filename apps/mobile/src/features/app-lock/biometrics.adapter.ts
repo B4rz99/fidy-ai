@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Platform } from "react-native";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import { Biometrics, type BiometryKind, Unconfirmed } from "./contract";
+import { Biometrics, type BiometryKind, type ConfirmationPurpose, Unconfirmed } from "./contract";
 
 const dismissals: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new Set([
   "user_cancel",
@@ -30,33 +30,48 @@ const strongEnrolled = answered(
   LocalAuthentication.SecurityLevel.NONE
 ).pipe(Effect.map((level) => level === LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG));
 
-const confirm = Effect.tryPromise(() =>
-  LocalAuthentication.authenticateAsync({
-    promptMessage: "Desbloquea Fidy",
-    cancelLabel: "Cancelar",
-    fallbackLabel: "",
-    disableDeviceFallback: true,
-    biometricsSecurityLevel: "strong",
-  })
-).pipe(
-  Effect.tapError((cause) =>
-    Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause))
-  ),
-  Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
-  Effect.flatMap((result) =>
-    result.success
-      ? Effect.void
-      : Effect.fail(
-          Unconfirmed.make({ reason: dismissals.has(result.error) ? "Cancelled" : "Failed" })
-        )
-  )
-);
+const promptMessage: Readonly<Record<ConfirmationPurpose, string>> = {
+  Unlock: "Desbloquea Fidy",
+  ChangeSetting: "Confirma que eres tú",
+};
+
+const refusal = (
+  error: LocalAuthentication.LocalAuthenticationError
+): Effect.Effect<never, Unconfirmed> =>
+  dismissals.has(error)
+    ? Effect.fail(Unconfirmed.make({ reason: "Cancelled" }))
+    : Effect.logInfo("The phone did not confirm the User", { error }).pipe(
+        Effect.andThen(Effect.fail(Unconfirmed.make({ reason: "Failed" })))
+      );
+
+const confirm = (purpose: ConfirmationPurpose): Effect.Effect<void, Unconfirmed> =>
+  Effect.tryPromise(() =>
+    LocalAuthentication.authenticateAsync({
+      promptMessage: promptMessage[purpose],
+      cancelLabel: "Cancelar",
+      fallbackLabel: "",
+      disableDeviceFallback: true,
+      biometricsSecurityLevel: "strong",
+    })
+  ).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause))
+    ),
+    Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
+    Effect.flatMap((result) => (result.success ? Effect.void : refusal(result.error)))
+  );
+
+const forgetLostPrompt = answered(LocalAuthentication.cancelAuthenticate, undefined);
 
 export const nativeBiometrics: Layer.Layer<Biometrics> = Layer.succeed(
   Biometrics,
   Biometrics.of(
     Platform.OS === "android"
-      ? { kind: Effect.succeed("fingerprint"), enrolled: strongEnrolled, confirm }
+      ? {
+          kind: Effect.succeed("fingerprint"),
+          enrolled: strongEnrolled,
+          confirm: (purpose) => Effect.andThen(forgetLostPrompt, confirm(purpose)),
+        }
       : {
           kind: appleKind,
           enrolled: answered(LocalAuthentication.isEnrolledAsync, false),

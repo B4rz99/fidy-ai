@@ -45,6 +45,8 @@ export type DashboardScreenProps = Readonly<{
 
 const stackedFontScale = 1.5;
 
+const datesHeight = 20;
+
 const periodMenu = periodChoices.map(({ period, label }) => ({ value: period, label }));
 
 const useStacked = (): boolean => useWindowDimensions().fontScale >= stackedFontScale;
@@ -80,16 +82,43 @@ const ProfileButton = ({ onPress }: Readonly<{ onPress: () => void }>): JSX.Elem
   );
 };
 
+const narrowestHeaderRow = 310;
+
+const useStackedHeader = (): boolean => {
+  const { width, fontScale } = useWindowDimensions();
+
+  return width / fontScale < narrowestHeaderRow;
+};
+
+const Dates = ({
+  children,
+  reloading,
+}: Readonly<{ children: string; reloading: boolean }>): JSX.Element => (
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: datesHeight,
+    }}
+  >
+    <Text variant="caption" tone="secondary" style={{ flexShrink: 1 }}>
+      {children}
+    </Text>
+    {reloading ? <Loading label="Actualizando resumen" /> : null}
+  </View>
+);
+
 const Header = ({
-  caption,
-  trailing,
+  dates,
+  menu,
   onOpenSettings,
 }: Readonly<{
-  caption: Option.Option<string>;
-  trailing: ReactNode;
+  dates: ReactNode;
+  menu: ReactNode;
   onOpenSettings: () => void;
 }>): JSX.Element => {
-  const stacked = useStacked();
+  const stacked = useStackedHeader();
 
   return (
     <View>
@@ -102,29 +131,11 @@ const Header = ({
         >
           Inicio
         </Text>
-        {stacked ? null : trailing}
+        {stacked ? null : menu}
         <ProfileButton onPress={onOpenSettings} />
       </View>
-      {Option.match(caption, {
-        onNone: () => <></>,
-        onSome: (text) => (
-          <Text variant="caption" tone="secondary">
-            {text}
-          </Text>
-        ),
-      })}
-      {stacked ? (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            alignSelf: "flex-end",
-            gap: spacing.sm,
-          }}
-        >
-          {trailing}
-        </View>
-      ) : null}
+      {dates}
+      {stacked ? <View style={{ alignSelf: "flex-end" }}>{menu}</View> : null}
     </View>
   );
 };
@@ -591,7 +602,7 @@ const SignedOutTop = ({
   onOpenSettings,
 }: Pick<DashboardScreenProps, "onOpenSettings">): JSX.Element => (
   <>
-    <Header caption={Option.none()} trailing={<></>} onOpenSettings={onOpenSettings} />
+    <Header dates={null} menu={null} onOpenSettings={onOpenSettings} />
     <Text variant="body" tone="secondary">
       Inicia sesión para ver tu resumen.
     </Text>
@@ -632,17 +643,17 @@ const Top = ({
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
   );
 
-  const header = (caption: Option.Option<string>, trailing: ReactNode): JSX.Element => (
-    <Header caption={caption} trailing={trailing} onOpenSettings={onOpenSettings} />
+  const header = (period: DashboardPeriod, dates: ReactNode): JSX.Element => (
+    <Header dates={dates} menu={menu(period)} onOpenSettings={onOpenSettings} />
   );
 
   const loaded = (
+    period: DashboardPeriod,
     summary: InicioSummary,
-    trailing: ReactNode,
-    refreshFailed: boolean
+    { reloading, refreshFailed }: Readonly<{ reloading: boolean; refreshFailed: boolean }>
   ): JSX.Element => (
     <>
-      {header(Option.some(summary.period), trailing)}
+      {header(period, <Dates reloading={reloading}>{summary.period}</Dates>)}
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
@@ -657,27 +668,20 @@ const Top = ({
         Option.match(previous, {
           onNone: () => (
             <>
-              {header(Option.none(), menu(period))}
+              {header(period, null)}
               <Loading label="Cargando resumen" />
             </>
           ),
-          onSome: (summary) =>
-            loaded(
-              summary,
-              <>
-                <Loading label="Actualizando resumen" />
-                {menu(period)}
-              </>,
-              false
-            ),
+          onSome: (summary) => loaded(period, summary, { reloading: true, refreshFailed: false }),
         }),
       Failed: ({ period }) => (
         <>
-          {header(Option.none(), menu(period))}
+          {header(period, null)}
           <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),
-      Ready: ({ period, summary, refreshFailed }) => loaded(summary, menu(period), refreshFailed),
+      Ready: ({ period, summary, refreshFailed }) =>
+        loaded(period, summary, { reloading: false, refreshFailed }),
     })
   );
 };

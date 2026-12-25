@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { ComponentProps, JSX } from "react";
 import { Control } from "./control";
 import { Text } from "./text";
 import { usePalette } from "./theme";
@@ -71,16 +71,15 @@ export const Button = ({
 
 export const Link = ({
   children,
-  accessibilityRole,
-  onPress,
-}: Readonly<{
-  children: string;
-  accessibilityRole: "link" | "button";
-  onPress: () => void;
-}>): JSX.Element => (
+  ...props
+}: Readonly<
+  Omit<ComponentProps<typeof Control>, "style" | "hitSlop" | "accessibilityRole"> & {
+    children: string;
+    accessibilityRole: "link" | "button";
+  }
+>): JSX.Element => (
   <Control
-    accessibilityRole={accessibilityRole}
-    onPress={onPress}
+    {...props}
     hitSlop={linkHitSlop}
     style={({ pressed }) => ({ justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
   >

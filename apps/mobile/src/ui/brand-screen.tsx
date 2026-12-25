@@ -64,6 +64,12 @@ export const EntryHeading = ({ title }: Readonly<{ title: string }>): JSX.Elemen
   </Text>
 );
 
+export const Footer = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
+  <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
+    {children}
+  </View>
+);
+
 export const Mascot = (): JSX.Element => (
   <View style={{ alignItems: "center", paddingVertical: spacing.sm }}>
     <Image source={mascot} {...decorative} style={{ width: mascotSize, height: mascotSize }} />

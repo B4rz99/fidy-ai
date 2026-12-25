@@ -1,8 +1,8 @@
 import { Option } from "effect";
-import type { JSX } from "react";
-import { ScrollView, Switch, View } from "react-native";
+import type { ComponentProps, JSX } from "react";
+import { ActivityIndicator, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EntryHeading, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { EntryHeading, Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
 import { Button, Link, pressedOpacity } from "@/ui/button";
 import { Control } from "@/ui/control";
 import { decorative } from "@/ui/decorative";
@@ -42,6 +42,13 @@ const switchThumb = "#FFFFFF";
 
 const logoutLabel = ({ loggingOut }: AppLockState): string =>
   loggingOut ? "Cerrando sesión…" : "Cerrar sesión";
+
+type Availability = Pick<ComponentProps<typeof Control>, "disabled" | "accessibilityState">;
+
+const whileLoggingOut = ({ loggingOut }: AppLockState): Availability => ({
+  disabled: loggingOut,
+  accessibilityState: { busy: loggingOut },
+});
 
 const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string }>): JSX.Element =>
   Option.match(Option.fromUndefinedOr(state.notice), {
@@ -89,19 +96,26 @@ export const LockScreen = ({
     <EntryHeading title="Desbloquea Fidy" />
     <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
     <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
-    <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
-      <Link accessibilityRole="button" onPress={onLogout}>
+    <Footer>
+      <Link accessibilityRole="button" onPress={onLogout} {...whileLoggingOut(state)}>
         {logoutLabel(state)}
       </Link>
-    </View>
+    </Footer>
   </Screen>
 );
 
-export const Cover = (): JSX.Element => (
-  <Screen id="cover">
-    <Mascot />
-  </Screen>
-);
+export const Cover = ({ opening }: Readonly<{ opening: boolean }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <Screen id="cover">
+      <Mascot />
+      {opening ? (
+        <ActivityIndicator accessibilityLabel="Abriendo Fidy" color={palette.text} />
+      ) : null}
+    </Screen>
+  );
+};
 
 const UnlockSetting = ({
   state,
@@ -173,6 +187,7 @@ export const SettingsScreen = ({
           testID="logout"
           accessibilityRole="button"
           onPress={onLogout}
+          {...whileLoggingOut(state)}
           style={({ pressed }) => ({
             minHeight: control.recordRowHeight,
             justifyContent: "center",

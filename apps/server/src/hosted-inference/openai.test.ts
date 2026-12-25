@@ -994,6 +994,46 @@ it.effect("rejects oversized context before invoking OpenAI", () =>
   })
 );
 
+it.effect(
+  "sends a complete request up to the model's input limit and refuses a larger one before invoking OpenAI",
+  () =>
+    Effect.gen(function* () {
+      const maximumInputTokens = 922_000;
+      const binding = captureRun(() => Promise.resolve(completed()));
+      const inference = yield* makeConfiguredInference(binding.run);
+
+      const prepare = (memoryBytes: number): ReturnType<typeof inference.prepareText> =>
+        inference.prepareText({
+          context: Brand.nominal<HostedInitialTextContext>()({
+            ...initialContext(),
+            sections: [
+              ...initialContext().sections,
+              HostedContextSection.Memory({ text: "x".repeat(memoryBytes) }),
+            ],
+          }),
+          availableOperations: [],
+          toolChoice: "none",
+        });
+
+      yield* (yield* prepare(0)).execute;
+
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        binding.calls[0]?.request
+      );
+
+      const room = maximumInputTokens - new TextEncoder().encode(encoded).byteLength;
+
+      yield* (yield* prepare(room)).execute;
+      assertHostedFailure(
+        yield* Effect.exit(prepare(room + 1)),
+        hostedFailure(
+          HostedInferenceFailureReason.CapacityExceeded({ inputTokens: maximumInputTokens + 1 })
+        )
+      );
+      expect(binding.calls).toHaveLength(2);
+    })
+);
+
 it.effect("bounds provider responses and performs no hidden retry", () =>
   Effect.gen(function* () {
     const privateValue = "private financial provider payload";

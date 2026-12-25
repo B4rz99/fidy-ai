@@ -20,6 +20,7 @@ const Ledger = Schema.Struct({
   peak: Schema.Int,
   aborted: Schema.Int,
   cancelled: Schema.Int,
+  rowsRead: Schema.Int,
 });
 
 const fleet = Effect.fn(function* () {
@@ -141,6 +142,27 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         user(4),
       ]);
       expect(yield* fixture.exec("SELECT user_id FROM user_recovery")).toEqual([]);
+    })
+  );
+
+  test.effect("ticks without work proportional to the registered Users that are not due", () =>
+    Effect.gen(function* () {
+      const create = yield* fleet();
+      const fixture = yield* create("fast");
+      const start = yield* Clock.currentTimeMillis;
+      yield* fixture.exec(
+        "WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<2000) INSERT INTO lifetime_registry(user_id,registered_ms,recovery_seeded) SELECT printf('22530000-0000-4000-8000-%012d',i),1,1 FROM ids"
+      );
+      yield* fixture.exec(
+        "INSERT INTO user_recovery SELECT user_id,user_id,?,0 FROM lifetime_registry",
+        start + 3600000
+      );
+      const before = yield* fixture.ledger;
+      expect(yield* fixture.tick(start)).toBe(204);
+      const after = yield* fixture.ledger;
+      expect(after.names).toEqual(["directory-v1", "pricing", "erasure-registry-v1"]);
+      expect(after.rowsRead - before.rowsRead).toBeGreaterThan(0);
+      expect(after.rowsRead - before.rowsRead).toBeLessThan(500);
     })
   );
 

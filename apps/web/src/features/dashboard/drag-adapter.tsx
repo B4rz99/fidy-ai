@@ -5,7 +5,7 @@ import {
   PointerSensor,
 } from "@dnd-kit/dom";
 import { DragDropProvider, useDraggable, useDroppable } from "@dnd-kit/react";
-import { GripVerticalIcon } from "@hugeicons/core-free-icons";
+import GripVerticalIcon from "@hugeicons/core-free-icons/GripVerticalIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
 import { type JSX, type ReactNode, useRef } from "react";

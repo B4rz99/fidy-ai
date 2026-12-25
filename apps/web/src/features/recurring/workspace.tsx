@@ -28,7 +28,7 @@ import {
 import { useTheme } from "@/ui/components/theme";
 import { MonthlyOverview, RecurringToolbar } from "./controls";
 import { FiltersForm } from "./filters";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MonthCalendar } from "./month";
 import { OccurrenceList } from "./occurrence-list";

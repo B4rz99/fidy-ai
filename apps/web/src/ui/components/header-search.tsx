@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Search01Icon } from "@hugeicons/core-free-icons";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { Input } from "./input";
 import { Button } from "./button";
 

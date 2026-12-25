@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { cn } from "@/ui/class-names";
-import { Loading03Icon } from "@hugeicons/core-free-icons";
+import Loading03Icon from "@hugeicons/core-free-icons/Loading03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 type SpinnerProps = Omit<React.ComponentProps<typeof HugeiconsIcon>, "icon" | "strokeWidth">;

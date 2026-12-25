@@ -1387,6 +1387,17 @@ export const userStoreHistory: StoreHistory = {
 END`,
       ],
     },
+    {
+      version: 52,
+      id: "bounded-retained-lookups",
+      statements: [
+        "CREATE INDEX source_attestation_transaction ON source_attestations(user_id,transaction_id,kind)",
+        "CREATE INDEX hosted_turn_session ON hosted_turns(session_id)",
+        "CREATE INDEX media_acceptance ON media_submissions(accepted_at_ms,id)",
+        "CREATE INDEX retained_media_content ON media_submissions(expires_at_ms) WHERE capacity_held=1 OR media_id IS NOT NULL OR caption IS NOT NULL",
+        "CREATE INDEX retained_review_content ON ingestion_review_items(evidence_expires_at_ms) WHERE evidence_state='retained' OR draft_json IS NOT NULL OR suggestions_json IS NOT NULL",
+      ],
+    },
   ],
 };
 

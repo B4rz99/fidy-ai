@@ -6262,7 +6262,7 @@ it("reads an addressed linked Transaction without work proportional to retained 
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
-it("captures and links Transactions without work proportional to retained history", () =>
+it("captures, links and unlinks Transactions without work proportional to retained history", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
@@ -6307,7 +6307,7 @@ it("captures and links Transactions without work proportional to retained histor
       const pair = { firstTransactionId: yield* capture, secondTransactionId: yield* capture };
 
       yield* Effect.forEach(
-        ["link"],
+        ["link", "unlink"],
         Effect.fnUntraced(function* (decision) {
           yield* takeRowsRead;
 

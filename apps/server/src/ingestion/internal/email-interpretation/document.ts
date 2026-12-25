@@ -1,5 +1,6 @@
 import { Data, Array as EffectArray, Option, Predicate, Result } from "effect";
 import { type DefaultTreeAdapterMap, defaultTreeAdapter, parse } from "parse5";
+import { toStreamSafeText } from "~/ingestion/model.pure";
 
 type Node = DefaultTreeAdapterMap["node"];
 
@@ -63,7 +64,7 @@ export type EmailRow = Readonly<{ label: EmailText; value: EmailText }>;
 export type EmailDocument = Readonly<{ text: EmailText; rows: ReadonlyArray<EmailRow> }>;
 
 export const readableDocumentText = (text: string): string =>
-  text
+  toStreamSafeText(text)
     .normalize("NFKC")
     .replaceAll(/\p{White_Space}+/gu, " ")
     .trim();

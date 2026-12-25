@@ -880,10 +880,14 @@ const withoutCompleteNumber = (span: string): string =>
     ? span
     : span.replace(exposedCore, (core) => (isExempt(core) ? core : redactionMarker));
 
+const longMarkRun =
+  /[[\p{M}\u{FF9E}\u{FF9F}]--\u{034F}]{30}(?=[[\p{M}\u{FF9E}\u{FF9F}]--\u{034F}])/gv;
+
+export const toStreamSafeText = (text: string): string =>
+  text.replaceAll(longMarkRun, "$&\u{034F}");
+
 const removeCompleteNumbers = (text: string): string =>
-  text
-    .normalize("NFKC")
-    .replaceAll(/\p{Cf}/gu, "")
+  toStreamSafeText(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, ""))
     .replaceAll(/\p{White_Space}+/gu, " ")
     .trim()
     .replaceAll(letterFree, withoutCompleteNumber);

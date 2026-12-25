@@ -1,17 +1,20 @@
 import { erasureStoreHistory } from "~/erasure-store/erasure-store";
 import { maintenanceStoreHistory } from "~/maintenance/maintenance";
+import { userStoreHistory } from "~/user-store/user-store";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
-import { Config, Effect, Exit, FileSystem, Schema } from "effect";
+import { Config, Effect, Exit, FileSystem, Option, Schema, identity } from "effect";
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
+import { applicationObjects } from "~/test-support/store-image.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
+import type { StoreBaseline } from "./sqlite-contract";
 
 const criticalMigration = (message: string): boolean =>
   message.includes("component=sqlite operation=user state=migration-failed severity=critical");
 
-const probe = Effect.gen(function* () {
+const probeWith = Effect.fnUntraced(function* (baseline: Option.Option<StoreBaseline>) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
 
@@ -52,6 +55,13 @@ const probe = Effect.gen(function* () {
               MODE: { type: "text", value: mode },
               RELEASE: { type: "text", value: release },
               PROBE: { type: "durable-object", worker: "schema", exportName: "MigrationProbe" },
+              BASELINES: {
+                type: "json",
+                value: Option.toArray(baseline).map(({ markers, statements }) => ({
+                  markers: markers.map((marker) => ({ ...marker })),
+                  statements: [...statements],
+                })),
+              },
             },
             manifest: {
               mainModule: "index.mjs",
@@ -97,6 +107,78 @@ const probe = Effect.gen(function* () {
 
   return activate;
 });
+
+const probe = probeWith(Option.none());
+
+const StoredObjects = Schema.Array(
+  Schema.Struct({ type: Schema.String, name: Schema.String, sql: Schema.String })
+);
+
+const Columns = Schema.Array(Schema.Struct({ name: Schema.String }));
+
+const Literals = Schema.Array(Schema.Record(Schema.String, Schema.String));
+
+const Markers = Schema.Array(
+  Schema.Struct({
+    owner: Schema.String,
+    version: Schema.Int,
+    id: Schema.String,
+    checksum: Schema.String,
+    layout: Schema.String,
+  })
+);
+
+type Activation = Effect.Success<ReturnType<Effect.Success<typeof probe>>>;
+
+const captureBaseline = Effect.fnUntraced(function* ({ exec }: Activation) {
+  const objects = (yield* Schema.decodeUnknownEffect(StoredObjects)(
+    yield* exec(applicationObjects)
+  )).filter(({ name }) => name !== "store_migrations");
+
+  const tables = objects.filter(({ type }) => type === "table");
+
+  const insertions = yield* Effect.forEach(
+    tables,
+    Effect.fnUntraced(function* ({ name }) {
+      const columns = yield* Schema.decodeUnknownEffect(Columns)(
+        yield* exec(`SELECT name FROM pragma_table_xinfo('${name}') WHERE hidden=0`)
+      );
+
+      const names = columns.map((column) => `"${column.name}"`);
+
+      const rows = yield* Schema.decodeUnknownEffect(Literals)(
+        yield* exec(
+          `SELECT ${names.map((column) => `quote(${column}) AS ${column}`).join(",")} FROM "${name}"`
+        )
+      );
+
+      return rows.map(
+        (row) => `INSERT INTO "${name}"(${names.join(",")}) VALUES(${Object.values(row).join(",")})`
+      );
+    })
+  );
+
+  const markers = yield* Schema.decodeUnknownEffect(Markers)(
+    yield* exec("SELECT owner,version,id,checksum,layout FROM store_migrations ORDER BY version")
+  );
+
+  return {
+    markers,
+    statements: [
+      ...tables.map(({ sql }) => sql),
+      ...insertions.flat(),
+      ...objects.filter(({ type }) => type !== "table").map(({ sql }) => sql),
+    ],
+  } satisfies StoreBaseline;
+});
+
+const replay = Effect.fnUntraced(function* (mode: string) {
+  const activate = yield* probe;
+  const store = yield* activate(mode, "replay");
+  expect(yield* store.request).toBe(200);
+
+  return yield* captureBaseline(store);
+}, Effect.scoped);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("upgrades an idle store across skipped releases while preserving retained data", () =>
@@ -267,6 +349,98 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ).toEqual([{ layout: Hex.encode(new Uint8Array(digest)) }]);
     })
   );
+  test.effect("keeps the generated User store baseline equal to its replayed history", () =>
+    Effect.gen(function* () {
+      const replayed = yield* replay("userReplayed");
+
+      const generated = yield* Schema.encodeEffect(
+        Schema.fromJsonString(Schema.Unknown, { space: 2 })
+      )(replayed);
+
+      yield* native(() =>
+        expect(
+          `${generated}\n`,
+          "The User store baseline is stale. Run `bun run user-store:generate` and commit the result"
+        ).toMatchFileSnapshot("../../user-store/internal/store-baseline.generated.json")
+      );
+    })
+  );
+  test.effect("starts a new User store from the generated baseline in one attempt", () =>
+    Effect.gen(function* () {
+      const activate = yield* probe;
+      const store = yield* activate("userCurrent", "release");
+      expect(yield* store.request).toBe(200);
+      expect(yield* captureBaseline(store)).toEqual(userStoreHistory.baseline);
+      expect(yield* store.exec("SELECT version,attempts FROM store_migration_attempts")).toEqual([
+        { version: 1, attempts: 1 },
+      ]);
+    })
+  );
+
+  const editStep = (baseline: StoreBaseline): StoreBaseline => ({
+    ...baseline,
+    markers: baseline.markers.map((marker) => ({ ...marker, checksum: "edited" })),
+  });
+
+  const baselines = [
+    { standing: "current", captured: "latest", prepare: identity<StoreBaseline>, attempted: [1] },
+    {
+      standing: "behind its history",
+      captured: "oldest",
+      prepare: identity<StoreBaseline>,
+      attempted: [1, 2, 3],
+    },
+    {
+      standing: "from an edited history",
+      captured: "latest",
+      prepare: editStep,
+      attempted: [1, 2, 3],
+    },
+  ];
+
+  const testBaseline = ({
+    standing,
+    captured,
+    prepare,
+    attempted,
+  }: (typeof baselines)[number]): void => {
+    test.effect(`leaves a new store as replay does when its baseline is ${standing}`, () =>
+      Effect.gen(function* () {
+        const activate = yield* probeWith(Option.some(prepare(yield* replay(captured))));
+        const store = yield* activate("latest", "release");
+        expect(yield* store.request).toBe(200);
+        expect(yield* captureBaseline(store)).toEqual(yield* replay("latest"));
+        expect(
+          yield* store.exec("SELECT version FROM store_migration_attempts ORDER BY version")
+        ).toEqual(attempted.map((version) => ({ version })));
+      })
+    );
+  };
+
+  baselines.forEach(testBaseline);
+
+  test.effect("leaves a new store empty when its baseline builds another layout", () =>
+    Effect.gen(function* () {
+      const replayed = yield* replay("latest");
+
+      const activate = yield* probeWith(
+        Option.some({
+          ...replayed,
+          statements: [...replayed.statements, "CREATE TABLE unrecorded(value INTEGER) STRICT"],
+        })
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const store = yield* activate("latest", "broken");
+          expect(yield* store.request).toBe(503);
+        })
+      );
+
+      const inspection = yield* activate("inspect", "inspection");
+      expect(yield* captureBaseline(inspection)).toEqual({ markers: [], statements: [] });
+    })
+  );
   test.effect("preserves committed steps and a deterministic refusal across reconstruction", () =>
     Effect.gen(function* () {
       const activate = yield* probe;
@@ -311,52 +485,77 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
-  test.effect("waits one and five minutes between durably bounded transient attempts", () =>
-    Effect.gen(function* () {
-      const activate = yield* probe;
+  const transientStarts = [
+    {
+      start: "an interrupted step",
+      baseline: Effect.succeedNone,
+      version: 3,
+      applied: [{ version: 1 }, { version: 2 }],
+    },
+    {
+      start: "an interrupted baseline",
+      baseline: Effect.asSome(replay("latest")),
+      version: 1,
+      applied: [],
+    },
+  ];
 
-      const startBusyRelease = Effect.fnUntraced(function* (time: number) {
-        const broken = yield* activate("busy", "same-release", time);
-        expect(yield* broken.request).toBe(503);
-      }, Effect.scoped);
+  const testTransientAttempts = ({
+    start,
+    baseline,
+    version,
+    applied,
+  }: (typeof transientStarts)[number]): void => {
+    test.effect(`waits one and five minutes between durably bounded attempts at ${start}`, () =>
+      Effect.gen(function* () {
+        const activate = yield* probeWith(yield* baseline);
 
-      const inspectBusyRelease = Effect.fnUntraced(function* (attempts: number) {
-        const diagnostic = yield* activate("inspect", "inspection");
-        expect(
-          yield* diagnostic.exec(
-            "SELECT attempts,terminal FROM store_migration_attempts WHERE version=3"
-          )
-        ).toEqual([{ attempts, terminal: 0 }]);
-        expect(
-          yield* diagnostic.exec("SELECT version FROM store_migrations ORDER BY version")
-        ).toEqual([{ version: 1 }, { version: 2 }]);
-      }, Effect.scoped);
+        const startBusyRelease = Effect.fnUntraced(function* (time: number) {
+          const broken = yield* activate("busy", "same-release", time);
+          expect(yield* broken.request).toBe(503);
+        }, Effect.scoped);
 
-      yield* Effect.forEach(
-        [
-          [1000, 1],
-          [60999, 1],
-          [61000, 2],
-          [360999, 2],
-          [361000, 3],
-          [999999, 3],
-        ] as const,
-        Effect.fnUntraced(function* ([time, attempts]) {
-          yield* startBusyRelease(time);
-          yield* inspectBusyRelease(attempts);
-        }),
-        { discard: true }
-      );
+        const inspectBusyRelease = Effect.fnUntraced(function* (attempts: number) {
+          const diagnostic = yield* activate("inspect", "inspection");
+          expect(
+            yield* diagnostic.exec(
+              `SELECT attempts,terminal FROM store_migration_attempts WHERE version=${version}`
+            )
+          ).toEqual([{ attempts, terminal: 0 }]);
+          expect(
+            yield* diagnostic.exec("SELECT version FROM store_migrations ORDER BY version")
+          ).toEqual(applied);
+        }, Effect.scoped);
 
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const corrected = yield* activate("latest", "fixed", 999999);
-          expect(yield* corrected.request).toBe(200);
-          expect(yield* corrected.exec("SELECT value FROM result")).toEqual([{ value: 42 }]);
-        })
-      );
-    })
-  );
+        yield* Effect.forEach(
+          [
+            [1000, 1],
+            [60999, 1],
+            [61000, 2],
+            [360999, 2],
+            [361000, 3],
+            [999999, 3],
+          ] as const,
+          Effect.fnUntraced(function* ([time, attempts]) {
+            yield* startBusyRelease(time);
+            yield* inspectBusyRelease(attempts);
+          }),
+          { discard: true }
+        );
+
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const corrected = yield* activate("latest", "fixed", 999999);
+            expect(yield* corrected.request).toBe(200);
+            expect(yield* corrected.exec("SELECT value FROM result")).toEqual([{ value: 42 }]);
+          })
+        );
+      })
+    );
+  };
+
+  transientStarts.forEach(testTransientAttempts);
+
   test.effect("refuses uncharged attempts and never claims unexpected retained tables", () =>
     Effect.gen(function* () {
       const activate = yield* probe;

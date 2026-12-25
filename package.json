@@ -39,6 +39,7 @@
     "typecheck:oxlint": "node tools/depcruise/node_modules/typescript/bin/tsc --project scripts/oxlint/tsconfig.json --noEmit",
     "typecheck:depcruise": "node tools/depcruise/node_modules/typescript/bin/tsc --project tools/depcruise/tsconfig.json --noEmit",
     "contracts:generate": "bun run --cwd apps/server contracts:generate && bun run --cwd apps/server hosted-tools:generate && bun run --cwd apps/server telemetry:generate",
+    "user-store:generate": "bun run --cwd apps/server user-store:generate",
     "email-formats:generate": "bun run --cwd apps/server email-formats:generate",
     "email-formats:check": "bun run --cwd apps/server email-formats:check",
     "contracts:check:freshness": "bun run --cwd apps/server contracts:generate --check && bun run --cwd apps/server hosted-tools:generate --check && bun run --cwd apps/server telemetry:generate --check",

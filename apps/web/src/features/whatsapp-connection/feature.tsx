@@ -200,7 +200,3 @@ export const WhatsAppFirstPrompt = ({ children }: Readonly<{ children: ReactNode
   ) : (
     <WhatsAppConnectionPrompt />
   );
-
-WhatsAppConnectionPrompt.initialValue = (
-  standing: WhatsAppStanding
-): readonly [Atom.Atom<unknown>, unknown] => [whatsappStanding, standing];

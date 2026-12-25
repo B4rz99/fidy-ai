@@ -1,8 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { type Plugin, defineConfig, loadEnv } from "vite";
+import { type Plugin, type Rolldown, defineConfig, loadEnv } from "vite";
+import { Option } from "effect";
 import { serverClientBoundary } from "./server-client-boundary.ts";
-import { entryPreload } from "./entry-preload.ts";
+import { entryModules, entryPreload } from "./entry-preload.ts";
 
 const publicDirectory = (mode: string): string | false => {
   if (mode === "production") return "cloudflare/production";
@@ -28,7 +29,7 @@ const bootstrapCodeModule = (id: string): boolean => {
 
   return (
     bootstrapModules.some((suffix) => path.endsWith(suffix)) ||
-    /\/apps\/web\/src\/(?:main\.tsx|app\/(?:mount|entry-code|agent-code|provider-return)\.tsx?|features\/[^/]+\/code\.ts)$/u.test(
+    /\/apps\/web\/src\/(?:main\.tsx|app\/(?:mount|entry-code|agent-code|provider-return)\.tsx?|features\/(?!provider-link\/|whatsapp-connection\/)[^/]+\/code\.ts)$/u.test(
       path
     )
   );
@@ -67,6 +68,34 @@ const sharedPresentationModule = (id: string): boolean => {
     path.endsWith("/apps/web/src/ui/class-names.ts") ||
     /\/apps\/web\/src\/(?:ui\/components|transport|session|browser)\//u.test(path)
   );
+};
+
+const loginRoots = [...entryModules, "/src/app/login-page.tsx"].map((path) =>
+  Bun.fileURLToPath(new URL(`.${path}`, import.meta.url))
+);
+
+const loginModules = (graph: Rolldown.ChunkingContext): ReadonlySet<string> => {
+  const reached = new Set(loginRoots);
+
+  for (const id of reached) {
+    for (const imported of graph.getModuleInfo(id)?.importedIds ?? []) reached.add(imported);
+  }
+
+  return reached;
+};
+
+const splitAtLogin = (
+  loginChunk: string,
+  workspaceChunk: string
+): ((id: string, graph: Rolldown.ChunkingContext) => string) => {
+  let login = Option.none<ReadonlySet<string>>();
+
+  return (id, graph) => {
+    const modules = Option.getOrElse(login, () => loginModules(graph));
+    login = Option.some(modules);
+
+    return modules.has(id) ? loginChunk : workspaceChunk;
+  };
 };
 
 const installedPreconnect = (enabled: boolean): Plugin => ({
@@ -110,11 +139,11 @@ export default defineConfig(({ mode }) => ({
               test: /\/features\/(?:transactions\/(?:capture|detail|bulk-correction)|budgets\/editor|recurring\/(?:details|lifecycle|transaction-link|create-plan|creation-result|plan-form)|subscription\/(?:payment-details|daviplata-form|enrollment-controls|enrollment-decisions))\.tsx?$/u,
             },
             {
-              name: "react-ui",
+              name: splitAtLogin("react-ui", "workspace-react-ui"),
               test: /node_modules\/(?:react|react-dom|scheduler|use-sync-external-store|@floating-ui|@base-ui)\/(?!react\/combobox\/)/u,
             },
             {
-              name: "shared-presentation",
+              name: splitAtLogin("shared-presentation", "workspace-presentation"),
               minShareCount: 2,
               includeDependenciesRecursively: false,
               test: sharedPresentationModule,

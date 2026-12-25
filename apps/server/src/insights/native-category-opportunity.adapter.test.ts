@@ -150,6 +150,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             announcement: { kind: "suppressed", reason: "backfill" },
           })
         );
+        yield* owner.exec(
+          "INSERT INTO recurring_evaluation_records(kind,id,group_key,user_id,revision,phase,cursor_id,evaluated_revision,evaluated_at_ms,first_captured_at_ms,time_zone) SELECT 'progress','progress','',user_id,fact_revision,'complete','',fact_revision,?,first_captured_at_ms,time_zone FROM transaction_projection_state",
+          owner.now
+        );
         expect(yield* owner.exec("SELECT source FROM category_opportunities")).toEqual([]);
 
         const first = yield* chatWith(runtime, {

@@ -1,0 +1,189 @@
+import type { JSX } from "react";
+import { ScrollView, Switch, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { Button, Link } from "@/ui/button";
+import { Control } from "@/ui/control";
+import { decorative } from "@/ui/decorative";
+import { FaceIdIcon, FingerPrintIcon } from "@/ui/icon";
+import { NoticeView } from "@/ui/notice";
+import { Text } from "@/ui/text";
+import { usePalette } from "@/ui/theme";
+import { control, spacing } from "@/ui/tokens";
+import type { AppLockState, BiometryKind, LockNotice } from "./contract";
+
+type Copy = Readonly<{ offer: string; enable: string; unlock: string; setting: string }>;
+
+const copy: Readonly<Record<BiometryKind, Copy>> = {
+  "face-id": {
+    offer: "Protege Fidy con Face ID",
+    enable: "Activar Face ID",
+    unlock: "Desbloquear con Face ID",
+    setting: "Desbloquear con Face ID",
+  },
+  "touch-id": {
+    offer: "Protege Fidy con Touch ID",
+    enable: "Activar Touch ID",
+    unlock: "Desbloquear con Touch ID",
+    setting: "Desbloquear con Touch ID",
+  },
+  fingerprint: {
+    offer: "Protege Fidy con tu huella",
+    enable: "Activar huella",
+    unlock: "Desbloquear con tu huella",
+    setting: "Desbloquear con huella",
+  },
+};
+
+const settingIconSize = 24;
+
+const rowPressedOpacity = 0.6;
+
+const switchThumb = "#FFFFFF";
+
+const Notice = ({ notice, retry }: Readonly<{ notice: LockNotice; retry: string }>): JSX.Element =>
+  notice === "NotConfirmed" ? (
+    <NoticeView tone="error" title="No pudimos confirmar que eres tú" body={retry} />
+  ) : (
+    <NoticeView
+      tone="error"
+      title="No pudimos cerrar sesión"
+      body="Revisa tu conexión e inténtalo de nuevo."
+    />
+  );
+
+export const OfferScreen = ({
+  state,
+  onAnswer,
+}: Readonly<{ state: AppLockState; onAnswer: (accepted: boolean) => void }>): JSX.Element => (
+  <Screen id="lock-offer">
+    <Mascot />
+    <Heading title={copy[state.kind].offer} />
+    {state.notice === undefined ? null : (
+      <Notice notice={state.notice} retry="Vuelve a intentarlo." />
+    )}
+    <Button kind="primary" label={copy[state.kind].enable} onPress={() => onAnswer(true)} />
+    <View style={{ alignItems: "center" }}>
+      <Link accessibilityRole="button" onPress={() => onAnswer(false)}>
+        Ahora no
+      </Link>
+    </View>
+  </Screen>
+);
+
+export const LockScreen = ({
+  state,
+  onUnlock,
+  onLogout,
+}: Readonly<{
+  state: AppLockState;
+  onUnlock: () => void;
+  onLogout: () => void;
+}>): JSX.Element => (
+  <Screen id="locked">
+    <Mascot />
+    <Heading title="Desbloquea Fidy" />
+    {state.notice === undefined ? null : (
+      <Notice notice={state.notice} retry="Vuelve a intentarlo o cierra sesión." />
+    )}
+    <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
+    <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
+      <Link accessibilityRole="button" onPress={onLogout}>
+        Cerrar sesión
+      </Link>
+    </View>
+  </Screen>
+);
+
+export const Cover = (): JSX.Element => (
+  <Screen id="cover">
+    <Mascot />
+  </Screen>
+);
+
+const UnlockSetting = ({
+  state,
+  onChange,
+}: Readonly<{ state: AppLockState; onChange: (enabled: boolean) => void }>): JSX.Element => {
+  const palette = usePalette();
+  const Icon = state.kind === "face-id" ? FaceIdIcon : FingerPrintIcon;
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.md,
+        minHeight: control.recordRowHeight,
+        paddingVertical: spacing.sm,
+      }}
+    >
+      <Icon size={settingIconSize} color={palette.text} />
+      <Text variant="body" tone="primary" style={{ flex: 1 }} {...decorative}>
+        {copy[state.kind].setting}
+      </Text>
+      <Switch
+        testID="unlock-setting"
+        accessibilityLabel={copy[state.kind].setting}
+        value={state.setting === "On"}
+        onValueChange={onChange}
+        thumbColor={switchThumb}
+        trackColor={{ true: palette.primary, false: palette.disabledFill }}
+        ios_backgroundColor={palette.disabledFill}
+        style={{ alignSelf: "center" }}
+      />
+    </View>
+  );
+};
+
+export const SettingsScreen = ({
+  state,
+  onChangeUnlock,
+  onLogout,
+}: Readonly<{
+  state: AppLockState;
+  onChangeUnlock: (enabled: boolean) => void;
+  onLogout: () => void;
+}>): JSX.Element => {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <ScrollView
+      testID="settings"
+      style={{ flex: 1, backgroundColor: palette.canvas }}
+      contentContainerStyle={{
+        gap: spacing.md,
+        paddingHorizontal: screenPadding,
+        paddingBottom: insets.bottom + spacing.lg,
+      }}
+    >
+      <Heading title="Ajustes" />
+      {state.notice === undefined ? null : (
+        <Notice notice={state.notice} retry="Vuelve a intentarlo." />
+      )}
+      <View>
+        {state.setting === "Unavailable" ? null : (
+          <>
+            <UnlockSetting state={state} onChange={onChangeUnlock} />
+            <View style={{ height: 1, backgroundColor: palette.border }} />
+          </>
+        )}
+        <Control
+          testID="logout"
+          accessibilityRole="button"
+          onPress={onLogout}
+          style={({ pressed }) => ({
+            minHeight: control.recordRowHeight,
+            justifyContent: "center",
+            opacity: pressed ? rowPressedOpacity : 1,
+          })}
+        >
+          <Text variant="body" tone="primary">
+            Cerrar sesión
+          </Text>
+        </Control>
+      </View>
+    </ScrollView>
+  );
+};

@@ -29,4 +29,6 @@ the model.
   after its WebSession retired is written only to that retired registry. A page that arrives after
   a reload replaced the history is dropped.
 
+The profile button in the header opens Ajustes, which belongs to the [app lock](../app-lock/FEATURE.md).
+
 Commands: `period <DashboardPeriod>`, `category <CategoryId>` and `more` (load the next page).

@@ -2,8 +2,14 @@
 
 The app's WebSession owner. It starts an app pairing, runs the approval step its caller supplies,
 redeems the pairing, keeps the returned bearer in secure storage, projects the signed-in User into
-`sessionAtom`, and retires everything on logout. Secure storage supplies the bearer to transport
-through `BearerSource`.
+`sessionAtom`, and retires everything on logout. `BearerCustody` sits between secure storage and
+everything that uses the bearer, and supplies it to transport through `BearerSource`.
+
+- Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer only
+  after the gate has opened in this run of the app; transport and the owner read that. `stored`
+  ignores the gate and serves two callers: logout, which must revoke the WebSession even when the app
+  is locked, and the check that refuses a second login. A new bearer is never protected. The
+  [app lock](../features/app-lock/FEATURE.md) decides when the gate opens and closes.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay

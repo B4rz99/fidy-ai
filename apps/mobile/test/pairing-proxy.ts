@@ -22,6 +22,8 @@ export const limited: Answer = () =>
     Response.json({ error: { code: "rate_limited", retryAfterSeconds: 60 } }, { status: 429 })
   );
 
+export const unavailable: Answer = () => Effect.sync(() => new Response(null, { status: 503 }));
+
 export const undecodable: Answer = () => Effect.sync(() => Response.json({ status: "unknown" }));
 
 export const invalidBody = Schema.encodeSync(BrowserLoginPairingInvalidApi)(

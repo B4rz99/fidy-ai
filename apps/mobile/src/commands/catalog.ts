@@ -1,4 +1,6 @@
 import { Effect, Match, Predicate, Schema } from "effect";
+import { AppLockCommand, AppLockState } from "@/features/app-lock/contract";
+import { AppLockModel } from "@/features/app-lock/model";
 import {
   AuthenticationCommand,
   AuthenticationState,
@@ -14,6 +16,7 @@ import { WebSessionOwner } from "@/session/owner";
 
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
 import { AppleSignIns } from "./apple-sign-in.fixture";
+import { Sensor, SensorAnswer } from "./biometrics.fixture";
 import { ProviderSheets } from "./provider-sheet.fixture";
 import { continueWithWhatsAppAs } from "./whatsapp.fixture";
 
@@ -29,6 +32,8 @@ export const Continue = Schema.TaggedStruct("continue", { provider: Provider, as
 
 export const ContinueWithWhatsApp = Schema.TaggedStruct("whatsapp", { as: FixtureName });
 
+export const SensorAnswers = Schema.TaggedStruct("sensor", { answer: SensorAnswer });
+
 export const RecoveryCodeSaved = Schema.TaggedStruct("saved", {});
 
 export const AppCommand = Schema.Union([
@@ -40,6 +45,8 @@ export const AppCommand = Schema.Union([
   Continue,
   ContinueWithWhatsApp,
   RecoveryCodeSaved,
+  SensorAnswers,
+  ...AppLockCommand.members,
   ...DashboardCommand.members,
 ]);
 
@@ -48,6 +55,7 @@ export type AppCommand = typeof AppCommand.Type;
 export const AppState = Schema.Struct({
   session: SessionState,
   authentication: AuthenticationState,
+  lock: AppLockState,
   route: AppRoute,
   dashboard: DashboardState,
   feed: FeedState,
@@ -60,6 +68,8 @@ export type AppServices =
   | LoginApproval
   | ProviderSheets
   | AppleSignIns
+  | Sensor
+  | AppLockModel
   | Navigator
   | DashboardModel
   | AuthenticationModel;
@@ -83,6 +93,8 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
   const authentication = yield* AuthenticationModel;
   const sheets = yield* ProviderSheets;
   const apples = yield* AppleSignIns;
+  const sensor = yield* Sensor;
+  const lock = yield* AppLockModel;
 
   yield* Match.value(command).pipe(
     Match.tagsExhaustive({
@@ -91,7 +103,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
           owner.login(({ publicCode }) => approval.approve(publicCode, as), "final"),
           dashboard.reload
         ),
-      logout: () => owner.logout,
+      logout: () => lock.logout,
       intent: ({ intent }) => authentication.chooseIntent(intent),
       consent: ({ accepted }) => authentication.acceptConsent(accepted),
       continue: ({ provider, as }) =>
@@ -103,6 +115,11 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       cancel: () => authentication.cancel,
       saved: () => authentication.acknowledgeRecoveryCode,
       state: () => owner.state,
+      sensor: ({ answer }) => sensor.answerWith(answer),
+      unlock: () => lock.unlock,
+      protection: ({ enabled }) => lock.setUnlock(enabled),
+      offer: ({ accepted }) => lock.answerOffer(accepted),
+      presence: ({ presence }) => lock.changePresence(presence),
       open: ({ route }) => navigator.open(route),
       period: ({ period }) => dashboard.selectPeriod(period),
       category: ({ category }) => dashboard.openCategory(category),
@@ -110,9 +127,14 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
     })
   );
 
+  const session = yield* owner.state;
+
+  yield* lock.refresh;
+
   return {
-    session: yield* owner.state,
+    session,
     authentication: yield* authentication.state,
+    lock: yield* lock.state,
     ...(yield* settle),
     route: yield* navigator.current,
   };

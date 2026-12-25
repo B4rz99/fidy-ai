@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: Show the setting and open the app again
+---
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000
+- tapOn:
+    id: "open-settings"
+- assertVisible: "Ajustes"
+- assertVisible:
+    id: "unlock-setting"
+- assertVisible: "Cerrar sesión"
+- takeScreenshot: 31-settings
+- stopApp
+- openLink: "fidy://expo-development-client/?url=${DEV_SERVER}&__expo_disable_onboarding=1&__expo_disable_auto_launch=1&__expo_disable_fab=1"

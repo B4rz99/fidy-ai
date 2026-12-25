@@ -11,10 +11,19 @@ import {
   Logout,
   Open,
   RecoveryCodeSaved,
+  SensorAnswers,
   State,
 } from "@/commands/catalog";
 import { bridgePort } from "@/bridge/protocol";
+import { SensorAnswer } from "@/commands/biometrics.fixture";
 import { FixtureName, postToFixture } from "@/commands/login-approval.fixture";
+import {
+  AnswerOffer,
+  ChangePresence,
+  Presence,
+  SetUnlock,
+  Unlock,
+} from "@/features/app-lock/contract";
 import {
   AcceptConsent,
   Cancel,
@@ -23,7 +32,7 @@ import {
   LoginMethod,
 } from "@/features/authentication/contract";
 import { MoreTransactions, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
-import { TabName, tabRoute } from "@/navigation/routes";
+import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { CommandReply, defaultSocket, sendCommand, serveHost } from "./host";
@@ -40,10 +49,15 @@ const usage = `Usage:
   fidy-app [--remote] continue whatsapp --as <alice|bob|dismiss>
   fidy-app [--remote] cancel
   fidy-app [--remote] saved
-  fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
+  fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente|ajustes>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
   fidy-app [--remote] category <CategoryId>
   fidy-app [--remote] more
+  fidy-app [--remote] unlock
+  fidy-app [--remote] offer <accept|decline>
+  fidy-app [--remote] protection <on|off>
+  fidy-app [--remote] presence <active|inactive|background>
+  fidy-app sensor <match|mismatch|cancel|wait|unenrolled>
   fidy-app seed --as <alice|bob> --ledger <full|worst-case|history>
 
 --remote drives the development build running in a simulator instead of the headless host.`;
@@ -92,7 +106,9 @@ const host = Effect.gen(function* () {
 const argument = <A>(schema: Schema.Decoder<A>, value: unknown): Option.Option<A> =>
   Schema.decodeUnknownOption(schema)(value);
 
-const ConsentAnswer = Schema.Literals(["accept", "decline"]);
+const Answer = Schema.Literals(["accept", "decline"]);
+
+const Toggle = Schema.Literals(["on", "off"]);
 
 type CommandParser = (input: ReadonlyArray<string>) => Option.Option<AppCommand>;
 
@@ -105,7 +121,7 @@ const commandParsers = new Map<string, CommandParser>([
   [
     "open",
     ([, value]): Option.Option<AppCommand> =>
-      argument(TabName, value).pipe(Option.map((tab) => Open.make({ route: tabRoute(tab) }))),
+      argument(RouteName, value).pipe(Option.map((name) => Open.make({ route: routeNamed(name) }))),
   ],
   [
     "period",
@@ -125,9 +141,32 @@ const commandParsers = new Map<string, CommandParser>([
   [
     "consent",
     ([, value]): Option.Option<AppCommand> =>
-      Option.map(argument(ConsentAnswer, value), (answer) =>
+      Option.map(argument(Answer, value), (answer) =>
         AcceptConsent.make({ accepted: answer === "accept" })
       ),
+  ],
+  ["unlock", (): Option.Option<AppCommand> => Option.some(Unlock.make({}))],
+  [
+    "offer",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(Answer, value), (answer) =>
+        AnswerOffer.make({ accepted: answer === "accept" })
+      ),
+  ],
+  [
+    "protection",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(Toggle, value), (toggle) => SetUnlock.make({ enabled: toggle === "on" })),
+  ],
+  [
+    "presence",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(Presence, value), (presence) => ChangePresence.make({ presence })),
+  ],
+  [
+    "sensor",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.map(argument(SensorAnswer, value), (answer) => SensorAnswers.make({ answer })),
   ],
   [
     "continue",

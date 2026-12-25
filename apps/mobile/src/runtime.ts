@@ -3,8 +3,10 @@ import { Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import { type AppCore, appCore } from "./composition";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
+import { Sensor } from "@/commands/biometrics.fixture";
 import { LoginApproval } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
+import { type Biometrics, OfferAnswer } from "@/features/app-lock/contract";
 import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
 import { Navigator } from "@/navigation/navigator";
 import { ApiOrigin } from "@/session/owner";
@@ -22,6 +24,9 @@ export type HeadlessApp =
   | LoginApproval
   | ProviderSheets
   | AppleSignIns
+  | Sensor
+  | Biometrics
+  | OfferAnswer
   | ExternalPage
   | RecoveryClipboard
   | Navigator
@@ -38,6 +43,8 @@ export const headlessAppStoringIn = ({
     Layer.provideMerge(LoginApproval.layer(fixtureOrigin)),
     Layer.provideMerge(ProviderSheets.fixture),
     Layer.provideMerge(AppleSignIns.layer(fixtureOrigin)),
+    Layer.provideMerge(Sensor.fixture),
+    Layer.provideMerge(OfferAnswer.memory),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(storage),

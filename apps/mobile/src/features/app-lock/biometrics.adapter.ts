@@ -1,0 +1,57 @@
+import { Effect, Layer } from "effect";
+import * as LocalAuthentication from "expo-local-authentication";
+import { Platform } from "react-native";
+import { Biometrics, type BiometryKind, Unconfirmed } from "./contract";
+
+const dismissals: ReadonlySet<string> = new Set(["user_cancel", "system_cancel", "app_cancel"]);
+
+const answered = <A>(ask: () => Promise<A>, otherwise: A): Effect.Effect<A> =>
+  Effect.tryPromise(ask).pipe(
+    Effect.catch((cause) =>
+      Effect.logWarning("The phone's biometrics did not answer", cause).pipe(Effect.as(otherwise))
+    )
+  );
+
+const appleKind = answered(LocalAuthentication.supportedAuthenticationTypesAsync, []).pipe(
+  Effect.map((types): BiometryKind =>
+    types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT) ? "touch-id" : "face-id"
+  )
+);
+
+const strongEnrolled = answered(
+  LocalAuthentication.getEnrolledLevelAsync,
+  LocalAuthentication.SecurityLevel.NONE
+).pipe(Effect.map((level) => level === LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG));
+
+const confirm = Effect.tryPromise(() =>
+  LocalAuthentication.authenticateAsync({
+    promptMessage: "Desbloquea Fidy",
+    cancelLabel: "Cancelar",
+    fallbackLabel: "",
+    disableDeviceFallback: true,
+    biometricsSecurityLevel: "strong",
+  })
+).pipe(
+  Effect.tapError((cause) => Effect.logWarning("The biometric prompt did not open", cause)),
+  Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
+  Effect.flatMap((result) =>
+    result.success
+      ? Effect.void
+      : Effect.fail(
+          Unconfirmed.make({ reason: dismissals.has(result.error) ? "Cancelled" : "Failed" })
+        )
+  )
+);
+
+export const nativeBiometrics: Layer.Layer<Biometrics> = Layer.succeed(
+  Biometrics,
+  Biometrics.of(
+    Platform.OS === "android"
+      ? { kind: Effect.succeed("fingerprint"), enrolled: strongEnrolled, confirm }
+      : {
+          kind: appleKind,
+          enrolled: answered(LocalAuthentication.isEnrolledAsync, false),
+          confirm,
+        }
+  )
+);

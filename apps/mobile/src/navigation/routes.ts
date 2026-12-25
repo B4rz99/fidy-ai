@@ -18,12 +18,18 @@ export const Presupuestos = Schema.TaggedStruct("presupuestos", {});
 
 export const Asistente = Schema.TaggedStruct("asistente", {});
 
-export const AppRoute = Schema.Union([Inicio, Movimientos, Registrar, Presupuestos, Asistente]);
+export const Ajustes = Schema.TaggedStruct("ajustes", {});
+
+export const TabRoute = Schema.Union([Inicio, Movimientos, Registrar, Presupuestos, Asistente]);
+
+export type TabRoute = typeof TabRoute.Type;
+
+export const AppRoute = Schema.Union([...TabRoute.members, Ajustes]);
 
 export type AppRoute = typeof AppRoute.Type;
 
 type TabEntry = Readonly<{
-  name: AppRoute["_tag"];
+  name: TabRoute["_tag"];
   pathname: `/${string}`;
   label: string;
   hiddenLabel: boolean;
@@ -89,6 +95,7 @@ export const routeHref = (route: AppRoute): string =>
 
       return query === "" ? tabOf(_tag).pathname : `${tabOf(_tag).pathname}?${query}`;
     }),
+    Match.tag("ajustes", () => "/ajustes"),
     Match.orElse(({ _tag }) => tabOf(_tag).pathname)
   );
 
@@ -97,7 +104,7 @@ const decodeFilter = Schema.decodeUnknownOption(MovimientosFilter);
 export const movimientosFilterAt = (params: unknown): typeof MovimientosFilter.Type =>
   Option.getOrElse(decodeFilter(params), () => ({}));
 
-const tabRoutes: Readonly<Record<TabName, AppRoute>> = {
+const tabRoutes: Readonly<Record<TabName, TabRoute>> = {
   inicio: Inicio.make({}),
   movimientos: Movimientos.make({}),
   registrar: Registrar.make({}),
@@ -105,7 +112,10 @@ const tabRoutes: Readonly<Record<TabName, AppRoute>> = {
   asistente: Asistente.make({}),
 };
 
-export const tabRoute = (tab: TabName): AppRoute => tabRoutes[tab];
+export const RouteName = Schema.Literals([...TabName.literals, "ajustes"]);
+
+export const routeNamed = (name: typeof RouteName.Type): AppRoute =>
+  name === "ajustes" ? Ajustes.make({}) : tabRoutes[name];
 
 export const routeAt = (
   location: Readonly<{ pathname: string; params: unknown }>

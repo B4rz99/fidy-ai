@@ -4,9 +4,11 @@ import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
+import { OfferAnswer } from "@/features/app-lock/contract";
 import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
+import { Sensor } from "@/commands/biometrics.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
@@ -116,6 +118,8 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provideMerge(LoginApproval.layer(server.fixtures)),
     Layer.provideMerge(ProviderSheets.fixture),
     Layer.provideMerge(AppleSignIns.layer(server.fixtures)),
+    Layer.provideMerge(Sensor.fixture),
+    Layer.provideMerge(OfferAnswer.memory),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(SecureStorage.memory),

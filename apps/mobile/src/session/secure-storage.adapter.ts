@@ -1,17 +1,21 @@
 import { AuthenticatedAppPairing } from "@fidy/server/client";
-import { Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import * as SecureStore from "expo-secure-store";
 import { SessionFailure } from "./contract";
 import { SecureStorage } from "./secure-storage";
 import { failureDiagnostic } from "@/transport/diagnostics";
 
-const bearerKey = "fidy.websession";
+const sessionKey = "fidy.websession";
 
 const keychain: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
-const decodeBearer = Schema.decodeUnknownOption(AuthenticatedAppPairing.fields.session);
+const StoredValue = Schema.fromJsonString(
+  Schema.Struct({ bearer: AuthenticatedAppPairing.fields.session, gated: Schema.Boolean })
+);
+
+const decodeSession = Schema.decodeUnknownOption(StoredValue);
 
 const reportedFailure =
   (operation: string) =>
@@ -21,19 +25,20 @@ const reportedFailure =
 export const nativeSecureStorage: Layer.Layer<SecureStorage> = Layer.succeed(
   SecureStorage,
   SecureStorage.of({
-    read: Effect.tryPromise(() => SecureStore.getItemAsync(bearerKey, keychain)).pipe(
-      Effect.map((stored) => Option.flatMap(Option.fromNullishOr(stored), decodeBearer)),
+    read: Effect.tryPromise(() => SecureStore.getItemAsync(sessionKey, keychain)).pipe(
+      Effect.map((stored) => Option.flatMap(Option.fromNullishOr(stored), decodeSession)),
       Effect.tapError(reportedFailure("read")),
       Effect.orElseSucceed(Option.none)
     ),
-    write: (bearer) =>
-      Effect.tryPromise(() =>
-        SecureStore.setItemAsync(bearerKey, Redacted.value(bearer), keychain)
-      ).pipe(
+    write: (session) =>
+      Schema.encodeEffect(StoredValue)(session).pipe(
+        Effect.flatMap((value) =>
+          Effect.tryPromise(() => SecureStore.setItemAsync(sessionKey, value, keychain))
+        ),
         Effect.tapError(reportedFailure("write")),
         Effect.mapError(() => SessionFailure.make({ reason: "Unavailable" }))
       ),
-    remove: Effect.tryPromise(() => SecureStore.deleteItemAsync(bearerKey, keychain)).pipe(
+    remove: Effect.tryPromise(() => SecureStore.deleteItemAsync(sessionKey, keychain)).pipe(
       Effect.catch(reportedFailure("removal"))
     ),
   })

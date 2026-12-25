@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Effect, Path, Schema } from "effect";
+import { Effect, Path, type PlatformError, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { appIds } from "../app.config";
 
@@ -10,6 +10,8 @@ const Platform = Schema.Literals(["ios", "android"]);
 type Platform = typeof Platform.Type;
 
 const devServer = "http%3A%2F%2F127.0.0.1%3A8081";
+
+type SmokeServices = ChildProcessSpawner.ChildProcessSpawner | Path.Path;
 
 class SmokeFailure extends Schema.TaggedError<SmokeFailure, { readonly brand: unique symbol }>()(
   "SmokeFailure",
@@ -37,6 +39,75 @@ const step = Effect.fn("smokeStep")(function* (
   if ((yield* child.exitCode) !== 0) return yield* SmokeFailure.make({ step: name });
 }, Effect.scoped);
 
+type Command = readonly [command: string, ...args: ReadonlyArray<string>];
+
+type Sensor = Readonly<{
+  forget: ReadonlyArray<Command>;
+  enroll: ReadonlyArray<Command>;
+  refuse: ReadonlyArray<Command>;
+  match: ReadonlyArray<Command>;
+}>;
+
+const notify = (...args: ReadonlyArray<string>): Command => [
+  "xcrun",
+  "simctl",
+  "spawn",
+  "booted",
+  "notifyutil",
+  ...args,
+];
+
+const enrollment = (state: "0" | "1"): ReadonlyArray<Command> => [
+  notify("-s", "com.apple.BiometricKit.enrollmentChanged", state),
+  notify("-p", "com.apple.BiometricKit.enrollmentChanged"),
+];
+
+const devicePin = "1111";
+
+const touchesToEnroll = 8;
+
+const touch = (finger: "1" | "2"): ReadonlyArray<Command> => [
+  ["adb", "emu", "finger", "touch", finger],
+  ["sleep", "1"],
+  ["adb", "emu", "finger", "remove"],
+  ["sleep", "1"],
+];
+
+const systemSettings = (flow: string): Command => [
+  "maestro",
+  "test",
+  "--platform",
+  "android",
+  "--test-output-dir",
+  "test-results/maestro",
+  "-e",
+  `PIN=${devicePin}`,
+  flow,
+];
+
+const sensors: Readonly<Record<Platform, Sensor>> = {
+  ios: {
+    forget: [["xcrun", "simctl", "keychain", "booted", "reset"], ...enrollment("0")],
+    enroll: enrollment("1"),
+    refuse: [notify("-p", "com.apple.BiometricKit_Sim.pearl.nomatch")],
+    match: [notify("-p", "com.apple.BiometricKit_Sim.pearl.match")],
+  },
+  android: {
+    forget: [["adb", "shell", `locksettings clear --old ${devicePin} || true`]],
+    enroll: [
+      ["adb", "shell", "svc", "power", "stayon", "true"],
+      ["adb", "shell", "locksettings", "set-pin", devicePin],
+      ["adb", "shell", "am", "start", "-a", "android.settings.FINGERPRINT_ENROLL"],
+      systemSettings("maestro/fingerprint-start.yaml"),
+      ...Array.from({ length: touchesToEnroll }, () => touch("1")).flat(),
+      systemSettings("maestro/fingerprint-added.yaml"),
+      ["adb", "shell", "am", "start", "-n", `${appIds.android}/.MainActivity`],
+    ],
+    refuse: touch("2"),
+    match: touch("1"),
+  },
+};
+
 const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   const appId = appIds[platform];
 
@@ -55,6 +126,14 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
 
   const app = (args: ReadonlyArray<string>): ReadonlyArray<string> => ["cli/main.ts", ...args];
 
+  const sense = (
+    answer: keyof Sensor
+  ): Effect.Effect<void, SmokeFailure | PlatformError.PlatformError, SmokeServices> =>
+    Effect.forEach(sensors[platform][answer], ([command, ...args]) =>
+      step(`sensor ${answer}`, command, args)
+    ).pipe(Effect.asVoid);
+
+  yield* sense("forget");
   yield* step("seed", process.execPath, app(["seed", "--as", "alice", "--ledger", "full"]));
 
   if (platform === "android") {
@@ -70,6 +149,18 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   yield* step("WhatsApp login", "maestro", maestro("maestro/login-whatsapp.yaml"));
   yield* step("WhatsApp logout", process.execPath, app(["--remote", "logout"]));
   yield* step("signup", "maestro", maestro("maestro/signup.yaml"));
+  yield* sense("enroll");
+  yield* step("signup logout", process.execPath, app(["--remote", "logout"]));
+  yield* step("unlock offer", "maestro", maestro("maestro/unlock-offer.yaml"));
+  yield* sense("match");
+  yield* step("unlock setting", "maestro", maestro("maestro/unlock-reopen.yaml"));
+  yield* step("locked state", process.execPath, app(["--remote", "state"]));
+  yield* sense("refuse");
+  yield* step("locked", "maestro", maestro("maestro/unlock-locked.yaml"));
+  yield* sense("match");
+  yield* step("unlocked", "maestro", maestro("maestro/unlock-opened.yaml"));
+  yield* step("unlock logout", process.execPath, app(["--remote", "logout"]));
+  yield* sense("forget");
 });
 
 Schema.decodeUnknownEffect(Platform)(Bun.argv[2] ?? "ios").pipe(

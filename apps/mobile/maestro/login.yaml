@@ -13,5 +13,5 @@ name: Login
 - tapOn: "Continuar como alice"
 - extendedWaitUntil:
     visible:
-      id: "inicio"
+      id: "inicio|lock-offer"
     timeout: 30000

@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Stay locked without the User
+---
+- extendedWaitUntil:
+    visible: "Cancelar"
+    timeout: 60000
+- tapOn: "Cancelar"
+- extendedWaitUntil:
+    visible:
+      id: "locked"
+    timeout: 30000
+- assertVisible: "Desbloquea Fidy"
+- assertVisible: "Cerrar sesión"
+- assertNotVisible:
+    id: "inicio|login"
+- takeScreenshot: 32-locked
+- tapOn: "Desbloquear con .*"

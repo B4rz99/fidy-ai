@@ -6,6 +6,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
 import { Inicio } from "@/navigation/routes";
+import type { AppLockState } from "@/features/app-lock/contract";
 import { choosingLogin } from "@/features/authentication/contract";
 import { SignedIn, SignedInUser, signedOut } from "@/session/contract";
 import { WebSessionOwner, sessionAtom } from "@/session/owner";
@@ -15,6 +16,13 @@ import { type LocalServer, LocalServerProcess, localServer } from "./local-serve
 import { CommandReply } from "../cli/host";
 
 const CommandOutput = Schema.fromJsonString(CommandReply);
+
+const unlockUnavailable: AppLockState = {
+  screen: "None",
+  kind: "face-id",
+  setting: "Unavailable",
+  covered: false,
+};
 
 const Projection = Schema.fromJsonString(Schema.Unknown);
 
@@ -163,6 +171,7 @@ it.layer(
       const loggedOut = succeeded({
         session: signedOut,
         authentication: choosingLogin,
+        lock: unlockUnavailable,
         route: Inicio.make({}),
         dashboard: DashboardSignedOut.make({}),
         feed: FeedSignedOut.make({}),

@@ -14,5 +14,5 @@ name: Launch the development build
           optional: true
 - extendedWaitUntil:
     visible:
-      id: "inicio|login"
+      id: "inicio|login|locked"
     timeout: 180000

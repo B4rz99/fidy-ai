@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+name: Open Inicio once unlocked
+---
+- extendedWaitUntil:
+    visible:
+      text: "Gastos .*"
+    timeout: 30000
+- assertNotVisible:
+    id: "locked"
+- takeScreenshot: 33-unlocked

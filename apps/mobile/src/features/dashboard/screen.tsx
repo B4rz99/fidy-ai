@@ -15,6 +15,7 @@ import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryEmoji } from "@/ui/category-tone";
 import { Control } from "@/ui/control";
+import { UserCircleIcon } from "@/ui/icon";
 import { MenuPicker } from "@/ui/menu-picker";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
@@ -39,6 +40,7 @@ export type DashboardScreenProps = Readonly<{
   onSelectPeriod: (period: DashboardPeriod) => void;
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
+  onOpenSettings: () => void;
 }>;
 
 const stackedFontScale = 1.5;
@@ -53,12 +55,39 @@ const Overline = ({ children }: Readonly<{ children: string }>): JSX.Element => 
   </Text>
 );
 
+const profileIconSize = 24;
+
+const ProfileButton = ({ onPress }: Readonly<{ onPress: () => void }>): JSX.Element => {
+  const palette = usePalette();
+
+  return (
+    <Control
+      testID="open-settings"
+      accessibilityRole="button"
+      accessibilityLabel="Ajustes"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: control.minimumHeight,
+        height: control.minimumHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: rounded.full,
+        backgroundColor: pressed ? palette.secondaryPressed : "transparent",
+      })}
+    >
+      <UserCircleIcon size={profileIconSize} color={palette.text} />
+    </Control>
+  );
+};
+
 const Header = ({
   caption,
   trailing,
+  onOpenSettings,
 }: Readonly<{
   caption: Option.Option<string>;
   trailing: ReactNode;
+  onOpenSettings: () => void;
 }>): JSX.Element => {
   const stacked = useStacked();
 
@@ -92,6 +121,7 @@ const Header = ({
         }}
       >
         {trailing}
+        <ProfileButton onPress={onOpenSettings} />
       </View>
     </View>
   );
@@ -555,9 +585,11 @@ const Summary = ({
     </>
   );
 
-const SignedOutTop = (): JSX.Element => (
+const SignedOutTop = ({
+  onOpenSettings,
+}: Pick<DashboardScreenProps, "onOpenSettings">): JSX.Element => (
   <>
-    <Header caption={Option.none()} trailing={<></>} />
+    <Header caption={Option.none()} trailing={<></>} onOpenSettings={onOpenSettings} />
     <Text variant="body" tone="secondary">
       Inicia sesión para ver tu resumen.
     </Text>
@@ -580,20 +612,23 @@ const PeriodMenu = ({
   />
 );
 
+type TopProps = Omit<DashboardScreenProps, "feed" | "refreshing" | "onRetryFeed" | "onLoadMore">;
+
 const Top = ({
   state,
   onRefresh,
   onSelectPeriod,
-  onOpenCategory,
-  onOpenHistory,
-}: Pick<
-  DashboardScreenProps,
-  "state" | "onRefresh" | "onSelectPeriod" | "onOpenCategory" | "onOpenHistory"
->): JSX.Element => {
+  onOpenSettings,
+  ...cards
+}: TopProps): JSX.Element => {
   const palette = usePalette();
 
   const menu = (period: DashboardPeriod): JSX.Element => (
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
+  );
+
+  const header = (caption: Option.Option<string>, trailing: ReactNode): JSX.Element => (
+    <Header caption={caption} trailing={trailing} onOpenSettings={onOpenSettings} />
   );
 
   const loaded = (
@@ -602,22 +637,22 @@ const Top = ({
     refreshFailed: boolean
   ): JSX.Element => (
     <>
-      <Header caption={Option.some(summary.period)} trailing={trailing} />
+      {header(Option.some(summary.period), trailing)}
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
-      <Summary summary={summary} onOpenCategory={onOpenCategory} onOpenHistory={onOpenHistory} />
+      <Summary summary={summary} {...cards} />
     </>
   );
 
   return Match.value(state).pipe(
     Match.tagsExhaustive({
-      SignedOut: () => <SignedOutTop />,
+      SignedOut: () => <SignedOutTop onOpenSettings={onOpenSettings} />,
       Loading: ({ period, previous }) =>
         Option.match(previous, {
           onNone: () => (
             <>
-              <Header caption={Option.none()} trailing={menu(period)} />
+              {header(Option.none(), menu(period))}
               <ActivityIndicator accessibilityLabel="Cargando resumen" color={palette.text} />
             </>
           ),
@@ -633,7 +668,7 @@ const Top = ({
         }),
       Failed: ({ period }) => (
         <>
-          <Header caption={Option.none()} trailing={menu(period)} />
+          {header(Option.none(), menu(period))}
           <Retry title="No pudimos cargar tu resumen." onRetry={onRefresh} />
         </>
       ),

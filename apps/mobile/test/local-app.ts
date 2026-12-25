@@ -1,4 +1,4 @@
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, headlessAppStoringIn } from "@/runtime";
@@ -28,5 +28,6 @@ export const userStatus = Effect.fn(function* (server: Pick<LocalServer, "api">,
 
 export const storedBearer = SecureStorage.pipe(
   Effect.service,
-  Effect.flatMap((storage) => storage.read)
+  Effect.flatMap((storage) => storage.read),
+  Effect.map(Option.map(({ bearer }) => bearer))
 );

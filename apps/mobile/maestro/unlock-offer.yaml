@@ -1,0 +1,9 @@
+appId: ${APP_ID}
+name: Offer unlock after login
+---
+- runFlow: login.yaml
+- assertVisible: "Protege Fidy con .*"
+- assertVisible: "Ahora no"
+- assertNotVisible: "Gastos .*"
+- takeScreenshot: 30-unlock-offer
+- tapOn: "Activar .*"

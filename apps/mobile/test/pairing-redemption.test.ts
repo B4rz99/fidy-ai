@@ -15,6 +15,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { SessionFailure, type SessionState, SignedIn, SignedInUser } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
+import { BearerCustody } from "@/session/custody";
 import { SecureStorage } from "@/session/secure-storage";
 import { BearerTransport, fetchHttpClient } from "@/transport/http";
 import { invalidBody } from "./pairing-proxy";
@@ -195,7 +196,8 @@ const startedLogin = Effect.fn(function* (
   const services = yield* Layer.build(
     WebSessionOwner.layer.pipe(
       Layer.provide(BearerTransport.layer),
-      Layer.provide(SecureStorage.bearerSource),
+      Layer.provide(BearerCustody.bearerSource),
+      Layer.provide(BearerCustody.layer),
       Layer.provideMerge(SecureStorage.memory),
       Layer.provide(fetchHttpClient(server.fetch)),
       Layer.provide(Layer.succeed(ApiOrigin, "https://api.test.fidyapp.com"))
@@ -207,7 +209,10 @@ const startedLogin = Effect.fn(function* (
     const storage = yield* SecureStorage;
     const outcome = yield* Effect.result(owner.login(() => Effect.void, "final"));
 
-    return { outcome, stored: Option.map(yield* storage.read, Redacted.value) };
+    return {
+      outcome,
+      stored: Option.map(yield* storage.read, ({ bearer }) => Redacted.value(bearer)),
+    };
   }).pipe(
     Effect.provideContext(services),
     Effect.provideService(

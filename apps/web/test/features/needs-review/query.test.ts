@@ -101,11 +101,12 @@ it.live.each(["workspace", "count"] as const)(
     })
 );
 
-it.live("polls remote Review counts without item rows and stops with its registry", () =>
+it.live("polls remote Review counts only while visible and stops with its registry", () =>
   Effect.gen(function* () {
     vi.useFakeTimers();
     vi.stubGlobal("window", Object.assign(new EventTarget(), { Uint8Array }));
-    vi.stubGlobal("document", { visibilityState: "visible" });
+    const page = { visibilityState: "visible" };
+    vi.stubGlobal("document", page);
     let pending = 0;
     let reads = 0;
 
@@ -138,12 +139,18 @@ it.live("polls remote Review counts without item rows and stops with its registr
       yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(60000));
       expect(AsyncResult.getOrThrow(registry.get(query)).data.pendingCount).toBe(1);
       expect(reads).toBe(2);
+      page.visibilityState = "hidden";
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(120000));
+      expect(reads).toBe(2);
+      page.visibilityState = "visible";
+      yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(60000));
+      expect(reads).toBe(3);
     } finally {
       unmount();
       registry.dispose();
     }
 
     yield* Effect.tryPromise(() => vi.advanceTimersByTimeAsync(60000));
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
   })
 );

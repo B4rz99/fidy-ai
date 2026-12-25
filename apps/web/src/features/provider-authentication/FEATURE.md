@@ -14,6 +14,14 @@ Current local audit, 2026-10-12, trunk baseline `9aafe8db54`: all 24 selected Go
 
 Google and Microsoft sign-in use the React route and its mounted private controller. The generated authentication client owns transport; the controller owns pairing proof and one-time recovery disclosure, and opens the provider through the shared `@/browser` provider popup that provider linking also uses. Disposal clears private state and aborts pending work.
 
+The return page announces itself on a same-origin BroadcastChannel and closes. The announcement only wakes the waiting page, which then reads the provider status at once; without it the page reads every five seconds. Reads stay at least one second apart, and only the server's status answer advances the attempt.
+A read that fails in transport, at its deadline or with a 5xx is repeated at the next backup read.
+
+When the server limits a status read or a completion, the page waits the seconds it asked for and
+repeats the request while the pairing lives. A completion whose answer was lost is never repeated and
+shows the uncertain state. Redemption shares its recovery with browser pairing: after a lost answer
+the page checks for its new WebSession before it polls again.
+
 Current UI coverage runs through built-browser provider/pairing journeys. The former component and application authentication suites are historical evidence. The Foldkit implementation was replaced with the preceding React implementation on 2026-10-11.
 
 Token identity confirmation uses the closed `resume=pat` route flag with existing-account login. Both provider choices preserve the continuation. Successful authentication returns to `/settings/access?resume=pat`; there is no caller-supplied redirect URL. The PAT owner verifies the current User before consuming the bounded draft and requires another explicit issuance confirmation. Native Google and Microsoft Core/D1 browser journeys exercise the complete handoff, issuance and revocation. Production Google completion passed in the continuation below; live Microsoft completion remains pending.

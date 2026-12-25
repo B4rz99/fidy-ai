@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/components/alert";
 import { Button } from "@/ui/components/button";
 import {
@@ -973,8 +974,8 @@ const EditableDashboardTitle = ({
   const renameButton = useRef<HTMLButtonElement>(null);
 
   const cancel = (): void => {
-    setRenaming(false);
-    requestAnimationFrame(() => renameButton.current?.focus());
+    flushSync(() => setRenaming(false));
+    renameButton.current?.focus();
   };
 
   return (

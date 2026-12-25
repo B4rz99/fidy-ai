@@ -1,8 +1,12 @@
 import { browserRuntime } from "@/transport/browser-runtime";
 import { browserSecureRandom } from "@/browser/crypto";
-import { Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import type { Atom } from "effect/reactivity";
-import { HostedTurnQuotaExceeded, HostedTurnRequest } from "@/transport/hosted-turn-client";
+import {
+  HostedTurnQuotaExceeded,
+  HostedTurnRequest,
+  pendingExecutionRecoveryMs,
+} from "@/transport/hosted-turn-client";
 import type {
   HostedTurnClient,
   HostedTurnProcessing,
@@ -47,8 +51,7 @@ const status: Readonly<Record<Turn["tag"], string>> = {
   unconfirmed: "No pudimos guardar la respuesta. Reintenta la conexión para continuar.",
 };
 
-const proposedTurn = (value: Proposal | Processing): Turn =>
-  "status" in value ? { tag: "processing", value } : { tag: "proposal", value };
+const proposedTurn = (value: Proposal): Turn => ({ tag: "proposal", value });
 
 const canSubmit = (turn: Turn): boolean =>
   ["idle", "error", "quota", "completed"].includes(turn.tag);
@@ -78,11 +81,18 @@ const rejectSubmission = (
 
 type Channel = HostedTurnClient["Service"];
 
-const progressChecks = 12;
+const minimumReadSpacingMs = 5_000;
 
-const retainUncertain = (setConversation: SetConversation, reply: Proposal | Processing): void => {
-  if ("status" in reply) setTurn(setConversation, { tag: "uncertain", value: reply });
-};
+const isSettledRefusal = Schema.is(
+  Schema.Struct({
+    status: Schema.Literals([
+      "interrupted",
+      "unauthenticated",
+      "validation_failed",
+      "provider_quota_exceeded",
+    ]),
+  })
+);
 
 export type ConversationLifetime = Readonly<{
   setConversation: SetConversation;
@@ -90,54 +100,62 @@ export type ConversationLifetime = Readonly<{
   active: () => boolean;
 }>;
 
-type TurnProgress = ReturnType<Channel["hostedTurn"]["progress"]>;
-
-const pollTurn = (
+const observeTurn = (
   channel: Channel,
-  { setConversation, active }: Pick<ConversationLifetime, "setConversation" | "active">,
-  { current, attempt }: Readonly<{ current: Proposal | Processing; attempt: number }>
-): Effect.Effect<
-  Option.Option<Proposal | Processing>,
-  Effect.Error<TurnProgress>,
-  Effect.Services<TurnProgress>
-> => {
-  if (!("status" in current) || attempt >= progressChecks) {
-    return Effect.succeedSome(current);
-  }
+  pending: Processing,
+  { setConversation, active }: ConversationLifetime
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const observedUntil = (yield* Clock.currentTimeMillis) + pendingExecutionRecoveryMs;
 
-  const pending = current;
+    while (active()) {
+      const startedAt = yield* Clock.currentTimeMillis;
 
-  return Effect.gen(function* () {
-    if (!active()) return Option.none();
-    yield* Effect.sync(() => setTurn(setConversation, { tag: "polling", value: pending }));
-    yield* Effect.sleep("5 seconds");
+      const reply = yield* channel.hostedTurn
+        .progress({ payload: { turnId: pending.turnId } })
+        .pipe(
+          Effect.asSome,
+          Effect.catchIf(
+            (failure) => !isSettledRefusal(failure),
+            () => Effect.succeedNone
+          )
+        );
 
-    if (!active()) return Option.none();
-    const next = yield* channel.hostedTurn.progress({ payload: { turnId: pending.turnId } });
+      if (Option.isSome(reply) && !("status" in reply.value)) {
+        return setTurn(setConversation, proposedTurn(reply.value));
+      }
 
-    return yield* pollTurn(
-      channel,
-      { setConversation, active },
-      { current: next, attempt: attempt + 1 }
-    );
-  });
-};
+      const finishedAt = yield* Clock.currentTimeMillis;
+
+      if (finishedAt >= observedUntil) {
+        return setTurn(setConversation, {
+          tag: Option.isSome(reply) ? "processing" : "uncertain",
+          value: pending,
+        });
+      }
+
+      yield* Effect.sleep(Math.max(0, startedAt + minimumReadSpacingMs - finishedAt));
+    }
+  }).pipe(
+    Effect.catch(() =>
+      Effect.sync(() => setTurn(setConversation, { tag: "uncertain", value: pending }))
+    )
+  );
 
 const followTurn = (
   channel: Channel,
   initial: Proposal | Processing,
-  { setConversation, active }: ConversationLifetime
+  lifetime: ConversationLifetime
 ): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    const settled = yield* pollTurn(
-      channel,
-      { setConversation, active },
-      { current: initial, attempt: 0 }
-    );
+  Effect.suspend(() => {
+    if (!("status" in initial)) {
+      return Effect.sync(() => setTurn(lifetime.setConversation, proposedTurn(initial)));
+    }
 
-    if (Option.isNone(settled)) return;
-    yield* Effect.sync(() => setTurn(setConversation, proposedTurn(settled.value)));
-  }).pipe(Effect.catch(() => Effect.sync(() => retainUncertain(setConversation, initial))));
+    setTurn(lifetime.setConversation, { tag: "polling", value: initial });
+
+    return observeTurn(channel, initial, lifetime);
+  });
 
 export const conversationCommands = ({
   client,
@@ -163,18 +181,12 @@ export const conversationCommands = ({
   ),
   progress: client.runtime.fn<Processing>()(
     (pending) => {
-      const { setConversation, active } = capture();
+      const lifetime = capture();
 
       return Effect.gen(function* () {
-        if (!active()) return;
-        const channel = yield* client;
-        const reply = yield* channel.hostedTurn.progress({ payload: { turnId: pending.turnId } });
-        yield* Effect.sync(() => setTurn(setConversation, proposedTurn(reply)));
-      }).pipe(
-        Effect.catch(() =>
-          Effect.sync(() => setTurn(setConversation, { tag: "uncertain", value: pending }))
-        )
-      );
+        if (!lifetime.active()) return;
+        yield* followTurn(yield* client, pending, lifetime);
+      });
     },
     { concurrent: false }
   ),

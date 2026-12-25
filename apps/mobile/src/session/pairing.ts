@@ -5,7 +5,8 @@ import {
   PendingBrowserLoginPairing,
   type StartedBrowserLoginPairing,
 } from "@fidy/server/client";
-import { Data, DateTime, Duration, Effect, Redacted, Schema } from "effect";
+import { Data, DateTime, Duration, Effect, Option, Predicate, Redacted, Schema } from "effect";
+import { HttpClientError } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import { SessionFailure } from "./contract";
 import type { StoredBearer } from "./secure-storage";
@@ -16,9 +17,30 @@ export type AppLoginClient = HttpApiClient.ForApi<typeof AppLoginApi>;
 type Redemption = Data.TaggedEnum<{
   Redeemed: { readonly bearer: StoredBearer };
   Pending: { readonly retryAfter: Duration.Duration };
+  Unanswered: {};
+  Refused: {};
 }>;
 
 const Redemption = Data.taggedEnum<Redemption>();
+
+const firstRefusalStatus = 300;
+
+const firstServerFailureStatus = 500;
+
+export const isUnanswered = (failure: unknown): boolean => {
+  if (Schema.isSchemaError(failure)) return false;
+
+  if (!HttpClientError.isHttpClientError(failure)) return true;
+
+  const response = Option.fromNullishOr(failure.response);
+
+  return Option.match(response, {
+    onNone: () => Predicate.isTagged(failure.reason, "TransportError"),
+    onSome: ({ status }) => status < firstRefusalStatus || status >= firstServerFailureStatus,
+  });
+};
+
+const unavailable = (): SessionFailure => SessionFailure.make({ reason: "Unavailable" });
 
 const redeemOnce = (
   client: AppLoginClient,
@@ -45,14 +67,14 @@ const redeemOnce = (
       Effect.tapError((failure) =>
         Effect.logWarning("The app pairing was not redeemed", failureDiagnostic(failure))
       ),
-      Effect.mapError((failure) =>
-        SessionFailure.make({
-          reason: Schema.is(BrowserLoginPairingInvalidApi)(failure)
-            ? "PairingRefused"
-            : "Unavailable",
-        })
-      )
+      Effect.catchIf(Schema.is(BrowserLoginPairingInvalidApi), () =>
+        Effect.succeed(Redemption.Refused())
+      ),
+      Effect.catchIf(isUnanswered, () => Effect.succeed(Redemption.Unanswered())),
+      Effect.mapError(unavailable)
     );
+
+type PollProgress = Readonly<{ interval: Duration.Duration; responseLost: boolean }>;
 
 export const redeemApprovedPairing = ({
   client,
@@ -61,20 +83,34 @@ export const redeemApprovedPairing = ({
   client: AppLoginClient;
   started: StartedBrowserLoginPairing;
 }>): Effect.Effect<StoredBearer, SessionFailure> => {
-  const poll = (delay: Duration.Duration): Effect.Effect<StoredBearer, SessionFailure> =>
+  const expired = Effect.fail(SessionFailure.make({ reason: "PairingExpired" }));
+
+  const poll = (progress: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
-      yield* Effect.sleep(delay);
+      if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) return yield* expired;
 
-      if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) {
-        return yield* SessionFailure.make({ reason: "PairingExpired" });
-      }
+      const next = (following: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
+        Effect.sleep(following.interval).pipe(Effect.andThen(poll(following)));
 
-      const redeemed = yield* redeemOnce(client, started);
-
-      return Redemption.$is("Redeemed")(redeemed)
-        ? redeemed.bearer
-        : yield* poll(redeemed.retryAfter);
+      return yield* Redemption.$match(yield* redeemOnce(client, started), {
+        Redeemed: ({ bearer }) => Effect.succeed(bearer),
+        Pending: ({ retryAfter }) => next({ ...progress, interval: retryAfter }),
+        Unanswered: () => next({ ...progress, responseLost: true }),
+        Refused: () =>
+          Effect.fail(
+            progress.responseLost
+              ? unavailable()
+              : SessionFailure.make({ reason: "PairingRefused" })
+          ),
+      });
     });
 
-  return poll(Duration.zero);
+  return Effect.gen(function* () {
+    const remaining = DateTime.distance(yield* DateTime.now, started.expiresAt);
+
+    return yield* poll({
+      interval: Duration.seconds(started.pollingIntervalSeconds),
+      responseLost: false,
+    }).pipe(Effect.timeoutOrElse({ duration: remaining, orElse: () => expired }));
+  });
 };

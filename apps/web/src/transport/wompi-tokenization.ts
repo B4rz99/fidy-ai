@@ -11,6 +11,8 @@ export type CardFields = Readonly<{
 
 export class CardTokenizationFailed extends Data.TaggedError("CardTokenizationFailed")<{}> {}
 
+export class WompiResponseInterrupted extends Data.TaggedError("WompiResponseInterrupted")<{}> {}
+
 const ignoreCancellation = (): void => {};
 
 const maximumTokenCharacters = 4096;
@@ -54,8 +56,8 @@ const decodeChunks = (chunks: ReadonlyArray<Uint8Array>, byteLength: number): st
 
 export const readBoundedWompiResponse = (
   response: Response
-): Effect.Effect<string, CardTokenizationFailed> =>
-  Effect.callback<string, CardTokenizationFailed>((resume) => {
+): Effect.Effect<string, CardTokenizationFailed | WompiResponseInterrupted> =>
+  Effect.callback<string, CardTokenizationFailed | WompiResponseInterrupted>((resume) => {
     if (response.body === null) {
       resume(Effect.fail(new CardTokenizationFailed()));
 
@@ -78,17 +80,19 @@ export const readBoundedWompiResponse = (
       releaseReader();
     };
 
-    const fail = (): void => {
+    const fail = (failure: CardTokenizationFailed | WompiResponseInterrupted): void => {
       if (settled) return;
       settled = true;
       cancelAndRelease();
-      resume(Effect.fail(new CardTokenizationFailed()));
+      resume(Effect.fail(failure));
     };
+
+    const interrupt = (): void => fail(new WompiResponseInterrupted());
 
     const declaredLength = Number(response.headers.get("content-length") ?? 0);
 
     if (declaredLength > maximumResponseBytes) {
-      fail();
+      fail(new CardTokenizationFailed());
     } else {
       const readNext = (): void => {
         reader.read().then((next) => {
@@ -105,14 +109,14 @@ export const readBoundedWompiResponse = (
           total += next.value.byteLength;
 
           if (total > maximumResponseBytes) {
-            fail();
+            fail(new CardTokenizationFailed());
 
             return;
           }
 
           if (next.value.byteLength > 0) chunks.push(next.value);
           readNext();
-        }, fail);
+        }, interrupt);
       };
 
       readNext();
@@ -198,7 +202,7 @@ export const tokenizeCardWithWompi: {
   }).pipe(
     Effect.scoped,
     Effect.timeout("15 seconds"),
-    Effect.catchTag(["SchemaError", "TimeoutError"], () =>
+    Effect.catchTag(["SchemaError", "TimeoutError", "WompiResponseInterrupted"], () =>
       Effect.fail(new CardTokenizationFailed())
     )
   )

@@ -24,6 +24,7 @@ jobs:
       unit: ${{ steps.plan.outputs.unit }}
       cli-native-package: ${{ steps.plan.outputs.cli-native }}
       cli-native-harness: ${{ steps.plan.outputs.cli-native-harness }}
+      cli-candidate-systems: ${{ steps.plan.outputs.cli-candidate-systems }}
       mobile-android: ${{ steps.plan.outputs.mobile-android }}
       cloudflare-adapters: ${{ steps.plan.outputs.cloudflare-adapters }}
       cloudflare-infra: ${{ steps.plan.outputs.cloudflare-infra }}
@@ -500,7 +501,7 @@ jobs:
         run: echo 'The CLI matches trunk or its published release; candidates are not packaged.' >> "$GITHUB_STEP_SUMMARY"
 
   cli-candidates:
-    needs: cli-candidate-plan
+    needs: [changes, cli-candidate-plan]
     if: ${{ needs.cli-candidate-plan.outputs.package == 'true' }}
     name: Package CLI candidate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -510,7 +511,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.cli-candidate-systems) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  selectCandidateSystems,
   selectChecks,
   selectMobileChecks,
   selectNativeChecks,
@@ -136,6 +137,22 @@ describe("PR check selection", () => {
       "apps/cli/test/FEATURE.md",
     ]) {
       expect(selectNativeHarness([path]), path).toBe(false);
+    }
+  });
+
+  it("packages the macOS candidate only when its packaging or native credentials can differ", () => {
+    for (const path of [
+      "apps/cli/src/credential/runtime.ts",
+      "scripts/cli-release/build.sh",
+      "scripts/install-bun.sh",
+      "apps/cli/test/native-store.ts",
+      ".github/workflows/ci.yml",
+    ]) {
+      expect(selectCandidateSystems([path]), path).toContain("macos-latest");
+    }
+
+    for (const path of ["apps/server/src/api.ts", "apps/cli/src/main.ts", "bun.lock"]) {
+      expect(selectCandidateSystems([path]), path).toEqual(["ubuntu-latest", "windows-latest"]);
     }
   });
 

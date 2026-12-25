@@ -23,7 +23,12 @@ const recipeDigestLength = 16;
 const RunnerOs = Schema.String.check(Schema.isPattern(/^[A-Za-z]+$/u));
 
 export const devClientCacheKey = (
-  input: Readonly<{ recipe: BuildRecipe; runnerOs: string; fingerprintJson: string }>
+  input: Readonly<{
+    recipe: BuildRecipe;
+    runnerOs: string;
+    fingerprintJson: string;
+    appConfig: string;
+  }>
 ): string => {
   const { hash } = Schema.decodeSync(Schema.fromJsonString(NativeFingerprint))(
     input.fingerprintJson
@@ -32,7 +37,7 @@ export const devClientCacheKey = (
   const runnerOs = Schema.decodeSync(RunnerOs)(input.runnerOs);
 
   const recipe = new Bun.CryptoHasher("sha256")
-    .update(JSON.stringify(input.recipe))
+    .update(JSON.stringify([input.recipe, input.appConfig]))
     .digest("hex")
     .slice(0, recipeDigestLength);
 
@@ -78,12 +83,17 @@ const nativeFingerprint = (): string =>
     mobileRoot
   );
 
-const cacheKey = (): string =>
-  devClientCacheKey({
-    recipe: developmentBuild,
-    runnerOs: Bun.env.RUNNER_OS ?? "",
-    fingerprintJson: nativeFingerprint(),
-  });
+const cacheKey = (): Promise<string> =>
+  Bun.file(`${mobileRoot}app.config.ts`)
+    .text()
+    .then((appConfig) =>
+      devClientCacheKey({
+        recipe: developmentBuild,
+        runnerOs: Bun.env.RUNNER_OS ?? "",
+        fingerprintJson: nativeFingerprint(),
+        appConfig,
+      })
+    );
 
 const build = (): void => {
   const javaHome = Bun.env[developmentBuild.javaHome];
@@ -102,14 +112,15 @@ const writeKeyOutput = (): Promise<number> => {
 
   if (output.length === 0) throw new Error("GITHUB_OUTPUT is required");
 
-  const key = cacheKey();
   const file = Bun.file(output);
-  process.stdout.write(`key=${key}\n`);
 
-  return file
-    .exists()
-    .then((exists) => (exists ? file.text() : ""))
-    .then((existing) => Bun.write(output, `${existing}key=${key}\n`));
+  const existing = file.exists().then((exists) => (exists ? file.text() : ""));
+
+  return Promise.all([cacheKey(), existing]).then(([key, previous]) => {
+    process.stdout.write(`key=${key}\n`);
+
+    return Bun.write(output, `${previous}key=${key}\n`);
+  });
 };
 
 if (import.meta.main) {

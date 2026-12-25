@@ -27,7 +27,7 @@ const firstRefusalStatus = 300;
 
 const firstServerFailureStatus = 500;
 
-const lastPollMargin = Duration.seconds(1);
+const lastPollMargin = Duration.seconds(3);
 
 export const isUnanswered = (failure: unknown): boolean => {
   if (Schema.isSchemaError(failure)) return false;

@@ -83,8 +83,12 @@ const phoneSuffix = (
     Schema.decodeOption(PhoneSuffix)(phone.slice(-maskedDigits))
   );
 
-const warn = (outcome: string, reason: string | number): Effect.Effect<void> =>
-  Effect.logWarning({ component: "onboarding", operation: "callerReply", outcome, reason });
+const warn = (
+  operation: "callerReply" | "loginReply",
+  outcome: string,
+  reason: string | number
+): Effect.Effect<void> =>
+  Effect.logWarning({ component: "onboarding", operation, outcome, reason });
 
 const retry = CallerAdmission.Answered({ outcome: "retry" });
 
@@ -98,7 +102,7 @@ const recordReply = Effect.fn(function* (directory: Directory, sent: typeof Call
   );
 
   if (response.ok) return settled;
-  yield* warn("send_not_recorded", response.status);
+  yield* warn("callerReply", "send_not_recorded", response.status);
 
   return retry;
 });
@@ -128,7 +132,11 @@ const sendOnce = (
 ): Effect.Effect<CallerAdmission> =>
   send(message).pipe(
     Effect.catch(({ deliveryCertainty, safeReason }) =>
-      warn(deliveryCertainty === "rejected" ? "reply_rejected" : "reply_uncertain", safeReason)
+      warn(
+        "loginReply",
+        deliveryCertainty === "rejected" ? "reply_rejected" : "reply_uncertain",
+        safeReason
+      )
     ),
     Effect.as(settled)
   );
@@ -167,12 +175,12 @@ const sendReply = Effect.fn(function* (
   }
 
   if (sent.failure.deliveryCertainty !== "rejected") {
-    yield* warn("reply_uncertain", sent.failure.safeReason);
+    yield* warn("callerReply", "reply_uncertain", sent.failure.safeReason);
 
     return retry;
   }
 
-  yield* warn("reply_rejected", sent.failure.safeReason);
+  yield* warn("callerReply", "reply_rejected", sent.failure.safeReason);
 
   return yield* recordReply(directory, { inbound: message, outbound: Option.none() });
 });

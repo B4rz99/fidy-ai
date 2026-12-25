@@ -35,6 +35,7 @@ const signedIn = SignedIn.make({ user: Schema.decodeSync(SignedInUser)(user) });
 
 type Delivery =
   | "answered"
+  | "late"
   | "unreachable"
   | "silent"
   | "unavailable"
@@ -99,6 +100,7 @@ const pairingServer = (
 
   const deliver: Readonly<Record<Delivery, () => Promise<Response>>> = {
     answered: () => Promise.resolve(redeem()),
+    late: () => Effect.runPromise(Effect.sync(redeem).pipe(Effect.delay("2 seconds"))),
     unreachable,
     silent,
     unavailable: () => Promise.resolve(Response.json({ status: "unavailable" }, { status: 503 })),
@@ -300,9 +302,9 @@ it("keeps the delay the server asked for after a poll fails", () =>
 it("expires on time when every poll fails and the last one is still unanswered", () =>
   journey(
     Effect.gen(function* () {
-      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 12);
+      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 14);
 
-      yield* elapse(11);
+      yield* elapse(13);
       expect(login.settled()).toBe(false);
 
       yield* elapse(1);
@@ -314,12 +316,12 @@ it("expires on time when every poll fails and the last one is still unanswered",
     })
   ));
 
-it("asks for the last time a second before the code expires", () =>
+it("asks for the last time early enough to receive a slow answer before the code expires", () =>
   journey(
     Effect.gen(function* () {
-      const login = yield* startedLogin(["unreachable"], 8);
+      const login = yield* startedLogin(["unreachable", "late"], 10);
 
-      yield* elapse(8);
+      yield* elapse(10);
       expect((yield* login.attempt).outcome).toEqual(Result.succeed(signedIn));
       expect(login.pollSeconds()).toEqual([0, 7]);
     })

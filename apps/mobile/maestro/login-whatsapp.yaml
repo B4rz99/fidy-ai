@@ -7,18 +7,7 @@ name: WhatsApp login
     timeout: 30000
 - assertVisible: "Continúa con"
 - takeScreenshot: 10-login-whatsapp
-- tapOn:
-    id: "continue-whatsapp"
-- extendedWaitUntil:
-    notVisible:
-      id: "login|whatsapp"
-    timeout: 30000
-- launchApp:
-    stopApp: false
-- extendedWaitUntil:
-    visible:
-      id: "whatsapp-code"
-    timeout: 30000
+- runFlow: continue-whatsapp.yaml
 - assertVisible: "Confirma en WhatsApp"
 - assertVisible: "Toca este número en WhatsApp"
 - assertVisible:
@@ -36,18 +25,7 @@ name: WhatsApp login
     timeout: 30000
 - assertVisible: "Vuelve a continuar con WhatsApp."
 - takeScreenshot: 12-whatsapp-refused
-- tapOn:
-    id: "continue-whatsapp"
-- extendedWaitUntil:
-    notVisible:
-      id: "login|whatsapp"
-    timeout: 30000
-- launchApp:
-    stopApp: false
-- extendedWaitUntil:
-    visible:
-      id: "whatsapp-code"
-    timeout: 30000
+- runFlow: continue-whatsapp.yaml
 - copyTextFrom:
     id: "whatsapp-code"
 - evalScript: '${output.approval = http.post("http://127.0.0.1:4177/approve", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicCode: maestro.copiedText.replace("Código ", ""), as: "alice" }) })}'

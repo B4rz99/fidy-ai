@@ -5,6 +5,7 @@ import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserLoginApprovalMessage } from "./declarations";
 import { browser, chatWith } from "~/test-support/browser-bootstrap.test-fixture";
+import { eraseFromDirectory } from "~/directory/erasure.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
 import {
   type SentButton,
@@ -13,8 +14,6 @@ import {
   sentWhatsAppMessages,
   tapButton,
 } from "~/web-session/app-login.test-fixture";
-import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
-import { erasureRegistryName } from "~/erasure/erasure-contract";
 
 const { alice, bob } = appFixtureUsers;
 
@@ -92,44 +91,6 @@ const setup = Effect.gen(function* () {
   });
 
   return { runtime, directory, start, ask, asked, tap, sent, redeem };
-});
-
-const eraseFromDirectory = Effect.fn(function* (runtime: Miniflare, userId: string) {
-  const reference = "20000000-0000-4000-8000-000000000902";
-
-  const erasure = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
-  );
-
-  const directory = yield* native(() =>
-    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
-  );
-
-  yield* native(() =>
-    erasure.exec(
-      "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
-      userId,
-      reference
-    )
-  );
-  yield* native(() =>
-    directory.exec(
-      "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
-      userId,
-      reference
-    )
-  );
-
-  const owner = (yield* native(() =>
-    runtime.getDurableObjectNamespace("DIRECTORY", "core")
-  )).getByName("directory-v1");
-
-  return yield* native(() =>
-    owner.fetch(participantCleanupUrl, {
-      method: "POST",
-      body: JSON.stringify({ userId, reference, requestedAtMs: 1, action: "clean" }),
-    })
-  );
 });
 
 const titlesOf = ({

@@ -9,9 +9,10 @@ through `BearerSource`.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
   on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
   polling continues until the pairing expires, because the app may be in the background while the
-  User approves. The last wait is lengthened so that the last poll lands a second before expiry, and
-  an approval given near the end still signs the User in. No wait is shorter than the server's
-  interval, because the server refuses to answer sooner. An answer that does not decode fails as
+  User approves. The last wait is lengthened so that the last poll lands three seconds before expiry.
+  That leaves time for a slow answer and for a phone clock slightly behind the server, so an approval
+  given before that poll still signs the User in. No wait is shorter than the server's interval,
+  because the server refuses to answer sooner. An answer that does not decode fails as
   `Unavailable` at once.
 - The server gives expired, refused, redeemed and unknown pairings one answer. The caller chooses
   what a refusal means: `final`, used by Apple, Google, Microsoft and `login --as`, ends the login;

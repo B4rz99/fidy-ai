@@ -180,9 +180,10 @@ browser or app learns which one matches; WhatsApp shows the three without markin
 drawn at random for each request, so nobody can learn it from another request. Only the matching
 button, tapped by the same caller at the same endpoint before the pairing expires, approves; another
 number ends the pairing. Requests are bounded per User and by the global WhatsApp send window. Past
-the User's bound Fidy answers once to wait and then stays silent, and it stays silent while the
-global window is full. A redelivered message never gets a second set of numbers or a second result.
-Requests are erased with the User.
+the User's bound Fidy answers once to wait and then stays silent, and it answers no new request while
+the global window is full. A redelivered message never gets a second set of numbers or a second
+result. Requests are erased with the User. ADR 0015 records the remaining risk: a guess succeeds one
+time in three, and whoever started the pairing can tell the User which number to tap.
 
 Provider OIDC requires signature, issuer, nonempty subject, intended audience, expiry, issued-at,
 state, nonce, and S256 PKCE validation within the same bounded browser-bound attempt. The provider

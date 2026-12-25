@@ -29,7 +29,10 @@ const ownedPaths: ReadonlyArray<{
 }> = [
   { prefix: "apps/server/", jobs: runtimeJobs },
   { prefix: "apps/cli/", jobs: ["builds", "unit", "security-sast"] },
-  { prefix: "apps/mobile/", jobs: ["builds", "unit", "security-sast"] },
+  {
+    prefix: "apps/mobile/",
+    jobs: ["builds", "unit", "cloudflare-infra", "security-sast"],
+  },
   { prefix: "apps/docs/", jobs: ["builds", "security-sast"] },
   { prefix: "infra/cloudflare/", jobs: runtimeJobs },
   {
@@ -244,7 +247,7 @@ if (import.meta.main) {
   );
 
   lines.push(`plan-stacks=${JSON.stringify(stacks)}`);
-  const source = sourceScanPlan({ native, sca: plan["security-sca"] });
+  const source = sourceScanPlan({ sca: plan["security-sca"] });
   lines.push(`source-partitions=${source.count}`, `source-sca-partition=${source.sca}`);
   const file = Bun.file(output);
   await Bun.write(output, `${(await file.exists()) ? await file.text() : ""}${lines.join("\n")}\n`);

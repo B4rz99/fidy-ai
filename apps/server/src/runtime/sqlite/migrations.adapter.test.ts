@@ -8,7 +8,7 @@ import { Config, Effect, Exit, FileSystem, Option, Schema, identity } from "effe
 import { Hex } from "effect/encoding";
 import { localMiniflare } from "~/test-support/local-runtime";
 import { applicationObjects } from "~/test-support/store-image.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, workerManifest } from "~/test-support/user-store.test-fixture";
 import type { StoreBaseline } from "./sqlite-contract";
 
 const criticalMigration = (message: string): boolean =>
@@ -18,21 +18,8 @@ const probeWith = Effect.fnUntraced(function* (baseline: Option.Option<StoreBase
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-native-migrations-" });
 
-  const build = yield* native(() =>
-    Bun.build({
-      entrypoints: [new URL("../store-migrations.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
-
-  const output = build.outputs[0];
-
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Native migration probe failed to build"));
-  }
-
-  const contents = yield* native(() => output.text());
+  const { modules } = yield* workerManifest("runtime/store-migrations.test-fixture.ts");
+  const { contents } = modules["index.mjs"];
 
   const activate = Effect.fnUntraced(function* (mode: string, release: string, now = 1000) {
     const messages: string[] = [];

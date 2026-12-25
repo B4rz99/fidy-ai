@@ -353,6 +353,10 @@
   font-size: 14px;
   gap: 0 12px;
 }
+[data-access-remaining] {
+  display: inline-block;
+  min-width: 2.75em;
+}
 [data-access-wait] {
   display: flex;
   align-items: center;

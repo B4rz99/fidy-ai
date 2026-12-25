@@ -1,6 +1,14 @@
 import { Match, Option, Predicate } from "effect";
 import { type JSX, type ReactNode, useState } from "react";
-import { ActivityIndicator, Image, Platform, ScrollView, View, type ViewProps } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  ScrollView,
+  View,
+  type ViewProps,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
@@ -12,7 +20,7 @@ import { Control } from "@/ui/control";
 import { TickIcon } from "@/ui/icon";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
-import { control, rounded, spacing } from "@/ui/tokens";
+import { control, largestFontScale, rounded, spacing, typography } from "@/ui/tokens";
 import {
   type AuthenticationNotice,
   type AuthenticationState,
@@ -57,6 +65,8 @@ const checkboxBorder = 1.5;
 const screenPadding = 20;
 
 const codeLetterSpacing = 1;
+
+const widestValidityEms = 10.43;
 
 const codeGroupsPerLine = 3;
 
@@ -643,6 +653,20 @@ const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Eleme
   );
 };
 
+const Validity = ({ remaining }: Readonly<{ remaining: string }>): JSX.Element => {
+  const { fontScale, scale, width } = useWindowDimensions();
+  const fontSize = typography.body.fontSize * Math.min(fontScale, largestFontScale.body);
+  const drawnFontPixels = Math.ceil(fontSize * scale);
+  const widest = Math.ceil(widestValidityEms * drawnFontPixels) / scale;
+  const fitsOneLine = widest <= width - 2 * screenPadding;
+
+  return (
+    <Amount variant="body" tone="secondary" style={fitsOneLine ? { minWidth: widest } : undefined}>
+      {`Válido durante${fitsOneLine ? " " : "\n"}${remaining}`}
+    </Amount>
+  );
+};
+
 type ApprovalCode = Pick<WaitingForWhatsApp, "publicCode" | "confirmationNumber"> &
   Readonly<{ validity: Option.Option<string> }>;
 
@@ -685,9 +709,7 @@ const WhatsAppWaitingView = ({
             {code.value.publicCode}
           </Text>
           {Option.isSome(code.value.validity) ? (
-            <Amount variant="body" tone="secondary" style={{ textAlign: "center" }}>
-              Válido durante {code.value.validity.value}
-            </Amount>
+            <Validity remaining={code.value.validity.value} />
           ) : null}
         </View>
         <Button kind="outline" label="Volver a WhatsApp" onPress={actions.onReopenWhatsApp} />

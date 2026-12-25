@@ -164,7 +164,9 @@ export const AccessCode = ({
 }: Readonly<{ code: string; remaining: ReactNode }>): JSX.Element => (
   <div data-access-meta="code">
     <span>Código {code}</span>
-    <span>Válido durante {remaining}</span>
+    <span>
+      Válido durante <span data-access-remaining="">{remaining}</span>
+    </span>
   </div>
 );
 

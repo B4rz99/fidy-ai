@@ -9,16 +9,21 @@ through `BearerSource`.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
   on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
   polling continues until the pairing expires, because the app may be in the background while the
-  User approves. An answer that does not decode fails as `Unavailable` at once.
-- The server gives expired, refused, redeemed and unknown pairings one answer, and gives it briefly
-  while an approval is being recorded. The caller chooses what a refusal means: `final`, used by
-  Apple, Google, Microsoft and `login --as`, ends the login; `askAgain`, used by WhatsApp, polls once
-  more after the interval. If the pairing has expired by the phone's clock it reads as expired, and
-  a second refusal is final. A phone clock several seconds behind the server can therefore show an
-  expired code as refused.
-- The bearer is disclosed once, so a final refusal after an unanswered poll reports `Unavailable`
-  rather than `PairingRefused`. The bearer never reached the app, so the app cannot end that
-  WebSession; it lasts until it expires or the User closes every session.
+  User approves. The last wait is lengthened so that the last poll lands three seconds before expiry,
+  as long as answers take up to three seconds. That leaves time for its answer and for a phone clock
+  slightly behind the server. No wait is shorter than the delay the server last asked for, so a rate
+  limit near expiry can move the last poll earlier or later. An answer that does not decode fails as
+  `Unavailable` at once.
+- The server gives expired, refused, redeemed and unknown pairings one answer. The caller chooses
+  what a refusal means: `final`, used by Apple, Google, Microsoft and `login --as`, ends the login;
+  `askAgain`, used by WhatsApp, polls once more after the interval, because the server can expire the
+  code before the phone does and refuses while an earlier unanswered poll still holds the pairing. If
+  the pairing has expired by the phone's clock it reads as expired, and a second refusal is final. A
+  phone clock several seconds behind the server can therefore show an expired code as refused.
+- The bearer is disclosed once, so a poll whose answer was lost may have consumed the pairing. A
+  refusal that ends the login after it reports `RefusedAfterLostAnswer`, and each login decides what
+  to tell the User. The bearer never reached the app, so the app cannot end that WebSession; it lasts
+  until it expires or the User closes every session.
 - Cancelling a login after its bearer arrived, or failing to store the bearer, revokes the
   WebSession on the server for at most three seconds, then deletes the bearer and projects no User.
   A failed revocation is logged and ignored. Cancelling while a redeeming poll is in flight is a

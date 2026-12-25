@@ -3,8 +3,10 @@ import { TranscriptText } from "~/agent/model.pure";
 import type { UserId } from "~/identity/model.pure";
 import {
   WhatsAppConsentAcceptance,
+  type WhatsAppDirectMessage,
   type WhatsAppDirectSender,
   type WhatsAppInboundContent,
+  WhatsAppLoginConfirmationPrompt,
 } from "~/whatsapp/declarations";
 import { PhoneSuffix } from "~/onboarding/declarations";
 import { directoryName } from "~/directory/directory-contract";
@@ -64,6 +66,8 @@ const inboundContent = (content: WhatsAppInboundContent): typeof CallerInboundCo
     Match.tagsExhaustive({
       Text: ({ text }) => CallerInboundContent.cases.Text.make({ text }),
       ConsentChoice: () => CallerInboundContent.cases.Accept.make({}),
+      ConfirmationNumberTap: ({ confirmation, number }) =>
+        CallerInboundContent.cases.ConfirmationNumberTap.make({ confirmation, number }),
       Document: other,
       VoiceTranscript: other,
       UnusableVoiceTranscript: other,
@@ -79,8 +83,12 @@ const phoneSuffix = (
     Schema.decodeOption(PhoneSuffix)(phone.slice(-maskedDigits))
   );
 
-const warn = (outcome: string, reason: string | number): Effect.Effect<void> =>
-  Effect.logWarning({ component: "onboarding", operation: "callerReply", outcome, reason });
+const warn = (
+  operation: "callerReply" | "loginReply",
+  outcome: string,
+  reason: string | number
+): Effect.Effect<void> =>
+  Effect.logWarning({ component: "onboarding", operation, outcome, reason });
 
 const retry = CallerAdmission.Answered({ outcome: "retry" });
 
@@ -94,10 +102,44 @@ const recordReply = Effect.fn(function* (directory: Directory, sent: typeof Call
   );
 
   if (response.ok) return settled;
-  yield* warn("send_not_recorded", response.status);
+  yield* warn("callerReply", "send_not_recorded", response.status);
 
   return retry;
 });
+
+const contactOf = ({ event }: WhatsAppAuthenticatedInbound): WhatsAppDirectMessage["contact"] => ({
+  recipient: event.caller.businessScopedUserId,
+  sandboxPhone: event.caller.phoneNumber,
+  businessPhoneNumberId: event.businessPhoneNumberId,
+});
+
+const loginReplyTexts = {
+  approved: TranscriptText.make("Listo. Ya puedes volver a Fidy."),
+  refused: TranscriptText.make("Listo, no permití el acceso."),
+  limited: TranscriptText.make(
+    "Hiciste varios intentos seguidos. Espera unos minutos y vuelve a intentarlo."
+  ),
+} as const;
+
+const loginConfirmationText = (publicCode: string): TranscriptText =>
+  TranscriptText.make(
+    `Permitir el acceso a tu cuenta de Fidy en el dispositivo que muestra el código «${publicCode}». Toca el número que ves en esa pantalla.`
+  );
+
+const sendOnce = (
+  send: WhatsAppDirectSender,
+  message: WhatsAppDirectMessage
+): Effect.Effect<CallerAdmission> =>
+  send(message).pipe(
+    Effect.catch(({ deliveryCertainty, safeReason }) =>
+      warn(
+        "loginReply",
+        deliveryCertainty === "rejected" ? "reply_rejected" : "reply_uncertain",
+        safeReason
+      )
+    ),
+    Effect.as(settled)
+  );
 
 const sendReply = Effect.fn(function* (
   environment: WhatsAppIngressEnvironment,
@@ -121,20 +163,9 @@ const sendReply = Effect.fn(function* (
         }
       : { text: replyTexts[kind], confirmation: Option.none() };
 
-  const { event } = inbound;
+  const sent = yield* Effect.result(send({ ...reply, contact: contactOf(inbound) }));
 
-  const sent = yield* Effect.result(
-    send({
-      ...reply,
-      contact: {
-        recipient: event.caller.businessScopedUserId,
-        sandboxPhone: event.caller.phoneNumber,
-        businessPhoneNumberId: event.businessPhoneNumberId,
-      },
-    })
-  );
-
-  const message = event.messageEvidence.providerMessageId;
+  const message = inbound.event.messageEvidence.providerMessageId;
 
   if (Result.isSuccess(sent)) {
     return yield* recordReply(directory, {
@@ -144,12 +175,12 @@ const sendReply = Effect.fn(function* (
   }
 
   if (sent.failure.deliveryCertainty !== "rejected") {
-    yield* warn("reply_uncertain", sent.failure.safeReason);
+    yield* warn("callerReply", "reply_uncertain", sent.failure.safeReason);
 
     return retry;
   }
 
-  yield* warn("reply_rejected", sent.failure.safeReason);
+  yield* warn("callerReply", "reply_rejected", sent.failure.safeReason);
 
   return yield* recordReply(directory, { inbound: message, outbound: Option.none() });
 });
@@ -157,6 +188,7 @@ const sendReply = Effect.fn(function* (
 const memberAdmission = (inbound: WhatsAppAuthenticatedInbound, user: UserId): CallerAdmission =>
   Match.value(inbound.event.content).pipe(
     Match.tag("ConsentChoice", () => settled),
+    Match.tag("ConfirmationNumberTap", () => settled),
     Match.tag("Other", () => settled),
     Match.orElse((content) => CallerAdmission.Member({ user, content }))
   );
@@ -200,6 +232,20 @@ export const admitWhatsAppCaller = Effect.fn(
       Routed: ({ user }) => Effect.succeed(memberAdmission(inbound, user)),
       Answered: ({ outcome }) => Effect.succeed(CallerAdmission.Answered({ outcome })),
       Reply: ({ kind }) => sendReply(environment, { inbound, directory, kind, send }),
+      ConfirmLogin: ({ confirmation, publicCode, numbers }) =>
+        sendOnce(send, {
+          contact: contactOf(inbound),
+          text: loginConfirmationText(publicCode),
+          confirmation: Option.some(
+            WhatsAppLoginConfirmationPrompt.make({ confirmation, numbers })
+          ),
+        }),
+      LoginReply: ({ kind }) =>
+        sendOnce(send, {
+          contact: contactOf(inbound),
+          text: loginReplyTexts[kind],
+          confirmation: Option.none(),
+        }),
     });
   },
   Effect.tapCause(Effect.logDebug),

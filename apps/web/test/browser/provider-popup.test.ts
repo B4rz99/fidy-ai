@@ -24,6 +24,7 @@ const pairing = Schema.decodeSync(StartedBrowserLoginPairing)({
   pairingId: "30000000-0000-4000-8000-000000000001",
   privateVerifier: "v".repeat(43),
   publicCode: "BCDF-GHJK",
+  confirmationNumber: 47,
   expiresAt: "1970-01-01T00:10:00.000Z",
   pollingIntervalSeconds: 5,
 });

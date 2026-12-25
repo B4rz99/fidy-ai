@@ -35,7 +35,7 @@ ordinary Corrections.
   - deletions: `deleteTransaction`, `deleteBudget`, `deleteKeywordRule`, `forget`;
   - `abandonStatementSubmission`;
   - `updateReminderSchedule`, which opts into proactive messages;
-  - account security: `approvePairing`, `revokePAT`, `revokeAllPATs`;
+  - account security: `revokePAT`, `revokeAllPATs`;
   - an atomic batch only when it contains one of these.
 
   Corrections, NeedsReview resolution, Memory revision, Budget, keyword-rule, recurring and

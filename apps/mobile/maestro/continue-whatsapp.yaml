@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: Leave for WhatsApp and return to the waiting screen
+---
+- tapOn:
+    id: "continue-whatsapp"
+- extendedWaitUntil:
+    notVisible:
+      id: "login|whatsapp"
+    timeout: 30000
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "whatsapp-code"
+    timeout: 30000

@@ -180,6 +180,7 @@ const pairingServer = (input: Scenario): PairingServer => {
             pairingId: "30000000-0000-4000-8000-000000000001",
             privateVerifier: "v".repeat(43),
             publicCode,
+            confirmationNumber: 47,
             expiresAt,
             pollingIntervalSeconds: 5,
           })
@@ -215,6 +216,7 @@ const elapse = (elapsedSeconds: number): Effect.Effect<void, Cause.UnknownError>
 
 type Login = Readonly<{
   text: () => string;
+  announced: () => ReadonlyArray<string>;
   completed: () => number;
   pollSeconds: () => ReadonlyArray<number>;
   issued: ReadonlyArray<string>;
@@ -305,6 +307,8 @@ const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
 
   return {
     text: (): string => container.textContent,
+    announced: (): ReadonlyArray<string> =>
+      Array.from(container.querySelectorAll("[aria-live]"), ({ textContent }) => textContent),
     completed: (): number => completed,
     pollSeconds: server.pollSeconds,
     issued: server.issued,
@@ -313,6 +317,17 @@ const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
 
 const journey = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
   body.pipe(Effect.scoped, Effect.runPromise);
+
+it("announces the number to tap in WhatsApp and never shows more time than a code lasts", () =>
+  journey(
+    Effect.gen(function* () {
+      const serverAheadSeconds = 1.4;
+      const login = yield* startedLogin({ lifetimeSeconds: 600 + serverAheadSeconds });
+
+      expect(login.announced()).toContain("Toca este número en WhatsApp 47");
+      expect(login.text()).toContain("Válido durante 10:00");
+    })
+  ));
 
 it.each([
   { failure: "unreachable", nextPoll: 10 },

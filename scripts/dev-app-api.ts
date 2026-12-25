@@ -2,11 +2,12 @@ import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
 import { Effect, Layer, Option, Schema } from "effect";
 import type { Miniflare } from "miniflare";
 import {
+  answerPairingAs,
   appFixtureNames,
   appFixtureUsers,
-  approvePairingAs,
   fixtureLedgers,
   linkFixtureProviders,
+  numberAnswers,
   prepareFixtureUser,
   seedFixtureLedger,
 } from "../apps/server/src/web-session/app-login.test-fixture";
@@ -28,6 +29,7 @@ const defaultFixturePort = 4177;
 const ApprovalRequest = Schema.Struct({
   publicCode: BrowserLoginPublicCode,
   as: Schema.Literals(appFixtureNames),
+  answer: Schema.optionalKey(Schema.Literals(numberAnswers)),
 });
 
 const SeedRequest = Schema.Struct({
@@ -67,8 +69,12 @@ const approve = Effect.fn(function* (runtime: Miniflare, body: unknown) {
   const approval = Schema.decodeUnknownOption(ApprovalRequest)(body);
 
   if (Option.isNone(approval)) return new Response(null, { status: 400 });
-  const { publicCode, as } = approval.value;
-  const response = yield* approvePairingAs(runtime, appFixtureUsers[as].caller, publicCode);
+  const { publicCode, as, answer = "matching" } = approval.value;
+
+  const response = yield* answerPairingAs(runtime, appFixtureUsers[as].caller, {
+    publicCode,
+    answer,
+  });
 
   return new Response(null, { status: response.ok ? noContent : response.status });
 });

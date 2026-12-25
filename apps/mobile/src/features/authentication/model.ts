@@ -110,6 +110,7 @@ const providerNotices = (provider: Provider): Notices => ({
   ApprovalUncertain: Option.some(Uncertain.make({ provider })),
   ApprovalRefused: refusedNotice,
   PairingRefused: refusedNotice,
+  RefusedAfterLostAnswer: unavailableNotice,
   AlreadySignedIn: Option.none(),
   PairingExpired: unavailableNotice,
   SignedOut: unavailableNotice,
@@ -123,6 +124,7 @@ const whatsAppNotices: Notices = {
   ApprovalUncertain: unavailableNotice,
   ApprovalRefused: codeRefusedNotice,
   PairingRefused: codeRefusedNotice,
+  RefusedAfterLostAnswer: codeRefusedNotice,
   AlreadySignedIn: Option.none(),
   PairingExpired: Option.some(CodeExpired.make({})),
   SignedOut: unavailableNotice,
@@ -353,9 +355,9 @@ const continueWithWhatsAppWith = (
 
     const approverWith =
       ({ replace }: SignInView): PairingApprover =>
-      ({ publicCode, expiresAt }) =>
+      ({ publicCode, confirmationNumber, expiresAt }) =>
         Effect.andThen(
-          replace(WaitingForWhatsApp.make({ publicCode, expiresAt })),
+          replace(WaitingForWhatsApp.make({ publicCode, confirmationNumber, expiresAt })),
           openWhatsApp(whatsapp, { publicCode })
         );
 

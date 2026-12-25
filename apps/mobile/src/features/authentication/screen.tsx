@@ -1,17 +1,26 @@
 import { Match, Option, Predicate } from "effect";
 import { type JSX, type ReactNode, useState } from "react";
-import { ActivityIndicator, Image, Platform, ScrollView, View, type ViewProps } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  ScrollView,
+  View,
+  type ViewProps,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
 import logo from "../../../assets/login/fidy-logo.png";
 import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
+import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { Control } from "@/ui/control";
 import { TickIcon } from "@/ui/icon";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
-import { control, rounded, spacing } from "@/ui/tokens";
+import { control, largestFontScale, rounded, spacing, typography } from "@/ui/tokens";
 import {
   type AuthenticationNotice,
   type AuthenticationState,
@@ -22,6 +31,7 @@ import {
   type LoginMethod,
   type Provider,
   type SheetProvider,
+  type WaitingForWhatsApp,
   loginChoice,
 } from "./contract";
 
@@ -56,7 +66,11 @@ const screenPadding = 20;
 
 const codeLetterSpacing = 1;
 
+const widestValidityEms = 10.43;
+
 const codeGroupsPerLine = 3;
+
+const confirmationNumberSize = { fontSize: 56, lineHeight: 62 } as const;
 
 const methodName: Readonly<Record<LoginMethod, string>> = {
   apple: "Apple",
@@ -232,10 +246,15 @@ const Button = ({
 
 const Link = ({
   children,
+  accessibilityRole,
   onPress,
-}: Readonly<{ children: string; onPress: () => void }>): JSX.Element => (
+}: Readonly<{
+  children: string;
+  accessibilityRole: "link" | "button";
+  onPress: () => void;
+}>): JSX.Element => (
   <Control
-    accessibilityRole="link"
+    accessibilityRole={accessibilityRole}
     onPress={onPress}
     hitSlop={linkHitSlop}
     style={({ pressed }) => ({ justifyContent: "center", opacity: pressed ? pressedOpacity : 1 })}
@@ -324,7 +343,8 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
   const colors = noticeColors(usePalette(), tone);
 
   return (
-    <View
+    <AnnouncedOnIos
+      message={`${title}. ${body}`}
       testID="authentication-notice"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
@@ -341,7 +361,7 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
       <Text variant="body" tone="primary">
         {body}
       </Text>
-    </View>
+    </AnnouncedOnIos>
   );
 };
 
@@ -457,7 +477,9 @@ const Mascot = (): JSX.Element => (
 
 const WebRecovery = ({ onOpen }: Readonly<{ onOpen: () => void }>): JSX.Element => (
   <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
-    <Link onPress={onOpen}>Recupera tu cuenta</Link>
+    <Link accessibilityRole="link" onPress={onOpen}>
+      Recupera tu cuenta
+    </Link>
   </View>
 );
 
@@ -467,9 +489,13 @@ const IntentSwitch = ({
 }: Readonly<{ intent: Intent; onIntent: (intent: Intent) => void }>): JSX.Element => (
   <View style={{ alignItems: "center" }}>
     {intent === "signup" ? (
-      <Link onPress={() => onIntent("login")}>Inicia sesión</Link>
+      <Link accessibilityRole="link" onPress={() => onIntent("login")}>
+        Inicia sesión
+      </Link>
     ) : (
-      <Link onPress={() => onIntent("signup")}>Crea tu cuenta</Link>
+      <Link accessibilityRole="link" onPress={() => onIntent("signup")}>
+        Crea tu cuenta
+      </Link>
     )}
   </View>
 );
@@ -607,7 +633,42 @@ const WaitingView = ({
   );
 };
 
-type ApprovalCode = Readonly<{ publicCode: string; validity: Option.Option<string> }>;
+const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Element => {
+  const instruction = "Toca este número en WhatsApp";
+
+  return (
+    <AnnouncedOnIos message={`${instruction}: ${number}`} style={{ gap: spacing.sm }}>
+      <Text variant="body" tone="secondary">
+        {instruction}
+      </Text>
+      <Amount
+        testID="whatsapp-number"
+        variant="amount"
+        tone="primary"
+        style={confirmationNumberSize}
+      >
+        {number}
+      </Amount>
+    </AnnouncedOnIos>
+  );
+};
+
+const Validity = ({ remaining }: Readonly<{ remaining: string }>): JSX.Element => {
+  const { fontScale, scale, width } = useWindowDimensions();
+  const fontSize = typography.body.fontSize * Math.min(fontScale, largestFontScale.body);
+  const drawnFontPixels = Math.ceil(fontSize * scale);
+  const widest = Math.ceil(widestValidityEms * drawnFontPixels) / scale;
+  const fitsOneLine = widest <= width - 2 * screenPadding;
+
+  return (
+    <Amount variant="body" tone="secondary" style={fitsOneLine ? { minWidth: widest } : undefined}>
+      {`Válido durante${fitsOneLine ? " " : "\n"}${remaining}`}
+    </Amount>
+  );
+};
+
+type ApprovalCode = Pick<WaitingForWhatsApp, "publicCode" | "confirmationNumber"> &
+  Readonly<{ validity: Option.Option<string> }>;
 
 const WhatsAppWaitingView = ({
   code,
@@ -619,7 +680,13 @@ const WhatsAppWaitingView = ({
   <Screen id="whatsapp">
     <Mascot />
     <Heading title="Confirma en WhatsApp" />
-    <WaitingRow style={{ justifyContent: "center" }}>Esperando tu confirmación…</WaitingRow>
+    <View accessibilityLiveRegion="polite">
+      {Option.isSome(code) ? (
+        <ConfirmationNumber number={code.value.confirmationNumber} />
+      ) : (
+        <WaitingRow style={{ justifyContent: "center" }}>Preparando el código…</WaitingRow>
+      )}
+    </View>
     {Option.isSome(code) ? (
       <>
         <View
@@ -636,21 +703,22 @@ const WhatsAppWaitingView = ({
             testID="whatsapp-code"
             variant="sectionTitle"
             tone="primary"
+            accessibilityLabel={`Código ${code.value.publicCode}`}
             style={{ letterSpacing: codeLetterSpacing }}
           >
             {code.value.publicCode}
           </Text>
           {Option.isSome(code.value.validity) ? (
-            <Amount variant="body" tone="secondary" style={{ textAlign: "center" }}>
-              Válido durante {code.value.validity.value}
-            </Amount>
+            <Validity remaining={code.value.validity.value} />
           ) : null}
         </View>
         <Button kind="outline" label="Volver a WhatsApp" onPress={actions.onReopenWhatsApp} />
       </>
     ) : null}
     <View style={{ alignItems: "center" }}>
-      <Link onPress={actions.onCancel}>Cancelar</Link>
+      <Link accessibilityRole="button" onPress={actions.onCancel}>
+        Cancelar
+      </Link>
     </View>
   </Screen>
 );
@@ -741,9 +809,9 @@ export const AuthenticationScreen = ({
         <WaitingView provider={provider} intent={intent} onCancel={actions.onCancel} />
       ),
       StartingWhatsApp: () => <WhatsAppWaitingView code={Option.none()} actions={actions} />,
-      WaitingForWhatsApp: ({ publicCode }) => (
+      WaitingForWhatsApp: ({ publicCode, confirmationNumber }) => (
         <WhatsAppWaitingView
-          code={Option.some({ publicCode, validity: codeValidity })}
+          code={Option.some({ publicCode, confirmationNumber, validity: codeValidity })}
           actions={actions}
         />
       ),

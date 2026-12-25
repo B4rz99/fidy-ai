@@ -77,6 +77,16 @@ both 6-huella-no-reconocida
 sleep 32
 
 reopen
+home
+sleep 2
+front 3
+shot 6-tras-perder-la-huella
+tap 'Desbloquear con .*'
+finger 1
+sleep 5
+shot 6-abierto-despues
+
+reopen
 pid=$(api_pid)
 kill -STOP "$pid"
 finger 1
@@ -107,6 +117,13 @@ adb shell pm enable $launcher
 sleep 3
 adb shell killall com.android.systemui
 sleep 25
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 2
+adb shell input text 1111
+adb shell input keyevent KEYCODE_ENTER
+sleep 3
+shot 10-telefono-abierto
 home
 sleep 3
 recents 10-recientes-a
@@ -117,4 +134,23 @@ adb shell dumpsys activity recents > "$out/recents.txt"
 adb shell dumpsys activity activities | grep -iE 'recentsScreenshot|topResumed' > "$out/activities.txt"
 adb shell ls -la /data/system_ce/0/snapshots > "$out/snapshots.txt"
 adb pull /data/system_ce/0/snapshots "$out/snapshots"
+front 3
+remote open ajustes
+sleep 1
+home
+sleep 65
+front 3
+tap 'Cancelar'
+sleep 1
+for step in 1 2 3 4 5 6; do
+  adb shell input keyevent KEYCODE_TAB
+  sleep 1
+  shot "6-foco-$step"
+  adb shell dumpsys activity top | grep -E ' [VI]\.?F?.*\.F' | tail -5 >> "$out/foco.txt"
+  echo "--- $step" >> "$out/foco.txt"
+done
+adb shell input keyevent KEYCODE_ENTER
+sleep 3
+shot 6-foco-enter
+remote state > "$out/foco-estado.json"
 exit 0

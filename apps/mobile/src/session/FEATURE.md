@@ -10,8 +10,9 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
   cannot be read. `storedIgnoringGate` serves two callers: logout, which must revoke the WebSession
   even when the app is locked, and the check that refuses a second login. Both fail when secure
   storage cannot be read, and so does `gate`. A new bearer is never protected. The [app
-  lock](../features/app-lock/FEATURE.md) opens the gate and says how long the User may be away;
-  custody measures the absence and closes the gate by itself.
+  lock](../features/app-lock/FEATURE.md) opens the gate, closes it again when the stored session
+  cannot be read after the check, and says how long the User may be away; custody measures the
+  absence and closes the gate by itself.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay

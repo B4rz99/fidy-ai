@@ -1,6 +1,13 @@
 import { Predicate } from "effect";
 import type { JSX, ReactNode } from "react";
-import { AccessibilityInfo, Image, type LayoutChangeEvent, ScrollView, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Image,
+  type LayoutChangeEvent,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logo from "../../assets/login/fidy-logo.png";
 import mascot from "../../assets/login/mascot.png";
@@ -36,7 +43,7 @@ export const Screen = ({
     >
       <Image
         source={logo}
-        accessible
+        accessible={Platform.OS === "ios"}
         accessibilityRole="image"
         accessibilityLabel="Fidy"
         style={{ ...logoSize, borderRadius: rounded.control }}
@@ -46,7 +53,14 @@ export const Screen = ({
   );
 };
 
-const heading = { variant: "screenTitle", tone: "primary", accessibilityRole: "header" } as const;
+const descenderRoom = { paddingBottom: spacing.xs, marginBottom: -spacing.xs } as const;
+
+const heading = {
+  variant: "screenTitle",
+  tone: "primary",
+  accessibilityRole: "header",
+  style: descenderRoom,
+} as const;
 
 export const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
   <Text {...heading}>{title}</Text>

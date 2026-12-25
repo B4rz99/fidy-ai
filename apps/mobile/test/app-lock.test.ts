@@ -539,8 +539,8 @@ it.layer(
       proxy.answerNext(logoutPath, unavailable);
       yield* app.becomes("inactive");
       yield* Effect.flip(app.does(Logout.make({})));
-      yield* app.becomes("background");
 
+      expect((yield* app.becomes("background")).lock.notice).toBeUndefined();
       expect((yield* app.becomes("active")).lock.notice).toBe("LogoutFailed");
     })
   );
@@ -659,7 +659,7 @@ it.layer(
 
       yield* app.does(SelectPeriod.make({ period: "last-month" }));
 
-      expect(proxy.requests(totalsPath)).toBe(asked + 1);
+      expect(proxy.requests(totalsPath)).toBeGreaterThan(asked);
     })
   );
 

@@ -1,14 +1,19 @@
 import type { JSX } from "react";
-import { BackHandler, Modal } from "react-native";
+import { BackHandler, Modal, StyleSheet, View } from "react-native";
 import type { OverScreensProps } from "./over-screens";
 
 export const OverScreens = ({ children }: OverScreensProps): JSX.Element => (
-  <Modal
-    transparent
-    statusBarTranslucent
-    navigationBarTranslucent
-    onRequestClose={() => BackHandler.exitApp()}
-  >
-    {children}
-  </Modal>
+  <>
+    <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      {children}
+    </View>
+    <Modal
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={() => BackHandler.exitApp()}
+    >
+      {children}
+    </Modal>
+  </>
 );

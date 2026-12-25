@@ -30,11 +30,11 @@ requires a privacy-preserving login next to Google on iOS.
   the onboarding Consent disclosure, as on the web.
 - **Logout and revocation are server-side.** Logout revokes the WebSession and erases the stored
   bearer; revoke-all, erasure and Consent withdrawal end app sessions exactly like browser sessions.
-- **Biometric unlock is optional and local.** After the first login the app offers Face ID or
-  fingerprint protection of the stored bearer. It gates the device copy only, is never authority,
-  and never replaces login when the WebSession expires or is revoked. Logging out is the only use of
-  the bearer before the gate passes, so a User who cannot pass it can still end the WebSession. The
-  app hides its contents in the app switcher.
+- **Biometric unlock is optional and local.** After a login or signup the app offers Face ID or
+  fingerprint protection of the stored bearer, until the User declines it on that phone. It gates
+  the device copy only, is never authority, and never replaces login when the WebSession expires or
+  is revoked. Logging out is the only use of the bearer before the gate passes, so a User who cannot
+  pass it can still end the WebSession. The app hides its contents in the app switcher.
 - **Sign in with Apple is a third ProviderCredential issuer, offered on iOS and the web.** It binds
   by Apple issuer and subject like Google and Microsoft. Apple's private relay address is acceptable
   because email is never identity. Android does not offer it. Apple's server notifications for

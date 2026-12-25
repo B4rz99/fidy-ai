@@ -1,4 +1,4 @@
-import { Clock01Icon } from "@hugeicons/core-free-icons";
+import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option } from "effect";
 import { type JSX, useState } from "react";

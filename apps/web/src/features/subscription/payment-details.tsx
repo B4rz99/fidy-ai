@@ -31,13 +31,11 @@ import {
   type PreparedEnrollment,
 } from "./enrollment-gateway";
 import { isAwaitingPaymentStatus } from "./payment-status";
-import {
-  Calendar03Icon,
-  CreditCardIcon,
-  SmartPhone01Icon,
-  SquareLock02Icon,
-  UserIcon,
-} from "@hugeicons/core-free-icons";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import SmartPhone01Icon from "@hugeicons/core-free-icons/SmartPhone01Icon";
+import SquareLock02Icon from "@hugeicons/core-free-icons/SquareLock02Icon";
+import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { PaymentFeedback } from "./workspace";
 

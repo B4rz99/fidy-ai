@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import Menu01Icon from "@hugeicons/core-free-icons/Menu01Icon";
 import { type JSX, type ReactNode, useRef } from "react";
 import { ApplicationMenuAction, ApplicationWordmark } from "@/ui/components/application";
 import { SignedInNavigation } from "./navigation";

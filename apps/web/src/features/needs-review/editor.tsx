@@ -10,16 +10,14 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Option, Predicate } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  CheckmarkCircle02Icon,
-  Clock01Icon,
-  File01Icon,
-  Image01Icon,
-  InformationCircleIcon,
-  Mail01Icon,
-  PauseCircleIcon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
+import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
+import File01Icon from "@hugeicons/core-free-icons/File01Icon";
+import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
+import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
+import PauseCircleIcon from "@hugeicons/core-free-icons/PauseCircleIcon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Badge } from "@/ui/components/badge";
 import { reviewExpiry, reviewReason, reviewTitle } from "./presentation";
 import { type JSX, type ReactNode, useContext, useState } from "react";

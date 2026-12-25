@@ -3,7 +3,7 @@ import type { AriaAttributes, ComponentProps, JSX } from "react";
 import { DateTime, Option } from "effect";
 import { es } from "react-day-picker/locale";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./popover";

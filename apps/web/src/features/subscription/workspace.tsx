@@ -1,14 +1,12 @@
 import { PendingRead } from "@/ui/components/pending-read";
 
-import {
-  Cancel01Icon,
-  CreditCardIcon,
-  HelpCircleIcon,
-  Refresh04Icon,
-  SmartPhone01Icon,
-  Tick02Icon,
-  Time02Icon,
-} from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import HelpCircleIcon from "@hugeicons/core-free-icons/HelpCircleIcon";
+import Refresh04Icon from "@hugeicons/core-free-icons/Refresh04Icon";
+import SmartPhone01Icon from "@hugeicons/core-free-icons/SmartPhone01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import Time02Icon from "@hugeicons/core-free-icons/Time02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { DateTime, Option } from "effect";
 import type { JSX, ReactNode } from "react";

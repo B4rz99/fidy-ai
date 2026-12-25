@@ -1,7 +1,7 @@
 import { Option, Predicate } from "effect";
 import type { AriaAttributes, JSX, ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { cn } from "@/ui/class-names";
 import { Button } from "./button";
 import {

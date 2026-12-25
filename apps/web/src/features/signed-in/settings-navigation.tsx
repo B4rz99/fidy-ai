@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Settings01Icon } from "@hugeicons/core-free-icons";
+import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { JSX } from "react";
 import { dismissCompactNavigation } from "./dismiss-navigation";

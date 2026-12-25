@@ -68,6 +68,14 @@ const maintenance = Effect.fn(function* (runtime: Miniflare) {
   return namespace.getByName("core-maintenance-v1");
 });
 
+const restrictedSweepSignals = [
+  "fidy.operational component=sqlite operation=directory state=restricted severity=critical",
+  "fidy.operational component=inspection-coverage operation=ownerInspections state=complete",
+];
+
+const reportsRestrictedSweep = (lines: ReadonlyArray<string>): boolean =>
+  restrictedSweepSignals.every((signal) => lines.some((line) => line.includes(signal)));
+
 const earliestDueCoverage = Effect.gen(function* () {
   const logs = recording<string>();
   const runtime = yield* (yield* nativeBrowserPlatform)(undefined, logs);
@@ -321,7 +329,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     "emits the monitored restricted-capacity critical signal and a native-only completed sweep",
     () =>
       Effect.gen(function* () {
-        const logs: string[] = [];
+        const logs = recording<string>();
         const runtime = yield* (yield* nativeBrowserPlatform)("1", logs);
         const ns = yield* native(() => runtime.getDurableObjectNamespace("MAINTENANCE", "core"));
 
@@ -344,20 +352,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
             })
           )).status
         ).toBe(204);
-        expect(
-          logs.some((line) =>
-            line.includes(
-              "fidy.operational component=sqlite operation=directory state=restricted severity=critical"
-            )
-          )
-        ).toBe(true);
-        expect(
-          logs.some((line) =>
-            line.includes(
-              "fidy.operational component=inspection-coverage operation=ownerInspections state=complete"
-            )
-          )
-        ).toBe(true);
+
+        yield* native(() => logs.until(reportsRestrictedSweep));
       })
   );
 });

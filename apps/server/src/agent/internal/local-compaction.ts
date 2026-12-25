@@ -1,6 +1,11 @@
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Array as Arr, Clock, Effect, Option, Predicate, Schema } from "effect";
-import { CompactedConversationOutput, TranscriptEntry, TranscriptText } from "~/agent/model.pure";
+import { Array as Arr, Clock, Effect, Option, Order, Predicate, Schema } from "effect";
+import {
+  CompactedConversationOutput,
+  ToolSucceeded,
+  TranscriptEntry,
+  TranscriptText,
+} from "~/agent/model.pure";
 import {
   defaultCompactionMaximumTokens,
   defaultCompactionTriggerTokens,
@@ -86,25 +91,70 @@ export type LocalInferenceServices = SqliteClient | SqlClient.SqlClient | StoreC
 
 type Continuity = Effect.Success<ReturnType<typeof continuity>>;
 
+type HeldEntry = Continuity["rows"][number];
+
+const succeededResult = ({ entry_json }: HeldEntry): boolean =>
+  Predicate.isTagged(entry_json, "CanonicalToolResultEntry") &&
+  Predicate.isTagged(entry_json.outcome, "Succeeded");
+
+const smallestFirst = Order.mapInput(Order.Number, (row: HeldEntry) => row.bytes);
+
+const leaveOutResult = (entry: TranscriptEntry): TranscriptEntry =>
+  Predicate.isTagged(entry, "CanonicalToolResultEntry")
+    ? {
+        ...entry,
+        outcome: ToolSucceeded.make({
+          output: {
+            code: "tool_result_too_large",
+            message:
+              "The call succeeded. Its result was left out because the Turn is too large to send.",
+          },
+        }),
+      }
+    : entry;
+
 const exceedsCapacity = ({ reason }: HostedInferenceError): boolean =>
   Predicate.isTagged(reason, "CapacityExceeded");
 
-const prepareLongestPrefix = Effect.fn(function* (
+const largestFit = Effect.fnUntraced(function* <A, E, R>(
+  most: number,
+  prepare: (count: number) => Effect.Effect<Option.Option<A>, E, R>
+) {
+  let largest = yield* prepare(most);
+  let fitting = Option.isSome(largest) ? most : 0;
+  let tooLarge = most;
+
+  while (tooLarge - fitting > 1) {
+    const count = Math.floor((fitting + tooLarge) / 2);
+    const smaller = yield* prepare(count);
+
+    if (Option.isSome(smaller)) {
+      largest = smaller;
+      fitting = count;
+    } else {
+      tooLarge = count;
+    }
+  }
+
+  return largest;
+});
+
+const prepareLargestRequest = Effect.fn(function* (
   { summary, rows }: Continuity,
   inference: HostedInferenceService<LocalInferenceServices>
 ) {
   const turns = Array.from(Map.groupBy(rows, (row) => row.entry_json.turnId).values());
 
   const prepare = Effect.fn(
-    function* (count: number) {
-      const prefix = turns.slice(0, count).flat();
-
+    function* (prefix: ReadonlyArray<HeldEntry>, leftOut: ReadonlyArray<HeldEntry>) {
       const prepared = yield* inference.prepareStructured({
         purpose: "conversation-compaction",
         outputSchema: CompactedConversationOutput,
         context: {
           prior: Option.fromNullishOr(summary.text),
-          entries: prefix.map((row) => row.entry_json),
+          entries: prefix.map((row) =>
+            leftOut.includes(row) ? leaveOutResult(row.entry_json) : row.entry_json
+          ),
         },
       });
 
@@ -113,23 +163,15 @@ const prepareLongestPrefix = Effect.fn(function* (
     Effect.catchIf(exceedsCapacity, () => Effect.succeedNone)
   );
 
-  let longest = yield* prepare(turns.length);
-  let fitting = Option.isSome(longest) ? turns.length : 0;
-  let tooLong = turns.length;
+  const completeTurns = yield* largestFit(turns.length, (count) =>
+    prepare(turns.slice(0, count).flat(), [])
+  );
 
-  while (tooLong - fitting > 1) {
-    const count = Math.floor((fitting + tooLong) / 2);
-    const shorter = yield* prepare(count);
+  if (Option.isSome(completeTurns)) return completeTurns;
+  const oldest = turns.slice(0, 1).flat();
+  const results = Arr.sort(oldest.filter(succeededResult), smallestFirst);
 
-    if (Option.isSome(shorter)) {
-      longest = shorter;
-      fitting = count;
-    } else {
-      tooLong = count;
-    }
-  }
-
-  return longest;
+  return yield* largestFit(results.length, (count) => prepare(oldest, results.slice(count - 1)));
 });
 
 export const compact = Effect.fn(function* (
@@ -153,10 +195,10 @@ export const compact = Effect.fn(function* (
     return;
   }
 
-  const longest = yield* prepareLongestPrefix(snapshot, inference);
+  const largest = yield* prepareLargestRequest(snapshot, inference);
 
-  if (Option.isNone(longest)) return;
-  const { prefix, prepared } = longest.value;
+  if (Option.isNone(largest)) return;
+  const { prefix, prepared } = largest.value;
   const newest = prefix.at(-1);
 
   if (newest === undefined) return;

@@ -40,9 +40,12 @@ The model window selects the newest contiguous complete Turns under independent 
 whole-Turn bounds. Compaction also starts before the retained-entry limit for a long low-token
 session. Its replacement states the exact terminal prefix incorporated, excluding an active Pending
 Turn. When the whole prefix exceeds the model's input limit, Compaction takes the longest prefix of
-complete Turns that fits and leaves the rest exact. Recover an abandoned Pending Turn and recheck
-the current onboarding grant before a subsequent admission. Evidence accepted for lossless replay
-excludes values that cannot round-trip through storage and is bounded by encoded UTF-8 bytes.
+complete Turns that fits and leaves the rest exact. When the oldest Turn alone exceeds that limit,
+Compaction still replaces it whole: it leaves out the fewest successful tool results that make the
+Turn fit, largest first, and marks each as succeeded but left out. Recover an abandoned Pending Turn
+and recheck the current onboarding grant before a subsequent admission. Evidence accepted for
+lossless replay excludes values that cannot round-trip through storage and is bounded by encoded
+UTF-8 bytes.
 
 ## Admission, visible delivery and recovery
 

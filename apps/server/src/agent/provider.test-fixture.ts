@@ -119,6 +119,7 @@ export class HostedProviderControl extends DurableObject<Environment> {
   private waiting = false;
   private compactionMode = "valid";
   private compactionCalls = 0;
+  private compactionMessages: ReadonlyArray<unknown> = [];
   private readonly resumeCompaction = Deferred.makeUnsafe<void>();
   private readonly compactionHeld = Deferred.makeUnsafe<void>();
   private readonly structured = Effect.fn({ self: this }, function* () {
@@ -167,6 +168,8 @@ export class HostedProviderControl extends DurableObject<Environment> {
     )(yield* Effect.tryPromise(() => request.json()));
 
     if (input.response_format !== undefined) {
+      this.compactionMessages = input.messages;
+
       return yield* this.structured();
     }
 
@@ -355,6 +358,10 @@ export class HostedProviderControl extends DurableObject<Environment> {
 
     if (url === "https://fixture.invalid/system-prompt") {
       return Option.some(Promise.resolve(Response.json(this.system)));
+    }
+
+    if (url === "https://fixture.invalid/compaction-messages") {
+      return Option.some(Promise.resolve(Response.json(this.compactionMessages)));
     }
 
     const parsed = new URL(url);

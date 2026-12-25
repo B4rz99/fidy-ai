@@ -28,8 +28,9 @@ const ownedPaths: ReadonlyArray<{
   readonly jobs: ReadonlyArray<ConditionalJob>;
 }> = [
   { prefix: "apps/server/", jobs: runtimeJobs },
-  { prefix: "apps/cli/", jobs: runtimeJobs },
-  { prefix: "apps/mobile/", jobs: runtimeJobs },
+  { prefix: "apps/cli/", jobs: ["builds", "unit", "security-sast"] },
+  { prefix: "apps/mobile/", jobs: ["builds", "unit", "security-sast"] },
+  { prefix: "apps/docs/", jobs: ["builds", "security-sast"] },
   { prefix: "infra/cloudflare/", jobs: runtimeJobs },
   {
     prefix: "apps/site/",
@@ -38,7 +39,13 @@ const ownedPaths: ReadonlyArray<{
   { prefix: "apps/web/", jobs: ["builds", "unit", "cloudflare-infra", "security-sast"] },
 ];
 
-const scannerPaths = {
+const configurationPaths = {
+  ".oxlintrc.json": ["unit"],
+  ".oxlintrc.ui.json": [],
+  ".oxfmtrc.json": [],
+  "lefthook.yml": [],
+  "dependency-policy.json": ["unit"],
+  "scripts/comment-baseline.txt": [],
   ".fluidattacks/sca.yaml": ["security-sca"],
   ".fluidattacks/sast.yaml": ["security-sast"],
   ".gitleaks.toml": [],
@@ -55,17 +62,34 @@ const isProse = (path: string): boolean =>
     path.endsWith("/ARCHITECTURE.md"));
 
 export const isDependencyInput = (path: string): boolean =>
-  /(?:^|\/)(?:package\.json|bunfig\.toml|[^/]*lock[^/]*|requirements[^/]*\.txt|pyproject\.toml|Pipfile|setup\.(?:py|cfg)|Cargo\.toml|go\.(?:mod|sum)|composer\.json|Gemfile|[^/]*\.gemspec|pom\.xml|[^/]*\.gradle(?:\.kts)?|gradle\.properties|pubspec\.yaml|[^/]*\.(?:csproj|fsproj)|packages\.config|Dockerfile[^/]*)$/u.test(
+  /(?:^|\/)(?:package\.json|bunfig\.toml|[^/]*\.lock(?:b|file|\.json)?|[^/]*-lock\.(?:json|ya?ml)|requirements[^/]*\.txt|pyproject\.toml|Pipfile|setup\.(?:py|cfg)|Cargo\.toml|go\.(?:mod|sum)|composer\.json|Gemfile|[^/]*\.gemspec|pom\.xml|[^/]*\.gradle(?:\.kts)?|gradle\.properties|pubspec\.yaml|[^/]*\.(?:csproj|fsproj)|packages\.config|Dockerfile[^/]*)$/u.test(
     path
   );
+
+const isStandaloneTool = (path: string): boolean =>
+  /^tools\/(?:mutation|mcp-inspector)\//u.test(path);
+
+const isServerTest = (path: string): boolean => /^apps\/server\/src\/.+\.test\.ts$/u.test(path);
+
+const checksForServerTest = (path: string): ReadonlyArray<ConditionalJob> => [
+  path.endsWith(".adapter.test.ts") ? "cloudflare-adapters" : "unit",
+  "security-sast",
+];
 
 const checksForPath = (path: string): ReadonlyArray<ConditionalJob> => {
   if (isProse(path)) return [];
 
-  if (isDependencyInput(path)) return conditionalJobs;
-  const scanner = Object.entries(scannerPaths).find(([scannerPath]) => scannerPath === path);
+  if (isStandaloneTool(path)) return ["security-sast", "security-sca"];
 
-  if (scanner !== undefined) return scanner[1];
+  if (isDependencyInput(path)) return conditionalJobs;
+
+  const configuration = Object.entries(configurationPaths).find(
+    ([configurationPath]) => configurationPath === path
+  );
+
+  if (configuration !== undefined) return configuration[1];
+
+  if (isServerTest(path)) return checksForServerTest(path);
 
   return ownedPaths.find(({ prefix }) => path.startsWith(prefix))?.jobs ?? conditionalJobs;
 };
@@ -125,11 +149,11 @@ export const selectStackPlans = (
 
 export const selectNativeChecks = (paths: ReadonlyArray<string>): boolean =>
   paths.some((path) => {
-    if (isProse(path)) return false;
+    if (isProse(path) || isStandaloneTool(path) || isServerTest(path)) return false;
 
     if (isDependencyInput(path)) return true;
 
-    if (Object.hasOwn(scannerPaths, path)) return false;
+    if (Object.hasOwn(configurationPaths, path)) return false;
 
     return !["apps/web/", "apps/site/", "apps/docs/", "infra/", ".patterns/", ".repos/"].some(
       (prefix) => path.startsWith(prefix)

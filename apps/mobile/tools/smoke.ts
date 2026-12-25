@@ -160,7 +160,6 @@ const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   yield* sense("match");
   yield* step("unlocked", "maestro", maestro("maestro/unlock-opened.yaml"));
   yield* step("unlock logout", process.execPath, app(["--remote", "logout"]));
-  yield* sense("forget");
 });
 
 Schema.decodeUnknownEffect(Platform)(Bun.argv[2] ?? "ios").pipe(

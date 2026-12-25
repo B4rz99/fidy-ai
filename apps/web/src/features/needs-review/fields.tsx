@@ -31,7 +31,7 @@ type Props = Readonly<{
 export const ReviewFields = (props: Props): JSX.Element => {
   const active =
     useMatch({
-      from: "/authenticated/app/needs-review",
+      from: "/application/authenticated/app/needs-review",
       shouldThrow: false,
       select: (match) => (match.search.status ?? "pending") === "pending",
     }) ?? false;

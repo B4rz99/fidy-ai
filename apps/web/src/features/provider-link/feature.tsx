@@ -168,14 +168,3 @@ export const ProviderLinkPrompt = (): JSX.Element => {
     </ApplicationNotice>
   );
 };
-
-ProviderLinkPrompt.initialValues = ({
-  standing,
-  makePoll,
-}: Readonly<{
-  standing: "established" | "missing";
-  makePoll: () => ProviderPoll;
-}>): ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]> => [
-  [providerCredentialStanding, standing],
-  [providerPolling, Option.some({ makePoll })],
-];

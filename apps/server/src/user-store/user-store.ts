@@ -1400,6 +1400,15 @@ END`,
         "CREATE INDEX retained_review_content ON ingestion_review_items(evidence_expires_at_ms) WHERE evidence_state='retained' OR draft_json IS NOT NULL OR suggestions_json IS NOT NULL",
       ],
     },
+    {
+      version: 53,
+      id: "separate-credential-activity",
+      statements: [
+        "DROP INDEX audit_entries_oauth_activity",
+        "CREATE INDEX audit_entries_oauth_activity ON audit_entries(user_id,oauth_connection_id,occurred_at_ms DESC,id DESC) WHERE record_type='credential_call' AND oauth_connection_id IS NOT NULL",
+        "CREATE INDEX audit_entries_pat_activity ON audit_entries(user_id,pat_id,occurred_at_ms DESC,id DESC) WHERE record_type='credential_call' AND pat_id IS NOT NULL",
+      ],
+    },
   ],
 };
 

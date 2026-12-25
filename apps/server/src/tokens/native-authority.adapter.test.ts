@@ -4,14 +4,14 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { afterAll, expect } from "vitest";
 import {
   closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native } from "~/test-support/user-store.test-fixture";
+import { native, nativeTransactionReadPlatform } from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 
-const issuedFixture = Effect.gen(function* () {
-  const db = yield* sharedNativeTransactionJourney;
+const issuePAT = Effect.fn(function* (db: Effect.Success<typeof sharedNativeTransactionJourney>) {
   const [alice] = db.subjects;
   const current = yield* Clock.currentTimeMillis;
 
@@ -62,6 +62,21 @@ const issuedFixture = Effect.gen(function* () {
     );
 
   return { db, call, shortId: data.pat.shortId, bearer: data.bearer, issue };
+});
+
+const issuedFixture = sharedNativeTransactionJourney.pipe(Effect.flatMap(issuePAT));
+
+const takeRowsRead = Effect.fn(function* (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string
+) {
+  const stores = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core"));
+
+  const reply = yield* native(() =>
+    stores.getByName(owner).fetch("https://fixture.invalid/rows-read")
+  );
+
+  return yield* Schema.decodeUnknownEffect(Schema.Int)(yield* native(() => reply.json()));
 });
 
 const capture = {
@@ -145,6 +160,48 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
 
         expect(listed.data.pats[0].shortId).toBe(shortId);
       })
+  );
+  test.effect("lists the newest calls of one PAT without reading every retained call", () =>
+    Effect.gen(function* () {
+      const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+      const { shortId } = yield* issuePAT(db);
+      const [alice] = db.subjects;
+      const newest = (yield* Clock.currentTimeMillis) - 1000;
+      const other = "70000000-0000-4000-8000-000000000002";
+      yield* native(() =>
+        db.exec(
+          "INSERT INTO pats(id,user_id,short_id,bearer_digest,recipient_label,scopes_json,lifetime_days,created_at_ms,issued_at_ms,expires_at_ms,request_id) SELECT ?,user_id,'otherpat',randomblob(32),'Otro',scopes_json,lifetime_days,created_at_ms,issued_at_ms,expires_at_ms,? FROM pats",
+          other,
+          other
+        )
+      );
+      yield* native(() =>
+        db.exec(
+          "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<3999) INSERT INTO audit_entries(record_type,id,user_id,pat_id,operation,outcome,occurred_at_ms) SELECT 'credential_call',printf('80000000-0000-4000-8000-%012d',i),?,iif(i%2=0,?,(SELECT id FROM pats WHERE short_id=?)),iif(i%2=0,'budgets.listBudgets','transactions.listTransactions'),iif(i=1,'rejected','accepted'),?-i*1000 FROM n",
+          alice.user,
+          other,
+          shortId,
+          newest
+        )
+      );
+
+      yield* takeRowsRead(db, alice.user);
+      const reply = yield* native(() => db.browser(0, `/pats/${shortId}/activity`));
+      const rowsRead = yield* takeRowsRead(db, alice.user);
+      expect(reply.status).toBe(200);
+      expect(yield* native(() => reply.json())).toMatchObject({
+        data: {
+          hasMore: true,
+          entries: Array.from({ length: 50 }, (_, index) => ({
+            operation: "transactions.listTransactions",
+            outcome: index === 0 ? "rejected" : "succeeded",
+            occurredAt: DateTime.formatIso(DateTime.makeUnsafe(newest - (2 * index + 1) * 1000)),
+          })),
+        },
+      });
+      expect(rowsRead).toBeGreaterThan(0);
+      expect(rowsRead).toBeLessThan(500);
+    })
   );
   test.effect("rechecks the PAT before returning protected Category and Transaction reads", () =>
     Effect.gen(function* () {

@@ -47,10 +47,11 @@ const compactionJourney = Effect.fn(function* () {
     return id;
   });
 
-  const seed = Effect.fn(function* (id: string, text = "Registro") {
+  const seed = Effect.fn(function* (id: string, text = "Registro", entries = 80) {
     yield* native(() =>
       db.exec(
-        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<80) INSERT INTO hosted_transcript(session_id,turn_id,entry_json) SELECT t.session_id,t.id,json_object('_tag','UserTranscriptEntry','id',printf('90000000-0000-4000-8000-%012d',i),'turnId',t.id,'occurredAt','2026-09-01T10:00:00.000Z','text',?) FROM n JOIN hosted_turns t ON t.id=?",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<?) INSERT INTO hosted_transcript(session_id,turn_id,entry_json) SELECT t.session_id,t.id,json_object('_tag','UserTranscriptEntry','id',printf('90000000-0000-4000-8000-%012d',i),'turnId',t.id,'occurredAt','2026-09-01T10:00:00.000Z','text',?) FROM n JOIN hosted_turns t ON t.id=?",
+        entries,
         text,
         id
       )
@@ -180,6 +181,34 @@ const oversizedTranscript = Effect.gen(function* () {
   expect(yield* history(later)).toEqual([]);
 });
 
+const fittingPrefix = Effect.gen(function* () {
+  const { db, clock, midnight, providerCalls, run, seed, history, summary } =
+    yield* compactionJourney();
+
+  const before = midnight - 1000;
+  yield* clock(before);
+  yield* providerCalls("valid");
+  const oldest = yield* run(before);
+  const middle = yield* run(before);
+  const newest = yield* run(before);
+  yield* native(() => db.exec("DELETE FROM hosted_transcript"));
+
+  yield* Effect.forEach([oldest, middle, newest], (turn) => seed(turn, "店".repeat(4000), 34));
+  const retained = yield* history(newest);
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 1 });
+  expect(yield* history(oldest)).toEqual([]);
+  expect(yield* history(middle)).toEqual([]);
+  expect(yield* history(newest)).toEqual(retained);
+  expect(yield* summary(newest)).toMatchObject([
+    { compacted_through: Number(retained[0]?.["sequence"]) - 1 },
+  ]);
+
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 2 });
+  expect(yield* history(newest)).toEqual([]);
+});
+
 const pagedQuestions = Effect.gen(function* () {
   const { db, post, provider, user, start, proposal, now } = yield* journey();
 
@@ -261,5 +290,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "compacts a later Session on a day when an earlier Transcript was too large to send three times",
     () => oversizedTranscript
+  );
+  test.effect(
+    "compacts the most complete Turns that fit when the whole Transcript is too large to send",
+    () => fittingPrefix
   );
 });

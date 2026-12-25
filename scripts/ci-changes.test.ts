@@ -37,8 +37,12 @@ describe("PR check selection", () => {
       "apps/site/src/pages/index.astro",
       "apps/docs/src/content/docs/start.mdx",
       "infra/cloudflare/worker.ts",
+      "apps/server/src/kernel/money.pure.test.ts",
+      "apps/server/src/session-clock.adapter.test.ts",
+      "tools/mutation/bun.lock",
       "docs/guide.md",
       ".fluidattacks/sast.yaml",
+      ".oxlintrc.json",
     ]) {
       expect(selectNativeChecks([path]), path).toBe(false);
     }
@@ -170,6 +174,36 @@ describe("PR check selection", () => {
     ]);
   });
 
+  it("runs only the suites that read a client, documentation, standalone tool, or server test", () => {
+    const client = ["builds", "unit", "security-sast"];
+
+    for (const [path, jobs] of [
+      ["apps/cli/src/main.ts", client],
+      ["apps/mobile/src/user-clock.test-fixture.ts", client],
+      ["apps/docs/src/content/docs/start.mdx", ["builds", "security-sast"]],
+      ["tools/mutation/bun.lock", ["security-sast", "security-sca"]],
+      ["tools/mcp-inspector/package.json", ["security-sast", "security-sca"]],
+      ["apps/server/src/kernel/money.pure.test.ts", ["unit", "security-sast"]],
+      ["apps/server/src/session-clock.adapter.test.ts", ["cloudflare-adapters", "security-sast"]],
+      [".oxlintrc.json", ["unit"]],
+      [".oxlintrc.ui.json", []],
+      [".oxfmtrc.json", []],
+      ["lefthook.yml", []],
+      ["dependency-policy.json", ["unit"]],
+      ["scripts/comment-baseline.txt", []],
+    ] as const) {
+      expect(selectedJobs([path]), path).toEqual(jobs);
+    }
+
+    expect(selectedJobs(["apps/server/src/user-store.test-fixture.ts", ".oxlintrc.json"])).toEqual([
+      "builds",
+      "unit",
+      "cloudflare-adapters",
+      "cloudflare-infra",
+      "security-sast",
+    ]);
+  });
+
   it("invalidates every check for shared dependencies, executable evidence, and unfamiliar owners", () => {
     for (const path of [
       "bun.lock",
@@ -178,6 +212,11 @@ describe("PR check selection", () => {
       ".agents/skills/demo/package.json",
       "apps/server/requirements.txt",
       "apps/web/pnpm-lock.yaml",
+      "apps/web/package-lock.json",
+      "tools/astro/bun.lockb",
+      "vendor/gradle.lockfile",
+      "vendor/packages.lock.json",
+      "tools/astro/index.ts",
       "research/prototype.ts",
       "bunfig.toml",
       "tsconfig.base.json",

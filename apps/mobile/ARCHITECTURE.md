@@ -70,8 +70,9 @@ script. The same seam seeds a fixture User's ledger for screens that need data:
 server run; `history` has more transactions than one page).
 `continue <provider> --as` runs the real provider login: the local server's fixture provider
 plays Apple, Google or Microsoft and approves as the named User (`new` signs up, `deny` refuses,
-`dismiss` closes the sheet). `continue whatsapp --as` approves the WhatsApp message as `alice` or
-`bob`; `dismiss` leaves the app waiting with its code, and `cancel` returns to login. See the [authentication feature](src/features/authentication/FEATURE.md).
+`dismiss` closes the sheet). `continue whatsapp --as` sends the WhatsApp message and taps the matching
+number as `alice` or `bob`; `dismiss` leaves the app waiting with its code, and `cancel` returns to
+login. See the [authentication feature](src/features/authentication/FEATURE.md).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.
@@ -89,9 +90,9 @@ bun run fidy-app --remote open inicio
 bun run fidy-app --remote state
 ```
 
-`bun run smoke ios` (or `android`) drives login, a refused login, Inicio, WhatsApp login and
-signup through the real screens with Maestro; on a simulator the system sheet opens the local fixture
-provider. Simulators have no WhatsApp, so its button opens the browser; the flow returns to the app and
+`bun run smoke ios` (or `android`) drives login, a refused login, Inicio, WhatsApp login, a WhatsApp
+login refused with another number, and signup through the real screens with Maestro; on a simulator the
+system sheet opens the local fixture provider. Simulators have no WhatsApp, so its button opens the browser; the flow returns to the app and
 approves the code on screen through the fixture server.
 
 The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies

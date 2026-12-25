@@ -1,10 +1,5 @@
 [
   {
-    "id": "browserLogin.approvePairing",
-    "method": "POST",
-    "route": "/browser-login/pairings/approve"
-  },
-  {
     "id": "identity.getCurrentUser",
     "method": "GET",
     "route": "/user"

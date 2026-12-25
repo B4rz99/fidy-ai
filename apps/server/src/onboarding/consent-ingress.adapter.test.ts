@@ -7,6 +7,7 @@ import { maxWhatsAppWebhookBytes } from "~/consent/declarations";
 import { browser, chatWith, signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
 import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native, nativeBrowserPlatform } from "~/test-support/user-store.test-fixture";
+import { approvePairingAs } from "~/web-session/app-login.test-fixture";
 
 const caller = "CO.Original";
 
@@ -121,7 +122,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "approves a Browser Login pairing with the published message only from the caller of an established WhatsApp-created User",
+    "approves a Browser Login pairing by tapping its confirmation number only from the caller of an established WhatsApp-created User",
     () =>
       Effect.gen(function* () {
         const { runtime, web, signup } = yield* setup();
@@ -140,7 +141,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const foreign = yield* chatWith(runtime, { text, caller: "CO.Foreign" });
         expect(foreign.ok).toBe(false);
         yield* native(() => foreign.arrayBuffer());
-        const approved = yield* chatWith(runtime, { text, caller });
+        const approved = yield* approvePairingAs(runtime, caller, pairing.publicCode);
         expect(approved.status).toBe(200);
         yield* native(() => approved.arrayBuffer());
         const redeemed = yield* web.post("/web/pairings/redeem", pairing);

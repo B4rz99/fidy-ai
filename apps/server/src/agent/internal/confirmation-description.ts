@@ -1,7 +1,6 @@
 import type { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UpdateTransactionsInput } from "~/transactions/declarations";
 import { RecurringSeriesPage } from "~/recurring/model.pure";
-import { ApproveBrowserLoginPairingPayload } from "~/browser-login/declarations";
 
 import { collectLayoutWidgets } from "~/dashboard/decisions.pure";
 import { UserPreferences } from "~/identity/model.pure";
@@ -945,14 +944,6 @@ const describeOtherChange = (
   input: unknown
 ): Effect.Effect<Option.Option<string>, never, SqliteClient> =>
   Effect.gen(function* () {
-    if (operation === "browserLogin.approvePairing") {
-      return Option.map(
-        decode(Schema.Struct({ payload: ApproveBrowserLoginPairingPayload }), input),
-        ({ payload }) =>
-          `Permitir el acceso a tu cuenta de Fidy en el navegador que muestra el código ${quote(payload.publicCode)}. Confirma solo si es tu navegador.`
-      );
-    }
-
     if (operation === "dashboard.initializeDashboard") {
       return Option.some("Preparar tu tablero inicial. Si ya tienes uno, conservará tus cambios.");
     }

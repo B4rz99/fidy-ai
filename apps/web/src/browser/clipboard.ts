@@ -1,10 +1,10 @@
-import { Data, Effect, Function, Option } from "effect";
+import { Data, Effect, Option } from "effect";
 
 export class ClipboardAccessFailed extends Data.TaggedError("ClipboardAccessFailed")<{}> {}
 
 export type ClipboardReader = Readonly<{ readText: () => Promise<string> }>;
 
-export type ClipboardWriter = Readonly<{ writeText: (text: string) => Promise<void> }>;
+type ClipboardWriter = Readonly<{ writeText: (text: string) => Promise<void> }>;
 
 export type BrowserClipboard = ClipboardReader & ClipboardWriter;
 
@@ -19,22 +19,3 @@ export const readClipboardText = (
         catch: () => new ClipboardAccessFailed(),
       }),
   });
-
-export const writeClipboardText: {
-  (
-    text: string
-  ): (clipboard: Option.Option<ClipboardWriter>) => Effect.Effect<void, ClipboardAccessFailed>;
-  (
-    clipboard: Option.Option<ClipboardWriter>,
-    text: string
-  ): Effect.Effect<void, ClipboardAccessFailed>;
-} = Function.dual(2, (clipboard: Option.Option<ClipboardWriter>, text: string) =>
-  Option.match(clipboard, {
-    onNone: () => Effect.fail(new ClipboardAccessFailed()),
-    onSome: (available) =>
-      Effect.tryPromise({
-        try: () => available.writeText(text),
-        catch: () => new ClipboardAccessFailed(),
-      }),
-  })
-);

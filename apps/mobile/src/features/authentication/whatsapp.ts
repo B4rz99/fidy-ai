@@ -1,3 +1,4 @@
+import { browserLoginPairingLifetime } from "@fidy/server/client";
 import { Context, DateTime, Duration, type Effect } from "effect";
 import type { NativeActionFailed } from "./contract";
 
@@ -7,9 +8,9 @@ export const validityLeft = ({
   expiresAt,
   now,
 }: Readonly<{ expiresAt: DateTime.Utc; now: DateTime.Utc }>): string => {
-  const secondsLeft = Math.max(
-    0,
-    Math.ceil(now.pipe(DateTime.distance(expiresAt), Duration.toSeconds))
+  const secondsLeft = Math.min(
+    Duration.toSeconds(browserLoginPairingLifetime),
+    Math.max(0, Math.ceil(now.pipe(DateTime.distance(expiresAt), Duration.toSeconds)))
   );
 
   const { minutes, seconds } = Duration.parts(Duration.seconds(secondsLeft));

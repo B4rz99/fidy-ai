@@ -154,7 +154,10 @@ export {
   type WebAuthApiGroups,
 } from "~/web-authentication/declarations";
 
-export { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
+export {
+  StartedBrowserLoginPairing,
+  browserLoginPairingLifetime,
+} from "~/browser-login/model.pure";
 
 export { EmailAddress, EmailVerificationCode } from "~/email-authentication/model.pure";
 
@@ -217,7 +220,9 @@ export { PATActivity } from "~/tokens/declarations";
 
 export type { AuthenticationProvider } from "~/web-authentication/declarations";
 
-export { browserLoginApprovalUrl, fidyWhatsAppUrl } from "~/web-authentication/declarations";
+export { fidyWhatsAppUrl } from "~/web-authentication/declarations";
+
+export { browserLoginApprovalUrl } from "~/browser-login/declarations";
 
 export { connectCommand } from "~/onboarding/declarations";
 

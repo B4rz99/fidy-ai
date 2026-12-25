@@ -24,7 +24,7 @@ export const limited: Answer = () =>
 
 export const undecodable: Answer = () => Effect.sync(() => Response.json({ status: "unknown" }));
 
-const invalidBody = Schema.encodeSync(BrowserLoginPairingInvalidApi)(
+export const invalidBody = Schema.encodeSync(BrowserLoginPairingInvalidApi)(
   BrowserLoginPairingInvalidApi.make({
     error: {
       code: "pairing_invalid",

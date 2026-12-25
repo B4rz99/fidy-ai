@@ -33,6 +33,7 @@ export type {
 
 export {
   browserLoginApprovalUrl,
+  browserLoginPairingLifetime,
   connectCommand,
   fidyWhatsAppUrl,
   TransactionId,

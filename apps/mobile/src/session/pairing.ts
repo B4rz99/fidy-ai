@@ -27,6 +27,8 @@ const firstRefusalStatus = 300;
 
 const firstServerFailureStatus = 500;
 
+const lastPollMargin = Duration.seconds(3);
+
 export const isUnanswered = (failure: unknown): boolean => {
   if (Schema.isSchemaError(failure)) return false;
 
@@ -93,12 +95,31 @@ export const redeemApprovedPairing = ({
 }>): Effect.Effect<StoredBearer, SessionFailure> => {
   const expired = Effect.fail(SessionFailure.make({ reason: "PairingExpired" }));
 
+  const refusalAfter = ({ responseLost }: PollProgress): SessionFailure =>
+    SessionFailure.make({ reason: responseLost ? "RefusedAfterLostAnswer" : "PairingRefused" });
+
   const poll = (progress: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
     Effect.gen(function* () {
       if (!DateTime.isLessThan(yield* DateTime.now, started.expiresAt)) return yield* expired;
 
       const next = (following: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
-        Effect.sleep(following.interval).pipe(Effect.andThen(poll(following)));
+        Effect.gen(function* () {
+          const untilLastPoll = (yield* DateTime.now).pipe(
+            DateTime.distance(started.expiresAt),
+            Duration.subtract(lastPollMargin)
+          );
+
+          const oneWaitLeft = Duration.isLessThan(
+            untilLastPoll,
+            following.interval.pipe(Duration.times(2), Duration.sum(lastPollMargin))
+          );
+
+          yield* Effect.sleep(
+            oneWaitLeft ? Duration.max(following.interval, untilLastPoll) : following.interval
+          );
+
+          return yield* poll(following);
+        });
 
       return yield* Redemption.$match(yield* redeemOnce(client, started), {
         Redeemed: ({ bearer }) => Effect.succeed(bearer),
@@ -107,11 +128,7 @@ export const redeemApprovedPairing = ({
         Refused: () =>
           onRefusal === "askAgain" && !progress.refused
             ? next({ ...progress, refused: true })
-            : Effect.fail(
-                progress.responseLost
-                  ? unavailable()
-                  : SessionFailure.make({ reason: "PairingRefused" })
-              ),
+            : Effect.fail(refusalAfter(progress)),
       });
     });
 

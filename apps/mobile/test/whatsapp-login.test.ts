@@ -14,11 +14,11 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { AppState, ContinueWithWhatsApp, Login, State, runCommand } from "@/commands/catalog";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
-import { LoginApproval } from "@/commands/login-approval.fixture";
+import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import {
   Cancel,
@@ -78,12 +78,14 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     approval.approve(publicCode, "alice")
   );
 
-  const supersede = Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient;
-    const response = yield* client.post(new URL(startPath, server.api));
-    const newer = yield* HttpClientResponse.schemaBodyJson(StartedBrowserLoginPairing)(response);
+  const tapAnotherNumber = Effect.gen(function* () {
+    const { publicCode } = yield* waiting;
 
-    yield* approval.approve(newer.publicCode, "alice");
+    yield* postToFixture({
+      client: yield* HttpClient.HttpClient,
+      url: new URL("/approve", server.fixtures),
+      body: { publicCode, as: "alice", answer: "other" },
+    });
   }).pipe(Effect.orDie, inApp);
 
   const opening = (
@@ -118,7 +120,7 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     model,
     approval,
     approve,
-    supersede,
+    tapAnotherNumber,
     messages,
     waiting,
     opening,
@@ -173,6 +175,7 @@ it.effect("the time left follows the code's expiry however long the app was away
     const leftAt = (instant: string): string =>
       validityLeft({ expiresAt, now: DateTime.makeUnsafe(instant) });
 
+    expect(leftAt("2026-12-24T11:59:58.600Z")).toBe("10:00");
     expect(leftAt("2026-12-24T12:00:00.000Z")).toBe("10:00");
     expect(leftAt("2026-12-24T12:00:01.400Z")).toBe("09:59");
     expect(leftAt("2026-12-24T12:09:51.000Z")).toBe("00:09");
@@ -202,6 +205,7 @@ it.effect("the time left counts down every second while the app waits for WhatsA
       authenticationAtom,
       WaitingForWhatsApp.make({
         publicCode: yield* Schema.decodeEffect(fields.publicCode)("BCDF-GHJK"),
+        confirmationNumber: yield* Schema.decodeEffect(fields.confirmationNumber)(47),
         expiresAt: yield* Schema.decodeEffect(fields.expiresAt)("2026-12-24T12:00:03.000Z"),
       })
     );
@@ -229,7 +233,7 @@ it.layer(
   ),
   { excludeTestServices: true }
 )("WhatsApp approval login against the local server", (it) => {
-  it.effect("approving the message in WhatsApp signs the User in", () =>
+  it.effect("tapping the confirmation number in WhatsApp signs the User in", () =>
     Effect.gen(function* () {
       const server = yield* localServer;
       const inApp = yield* localApp(server);
@@ -248,7 +252,8 @@ it.layer(
 
       yield* opening(Effect.void);
 
-      const { publicCode, expiresAt } = yield* waiting;
+      const shown = yield* waiting;
+      const { publicCode } = shown;
 
       yield* model.reopenWhatsApp(
         WhatsApp.of({ open: (url) => Effect.asVoid(Effect.sync(() => messages.push(url))) })
@@ -263,7 +268,7 @@ it.layer(
 
       const state = yield* inApp(runCommand(State.make({})));
 
-      expect(state.authentication).toEqual(WaitingForWhatsApp.make({ publicCode, expiresAt }));
+      expect(state.authentication).toEqual(shown);
     }).pipe(Effect.scoped)
   );
 
@@ -300,7 +305,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a login whose session answer was lost does not read as refused", () =>
+  it.effect("a login whose session answer was lost asks to continue with WhatsApp again", () =>
     Effect.gen(function* () {
       const { approve, model, opening, proxy, time } = yield* waitingApp;
 
@@ -313,18 +318,15 @@ it.layer(
       yield* time.nextPoll;
       yield* Fiber.join(attempt);
 
-      expect(yield* model.state).toMatchObject({ notice: Unavailable.make({}) });
+      expect(yield* model.state).toMatchObject({ notice: CodeRefused.make({}) });
       expect(proxy.requests(redeemPath)).toBe(4);
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a pairing the server keeps refusing returns to login as refused", () =>
+  it.effect("tapping another number in WhatsApp returns to login as refused", () =>
     Effect.gen(function* () {
-      const { approve, inApp, model, opening, supersede, time } = yield* waitingApp;
-
-      const attempt = yield* opening(
-        Effect.andThen(supersede, approve.pipe(Effect.flip, Effect.orDie))
-      );
+      const { inApp, model, opening, tapAnotherNumber, time } = yield* waitingApp;
+      const attempt = yield* opening(tapAnotherNumber);
 
       yield* time.nextPoll;
       yield* Fiber.join(attempt);

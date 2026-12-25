@@ -95,7 +95,7 @@ if [[ "$suite" == cli ]]; then : > "\${UNIT_RENDEZVOUS}/overlap"; else : < "\${U
 );
 
 it.effect(
-  "installs static prerequisites before overlapping independent checks and retains failures",
+  "runs static prerequisites and the largest check alone before overlapping the rest, retaining failures",
   () =>
     Effect.gen(function* () {
       const temporary = Bun.spawnSync(["mktemp", "-d"]);
@@ -113,18 +113,27 @@ if [[ "$*" == 'install --frozen-lockfile' ]]; then
   exit 0
 fi
 [[ -f "$STATIC_RENDEZVOUS/installed" ]] || exit 2
-[[ "\${GOMAXPROCS:-}" == 4 ]] || exit 4
+processors=4
+if [[ "$*" == *lint:type-aware* ]]; then processors=1; fi
+[[ "\${GOMAXPROCS:-}" == "$processors" ]] || exit 4
 if [[ "$*" == *lint:rules* ]]; then
-  [[ ! -f "$STATIC_RENDEZVOUS/suppressions" && ! -f "$STATIC_RENDEZVOUS/types" ]] || exit 5
+  [[ ! -f "$STATIC_RENDEZVOUS/suppressions" && ! -f "$STATIC_RENDEZVOUS/format" ]] || exit 5
   touch "$STATIC_RENDEZVOUS/rules-complete"
   [[ "\${FAIL_STATIC:-}" != rules ]] || exit 1
   exit 0
 fi
 [[ -f "$STATIC_RENDEZVOUS/rules-complete" ]] || exit 6
 suite=other
-if [[ "$*" == *lint:type-aware* ]]; then suite=compiler; fi
+if [[ "$*" == *lint:type-aware* ]]; then
+  [[ ! -f "$STATIC_RENDEZVOUS/suppressions" && ! -f "$STATIC_RENDEZVOUS/compiler" ]] || exit 7
+  touch "$STATIC_RENDEZVOUS/lint-complete"
+  [[ "\${FAIL_STATIC:-}" != lint ]] || exit 1
+  exit 0
+fi
+[[ -f "$STATIC_RENDEZVOUS/lint-complete" ]] || exit 8
+if [[ "$*" == "run typecheck" ]]; then suite=compiler; fi
 if [[ "$*" == *lint:suppressions* ]]; then suite=suppressions; fi
-if [[ "$*" == *format:check* ]]; then suite=types; fi
+if [[ "$*" == *format:check* ]]; then suite=format; fi
 if [[ "$suite" == other ]]; then exit 0; fi
 touch "$STATIC_RENDEZVOUS/$suite"
 if [[ "$suite" == compiler ]]; then : > "$STATIC_RENDEZVOUS/overlap"; fi
@@ -138,16 +147,17 @@ if [[ "$suite" == suppressions ]]; then : < "$STATIC_RENDEZVOUS/overlap"; fi
       expect(Bun.spawnSync(["mkfifo", `${directory}/overlap`]).exitCode).toBe(0);
 
       yield* Effect.forEach(
-        ["", "rules", "compiler", "suppressions", "types"] as const,
+        ["", "rules", "lint", "compiler", "suppressions", "format"] as const,
         Effect.fnUntraced(function* (failure) {
           Bun.spawnSync([
             "rm",
             "-f",
             `${directory}/installed`,
             `${directory}/rules-complete`,
+            `${directory}/lint-complete`,
             `${directory}/compiler`,
             `${directory}/suppressions`,
-            `${directory}/types`,
+            `${directory}/format`,
           ]);
 
           const result = yield* runVerify("static", {
@@ -161,8 +171,9 @@ if [[ "$suite" == suppressions ]]; then : < "$STATIC_RENDEZVOUS/overlap"; fi
           const labels = {
             "": "",
             rules: "Lint rule regressions",
-            types: "Format",
-            compiler: "oxlint type-aware",
+            lint: "oxlint type-aware",
+            format: "Format",
+            compiler: "Project-reference build",
             suppressions: "Lint suppressions",
           };
 

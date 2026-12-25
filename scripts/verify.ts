@@ -121,7 +121,10 @@ const checks: Array<Check> = [
   rootCheck("static", "Lint rule regressions", ["bun", "run", "lint:rules"]),
   rootCheck("static", "Code comments", ["bun", "run", "lint:comments"]),
   rootCheck("static", "Lint suppressions", ["bun", "run", "lint:suppressions"]),
-  rootCheck("static", "oxlint type-aware", ["bun", "run", "lint:type-aware"]),
+  {
+    ...rootCheck("static", "oxlint type-aware", ["bun", "run", "lint:type-aware"]),
+    env: { ...Bun.env, GOGC: "50", GOMAXPROCS: "1", RAYON_NUM_THREADS: "4" },
+  },
   rootCheck("static", "Format", ["bun", "run", "format:check"]),
   rootCheck("static", "Project-reference build", ["bun", "run", "typecheck"]),
   rootCheck("static", "Oxlint plugin JS types", ["bun", "run", "typecheck:oxlint"]),
@@ -271,16 +274,18 @@ await Effect.runPromise(
     const groupChecks = selectedChecks.filter((check) => check.group === group);
 
     if (group === "static") {
-      const bootstrap = groupChecks.filter(
-        (check) =>
-          check.label === "Install dependency graph analyzer" ||
-          check.label === "Lint rule regressions"
+      const exclusive = groupChecks.filter((check) =>
+        [
+          "Install dependency graph analyzer",
+          "Lint rule regressions",
+          "oxlint type-aware",
+        ].includes(check.label)
       );
 
-      const validation = groupChecks.filter((check) => !bootstrap.includes(check));
+      const validation = groupChecks.filter((check) => !exclusive.includes(check));
 
       return Effect.gen(function* () {
-        yield* Effect.forEach(bootstrap, (check) => runCheck(check), { discard: true });
+        yield* Effect.forEach(exclusive, (check) => runCheck(check), { discard: true });
         yield* Effect.forEach(validation, (check) => runCheck(check), {
           concurrency: 4,
           discard: true,

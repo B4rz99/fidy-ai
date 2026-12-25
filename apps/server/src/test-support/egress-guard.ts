@@ -210,6 +210,7 @@ type EgressEnvironment = Readonly<
     | "DO_NOT_TRACK"
     | "ALCHEMY_TELEMETRY_DISABLED"
     | "ASTRO_TELEMETRY_DISABLED"
+    | "ASTRO_DISABLE_UPDATE_CHECK"
     | "WRANGLER_SEND_METRICS",
     string
   >
@@ -232,6 +233,7 @@ const egressEnvironment = (port: number): EgressEnvironment => {
     DO_NOT_TRACK: "1",
     ALCHEMY_TELEMETRY_DISABLED: "1",
     ASTRO_TELEMETRY_DISABLED: "1",
+    ASTRO_DISABLE_UPDATE_CHECK: "true",
     WRANGLER_SEND_METRICS: "false",
   };
 };

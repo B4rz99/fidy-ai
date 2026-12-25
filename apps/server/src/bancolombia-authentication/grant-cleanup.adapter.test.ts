@@ -1,11 +1,14 @@
 import * as assert from "node:assert/strict";
 import { Digest, SecureRandom } from "effect/crypto";
 import { expect, it } from "@effect/vitest";
-import { Context, Effect, Exit, Layer, Option, Predicate, Redacted, Schema } from "effect";
+import { Context, Effect, Exit, Layer, Match, Option, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { exportJWK, exportPKCS8, generateKeyPair } from "jose";
 import { TestCrypto } from "~/test-support/crypto-harness";
-import { BancolombiaAuthorizationFailed } from "./bancolombia-authentication-contract";
+import {
+  BancolombiaAuthorizationFailed,
+  type BancolombiaCleanupProof,
+} from "./bancolombia-authentication-contract";
 import { revokeBancolombiaSandboxGrant } from "./bancolombia-authentication";
 
 const as = "https://as1-api-open-finance-sandbox.ambientesbc.com";
@@ -24,7 +27,8 @@ type Scenario =
   | "refresh-only"
   | "empty"
   | "expired-access"
-  | "proof-write";
+  | "proof-write"
+  | "resumed";
 
 const inspectResponse = (scenario: Scenario, active: boolean, hint: string): Response =>
   scenario === "unauthorized"
@@ -38,12 +42,29 @@ const inspectResponse = (scenario: Scenario, active: boolean, hint: string): Res
         client_id: scenario === "foreign-client" ? "other-client" : clientId,
       });
 
+const cleanupProof = (scenario: Scenario): Option.Option<BancolombiaCleanupProof> =>
+  Match.value(scenario).pipe(
+    Match.when("proof-write", () =>
+      Option.some({
+        observedTokens: [],
+        recordActive: () => Effect.fail(new BancolombiaAuthorizationFailed({ cause: undefined })),
+      })
+    ),
+    Match.when("resumed", () =>
+      Option.some<BancolombiaCleanupProof>({
+        observedTokens: ["refresh_token"],
+        recordActive: () => Effect.void,
+      })
+    ),
+    Match.orElse(() => Option.none())
+  );
+
 const cleanup = Effect.fn(function* (scenario: Scenario) {
   const services = yield* Layer.build(TestCrypto);
   const secureRandom = Context.get(services, SecureRandom.SecureRandom);
   const digest = Context.get(services, Digest.Digest);
   const key = yield* Effect.tryPromise(() => generateKeyPair("RS256", { extractable: true }));
-  const revoked = new Set<string>();
+  const revoked = new Set<string>(scenario === "resumed" ? ["synthetic-refresh"] : []);
   const requests: string[] = [];
 
   const httpClient = HttpClient.make((request) =>
@@ -106,14 +127,7 @@ const cleanup = Effect.fn(function* (scenario: Scenario) {
       kid: "test",
       alg: "RS256",
     },
-    proof:
-      scenario === "proof-write"
-        ? Option.some({
-            observedTokens: [],
-            recordActive: () =>
-              Effect.fail(new BancolombiaAuthorizationFailed({ cause: undefined })),
-          })
-        : Option.none(),
+    proof: cleanupProof(scenario),
     grant: {
       accessToken:
         scenario === "refresh-only" || scenario === "empty"
@@ -191,6 +205,16 @@ it.effect("can clean an expired access token alongside a positively inspected re
     expect(Exit.isSuccess(result)).toBe(true);
     expect([...revoked]).toEqual(["synthetic-refresh", "synthetic-access"]);
   })
+);
+
+it.effect(
+  "completes a retried cleanup whose refresh token was observed active and revoked by an earlier attempt",
+  () =>
+    Effect.gen(function* () {
+      const { result, revoked } = yield* cleanup("resumed");
+      expect(Exit.isSuccess(result)).toBe(true);
+      expect([...revoked]).toEqual(["synthetic-refresh", "synthetic-access"]);
+    })
 );
 
 it.effect("cleans a received refresh token without an access token", () =>

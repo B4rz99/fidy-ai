@@ -1,6 +1,7 @@
 import { Option } from "effect";
 import type { JSX } from "react";
-import { Calendar03Icon, CreditCardIcon } from "@hugeicons/core-free-icons";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import { IconIndicator } from "@/ui/components/icon-indicator";
 import { CategoryVisual } from "@/ui/components/category-visual";
 import { type Category, type PlanInput, frequencyLabel } from "./model";

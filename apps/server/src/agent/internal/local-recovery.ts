@@ -1,11 +1,14 @@
-import { waitForDocument } from "./local-document-reply";
+import { documentInProgress, waitForDocument } from "./local-document-reply";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
-import { Clock, Effect, Option, Predicate, Result, Schema } from "effect";
+import { Cause, Clock, Data, Effect, Predicate, Schema } from "effect";
 import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
-import { hostedTranscriptRetentionMs } from "~/agent/agent-contract";
-import { Turn } from "./local-turn";
-import { finishTurn } from "./local-turn-store";
+import { hostedTranscriptRetentionMs, turnReplyReserveMs } from "~/agent/agent-contract";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
+import { type LocalTurn, Turn, turnChannel } from "./local-turn";
+import { finishTurn, propose } from "./local-turn-store";
 import { executeTurn } from "./local-inference";
+import { unfinishedAnswer } from "./tool-reply";
+import type { TurnSettlement } from "./turn-settlement";
 
 export const inspectTurns = Effect.fn(function* (current: number, storage: DurableObjectStorage) {
   const sql = yield* SqliteClient;
@@ -54,6 +57,32 @@ const expirePersonalTurnContent = Effect.fn(function* (now: number) {
   yield* sql`DELETE FROM hosted_agent_sessions WHERE id IN(SELECT id FROM hosted_agent_sessions WHERE active_ms<${cutoff} AND NOT EXISTS(SELECT 1 FROM hosted_turns WHERE session_id=hosted_agent_sessions.id) LIMIT 32)`;
 });
 
+type RecoveredTurn = Data.TaggedEnum<{
+  Idle: {};
+  Abandoned: Readonly<{ turn: LocalTurn }>;
+  Admitted: Readonly<{ turn: LocalTurn }>;
+}>;
+
+const RecoveredTurn = Data.taggedEnum<RecoveredTurn>();
+
+const startTurn = Effect.fn(function* (
+  turn: LocalTurn,
+  state: unknown,
+  { current, storage }: Readonly<{ current: number; storage: DurableObjectStorage }>
+) {
+  const sql = yield* SqliteClient;
+  yield* preserveStoreAlarm(storage, turn.deadline_ms);
+
+  if (state === "queued" && (yield* waitForDocument(turn, current, storage))) {
+    return RecoveredTurn.Idle();
+  }
+
+  const marked =
+    yield* sql`UPDATE hosted_turns SET state='running' WHERE id=${turn.id} AND state='queued' RETURNING id`;
+
+  return marked.length === 0 ? RecoveredTurn.Idle() : RecoveredTurn.Admitted({ turn });
+});
+
 const claim = Effect.fn(function* (storage: DurableObjectStorage, owns: (id: string) => boolean) {
   const sql = yield* SqliteClient,
     current = yield* Clock.currentTimeMillis;
@@ -66,53 +95,113 @@ const claim = Effect.fn(function* (storage: DurableObjectStorage, owns: (id: str
   if (pending === undefined) {
     yield* inspectTurns(current, storage);
 
-    return Option.none();
+    return RecoveredTurn.Idle();
   }
 
   const turn = yield* Schema.decodeUnknownEffect(Turn)(pending);
 
-  if (!owns(turn.user_id)) return Option.none();
+  if (!owns(turn.user_id)) return RecoveredTurn.Idle();
 
-  if (
-    turn.deadline_ms <= current ||
-    (yield* sql`SELECT 1 FROM erasure_requests WHERE user_id=${turn.user_id}`).length === 1
-  ) {
-    yield* finishTurn({ turnId: turn.id, user: turn.user_id }, "interrupted", current);
-    yield* inspectTurns(current, storage);
+  const erasing =
+    (yield* sql`SELECT 1 FROM erasure_requests WHERE user_id=${turn.user_id}`).length === 1;
 
-    return Option.none();
+  if (!erasing && turn.deadline_ms > current) {
+    return yield* startTurn(turn, pending.state, { current, storage });
   }
 
-  yield* preserveStoreAlarm(storage, turn.deadline_ms);
+  if (!erasing && pending.state !== "proposed") return RecoveredTurn.Abandoned({ turn });
 
-  if (pending.state === "queued" && (yield* waitForDocument(turn, current, storage))) {
-    return Option.none();
-  }
+  yield* finishTurn({ turnId: turn.id, user: turn.user_id }, "interrupted", current);
+  yield* inspectTurns(current, storage);
 
-  const marked =
-    yield* sql`UPDATE hosted_turns SET state='running' WHERE id=${turn.id} AND state='queued' RETURNING id`;
+  return RecoveredTurn.Idle();
+});
 
-  return marked.length === 0 ? Option.none() : Option.some(turn);
+const answerUnfinished = Effect.fn(function* (turn: LocalTurn, storage: DurableObjectStorage) {
+  const sql = yield* SqliteClient;
+  const now = yield* Clock.currentTimeMillis;
+  yield* sql`UPDATE hosted_turns SET state='running',deadline_ms=max(deadline_ms,${now + turnReplyReserveMs}) WHERE id=${turn.id} AND user_id=${turn.user_id} AND state IN ('queued','running')`;
+
+  const calls = yield* Schema.decodeUnknownEffect(
+    Schema.Array(Schema.Struct({ operation: CanonicalOperationId, outcome: Schema.String }))
+  )(yield* sql`SELECT operation,outcome FROM hosted_tool_calls WHERE turn_id=${turn.id}`);
+
+  const text = unfinishedAnswer({ calls, documentInProgress: yield* documentInProgress(turn) });
+  yield* preserveStoreAlarm(storage, yield* propose(turn, text, 1));
+}, withStoreCapacity("required"));
+
+const settleUnfinished = Effect.fn(function* (
+  turn: LocalTurn,
+  reason: "interrupted" | "failed",
+  storage: DurableObjectStorage
+) {
+  const sql = yield* SqliteClient;
+
+  const unfinished =
+    yield* sql`SELECT 1 FROM hosted_turns WHERE id=${turn.id} AND state IN ('queued','running')`;
+
+  if (unfinished.length === 0) return;
+
+  const answered =
+    turnChannel(turn) === "whatsapp" &&
+    (yield* answerUnfinished(turn, storage).pipe(
+      Effect.tapError(() =>
+        Effect.logWarning({
+          component: "agent",
+          operation: "answerUnfinishedTurn",
+          outcome: "unavailable",
+        })
+      ),
+      Effect.isSuccess
+    ));
+
+  if (answered) return;
+  const current = yield* Clock.currentTimeMillis;
+  yield* finishTurn({ turnId: turn.id, user: turn.user_id }, reason, current).pipe(
+    withStoreCapacity("required")
+  );
+  yield* inspectTurns(current, storage);
 });
 
 export const recoverTurns = Effect.fn(function* (
   env: Parameters<typeof executeTurn>[0],
-  storage: DurableObjectStorage,
-  owns: (id: string) => boolean
+  {
+    storage,
+    owns,
+    settlement,
+  }: Readonly<{
+    storage: DurableObjectStorage;
+    owns: (id: string) => boolean;
+    settlement: TurnSettlement;
+  }>
 ) {
-  const next = yield* claim(storage, owns).pipe(withStoreCapacity("required"));
+  const recovered = yield* claim(storage, owns).pipe(withStoreCapacity("required"));
 
-  if (Option.isNone(next)) return { attempted: 0, failed: 0 };
-  const held = next.value;
-  const attempt = yield* executeTurn(env, held, storage).pipe(Effect.result);
+  if (RecoveredTurn.$is("Idle")(recovered)) return { attempted: 0, failed: 0 };
+  const { turn } = recovered;
 
-  if (Result.isFailure(attempt)) {
-    const current = yield* Clock.currentTimeMillis;
-    yield* finishTurn({ turnId: held.id, user: held.user_id }, "failed", current).pipe(
-      withStoreCapacity("required")
+  if (RecoveredTurn.$is("Abandoned")(recovered)) {
+    yield* settleUnfinished(turn, "interrupted", storage).pipe(
+      Effect.ensuring(settlement.announce)
     );
-    yield* inspectTurns(current, storage);
+
+    return { attempted: 0, failed: 0 };
   }
+
+  const remaining = turn.deadline_ms - turnReplyReserveMs - (yield* Clock.currentTimeMillis);
+
+  yield* executeTurn(env, turn, storage).pipe(
+    Effect.timeout(Math.max(0, remaining)),
+    Effect.catch((failure) =>
+      Effect.logWarning({
+        component: "agent",
+        operation: "executeTurn",
+        channel: turnChannel(turn),
+        outcome: Cause.isTimeoutError(failure) ? "deadline_exceeded" : "failed",
+      }).pipe(Effect.andThen(settleUnfinished(turn, "failed", storage)))
+    ),
+    Effect.ensuring(settlement.announce)
+  );
 
   return { attempted: 1, failed: 0 };
 });

@@ -1,9 +1,11 @@
 import { Digest, SecureRandom } from "effect/crypto";
 import { assert, expect, it } from "@effect/vitest";
-import { Context, Effect, Layer, Match, Option, Predicate, Redacted } from "effect";
+import { Context, Effect, Exit, Layer, Match, Option, Predicate, Queue, Redacted } from "effect";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
 import { type JWK, SignJWT, exportJWK, exportPKCS8, generateKeyPair } from "jose";
 import { TestCrypto } from "~/test-support/crypto-harness";
+import { BancolombiaAuthorizationFailed } from "./bancolombia-authentication-contract";
 import { activateBancolombiaSandbox } from "./bancolombia-authentication";
 
 const issuer = "https://auth1-api-open-finance-sandbox.ambientesbc.com";
@@ -200,5 +202,112 @@ it.effect(
       }).pipe(Effect.provideService(SecureRandom.SecureRandom, secureRandom));
 
       expect(accounts).toEqual(["synthetic-account-a", "synthetic-account-b"]);
+    })
+);
+
+const compensationTokenResponse = (url: string): Response =>
+  url === `${as}/token/revoke`
+    ? new Response(null, { status: 200 })
+    : Response.json({ active: true, client_id: clientId });
+
+const compensationResponse = (
+  request: HttpClientRequest.HttpClientRequest
+): HttpClientResponse.HttpClientResponse =>
+  HttpClientResponse.fromWeb(
+    request,
+    request.method === "GET"
+      ? Response.json({
+          issuer,
+          token_endpoint: `${as}/token`,
+          token_endpoint_auth_methods_supported: ["private_key_jwt"],
+          token_endpoint_auth_signing_alg_values_supported: ["RS256"],
+          tls_client_certificate_bound_access_tokens: true,
+          revocation_endpoint: `${as}/token/revoke`,
+          introspection_endpoint: `${as}/introspection`,
+          mtls_endpoint_aliases: {
+            token_endpoint: `${as}/token`,
+            revocation_endpoint: `${as}/token/revoke`,
+            introspection_endpoint: `${as}/introspection`,
+          },
+        })
+      : compensationTokenResponse(request.url)
+  );
+
+it.effect(
+  "stops revoking an unretained grant after one minute although the compensation cannot be interrupted",
+  () =>
+    Effect.gen(function* () {
+      const services = yield* Layer.build(TestCrypto);
+      const secureRandom = Context.get(services, SecureRandom.SecureRandom);
+      const digest = Context.get(services, Digest.Digest);
+
+      const client = yield* Effect.tryPromise(() =>
+        generateKeyPair("RS256", { extractable: true })
+      );
+
+      const bank = yield* Effect.tryPromise(() => generateKeyPair("RS256", { extractable: true }));
+
+      const bankKey = {
+        ...(yield* Effect.tryPromise(() => exportJWK(bank.publicKey))),
+        kid: "bank",
+        alg: "RS256",
+      };
+
+      const compensationCalls = yield* Queue.unbounded<string>();
+      let compensating = false;
+
+      const httpClient = HttpClient.make((request) =>
+        compensating
+          ? Queue.offer(compensationCalls, request.url).pipe(
+              Effect.andThen(Effect.sleep("9 seconds")),
+              Effect.as(compensationResponse(request))
+            )
+          : Effect.sync(() =>
+              bankResponse(request, { bankKey, idToken: "unretained", retained: false })
+            )
+      );
+
+      const activation = yield* activateBancolombiaSandbox({
+        secureRandom,
+        digest,
+        clientId,
+        publicKey: {
+          ...(yield* Effect.tryPromise(() => exportJWK(client.publicKey))),
+          kid: "client",
+          alg: "RS256",
+        },
+        privateKey: Redacted.make(yield* Effect.tryPromise(() => exportPKCS8(client.privateKey))),
+        httpClient,
+        code: Redacted.make("synthetic-code"),
+        verifier: Redacted.make("v".repeat(43)),
+        consentId: "synthetic-consent",
+        state: "s".repeat(43),
+        intent: {
+          permissions: ["ReadAccountsBasic"],
+          historyPolicy: "bank-default",
+          expiryPolicy: "bank-default",
+        },
+        expiresAtMilliseconds: 600000,
+        retainGrant: () =>
+          Effect.sync(() => {
+            compensating = true;
+          }).pipe(Effect.andThen(Effect.fail(new BancolombiaAuthorizationFailed({ cause: 0 })))),
+      }).pipe(
+        Effect.provideService(SecureRandom.SecureRandom, secureRandom),
+        Effect.exit,
+        Effect.forkChild
+      );
+
+      yield* Effect.forEach(
+        Array.from({ length: 6 }),
+        () => Queue.take(compensationCalls).pipe(Effect.andThen(TestClock.adjust("9 seconds"))),
+        { discard: true }
+      );
+      yield* Queue.take(compensationCalls);
+      yield* TestClock.adjust("6 seconds");
+      const settled = activation.pollUnsafe();
+      assert(settled !== undefined, "Expected the compensation to stop at one minute");
+      assert(Exit.isSuccess(settled));
+      expect(Exit.isFailure(settled.value)).toBe(true);
     })
 );

@@ -11,6 +11,7 @@ import { type EnrollmentInteraction, createEnrollmentInteraction } from "./inter
 import { SubscriptionConsentBoundary } from "./consent-boundary";
 import { DaviplataAuthorizationLock } from "./daviplata-activity";
 import { type JSX, type RefCallback, Suspense, useContext, useState } from "react";
+import { flushSync } from "react-dom";
 import { useSession } from "@/session/session-context";
 import { useSubscriptionEnrollmentClient } from "@/session/subscription-enrollment-context";
 import { presentCanonicalQuery } from "@/transport/canonical-query";
@@ -24,7 +25,7 @@ import {
 } from "./presentation";
 import { type EnrollmentGateway, createEnrollmentGateway } from "./enrollment-gateway";
 import { OffersPreviewContext } from "./fixture-context";
-import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   OfferSelection,
@@ -131,11 +132,9 @@ const useSubscriptionSelection = ({ offers, gateway }: ReadyOffersProps): Subscr
     presented,
     selectedOffer,
     changeSelection: (): boolean => {
-      const changed = interaction.changeSelection();
+      const changed = flushSync(interaction.changeSelection);
 
-      if (changed) {
-        requestAnimationFrame(() => document.getElementById("subscription-period-title")?.focus());
-      }
+      if (changed) document.getElementById("subscription-period-title")?.focus();
 
       return changed;
     },

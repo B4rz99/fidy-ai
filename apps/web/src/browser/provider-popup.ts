@@ -1,5 +1,23 @@
-import { Clock, DateTime, Effect, Option, Redacted } from "effect";
-import type { AuthenticationProvider, WebAuthClient, WebAuthSuccess } from "@/transport/client";
+import {
+  Clock,
+  DateTime,
+  Duration,
+  Effect,
+  Option,
+  Queue,
+  Redacted,
+  Schema,
+  type Scope,
+} from "effect";
+import { HttpClientError } from "effect/http";
+import { providerReturnChannelName, providerReturnMessage } from "@/session/authentication-channel";
+import {
+  type AuthenticationProvider,
+  ProviderRequestLimited,
+  type WebAuthClient,
+  type WebAuthSuccess,
+} from "@/transport/client";
+import { isUnanswered } from "@/transport/unanswered-request";
 
 type Client = WebAuthClient["Service"];
 
@@ -53,6 +71,28 @@ export const closeProviderPopup = (popup: Window): void => {
   if (!popup.closed) popup.close();
 };
 
+const isLimited = Schema.is(ProviderRequestLimited);
+
+export const whenAdmitted =
+  ({ expiresAt }: Pick<ProviderPairing, "expiresAt">) =>
+  <A, E, R>(request: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    request.pipe(
+      Effect.catch((failure) =>
+        Effect.gen(function* () {
+          if (!isLimited(failure)) return yield* Effect.fail(failure);
+
+          const wait = Duration.seconds(failure.error.retryAfterSeconds);
+          const admittedAt = DateTime.addDuration(yield* DateTime.now, wait);
+
+          if (!DateTime.isLessThan(admittedAt, expiresAt)) return yield* Effect.fail(failure);
+
+          yield* Effect.sleep(wait);
+
+          return yield* request.pipe(whenAdmitted({ expiresAt }));
+        })
+      )
+    );
+
 type StatusError = Effect.Error<ReturnType<ProviderEndpoints["status"]>>;
 
 export type ProviderPoll = (
@@ -61,7 +101,7 @@ export type ProviderPoll = (
 ) => Effect.Effect<WebAuthSuccess<"providerAuthentication", "status">, StatusError>;
 
 export const makeProviderPoller = (): ProviderPoll => {
-  const intervalMilliseconds = 1_000;
+  const minimumIntervalMilliseconds = 1_000;
   let readyAt = 0;
 
   return (status, { pairing }): ReturnType<ProviderPoll> =>
@@ -69,9 +109,9 @@ export const makeProviderPoller = (): ProviderPoll => {
       const current = yield* Clock.currentTimeMillis;
 
       if (readyAt > current) yield* Effect.sleep(readyAt - current);
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
+      readyAt = (yield* Clock.currentTimeMillis) + minimumIntervalMilliseconds;
       const result = yield* status({ payload: pairingProof(pairing) });
-      readyAt = (yield* Clock.currentTimeMillis) + intervalMilliseconds;
+      readyAt = (yield* Clock.currentTimeMillis) + minimumIntervalMilliseconds;
 
       return result;
     });
@@ -83,17 +123,56 @@ export type ProviderVerification = Readonly<{
   poll: ProviderPoll;
 }>;
 
+const ProviderReturn = Schema.Literal(providerReturnMessage);
+
+const openReturnChannel = (returned: () => void): BroadcastChannel => {
+  const channel = new BroadcastChannel(providerReturnChannelName);
+  channel.onmessage = (event): void => {
+    if (Option.isSome(Schema.decodeUnknownOption(ProviderReturn)(event.data))) returned();
+  };
+
+  return channel;
+};
+
+const observeReturnSignals: Effect.Effect<Queue.Dequeue<void>, never, Scope.Scope> = Effect.gen(
+  function* () {
+    const returnSignals = yield* Queue.sliding<void>(1);
+
+    if (typeof BroadcastChannel === "undefined") return returnSignals;
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => openReturnChannel(() => Queue.offerUnsafe(returnSignals, undefined))),
+      (channel) => Effect.sync(() => channel.close())
+    );
+
+    return returnSignals;
+  }
+);
+
+const backupInterval = "5 seconds";
+
 const pollVerification = (
-  input: ProviderVerification
+  input: ProviderVerification,
+  returnSignals: Queue.Dequeue<void>
 ): Effect.Effect<void, StatusError | "rejected"> =>
   Effect.gen(function* () {
-    const result = yield* input.poll(input.status, { pairing: input.pairing });
+    const status = yield* input.poll(input.status, { pairing: input.pairing }).pipe(
+      whenAdmitted(input.pairing),
+      Effect.map((result) => result.status),
+      Effect.tapError(Effect.logDebug),
+      Effect.catchIf(
+        (failure) => HttpClientError.isHttpClientError(failure) && isUnanswered(failure),
+        () => Effect.succeed("pending" as const)
+      )
+    );
 
-    if (result.status === "verified") return;
+    if (status === "verified") return;
 
-    if (result.status === "rejected") return yield* Effect.fail("rejected" as const);
+    if (status === "rejected") return yield* Effect.fail("rejected" as const);
 
-    return yield* pollVerification(input);
+    yield* Queue.take(returnSignals).pipe(Effect.timeoutOption(backupInterval));
+
+    return yield* pollVerification(input, returnSignals);
   });
 
 export const awaitProviderVerification = (
@@ -105,7 +184,9 @@ export const awaitProviderVerification = (
 
     if (remaining <= 0) return yield* Effect.fail("rejected" as const);
 
-    return yield* pollVerification(input).pipe(
+    return yield* observeReturnSignals.pipe(
+      Effect.flatMap((returnSignals) => pollVerification(input, returnSignals)),
+      Effect.scoped,
       Effect.timeoutOrElse({ duration: remaining, orElse: () => Effect.fail("rejected" as const) }),
       Effect.mapError(() => "rejected" as const)
     );

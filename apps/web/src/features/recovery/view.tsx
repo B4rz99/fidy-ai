@@ -1,4 +1,4 @@
-import { Key01Icon } from "@hugeicons/core-free-icons";
+import Key01Icon from "@hugeicons/core-free-icons/Key01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Predicate } from "effect";
 import type { JSX, ReactNode } from "react";

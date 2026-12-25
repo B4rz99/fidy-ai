@@ -74,7 +74,7 @@ const fixture = Effect.gen(function* () {
 
   const counts = (): ReturnType<typeof sql> =>
     sql(
-      "SELECT (SELECT count(*) FROM audit_entries) AS audit,(SELECT count(*) FROM canonical_request_buckets) AS buckets,(SELECT count(*) FROM canonical_request_leases) AS leases,(SELECT count(*) FROM commercial_allowance_consumptions) AS charges"
+      "SELECT (SELECT count(*) FROM audit_entries) AS audit,(SELECT count(*) FROM canonical_request_buckets) AS buckets,(SELECT count(*) FROM commercial_allowance_consumptions) AS charges"
     );
 
   return { store, alice, bob, sql, request, counts, now };
@@ -274,23 +274,16 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     );
   }
 
-  test.effect("preserves each User's quota, active leases and complete listing response", () =>
+  test.effect("preserves each User's quota and complete listing response", () =>
     Effect.gen(function* () {
       const subject = yield* fixture;
-      const { alice, bob } = subject;
-      yield* subject.sql(
-        "INSERT INTO canonical_request_leases VALUES('own',?,?)",
-        alice.user,
-        subject.now + 60000
-      );
+      const { bob } = subject;
       yield* native(() =>
         subject.store
           .owner(bob.user)
           .exec(
-            "INSERT INTO canonical_request_leases VALUES('other-1',?,?),('other-2',?,?)",
-            bob.user,
-            subject.now + 60000,
-            bob.user,
+            "INSERT INTO canonical_request_buckets VALUES(?,?)",
+            "user:" + bob.user,
             subject.now + 60000
           )
       );
@@ -302,51 +295,33 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         discard: true,
       });
 
-      expect(yield* subject.sql("SELECT id FROM canonical_request_leases")).toEqual([
-        { id: "own" },
-      ]);
       expect(
         yield* native(() =>
-          subject.store.owner(bob.user).exec("SELECT count(*) AS n FROM canonical_request_leases")
+          subject.store.owner(bob.user).exec("SELECT virtual_at_ms FROM canonical_request_buckets")
         )
-      ).toEqual([{ n: 2 }]);
+      ).toEqual([{ virtual_at_ms: subject.now + 60000 }]);
       expect(
         yield* subject.sql("SELECT count(*) AS n FROM commercial_allowance_consumptions")
       ).toEqual([{ n: 0 }]);
     })
   );
 
-  test.effect.each(["rate", "concurrency"] as const)(
-    "enforces shared %s protection across all canonical listings",
-    (pressure) =>
-      Effect.gen(function* () {
-        const subject = yield* fixture;
-        const { alice } = subject;
+  test.effect("enforces shared rate protection across all canonical listings", () =>
+    Effect.gen(function* () {
+      const subject = yield* fixture;
+      yield* subject.sql(
+        "INSERT INTO canonical_request_buckets VALUES(?,?)",
+        "user:" + subject.alice.user,
+        subject.now + 60000
+      );
+      const before = yield* subject.counts();
 
-        if (pressure === "rate") {
-          yield* subject.sql(
-            "INSERT INTO canonical_request_buckets VALUES(?,?)",
-            "user:" + alice.user,
-            subject.now + 60000
-          );
-        } else {
-          yield* subject.sql(
-            "INSERT INTO canonical_request_leases VALUES('first',?,?),('second',?,?)",
-            alice.user,
-            subject.now + 60000,
-            alice.user,
-            subject.now + 60000
-          );
-        }
+      yield* Effect.forEach(endpoints, (target) => throttledListing(subject, target), {
+        discard: true,
+      });
 
-        const before = yield* subject.counts();
-
-        yield* Effect.forEach(endpoints, (target) => throttledListing(subject, target), {
-          discard: true,
-        });
-
-        expect(yield* subject.counts()).toEqual(before);
-      })
+      expect(yield* subject.counts()).toEqual(before);
+    })
   );
 
   test.effect(
@@ -380,9 +355,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(
           yield* subject.sql("SELECT count(*) AS n FROM commercial_allowance_consumptions")
         ).toEqual([{ n: 0 }]);
-        expect(yield* subject.sql("SELECT count(*) AS n FROM canonical_request_leases")).toEqual([
-          { n: 0 },
-        ]);
       })
   );
 });

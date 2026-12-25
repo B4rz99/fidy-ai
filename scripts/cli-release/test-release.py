@@ -196,6 +196,10 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
         self.assertFalse(next_plan['changed'])
         self.assertEqual(next_plan['version'], '0.1.0')
 
+    def git(self, *args):
+        subprocess.run(['git', '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test',
+                        '-c', 'core.hooksPath=/dev/null', *args], cwd=self.root, check=True, capture_output=True)
+
     def compare(self, *args):
         outputs = self.root / 'outputs'
         outputs.unlink(missing_ok=True)
@@ -222,6 +226,38 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
         outputs, summary = self.compare()
         self.assertEqual(outputs, 'changed=true\n')
         self.assertIn('differs from published cli-v0.1.0', summary)
+
+    def test_comparison_skips_candidates_when_a_pull_request_leaves_an_unpublished_trunk_cli_unchanged(self):
+        shadow = self.root / 'apps/cli/src/contract.tsx'
+        lock = self.root / 'bun.lock'
+        cases = [
+            ('unrelated file', lambda: (self.root / 'docs/guide.md').write_text('guide'), 'false'),
+            ('unrelated deletion', lambda: (self.root / 'docs/note.md').unlink(), 'false'),
+            ('consumed contract', lambda: shadow.write_text('export const version = "contract-three";'), 'true'),
+            ('unrelated package', lambda: (self.root / 'docs/package.json').write_text('{"changed":true}'), 'false'),
+            ('consumed package', lambda: (self.root / 'apps/cli/package.json').write_text('{"changed":true}'), 'true'),
+            ('dependency lock', lambda: lock.write_text('{"changed":true}'), 'true'),
+            ('deleted file that shadowed an input', shadow.unlink, 'true'),
+        ]
+        self.retain(self.plan())
+        self.contract.write_text('export const version = "shadowed";')
+        shadow.write_text('export const version = "contract-two";')
+        lock.write_text('{}')
+        (self.root / 'docs').mkdir()
+        (self.root / 'docs/note.md').write_text('note')
+        self.git('init', '--quiet')
+        self.git('add', 'apps', 'docs', 'scripts', 'bun.lock')
+        self.git('commit', '--quiet', '-m', 'trunk')
+        self.assertEqual(self.compare('--base', 'HEAD')[0], 'changed=false\n')
+        self.assertEqual(self.compare()[0], 'changed=true\n')
+        for name, change, changed in cases:
+            with self.subTest(name):
+                self.git('checkout', '--quiet', '--detach')
+                change()
+                self.git('add', '--all', 'apps', 'docs', 'scripts', 'bun.lock')
+                self.git('commit', '--quiet', '--allow-empty', '-m', name)
+                self.assertEqual(self.compare('--base', 'HEAD^1')[0], f'changed={changed}\n')
+                self.git('reset', '--quiet', '--hard', 'HEAD^1')
 
     def test_comparison_selects_candidates_when_a_covered_bundle_reads_beyond_the_release(self):
         self.retain(self.plan())

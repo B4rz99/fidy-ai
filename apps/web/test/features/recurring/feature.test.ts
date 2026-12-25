@@ -598,9 +598,10 @@ const leaveDraft = (container: HTMLElement, name: string): WorkspaceCheck =>
 
     yield* Effect.tryPromise(() => openOccurrence(container));
     yield* Effect.tryPromise(() =>
-      reactAssertion(() =>
-        expect(panelElement().querySelector("h2")?.textContent).toBe("Ingreso de prueba")
-      )
+      reactAssertion(() => {
+        expect(panelElement().querySelector("h2")?.textContent).toBe("Ingreso de prueba");
+        expect(panelElement().textContent).toContain("Editar recurrente");
+      })
     );
     yield* openCreation(container);
   });

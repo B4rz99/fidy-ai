@@ -110,6 +110,10 @@ export default defineConfig(({ mode }) => ({
               test: /\/features\/(?:transactions\/(?:capture|detail|bulk-correction)|budgets\/editor|recurring\/(?:details|lifecycle|transaction-link|create-plan|creation-result|plan-form)|subscription\/(?:payment-details|daviplata-form|enrollment-controls|enrollment-decisions))\.tsx?$/u,
             },
             {
+              name: "react-ui",
+              test: /node_modules\/(?:react|react-dom|scheduler|use-sync-external-store|@floating-ui|@base-ui)\/(?!react\/combobox\/)/u,
+            },
+            {
               name: "shared-presentation",
               minShareCount: 2,
               includeDependenciesRecursively: false,

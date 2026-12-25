@@ -1,14 +1,12 @@
 import { transactionEntryConsent } from "@/session/transaction-entry";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Calendar03Icon,
-  CreditCardIcon,
-  CrownIcon,
-  Home01Icon,
-  Logout02Icon,
-  Shield01Icon,
-  Wallet01Icon,
-} from "@hugeicons/core-free-icons";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import CrownIcon from "@hugeicons/core-free-icons/CrownIcon";
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
+import Logout02Icon from "@hugeicons/core-free-icons/Logout02Icon";
+import Shield01Icon from "@hugeicons/core-free-icons/Shield01Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { type JSX, type ReactNode, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";

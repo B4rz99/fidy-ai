@@ -1,11 +1,9 @@
 import { type JSX } from "react";
-import {
-  Add01Icon,
-  Calendar03Icon,
-  FilterHorizontalIcon,
-  Menu01Icon,
-  Settings01Icon,
-} from "@hugeicons/core-free-icons";
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import FilterHorizontalIcon from "@hugeicons/core-free-icons/FilterHorizontalIcon";
+import Menu01Icon from "@hugeicons/core-free-icons/Menu01Icon";
+import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/ui/components/button";
 import { WorkspaceHeader as SharedHeader } from "@/ui/components/workspace-layout";

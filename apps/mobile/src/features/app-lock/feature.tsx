@@ -1,6 +1,5 @@
-import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { Effect, Match } from "effect";
-import { Atom } from "effect/reactivity";
 import type { JSX, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { run } from "@/native/app-runtime";
@@ -21,10 +20,6 @@ const changeProtection = (enabled: boolean): void =>
   run(withModel((model) => model.setProtection(enabled)));
 
 const logout = (): void => run(withModel((model) => model.logout).pipe(Effect.ignore));
-
-const settingsAtom = Atom.make((get): void => {
-  get.addFinalizer(() => run(withModel((model) => model.dismissNotice)));
-});
 
 const Overlay = ({ state }: Readonly<{ state: AppLockState }>): JSX.Element => {
   if (state.cover !== "None") return <Cover opening={state.cover === "Opening"} />;
@@ -59,14 +54,10 @@ export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>):
   );
 };
 
-export const SettingsFeature = (): JSX.Element => {
-  useAtomMount(settingsAtom);
-
-  return (
-    <SettingsScreen
-      state={useAtomValue(appLockAtom)}
-      onChangeProtection={changeProtection}
-      onLogout={logout}
-    />
-  );
-};
+export const SettingsFeature = (): JSX.Element => (
+  <SettingsScreen
+    state={useAtomValue(appLockAtom)}
+    onChangeProtection={changeProtection}
+    onLogout={logout}
+  />
+);

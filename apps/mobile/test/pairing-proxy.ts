@@ -22,6 +22,17 @@ export const heldUntil =
   (forwarded) =>
     Effect.andThen(released, forwarded);
 
+export const answeredLate =
+  ({
+    processed,
+    released,
+  }: Readonly<{ processed: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>): Answer =>
+  (forwarded) =>
+    forwarded.pipe(
+      Effect.tap(Deferred.succeed(processed, undefined)),
+      Effect.tap(Deferred.await(released))
+    );
+
 export const limited: Answer = () =>
   Effect.sync(() =>
     Response.json({ error: { code: "rate_limited", retryAfterSeconds: 60 } }, { status: 429 })

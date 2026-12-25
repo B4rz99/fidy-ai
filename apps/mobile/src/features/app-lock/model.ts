@@ -1,16 +1,4 @@
-import {
-  Clock,
-  Context,
-  DateTime,
-  Deferred,
-  Duration,
-  Effect,
-  Layer,
-  Option,
-  Predicate,
-  Ref,
-  Stream,
-} from "effect";
+import { Context, Deferred, Duration, Effect, Layer, Option, Predicate, Ref, Stream } from "effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import {
   authenticationAtom,
@@ -18,8 +6,9 @@ import {
   signedInAtom,
 } from "@/features/authentication/model";
 import type { SessionFailure, SessionState } from "@/session/contract";
-import { BearerCustody } from "@/session/custody";
-import { WebSessionOwner, sessionAtom, startedByLoginAtom } from "@/session/owner";
+import { BearerCustody, type Gate } from "@/session/custody";
+import type { AppRoute } from "@/navigation/routes";
+import { WebSessionOwner, loggingOutAtom, sessionAtom, startedByLoginAtom } from "@/session/owner";
 import {
   type AppLockState,
   Biometrics,
@@ -67,8 +56,6 @@ const offerClosedAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 const noticeAtom = Atom.make(Option.none<LockNotice>()).pipe(Atom.keepAlive);
 
-const loggingOutAtom = Atom.make(false).pipe(Atom.keepAlive);
-
 const showsUserAtom = Atom.make(
   (get): boolean =>
     Predicate.isTagged(get(sessionAtom), "SignedIn") ||
@@ -104,6 +91,13 @@ const screenAtom = Atom.make((get): AppLockState["screen"] => {
   return loggedIn && enrolled && !declined && !isProtected ? "Offer" : "None";
 });
 
+const shownNoticeAtom = Atom.make((get) =>
+  Option.filter(
+    get(noticeAtom),
+    (notice) => notice === "LogoutFailed" || get(screenAtom) !== "None"
+  )
+);
+
 export const appLockAtom = Atom.make((get): AppLockState => {
   const device = get(deviceAtom);
 
@@ -111,17 +105,10 @@ export const appLockAtom = Atom.make((get): AppLockState => {
     screen: get(screenAtom),
     kind: device.kind,
     protection: protectionOf(device),
-    ...Option.match(get(noticeAtom), { onNone: () => ({}), onSome: (notice) => ({ notice }) }),
+    ...Option.match(get(shownNoticeAtom), { onNone: () => ({}), onSome: (notice) => ({ notice }) }),
     cover: get(coverAtom),
     loggingOut: get(loggingOutAtom),
   };
-});
-
-type Moment = Readonly<{ wall: DateTime.Utc; awake: bigint }>;
-
-const currentMoment: Effect.Effect<Moment> = Effect.all({
-  wall: DateTime.now,
-  awake: Clock.monotonicTimeNanos,
 });
 
 type Prompt = Deferred.Deferred<never, Unconfirmed>;
@@ -134,7 +121,6 @@ type Dependencies = Readonly<{
   front: Ref.Ref<Front>;
   prompt: Ref.Ref<Option.Option<Prompt>>;
   unasked: Ref.Ref<boolean>;
-  leftAt: Ref.Ref<Option.Option<Moment>>;
 }>;
 
 type Registry = AtomRegistry.AtomRegistry;
@@ -150,6 +136,11 @@ const updateFront = ({ front, owner }: Dependencies, change: Partial<Front>): Ef
     )
   );
 
+const publishFront = (deps: Dependencies): Effect.Effect<void> => updateFront(deps, {});
+
+const coverUntilInFront = (deps: Dependencies): Effect.Effect<void> =>
+  updateFront(deps, { sheet: "None" });
+
 const lock = ({ owner, unasked }: Dependencies, registry: Registry): Effect.Effect<void> =>
   unasked.pipe(Ref.set(true), Effect.andThen(owner.writeIfCurrent(registry, lockedAtom, true)));
 
@@ -162,21 +153,11 @@ const showNotice = (
 const clearNotice = (deps: Dependencies): Effect.Effect<void> =>
   Effect.flatMap(deps.owner.registry, (registry) => showNotice(deps, registry, Option.none()));
 
-const isTooLong = Duration.isGreaterThanOrEqualTo(lockingAbsence);
-
-const wasAwayTooLong = (left: Moment, returned: Moment): boolean =>
-  DateTime.isLessThan(returned.wall, left.wall) ||
-  left.wall.pipe(DateTime.distance(returned.wall), isTooLong) ||
-  isTooLong(Duration.nanos(returned.awake - left.awake));
-
 const lockWhenAwayTooLong = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
-    const left = yield* Ref.get(deps.leftAt);
 
-    if (Option.isNone(left) || !wasAwayTooLong(left.value, yield* currentMoment)) return;
-
-    yield* deps.custody.closeGate;
+    if (!(yield* deps.custody.closeGateWhenAwayTooLong)) return;
 
     if (!(yield* read(deps, deviceAtom)).isProtected) return;
 
@@ -187,11 +168,16 @@ const lockWhenAwayTooLong = (deps: Dependencies): Effect.Effect<void> =>
     yield* lock(deps, registry);
   });
 
+const protectionBehind = (gate: Gate, known: Option.Option<Device>): Option.Option<boolean> =>
+  gate === "Unreadable"
+    ? Option.map(known, ({ isProtected }) => isProtected)
+    : Option.some(gate === "Open" || gate === "Closed");
+
 const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
 
-    yield* updateFront(deps, {});
+    yield* publishFront(deps);
     yield* lockWhenAwayTooLong(deps);
 
     const phone = yield* Effect.all({
@@ -203,14 +189,15 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
     const gate = yield* deps.custody.gate;
     const known = yield* read(deps, readDeviceAtom);
 
-    const isProtected =
-      gate === "Missing" ? Option.exists(known, (device) => device.isProtected) : gate !== "Off";
+    const isProtected = protectionBehind(gate, known);
 
-    yield* deps.owner.writeIfCurrent(
-      registry,
-      readDeviceAtom,
-      Option.some({ ...phone, isProtected })
-    );
+    if (Option.isSome(isProtected)) {
+      yield* deps.owner.writeIfCurrent(
+        registry,
+        readDeviceAtom,
+        Option.some({ ...phone, isProtected: isProtected.value })
+      );
+    }
 
     const enrolledSince = phone.enrolled && Option.exists(known, ({ enrolled }) => !enrolled);
 
@@ -221,21 +208,31 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
     if (gate === "Closed" && !(yield* read(deps, lockedAtom))) yield* lock(deps, registry);
   }).pipe(Effect.withSpan("AppLockModel.refresh"));
 
-const openPrompt = (deps: Dependencies): Effect.Effect<Prompt> =>
+const claimPrompt = (deps: Dependencies): Effect.Effect<Option.Option<Prompt>> =>
   Effect.gen(function* () {
-    const prompt = yield* Deferred.make<never, Unconfirmed>();
+    const claimed = Option.some(yield* Deferred.make<never, Unconfirmed>());
 
-    yield* Ref.set(deps.prompt, Option.some(prompt));
+    const open = yield* Ref.getAndUpdate(
+      deps.prompt,
+      Option.orElse(() => claimed)
+    );
+
+    if (Option.isSome(open)) return Option.none();
+
     yield* updateFront(deps, { sheet: "Prompt" });
 
-    return prompt;
+    return claimed;
   });
 
 const closePrompt = (deps: Dependencies, prompt: Prompt): Effect.Effect<void> =>
   Effect.gen(function* () {
-    if (!Option.contains(yield* Ref.get(deps.prompt), prompt)) return;
+    const open = yield* Ref.getAndUpdate(
+      deps.prompt,
+      Option.filter((current) => current !== prompt)
+    );
 
-    yield* Ref.set(deps.prompt, Option.none());
+    if (!Option.contains(open, prompt)) return;
+
     yield* updateFront(deps, { sheet: "AnsweredPrompt" });
   });
 
@@ -260,24 +257,29 @@ const confirm = (
   deps: Dependencies,
   { purpose, onConfirmed, onRefused }: Confirmation
 ): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    if (Option.isSome(yield* Ref.get(deps.prompt))) return;
-
-    yield* Effect.acquireUseRelease(
-      openPrompt(deps),
-      (prompt) => Effect.raceFirst(deps.biometrics.confirm(purpose), Deferred.await(prompt)),
-      (prompt) => closePrompt(deps, prompt)
-    ).pipe(
-      Effect.andThen(onConfirmed),
-      Effect.catchTags({
-        Unconfirmed: ({ reason }) => (reason === "Failed" ? onRefused : Effect.void),
-        SessionFailure: () => onRefused,
-      })
-    );
-  });
+  Effect.acquireUseRelease(
+    claimPrompt(deps),
+    Option.match({
+      onNone: () => Effect.fail(Unconfirmed.make({ reason: "Cancelled" })),
+      onSome: (prompt) =>
+        Effect.raceFirst(deps.biometrics.confirm(purpose), Deferred.await(prompt)),
+    }),
+    Option.match({
+      onNone: () => Effect.void,
+      onSome: (prompt) => closePrompt(deps, prompt),
+    })
+  ).pipe(
+    Effect.andThen(onConfirmed),
+    Effect.catchTags({
+      Unconfirmed: ({ reason }) => (reason === "Failed" ? onRefused : Effect.void),
+      SessionFailure: () => onRefused,
+    })
+  );
 
 const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =>
   Effect.gen(function* () {
+    yield* coverUntilInFront(deps);
+    yield* showNotice(deps, registry, Option.none());
     yield* deps.custody.openGate;
 
     const unlocked = deps.owner.writeIfCurrent(registry, lockedAtom, false);
@@ -302,11 +304,22 @@ const askToUnlock = (deps: Dependencies): Effect.Effect<void> =>
     });
   }).pipe(Effect.withSpan("AppLockModel.unlock"));
 
-const protect = (deps: Dependencies, protection: boolean): Effect.Effect<void, SessionFailure> =>
+const storeProtection = (
+  deps: Dependencies,
+  isProtected: boolean
+): Effect.Effect<void, SessionFailure> =>
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
 
-    yield* deps.custody.setProtection(protection);
+    yield* deps.custody.setProtection(isProtected);
+
+    const device = yield* read(deps, deviceAtom);
+
+    yield* deps.owner.writeIfCurrent(
+      registry,
+      readDeviceAtom,
+      Option.some({ ...device, isProtected })
+    );
     yield* deps.owner.writeIfCurrent(registry, offerClosedAtom, true);
     yield* refreshWith(deps);
   });
@@ -328,7 +341,7 @@ const answerOfferWith = (deps: Dependencies): ((accepted: boolean) => Effect.Eff
 
     yield* confirm(deps, {
       purpose: "ChangeSetting",
-      onConfirmed: protect(deps, true),
+      onConfirmed: Effect.andThen(coverUntilInFront(deps), storeProtection(deps, true)),
       onRefused: showNotice(deps, registry, Option.some("NotConfirmed")),
     });
   });
@@ -337,9 +350,11 @@ const setProtectionWith = (deps: Dependencies): ((enabled: boolean) => Effect.Ef
   Effect.fn("AppLockModel.setProtection")(function* (enabled: boolean) {
     if ((yield* read(deps, screenAtom)) !== "None") return;
 
+    yield* clearNotice(deps);
+
     yield* confirm(deps, {
       purpose: "ChangeSetting",
-      onConfirmed: protect(deps, enabled),
+      onConfirmed: storeProtection(deps, enabled),
       onRefused: Effect.void,
     });
   });
@@ -348,15 +363,11 @@ const logoutWith = (deps: Dependencies): Effect.Effect<SessionState, SessionFail
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
 
-    if (yield* read(deps, loggingOutAtom)) return yield* read(deps, sessionAtom);
-
-    yield* deps.owner.writeIfCurrent(registry, loggingOutAtom, true);
     yield* clearNotice(deps);
 
     return yield* deps.owner.logout.pipe(
       Effect.tapError(() => showNotice(deps, registry, Option.some("LogoutFailed"))),
-      Effect.tap(refreshWith(deps)),
-      Effect.ensuring(deps.owner.writeIfCurrent(registry, loggingOutAtom, false))
+      Effect.tap(refreshWith(deps))
     );
   }).pipe(Effect.withSpan("AppLockModel.logout"));
 
@@ -372,9 +383,7 @@ const returnWith = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* lockWhenAwayTooLong(deps);
 
-    const left = yield* Ref.getAndSet(deps.leftAt, Option.none());
-
-    if (Option.isSome(left)) yield* abandonPrompt(deps);
+    if (yield* deps.custody.comeBack) yield* abandonPrompt(deps);
 
     yield* arriveAt(deps, "active");
     yield* refreshWith(deps);
@@ -386,16 +395,14 @@ const changePresenceWith = (deps: Dependencies): ((presence: Presence) => Effect
   Effect.fn("AppLockModel.changePresence")(function* (presence: Presence) {
     if (presence === "active") return yield* returnWith(deps);
 
-    if (presence === "background") {
-      const left = yield* currentMoment;
-
-      yield* Ref.update(
-        deps.leftAt,
-        Option.orElseSome(() => left)
-      );
-    }
+    if (presence === "background") yield* deps.custody.leave(lockingAbsence);
 
     yield* arriveAt(deps, presence);
+  });
+
+const followRouteWith = (deps: Dependencies): ((route: AppRoute) => Effect.Effect<void>) =>
+  Effect.fn("AppLockModel.followRoute")(function* (route: AppRoute) {
+    if (!Predicate.isTagged(route, "ajustes")) yield* clearNotice(deps);
   });
 
 export class AppLockModel extends Context.Service<
@@ -407,7 +414,7 @@ export class AppLockModel extends Context.Service<
     readonly answerOffer: (accepted: boolean) => Effect.Effect<void>;
     readonly setProtection: (enabled: boolean) => Effect.Effect<void>;
     readonly changePresence: (presence: Presence) => Effect.Effect<void>;
-    readonly dismissNotice: Effect.Effect<void>;
+    readonly followRoute: (route: AppRoute) => Effect.Effect<void>;
     readonly logout: Effect.Effect<SessionState, SessionFailure>;
   }
 >()("@fidy/mobile/features/app-lock/model/AppLockModel") {
@@ -420,7 +427,6 @@ export class AppLockModel extends Context.Service<
       front: yield* Ref.make(initialFront),
       prompt: yield* Ref.make(Option.none<Prompt>()),
       unasked: yield* Ref.make(false),
-      leftAt: yield* Ref.make(Option.none<Moment>()),
     };
 
     yield* deps.owner.registries.pipe(
@@ -435,7 +441,7 @@ export class AppLockModel extends Context.Service<
       answerOffer: answerOfferWith(deps),
       setProtection: setProtectionWith(deps),
       changePresence: changePresenceWith(deps),
-      dismissNotice: clearNotice(deps),
+      followRoute: followRouteWith(deps),
       logout: logoutWith(deps),
     });
   });

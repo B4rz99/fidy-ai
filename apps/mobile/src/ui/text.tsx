@@ -1,5 +1,5 @@
-import type { ComponentProps, JSX, ReactNode } from "react";
-import { Text as NativeText } from "react-native";
+import type { JSX, ReactNode } from "react";
+import { Text as NativeText, type TextProps } from "react-native";
 import { usePalette } from "./theme";
 import { largestFontScale, typography } from "./tokens";
 
@@ -14,7 +14,7 @@ export const Text = ({
   style,
   ...props
 }: Readonly<
-  ComponentProps<typeof NativeText> & {
+  TextProps & {
     variant: TextVariant;
     tone: TextTone;
     children: ReactNode;

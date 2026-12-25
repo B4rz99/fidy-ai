@@ -35,6 +35,8 @@ export const sessionEndedAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 export const startedByLoginAtom = Atom.make(false).pipe(Atom.keepAlive);
 
+export const loggingOutAtom = Atom.make(false).pipe(Atom.keepAlive);
+
 const unavailable = (): SessionFailure => SessionFailure.make({ reason: "Unavailable" });
 
 const isUnauthorizedResponse = (failure: unknown): boolean =>
@@ -111,10 +113,13 @@ const makeSessionRegistry = Effect.gen(function* () {
 
   yield* Effect.addFinalizer(() => registry.pipe(SubscriptionRef.get, Effect.map(disposeRegistry)));
 
-  const successor = (ended: boolean): AtomRegistry.AtomRegistry => {
+  const successor = (
+    current: AtomRegistry.AtomRegistry,
+    ended: boolean
+  ): AtomRegistry.AtomRegistry => {
     const next = AtomRegistry.make();
 
-    if (ended) next.set(sessionEndedAtom, true);
+    if (ended && !current.get(loggingOutAtom)) next.set(sessionEndedAtom, true);
 
     return next;
   };
@@ -128,7 +133,7 @@ const makeSessionRegistry = Effect.gen(function* () {
         current === expected
           ? Effect.as(custody.discard, [
               Option.some(current),
-              Option.some(successor(ended)),
+              Option.some(successor(current, ended)),
             ] as const)
           : Effect.succeed([Option.none(), Option.none()] as const)
       ),
@@ -249,6 +254,32 @@ const makeResume = (
     );
   }).pipe(Effect.withSpan("WebSessionOwner.resume"));
 
+const makeLogout = (
+  custody: BearerCustody["Service"],
+  registry: SessionRegistry,
+  revoke: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>
+): Effect.Effect<SessionState, SessionFailure> =>
+  Effect.gen(function* () {
+    const leaving = yield* registry.current;
+
+    if (leaving.get(loggingOutAtom)) return yield* projectedSession(registry);
+
+    const revokeAndRetire = Effect.gen(function* () {
+      const bearer = yield* custody.storedIgnoringGate;
+
+      if (Option.isSome(bearer)) yield* revoke(bearer.value);
+
+      return yield* registry.retireIfCurrent(leaving);
+    });
+
+    yield* registry.writeIfCurrent(leaving, loggingOutAtom, true);
+
+    return yield* Effect.ensuring(
+      revokeAndRetire,
+      registry.writeIfCurrent(leaving, loggingOutAtom, false)
+    );
+  }).pipe(Effect.withSpan("WebSessionOwner.logout"));
+
 export class WebSessionOwner extends Context.Service<
   WebSessionOwner,
   {
@@ -300,15 +331,6 @@ export class WebSessionOwner extends Context.Service<
       return yield* adopt(redeemApprovedPairing({ client: anonymous, started, onRefusal }));
     });
 
-    const logout = Effect.gen(function* () {
-      const leaving = yield* registry.current;
-      const bearer = yield* custody.storedIgnoringGate;
-
-      if (Option.isSome(bearer)) yield* revoke(bearer.value);
-
-      return yield* registry.retireIfCurrent(leaving);
-    }).pipe(Effect.withSpan("WebSessionOwner.logout"));
-
     const state = Effect.gen(function* () {
       if (Option.isNone(yield* custody.usable)) return yield* projected;
 
@@ -321,7 +343,7 @@ export class WebSessionOwner extends Context.Service<
 
     return WebSessionOwner.of({
       login,
-      logout,
+      logout: makeLogout(custody, registry, revoke),
       state,
       resume: makeResume(custody, loadUser),
       endIfCurrent: registry.endIfCurrent,

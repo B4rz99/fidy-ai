@@ -1,9 +1,58 @@
-import { Context, Effect, Layer, Option, Ref, Semaphore } from "effect";
+import { Clock, Context, DateTime, Duration, Effect, Layer, Option, Ref, Semaphore } from "effect";
 import { BearerSource } from "@/transport/http";
 import { SessionFailure } from "./contract";
-import { SecureStorage, type StoredBearer, type StoredSession } from "./secure-storage";
+import { SecureStorage, type StoredBearer } from "./secure-storage";
 
-export type Gate = "Missing" | "Off" | "Open" | "Closed";
+export type Gate = "Missing" | "Unreadable" | "Off" | "Open" | "Closed";
+
+type Moment = Readonly<{ wall: DateTime.Utc; awake: bigint }>;
+
+type Absence = Readonly<{ since: Moment; allowed: Duration.Duration }>;
+
+const currentMoment: Effect.Effect<Moment> = Effect.all({
+  wall: DateTime.now,
+  awake: Clock.monotonicTimeNanos,
+});
+
+const isTooLong = ({ since, allowed }: Absence, now: Moment): boolean => {
+  const reachesLimit = Duration.isGreaterThanOrEqualTo(allowed);
+
+  return (
+    DateTime.isLessThan(now.wall, since.wall) ||
+    since.wall.pipe(DateTime.distance(now.wall), reachesLimit) ||
+    reachesLimit(Duration.nanos(now.awake - since.awake))
+  );
+};
+
+const makeGate = Effect.gen(function* () {
+  const passed = yield* Ref.make(false);
+  const absence = yield* Ref.make(Option.none<Absence>());
+
+  const closeWhenAwayTooLong = Effect.gen(function* () {
+    const current = yield* Ref.get(absence);
+
+    if (Option.isNone(current) || !isTooLong(current.value, yield* currentMoment)) return false;
+
+    yield* Ref.set(passed, false);
+
+    return true;
+  });
+
+  return {
+    open: Ref.set(passed, true),
+    close: Ref.set(passed, false),
+    isOpen: Effect.andThen(closeWhenAwayTooLong, Ref.get(passed)),
+    closeWhenAwayTooLong,
+    leave: (allowed: Duration.Duration): Effect.Effect<void> =>
+      Effect.flatMap(currentMoment, (since) =>
+        Ref.update(
+          absence,
+          Option.orElseSome(() => ({ since, allowed }))
+        )
+      ),
+    comeBack: absence.pipe(Ref.getAndSet(Option.none()), Effect.map(Option.isSome)),
+  };
+});
 
 export class BearerCustody extends Context.Service<
   BearerCustody,
@@ -15,14 +64,15 @@ export class BearerCustody extends Context.Service<
     readonly discard: Effect.Effect<void>;
     readonly setProtection: (isProtected: boolean) => Effect.Effect<void, SessionFailure>;
     readonly openGate: Effect.Effect<void>;
-    readonly closeGate: Effect.Effect<void>;
+    readonly closeGateWhenAwayTooLong: Effect.Effect<boolean>;
+    readonly leave: (allowed: Duration.Duration) => Effect.Effect<void>;
+    readonly comeBack: Effect.Effect<boolean>;
   }
 >()("@fidy/mobile/session/custody/BearerCustody") {
   static readonly make = Effect.gen(function* () {
     const storage = yield* SecureStorage;
-    const passed = yield* Ref.make(false);
+    const gate = yield* makeGate;
     const serial = (yield* Semaphore.make(1)).withPermit;
-    const readable = Effect.orElseSucceed(storage.read, () => Option.none<StoredSession>());
 
     return BearerCustody.of({
       storedIgnoringGate: storage.read.pipe(
@@ -30,34 +80,39 @@ export class BearerCustody extends Context.Service<
         Effect.withSpan("BearerCustody.storedIgnoringGate")
       ),
       usable: Effect.gen(function* () {
-        const session = yield* readable;
-        const open = yield* Ref.get(passed);
+        const session = yield* storage.read;
+        const open = yield* gate.isOpen;
 
         return session.pipe(
           Option.filter(({ isProtected }) => open || !isProtected),
           Option.map(({ bearer }) => bearer)
         );
-      }).pipe(Effect.withSpan("BearerCustody.usable")),
+      }).pipe(
+        Effect.orElseSucceed(() => Option.none<StoredBearer>()),
+        Effect.withSpan("BearerCustody.usable")
+      ),
       gate: serial(
         Effect.gen(function* () {
-          const session = yield* readable;
+          const session = yield* storage.read;
 
           if (Option.isNone(session)) return "Missing" as const;
 
           if (!session.value.isProtected) return "Off" as const;
 
-          return (yield* Ref.get(passed)) ? ("Open" as const) : ("Closed" as const);
+          return (yield* gate.isOpen) ? ("Open" as const) : ("Closed" as const);
         })
-      ).pipe(Effect.withSpan("BearerCustody.gate")),
+      ).pipe(
+        Effect.orElseSucceed(() => "Unreadable" as const),
+        Effect.withSpan("BearerCustody.gate")
+      ),
       keep: (bearer) =>
-        passed.pipe(
-          Ref.set(false),
+        gate.close.pipe(
           Effect.andThen(storage.write({ bearer, isProtected: false })),
           serial,
           Effect.withSpan("BearerCustody.keep")
         ),
       discard: storage.remove.pipe(
-        Effect.andThen(Ref.set(passed, false)),
+        Effect.andThen(gate.close),
         serial,
         Effect.withSpan("BearerCustody.discard")
       ),
@@ -70,12 +125,14 @@ export class BearerCustody extends Context.Service<
               return yield* SessionFailure.make({ reason: "SignedOut" });
             }
 
-            yield* Ref.set(passed, true);
+            yield* gate.open;
             yield* storage.write({ bearer: session.value.bearer, isProtected });
           })
         ).pipe(Effect.withSpan("BearerCustody.setProtection")),
-      openGate: Ref.set(passed, true),
-      closeGate: Ref.set(passed, false),
+      openGate: gate.open,
+      closeGateWhenAwayTooLong: gate.closeWhenAwayTooLong,
+      leave: gate.leave,
+      comeBack: gate.comeBack,
     });
   });
 

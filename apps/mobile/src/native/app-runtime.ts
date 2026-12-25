@@ -14,10 +14,11 @@ export const run = <A>(effect: Effect.Effect<A, never, NativeApp>): void => {
 };
 
 export const observeRoute = (route: AppRoute): void =>
-  Navigator.pipe(
-    Effect.service,
-    Effect.flatMap((navigator) => navigator.observe(route)),
-    run
+  run(
+    Effect.gen(function* () {
+      yield* (yield* Navigator).observe(route);
+      yield* (yield* AppLockModel).followRoute(route);
+    })
   );
 
 const latest = { registry: Option.none<AtomRegistry.AtomRegistry>() };

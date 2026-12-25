@@ -5,12 +5,13 @@ redeems the pairing, keeps the returned bearer in secure storage, projects the s
 `sessionAtom`, and retires everything on logout. `BearerCustody` sits between secure storage and
 everything that uses the bearer, and supplies it to transport through `BearerSource`.
 
-- Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer only
-  while the gate is open; transport and the owner read that, and get none when secure storage cannot be
-  read. `storedIgnoringGate` serves two callers: logout, which must revoke the WebSession even when the
-  app is locked, and the check that refuses a second login. Both fail when secure storage cannot be
-  read. A new bearer is never protected. The [app lock](../features/app-lock/FEATURE.md) decides when
-  the gate opens and closes.
+- Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer
+  only while the gate is open; transport and the owner read that, and get none when secure storage
+  cannot be read. `storedIgnoringGate` serves two callers: logout, which must revoke the WebSession
+  even when the app is locked, and the check that refuses a second login. Both fail when secure
+  storage cannot be read. A new bearer is never protected. The [app
+  lock](../features/app-lock/FEATURE.md) opens the gate and says how long the User may be away;
+  custody measures the absence and closes the gate by itself.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
@@ -42,7 +43,8 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
   the last projection.
 - Retirement deletes the bearer and then replaces the Atom registry, so no session-bound state
   survives and nobody sees the new registry with the old bearer. A logout answered late retires only
-  the session it started from.
+  the session it started from, and a `401` that arrives while the User logs out does not say that
+  the session ended.
 - `startedByLoginAtom` says that this run's session came from a login or signup, not from storage. The
   app lock offers unlock only then.
 

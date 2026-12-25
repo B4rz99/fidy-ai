@@ -82,12 +82,14 @@ const ProfileButton = ({ onPress }: Readonly<{ onPress: () => void }>): JSX.Elem
   );
 };
 
-const narrowestHeaderRow = 310;
+const headerFixedWidth = 124;
+
+const headerTextWidth = 220;
 
 const useStackedHeader = (): boolean => {
   const { width, fontScale } = useWindowDimensions();
 
-  return width / fontScale < narrowestHeaderRow;
+  return width < headerFixedWidth + headerTextWidth * fontScale;
 };
 
 const Dates = ({

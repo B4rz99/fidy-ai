@@ -9,6 +9,7 @@ import {
   Continue,
   Login,
   Logout,
+  Open,
   RecoveryCodeSaved,
   SensorAnswers,
   State,
@@ -24,16 +25,19 @@ import {
 import {
   AcceptConsent,
   ChooseIntent,
+  Choosing,
   RecoveryCode,
   Waiting,
 } from "@/features/authentication/contract";
 import { SelectPeriod } from "@/features/dashboard/contract";
+import { Ajustes, Inicio } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, signedOut } from "@/session/contract";
 import { SecureStorage } from "@/session/secure-storage";
 import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
+  answeredLate,
   heldUntil,
   logoutPath,
   pairingProxy,
@@ -43,6 +47,8 @@ import {
 } from "./pairing-proxy";
 
 const totalsPath = "/transactions/totals";
+
+const categoriesPath = "/categories";
 
 const stoppedClock = Effect.gen(function* () {
   const live = yield* Clock.Clock;
@@ -77,7 +83,7 @@ const phone = Effect.gen(function* () {
   const server = yield* localServer;
   const proxy = yield* pairingProxy(server.api);
   const memory = yield* SecureStorage.makeMemory;
-  const storage = { readable: true };
+  const storage = { readable: true, breaksOnWrite: false };
   const time = yield* stoppedClock;
 
   const unreliable = Layer.succeed(
@@ -87,6 +93,12 @@ const phone = Effect.gen(function* () {
       read: Effect.suspend(() =>
         storage.readable ? memory.read : Effect.fail(SessionFailure.make({ reason: "Unavailable" }))
       ),
+      write: (session) =>
+        Effect.tap(memory.write(session), () =>
+          Effect.sync(() => {
+            if (storage.breaksOnWrite) storage.readable = false;
+          })
+        ),
     })
   );
 
@@ -251,6 +263,23 @@ it.layer(
     })
   );
 
+  it.effect("stays locked when a prompt that Fidy gave up on is answered later", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      yield* app.senses("wait");
+      yield* Effect.forkScoped(app.becomes("active"), { startImmediately: true });
+      yield* app.leavesWhile(() => undefined);
+
+      const asked = proxy.allRequests();
+
+      expect((yield* app.senses("match")).lock.screen).toBe("Lock");
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
+      expect(proxy.allRequests()).toBe(asked);
+    })
+  );
+
   it.effect("refuses a login while locked and keeps the protected session", () =>
     Effect.gen(function* () {
       const { proxy, app: before, openApp } = yield* protectedPhone;
@@ -266,6 +295,23 @@ it.layer(
       expect(proxy.allRequests()).toBe(asked);
       expect(yield* app.bearer).toEqual(bearer);
       expect((yield* (yield* openApp).does(State.make({}))).lock.screen).toBe("Lock");
+    })
+  );
+
+  it.effect("refuses a login while the stored session cannot be read and keeps that session", () =>
+    Effect.gen(function* () {
+      const { proxy, storage, app } = yield* protectedPhone;
+      const bearer = yield* app.bearer;
+      const asked = proxy.allRequests();
+
+      storage.readable = false;
+
+      expect((yield* Effect.flip(app.does(Login.make({ as: "bob" })))).reason).toBe("Unavailable");
+      expect(proxy.allRequests()).toBe(asked);
+
+      storage.readable = true;
+
+      expect(yield* app.bearer).toEqual(bearer);
     })
   );
 
@@ -380,6 +426,65 @@ it.layer(
     })
   );
 
+  it.effect(
+    "forgets a failed logout once the User unlocks, changes the setting or closes Ajustes",
+    () =>
+      Effect.gen(function* () {
+        const { proxy, time, app } = yield* protectedPhone;
+
+        const failsToLogOut = Effect.gen(function* () {
+          yield* app.does(Open.make({ route: Ajustes.make({}) }));
+          proxy.answerNext(logoutPath, unavailable);
+          yield* Effect.flip(app.does(Logout.make({})));
+
+          expect((yield* app.does(State.make({}))).lock.notice).toBe("LogoutFailed");
+        });
+
+        yield* failsToLogOut;
+
+        const unlocked = yield* app.leavesWhile(() => time.setForward("60 seconds"));
+
+        expect(unlocked.lock.screen).toBe("None");
+        expect(unlocked.lock.notice).toBeUndefined();
+
+        yield* failsToLogOut;
+
+        const changed = yield* app.does(SetProtection.make({ enabled: false }));
+
+        expect(changed.lock.notice).toBeUndefined();
+
+        yield* failsToLogOut;
+
+        const closed = yield* app.does(Open.make({ route: Inicio.make({}) }));
+
+        expect(closed.lock.notice).toBeUndefined();
+      })
+  );
+
+  it.effect("does not say that the session ended when the User is logging out", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* protectedPhone;
+      const revoked = yield* Deferred.make<void>();
+      const released = yield* Deferred.make<void>();
+
+      proxy.answerNext(logoutPath, answeredLate({ processed: revoked, released }));
+
+      const leaving = yield* Effect.forkScoped(app.does(Logout.make({})));
+
+      yield* Deferred.await(revoked);
+
+      const during = yield* app.does(SelectPeriod.make({ period: "last-month" }));
+
+      expect(during.session).toEqual(signedOut);
+
+      yield* Deferred.succeed(released, undefined);
+
+      expect((yield* Fiber.join(leaving)).authentication).toEqual(
+        Choosing.make({ intent: "login" })
+      );
+    })
+  );
+
   it.effect("logs out once when Cerrar sesión is tapped again while it waits", () =>
     Effect.gen(function* () {
       const { proxy, app } = yield* protectedPhone;
@@ -488,37 +593,127 @@ it.layer(
     })
   );
 
+  it.effect(
+    "locks after a minute away when storage stopped answering as unlock was turned on",
+    () =>
+      Effect.gen(function* () {
+        const { storage, time, openApp } = yield* phone;
+        const app = yield* openApp;
+
+        yield* app.senses("match");
+        yield* app.does(Login.make({ as: "alice" }));
+
+        storage.breaksOnWrite = true;
+
+        expect((yield* app.does(AnswerOffer.make({ accepted: true }))).lock.protection).toBe("On");
+
+        yield* app.senses("cancel");
+
+        expect((yield* app.leavesWhile(() => time.setForward("60 seconds"))).lock.screen).toBe(
+          "Lock"
+        );
+      })
+  );
+
   it.effect("keeps the bearer unused after a minute away even before Fidy is in front", () =>
     Effect.gen(function* () {
       const { proxy, time, app } = yield* protectedPhone;
+      const answered = yield* Deferred.make<void>();
 
+      const { asked } = yield* proxy.askedNext(categoriesPath, heldUntil(Deferred.await(answered)));
+
+      const loading = yield* Effect.forkScoped(
+        app.does(SelectPeriod.make({ period: "last-month" }))
+      );
+
+      yield* asked;
       yield* app.becomes("background");
       time.setForward("60 seconds");
 
-      const asked = proxy.allRequests();
+      const requests = proxy.allRequests();
+
+      yield* Deferred.succeed(answered, undefined);
+      yield* Fiber.join(loading);
 
       expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
-      expect(proxy.allRequests()).toBe(asked);
+      expect(proxy.allRequests()).toBe(requests);
     })
   );
 
   it.effect("covers the app whenever it is not in front, with unlock on or off", () =>
+    Effect.gen(function* () {
+      const app = yield* (yield* phone).openApp;
+
+      yield* app.does(Login.make({ as: "alice" }));
+
+      yield* coversUnlessInFront(app);
+      yield* coversUnlessInFront((yield* protectedPhone).app);
+    })
+  );
+
+  it.effect("never locks with unlock off, however long the User is away", () =>
     Effect.gen(function* () {
       const { time, openApp } = yield* phone;
       const app = yield* openApp;
 
       yield* app.does(Login.make({ as: "alice" }));
 
-      yield* coversUnlessInFront(app);
-      yield* coversUnlessInFront((yield* protectedPhone).app);
-
       const back = yield* app.leavesWhile(() => time.setForward("2 hours"));
 
       expect(back.lock).toMatchObject({ screen: "None", cover: "None" });
+    })
+  );
+
+  it.effect("keeps the app covered when a logout finishes while it is not in front", () =>
+    Effect.gen(function* () {
+      const { app } = yield* protectedPhone;
 
       yield* app.becomes("inactive");
 
       expect((yield* app.does(Logout.make({}))).lock.cover).toBe("Away");
+    })
+  );
+
+  it.effect("covers Inicio after the User is confirmed until the phone's prompt is gone", () =>
+    Effect.gen(function* () {
+      const { openApp } = yield* phone;
+      const app = yield* openApp;
+
+      yield* app.senses("wait");
+      yield* app.does(Login.make({ as: "alice" }));
+
+      const accepting = yield* Effect.forkScoped(app.does(AnswerOffer.make({ accepted: true })), {
+        startImmediately: true,
+      });
+
+      expect((yield* app.becomes("inactive")).lock).toMatchObject({
+        screen: "Offer",
+        cover: "None",
+      });
+
+      yield* app.senses("match");
+      yield* Fiber.join(accepting);
+
+      expect((yield* app.does(State.make({}))).lock.cover).toBe("Away");
+      expect((yield* app.becomes("active")).lock).toMatchObject({ screen: "None", cover: "None" });
+
+      const reopened = yield* openApp;
+
+      yield* reopened.senses("wait");
+
+      const unlocking = yield* Effect.forkScoped(reopened.becomes("active"), {
+        startImmediately: true,
+      });
+
+      yield* reopened.becomes("inactive");
+      yield* reopened.senses("match");
+      yield* Fiber.join(unlocking);
+
+      expect((yield* reopened.does(State.make({}))).lock).toMatchObject({
+        screen: "None",
+        cover: "Away",
+      });
+      expect((yield* reopened.becomes("active")).lock.cover).toBe("None");
     })
   );
 
@@ -658,6 +853,21 @@ it.layer(
 
       expect(cancelled.lock).toMatchObject({ screen: "Offer", protection: "Off" });
       expect(cancelled.lock.notice).toBeUndefined();
+    })
+  );
+
+  it.effect("takes the refusal away with the offer when biometrics stop being available", () =>
+    Effect.gen(function* () {
+      const app = yield* (yield* phone).openApp;
+
+      yield* app.senses("mismatch");
+      yield* app.does(Login.make({ as: "alice" }));
+      yield* app.does(AnswerOffer.make({ accepted: true }));
+
+      const without = yield* app.senses("unenrolled");
+
+      expect(without.lock).toMatchObject({ screen: "None", protection: "Unavailable" });
+      expect(without.lock.notice).toBeUndefined();
     })
   );
 

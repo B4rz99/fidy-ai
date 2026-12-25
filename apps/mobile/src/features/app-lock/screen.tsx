@@ -2,6 +2,7 @@ import { Option } from "effect";
 import type { ComponentProps, JSX } from "react";
 import { ActivityIndicator, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { EntryHeading, Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
 import { Button, Link, pressedOpacity } from "@/ui/button";
 import { Control } from "@/ui/control";
@@ -50,6 +51,14 @@ const whileLoggingOut = ({ loggingOut }: AppLockState): Availability => ({
   accessibilityState: { busy: loggingOut },
 });
 
+const LogoutFailed = (): JSX.Element => (
+  <NoticeView
+    tone="error"
+    title="No pudimos cerrar sesión"
+    body="Revisa tu conexión e inténtalo de nuevo."
+  />
+);
+
 const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string }>): JSX.Element =>
   Option.match(Option.fromUndefinedOr(state.notice), {
     onNone: () => <></>,
@@ -57,11 +66,7 @@ const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string 
       notice === "NotConfirmed" ? (
         <NoticeView tone="error" title="No pudimos confirmar que eres tú" body={retry} />
       ) : (
-        <NoticeView
-          tone="error"
-          title="No pudimos cerrar sesión"
-          body="Revisa tu conexión e inténtalo de nuevo."
-        />
+        <LogoutFailed />
       ),
   });
 
@@ -104,18 +109,25 @@ export const LockScreen = ({
   </Screen>
 );
 
-export const Cover = ({ opening }: Readonly<{ opening: boolean }>): JSX.Element => {
-  const palette = usePalette();
+const openingLabel = "Abriendo Fidy";
 
-  return (
-    <Screen id="cover">
-      <Mascot />
-      {opening ? (
-        <ActivityIndicator accessibilityLabel="Abriendo Fidy" color={palette.text} />
-      ) : null}
-    </Screen>
-  );
-};
+const Opening = (): JSX.Element => (
+  <AnnouncedOnIos
+    message={openingLabel}
+    accessible
+    accessibilityRole="progressbar"
+    accessibilityLabel={openingLabel}
+  >
+    <ActivityIndicator color={usePalette().text} />
+  </AnnouncedOnIos>
+);
+
+export const Cover = ({ opening }: Readonly<{ opening: boolean }>): JSX.Element => (
+  <Screen id="cover">
+    <Mascot />
+    {opening ? <Opening /> : null}
+  </Screen>
+);
 
 const UnlockSetting = ({
   state,
@@ -123,32 +135,38 @@ const UnlockSetting = ({
 }: Readonly<{ state: AppLockState; onChange: (enabled: boolean) => void }>): JSX.Element => {
   const palette = usePalette();
   const Icon = state.kind === "face-id" ? FaceIdIcon : FingerPrintIcon;
+  const enabled = state.protection === "On";
 
   return (
-    <View
-      style={{
+    <Control
+      testID="unlock-setting"
+      accessibilityRole="switch"
+      accessibilityLabel={copy[state.kind].setting}
+      accessibilityState={{ checked: enabled }}
+      onPress={() => onChange(!enabled)}
+      style={() => ({
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.md,
         minHeight: control.recordRowHeight,
         paddingVertical: spacing.sm,
-      }}
+      })}
     >
       <Icon size={settingIconSize} color={palette.text} />
-      <Text variant="body" tone="primary" style={{ flex: 1 }} {...decorative}>
+      <Text variant="body" tone="primary" style={{ flex: 1 }}>
         {copy[state.kind].setting}
       </Text>
       <Switch
-        testID="unlock-setting"
-        accessibilityLabel={copy[state.kind].setting}
-        value={state.protection === "On"}
+        {...decorative}
+        focusable={false}
+        value={enabled}
         onValueChange={onChange}
         thumbColor={switchThumb}
         trackColor={{ true: palette.primary, false: palette.borderControl }}
         ios_backgroundColor={palette.disabledFill}
         style={{ alignSelf: "center" }}
       />
-    </View>
+    </Control>
   );
 };
 
@@ -175,7 +193,7 @@ export const SettingsScreen = ({
       }}
     >
       <Heading title="Ajustes" />
-      <Notice state={state} retry="Vuelve a intentarlo." />
+      {state.notice === "LogoutFailed" ? <LogoutFailed /> : null}
       <View>
         {state.protection === "Unavailable" ? null : (
           <>

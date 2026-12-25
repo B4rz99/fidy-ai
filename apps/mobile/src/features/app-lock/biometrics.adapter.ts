@@ -40,7 +40,7 @@ const refusal = (
 ): Effect.Effect<never, Unconfirmed> =>
   dismissals.has(error)
     ? Effect.fail(Unconfirmed.make({ reason: "Cancelled" }))
-    : Effect.logInfo("The phone did not confirm the User", { error }).pipe(
+    : Effect.logInfo("The phone did not confirm the User", { code: error.split(":")[0] }).pipe(
         Effect.andThen(Effect.fail(Unconfirmed.make({ reason: "Failed" })))
       );
 
@@ -61,7 +61,7 @@ const confirm = (purpose: ConfirmationPurpose): Effect.Effect<void, Unconfirmed>
     Effect.flatMap((result) => (result.success ? Effect.void : refusal(result.error)))
   );
 
-const forgetLostPrompt = answered(LocalAuthentication.cancelAuthenticate, undefined);
+const dismissPrompt = answered(LocalAuthentication.cancelAuthenticate, undefined);
 
 export const nativeBiometrics: Layer.Layer<Biometrics> = Layer.succeed(
   Biometrics,
@@ -70,7 +70,7 @@ export const nativeBiometrics: Layer.Layer<Biometrics> = Layer.succeed(
       ? {
           kind: Effect.succeed("fingerprint"),
           enrolled: strongEnrolled,
-          confirm: (purpose) => Effect.andThen(forgetLostPrompt, confirm(purpose)),
+          confirm: (purpose) => Effect.onInterrupt(confirm(purpose), () => dismissPrompt),
         }
       : {
           kind: appleKind,

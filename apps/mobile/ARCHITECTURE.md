@@ -50,7 +50,10 @@ tests and agents drive the app through the same commands in milliseconds:
 ```text
 bun run dev:app                 # local server with fixture Users alice and bob
 bun run fidy-app host           # one persistent runtime on a private Unix socket
+bun run fidy-app sensor match
 bun run fidy-app login --as alice
+bun run fidy-app offer accept
+bun run fidy-app open ajustes
 bun run fidy-app state
 bun run fidy-app logout
 bun run fidy-app open movimientos
@@ -63,9 +66,6 @@ bun run fidy-app continue google --as new
 bun run fidy-app continue whatsapp --as alice
 bun run fidy-app cancel
 bun run fidy-app saved
-bun run fidy-app sensor match
-bun run fidy-app offer accept
-bun run fidy-app open ajustes
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server
@@ -77,8 +77,9 @@ plays Apple, Google or Microsoft and approves as the named User (`new` signs up,
 `dismiss` closes the sheet). `continue whatsapp --as` sends the WhatsApp message and taps the matching
 number as `alice` or `bob`; `dismiss` leaves the app waiting with its code, and `cancel` returns to
 login. See the [authentication feature](src/features/authentication/FEATURE.md).
-`sensor` sets what the headless phone's biometric sensor answers, and `presence` moves the app to the
-background and back; see the [app lock](src/features/app-lock/FEATURE.md).
+`sensor` enrolls the headless phone's biometrics and sets what the sensor answers; the unlock offer
+follows only a login made after it. `presence` moves the app to the background and back; see the
+[app lock](src/features/app-lock/FEATURE.md).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.

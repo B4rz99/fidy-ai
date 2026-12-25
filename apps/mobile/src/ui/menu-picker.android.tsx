@@ -3,7 +3,7 @@ import { Array as Arr, Option } from "effect";
 import { semantics, testID as testTag } from "@expo/ui/jetpack-compose/modifiers";
 import { type JSX, useContext, useState } from "react";
 import type { MenuPickerProps } from "./menu-picker";
-import { ScreensCovered } from "./screens-covered";
+import { ScreensOverlaid } from "./screens-overlaid";
 import { usePalette } from "./theme";
 import { fontFamily, typography } from "./tokens";
 
@@ -15,10 +15,10 @@ export const MenuPicker = <A extends string>({
   onSelect,
 }: MenuPickerProps<A>): JSX.Element => {
   const [expanded, setExpanded] = useState(false);
-  const covered = useContext(ScreensCovered);
+  const overlaid = useContext(ScreensOverlaid);
   const palette = usePalette();
 
-  if (covered && expanded) setExpanded(false);
+  if (overlaid && expanded) setExpanded(false);
 
   const textStyle = {
     color: palette.text,

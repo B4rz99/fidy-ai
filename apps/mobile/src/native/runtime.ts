@@ -23,7 +23,6 @@ import { nativeWhatsApp } from "@/features/authentication/whatsapp.adapter";
 import { Navigator } from "@/navigation/navigator";
 import { routeHref } from "@/navigation/routes";
 import { ApiOrigin } from "@/session/owner";
-import type { SecureStorage } from "@/session/secure-storage";
 import { nativeSecureStorage } from "@/session/secure-storage.adapter";
 import { fetchHttpClient } from "@/transport/http";
 import { developmentBridge } from "./development-bridge";
@@ -43,7 +42,6 @@ export type NativeApp =
   | RecoveryClipboard
   | Biometrics
   | OfferAnswer
-  | SecureStorage
   | HttpClient.HttpClient;
 
 const apiOrigin = __DEV__
@@ -68,7 +66,7 @@ export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(
   Layer.provideMerge(nativeBiometrics),
   Layer.provideMerge(nativeOfferAnswer),
   Layer.provideMerge(routerNavigator),
-  Layer.provideMerge(nativeSecureStorage),
+  Layer.provide(nativeSecureStorage),
   Layer.provideMerge(httpClient),
   Layer.provide(Layer.succeed(ApiOrigin, apiOrigin))
 );

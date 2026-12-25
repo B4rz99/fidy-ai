@@ -8,6 +8,7 @@ import {
   Option,
   Predicate,
   Ref,
+  Result,
   Stream,
 } from "effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
@@ -106,7 +107,8 @@ const screenAtom = Atom.make((get): AppLockState["screen"] => {
 const shownNoticeAtom = Atom.make((get) =>
   Option.filter(
     get(noticeAtom),
-    (notice) => notice === "LogoutFailed" || get(screenAtom) !== "None"
+    (notice) =>
+      get(coverAtom) === "None" && (notice === "LogoutFailed" || get(screenAtom) !== "None")
   )
 );
 
@@ -175,16 +177,22 @@ const lockWhenAwayTooLong = (deps: Dependencies): Effect.Effect<void> =>
     if ((yield* read(deps, deviceAtom)).isProtected) yield* lock(deps, registry);
   });
 
-const protectionBehind = (gate: Gate, known: Option.Option<Device>): Option.Option<boolean> => {
+const decideProtection = (
+  gate: Result.Result<Gate, SessionFailure>,
+  known: Option.Option<Device>
+): Option.Option<boolean> => {
   const lastKnown = Option.map(known, ({ isProtected }) => isProtected);
 
-  return Match.value(gate).pipe(
-    Match.when("Unreadable", () => lastKnown),
-    Match.when("Missing", () => lastKnown.pipe(Option.orElseSome(() => false))),
-    Match.when("Off", () => Option.some(false)),
-    Match.whenOr("Open", "Closed", () => Option.some(true)),
-    Match.exhaustive
-  );
+  return Result.match(gate, {
+    onFailure: () => lastKnown,
+    onSuccess: (found) =>
+      Match.value(found).pipe(
+        Match.when("Missing", () => lastKnown.pipe(Option.orElseSome(() => false))),
+        Match.when("Off", () => Option.some(false)),
+        Match.whenOr("Open", "Closed", () => Option.some(true)),
+        Match.exhaustive
+      ),
+  });
 };
 
 const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
@@ -200,10 +208,10 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
       declined: deps.answer.declined,
     });
 
-    const gate = yield* deps.custody.gate;
+    const gate = yield* Effect.result(deps.custody.gate);
     const known = yield* read(deps, readDeviceAtom);
 
-    const isProtected = protectionBehind(gate, known);
+    const isProtected = decideProtection(gate, known);
 
     if (Option.isSome(isProtected)) {
       yield* deps.owner.writeIfCurrent(
@@ -219,7 +227,12 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
       yield* deps.owner.writeIfCurrent(registry, offerClosedAtom, true);
     }
 
-    if (gate === "Closed" && !(yield* read(deps, lockedAtom))) yield* lock(deps, registry);
+    const isClosed = gate.pipe(
+      Result.getSuccess,
+      Option.exists((found) => found === "Closed")
+    );
+
+    if (isClosed && !(yield* read(deps, lockedAtom))) yield* lock(deps, registry);
   }).pipe(Effect.withSpan("AppLockModel.refresh"));
 
 const claimPrompt = (deps: Dependencies): Effect.Effect<Prompt, Unconfirmed> =>
@@ -270,12 +283,12 @@ const abandonPrompt = ({ prompt }: Dependencies): Effect.Effect<void> =>
 type Confirmation = Readonly<{
   purpose: ConfirmationPurpose;
   onConfirmed: Effect.Effect<void, SessionFailure>;
-  onRefused: Effect.Effect<void>;
+  onFailed: Effect.Effect<void>;
 }>;
 
 const confirm = (
   deps: Dependencies,
-  { purpose, onConfirmed, onRefused }: Confirmation
+  { purpose, onConfirmed, onFailed }: Confirmation
 ): Effect.Effect<void> =>
   Effect.acquireUseRelease(
     claimPrompt(deps),
@@ -284,12 +297,15 @@ const confirm = (
   ).pipe(
     Effect.andThen(onConfirmed),
     Effect.catchTags({
-      Unconfirmed: ({ reason }) => (reason === "Failed" ? onRefused : Effect.void),
-      SessionFailure: () => onRefused,
+      Unconfirmed: ({ reason }) => (reason === "Failed" ? onFailed : Effect.void),
+      SessionFailure: () => onFailed,
     })
   );
 
-const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =>
+const lockAgain = ({ custody, owner }: Dependencies, registry: Registry): Effect.Effect<void> =>
+  Effect.andThen(custody.closeGate, owner.writeIfCurrent(registry, lockedAtom, true));
+
+const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void, SessionFailure> =>
   Effect.gen(function* () {
     const isLoaded = Predicate.isTagged(yield* read(deps, sessionAtom), "SignedIn");
 
@@ -297,7 +313,9 @@ const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =
     yield* deps.custody.openGate;
     yield* deps.owner.writeIfCurrent(registry, lockedAtom, false);
 
-    if ((yield* deps.custody.gate) === "Missing") {
+    const gate = yield* deps.custody.gate.pipe(Effect.tapError(() => lockAgain(deps, registry)));
+
+    if (gate === "Missing") {
       yield* Effect.logWarning("There was no stored session to unlock");
       yield* deps.owner.endIfCurrent(registry);
     } else if (!isLoaded) {
@@ -314,7 +332,7 @@ const askToUnlock = (deps: Dependencies): Effect.Effect<void> =>
     yield* confirm(deps, {
       purpose: "Unlock",
       onConfirmed: openWith(deps, registry),
-      onRefused: showNotice(deps, registry, Option.some("NotConfirmed")),
+      onFailed: showNotice(deps, registry, Option.some("NotConfirmed")),
     });
   }).pipe(Effect.withSpan("AppLockModel.unlock"));
 
@@ -357,7 +375,7 @@ const answerOfferWith = (deps: Dependencies): ((accepted: boolean) => Effect.Eff
     yield* confirm(deps, {
       purpose: "ChangeSetting",
       onConfirmed: Effect.andThen(coverUntilInFront(deps), storeProtection(deps, true)),
-      onRefused: showNotice(deps, registry, Option.some("NotConfirmed")),
+      onFailed: showNotice(deps, registry, Option.some("NotConfirmed")),
     });
   });
 
@@ -370,7 +388,7 @@ const setProtectionWith = (deps: Dependencies): ((enabled: boolean) => Effect.Ef
     yield* confirm(deps, {
       purpose: "ChangeSetting",
       onConfirmed: storeProtection(deps, enabled),
-      onRefused: Effect.void,
+      onFailed: Effect.void,
     });
   });
 

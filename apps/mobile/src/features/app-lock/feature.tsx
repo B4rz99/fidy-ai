@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from "react";
 import { View } from "react-native";
 import { run } from "@/native/app-runtime";
 import { OverScreens } from "@/ui/over-screens";
-import { ScreensCovered } from "@/ui/screens-covered";
+import { ScreensOverlaid } from "@/ui/screens-overlaid";
 import { overlayOf } from "./contract";
 import { AppLockModel, appLockAtom } from "./model";
 import { Overlay, SettingsScreen } from "./screen";
@@ -26,12 +26,12 @@ const logout = (): void => run(withModel((model) => model.logout).pipe(Effect.ig
 export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => {
   const state = useAtomValue(appLockAtom);
   const shown = overlayOf(state);
-  const covered = shown !== "None";
+  const overlaid = shown !== "None";
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1 }} accessibilityElementsHidden={covered}>
-        <ScreensCovered value={covered}>{children}</ScreensCovered>
+      <View style={{ flex: 1 }} accessibilityElementsHidden={overlaid}>
+        <ScreensOverlaid value={overlaid}>{children}</ScreensOverlaid>
       </View>
       {shown === "None" ? null : (
         <OverScreens>

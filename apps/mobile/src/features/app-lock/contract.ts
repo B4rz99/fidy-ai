@@ -19,7 +19,7 @@ export const AppLockState = Schema.Struct({
 
 export type AppLockState = typeof AppLockState.Type;
 
-export type OverlayKind = "None" | "Cover" | "Offer" | "Lock";
+export type OverlayKind = AppLockState["screen"] | "Cover";
 
 export const overlayOf = ({ cover, screen }: AppLockState): OverlayKind =>
   cover === "None" ? screen : "Cover";
@@ -27,6 +27,12 @@ export const overlayOf = ({ cover, screen }: AppLockState): OverlayKind =>
 export const Presence = Schema.Literals(["active", "inactive", "background"]);
 
 export type Presence = typeof Presence.Type;
+
+export const decidePresence = ({
+  status,
+  isTopActivity,
+}: Readonly<{ status: Presence; isTopActivity: boolean }>): Presence =>
+  status === "active" && !isTopActivity ? "inactive" : status;
 
 export type ConfirmationPurpose = "Unlock" | "ChangeSetting";
 

@@ -3,7 +3,7 @@ import { BearerSource } from "@/transport/http";
 import { SessionFailure } from "./contract";
 import { SecureStorage, type StoredBearer } from "./secure-storage";
 
-export type Gate = "Missing" | "Unreadable" | "Off" | "Open" | "Closed";
+export type Gate = "Missing" | "Off" | "Open" | "Closed";
 
 type Moment = Readonly<{ wall: DateTime.Utc; awake: bigint }>;
 
@@ -74,11 +74,12 @@ export class BearerCustody extends Context.Service<
   {
     readonly storedIgnoringGate: Effect.Effect<Option.Option<StoredBearer>, SessionFailure>;
     readonly usable: Effect.Effect<Option.Option<StoredBearer>>;
-    readonly gate: Effect.Effect<Gate>;
+    readonly gate: Effect.Effect<Gate, SessionFailure>;
     readonly keep: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly discard: Effect.Effect<void>;
     readonly setProtection: (isProtected: boolean) => Effect.Effect<void, SessionFailure>;
     readonly openGate: Effect.Effect<void>;
+    readonly closeGate: Effect.Effect<void>;
     readonly closeGateWhenAwayTooLong: Effect.Effect<boolean>;
     readonly startAbsence: (allowed: Duration.Duration) => Effect.Effect<void>;
     readonly endAbsence: Effect.Effect<boolean>;
@@ -116,10 +117,7 @@ export class BearerCustody extends Context.Service<
 
           return (yield* gate.isOpen) ? ("Open" as const) : ("Closed" as const);
         })
-      ).pipe(
-        Effect.orElseSucceed(() => "Unreadable" as const),
-        Effect.withSpan("BearerCustody.gate")
-      ),
+      ).pipe(Effect.withSpan("BearerCustody.gate")),
       keep: (bearer) =>
         gate.close.pipe(
           Effect.andThen(storage.write({ bearer, isProtected: false })),
@@ -137,6 +135,7 @@ export class BearerCustody extends Context.Service<
           Effect.withSpan("BearerCustody.setProtection")
         ),
       openGate: gate.open,
+      closeGate: gate.close,
       closeGateWhenAwayTooLong: gate.closeWhenAwayTooLong,
       startAbsence: gate.startAbsence,
       endAbsence: gate.endAbsence,

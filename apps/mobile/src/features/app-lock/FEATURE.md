@@ -24,7 +24,8 @@ model.
 - When secure storage cannot be read, nothing uses the bearer, the last known setting still locks,
   and logging out fails instead of claiming that the session ended. The last known setting also
   locks when the phone loses the stored session without a logout; the next unlock then ends the
-  session in the app and shows the login.
+  session in the app and shows the login. When the stored session cannot be read after the check
+  passes, Fidy locks again and says "No pudimos confirmar que eres tú".
 - Logging out is the only use of the stored bearer while the app is locked. It revokes the
   WebSession, so a User who cannot pass the gate can still leave.
 - Only biometrics unlock Fidy. The phone's passcode does not, and on Android neither does face
@@ -70,7 +71,7 @@ changes the setting; Face ID shows neither.
 Screen readers move to the heading of the offer and the lock when they appear, and what is under them
 or the cover is hidden from them. On Android `OverScreens` draws all three in a window of their own.
 Keyboard focus and screen readers stay in that window, Inicio keeps its scroll position under it, and
-Back leaves Fidy instead of moving the screens below. `ScreensCovered` closes an open menu on Android,
+Back leaves Fidy instead of moving the screens below. `ScreensOverlaid` closes an open menu on Android,
 as iOS does by itself. Android removes the menu's window only once recent apps closes, and until then
 this window covers it.
 
@@ -82,8 +83,15 @@ React Native reports no inactive state on Android. `app.config.ts` therefore mak
 from Android 10, when another one takes the front, such as recent apps or the other half of a split
 screen, and the presence adapter reads that as inactive, so the card of a Fidy just left shows the
 cover, as on iOS. React Native reports active whenever the activity resumes, even beside the app the
-User is using, so the adapter counts Fidy as in front only while its activity is the top one. Older
-versions pause the activity instead, which React Native reports as background. Menus and the biometric prompt belong to no other activity and do not count.
+User is using, so the adapter counts Fidy as in front only while its activity is the top one. It
+remembers the last report while Android creates the activity again, as after a change of text size.
+Android sends no report about an activity that was never the top one, and the activity drops one that
+comes before React Native starts. So a Fidy that opens beside the app the User is using, or that the
+User leaves while it starts, counts as in front until the next report or pause. Older versions pause
+the activity instead, which React Native reports as background. React Native draws nothing while
+paused, so on Android 7 to 9 the half of a split screen that the User is not using keeps showing its
+last content, although the gate closes on time and the lock appears when the User touches it. Menus
+and the biometric prompt belong to no other activity and do not count.
 
 For later visits Android keeps a picture that it takes itself, without waiting for the cover.
 `app.config.ts` turns that picture off: from Android 13 with `setRecentsScreenshotEnabled(false)`,

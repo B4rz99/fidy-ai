@@ -21,6 +21,7 @@ import {
   type Presence,
   SetProtection,
   Unlock,
+  decidePresence,
 } from "@/features/app-lock/contract";
 import {
   AcceptConsent,
@@ -193,6 +194,12 @@ const coversUnlessInFront = Effect.fnUntraced(function* ({
   expect((yield* becomes("inactive")).lock.cover).toBe("Away");
   expect((yield* becomes("background")).lock.cover).toBe("Away");
   expect((yield* becomes("active")).lock).toMatchObject({ screen: "None", cover: "None" });
+});
+
+it("counts Fidy as in front on Android only while its activity is the top one", () => {
+  expect(decidePresence({ status: "active", isTopActivity: true })).toBe("active");
+  expect(decidePresence({ status: "active", isTopActivity: false })).toBe("inactive");
+  expect(decidePresence({ status: "background", isTopActivity: false })).toBe("background");
 });
 
 it.layer(
@@ -824,6 +831,31 @@ it.layer(
       const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
 
       expect(back.lock).toMatchObject({ screen: "Lock", protection: "On" });
+    })
+  );
+
+  it.effect("stays locked when the stored session cannot be read after the check", () =>
+    Effect.gen(function* () {
+      const { proxy, storage, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      yield* app.does(State.make({}));
+
+      const asked = proxy.allRequests();
+
+      storage.readable = false;
+
+      expect((yield* app.does(Unlock.make({}))).lock).toMatchObject({
+        screen: "Lock",
+        notice: "NotConfirmed",
+        cover: "None",
+      });
+
+      storage.readable = true;
+
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
+      expect(proxy.allRequests()).toBe(asked);
+      expect((yield* app.does(Unlock.make({}))).session._tag).toBe("SignedIn");
     })
   );
 

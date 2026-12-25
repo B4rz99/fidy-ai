@@ -19,7 +19,7 @@ import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, spacing } from "@/ui/tokens";
-import { type AppLockState, type BiometryKind, type OverlayKind, overlayOf } from "./contract";
+import type { AppLockState, BiometryKind, OverlayKind } from "./contract";
 
 type BiometryLook = Readonly<{
   offer: string;
@@ -238,7 +238,7 @@ export const SettingsScreen = ({
       }}
     >
       <Heading title="Ajustes" />
-      {state.notice === "LogoutFailed" && overlayOf(state) === "None" ? <LogoutFailed /> : null}
+      {state.notice === "LogoutFailed" && state.screen === "None" ? <LogoutFailed /> : null}
       <View>
         {state.protection === "Unavailable" ? null : (
           <>

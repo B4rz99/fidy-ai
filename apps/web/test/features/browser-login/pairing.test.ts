@@ -31,6 +31,8 @@ const invalidText = "Acceso no autorizado";
 
 const expiredText = "El código venció";
 
+const emailCode = "BCDF-GHJK-LMNP-QRST-VWXZ-2345";
+
 const seconds = 1_000;
 
 type Delivery =
@@ -41,6 +43,7 @@ type Delivery =
   | "cut-off"
   | "unreadable"
   | "slowed"
+  | "answered-late"
   | "response-lost"
   | "response-and-cookie-lost";
 
@@ -50,6 +53,7 @@ type Scenario = Readonly<{
   lifetimeSeconds: number;
   heldSession: Option.Option<string>;
   bindingOutages: number;
+  acceptanceAnswer: "answered" | "lost";
 }>;
 
 const scenario: Scenario = {
@@ -58,6 +62,7 @@ const scenario: Scenario = {
   lifetimeSeconds: 600,
   heldSession: Option.none(),
   bindingOutages: 0,
+  acceptanceAnswer: "answered",
 };
 
 type Network = (target: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -124,9 +129,10 @@ const pairingServer = (input: Scenario): PairingServer => {
   const issued: Array<string> = [];
   let cookie = input.heldSession;
   let bindingReads = 0;
+  let codeAccepted = false;
 
   const redeem = (keepCookie: boolean): Response => {
-    if (polledAt.length < input.approvedFromPoll) {
+    if (!codeAccepted && polledAt.length < input.approvedFromPoll) {
       return reply({ status: "pending_approval", expiresAt, pollingIntervalSeconds: 5 }, 202);
     }
 
@@ -148,6 +154,8 @@ const pairingServer = (input: Scenario): PairingServer => {
     unreadable: () => Promise.resolve(reply({ status: "unknown" })),
     slowed: () =>
       Promise.resolve(reply({ error: { code: "rate_limited", retryAfterSeconds: 10 } }, 429)),
+    "answered-late": () =>
+      Effect.succeed(redeem(true)).pipe(Effect.delay("2 seconds"), Effect.runPromise),
     "response-lost": () => {
       redeem(true);
 
@@ -168,6 +176,14 @@ const pairingServer = (input: Scenario): PairingServer => {
       : Promise.resolve(reply({ binding: Option.getOrNull(cookie) }));
   };
 
+  const acceptCode = (): Promise<Response> => {
+    codeAccepted = true;
+
+    return input.acceptanceAnswer === "lost"
+      ? unreachable()
+      : Promise.resolve(reply({ status: "pairing_approved" }));
+  };
+
   const answer: Network = (target) => {
     const url = new URL(new Request(target).url);
 
@@ -184,6 +200,10 @@ const pairingServer = (input: Scenario): PairingServer => {
             pollingIntervalSeconds: 5,
           })
         );
+      case "/web/email/authentication/start":
+        return Promise.resolve(reply({ status: "pending", retryAfterSeconds: 60 }, 202));
+      case "/web/email/authentication/complete":
+        return acceptCode();
       case "/web/pairings/redeem":
         polledAt.push((epochMillis() - startedAt) / seconds);
 
@@ -220,7 +240,7 @@ type Login = Readonly<{
   issued: ReadonlyArray<string>;
 }>;
 
-const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
+const loginPage = Effect.fn(function* (method: "email" | "whatsapp", overrides: Partial<Scenario>) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   const server = pairingServer({ ...scenario, ...overrides });
@@ -244,7 +264,7 @@ const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
           createElement(
             "div",
             { key: "pairing" },
-            render("whatsapp", () => undefined)
+            render(method, () => undefined)
           ),
         ],
       }),
@@ -299,9 +319,6 @@ const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
     )
   );
   yield* elapse(0);
-  yield* reactWork(() => Promise.resolve(container.querySelector("button")?.click()));
-  yield* elapse(0);
-  expect(container.textContent).toContain(publicCode);
 
   return {
     text: (): string => container.textContent,
@@ -309,6 +326,33 @@ const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
     pollSeconds: server.pollSeconds,
     issued: server.issued,
   } satisfies Login;
+});
+
+const startedLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
+  const login = yield* loginPage("whatsapp", overrides);
+  yield* reactWork(() => Promise.resolve(document.querySelector("button")?.click()));
+  yield* elapse(0);
+  expect(login.text()).toContain(publicCode);
+
+  return login;
+});
+
+const emailLogin = Effect.fn(function* (overrides: Partial<Scenario>) {
+  const login = yield* loginPage("email", overrides);
+
+  const submit = Effect.fn(function* (field: string, value: string) {
+    yield* reactWork(() => {
+      document.querySelector(`input[name=${field}]`)?.setAttribute("value", value);
+      document.querySelector("form")?.requestSubmit();
+
+      return Promise.resolve();
+    });
+    yield* elapse(0);
+  });
+
+  yield* submit("email", "person@example.test");
+
+  return { ...login, submitCode: submit("combinedCode", emailCode) };
 });
 
 const journey = (body: Effect.Effect<void, Cause.UnknownError, Scope.Scope>): Promise<void> =>
@@ -460,5 +504,76 @@ it("expires on time when every poll fails and the last one is still unanswered",
       yield* elapse(60);
       expect(login.pollSeconds()).toEqual([5, 10, 15, 20]);
       expect(login.completed()).toBe(0);
+    })
+  ));
+
+it.each([
+  { moment: "before the first poll", submittedAt: 2, polls: [2] },
+  { moment: "between two polls", submittedAt: 6, polls: [5, 6] },
+])("signs in as soon as the server accepts an emailed code $moment", ({ submittedAt, polls }) =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* emailLogin({});
+
+      yield* elapse(submittedAt);
+      expect(login.completed()).toBe(0);
+
+      yield* login.submitCode;
+      expect(login.completed()).toBe(1);
+
+      yield* elapse(60);
+      expect(login.pollSeconds()).toEqual(polls);
+      expect(login.completed()).toBe(1);
+      expect(login.issued).toHaveLength(1);
+    })
+  )
+);
+
+it("redeems once the pending answer in flight arrives when a code is accepted meanwhile", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* emailLogin({ deliveries: ["answered-late"] });
+
+      yield* elapse(6);
+      yield* login.submitCode;
+      expect(login.completed()).toBe(0);
+
+      yield* elapse(1);
+      expect(login.completed()).toBe(1);
+      expect(login.pollSeconds()).toEqual([5, 7]);
+      expect(login.issued).toHaveLength(1);
+    })
+  ));
+
+it("waits out a limit the server stated before redeeming an accepted code", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* emailLogin({ deliveries: ["slowed"] });
+
+      yield* elapse(6);
+      yield* login.submitCode;
+      yield* elapse(8);
+      expect(login.completed()).toBe(0);
+
+      yield* elapse(1);
+      expect(login.completed()).toBe(1);
+      expect(login.pollSeconds()).toEqual([5, 15]);
+    })
+  ));
+
+it("signs in at the next poll when the answer that accepted an emailed code is lost", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* emailLogin({ acceptanceAnswer: "lost" });
+
+      yield* elapse(6);
+      yield* login.submitCode;
+      yield* elapse(3);
+      expect(login.completed()).toBe(0);
+
+      yield* elapse(1);
+      expect(login.completed()).toBe(1);
+      expect(login.pollSeconds()).toEqual([5, 10]);
+      expect(login.issued).toHaveLength(1);
     })
   ));

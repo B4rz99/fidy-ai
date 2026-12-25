@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-12
-- **Amended:** 2026-12-24
+- **Amended:** 2026-12-25
 - **Related:** [ADR 0020 Provider authentication and recovery](./0020-mandatory-verified-email-authentication-and-recovery.md)
 
 [ADR 0041](0041-per-user-durable-object-storage-direction.md#one-shared-lookup-object)
@@ -74,6 +74,12 @@ The public pairing and redemption endpoints normalize malformed, foreign, and te
 the same closed refusal. Polling cadence is surfaced through Retry-After. A valid proof before
 approval returns a pending response. Successful redemption discloses the bearer through the
 host-only WebSession cookie and carries no bearer or User payload.
+
+One browser loop polls and redeems a pairing. Accepting an email code also clears the pairing's last
+poll time, so that loop redeems as soon as the acceptance answer arrives instead of at its next
+poll. It still waits out a limit the server stated. When the acceptance answer is lost, the next
+ordinary poll finishes the login. The browser learns of a WhatsApp or support approval only by
+polling, so the cadence still applies there.
 
 Session-only checks can establish current credential state for privacy and legal receipt reads
 after Processing Consent withdrawal. They do not establish current Consent. First-document

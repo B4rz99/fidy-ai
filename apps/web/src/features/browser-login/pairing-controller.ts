@@ -1,10 +1,10 @@
 import { destinationAfterLogin } from "@/session/login-destination";
 import { useAtomSet } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
-import { Data, DateTime, Duration, Effect, Option, Redacted } from "effect";
+import { Data, DateTime, Effect, Option, Queue, Redacted } from "effect";
 import { Atom } from "effect/reactivity";
 import { type RefCallback, type RefObject, useCallback, useRef, useState } from "react";
-import { PairingSettlement, settlePairing } from "@/browser/pairing-redemption";
+import { PairingSettlement, awaitNextPoll, settlePairing } from "@/browser/pairing-redemption";
 import { useSessionIssuance } from "@/session/current-binding";
 import { useSession } from "@/session/session-context";
 import type {
@@ -49,6 +49,8 @@ type EmailCommand = Readonly<{
 
 type StartedPairing = WebAuthSuccess<"browserLogin", "startPairing">;
 
+type ActivePairing = StartedPairing & Readonly<{ codeAccepted: Queue.Queue<void> }>;
+
 const millisecondsPerSecond = 1_000;
 
 const invalidState = BrowserLoginPairingViewState.Invalid();
@@ -58,8 +60,8 @@ type VerifiedEmailAddress = EmailAddress;
 type VerifiedEmailCombinedCode = EmailVerificationCode;
 
 type PairingSecretClosure = Readonly<{
-  active: () => Option.Option<StartedPairing>;
-  setActive: (pairing: StartedPairing) => void;
+  active: () => Option.Option<ActivePairing>;
+  setActive: (pairing: ActivePairing) => void;
   stageEmail: (email: VerifiedEmailAddress) => void;
   stageCombinedCode: (combinedCode: VerifiedEmailCombinedCode) => void;
   takeEmail: () => Option.Option<VerifiedEmailAddress>;
@@ -72,7 +74,7 @@ type PairingSecretClosure = Readonly<{
 }>;
 
 const makePairingSecretClosure = (): PairingSecretClosure => {
-  let activePairing = Option.none<StartedPairing>();
+  let activePairing = Option.none<ActivePairing>();
   let requestedEmail = Option.none<VerifiedEmailAddress>();
   let rememberedEmail = Option.none<VerifiedEmailAddress>();
   let submittedCombinedCode = Option.none<VerifiedEmailCombinedCode>();
@@ -137,6 +139,7 @@ const makeStartPairingCommand = (
         const generation = secrets.generation();
         input.onStateChange(BrowserLoginPairingViewState.Starting());
         const client = yield* webAuthClient;
+        const codeAccepted = yield* Queue.sliding<void>(1);
         const started = yield* client.browserLogin.startPairing().pipe(Effect.option);
 
         if (Option.isNone(started)) {
@@ -147,7 +150,7 @@ const makeStartPairingCommand = (
 
         if (secrets.generation() !== generation) return;
         const pairing = started.value;
-        secrets.setActive(pairing);
+        secrets.setActive({ ...pairing, codeAccepted });
 
         input.onStateChange(
           BrowserLoginPairingViewState.AwaitingApproval({
@@ -158,8 +161,9 @@ const makeStartPairingCommand = (
           })
         );
         input.onReady();
-        yield* Effect.sleep(Duration.seconds(pairing.pollingIntervalSeconds));
-        const settlement = yield* settlePairing({ client, pairing, sessionIssued });
+        const approved = Queue.take(codeAccepted);
+        yield* awaitNextPoll({ approved, intervalSeconds: pairing.pollingIntervalSeconds });
+        const settlement = yield* settlePairing({ client, pairing, sessionIssued, approved });
 
         if (secrets.generation() !== generation) return;
 
@@ -261,7 +265,10 @@ const makeCompleteEmailCommand = (
               combinedCode: combinedCode.value,
             },
           })
-          .pipe(Effect.option);
+          .pipe(
+            Effect.tap(() => Queue.offer(pairing.value.codeAccepted, undefined)),
+            Effect.option
+          );
 
         if (Option.isSome(approved) || secrets.generation() !== generation) return;
         command.onStateChange(

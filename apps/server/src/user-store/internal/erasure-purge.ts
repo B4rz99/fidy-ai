@@ -17,7 +17,11 @@ import {
 import { erasureRegistryName } from "~/erasure/erasure-contract";
 import { userPrivateObjectPrefix } from "~/private-objects/private-objects";
 import type { LocalIngestionEnvironment } from "~/ingestion/ingestion-contract";
-import { preserveStoreAlarm, withStoreCapacity } from "~/runtime/sqlite/sqlite";
+import {
+  preserveStoreAlarm,
+  withObjectCallLimit,
+  withStoreCapacity,
+} from "~/runtime/sqlite/sqlite";
 
 const acknowledged = 204,
   missing = 404;
@@ -55,7 +59,7 @@ export const keepErasedStoreEmpty = Effect.fn(function* (
 
   const response = yield* Effect.tryPromise((signal) =>
     registry.getByName(erasureRegistryName).fetch(erasedUserUrl, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   if (response.status === missing) return false;
 
@@ -75,7 +79,7 @@ const queryCase = Effect.fn(function* (
 
   const response = yield* Effect.tryPromise((signal) =>
     registry.getByName(erasureRegistryName).fetch(url, { method: "POST", body, signal })
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(withObjectCallLimit);
 
   return response;
 });

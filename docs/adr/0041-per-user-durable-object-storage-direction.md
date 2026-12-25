@@ -486,9 +486,7 @@ acknowledgment is lost, reconcile only the exact server-owned receipt or lease a
 owner work on that evidence.
 
 Browser admission uses the same User pressure envelope across credentials and AccessTier.
-Unmetered browser work may share one committed authorized snapshot, or acquire a lease for a
-phased read with dependent work. In the phased case the final snapshot rechecks live authority,
-commits the owner's Audit and releases the exact lease. Request timing exposes bounded elapsed
+Unmetered browser work shares one committed authorized snapshot. Request timing exposes bounded elapsed
 phases and no User or queried facts. Failed phases do not become zero-valued successful samples.
 
 Only Memory capacity work requires the explicitly constructed counting service. Missing inference

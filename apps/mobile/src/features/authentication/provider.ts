@@ -4,15 +4,17 @@ import {
   type BackupRecoveryCode,
   type ProviderCompletion,
   ProviderRefusal,
+  ProviderRequestLimited,
   type StartAppProviderAuthentication,
   type StartedBrowserLoginPairing,
   appProviderPaths,
   appProviderReturnParameter,
   appProviderTicketParameter,
 } from "@fidy/server/client";
-import { Effect, Option, Predicate, Redacted, Schema } from "effect";
+import { DateTime, Duration, Effect, Option, Predicate, Redacted, Schedule, Schema } from "effect";
+import { HttpClientError } from "effect/http";
 import { SessionFailure } from "@/session/contract";
-import type { AppLoginClient } from "@/session/pairing";
+import { type AppLoginClient, isUnanswered } from "@/session/pairing";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import type {
   AttemptIntent,
@@ -43,6 +45,28 @@ const logged =
     );
 
 const isRefusal = Schema.is(ProviderRefusal);
+
+const isLimited = Schema.is(ProviderRequestLimited);
+
+const whenAdmitted =
+  ({ expiresAt }: Pick<StartedBrowserLoginPairing, "expiresAt">) =>
+  <A, E, R>(request: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    request.pipe(
+      Effect.catch((cause) =>
+        Effect.gen(function* () {
+          if (!isLimited(cause)) return yield* Effect.fail(cause);
+
+          const wait = Duration.seconds(cause.error.retryAfterSeconds);
+          const admittedAt = DateTime.addDuration(yield* DateTime.now, wait);
+
+          if (!DateTime.isLessThan(admittedAt, expiresAt)) return yield* Effect.fail(cause);
+
+          yield* Effect.sleep(wait);
+
+          return yield* request.pipe(whenAdmitted({ expiresAt }));
+        })
+      )
+    );
 
 const authorizeUrl = (
   { apiOrigin, provider }: SheetAttempt,
@@ -118,9 +142,37 @@ const approveWithApple = Effect.fn("approveWithApple")(function* (
 
   const completion = yield* client.appProviderAuthentication
     .completeApple({ payload: { ...proof, identityToken: Redacted.make(identityToken.value) } })
-    .pipe(Effect.catch(refusedOrUncertain));
+    .pipe(whenAdmitted(pairing), Effect.catch(refusedOrUncertain));
 
   return recoveryCodeOf(completion);
+});
+
+const isLost = (cause: unknown): boolean =>
+  HttpClientError.isHttpClientError(cause) && isUnanswered(cause);
+
+const readStatus = Effect.fnUntraced(function* (
+  { client, provider }: SheetAttempt,
+  pairing: StartedBrowserLoginPairing
+) {
+  const uncertain = failure("ApprovalUncertain");
+
+  return yield* client.appProviderAuthentication
+    .status({ params: { provider }, payload: proofOf(pairing) })
+    .pipe(
+      whenAdmitted(pairing),
+      Effect.tapError((cause) =>
+        Effect.logWarning("Provider authentication status was not read", failureDiagnostic(cause))
+      ),
+      Effect.retry({
+        while: isLost,
+        schedule: Schedule.spaced(Duration.seconds(pairing.pollingIntervalSeconds)),
+      }),
+      Effect.mapError(() => uncertain),
+      Effect.timeoutOrElse({
+        duration: DateTime.distance(yield* DateTime.now, pairing.expiresAt),
+        orElse: () => Effect.fail(uncertain),
+      })
+    );
 });
 
 const approveWithSheet = Effect.fn("approveWithSheet")(function* (
@@ -139,9 +191,7 @@ const approveWithSheet = Effect.fn("approveWithSheet")(function* (
     .open(authorizeUrl(attempt, ticket))
     .pipe(Effect.catch(logged("The provider sheet did not open", "Unavailable")));
 
-  const { status } = yield* client.appProviderAuthentication
-    .status({ params, payload: proof })
-    .pipe(Effect.catch(logged("Provider authentication status was not read", "ApprovalUncertain")));
+  const { status } = yield* readStatus(attempt, pairing);
 
   if (status === "rejected") return yield* failure("ApprovalRefused");
 
@@ -157,7 +207,7 @@ const approveWithSheet = Effect.fn("approveWithSheet")(function* (
 
   const completion = yield* client.appProviderAuthentication
     .complete({ params, payload: { ...proof, returnProof: returnProof.value } })
-    .pipe(Effect.catch(refusedOrUncertain));
+    .pipe(whenAdmitted(pairing), Effect.catch(refusedOrUncertain));
 
   return recoveryCodeOf(completion);
 });

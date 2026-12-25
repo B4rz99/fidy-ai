@@ -1010,7 +1010,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
 
-  test.effect("isolates billing standing and enforces both native pressure limits", () =>
+  test.effect("isolates billing standing and enforces the native burst limit", () =>
     Effect.gen(function* () {
       const create = yield* nativeUserPlatform;
       const runtime = yield* create();
@@ -1028,15 +1028,6 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       );
       yield* ordinary.exec(
         "UPDATE canonical_request_buckets SET virtual_at_ms=?",
-        ordinary.now + 60000
-      );
-      expect((yield* history(runtime, alice)).status).toBe(429);
-      yield* ordinary.exec("DELETE FROM canonical_request_buckets");
-      yield* ordinary.exec(
-        "INSERT INTO canonical_request_leases VALUES ('one',?,?),('two',?,?)",
-        alice.user,
-        ordinary.now + 60000,
-        alice.user,
         ordinary.now + 60000
       );
       const limited = yield* history(runtime, alice);

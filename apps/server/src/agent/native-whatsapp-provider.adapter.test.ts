@@ -4,13 +4,18 @@ import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { DisclosureSnapshot } from "~/consent/declarations";
 import { whatsappSignupDisclosure } from "~/consent/operations";
+import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { alice, bob, seed } from "~/test-support/financial-user-store.test-fixture";
 import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
 import {
+  advanceTimers,
   native,
   nativeHostedPlatform,
+  scheduledTimers,
   settledCount,
   settledRows,
+  userStoreOf,
+  virtualTimersDeployment,
 } from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
@@ -86,8 +91,10 @@ const providerFailure = Effect.fn(function* (mode: string, rounds: number, answe
 
 type Tool = Readonly<{ name: string; arguments: unknown }>;
 
-const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Tool>) {
-  const runtime = yield* (yield* nativeHostedPlatform)();
+type Provider = Effect.Success<ReturnType<typeof journey>>["provider"];
+
+const whatsappChannel = Effect.fn(function* (deployment: Readonly<Record<string, string>> = {}) {
+  const runtime = yield* (yield* nativeHostedPlatform)(undefined, [], deployment);
   const owner = yield* seed(runtime, alice);
   const now = yield* Clock.currentTimeMillis;
 
@@ -124,6 +131,64 @@ const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Too
     runtime.getDurableObjectNamespace("CONTROL", "hosted-provider")
   )).getByName("provider");
 
+  const user = yield* userStoreOf(runtime)(alice.user);
+
+  const say = Effect.fn(function* (text: string) {
+    const reply = yield* chatWith(runtime, {
+      text,
+      caller,
+      secret: "callback-fixture-secret",
+      occurredMs: now,
+    });
+
+    expect(reply.status).toBe(202);
+  });
+
+  return { owner, provider, user, say, now };
+});
+
+const signaled = Effect.fn(function* (object: Provider, signal: string) {
+  const reply = yield* native(() => object.fetch("https://fixture.invalid/" + signal));
+  yield* native(() => reply.arrayBuffer());
+  expect(reply.status, signal).toBe(204);
+});
+
+const answered = Effect.fn(function* (
+  { owner, provider, user }: Effect.Success<ReturnType<typeof whatsappChannel>>,
+  answer: string
+) {
+  yield* settledRows(
+    user,
+    "SELECT 1 FROM hosted_turns t WHERE state='proposed' AND (SELECT count(*) FROM whatsapp_deliveries WHERE operation_id=t.id)=1"
+  );
+  expect(yield* owner.exec("SELECT answer FROM hosted_turns")).toEqual([{ answer }]);
+  expect(
+    yield* native(() =>
+      provider.fetch("https://fixture.invalid/kapso?atLeast=1").then((reply) => reply.json())
+    )
+  ).toMatchObject([{ body: { text: { body: answer } } }]);
+});
+
+const abandonedTurn = Effect.fn(function* (operation: string, answer: string) {
+  const channel = yield* whatsappChannel();
+  const { owner, say, user, now } = channel;
+  yield* signaled(user, "hold-alarm");
+  yield* say("Registra 42 mil en Mercado");
+  yield* signaled(user, "missed-alarm");
+  yield* owner.exec("UPDATE hosted_turns SET state='running',deadline_ms=?", now - 1);
+  yield* owner.exec(
+    "INSERT INTO hosted_tool_calls SELECT id,'first-call',?,'Succeeded',? FROM hosted_turns",
+    operation,
+    now
+  );
+  yield* signaled(user, "resume-alarm");
+  expect((yield* native(() => user.fetch(ownerCheckUrl, { method: "POST" }))).status).toBe(204);
+  yield* answered(channel, answer);
+});
+
+const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Tool>) {
+  const { owner, provider, user, say } = yield* whatsappChannel();
+
   yield* native(() =>
     provider.fetch("https://fixture.invalid/tools", {
       method: "POST",
@@ -133,18 +198,7 @@ const whatsappTurn = Effect.fn(function* (text: string, tools: ReadonlyArray<Too
     })
   );
   yield* native(() => provider.fetch("https://fixture.invalid/release"));
-  expect(
-    (yield* chatWith(runtime, {
-      text,
-      caller,
-      secret: "callback-fixture-secret",
-      occurredMs: now,
-    })).status
-  ).toBe(202);
-
-  const user = (yield* native(() =>
-    runtime.getDurableObjectNamespace("USER_STORE", "core")
-  )).getByName(alice.user);
+  yield* say(text);
 
   return { owner, provider, user };
 });
@@ -221,6 +275,38 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(turn?.answer).toContain("Registré un gasto de 42.000 pesos en Crepes & Waffles (");
     })
   );
+
+  test.effect("answers on WhatsApp when a later provider round never returns", () =>
+    Effect.gen(function* () {
+      const channel = yield* whatsappChannel(virtualTimersDeployment);
+      const { provider, say, user } = channel;
+      yield* signaled(provider, "hang-after-query");
+      yield* say("¿Qué recuerdas?");
+      yield* signaled(provider, "inference-held");
+      yield* scheduledTimers(user)({ count: 1, minDelay: 120_000, maxDelay: 120_000 });
+      yield* advanceTimers(user)(30_000);
+      yield* signaled(provider, "release");
+      yield* signaled(provider, "later-round-held");
+      yield* scheduledTimers(user)({ count: 1, minDelay: 120_000, maxDelay: 120_000 });
+
+      yield* advanceTimers(user)(95_000);
+
+      yield* answered(channel, safeReply);
+    })
+  );
+
+  for (const [evidence, operation, answer] of [
+    ["no committed operation", "memory.recall", safeReply],
+    [
+      "a committed operation",
+      "transactions.createTransaction",
+      "Una operación se completó; el estado de las demás no está confirmado.",
+    ],
+  ] as const) {
+    test.effect("answers a WhatsApp turn abandoned by its runtime with " + evidence, () =>
+      abandonedTurn(operation, answer)
+    );
+  }
 
   for (const [mode, rounds, answer] of [
     ["unavailable-after-query", 2, safeReply],

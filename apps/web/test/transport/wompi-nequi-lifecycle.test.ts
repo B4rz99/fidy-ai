@@ -1,7 +1,7 @@
 import { deepStrictEqual } from "node:assert";
 import { it as effectIt } from "@effect/vitest";
 import { Cause, Clock, Effect, Exit, Fiber, Option, Redacted } from "effect";
-import { TestClock } from "effect/testing";
+import { TestClock, TestConsole } from "effect/testing";
 import { expect, it, vi } from "vitest";
 import { NequiAuthorizationFailed, withApprovedNequiWithWompi } from "@/transport/wompi-nequi";
 
@@ -167,13 +167,13 @@ it("binds Production authorization to its fixed origin and token environment", (
           method: "GET",
           cache: "no-store",
           credentials: "omit",
-          redirect: "error",
+          redirect: "manual",
         });
       })
   );
 });
 
-effectIt.effect("stops a pending authorization at the bounded approval deadline", () =>
+effectIt.effect("expires a pending authorization when its lifetime ends", () =>
   Effect.gen(function* () {
     const awaiting = Promise.withResolvers<void>();
     const provider = vi.fn(() => Promise.resolve(tokenResponse("PENDING")));
@@ -194,11 +194,219 @@ effectIt.effect("stops a pending authorization at the bounded approval deadline"
 
     yield* Effect.tryPromise(() => awaiting.promise);
     yield* TestClock.adjust("5 minutes");
-    const result = yield* Fiber.await(fiber);
-    expect(Exit.isFailure(result)).toBe(true);
-    expect(provider.mock.calls.length).toBeLessThanOrEqual(100);
+    deepStrictEqual(
+      yield* Fiber.await(fiber),
+      Exit.fail(new NequiAuthorizationFailed({ reason: "expired" }))
+    );
+    expect(provider).toHaveBeenCalledTimes(100);
   })
 );
+
+const cutOffResponse = (): Response =>
+  new Response(
+    new ReadableStream({
+      start: (controller): void => {
+        controller.enqueue(new TextEncoder().encode('{"data":{"id":"nequi_test_'));
+      },
+      pull: (controller): void => {
+        controller.error(new TypeError("network connection was lost"));
+      },
+    })
+  );
+
+const transientReads = [
+  {
+    name: "a rejected request",
+    failure: "transport",
+    response: (): Promise<Response> => Promise.reject(new Error()),
+  },
+  {
+    name: "a request that outlives its limit",
+    failure: "timeout",
+    response: (): Promise<Response> => Promise.withResolvers<Response>().promise,
+  },
+  {
+    name: "a response cut off mid-body",
+    failure: "transport",
+    response: (): Promise<Response> => Promise.resolve(cutOffResponse()),
+  },
+  {
+    name: "HTTP 408",
+    failure: "408",
+    response: (): Promise<Response> => Promise.resolve(new Response(null, { status: 408 })),
+  },
+  {
+    name: "HTTP 429",
+    failure: "429",
+    response: (): Promise<Response> => Promise.resolve(new Response(null, { status: 429 })),
+  },
+  {
+    name: "HTTP 503",
+    failure: "5xx",
+    response: (): Promise<Response> => Promise.resolve(new Response(null, { status: 503 })),
+  },
+] as const;
+
+transientReads.forEach(({ name, failure, response }) => {
+  effectIt.effect(`keeps waiting after ${name} and admits the next approval`, () =>
+    Effect.gen(function* () {
+      const awaiting = Promise.withResolvers<void>();
+      const awaitingCalls = vi.fn(() => awaiting.resolve());
+      let requests = 0;
+
+      const fiber = yield* Effect.forkChild(
+        withApprovedNequiWithWompi(
+          {
+            publicKey: "pub_test_example",
+            phoneNumber: Redacted.make("3991111111"),
+            clearPhone: () => undefined,
+            onAwaiting: awaitingCalls,
+            fetchImplementation: () => {
+              requests++;
+
+              if (requests === 2) return response();
+
+              return Promise.resolve(tokenResponse(requests === 1 ? "PENDING" : "APPROVED"));
+            },
+          },
+          (token) => token.pipe(Redacted.value, Effect.succeed)
+        ),
+        { startImmediately: true }
+      );
+
+      yield* Effect.tryPromise(() => awaiting.promise);
+      yield* TestClock.adjust("21 seconds");
+      deepStrictEqual(yield* Fiber.await(fiber), Exit.succeed("nequi_test_example"));
+      expect(requests).toBe(3);
+      expect(awaitingCalls).toHaveBeenCalledTimes(1);
+      expect(yield* TestConsole.infoLines).toEqual([
+        "fidy.browser.transport",
+        {
+          component: "browser",
+          operation: "browser.transport",
+          boundary: "wompi-nequi-status",
+          outcome: "tolerated",
+          error: failure,
+        },
+      ]);
+    })
+  );
+});
+
+effectIt.effect("expires an authorization whose status reads keep failing transiently", () =>
+  Effect.gen(function* () {
+    const awaiting = Promise.withResolvers<void>();
+    const consumer = vi.fn(() => Effect.void);
+    let requests = 0;
+
+    const fiber = yield* Effect.forkChild(
+      withApprovedNequiWithWompi(
+        {
+          publicKey: "pub_test_example",
+          phoneNumber: Redacted.make("3991111111"),
+          clearPhone: () => undefined,
+          onAwaiting: () => awaiting.resolve(),
+          fetchImplementation: () => {
+            requests++;
+
+            return requests === 1
+              ? Promise.resolve(tokenResponse("PENDING"))
+              : Promise.resolve(new Response(null, { status: 503 }));
+          },
+        },
+        consumer
+      ),
+      { startImmediately: true }
+    );
+
+    yield* Effect.tryPromise(() => awaiting.promise);
+    yield* TestClock.adjust("5 minutes");
+    deepStrictEqual(
+      yield* Fiber.await(fiber),
+      Exit.fail(new NequiAuthorizationFailed({ reason: "expired" }))
+    );
+    expect(requests).toBe(100);
+    expect(consumer).not.toHaveBeenCalled();
+    expect(yield* TestConsole.infoLines).toHaveLength(198);
+  })
+);
+
+[
+  {
+    name: "an oversized response",
+    response: (): Response => new Response("x".repeat(16_385)),
+  },
+  { name: "HTTP 404", response: (): Response => new Response(null, { status: 404 }) },
+  {
+    name: "a redirect",
+    response: (): Response =>
+      new Response(null, { status: 302, headers: { location: "https://example.com/" } }),
+  },
+].forEach(({ name, response }) => {
+  effectIt.effect(`fails a pending authorization at once after ${name}`, () =>
+    Effect.gen(function* () {
+      const awaiting = Promise.withResolvers<void>();
+      let requests = 0;
+
+      const fiber = yield* Effect.forkChild(
+        withApprovedNequiWithWompi(
+          {
+            publicKey: "pub_test_example",
+            phoneNumber: Redacted.make("3991111111"),
+            clearPhone: () => undefined,
+            onAwaiting: () => awaiting.resolve(),
+            fetchImplementation: () => {
+              requests++;
+
+              return Promise.resolve(requests === 1 ? tokenResponse("PENDING") : response());
+            },
+          },
+          (token) => token.pipe(Redacted.value, Effect.succeed)
+        ),
+        { startImmediately: true }
+      );
+
+      yield* Effect.tryPromise(() => awaiting.promise);
+      yield* TestClock.adjust("3 seconds");
+      deepStrictEqual(
+        yield* Fiber.await(fiber),
+        Exit.fail(new NequiAuthorizationFailed({ reason: "unavailable" }))
+      );
+      expect(requests).toBe(2);
+    })
+  );
+});
+
+transientReads.forEach(({ name, response }) => {
+  effectIt.effect(`sends the authorization request once and fails after ${name}`, () =>
+    Effect.gen(function* () {
+      const provider = vi.fn(response);
+      const awaiting = vi.fn();
+
+      const fiber = yield* Effect.forkChild(
+        withApprovedNequiWithWompi(
+          {
+            publicKey: "pub_test_example",
+            phoneNumber: Redacted.make("3991111111"),
+            clearPhone: () => undefined,
+            onAwaiting: awaiting,
+            fetchImplementation: provider,
+          },
+          (token) => token.pipe(Redacted.value, Effect.succeed)
+        ),
+        { startImmediately: true }
+      );
+
+      yield* TestClock.adjust("5 minutes");
+      deepStrictEqual(
+        yield* Fiber.await(fiber),
+        Exit.fail(new NequiAuthorizationFailed({ reason: "unavailable" }))
+      );
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(awaiting).not.toHaveBeenCalled();
+    })
+  );
+});
 
 effectIt.effect("aborts the in-flight provider request when authorization is interrupted", () =>
   Effect.gen(function* () {
@@ -273,9 +481,8 @@ it("borrows approval once, wipes its token on consumer failure and never shows a
   ));
 
 (["APPROVED", "PENDING"] as const).forEach((status) => {
-  effectIt.effect(`evaluates the final allowed ${status} response before exhaustion`, () =>
+  effectIt.effect(`evaluates a ${status} response read just before the lifetime ends`, () =>
     Effect.gen(function* () {
-      const penultimate = Promise.withResolvers<Response>();
       let requests = 0;
       const consumer = vi.fn(() => Effect.succeed("submitted once"));
 
@@ -289,9 +496,7 @@ it("borrows approval once, wipes its token on consumer failure and never shows a
             fetchImplementation: () => {
               requests++;
 
-              if (requests === 100) return penultimate.promise;
-
-              return Promise.resolve(tokenResponse(requests === 101 ? status : "PENDING"));
+              return Promise.resolve(tokenResponse(requests === 100 ? status : "PENDING"));
             },
           },
           consumer
@@ -301,17 +506,14 @@ it("borrows approval once, wipes its token on consumer failure and never shows a
 
       yield* TestClock.adjust("297 seconds");
       expect(requests).toBe(100);
-      yield* TestClock.setTime(294_000);
-      penultimate.resolve(tokenResponse("PENDING"));
       yield* TestClock.adjust("3 seconds");
-      const result = yield* Fiber.await(fiber);
-      expect(requests).toBe(101);
       deepStrictEqual(
-        result,
+        yield* Fiber.await(fiber),
         status === "APPROVED"
           ? Exit.succeed("submitted once")
-          : Exit.fail(new NequiAuthorizationFailed({ reason: "unavailable" }))
+          : Exit.fail(new NequiAuthorizationFailed({ reason: "expired" }))
       );
+      expect(requests).toBe(100);
       expect(consumer).toHaveBeenCalledTimes(status === "APPROVED" ? 1 : 0);
     })
   );

@@ -3,6 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "./scripts/**",
+    "./tools/**",
+    "./src/test-support/**",
+    "./src/api.ts",
+    "./src/client.ts",
+    "./src/categories/decisions.pure.ts",
+    "./src/hosted-inference/internal/openai.ts",
+    "./src/ingestion/internal/email-interpretation/interpret.ts",
+    "./src/public-http/declarations.ts",
+    "./src/tokens/internal/pat-routes.ts"
+  ],
   "exports": {
     "./whatsapp-contract": {
       "types": "./src/whatsapp/declarations.ts",
@@ -129,6 +141,6 @@
     "rolldown": "1.5.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.175.0"
+    "wrangler": "4.176.0"
   }
 }

@@ -1,4 +1,6 @@
-import { CreditCardIcon, Mail01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
+import SmartPhone01Icon from "@hugeicons/core-free-icons/SmartPhone01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type JSX, useState } from "react";
 import { Button } from "@/ui/components/button";

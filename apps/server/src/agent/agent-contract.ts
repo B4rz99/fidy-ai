@@ -13,7 +13,9 @@ export const hostedTurnInput = HostedTurnRequest;
 
 export class AgentUnavailable extends Data.TaggedError("AgentUnavailable")<{}> {}
 
-export const pendingExecutionRecoveryMs = 135_000;
+export { pendingExecutionRecoveryMs } from "./declarations";
+
+export const turnReplyReserveMs = 10_000;
 
 export const forwardingAddressPromise = TranscriptText.make(
   "Te envié tu dirección de reenvío en un mensaje aparte."

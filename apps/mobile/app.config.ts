@@ -3,7 +3,7 @@ import { CodeGenerator, withMainActivity } from "expo/config-plugins";
 
 export const appIds = { ios: "com.obarbozaa.Fidy", android: "com.obarbozaa.fidy" } as const;
 
-const recentsPreviewKotlin = `    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+const hideRecentsPreviewKotlin = `    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       setRecentsScreenshotEnabled(false)
     } else {
       window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -20,10 +20,10 @@ const insertAfter =
   (src: string): string =>
     CodeGenerator.mergeContents({ tag, src, newSrc, anchor, offset: 1, comment: "//" }).contents;
 
-const insertRecentsPreview = insertAfter(
+const insertHideRecentsPreview = insertAfter(
   "hide-recents-preview",
   /super\.onCreate\(/u,
-  recentsPreviewKotlin
+  hideRecentsPreviewKotlin
 );
 
 const insertReportFront = insertAfter("report-front", /class MainActivity/u, reportFrontKotlin);
@@ -33,7 +33,7 @@ const withFidyActivity = (config: ExpoConfig): ExpoConfig =>
     ...activity,
     modResults: {
       ...activity.modResults,
-      contents: insertReportFront(insertRecentsPreview(activity.modResults.contents)),
+      contents: insertReportFront(insertHideRecentsPreview(activity.modResults.contents)),
     },
   }));
 

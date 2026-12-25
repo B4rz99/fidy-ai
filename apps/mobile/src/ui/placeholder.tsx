@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { View } from "react-native";
+import { Heading } from "./brand-screen";
 import { Text } from "./text";
 import { usePalette } from "./theme";
 import { spacing } from "./tokens";
@@ -20,9 +21,7 @@ export const Placeholder = ({
         backgroundColor: palette.canvas,
       }}
     >
-      <Text variant="screenTitle" tone="primary" accessibilityRole="header">
-        {title}
-      </Text>
+      <Heading title={title} />
       <Text variant="body" tone="secondary">
         {detail}
       </Text>

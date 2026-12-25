@@ -12,22 +12,22 @@ model.
   phone. The server never hears about it, and it never counts as authority or freshness.
 - Fidy locks when it opens and after one minute or more out of the front, which includes the app
   switcher, Control Center and a call, but not a system sheet that Fidy opened. When the phone's
-  prompt closes before Fidy is back in front, the minute starts then. Each time it locks, Fidy asks
-  for the biometric check once, as soon as it is in front. After a check that is cancelled, fails or
-  is dropped, only the button asks again, until another minute away locks Fidy anew. Custody closes
-  the gate by itself after the minute, so a request that wakes up before the lock is on screen gets
-  no bearer. The time away is the longer of the phone's clock and its monotonic clock, and a clock
-  set back locks at once. Neither clock covers one case: the monotonic clock stops while the phone
-  sleeps, so someone with the phone's passcode who sets the clock to the minute after the User left
-  keeps Fidy open.
+  prompt closes before Fidy is back in front, the minute starts then. When it locks for one of these
+  reasons, Fidy asks for the biometric check once, as soon as it is in front. After a check that is
+  cancelled, fails or is dropped, only the button asks again, until another minute away locks Fidy
+  anew. Custody closes the gate by itself after the minute, so a request that wakes up before the
+  lock is on screen gets no bearer. The time away is the longer of the phone's clock and its
+  monotonic clock, and a clock set back locks at once. Neither clock covers one case: the monotonic
+  clock stops while the phone sleeps, so someone with the phone's passcode who sets the clock to the
+  minute after the User left keeps Fidy open.
 - The phone answers for any face or fingerprint enrolled on it at that moment. Someone with the
   passcode can enroll their own and unlock Fidy.
 - When secure storage cannot be read, nothing uses the bearer, the last known setting still locks,
   and logging out fails instead of claiming that the session ended. The last known setting also
   locks when the phone loses the stored session without a logout; the next unlock then ends the
   session in the app and shows the login. When the first read of the stored session after the check
-  fails, Fidy locks again and says "No pudimos confirmar que eres tú". A read that fails later,
-  while the User is loading, shows the login although the session is still stored.
+  fails, Fidy locks again, says "No pudimos confirmar que eres tú" and waits for the button. A read
+  that fails later, while the User is loading, shows the login although the session is still stored.
 - Logging out is the only use of the stored bearer while the app is locked. It revokes the
   WebSession, so a User who cannot pass the gate can still leave.
 - Only biometrics unlock Fidy. The phone's passcode does not, and on Android neither does face
@@ -44,19 +44,20 @@ model.
 - **Lock.** "Desbloquea Fidy" asks for the biometric check at once and again with its button. A
   cancelled check shows no notice. iOS shows its own "Cara no reconocida" with a retry, so Fidy's
   notice appears when the phone gives up. After the check passes on opening, the cover shows a
-  spinner until the User is loaded, and Inicio then appears without sliding in, because the login
-  screen is mounted under it. A prompt still unanswered when Fidy comes back from the
-  background counts as cancelled, because Android can drop it without an answer. Fidy closes it on
-  Android, ignores a later answer, and the button asks again.
+  spinner until Inicio is in view. Inicio appears without sliding in, because the login screen is
+  mounted under the lock. A prompt still unanswered when Fidy comes back from the background counts
+  as cancelled, because Android can drop it without an answer. Fidy closes it on Android, ignores a
+  later answer, and the button asks again.
 - **Cover.** Only the logo and the tití, whenever Fidy is not in front, with unlock on or off. iOS
   reports the app as inactive both in the app switcher and behind a system sheet. Behind the
   biometric prompt the screen stays visible. Once the User is confirmed on the lock or the offer,
   the cover shows until the prompt is gone and Fidy is in front, so Inicio never appears while iOS
-  could open the app switcher over it. A prompt that is cancelled leaves its own screen in view
-  until the next change, because covering it would blink on every cancelled check; the lock, the
-  offer and Ajustes show no financial content. Behind a login provider's sheet the login stays
-  visible while that sheet is open and there is no User or recovery code to show. On iOS a web page
-  that Fidy opens, such as web recovery, covers the cover too, so the app switcher shows that page.
+  could open the app switcher over it. Any other prompt that closes, such as a cancelled or failed
+  one or a confirmed change in Ajustes, leaves its own screen in view until the next change, because
+  covering it would blink every time; the lock, the offer and Ajustes show no financial content.
+  Behind a login provider's sheet the login stays visible while that sheet is open and there is no
+  User or recovery code to show. On iOS a web page that Fidy opens, such as web recovery, covers the
+  cover too, so the app switcher shows that page.
 - **Ajustes.** The profile button in Inicio opens it. The toggle appears only with biometrics
   enrolled, asks for the check to turn unlock on or off, and keeps its value when that is cancelled
   or fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
@@ -72,12 +73,17 @@ changes the setting; Face ID shows neither.
 
 Screen readers move to the heading of the offer and the lock when they appear, and what is under
 them or the cover is hidden from them. On Android `OverScreens` draws all three in a window of their
-own, and once more under it in the activity's window. When the upper window closes, Android shows
-the last frame that the activity drew. Without that copy the login showed before Inicio, and logging
-out from the lock would show the amounts under it. Keyboard focus and screen readers stay in the
-upper window, Inicio keeps its scroll position under it, and Back leaves Fidy instead of moving the
-screens below. `ScreensOverlaid` closes an open menu on Android, as iOS does by itself. Android
-removes the menu's window only once recent apps closes, and until then the upper window covers it.
+own, with the logo and the tití under it in the activity's window, because Android draws the
+activity first when the window grows out of split screen or shrinks into recent apps. Keyboard focus
+and screen readers stay in the upper window, Inicio keeps its scroll position under it, and Back
+leaves Fidy instead of moving the screens below. `ScreensOverlaid` closes an open menu on Android,
+as iOS does by itself. Android removes the menu's window only once recent apps closes, and until
+then the upper window covers it.
+
+The navigator swaps the login and Inicio after React removes what covered them, and until then it
+draws the screen that is leaving: the login after an unlock, or the amounts after logging out from
+the lock. `holdCover` therefore keeps the cover until the navigator reports that the next screen is
+in view.
 
 The texts say Face ID, Touch ID or, on Android, "huella".
 
@@ -101,6 +107,10 @@ For later visits Android keeps a picture that it takes itself, without waiting f
 `app.config.ts` turns that picture off: from Android 13 with `setRecentsScreenshotEnabled(false)`,
 and on older versions with `FLAG_SECURE`, which also blocks screenshots of Fidy. That card shows a
 plain background instead of the logo and the tití.
+
+Inicio stays mounted under the lock. From Android 13, where Fidy is not `FLAG_SECURE`, the phone's
+assistant can therefore read its text when someone holding the unlocked phone calls it over the
+lock, if the owner lets the assistant use the text on the screen.
 
 ## Services
 

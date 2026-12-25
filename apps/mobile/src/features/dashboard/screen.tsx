@@ -15,6 +15,7 @@ import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryEmoji } from "@/ui/category-tone";
 import { Control } from "@/ui/control";
+import { decorative } from "@/ui/decorative";
 import { UserCircleIcon } from "@/ui/icon";
 import { MenuPicker } from "@/ui/menu-picker";
 import { Amount, Text } from "@/ui/text";
@@ -222,11 +223,6 @@ const popIn = new Keyframe({
 }).duration(popDuration);
 
 const bubbleGap = spacing.xs;
-
-const decorative = {
-  accessibilityElementsHidden: true,
-  importantForAccessibility: "no-hide-descendants",
-} as const;
 
 const BarColumn = ({
   label,

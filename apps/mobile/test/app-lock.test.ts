@@ -19,9 +19,11 @@ import {
   AnswerOffer,
   ChangePresence,
   type Presence,
+  type RootScreen,
   SetProtection,
   Unlock,
   decidePresence,
+  holdCover,
 } from "@/features/app-lock/contract";
 import {
   AcceptConsent,
@@ -194,6 +196,35 @@ const coversUnlessInFront = Effect.fnUntraced(function* ({
   expect((yield* becomes("inactive")).lock.cover).toBe("Away");
   expect((yield* becomes("background")).lock.cover).toBe("Away");
   expect((yield* becomes("active")).lock).toMatchObject({ screen: "None", cover: "None" });
+});
+
+it("covers the screen that is leaving until the next one is in view", () => {
+  const uncovered: AppState["lock"] = {
+    screen: "None",
+    kind: "face-id",
+    protection: "On",
+    cover: "None",
+    loggingOut: false,
+  };
+
+  const loggedOutFromTheLock = {
+    state: uncovered,
+    wasOverlaid: true,
+    rootInView: Option.some<RootScreen>("app"),
+    rootDue: "login",
+  } as const;
+
+  const unlockedOnOpening = {
+    ...loggedOutFromTheLock,
+    rootInView: Option.some<RootScreen>("login"),
+    rootDue: "app",
+  } as const;
+
+  expect(holdCover(loggedOutFromTheLock).cover).toBe("Away");
+  expect(holdCover(unlockedOnOpening).cover).toBe("Opening");
+  expect(holdCover({ ...loggedOutFromTheLock, rootInView: Option.some("login") })).toBe(uncovered);
+  expect(holdCover({ ...loggedOutFromTheLock, rootInView: Option.none() })).toBe(uncovered);
+  expect(holdCover({ ...loggedOutFromTheLock, wasOverlaid: false })).toBe(uncovered);
 });
 
 it("counts Fidy as in front on Android only while its activity is the top one", () => {
@@ -836,10 +867,12 @@ it.layer(
 
   it.effect("stays locked when the stored session cannot be read after the check", () =>
     Effect.gen(function* () {
-      const { proxy, storage, openApp } = yield* protectedPhone;
+      const { proxy, storage, time, openApp } = yield* protectedPhone;
       const app = yield* openApp;
 
-      yield* app.does(State.make({}));
+      yield* app.senses("cancel");
+      yield* app.becomes("active");
+      yield* app.senses("match");
 
       const asked = proxy.allRequests();
 
@@ -853,7 +886,7 @@ it.layer(
 
       storage.readable = true;
 
-      expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
+      expect((yield* app.leavesWhile(() => time.setForward("1 second"))).lock.screen).toBe("Lock");
       expect(proxy.allRequests()).toBe(asked);
       expect((yield* app.does(Unlock.make({}))).session._tag).toBe("SignedIn");
     })

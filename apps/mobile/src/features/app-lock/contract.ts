@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Ref, Schema } from "effect";
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
 
 export const BiometryKind = Schema.Literals(["face-id", "touch-id", "fingerprint"]);
 
@@ -23,6 +23,26 @@ export type OverlayKind = AppLockState["screen"] | "Cover";
 
 export const overlayOf = ({ cover, screen }: AppLockState): OverlayKind =>
   cover === "None" ? screen : "Cover";
+
+export type RootScreen = "login" | "app";
+
+export const holdCover = ({
+  state,
+  wasOverlaid,
+  rootInView,
+  rootDue,
+}: Readonly<{
+  state: AppLockState;
+  wasOverlaid: boolean;
+  rootInView: Option.Option<RootScreen>;
+  rootDue: RootScreen;
+}>): AppLockState => {
+  const isSwapping = Option.exists(rootInView, (root) => root !== rootDue);
+
+  if (overlayOf(state) !== "None" || !wasOverlaid || !isSwapping) return state;
+
+  return { ...state, cover: rootDue === "app" ? "Opening" : "Away" };
+};
 
 export const Presence = Schema.Literals(["active", "inactive", "background"]);
 

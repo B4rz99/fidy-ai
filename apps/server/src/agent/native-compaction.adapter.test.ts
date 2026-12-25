@@ -1,9 +1,20 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Effect, Fiber, Schema } from "effect";
+import { DateTime, Effect, Fiber, Schema } from "effect";
 import { expect } from "vitest";
 import { alice, category } from "~/test-support/financial-user-store.test-fixture";
 import { native, settledRows } from "~/test-support/user-store.test-fixture";
+import { CanonicalOperationId } from "~/canonical-operations/model.pure";
+import {
+  AgentIteration,
+  CanonicalToolCallEntry,
+  CanonicalToolResultEntry,
+  ToolCallId,
+  ToolSucceeded,
+  TranscriptEntry,
+  TranscriptEntryId,
+  TranscriptTurnId,
+} from "./model.pure";
 import { journey } from "./turn-journey.test-fixture";
 
 const dayMs = 86400000;
@@ -80,7 +91,80 @@ const compactionJourney = Effect.fn(function* () {
       )
     );
 
-  return { db, clock, midnight, providerCalls, owner, start, run, deliver, seed, history, summary };
+  const seedResults = Effect.fn(function* (id: string, outputs: ReadonlyArray<string>) {
+    const entries = outputs.flatMap((output, index) => {
+      const identity = (position: number): Pick<CanonicalToolCallEntry, "id" | "turnId"> => ({
+        id: TranscriptEntryId.make(`90000000-0000-4000-8000-${String(position).padStart(12, "0")}`),
+        turnId: TranscriptTurnId.make(id),
+      });
+
+      const call = {
+        occurredAt: DateTime.makeUnsafe(now),
+        iteration: AgentIteration.make(1),
+        toolCallId: ToolCallId.make(`call-${index}`),
+        operation: CanonicalOperationId.make("memory.recall"),
+      };
+
+      return [
+        CanonicalToolCallEntry.make({ ...identity(2 * index), ...call, input: {} }),
+        CanonicalToolResultEntry.make({
+          ...identity(2 * index + 1),
+          ...call,
+          outcome: ToolSucceeded.make({ output }),
+        }),
+      ];
+    });
+
+    const encoded = yield* Effect.forEach(entries, (entry) =>
+      Schema.encodeEffect(TranscriptEntry.pipe(Schema.toCodecJson, Schema.fromJsonString))(entry)
+    );
+
+    yield* Effect.forEach(encoded, (entry) =>
+      native(() =>
+        db.exec(
+          "INSERT INTO hosted_transcript(session_id,turn_id,entry_json) SELECT session_id,id,? FROM hosted_turns WHERE id=?",
+          entry,
+          id
+        )
+      )
+    );
+  });
+
+  const sentResults = Effect.fn(function* () {
+    const messages = yield* native(() =>
+      provider
+        .fetch("https://fixture.invalid/compaction-messages")
+        .then((response) => response.json())
+        .then(
+          Schema.Struct({ role: Schema.String, content: Schema.NullOr(Schema.String) }).pipe(
+            Schema.Array,
+            Schema.decodeUnknownSync
+          )
+        )
+    );
+
+    return messages.flatMap(({ role, content }) =>
+      role === "tool" && content !== null
+        ? [/succeeded.*left out/u.test(content) ? "left out" : content]
+        : []
+    );
+  });
+
+  return {
+    db,
+    clock,
+    midnight,
+    providerCalls,
+    owner,
+    start,
+    run,
+    deliver,
+    seed,
+    seedResults,
+    sentResults,
+    history,
+    summary,
+  };
 });
 
 const compaction = Effect.gen(function* () {
@@ -209,6 +293,38 @@ const fittingPrefix = Effect.gen(function* () {
   expect(yield* history(newest)).toEqual([]);
 });
 
+const oversizedTurn = Effect.gen(function* () {
+  const { db, clock, midnight, providerCalls, run, seedResults, sentResults, history } =
+    yield* compactionJourney();
+
+  const before = midnight - 1000;
+  yield* clock(before);
+  yield* providerCalls("valid");
+  const oversized = yield* run(before);
+  const later = yield* run(before);
+  yield* native(() => db.exec("DELETE FROM hosted_transcript"));
+
+  const outputs = [100, 100, 400, 100, 100, 450, 100, 100].map((kilobytes, index) =>
+    String(index).repeat(kilobytes * 1000)
+  );
+
+  yield* seedResults(oversized, outputs);
+  yield* seedResults(later, ["9".repeat(950_000)]);
+  const retained = yield* history(later);
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 1 });
+  expect(yield* sentResults()).toEqual(
+    outputs.map((output, index) => ([2, 5].includes(index) ? "left out" : JSON.stringify(output)))
+  );
+  expect(yield* history(oversized)).toEqual([]);
+  expect(yield* history(later)).toEqual(retained);
+
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 2 });
+  expect(yield* sentResults()).toEqual(["left out"]);
+  expect(yield* history(later)).toEqual([]);
+});
+
 const pagedQuestions = Effect.gen(function* () {
   const { db, post, provider, user, start, proposal, now } = yield* journey();
 
@@ -294,5 +410,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "compacts the most complete Turns that fit when the whole Transcript is too large to send",
     () => fittingPrefix
+  );
+  test.effect(
+    "compacts a Turn that is too large to send without its largest results, then the Turns after it",
+    () => oversizedTurn
   );
 });

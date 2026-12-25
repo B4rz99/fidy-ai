@@ -10,7 +10,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { listLaunchCategories } from "~/categories/decisions.pure";
 import { type UserId, UserPreferences } from "~/identity/model.pure";
 import { type RecurringCommand, RecurringDocument } from "~/recurring-plans/model.pure";
-import { applyRecurringEdit } from "~/recurring-plans/decisions.pure";
+import { applyRecurringEdit, expectedPayments } from "~/recurring-plans/decisions.pure";
 import type { CatalogOperation } from "~/canonical-catalog/declarations";
 import {
   ApplyRecurringCanonicalInput,
@@ -38,6 +38,7 @@ import { recurringReview } from "./review";
 import {
   automaticFromFacts,
   matchingRange,
+  openOccurrences,
   previousMonth,
   workspaceFromReadProjection,
 } from "./query";
@@ -111,18 +112,20 @@ export const prepareLocalRecurringEdit = Effect.fn(function* (
     command,
     now,
     months: (from, through) => readLocalPlanningMonths(user, from, through),
-    project: (document, month, now) =>
-      readLocalPlanningRange(user, matchingRange(month)).pipe(
+    project: (document, month, now) => {
+      const open = openOccurrences({ allocations: document, month, now });
+
+      return readLocalPlanningRange(user, matchingRange(month), expectedPayments(open)).pipe(
         Effect.map((facts) =>
           automaticFromFacts({
             document,
             allocations: document,
-            month,
-            now,
+            open,
             selection: Option.some(facts),
           })
         )
-      ),
+      );
+    },
   });
 
   const next = yield* applyRecurringEdit({ document: retained, command }).pipe(Effect.option);
@@ -177,7 +180,12 @@ export const workspace = Effect.fn(function* (
       ? []
       : yield* Effect.forEach(
           [query.previousMonth ?? previousMonth(query.month), query.month],
-          (month) => readLocalPlanningRange(user, matchingRange(month)).pipe(Effect.asSome)
+          (month) =>
+            readLocalPlanningRange(
+              user,
+              matchingRange(month),
+              expectedPayments(openOccurrences({ allocations: document, month, now }))
+            ).pipe(Effect.asSome)
         );
 
   const selected = yield* readLocalPlanningReferences(user, linkedTransactionIds(document));

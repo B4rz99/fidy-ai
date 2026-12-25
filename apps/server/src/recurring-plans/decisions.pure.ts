@@ -444,19 +444,23 @@ export const validAssociation = ({
   plan,
   fact,
 }: Readonly<{ plan: RecurringPlanInput; fact: RecurringMatchFact }>): boolean =>
-  plan.currency === fact.money.currency &&
-  (plan.kind === "income" ? fact.direction === "inflow" : fact.direction === "outflow");
+  plan.currency === fact.money.currency && fact.direction === expectedDirection(plan);
+
+const expectedDirection = (plan: RecurringPlanInput): RecurringMatchFact["direction"] =>
+  plan.kind === "income" ? "inflow" : "outflow";
+
+const exactAmount = (plan: RecurringPlanInput): Option.Option<ReadonlyMoney["amount"]> =>
+  plan.amountMode === "fixed" && plan.accountId === undefined && plan.counterparty !== undefined
+    ? Option.fromUndefinedOr(plan.money?.amount)
+    : Option.none();
 
 const comparable = (plan: RecurringPlanInput, fact: RecurringMatchFact): boolean => {
-  if (plan.amountMode !== "fixed" || plan.accountId !== undefined) return false;
-
   if (plan.counterparty === undefined || fact.counterparty === undefined) return false;
 
-  if (plan.money === undefined || !BigDecimal.equals(plan.money.amount, fact.money.amount)) {
-    return false;
-  }
-
-  return normalized(plan.counterparty) === normalized(fact.counterparty);
+  return (
+    Option.exists(exactAmount(plan), (amount) => BigDecimal.equals(amount, fact.money.amount)) &&
+    normalized(plan.counterparty) === normalized(fact.counterparty)
+  );
 };
 
 export const validRecurringFulfillment = ({
@@ -475,12 +479,21 @@ export const validRecurringFulfillment = ({
   validAssociation({ plan, fact }) &&
   (mark.automatic !== true || comparable(plan, fact));
 
-const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean => {
-  if (item.status === "completed" || item.status === "skipped" || item.fulfillments.length > 0) {
-    return false;
-  }
+const awaitsPayment = (item: RecurringOccurrence): boolean =>
+  item.status !== "completed" && item.status !== "skipped" && item.fulfillments.length === 0;
 
-  if (!comparable(item.plan, fact)) return false;
+export const expectedPayments = (
+  items: ReadonlyArray<RecurringOccurrence>
+): ReadonlyArray<Pick<RecurringMatchFact, "money" | "direction">> =>
+  items.filter(awaitsPayment).flatMap(({ plan }) =>
+    Option.toArray(exactAmount(plan)).map((amount) => ({
+      money: { amount, currency: plan.currency },
+      direction: expectedDirection(plan),
+    }))
+  );
+
+const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean => {
+  if (!awaitsPayment(item) || !comparable(item.plan, fact)) return false;
 
   const drift =
     Math.abs(

@@ -11,8 +11,10 @@ import { alice, seed } from "~/test-support/financial-user-store.test-fixture";
 import {
   native,
   nativeBillingPlatform,
+  nativeTransactionReadPlatform,
   settledCount,
   settledRows,
+  userStoreOf,
 } from "~/test-support/user-store.test-fixture";
 
 import { batchCallId } from "./statement-batch.test-fixture";
@@ -116,6 +118,77 @@ const documentJourney = Effect.fn(function* (mediaId: string = "media_statement_
   )).getByName(alice.user);
 
   return { runtime, owner, user, deliver, holdUnboundStage };
+});
+
+const cappedEvidence = Effect.gen(function* () {
+  const runtime = yield* (yield* nativeTransactionReadPlatform)();
+  const { exec, now } = yield* seed(runtime, alice, false);
+  const owner = yield* userStoreOf(runtime)(alice.user);
+  const expires = now + 7 * 86400000;
+  const held = "22460000-0000-4000-8000-000000000021";
+  const incoming = "22460000-0000-4000-8000-000000000022";
+
+  const publish = (id: string, rows: number): Effect.Effect<unknown> =>
+    Effect.forEach(
+      [
+        "INSERT INTO statement_staging_objects(id,user_id,object_key,byte_length,sha256,status,created_at_ms,expires_at_ms,published_submission_id,source_format) VALUES(?1,?2,?1,?5,printf('%064d',0),'published',?3,?4,?1,'csv')",
+        "INSERT INTO statement_submissions(id,user_id,idempotency_key,staging_id,submitted_at_ms,retention_expires_at_ms,source_format,parser_revision,service_market,locale,time_zone,headers_json,materialized_rows) VALUES(?1,?2,?1,?1,?3,?4,'csv','fixture','CO','es-CO','America/Bogota',json_array('Fecha movimiento','Valor'),?5)",
+      ],
+      (statement) => exec(statement, id, alice.user, now, expires, rows),
+      { discard: true }
+    );
+
+  yield* exec(
+    "INSERT INTO consent_history(id,user_id,record_type,occurred_at_ms) VALUES('grant',?,'processing_grant',?)",
+    alice.user,
+    now
+  );
+  yield* publish(held, 5000);
+  yield* publish(incoming, 64);
+  yield* exec(
+    `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<64)
+    INSERT INTO statement_parts SELECT ?,i-1,json_object('recordNumber',i,'fields',json_array('2025-11-01','-8'),
+      'evidence',json_object('sourceFormat','csv','recordNumber',i,'startLine',i+1,'endLine',i+1,'rawRecord','2025-11-01,-8','fields',json_array('2025-11-01','-8'))) FROM n`,
+    incoming
+  );
+  yield* exec(
+    `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<5000)
+    INSERT INTO ingestion_review_items(id,user_id,source_kind,statement_submission_id,record_number,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone,source_format,parser_revision,extractor_revision,original_evidence,issues_json,evidence_state)
+    SELECT 'held-'||i,?,'statement',?,i,'mapping-unavailable',?,CASE WHEN i<=4960 THEN ? ELSE 1 END,'CO','es-CO','America/Bogota','csv','fixture','fixture','{}','[]','retained' FROM n`,
+    alice.user,
+    held,
+    now,
+    expires
+  );
+
+  const settleChunk = native(() =>
+    owner.fetch("https://coordinator.internal/statement-work", {
+      method: "POST",
+      body: JSON.stringify(
+        CoordinatorWire.StatementWork({ version: 1, userId: alice.user, submissionId: incoming })
+      ),
+    })
+  ).pipe(Effect.map((reply) => reply.status));
+
+  const takeRowsRead = native(() =>
+    owner.fetch("https://fixture.invalid/rows-read").then((reply) => reply.json())
+  ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Int)));
+
+  yield* takeRowsRead;
+  expect(yield* settleChunk).toBe(202);
+  expect(yield* settleChunk).toBe(200);
+  const rowsRead = yield* takeRowsRead;
+  expect(
+    yield* exec(
+      "SELECT evidence_state AS state,original_evidence IS NOT NULL AS evidence,min(record_number) AS first,max(record_number) AS last,count(*) AS n FROM ingestion_review_items WHERE statement_submission_id=? GROUP BY 1,2 ORDER BY 3",
+      incoming
+    )
+  ).toEqual([
+    { state: "retained", evidence: 1, first: 1, last: 40, n: 40 },
+    { state: "expired", evidence: 0, first: 41, last: 64, n: 24 },
+  ]);
+  expect(rowsRead).toBeGreaterThan(0);
+  expect(rowsRead).toBeLessThan(25000);
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -711,5 +784,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         const bucket = yield* native(() => runtime.getR2Bucket("STATEMENT_STAGING_BUCKET", "core"));
         expect((yield* native(() => bucket.list())).objects).toHaveLength(0);
       })
+  );
+  test.effect(
+    "retains evidence up to the exact cap within a chunk without recounting it for every rejected row",
+    () => cappedEvidence
   );
 });

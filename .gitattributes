@@ -3,3 +3,4 @@
 *.png binary
 *.xlsm binary
 *.xlsx binary
+apps/server/src/user-store/internal/store-baseline.generated.json -merge

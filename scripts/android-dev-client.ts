@@ -46,7 +46,7 @@ export const devClientCacheKey = (
 
 const mobileRoot = new URL("../apps/mobile/", import.meta.url).pathname;
 
-const failed = (command: ReadonlyArray<string>, exitCode: number): Error =>
+const failed = (command: ReadonlyArray<string>, exitCode: Bun.SyncSubprocess["exitCode"]): Error =>
   new Error(`${command.join(" ")} exited ${exitCode}`);
 
 const capture = (command: ReadonlyArray<string>, cwd: string): string => {

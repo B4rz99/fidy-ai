@@ -61,7 +61,7 @@ const fixture = Effect.gen(function* () {
   return root;
 });
 
-type CheckRun = Readonly<{ status: number; stderr: string }>;
+type CheckRun = Readonly<{ status: Bun.SyncSubprocess["exitCode"]; stderr: string }>;
 
 const run = (root: string): CheckRun => {
   const result = Bun.spawnSync([

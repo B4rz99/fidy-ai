@@ -10,7 +10,7 @@ const temporaryRoots: Array<string> = [];
 let fixtureSequence = 0;
 
 type CommandResult = Readonly<{
-  exitCode: number;
+  exitCode: Bun.SyncSubprocess["exitCode"];
   stdout: Uint8Array;
   stderr: Uint8Array;
 }>;

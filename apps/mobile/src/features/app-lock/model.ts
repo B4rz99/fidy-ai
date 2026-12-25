@@ -212,6 +212,8 @@ const unlockWith = (deps: Deps): Effect.Effect<void> =>
 
     if (!registry.get(factsAtom).isLocked) return;
 
+    yield* Ref.set(deps.owesPrompt, false);
+
     yield* confirm(deps, {
       purpose: "Unlock",
       onConfirmed: open(deps, registry),
@@ -275,9 +277,16 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
 
     if ((yield* Ref.get(deps.presence)) !== "active") return;
 
-    if (!(yield* read(deps, factsAtom)).isLocked) return;
+    if (yield* Ref.get(deps.owesPrompt)) yield* unlockWith(deps);
+  });
 
-    if (yield* Ref.getAndSet(deps.owesPrompt, false)) yield* unlockWith(deps);
+const isNoticeInView = (deps: Deps): Effect.Effect<boolean> =>
+  Effect.gen(function* () {
+    if (yield* read(deps, coveredAtom)) return false;
+
+    const isInSettings = Predicate.isTagged(yield* deps.navigator.current, "ajustes");
+
+    return isInSettings || (yield* read(deps, screenAtom)) !== "App";
   });
 
 const leaveWith = (deps: Deps): Effect.Effect<void> =>
@@ -285,7 +294,9 @@ const leaveWith = (deps: Deps): Effect.Effect<void> =>
     const behindPrompt = Option.isSome(yield* FiberHandle.get(deps.prompt));
     const behindLogin = (yield* read(deps, providerSheetOpenAtom)) ? "Login" : "None";
 
-    if (!(yield* read(deps, coveredAtom))) yield* publish(deps, { notice: Option.none() });
+    if (!behindPrompt && (yield* isNoticeInView(deps))) {
+      yield* publish(deps, { notice: Option.none() });
+    }
 
     yield* deps.custody.leave;
     yield* publish(deps, { sheet: behindPrompt ? "Prompt" : behindLogin });

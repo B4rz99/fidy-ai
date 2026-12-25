@@ -487,6 +487,7 @@ it.layer(
       const { proxy, time, app } = yield* protectedPhone;
       const leavesForAMinute = app.leavesWhile(() => time.setForward("60 seconds"));
 
+      yield* app.does(Open.make({ route: Ajustes.make({}) }));
       proxy.answerNext(logoutPath, unavailable);
       yield* Effect.flip(app.does(Logout.make({})));
       yield* app.senses("cancel");
@@ -503,6 +504,63 @@ it.layer(
       yield* app.senses("cancel");
 
       expect((yield* leavesForAMinute).lock.notice).toBeUndefined();
+    })
+  );
+
+  it.effect("keeps a failed logout that Inicio cannot show until Ajustes does", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* protectedPhone;
+
+      proxy.answerNext(logoutPath, unavailable);
+      yield* Effect.flip(app.does(Logout.make({})));
+      yield* app.leavesWhile(() => undefined);
+
+      const settings = yield* app.does(Open.make({ route: Ajustes.make({}) }));
+
+      expect(settings.lock.notice).toBe("LogoutFailed");
+    })
+  );
+
+  it.effect("keeps a notice behind the prompt that Fidy opens by itself", () =>
+    Effect.gen(function* () {
+      const { proxy, time, app } = yield* protectedPhone;
+
+      yield* app.becomes("background");
+      proxy.answerNext(logoutPath, unavailable);
+      yield* Effect.flip(app.does(Logout.make({})));
+      time.setForward("60 seconds");
+      yield* app.senses("wait");
+
+      const returning = yield* Effect.forkScoped(app.becomes("active"), {
+        startImmediately: true,
+      });
+
+      yield* app.becomes("inactive");
+      yield* app.senses("cancel");
+      yield* Fiber.join(returning);
+
+      expect((yield* app.becomes("active")).lock).toMatchObject({
+        screen: "Lock",
+        notice: "LogoutFailed",
+      });
+    })
+  );
+
+  it.effect("does not ask by itself after the User cancels the check they asked for", () =>
+    Effect.gen(function* () {
+      const { storage, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      storage.readable = false;
+      yield* app.becomes("active");
+      storage.readable = true;
+      yield* app.does(State.make({}));
+      yield* app.senses("cancel");
+      yield* app.does(Unlock.make({}));
+      yield* app.senses("match");
+      yield* app.becomes("inactive");
+
+      expect((yield* app.becomes("active")).lock.screen).toBe("Lock");
     })
   );
 

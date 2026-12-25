@@ -339,6 +339,7 @@ const setup = (secondCategory = false): Effect.Effect<TestView, Cause.UnknownErr
 
 it.each([
   ["Octubre de 2026", "Octubre de 2026"],
+  ["Diciembre de 2026", "Diciembre de 2026"],
   ["Hoy", "Diciembre de 2026"],
 ])(
   "choosing %s saves the inline Budget in November and opens the requested month",

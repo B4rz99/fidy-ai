@@ -103,7 +103,20 @@ it("models terminal SupportRecoveryCases and only closed metadata event combinat
     expiresAt: DateTime.add(createdAt, { minutes: 10 }),
   });
 
+  expect(supportCase.lifecycle).toBe("expired");
   expect(openCase.lifecycle).toBe("open");
+  expect(() =>
+    SupportRecoveryCase.make({
+      id: caseId,
+      userId,
+      pairingId,
+      credentialRevision: 1,
+      lifecycle: "expired",
+      openedAt: createdAt,
+      expiresAt: createdAt,
+      closedAt: createdAt,
+    })
+  ).toThrow();
   expect(() =>
     SupportRecoveryCase.make({
       id: caseId,
@@ -116,6 +129,19 @@ it("models terminal SupportRecoveryCases and only closed metadata event combinat
       closedAt: DateTime.add(supportCase.expiresAt, { milliseconds: 1 }),
     })
   ).toThrow();
+  expect(() =>
+    SupportRecoveryCase.make({
+      id: caseId,
+      userId,
+      pairingId,
+      credentialRevision: 1,
+      lifecycle: "expired",
+      openedAt: createdAt,
+      expiresAt: supportCase.expiresAt,
+      closedAt: DateTime.add(createdAt, { milliseconds: -1 }),
+    })
+  ).toThrow();
+  expect(event).toMatchObject({ action: "open", outcome: "accepted" });
   expect(() =>
     Schema.decodeUnknownSync(SupportRecoveryCaseEvent)({
       ...event,

@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Redacted, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { makeKapsoOutboundHttp } from "./operations";
 import { OutboundHttpRequest } from "./declarations";
@@ -59,7 +60,7 @@ const request = OutboundHttpRequest.KapsoMediaMetadata({
   );
 });
 
-(["interruption"] as const).forEach((termination) => {
+(["timeout", "interruption"] as const).forEach((termination) => {
   it.effect(`releases stalled native response after ${termination} with pending cancellation`, () =>
     Effect.gen(function* () {
       const started = yield* Deferred.make<void>();
@@ -86,11 +87,14 @@ const request = OutboundHttpRequest.KapsoMediaMetadata({
       const outbound = yield* makeTransport(new Response(raw));
       const execution = outbound.execute(request);
 
-      const fiber = yield* execution.pipe(Effect.forkChild);
+      const fiber = yield* (
+        termination === "timeout" ? execution.pipe(Effect.timeout("1 second")) : execution
+      ).pipe(Effect.forkChild);
 
       yield* Deferred.await(started);
 
-      yield* Fiber.interrupt(fiber);
+      if (termination === "timeout") yield* TestClock.adjust("1 second");
+      else yield* Fiber.interrupt(fiber);
       const exit = yield* Fiber.await(fiber);
       expect(Exit.isFailure(exit)).toBe(true);
       expect(cancelled).toBe(true);

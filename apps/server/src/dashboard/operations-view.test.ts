@@ -59,7 +59,26 @@ it("pairs every enriched Dashboard leaf with its only legal Widget result", () =
   ).toBe(true);
 });
 
-it("rejects mixed-Currency Budget results", () => {
+it("rejects malformed calendar keys and mixed-Currency Budget results", () => {
+  const [calendarView, malformedCalendarView] = ["2026-07-20", "2026-7-20"].map((date) => ({
+    ...valid,
+    layout: {
+      kind: "leaf",
+      widget: {
+        widget: { ...valid.layout.widget.widget, groupBy: "day" },
+        result: {
+          appliedPeriod,
+          buckets: [{ key: { kind: "day", date }, moneyGroups: [] }],
+        },
+      },
+    },
+  }));
+
+  expect(Result.isSuccess(Schema.decodeUnknownResult(DashboardView)(calendarView))).toBe(true);
+  expect(Result.isFailure(Schema.decodeUnknownResult(DashboardView)(malformedCalendarView))).toBe(
+    true
+  );
+
   const mixedBudget = {
     ...valid,
     layout: {

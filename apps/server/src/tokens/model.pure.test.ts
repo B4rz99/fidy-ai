@@ -69,9 +69,10 @@ it("accepts exactly eight lowercase alphanumeric characters as the TokenBearer s
   expect(Result.isFailure(decodeShortId("d"))).toBe(true);
 });
 
-it("rejects empty, repeated and unknown TokenBearer scopes", () => {
+it("accepts exactly the non-empty unique TokenBearer scope vocabulary", () => {
   const decodeScopes = Schema.decodeUnknownResult(PATScopes);
 
+  expect(Result.isSuccess(decodeScopes(["read", "write", "dashboard"]))).toBe(true);
   expect(Result.isFailure(decodeScopes([]))).toBe(true);
   expect(Result.isFailure(decodeScopes(["read", "read"]))).toBe(true);
   expect(Result.isFailure(decodeScopes(["admin"]))).toBe(true);
@@ -116,11 +117,32 @@ it("normalizes one manual PAT recipient label before enforcing the grant boundar
       })
     )
   ).toBe(true);
+  expect(
+    Result.isFailure(
+      decodeGrant({
+        recipientLabel: "🧭".repeat(81),
+        scopes: ["read"],
+        lifetimeDays: 365,
+        reviewExpiresAt,
+      })
+    )
+  ).toBe(true);
+  expect(
+    Result.isFailure(
+      decodeGrant({ recipientLabel: "Agente", scopes: [], lifetimeDays: 30, reviewExpiresAt })
+    )
+  ).toBe(true);
 });
 
-it("rejects PAT lifetimes outside the fixed presets", () => {
+it("accepts only the four fixed PAT lifetime presets", () => {
   const decodeLifetime = Schema.decodeUnknownResult(PATLifetimeDays);
 
+  expect([7, 30, 90, 365].map((days) => Result.isSuccess(decodeLifetime(days)))).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
   expect(Result.isFailure(decodeLifetime(0))).toBe(true);
   expect(Result.isFailure(decodeLifetime(91))).toBe(true);
 });

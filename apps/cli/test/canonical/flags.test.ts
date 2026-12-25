@@ -175,14 +175,27 @@ it.effect(
     })
 );
 
-it("does not make atomic batch work available through friendly flags", () => {
-  const batch = discoverOperations(["write"]).find(
-    (command) => command.id === "operations.executeAtomicBatch"
-  );
+it.effect("does not make private account-security work available through friendly flags", () =>
+  Effect.gen(function* () {
+    const test = fixture(undefined, ["read", "write", "dashboard"]);
+    expect(
+      yield* Effect.result(
+        runOperationCommand(
+          ["pats", "approvePATPairing", "--device-code", "secret"],
+          test.dependencies
+        )
+      )
+    ).toMatchObject({ failure: { reason: "OperationUnavailable" } });
+    expect(test.requests).toEqual([]);
 
-  expect(batch).toMatchObject({
-    flags: [],
-    structured: [{ path: ["payload", "calls"], required: true }],
-  });
-  expect(batch?.flagHelp).toContain("--input");
-});
+    const batch = discoverOperations(["write"]).find(
+      (command) => command.id === "operations.executeAtomicBatch"
+    );
+
+    expect(batch).toMatchObject({
+      flags: [],
+      structured: [{ path: ["payload", "calls"], required: true }],
+    });
+    expect(batch?.flagHelp).toContain("--input");
+  })
+);

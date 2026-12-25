@@ -326,6 +326,7 @@ it.effect(
     Effect.gen(function* () {
       const fixture = makeLoginFixture();
       const dispatched = yield* Deferred.make<void>();
+      let claims = 0;
       const output: Array<PublicOutput> = [];
 
       const fiber = yield* runCommand(
@@ -344,7 +345,9 @@ it.effect(
           pairing: {
             ...fixture.dependencies.pairing,
             claim: () =>
-              Effect.void.pipe(
+              Effect.sync(() => {
+                claims += 1;
+              }).pipe(
                 Effect.andThen(Deferred.succeed(dispatched, undefined)),
                 Effect.andThen(Effect.never)
               ),
@@ -378,6 +381,9 @@ it.effect(
         )
       ).toMatchObject({ code: "ClaimAmbiguous" });
 
+      yield* TestClock.adjust("10 minutes");
+      expect(claims).toBe(1);
       expect(output.some((event) => Predicate.isTagged(event, "LoggedIn"))).toBe(false);
+      expect(fixture.saved).toHaveLength(0);
     })
 );

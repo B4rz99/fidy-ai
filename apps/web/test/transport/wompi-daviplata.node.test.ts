@@ -165,6 +165,7 @@ it("does not accept authorization approval from an OTP-send response", () =>
 
 it.each([
   ["SEND", "PENDING"],
+  ["SEND", "APPROVED"],
   ["CONFIRM", "PENDING"],
   ["CONFIRM", "APPROVED"],
 ] as const)(

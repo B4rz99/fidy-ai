@@ -10,6 +10,7 @@ import {
   EmailReviewReason,
   MediaNeedsReviewItem,
   NeedsReviewItem,
+  NeedsReviewReason,
   NeedsReviewStatus,
   ParsedStatementRow,
   ReviewCommand,
@@ -287,6 +288,17 @@ it("keeps NeedsReviewItem lifecycle evidence and format consistent", () => {
 
   for (const value of ["pending", "expired", "resolved"]) {
     expect(Result.isSuccess(Schema.decodeUnknownResult(NeedsReviewStatus)(value))).toBe(true);
+  }
+
+  for (const value of [
+    "malformed-source-row",
+    "missing-required-fact",
+    "ambiguous-direction",
+    "ambiguous-currency",
+    "canonical-validation-failed",
+    "mapping-unavailable",
+  ]) {
+    expect(Result.isSuccess(Schema.decodeUnknownResult(NeedsReviewReason)(value))).toBe(true);
   }
 });
 

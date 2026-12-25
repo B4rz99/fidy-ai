@@ -370,6 +370,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(listed.status).toBe(200);
         const own = (yield* decodeJson(RuleListEnvelope, listed)).data;
         expect(own).toEqual([rule]);
+
+        const other = yield* awaitPromise(
+          send({ path: "/category-keyword-rules", method: "GET", session: sessions[1] })
+        );
+
+        expect(other.status).toBe(200);
+        expect((yield* decodeJson(RuleListEnvelope, other)).data).toEqual([]);
       })
   );
 

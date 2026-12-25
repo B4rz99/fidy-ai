@@ -655,4 +655,18 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       expect(first.split(emailOffer)).toHaveLength(2);
     })
   );
+  test.effect(
+    "describes the onboarding offers to the agent without asking the email question itself",
+    () =>
+      Effect.gen(function* () {
+        const { turn, start, systemPrompt } = yield* activatedUser();
+        yield* turn("almuerzo 25 mil", [expense("Almuerzo", "25000", start)]);
+
+        const prompt = yield* systemPrompt();
+        expect(prompt).toContain("El host agrega una sola vez");
+        expect(prompt).not.toContain("Fidy le pregunta una sola vez");
+        expect(prompt).toContain("resumen semanal");
+        expect(prompt).toContain("recordatorio diario");
+      })
+  );
 });

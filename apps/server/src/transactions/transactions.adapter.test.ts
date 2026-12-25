@@ -3767,18 +3767,28 @@ it("aborts a batch unlink when a competing unlink commits before the unit", () =
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
-it("audits a stale individual correction as a validation refusal", () =>
+it("gives a stale correction the same refusal Audit alone and inside a batch", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const db = yield* sharedNativeTransactionJourney;
-      const { users, sessions, bearer } = callers(db.subjects);
+      const { users, sessions, bearer, batchRequest } = callers(db.subjects);
       const firstId = "30000000-0000-4000-8000-000000000004";
+      const secondId = "30000000-0000-4000-8000-000000000005";
       yield* fromTestPromise(() =>
         seedNativeTransaction({
           db,
           notes: "seed",
           userId: users[0] ?? "",
           id: firstId,
+          categoryId: category,
+        })
+      );
+      yield* fromTestPromise(() =>
+        seedNativeTransaction({
+          db,
+          notes: "seed",
+          userId: users[0] ?? "",
+          id: secondId,
           categoryId: category,
         })
       );
@@ -3800,6 +3810,16 @@ it("audits a stale individual correction as a validation refusal", () =>
 
       expect(individual.status).toBe(400);
 
+      const batch = yield* fromTestPromise(() =>
+        db.send(
+          batchRequest(0, [
+            transactionCall(1, input()),
+            correctionCall(2, secondId, { expectedRevision: 1, changes: { notes: "batched" } }),
+          ])
+        )
+      );
+
+      expect(batch.status).toBe(400);
       expect(
         yield* fromTestPromise(() =>
           nativeCountRows(
@@ -3808,10 +3828,12 @@ it("audits a stale individual correction as a validation refusal", () =>
             users[0] ?? ""
           )
         )
-      ).toBe(1);
+      ).toBe(2);
       const audits = yield* fromTestPromise(() => nativeAuditedOperations(db, users[0] ?? ""));
       expect(audits).toEqual([
         { operation: "transactions.updateTransaction", outcome: "validation_failed" },
+        { operation: "transactions.updateTransaction", outcome: "validation_failed" },
+        { operation: "operations.executeAtomicBatch", outcome: "validation_failed" },
       ]);
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));

@@ -99,6 +99,20 @@ it("never projects a revision before its effective start", () => {
   expect(project(ledger(plan))).toEqual([]);
 });
 
+it("stops an old revision at the exact start of the next revision", () => {
+  const first = { ...settings, firstDate: "2026-01-01" };
+
+  const plan: RecurringPlan = {
+    ...tracked(1, first),
+    revisions: [
+      { from: first.firstDate, plan: first },
+      { from: "2026-02-01", plan: { ...first, frequency: "yearly" as const } },
+    ],
+  };
+
+  expect(project(ledger(plan))).toEqual([]);
+});
+
 it("takes each date of a month from the revision in effect that day", () => {
   const first = { ...settings, frequency: "weekly" as const, firstDate: "2026-01-05" };
 
@@ -517,8 +531,24 @@ it("observes dated standing without applying future changes early", () => {
   ).toBe(true);
 });
 
-it("allows stopped-plan edits while replacing the future suffix and freezing tracked settings", () => {
-  const future = apply(ledger(tracked(1)), {
+it("allows same-day resume and stopped-plan edits while replacing the future suffix and freezing tracked settings", () => {
+  const paused = apply(ledger(tracked(1)), {
+    kind: "lifecycle",
+    planId: id(1),
+    date: "2026-03-01",
+    action: "pause",
+  });
+
+  const resumed = apply(paused, {
+    kind: "lifecycle",
+    planId: id(1),
+    date: "2026-03-01",
+    action: "resume",
+  });
+
+  expect(resumed.plans[0]?.pauses).toEqual([{ from: "2026-03-01", through: "2026-03-01" }]);
+
+  const future = apply(resumed, {
     kind: "edit",
     planId: id(1),
     date: "2026-06-01",

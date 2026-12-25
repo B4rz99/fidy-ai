@@ -161,6 +161,7 @@ it.effect("plans the production application on its canonical hosts with live pro
         expect(core.BROWSER_ORIGIN).toBe("https://app.fidyapp.com");
         expect(core.GOOGLE_CLIENT_ID).toBe("fixture-google");
         expect(core.GOOGLE_REDIRECT_URI).toBe("https://api.fidyapp.com/providers/google/callback");
+        expect(resources.some((node) => node.LogicalId.startsWith("ReleaseSmoke"))).toBe(false);
       }),
     { stage: "production" }
   ).pipe(

@@ -138,8 +138,18 @@ it("decodes text and every supported explicit consent choice", () => {
   ).toBe(true);
 });
 
-it("rejects an unknown automatic expiry policy", () => {
+it("accepts both automatic expiry policies and rejects an unknown policy", () => {
   const encode = Schema.encodeSync(ConsentDecisionEvidence);
+
+  for (const policy of ["pat-approved-unclaimed-expiry", "pat-fixed-lifetime-expiry"] as const) {
+    expect(
+      Result.isSuccess(
+        Schema.decodeResult(ConsentDecisionEvidence)(
+          encode(Evidence.AutomaticPolicy.make({ policy }))
+        )
+      )
+    ).toBe(true);
+  }
 
   expect(
     Result.isFailure(

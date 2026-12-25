@@ -13,7 +13,7 @@ await test("serves a Spanish task-first documentation home as static HTML", asyn
 
 await test("readers can return through the Fidy brand and reach agent documentation without product navigation", async () => {
   const html = await readFile(new URL("../dist/conectar/mcp/index.html", import.meta.url), "utf8");
-  assert.match(html, /<a[^>]+href="\/"[^>]*>[\s\S]*?<img[^>]+alt="[^"]+"/u);
+  assert.match(html, /<a[^>]+href="\/"[^>]*>[\s\S]*?<img[^>]+alt="Fidy · Inicio"/u);
   assert.match(html, /href="\/llms\.txt"/u);
   assert.match(html, /href="\/reference"/u);
   assert.doesNotMatch(html, /href="\/(?:dashboard|transactions|budgets)"/u);
@@ -61,6 +61,7 @@ await test("all generated documentation and reference links resolve inside the p
 await test("missing pages contain one recovery heading instead of the default 404 hero", async () => {
   const html = await readFile(new URL("../dist/404.html", import.meta.url), "utf8");
   assert.equal(Array.from(html.matchAll(/<h1\b/gu)).length, 1);
+  assert.match(html, /Esta página no está aquí\./u);
 });
 
 await test("publishes the Gmail guide with a ready-to-copy supported-sender filter", async () => {
@@ -72,5 +73,8 @@ await test("publishes the Gmail guide with a ready-to-copy supported-sender filt
       content,
       /from:\(BBVA@bbvanet\.com\.co OR DAVIbankInforma@davibank\.com OR noreply@rappicard\.co\)/u
     );
+    assert.match(content, /Reenviarlo a/u);
+    assert.match(content, /Gmail en un computador/u);
+    assert.match(content, /WhatsApp/u);
   }
 });

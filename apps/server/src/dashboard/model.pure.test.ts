@@ -363,7 +363,7 @@ it("reports the exact nested WidgetId path for a duplicate identity", () => {
   );
 });
 
-it("rejects non-canonical same-axis nesting", () => {
+it("rejects duplicate widget identities and non-canonical same-axis nesting", () => {
   const widget = {
     id: "f1d1a000-0000-4000-8000-000000000321",
     type: "custom-metric",
@@ -375,6 +375,14 @@ it("rejects non-canonical same-axis nesting", () => {
   const leaf = { kind: "leaf", widget };
 
   const invalidLayouts = [
+    {
+      kind: "split",
+      axis: "row",
+      children: [
+        { weight: 1, node: leaf },
+        { weight: 1, node: leaf },
+      ],
+    },
     {
       kind: "split",
       axis: "column",
@@ -407,7 +415,10 @@ it("rejects non-canonical same-axis nesting", () => {
     },
   ];
 
-  const expectedIssues = ["Expected canonical layout without nested splits on the same axis"];
+  const expectedIssues = [
+    "Expected a unique WidgetId in DashboardDocument",
+    "Expected canonical layout without nested splits on the same axis",
+  ];
 
   for (const [index, layout] of invalidLayouts.entries()) {
     const result = Schema.decodeUnknownResult(DashboardDocument)({ title: "Resumen", layout });

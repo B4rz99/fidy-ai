@@ -169,10 +169,12 @@ const ProviderEmail = jsonStringSchema(
 it.effect.each([
   {
     purpose: "credential-replacement",
+    subject: "Verifica tu nuevo correo en Fidy",
     path: "/settings/account",
   },
   {
     purpose: "browser-pairing-approval",
+    subject: "Tu código para iniciar sesión en Fidy",
     path: "/login",
   },
 ] as const)(
@@ -191,11 +193,16 @@ it.effect.each([
                 onExcessProperty: "error",
               })(request.body).pipe(Effect.orDie);
 
+              expect(email.from).toBe("Fidy <obarboza@fidyapp.com>");
               expect(email.to).toEqual(["person@example.com"]);
+              expect(email.subject).toBe(expected.subject);
 
               for (const body of [email.text, email.html]) {
                 expect(body).toContain("ABCD-EFGH-JKLM-NPQR-STUV-WXYZ");
                 expect(body).toContain(`https://app.fidyapp.com${expected.path}`);
+                expect(body).toContain(
+                  "Fidy nunca te pedirá este código por WhatsApp ni por soporte."
+                );
                 expect(body).not.toContain("person@example.com");
                 expect(body).not.toContain("private-delivery-idempotency");
               }

@@ -52,6 +52,7 @@ it.effect(
 
       yield* Effect.forEach(
         [
+          { environment: "production", policy: Option.none<DaviplataOtpPolicy>() },
           { environment: "sandbox", policy: Option.none<DaviplataOtpPolicy>() },
           { environment: "production", policy: Option.some(sandboxOtpPolicy) },
           {
@@ -283,7 +284,7 @@ const redirectProviderRequests: ReadonlyArray<
   },
 ];
 
-const redirectStatuses = [302] as const;
+const redirectStatuses = [302, 307, 308] as const;
 
 const makeTestOutbound = (
   httpClient: HttpClient.HttpClient,

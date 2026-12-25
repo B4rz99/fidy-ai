@@ -14,7 +14,7 @@ import {
 import { TestClock } from "effect/testing";
 import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { operationCatalog } from "~/api";
-import { RecurringDate } from "~/recurring-plans/model.pure";
+import { RecurringDate, RecurringMonth } from "~/recurring-plans/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/agent/model.pure";
 import {
   HostedContextSection,
@@ -384,6 +384,13 @@ it("publishes recurring calendar-day constraints without accepting timestamps", 
   expect(Schema.is(RecurringDate)("2026-02-30")).toBe(false);
 });
 
+it("publishes recurring month constraints for provider queries", () => {
+  expect(openAiProviderSchema(RecurringMonth)).toMatchObject({
+    type: "string",
+    pattern: "^20\\d{2}-(0[1-9]|1[0-2])$",
+  });
+});
+
 it("compacts integer conjunctions without losing the narrower range or safe-integer limits", () => {
   const schema = openAiProviderSchema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 31 }))
@@ -402,9 +409,11 @@ it("compacts integer conjunctions without losing the narrower range or safe-inte
 
 it.each([
   { name: "strict bounds", allOf: [{ minimum: 1 }, { exclusiveMaximum: 5 }] },
+  { name: "multiples", allOf: [{ minimum: 1 }, { multipleOf: 2 }] },
   { name: "references", allOf: [{ minimum: 1 }, { $ref: "#" }] },
   { name: "annotations", allOf: [{ minimum: 1, description: "Retained bound" }] },
   { name: "booleans", allOf: [{ minimum: 1 }, false] },
+  { name: "mixed types", allOf: [{ minimum: 1 }, { type: "string", pattern: "^x$" }] },
 ])("preserves provider conjunctions containing $name", ({ allOf }) => {
   const schema = openAiProviderSchema(
     Schema.Finite.check(Schema.makeFilter(() => undefined, { toJsonSchema: () => ({ allOf }) }))

@@ -173,6 +173,35 @@ it("binds Production authorization to its fixed origin and token environment", (
   );
 });
 
+effectIt.effect("expires a pending authorization when its lifetime ends", () =>
+  Effect.gen(function* () {
+    const awaiting = Promise.withResolvers<void>();
+    const provider = vi.fn(() => Promise.resolve(tokenResponse("PENDING")));
+
+    const fiber = yield* Effect.forkChild(
+      withApprovedNequiWithWompi(
+        {
+          publicKey: "pub_test_example",
+          phoneNumber: Redacted.make("3991111111"),
+          fetchImplementation: provider,
+          clearPhone: () => undefined,
+          onAwaiting: () => awaiting.resolve(),
+        },
+        (token) => token.pipe(Redacted.value, Effect.succeed)
+      ),
+      { startImmediately: true }
+    );
+
+    yield* Effect.tryPromise(() => awaiting.promise);
+    yield* TestClock.adjust("5 minutes");
+    deepStrictEqual(
+      yield* Fiber.await(fiber),
+      Exit.fail(new NequiAuthorizationFailed({ reason: "expired" }))
+    );
+    expect(provider).toHaveBeenCalledTimes(100);
+  })
+);
+
 const cutOffResponse = (): Response =>
   new Response(
     new ReadableStream({

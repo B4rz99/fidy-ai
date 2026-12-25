@@ -17,7 +17,24 @@ const maximumCells = 250_000;
 
 const maximumRows = 20_000;
 
+const maximumBytes = 5 * 1024 * 1024;
+
 const fullRow = Array.from({ length: maximumColumns }, () => "").join(",");
+
+it.effect("rejects delimiter-only maximum-byte uploads as resource limits", () =>
+  Effect.forEach(
+    [",", ";", "\t"],
+    (delimiter) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.exit(
+          parseStatementFile(encode(delimiter.repeat(maximumBytes)))
+        );
+
+        assert.deepStrictEqual(result, resourceLimit);
+      }),
+    { discard: true }
+  )
+);
 
 it.effect("stops on the first surplus header or data field before a malformed tail", () =>
   Effect.forEach(

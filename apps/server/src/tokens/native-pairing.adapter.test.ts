@@ -576,7 +576,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
     })
   );
 
-  test.effect("bounds PAT pairing admission", () =>
+  test.effect("bounds PAT pairing admission and skips a no-op slowdown write", () =>
     Effect.gen(function* () {
       const runtime = yield* (yield* nativeUserPlatform)();
 
@@ -596,11 +596,18 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         );
 
-      yield* post("/pat-pairings", {
+      const started = yield* post("/pat-pairings", {
         recipientLabel: "CLI",
         scopes: ["read"],
         lifetimeDays: 7,
       });
+
+      const pairing = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({
+          pairingId: Schema.String,
+          privateDeviceCode: Schema.String,
+        })
+      )(yield* native(() => started.json()));
 
       expect(
         (yield* native(() =>
@@ -609,6 +616,26 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ))[0]?.n
       ).toBeGreaterThan(0);
+
+      const claim = {
+        pairingId: pairing.pairingId,
+        privateDeviceCode: pairing.privateDeviceCode,
+      };
+
+      expect((yield* post("/pat-pairings/claim", claim)).status).toBe(202);
+      yield* native(() =>
+        storage.exec(
+          "UPDATE pat_bootstrap SET minimum_poll_seconds=60 WHERE id=?",
+          pairing.pairingId
+        )
+      );
+      yield* native(() =>
+        storage.exec(
+          "CREATE TRIGGER no_op_poll BEFORE UPDATE OF minimum_poll_seconds ON pat_bootstrap WHEN NEW.minimum_poll_seconds=OLD.minimum_poll_seconds BEGIN SELECT RAISE(ABORT,'no-op'); END"
+        )
+      );
+
+      expect((yield* post("/pat-pairings/claim", claim)).status).toBe(429);
     })
   );
   test.effect("refuses a manual PAT reservation beyond the per-user outstanding bound", () =>

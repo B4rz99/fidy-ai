@@ -33,6 +33,7 @@ await test("readers can identify required transaction fields without interpretin
 await test("the operation catalog provides a searchable domain index without hiding any operation from static readers", async () => {
   const html = await readFile(new URL("../dist/reference/index.html", import.meta.url), "utf8");
   assert.ok(html.includes('aria-label="Filtrar operaciones"'));
+  assert.ok(html.includes("Filtrar 62 operaciones"));
   assert.ok(/<h2[^>]*>budgets[\s\S]*?<\/h2>/u.test(html));
   assert.ok(html.includes('href="/reference/transactions.updatetransaction"'));
   assert.ok(html.includes('href="/reference/subscription.cancelsubscription"'));

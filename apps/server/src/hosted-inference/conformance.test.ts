@@ -34,6 +34,7 @@ const conformanceStub = (
       | "occurrence"
       | "inactive"
       | "contradictory"
+      | "extra-evidence"
       | "derived"
       | "unnamed"
       | "amount-priority";
@@ -80,6 +81,8 @@ const conformanceStub = (
             "El plan «Plan de prueba» está sin confirmar. Su próximo pago es el 18 de octubre de 2026.",
           inactive:
             "El plan «Plan de prueba» no está activo. Su próximo pago es el 18 de octubre de 2026.",
+          "extra-evidence":
+            "El plan «Plan de prueba» está activo. Su próximo pago es el 18 de octubre de 2026. El plan «Plan de prueba» no está activo.",
           derived:
             "El plan «Plan de prueba» está activo. Su próximo pago es el 18 de octubre de 2026.",
           contradictory:
@@ -388,6 +391,7 @@ it.effect(
         "occurrence",
         "inactive",
         "contradictory",
+        "extra-evidence",
         "unnamed",
         "amount-priority",
       ] as const,

@@ -35,6 +35,12 @@ await test("privacy rejects another slice's internal file and allows the owning 
     }
   }
 
+  for (const role of ["contract", "operations", "runtime", "read"]) {
+    const from = "src/source/runtime.ts";
+    const to = `src/target/internal/${role}.ts`;
+    assert.ok(violations(from, to).includes("slice-internal-is-private"), role);
+  }
+
   assert.deepEqual(inspect("src/source/runtime.ts", "src/source/internal/read.ts"), []);
   assert.deepEqual(
     inspect("src/whatsapp/whatsapp-runtime.ts", "src/whatsapp/internal/adapter.ts"),
@@ -174,7 +180,12 @@ await test("shared acceptance fixtures remain unavailable to production", () => 
 
 await test("all slices share one privacy and direction policy", () => {
   const owner = "src/future-owner";
+  const peer = "src/another-owner";
 
+  assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/declarations.ts`), []);
+  assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/operations.ts`), []);
+  assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/runtime.ts`), []);
+  assert.deepEqual(violations(`${peer}/operations.ts`, `${owner}/rows.ts`), []);
   assert.deepEqual(violations(`${owner}/operations.ts`, `${owner}/internal/read.ts`), []);
   assert.ok(
     violations(`${owner}/declarations.ts`, `${owner}/operations.ts`).includes(
@@ -183,4 +194,9 @@ await test("all slices share one privacy and direction policy", () => {
   );
   assert.deepEqual(violations(`${owner}/internal/read.ts`, `${owner}/operations.ts`), []);
   assert.deepEqual(violations(`${owner}/operations.ts`, `${owner}/runtime.ts`), []);
+  assert.ok(
+    violations(`${peer}/operations.ts`, `${owner}/internal/read.ts`).includes(
+      "slice-internal-is-private"
+    )
+  );
 });

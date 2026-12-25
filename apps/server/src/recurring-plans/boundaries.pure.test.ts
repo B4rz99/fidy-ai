@@ -113,6 +113,53 @@ it("stops an old revision at the exact start of the next revision", () => {
   expect(project(ledger(plan))).toEqual([]);
 });
 
+it("takes each date of a month from the revision in effect that day", () => {
+  const first = { ...settings, frequency: "weekly" as const, firstDate: "2026-01-05" };
+
+  const plan: RecurringPlan = {
+    ...tracked(1, first),
+    revisions: [
+      { from: first.firstDate, plan: first },
+      { from: "2026-02-01", plan: { ...first, name: "First day" } },
+      { from: "2026-02-16", plan: { ...first, name: "Mid month", firstDate: "2026-02-18" } },
+      { from: "2026-02-28", plan: { ...first, name: "Last day", firstDate: "2026-02-28" } },
+      { from: "2026-03-01", plan: { ...first, name: "Next month" } },
+    ],
+  };
+
+  expect(project(ledger(plan)).map((item) => [item.date, item.plan.name])).toEqual([
+    ["2026-02-02", "First day"],
+    ["2026-02-09", "First day"],
+    ["2026-02-18", "Mid month"],
+    ["2026-02-25", "Mid month"],
+    ["2026-02-28", "Last day"],
+  ]);
+});
+
+it("projects a month without reading the schedule of every past and future revision", () => {
+  let schedulesRead = 0;
+
+  const revision = (index: number): RecurringPlan["revisions"][number] => ({
+    from: DateTime.makeUnsafe("2020-01-01").pipe(
+      DateTime.add({ months: index }),
+      DateTime.formatIsoDateUtc
+    ),
+    get plan(): RecurringPlanInput {
+      schedulesRead += 1;
+
+      return settings;
+    },
+  });
+
+  const plan: RecurringPlan = {
+    ...tracked(1),
+    revisions: [revision(0), ...Array.from({ length: 99 }, (_, index) => revision(index + 1))],
+  };
+
+  expect(project(ledger(plan)).map((item) => item.date)).toEqual(["2026-02-15"]);
+  expect(schedulesRead).toBeLessThan(5);
+});
+
 it("does not reuse an exception belonging to a different plan on the same date", () => {
   const document = {
     ...ledger(tracked(1), tracked(2)),

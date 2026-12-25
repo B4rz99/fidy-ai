@@ -881,7 +881,7 @@ const withoutCompleteNumber = (span: string): string =>
     : span.replace(exposedCore, (core) => (isExempt(core) ? core : redactionMarker));
 
 const longMarkRun =
-  /[[\p{M}\u{FF9E}\u{FF9F}]--\u{034F}]{30}(?=[[\p{M}\u{FF9E}\u{FF9F}]--\u{034F}])/gv;
+  /(?:(?!\u{034F})[\p{M}\u{FF9E}\u{FF9F}]){30}(?=(?!\u{034F})[\p{M}\u{FF9E}\u{FF9F}])/gu;
 
 export const toStreamSafeText = (text: string): string =>
   text.replaceAll(longMarkRun, "$&\u{034F}");

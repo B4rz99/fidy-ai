@@ -7,8 +7,11 @@ out=test-results/evidence
 mkdir -p "$out" /tmp/flows
 
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
+night() { adb shell cmd uimode night "$1"; sleep 2; }
+both() { night no; shot "$1-claro"; night yes; shot "$1-oscuro"; night no; }
 flow() { timeout 120 maestro test --platform android -e APP_ID=$app -e "DEV_SERVER=$dev" "$1"; }
 tap() { printf 'appId: %s\n---\n- tapOn: "%s"\n' $app "$1" > /tmp/flows/tap.yaml; flow /tmp/flows/tap.yaml; }
+tap_id() { printf 'appId: %s\n---\n- tapOn:\n    id: "%s"\n' $app "$1" > /tmp/flows/tap.yaml; flow /tmp/flows/tap.yaml; }
 finger() { adb emu finger touch "$1"; sleep 1; adb emu finger remove; sleep 1; }
 remote() { timeout 60 bun cli/main.ts --remote "$@"; }
 state() { remote state > "$out/$1.json"; }
@@ -33,9 +36,24 @@ unlock() {
 }
 lock_after_a_minute() { elsewhere; sleep 65; front 3; tap 'Cancelar'; sleep 1; }
 task_of() { adb shell am stack list | grep -oE "taskId=[0-9]+: $1/" | grep -oE '[0-9]+' | head -1; }
+refuse() { for attempt in 1 2 3 4 5; do finger 2; done; sleep 2; }
+focus() {
+  for step in $(seq "$2"); do
+    adb shell input keyevent KEYCODE_TAB
+    sleep 1
+    shot "$1-$step"
+    echo "--- $1-$step" >> "$out/foco.txt"
+    adb shell dumpsys activity top | grep -E ' [VI]\.?F?.*\.F' | tail -3 >> "$out/foco.txt"
+  done
+}
 split() { adb shell dumpsys activity service SystemUIService WMShell splitscreen "$@"; }
 
 flow maestro/login.yaml
+both 0-oferta
+tap 'Activar .*'
+refuse
+both 0-oferta-aviso
+sleep 32
 tap 'Activar .*'
 finger 1
 sleep 3
@@ -48,10 +66,6 @@ shot 1-menu-bajo-el-bloqueo
 state 1-menu-bajo-el-bloqueo
 unlock
 shot 1-menu-despues
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-top 1-despues-de-atras
-front 2
 
 adb shell input swipe 540 1700 540 900 600
 sleep 2
@@ -62,13 +76,7 @@ front 3
 shot 2-vuelta-corta
 lock_after_a_minute
 shot 2-foco-0
-for step in 1 2 3 4 5; do
-  adb shell input keyevent KEYCODE_TAB
-  sleep 1
-  shot "2-foco-$step"
-  echo "--- $step" >> "$out/foco.txt"
-  adb shell dumpsys activity top | grep -E ' [VI]\.?F?.*\.F' | tail -5 >> "$out/foco.txt"
-done
+focus 2-foco 3
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 top 2-atras-en-el-bloqueo
@@ -141,6 +149,22 @@ adb shell input tap 540 1900
 sleep 2
 shot 4-dividida-toque-abajo
 state 4-dividida-toque-abajo
+adb shell input keyevent KEYCODE_SLEEP
+sleep 5
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 2
+adb shell input text 1111
+adb shell input keyevent KEYCODE_ENTER
+sleep 5
+shot 4-dividida-tras-apagar
+state 4-dividida-tras-apagar
+top 4-dividida-tras-apagar
+sleep 62
+shot 4-dividida-un-minuto-despues
+adb shell input tap 540 600
+sleep 3
+state 4-dividida-toque-tras-un-minuto
 split exitSplitScreen "$settings" >> "$out/dividida.txt" 2>&1
 sleep 3
 
@@ -160,4 +184,81 @@ wait $recording
 adb pull /sdcard/abrir.mp4 "$out/5-abrir.mp4"
 shot 5-abierto
 state 5-abierto
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global $scale 0
+done
+
+remote open ajustes
+sleep 2
+both 6-ajustes
+focus 6-foco 5
+(adb shell screenrecord --bit-rate 8000000 --time-limit 8 /sdcard/interruptor.mp4) & recording=$!
+sleep 1
+adb shell input tap 980 492
+sleep 3
+adb shell input keyevent KEYCODE_BACK
+wait $recording
+adb pull /sdcard/interruptor.mp4 "$out/6-interruptor.mp4"
+state 6-interruptor-cancelado
+tap_id unlock-setting
+finger 1
+sleep 2
+both 6-ajustes-apagado
+state 6-ajustes-apagado
+tap_id unlock-setting
+finger 1
+sleep 2
+for size in 1.0 2.0; do
+  adb shell settings put system font_scale $size
+  adb shell wm density 540
+  sleep 5
+  remote open ajustes
+  sleep 2
+  shot "6-ajustes-320-$size"
+done
+reopen
+tap 'Cancelar'
+sleep 1
+shot 7-bloqueo-320-2.0
+adb shell settings put system font_scale 1.0
+adb shell wm density reset
+sleep 5
+
+reopen
+tap 'Cancelar'
+sleep 1
+both 7-bloqueo
+tap 'Desbloquear con .*'
+refuse
+both 7-bloqueo-aviso
+sleep 32
+pid=$(api_pid)
+kill -STOP "$pid"
+tap 'Cerrar sesión'
+both 8-cerrando-sesion
+sleep 14
+both 8-cerrar-sesion-fallo
+kill -CONT "$pid"
+sleep 2
+unlock
+remote open ajustes
+sleep 1
+kill -STOP "$pid"
+tap_id logout
+sleep 16
+both 8-ajustes-cerrar-sesion-fallo
+kill -CONT "$pid"
+sleep 2
+tap_id logout
+sleep 4
+shot 8-login
+adb shell locksettings clear --old 1111
+sleep 2
+flow maestro/login.yaml
+sleep 2
+shot 9-sin-huella-inicio
+remote open ajustes
+sleep 2
+both 9-sin-huella-ajustes
+state 9-sin-huella
 exit 0

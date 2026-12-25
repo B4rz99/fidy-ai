@@ -80,16 +80,23 @@ const touchUntilEnrolled: Command = [
   ].join(" "),
 ];
 
-const systemSettings = (flow: string): Command => [
-  "maestro",
+const flowRun = (
+  platform: Platform,
+  variables: ReadonlyArray<string>,
+  flow: string
+): ReadonlyArray<string> => [
   "test",
   "--platform",
-  "android",
+  platform,
+  ...variables.flatMap((variable) => ["-e", variable]),
   "--test-output-dir",
   "test-results/maestro",
-  "-e",
-  `PIN=${devicePin}`,
   flow,
+];
+
+const systemSettings = (flow: string): Command => [
+  "maestro",
+  ...flowRun("android", [`PIN=${devicePin}`], flow),
 ];
 
 const sensors: Readonly<Record<Platform, PhoneSensor>> = {
@@ -118,18 +125,8 @@ const sensors: Readonly<Record<Platform, PhoneSensor>> = {
 const smoke = Effect.fn("smoke")(function* (platform: Platform) {
   const appId = appIds[platform];
 
-  const maestro = (flow: string): ReadonlyArray<string> => [
-    "test",
-    "--platform",
-    platform,
-    "-e",
-    `APP_ID=${appId}`,
-    "-e",
-    `DEV_SERVER=${devServer}`,
-    "--test-output-dir",
-    "test-results/maestro",
-    flow,
-  ];
+  const maestro = (flow: string): ReadonlyArray<string> =>
+    flowRun(platform, [`APP_ID=${appId}`, `DEV_SERVER=${devServer}`], flow);
 
   const app = (args: ReadonlyArray<string>): ReadonlyArray<string> => ["cli/main.ts", ...args];
 

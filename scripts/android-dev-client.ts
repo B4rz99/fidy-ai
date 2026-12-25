@@ -18,7 +18,7 @@ const NativeFingerprint = Schema.Struct({
   hash: Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/u)),
 });
 
-const recipeDigestLength = 16;
+const buildInputsDigestLength = 16;
 
 const RunnerOs = Schema.String.check(Schema.isPattern(/^[A-Za-z]+$/u));
 
@@ -36,12 +36,12 @@ export const devClientCacheKey = (
 
   const runnerOs = Schema.decodeSync(RunnerOs)(input.runnerOs);
 
-  const buildInputs = new Bun.CryptoHasher("sha256")
+  const buildInputsDigest = new Bun.CryptoHasher("sha256")
     .update(JSON.stringify([input.recipe, input.appConfigSource]))
     .digest("hex")
-    .slice(0, recipeDigestLength);
+    .slice(0, buildInputsDigestLength);
 
-  return `${runnerOs}-android-dev-client-${buildInputs}-${hash}`;
+  return `${runnerOs}-android-dev-client-${buildInputsDigest}-${hash}`;
 };
 
 const mobileRoot = new URL("../apps/mobile/", import.meta.url).pathname;

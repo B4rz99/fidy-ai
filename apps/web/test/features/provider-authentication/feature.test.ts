@@ -119,6 +119,7 @@ const authenticationServer = (input: Scenario): AuthenticationServer => {
         pairingId: "30000000-0000-4000-8000-000000000001",
         privateVerifier: "v".repeat(43),
         publicCode: "BCDF-GHJK",
+        confirmationNumber: 47,
         expiresAt: DateTime.formatIso(DateTime.makeUnsafe(startedAt + 600 * seconds)),
         pollingIntervalSeconds: 5,
       }),

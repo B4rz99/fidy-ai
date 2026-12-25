@@ -14,17 +14,18 @@ import type {
   WebAuthSuccess,
 } from "@/transport/client";
 
-export const invalidPairingMessage = "Esta vinculación ya no es válida. Inicia de nuevo." as const;
+export const invalidPairingMessage =
+  "Esta solicitud de acceso ya no es válida. Inicia otra para continuar." as const;
 
 export type BrowserLoginPairingViewState = Data.TaggedEnum<{
   Idle: {};
   Starting: {};
-  AwaitingApproval: Readonly<{
-    publicCode: string;
-    expiresAt: number;
-    emailRetryAt: number;
-    emailStep: "ready" | "sending" | "code" | "submitting" | "rejected";
-  }>;
+  AwaitingApproval: Pick<StartedPairing, "publicCode" | "confirmationNumber"> &
+    Readonly<{
+      expiresAt: number;
+      emailRetryAt: number;
+      emailStep: "ready" | "sending" | "code" | "submitting" | "rejected";
+    }>;
   Authenticated: {};
   Invalid: {};
   Uncertain: {};
@@ -125,6 +126,19 @@ const makePairingSecretClosure = (): PairingSecretClosure => {
   };
 };
 
+const awaitingApproval = (
+  { publicCode, confirmationNumber, expiresAt }: StartedPairing,
+  secrets: Pick<PairingSecretClosure, "emailRetryAt">,
+  emailStep: WaitingPairing["emailStep"]
+): BrowserLoginPairingViewState =>
+  BrowserLoginPairingViewState.AwaitingApproval({
+    publicCode,
+    confirmationNumber,
+    expiresAt: DateTime.toEpochMillis(expiresAt),
+    emailRetryAt: secrets.emailRetryAt(),
+    emailStep,
+  });
+
 const makeStartPairingCommand = (
   webAuthClient: WebAuthClient,
   sessionIssued: Effect.Effect<boolean>,
@@ -149,14 +163,7 @@ const makeStartPairingCommand = (
         const pairing = started.value;
         secrets.setActive(pairing);
 
-        input.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.publicCode,
-            expiresAt: DateTime.toEpochMillis(pairing.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "ready",
-          })
-        );
+        input.onStateChange(awaitingApproval(pairing, secrets, "ready"));
         input.onReady();
         yield* Effect.sleep(Duration.seconds(pairing.pollingIntervalSeconds));
         const settlement = yield* settlePairing({ client, pairing, sessionIssued });
@@ -190,14 +197,7 @@ const makeRequestEmailCommand = (
         const generation = secrets.generation();
 
         if (Option.isNone(pairing) || Option.isNone(email)) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "sending",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "sending"));
         const client = yield* webAuthClient;
 
         const requested = yield* client.browserPairingEmailAuthentication
@@ -218,14 +218,7 @@ const makeRequestEmailCommand = (
             );
           }
 
-          command.onStateChange(
-            BrowserLoginPairingViewState.AwaitingApproval({
-              publicCode: pairing.value.publicCode,
-              expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-              emailStep: "code",
-              emailRetryAt: secrets.emailRetryAt(),
-            })
-          );
+          command.onStateChange(awaitingApproval(pairing.value, secrets, "code"));
         }
       }),
     { concurrent: false }
@@ -243,14 +236,7 @@ const makeCompleteEmailCommand = (
         const generation = secrets.generation();
 
         if (Option.isNone(pairing) || Option.isNone(combinedCode)) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "submitting",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "submitting"));
         const client = yield* webAuthClient;
 
         const approved = yield* client.browserPairingEmailAuthentication
@@ -264,14 +250,7 @@ const makeCompleteEmailCommand = (
           .pipe(Effect.option);
 
         if (Option.isSome(approved) || secrets.generation() !== generation) return;
-        command.onStateChange(
-          BrowserLoginPairingViewState.AwaitingApproval({
-            publicCode: pairing.value.publicCode,
-            expiresAt: DateTime.toEpochMillis(pairing.value.expiresAt),
-            emailRetryAt: secrets.emailRetryAt(),
-            emailStep: "rejected",
-          })
-        );
+        command.onStateChange(awaitingApproval(pairing.value, secrets, "rejected"));
       }),
     { concurrent: false }
   );

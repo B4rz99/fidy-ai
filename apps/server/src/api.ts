@@ -3,7 +3,6 @@ import { HttpApi, type HttpApiGroup, OpenApi } from "effect/http-api";
 import { TokenAuthorization } from "~/authorization/declarations";
 
 import { bindOperationCatalog, makeOperationCatalog } from "~/canonical-catalog/declarations";
-import { BrowserLoginGroup } from "~/browser-login/declarations";
 import { BudgetsGroup } from "~/budgets/declarations";
 import { ConnectionsGroup } from "~/connections/declarations";
 import { CategoriesGroup } from "~/categories/declarations";
@@ -23,7 +22,6 @@ import { RecoveryGroup } from "~/recovery/declarations";
 import { TransactionsGroup } from "~/transactions/declarations";
 
 const OrdinaryFidyApi = HttpApi.make("fidy")
-  .add(BrowserLoginGroup)
   .add(IdentityGroup)
   .add(CategoriesGroup)
   .add(BudgetsGroup)

@@ -35,8 +35,12 @@ const connection = Effect.fn("RemoteBridge.connection")(function* ({
   origin,
   fixtureOrigin,
 }: BridgeTarget) {
+  const approvals = yield* Effect.acquireRelease(
+    Queue.unbounded<boolean, SessionFailure>(),
+    Queue.fail(SessionFailure.make({ reason: "Unavailable" }))
+  );
+
   const run = yield* FiberSet.makeRuntime<BridgeServices>();
-  const approvals = yield* Queue.unbounded<boolean>();
   const sheet = yield* ProviderSheet;
   const sheets = ProviderSheets.of({ as: () => sheet });
   const apples = AppleSignIns.of({ as: () => appleThroughSheet({ sheet, fixtureOrigin }) });

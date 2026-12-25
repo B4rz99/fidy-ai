@@ -9,6 +9,8 @@ export const FixtureName = Schema.NonEmptyString;
 
 export type FixtureName = typeof FixtureName.Type;
 
+export const dismissedIdentity: FixtureName = "dismiss";
+
 export class FixtureRefused extends Schema.TaggedError<
   FixtureRefused,
   { readonly brand: unique symbol }

@@ -3,6 +3,7 @@ import { it } from "@effect/vitest";
 import { Clock, DateTime, Effect, Schema } from "effect";
 import { expect } from "vitest";
 import { whatsappSignupDisclosure } from "~/consent/operations";
+import { eraseFromDirectory } from "~/directory/erasure.test-fixture";
 import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import {
   native,
@@ -10,8 +11,6 @@ import {
   settledRows,
   userStoreOf,
 } from "~/test-support/user-store.test-fixture";
-import { erasureRegistryName } from "~/erasure/erasure-contract";
-import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 
 const secret = "callback-fixture-secret";
 
@@ -1446,39 +1445,8 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         if (invitation === undefined) return yield* Effect.die("Missing invitation");
         expect(yield* send(acepto, { reply: invitation.id, occurredMs: now + 2000 })).toBe(200);
         const { userId } = yield* registered(subject);
-        const reference = "20000000-0000-4000-8000-000000000208";
 
-        const erasure = yield* native(() =>
-          runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
-        );
-
-        yield* native(() =>
-          erasure.exec(
-            "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
-            userId,
-            reference
-          )
-        );
-        yield* native(() =>
-          directory.exec(
-            "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
-            userId,
-            reference
-          )
-        );
-
-        const owner = (yield* native(() =>
-          runtime.getDurableObjectNamespace("DIRECTORY", "core")
-        )).getByName("directory-v1");
-
-        const cleaned = yield* native(() =>
-          owner.fetch(participantCleanupUrl, {
-            method: "POST",
-            body: JSON.stringify({ userId, reference, requestedAtMs: 1, action: "clean" }),
-          })
-        );
-
-        expect(cleaned.status).toBe(200);
+        expect((yield* eraseFromDirectory(runtime, userId)).status).toBe(200);
         expect(
           yield* native(() =>
             directory.exec(

@@ -54,7 +54,6 @@ const expectedReadWriteTools = [
 const excludedOperations = [
   "dashboard.initializeDashboard",
   "dashboard.applyDashboardEdit",
-  "browserLogin.approvePairing",
   "emailAuthentication.completeEmailReplacement",
   "emailAuthentication.requestEmailReplacement",
   "pats.approvePATPairing",

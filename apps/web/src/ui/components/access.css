@@ -298,11 +298,10 @@
   font-size: 15px;
   letter-spacing: 1px;
 }
-[data-access-code] {
+[data-access-expired-code] {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: center;
   border: 1px solid var(--access-line);
   border-radius: 16px;
   padding: 20px 16px 20px 24px;
@@ -312,25 +311,32 @@
   letter-spacing: 3px;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-[data-access-code][data-expired="true"] {
-  justify-content: center;
   opacity: 0.5;
   text-decoration: line-through;
 }
-[data-access-code] [data-access-action="icon"] {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  background: light-dark(#f4eee8, #2e2e2e);
-  border: 0;
-  border-radius: 12px;
-  padding: 12px;
+[data-access-number] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  border: 1px solid var(--access-line);
+  border-radius: 16px;
+  padding: 20px 24px;
+  background: var(--fidy-background-surface);
+  font-size: 16px;
+  line-height: 1.5;
 }
-[data-access-copy-status] {
-  display: block;
-  font-size: 13px;
-  color: var(--access-muted);
+[data-access-number] span {
+  flex: 1;
+}
+[data-access-number] strong {
+  font-size: 56px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
 }
 [data-access-meta] {
   display: flex;
@@ -341,6 +347,15 @@
   color: var(--access-muted);
   margin: 4px 0 16px;
   min-height: 32px;
+}
+[data-access-meta="code"] {
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 0 12px;
+}
+[data-access-remaining] {
+  display: inline-block;
+  min-width: 2.75em;
 }
 [data-access-wait] {
   display: flex;
@@ -485,7 +500,7 @@
   [data-access-lines] {
     opacity: 0.09;
   }
-  [data-access-code] {
+  [data-access-expired-code] {
     font-size: 24px;
     letter-spacing: 2px;
     padding: 18px 12px;
@@ -583,10 +598,6 @@
   margin: -12.25px 0;
 }
 
-[data-access-code][data-expired="true"] {
-  margin-bottom: 22px;
-}
-
 [data-access-flow] [data-access-action="back"] {
   margin-top: -11px;
   margin-bottom: 17px;
@@ -606,13 +617,13 @@
 [data-access-flow] [data-access-input] + [data-access-action="primary"] {
   margin-top: 24px;
 }
-[data-access-flow] [data-access-code] {
+[data-access-flow] [data-access-expired-code] {
   margin: 24px 0 10px;
 }
 [data-access-flow] [data-access-meta] {
   margin: 10px 0 24px;
   min-height: 0;
 }
-[data-access-flow] [data-access-code][data-expired="true"] {
-  margin-bottom: 10px;
+[data-access-flow] [data-access-meta="code"] {
+  margin: 12px 0 20px;
 }

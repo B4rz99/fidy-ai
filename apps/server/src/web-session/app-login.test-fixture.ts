@@ -1,13 +1,16 @@
 import { Clock, DateTime, Effect, Option, Record, Redacted, Schema } from "effect";
 import type { Miniflare } from "miniflare";
-import { StartedBrowserLoginPairing } from "~/browser-login/model.pure";
+import {
+  ConfirmationNumberChallenge,
+  StartedBrowserLoginPairing,
+} from "~/browser-login/model.pure";
 import { categoryIds } from "~/categories/model.pure";
 import type { Direction } from "~/transactions/model.pure";
-import { AuthenticatedAppPairing } from "~/browser-login/declarations";
+import { AuthenticatedAppPairing, browserLoginApprovalMessage } from "~/browser-login/declarations";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import { productionTopology } from "~/runtime/runtime-contract";
 import { storeReadinessUrl } from "~/runtime/sqlite/sqlite-contract";
-import { chatWith } from "~/test-support/signed-whatsapp.test-fixture";
+import { chatWith, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import { native } from "~/test-support/user-store.test-fixture";
 import { fixtureProviderIssuers } from "~/directory/oidc-issuers.test-fixture";
 
@@ -124,15 +127,110 @@ export const linkFixtureProviders = Effect.fn(function* (
   if (!registered.ok) return yield* Effect.die("The fixture User lifetime was not registered");
 });
 
+const StoredChallenge = Schema.Tuple([
+  Schema.Struct({
+    confirmation_number_challenge: Schema.fromJsonString(ConfirmationNumberChallenge),
+  }),
+]);
+
+const SentButton = Schema.Struct({ id: Schema.String, title: Schema.String });
+
+export type SentButton = typeof SentButton.Type;
+
+const SentMessages = Schema.Struct({
+  text: Schema.optionalKey(Schema.Struct({ body: Schema.String })),
+  interactive: Schema.optionalKey(
+    Schema.Struct({
+      body: Schema.Struct({ text: Schema.String }),
+      action: Schema.Struct({ buttons: Schema.Array(Schema.Struct({ reply: SentButton })) }),
+    })
+  ),
+}).pipe(Schema.fromJsonString, Schema.Array);
+
+export const sentWhatsAppMessages = Effect.fn(function* (runtime: Miniflare) {
+  const { FIXTURE_PROVIDER } = yield* native(() =>
+    runtime.getBindings<{
+      FIXTURE_PROVIDER: Readonly<{ fetch: (url: string) => Promise<Response> }>;
+    }>("core")
+  );
+
+  const reply = yield* native(() => FIXTURE_PROVIDER.fetch("https://kapso.fixture.invalid/sent"));
+
+  const messages = yield* Schema.decodeUnknownEffect(SentMessages)(
+    yield* native(() => reply.json())
+  );
+
+  return messages.map(({ text, interactive }) => ({
+    body: interactive?.body.text ?? text?.body,
+    buttons: (interactive?.action.buttons ?? []).map(({ reply: button }) => button),
+  }));
+});
+
+export const tapButton = Effect.fn(function* (
+  runtime: Miniflare,
+  button: SentButton,
+  options: Omit<Parameters<typeof inboundWith>[1], "content">
+) {
+  return yield* inboundWith(runtime, {
+    ...options,
+    content: {
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: button },
+    },
+  });
+});
+
+export const numberAnswers = ["matching", "other"] as const;
+
+export type NumberAnswer = (typeof numberAnswers)[number];
+
+export const answerPairingAs = Effect.fn(function* (
+  runtime: Miniflare,
+  caller: string,
+  { publicCode, answer }: Readonly<{ publicCode: string; answer: NumberAnswer }>
+) {
+  const asked = yield* chatWith(runtime, {
+    text: browserLoginApprovalMessage(publicCode),
+    caller,
+  });
+
+  if (!asked.ok) return asked;
+  yield* native(() => asked.arrayBuffer());
+
+  const directory = yield* native(() =>
+    runtime.unsafeGetDurableObjectStorage("core", "Directory", { name: "directory-v1" })
+  );
+
+  const [{ confirmation_number_challenge: challenge }] = yield* Schema.decodeUnknownEffect(
+    StoredChallenge
+  )(
+    yield* native(() =>
+      directory.exec(
+        "SELECT confirmation_number_challenge FROM browser_pairings WHERE public_code=?",
+        publicCode
+      )
+    )
+  );
+
+  const prompt = (yield* sentWhatsAppMessages(runtime)).findLast(
+    ({ body, buttons }) => buttons.length > 0 && body?.includes(publicCode)
+  );
+
+  const button = prompt?.buttons.find(
+    ({ title }) => (title === String(challenge.matching)) === (answer === "matching")
+  );
+
+  if (button === undefined) return yield* Effect.die("WhatsApp was not sent the login numbers");
+
+  return yield* tapButton(runtime, button, { caller });
+});
+
 export const approvePairingAs = Effect.fn(function* (
   runtime: Miniflare,
   caller: string,
   publicCode: string
 ) {
-  return yield* chatWith(runtime, {
-    text: "Aprueba el código de inicio de sesión " + publicCode,
-    caller,
-  });
+  return yield* answerPairingAs(runtime, caller, { publicCode, answer: "matching" });
 });
 
 const api = `https://${productionTopology.ingress.hostname}`;

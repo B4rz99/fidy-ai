@@ -39,7 +39,7 @@ import {
   rateLimited,
 } from "~/canonical-admission/canonical-admission";
 
-export { chargeBootstrapWindows } from "~/directory/internal/admission";
+export { chargeBootstrapWindows, whatsAppSendWindow } from "~/directory/internal/admission";
 
 export {
   findWhatsAppRoute,

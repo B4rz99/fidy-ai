@@ -17,6 +17,7 @@ import { SessionFailure, type SessionState, SignedIn, SignedInUser } from "@/ses
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { BearerTransport, fetchHttpClient } from "@/transport/http";
+import { invalidBody } from "./pairing-proxy";
 
 const seconds = 1_000;
 
@@ -35,6 +36,8 @@ const signedIn = SignedIn.make({ user: Schema.decodeSync(SignedInUser)(user) });
 
 type Delivery =
   | "answered"
+  | "late"
+  | "late-pending"
   | "unreachable"
   | "silent"
   | "unavailable"
@@ -71,16 +74,20 @@ const cutOff = (): Response =>
     { status: 202, headers: { "content-type": "application/json" } }
   );
 
-const refusedPairing = (): Response =>
+const refusedPairing = (): Response => Response.json(invalidBody, { status: 400 });
+
+const pendingPairing = (): Response =>
   Response.json(
     {
-      error: {
-        code: "pairing_invalid",
-        message: "Esta vinculación ya no es válida. Inicia de nuevo.",
-      },
+      status: "pending_approval",
+      expiresAt: DateTime.formatIso(DateTime.nowUnsafe()),
+      pollingIntervalSeconds: 5,
     },
-    { status: 400 }
+    { status: 202 }
   );
+
+const late = (answer: () => Response): Promise<Response> =>
+  Effect.runPromise(Effect.sync(answer).pipe(Effect.delay("2 seconds")));
 
 const pairingServer = (
   deliveries: ReadonlyArray<Delivery>,
@@ -99,6 +106,8 @@ const pairingServer = (
 
   const deliver: Readonly<Record<Delivery, () => Promise<Response>>> = {
     answered: () => Promise.resolve(redeem()),
+    late: () => late(redeem),
+    "late-pending": () => late(pendingPairing),
     unreachable,
     silent,
     unavailable: () => Promise.resolve(Response.json({ status: "unavailable" }, { status: 503 })),
@@ -128,6 +137,7 @@ const pairingServer = (
             pairingId: "30000000-0000-4000-8000-000000000001",
             privateVerifier: verifier,
             publicCode: "BCDF-GHJK",
+            confirmationNumber: 47,
             expiresAt: DateTime.formatIso(
               DateTime.makeUnsafe(startedAt + lifetimeSeconds * seconds)
             ),
@@ -195,7 +205,7 @@ const startedLogin = Effect.fn(function* (
   const attempt = yield* Effect.gen(function* () {
     const owner = yield* WebSessionOwner;
     const storage = yield* SecureStorage;
-    const outcome = yield* Effect.result(owner.login(() => Effect.void));
+    const outcome = yield* Effect.result(owner.login(() => Effect.void, "final"));
 
     return { outcome, stored: Option.map(yield* storage.read, Redacted.value) };
   }).pipe(
@@ -247,14 +257,14 @@ it.each([
   )
 );
 
-it("reports the login as unavailable when the only bearer disclosure was lost", () =>
+it("reports a refusal after the only bearer disclosure was lost", () =>
   journey(
     Effect.gen(function* () {
       const login = yield* startedLogin(["response-lost"]);
 
       yield* elapse(5);
       expect(yield* login.attempt).toEqual({
-        outcome: failed("Unavailable"),
+        outcome: failed("RefusedAfterLostAnswer"),
         stored: Option.none(),
       });
       expect(login.pollSeconds()).toEqual([0, 5]);
@@ -299,9 +309,9 @@ it("keeps the delay the server asked for after a poll fails", () =>
 it("expires on time when every poll fails and the last one is still unanswered", () =>
   journey(
     Effect.gen(function* () {
-      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 12);
+      const login = yield* startedLogin(["unreachable", "unavailable", "silent"], 17);
 
-      yield* elapse(11);
+      yield* elapse(16);
       expect(login.settled()).toBe(false);
 
       yield* elapse(1);
@@ -309,6 +319,28 @@ it("expires on time when every poll fails and the last one is still unanswered",
         outcome: failed("PairingExpired"),
         stored: Option.none(),
       });
-      expect(login.pollSeconds()).toEqual([0, 5, 10]);
+      expect(login.pollSeconds()).toEqual([0, 5, 14]);
+    })
+  ));
+
+it("asks for the last time early enough when the server answers slowly", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* startedLogin(["late-pending", "late"], 15);
+
+      yield* elapse(15);
+      expect((yield* login.attempt).outcome).toEqual(Result.succeed(signedIn));
+      expect(login.pollSeconds()).toEqual([0, 12]);
+    })
+  ));
+
+it("never asks sooner than the server allows, even when the code is about to expire", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* startedLogin(["slowed"], 10);
+
+      yield* elapse(10);
+      expect((yield* login.attempt).outcome).toEqual(failed("PairingExpired"));
+      expect(login.pollSeconds()).toEqual([0]);
     })
   ));

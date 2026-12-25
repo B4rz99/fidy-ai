@@ -15,6 +15,8 @@ import {
   decideBrowserLoginRedemption,
   decidePendingBrowserLoginProof,
   formatPublicCode,
+  orderConfirmationNumbers,
+  selectConfirmationNumberChallenge,
   selectPublicCodeSymbols,
 } from "./decisions.pure";
 
@@ -300,4 +302,28 @@ it("encodes a decoded public code back to its canonical wire spelling", () => {
   const decoded = Option.getOrThrow(decode("bcdfghjk"));
 
   expect(Schema.encodeSync(BrowserLoginPublicCodeInput)(decoded)).toBe("BCDF-GHJK");
+});
+
+it("draws three distinct confirmation numbers and matches the first one drawn", () => {
+  expect(selectConfirmationNumberChallenge([255, 180, 179, 89, 0, 45])).toEqual(
+    Option.some({ matching: 99, offered: [99, 10, 55] })
+  );
+  expect(selectConfirmationNumberChallenge([0, 90, 1])).toEqual(Option.none());
+});
+
+it("can offer the confirmation numbers in each of their six orders and drops biased bytes", () => {
+  const orders = [252, 253, 254, 255].map((byte) =>
+    orderConfirmationNumbers({ numbers: [83, 12, 47], bytes: [byte] })
+  );
+
+  expect(orders).toEqual(Array.from({ length: 4 }, () => Option.none()));
+  expect(
+    new Set(
+      Array.from({ length: 6 }, (_, byte) =>
+        Option.getOrThrow(
+          orderConfirmationNumbers({ numbers: [83, 12, 47], bytes: [255, byte] })
+        ).join(" ")
+      )
+    )
+  ).toEqual(new Set(["83 12 47", "83 47 12", "12 83 47", "12 47 83", "47 83 12", "47 12 83"]));
 });

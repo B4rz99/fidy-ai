@@ -319,7 +319,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a signup whose completion answer is lost warns that the account may exist", () =>
+  it.effect("a signup whose completion answer is lost warns that the User may exist", () =>
     Effect.gen(function* () {
       const { inApp, proxy } = yield* proxiedApp;
 

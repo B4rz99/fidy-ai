@@ -4,7 +4,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 type Answer = (forwarded: Effect.Effect<Response>) => Effect.Effect<Response>;
 
-export const cutConnection: Answer = () =>
+const cutConnection: Answer = () =>
   Effect.sync(
     () =>
       new Response(
@@ -16,12 +16,6 @@ export const lostAnswer: Answer = (forwarded) =>
   Effect.andThen(forwarded, cutConnection(forwarded));
 
 export const noAnswer: Answer = () => Effect.never;
-
-export const unavailable: Answer = () =>
-  Effect.sync(() => Response.json({ status: "unavailable" }, { status: 503 }));
-
-export const badGateway: Answer = () =>
-  Effect.sync(() => new Response("Bad gateway", { status: 502 }));
 
 export const limited: Answer = () =>
   Effect.sync(() =>

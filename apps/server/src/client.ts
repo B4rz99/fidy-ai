@@ -222,7 +222,7 @@ export type { AuthenticationProvider } from "~/web-authentication/declarations";
 
 export { fidyWhatsAppUrl } from "~/web-authentication/declarations";
 
-export { browserLoginApprovalMessage } from "~/browser-login/declarations";
+export { browserLoginApprovalMessage, browserLoginApprovalUrl } from "~/browser-login/declarations";
 
 export { connectCommand } from "~/onboarding/declarations";
 

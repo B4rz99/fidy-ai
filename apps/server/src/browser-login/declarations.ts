@@ -8,12 +8,18 @@ import { type Brand, Option, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import { WebSessionBearer } from "~/web-session/model.pure";
 import { UtcTimestamp } from "~/kernel/time.pure";
-import { AppProviderAuthenticationGroup } from "~/provider-authentication/declarations";
+import {
+  AppProviderAuthenticationGroup,
+  fidyWhatsAppUrl,
+} from "~/provider-authentication/declarations";
 
 const approvalMessagePrefix = "Aprueba el código de inicio de sesión ";
 
 export const browserLoginApprovalMessage = (publicCode: string): string =>
   approvalMessagePrefix + publicCode;
+
+export const browserLoginApprovalUrl = (publicCode: string): string =>
+  `${fidyWhatsAppUrl}?text=${encodeURIComponent(browserLoginApprovalMessage(publicCode))}`;
 
 const decodePublicCode = Schema.decodeUnknownOption(BrowserLoginPublicCode);
 

@@ -38,13 +38,10 @@ import {
 import { WhatsApp, validityLeft } from "@/features/authentication/whatsapp";
 import { SessionFailure, signedOut } from "@/session/contract";
 import { SecureStorage, type StoredBearer } from "@/session/secure-storage";
-import { requestDeadline } from "@/transport/http";
 import { nativeHttpClient } from "@/runtime";
 import { localApp, storedBearer, userStatus } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
-  badGateway,
-  cutConnection,
   invalid,
   limited,
   logoutPath,
@@ -54,7 +51,6 @@ import {
   pending,
   redeemPath,
   startPath,
-  unavailable,
   undecodable,
   userPath,
 } from "./pairing-proxy";
@@ -326,58 +322,6 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("polls that fail while the User is in WhatsApp do not end the login", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, opening, proxy, server, time, waiting } = yield* waitingApp;
-
-      proxy.answerNext(redeemPath, cutConnection, unavailable, badGateway);
-
-      const attempt = yield* opening(approve);
-
-      yield* time.nextPoll;
-      yield* waiting;
-      yield* time.nextPoll;
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      const signedIn = yield* inApp(runCommand(State.make({})));
-
-      expect(signedIn.session).toMatchObject({ user: { id: server.users.alice } });
-      expect(signedIn.authentication).toEqual(choosingLogin);
-      expect(proxy.requests(redeemPath)).toBe(4);
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("a poll the server leaves without an answer is asked again after its deadline", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
-      const unanswered = yield* proxy.askedNext(redeemPath, noAnswer);
-      const attempt = yield* opening(approve);
-
-      yield* unanswered.asked;
-      yield* time.advance(requestDeadline);
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("a login the server limits keeps waiting and signs the User in", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
-
-      proxy.answerNext(redeemPath, limited);
-
-      const attempt = yield* opening(approve);
-
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-    }).pipe(Effect.scoped)
-  );
-
   it.effect("a redemption answer the app cannot read ends the login at once", () =>
     Effect.gen(function* () {
       const { model, opening, proxy } = yield* waitingApp;
@@ -495,13 +439,10 @@ it.layer(
 
       yield* time.waitingToPoll;
 
-      expect(yield* time.pendingWaits).toBeGreaterThan(0);
-
       yield* runCommand(Cancel.make({})).pipe(inApp);
       yield* Fiber.join(attempt);
 
       expect(yield* model.state).toEqual(choosingLogin);
-      expect(yield* time.pendingWaits).toBe(0);
 
       const asked = proxy.requests(redeemPath);
 

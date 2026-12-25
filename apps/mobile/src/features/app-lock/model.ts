@@ -17,6 +17,7 @@ import {
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
+import type { DashboardState } from "@/features/dashboard/contract";
 import { DashboardModel, dashboardAtom, feedAtom } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, Inicio } from "@/navigation/routes";
@@ -184,9 +185,11 @@ const confirm = (
   { purpose, onConfirmed, onFailed }: Confirmation
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const asking = yield* FiberHandle.run(prompt, biometrics.confirm(purpose), {
-      onlyIfMissing: true,
-    });
+    const open = yield* FiberHandle.get(prompt);
+
+    const asking = Option.isSome(open)
+      ? open.value
+      : yield* FiberHandle.run(prompt, biometrics.confirm(purpose));
 
     const answer = yield* Fiber.await(asking);
 
@@ -221,9 +224,13 @@ const newAttempt = (deps: Deps, registry: Registry): Effect.Effect<Attempt> =>
     };
   });
 
+const hasSummary = (state: DashboardState): boolean =>
+  Predicate.isTagged(state, "Ready") ||
+  (Predicate.isTagged(state, "Loading") && Option.isSome(state.previous));
+
 const isInicioLoaded = (registry: Registry): boolean =>
   Predicate.isTagged(registry.get(sessionAtom), "SignedIn") &&
-  Predicate.isTagged(registry.get(dashboardAtom), "Ready") &&
+  hasSummary(registry.get(dashboardAtom)) &&
   Predicate.isTagged(registry.get(feedAtom), "Ready");
 
 const afterPassing = (
@@ -232,7 +239,7 @@ const afterPassing = (
   { attempt, step }: Readonly<{ attempt: Attempt; step: Effect.Effect<boolean> }>
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const isLoaded = isInicioLoaded(registry);
+    const isLoaded = isInicioLoaded(yield* deps.owner.registry);
 
     yield* attempt.publish({ sheet: "PromptClosing", isOpening: !isLoaded });
 
@@ -292,6 +299,8 @@ const setProtectionWith = (deps: Deps): ((enabled: boolean) => Effect.Effect<voi
 
     if (screen === "Lock" || screen === "Opening") return;
 
+    if (Option.isSome(yield* FiberHandle.get(deps.prompt))) return;
+
     yield* publishTo(deps, registry, { notice: Option.none() });
 
     const onFailed = screen === "Offer" ? publishTo(deps, registry, notConfirmed) : Effect.void;
@@ -339,7 +348,7 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     if (yield* deps.custody.comeBack) {
       yield* Ref.set(deps.owesPrompt, true);
-      yield* publish(deps, { checkPending: true });
+      yield* newAttempt(deps, yield* deps.owner.registry);
     }
 
     yield* publish(deps, { sheet: "None" });

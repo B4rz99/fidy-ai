@@ -192,7 +192,7 @@ export const EntryScreen = ({ screen, ...props }: EntryProps): JSX.Element => {
   return (
     <View
       testID={screen === "Lock" ? "locked" : "opening"}
-      style={{ flex: 1, backgroundColor: palette.canvas }}
+      style={{ flex: 1, overflow: "hidden", backgroundColor: palette.canvas }}
     >
       <BlurredInicio />
       {screen === "Opening" ? <Opening /> : null}

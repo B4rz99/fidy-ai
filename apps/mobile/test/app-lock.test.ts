@@ -163,7 +163,7 @@ const protectedPhone = Effect.gen(function* () {
 });
 
 const openingPhone = Effect.gen(function* () {
-  const { proxy, time, openApp } = yield* protectedPhone;
+  const { proxy, time, holdNextRead, openApp } = yield* protectedPhone;
   const app = yield* openApp;
   const loaded = yield* Deferred.make<void>();
   const { asked } = yield* proxy.askedNext(userPath, heldUntil(Deferred.await(loaded)));
@@ -177,6 +177,7 @@ const openingPhone = Effect.gen(function* () {
   return {
     app,
     time,
+    holdNextRead,
     finishes: Deferred.succeed(loaded, undefined).pipe(Effect.andThen(Fiber.join(opening))),
   };
 });
@@ -265,31 +266,28 @@ it.layer(
 
   it.effect("keeps asking when an unlock from before five minutes away finishes meanwhile", () =>
     Effect.gen(function* () {
-      const { app, time, finishes } = yield* openingPhone;
+      const { app, time, holdNextRead, finishes } = yield* openingPhone;
 
-      yield* app.senses("wait");
+      yield* app.becomes("background");
+      time.setForward("5 minutes");
 
-      const returning = yield* Effect.forkScoped(
-        app.leavesWhile(() => time.setForward("301 seconds")),
-        { startImmediately: true }
-      );
+      const { asked, answers } = yield* holdNextRead;
+      const returning = yield* Effect.forkScoped(app.becomes("active"));
 
-      const waiting = app
-        .does(State.make({}))
-        .pipe(Effect.repeat({ until: ({ lock }) => lock.screen === "Lock" && !lock.covered }));
-
-      expect((yield* waiting).lock.asking).toBe(true);
-
+      yield* asked;
       yield* finishes;
 
-      expect((yield* app.does(State.make({}))).lock).toMatchObject({
+      expect((yield* app.does(Open.make({ route: Inicio.make({}) }))).lock).toMatchObject({
         screen: "Lock",
         asking: true,
       });
 
-      yield* app.senses("match");
+      yield* answers;
 
-      expect((yield* Fiber.join(returning)).dashboard._tag).toBe("Ready");
+      const opened = yield* Fiber.join(returning);
+
+      expect(opened.lock.screen).toBe("App");
+      expect(opened.dashboard._tag).toBe("Ready");
     })
   );
 
@@ -298,28 +296,106 @@ it.layer(
       const { proxy, time, openApp } = yield* protectedPhone;
       const app = yield* openApp;
       const answered = yield* Deferred.make<void>();
-      const { asked } = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+      const held = heldUntil(Deferred.await(answered));
+      const totals = yield* proxy.askedNext(totalsPath, held);
 
       yield* Effect.forkScoped(app.becomes("active"));
-      yield* asked;
+      yield* totals.asked;
+
+      const user = yield* proxy.askedNext(userPath, held);
 
       const returning = yield* Effect.forkScoped(
-        app.leavesWhile(() => time.setForward("301 seconds")),
-        { startImmediately: true }
+        app.leavesWhile(() => time.setForward("5 minutes"))
       );
 
-      const reopening = app
-        .does(State.make({}))
-        .pipe(Effect.repeat({ until: ({ lock }) => !lock.covered && lock.screen !== "Lock" }));
-
-      expect((yield* reopening).lock.screen).toBe("Opening");
-
+      yield* user.asked;
       yield* Deferred.succeed(answered, undefined);
 
       const opened = yield* Fiber.join(returning);
 
       expect(opened.lock.screen).toBe("App");
       expect(opened.dashboard._tag).toBe("Ready");
+    })
+  );
+
+  it.effect("opens Inicio at once with the summary it had while another period loads", () =>
+    Effect.gen(function* () {
+      const { proxy, time, app } = yield* protectedPhone;
+      const answered = yield* Deferred.make<void>();
+      const { asked } = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+
+      const loading = yield* Effect.forkScoped(
+        app.does(SelectPeriod.make({ period: "last-month" }))
+      );
+
+      yield* asked;
+
+      const back = yield* app.leavesWhile(() => time.setForward("5 minutes"));
+
+      expect(back.lock.screen).toBe("App");
+      expect(back.dashboard._tag).toBe("Loading");
+
+      yield* Deferred.succeed(answered, undefined);
+      yield* Fiber.join(loading);
+    })
+  );
+
+  it.effect("keeps Inicio unmounted behind the closing prompt when the User tapped twice", () =>
+    Effect.gen(function* () {
+      const { time, openApp } = yield* phone;
+      const app = yield* openApp;
+
+      const passesAfterTwoTaps = Effect.fnUntraced(function* (tap: AppCommand) {
+        const taps = app.does(tap).pipe(Effect.forkScoped({ startImmediately: true }));
+        const first = yield* taps;
+        const second = yield* taps;
+
+        yield* app.becomes("inactive");
+        yield* app.senses("match");
+        yield* Fiber.join(first);
+        yield* Fiber.join(second);
+
+        expect((yield* app.does(State.make({}))).lock).toMatchObject({
+          screen: "Opening",
+          covered: false,
+        });
+        expect((yield* app.becomes("active")).lock.screen).toBe("App");
+      });
+
+      yield* app.senses("wait");
+      yield* app.does(Login.make({ as: "alice" }));
+      yield* passesAfterTwoTaps(AnswerOffer.make({ accepted: true }));
+      yield* app.senses("cancel");
+      yield* app.leavesWhile(() => time.setForward("5 minutes"));
+      yield* app.senses("wait");
+      yield* passesAfterTwoTaps(Unlock.make({}));
+    })
+  );
+
+  it.effect("ends quietly when the check passes after a logout", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+      const answered = yield* Deferred.make<void>();
+
+      yield* app.senses("cancel");
+      yield* app.becomes("active");
+
+      const { asked } = yield* proxy.askedNext(logoutPath, heldUntil(Deferred.await(answered)));
+      const leaving = yield* Effect.forkScoped(app.does(Logout.make({})));
+
+      yield* asked;
+      yield* app.senses("wait");
+
+      const unlocking = yield* Effect.forkScoped(app.does(Unlock.make({})), {
+        startImmediately: true,
+      });
+
+      yield* Deferred.succeed(answered, undefined);
+      yield* Fiber.join(leaving);
+      yield* app.senses("match");
+
+      expect((yield* Fiber.join(unlocking)).session).toEqual(signedOut);
     })
   );
 

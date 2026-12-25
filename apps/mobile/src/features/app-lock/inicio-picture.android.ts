@@ -1,4 +1,6 @@
 import dark from "../../../assets/lock/inicio-android-dark.png";
 import light from "../../../assets/lock/inicio-android-light.png";
 
-export const inicioPicture = { dark, light } as const;
+const size = { width: 201, height: 447 };
+
+export const inicioPicture = { dark, light, size } as const;

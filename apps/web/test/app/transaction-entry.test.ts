@@ -579,6 +579,55 @@ it.live(
     })
 );
 
+const rowControls = (container: HTMLElement): ReadonlyArray<HTMLElement> =>
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      '[data-transaction-slot="transaction-identity-control"]'
+    )
+  );
+
+const chosenRows = (container: HTMLElement): ReadonlyArray<boolean> =>
+  rowControls(container).map((control) => control.getAttribute("aria-pressed") === "true");
+
+it.live("keeps earlier choices while Transactions are selected one after another", () =>
+  Effect.gen(function* () {
+    const { router, registry, control, finishPreparation } = entryFixture(Option.some(0));
+
+    control.history = [
+      historyEntry("Mercado Zeta", "2026-11-02T20:00:00Z", "84000"),
+      historyEntry("Café Alba", "2026-11-02T15:00:00Z", "12500"),
+      historyEntry("Uber", "2026-11-01T15:00:00Z", "23900"),
+    ];
+
+    const { container, work, render, dispose } = renderApplication(router, registry);
+
+    try {
+      yield* Effect.tryPromise(() => router.load());
+      yield* finishPreparation();
+      yield* render();
+
+      const edit = yield* rendered(() => {
+        const button = container.querySelector<HTMLElement>('[aria-label="Editar varias"]');
+        expect(button?.hasAttribute("disabled")).toBe(false);
+
+        return button;
+      });
+
+      yield* work(() => edit?.click());
+      yield* work(() => rowControls(container)[0]?.click());
+      yield* work(() => rowControls(container)[2]?.click());
+      expect(chosenRows(container)).toEqual([true, false, true]);
+      expect(container.textContent).toContain("2 seleccionadas");
+
+      yield* work(() => rowControls(container)[0]?.click());
+      expect(chosenRows(container)).toEqual([false, false, true]);
+      expect(container.textContent).toContain("1 seleccionadas");
+    } finally {
+      yield* dispose();
+    }
+  })
+);
+
 const panelHeadings = (container: HTMLElement): ReadonlyArray<string> =>
   Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent);
 

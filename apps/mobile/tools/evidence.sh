@@ -207,7 +207,7 @@ animations 0
 animations 1
 reopen
 pid=$(api_pid)
-(adb shell screenrecord --bit-rate 8000000 --time-limit 16 /sdcard/abrir.mp4) & recording=$!
+(adb shell screenrecord --bit-rate 8000000 --time-limit 40 /sdcard/abrir.mp4) & recording=$!
 sleep 3
 kill -STOP "$pid"
 finger 1
@@ -319,8 +319,9 @@ sleep 2
 shot 8-inicio-antes-de-salir
 animations 1
 lock_after_a_minute
-record 8-cerrar-sesion 12
-tap 'Cerrar sesión'
+record 8-cerrar-sesion 30
+sleep 4
+adb shell input tap 540 2250
 recorded 8-cerrar-sesion
 shot 8-login-desde-el-bloqueo
 state 8-login-desde-el-bloqueo

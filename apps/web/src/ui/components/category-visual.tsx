@@ -1,13 +1,11 @@
 import type { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Briefcase01Icon,
-  Bus01Icon,
-  ComputerIcon,
-  CreditCardIcon,
-  Home01Icon,
-  Restaurant01Icon,
-  ShoppingCart01Icon,
-} from "@hugeicons/core-free-icons";
+import Briefcase01Icon from "@hugeicons/core-free-icons/Briefcase01Icon";
+import Bus01Icon from "@hugeicons/core-free-icons/Bus01Icon";
+import ComputerIcon from "@hugeicons/core-free-icons/ComputerIcon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
+import Restaurant01Icon from "@hugeicons/core-free-icons/Restaurant01Icon";
+import ShoppingCart01Icon from "@hugeicons/core-free-icons/ShoppingCart01Icon";
 import type { ComponentProps, JSX } from "react";
 import { IconIndicator } from "./icon-indicator";
 

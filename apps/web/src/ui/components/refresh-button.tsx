@@ -1,4 +1,4 @@
-import { Refresh04Icon } from "@hugeicons/core-free-icons";
+import Refresh04Icon from "@hugeicons/core-free-icons/Refresh04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps, JSX } from "react";
 import { Button } from "./button";

@@ -5,7 +5,7 @@ import { Input } from "@/ui/components/input";
 import { earlierOriginalDeadline, originalDeadlineQuery } from "./original-deadline";
 import { reviewMaterialQuery } from "./material-query";
 import { reviewHasExpired, useReviewExpired } from "./expiry";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { AsyncResult, Atom } from "effect/reactivity";
 import type { CanonicalSuccess } from "@/transport/client";

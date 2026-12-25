@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from "react";
 import type { FidyClient } from "@/transport/client";
 import { Button } from "@/ui/components/button";
 import { DashboardBudgetDialog } from "@/ui/components/dashboard-budget-dialog";
-import { Settings01Icon } from "@hugeicons/core-free-icons";
+import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { BudgetWidget, DashboardGesture } from "./editor-model";
 import type { DashboardLayout, DashboardView } from "./presentation";

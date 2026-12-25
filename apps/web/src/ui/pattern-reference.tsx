@@ -1,6 +1,8 @@
 import { type JSX, type MouseEvent, useState } from "react";
 import { Option, Schema } from "effect";
-import { Cancel01Icon, PauseCircleIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import PauseCircleIcon from "@hugeicons/core-free-icons/PauseCircleIcon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SelectionScopeDialog } from "@/ui/components/selection-scope-dialog";
 import { SelectionSummary } from "@/ui/components/selection-summary";

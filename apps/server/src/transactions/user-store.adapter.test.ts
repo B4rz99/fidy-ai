@@ -329,6 +329,53 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       ]);
     })
   );
+  test.effect("keeps the time zone in which the earliest Transaction was first attested", () =>
+    Effect.gen(function* () {
+      const create = yield* nativeUserPlatform;
+      const runtime = yield* create();
+      const { exec } = yield* seed(runtime, alice, false);
+
+      const capture = (id: string, createdAt: number): ReturnType<typeof exec> =>
+        exec(
+          "INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms) VALUES (?,?,'25','COP','outflow',?,?,?)",
+          id,
+          alice.user,
+          category,
+          instant,
+          createdAt
+        );
+
+      const zoneAfterAttesting = Effect.fnUntraced(function* (id: string, zone: string) {
+        yield* exec(
+          "INSERT INTO source_attestations(id,user_id,transaction_id,kind,service_market,locale,time_zone,interpretation_revision,created_at_ms) VALUES (?,?,?,'manual','CO','es-CO',?,'manual-v1',?)",
+          id + zone,
+          alice.user,
+          id,
+          zone,
+          instant
+        );
+
+        return yield* exec("SELECT time_zone AS zone FROM transaction_projection_state");
+      });
+
+      yield* capture("m", instant);
+      expect(yield* zoneAfterAttesting("m", "America/Lima")).toEqual([{ zone: "America/Lima" }]);
+      expect(yield* zoneAfterAttesting("m", "Europe/Madrid")).toEqual([{ zone: "America/Lima" }]);
+      yield* capture("a", instant + 1);
+      expect(yield* zoneAfterAttesting("a", "Asia/Tokyo")).toEqual([{ zone: "America/Lima" }]);
+      yield* capture("n", instant);
+      expect(yield* zoneAfterAttesting("n", "Asia/Tokyo")).toEqual([{ zone: "America/Lima" }]);
+      yield* capture("l", instant);
+      expect(yield* zoneAfterAttesting("l", "America/Quito")).toEqual([{ zone: "America/Quito" }]);
+      yield* capture("z", instant - 1);
+      expect(yield* zoneAfterAttesting("z", "America/Caracas")).toEqual([
+        { zone: "America/Caracas" },
+      ]);
+      yield* exec("UPDATE transactions SET deleted_at_ms=? WHERE id='z'", instant);
+      yield* capture("b", instant);
+      expect(yield* zoneAfterAttesting("b", "Asia/Tokyo")).toEqual([{ zone: "America/Caracas" }]);
+    })
+  );
   test.effect(
     "serializes overlapping exact retries to a single retained capture, source and charge",
     () =>

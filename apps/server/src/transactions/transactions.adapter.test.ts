@@ -6166,6 +6166,9 @@ it("searches older effective Transactions with combined exact Money filters and 
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
+const attestRetained = `INSERT INTO source_attestations(id,user_id,transaction_id,kind,service_market,locale,time_zone,interpretation_revision,created_at_ms)
+  SELECT '6'||substr(id,2),user_id,id,'manual','CO','es-CO','America/Bogota','fixture',created_at_ms FROM transactions`;
+
 it("reads an addressed linked Transaction without work proportional to retained history", () =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -6184,6 +6187,7 @@ it("reads an addressed linked Transaction without work proportional to retained 
           category
         )
       );
+      yield* fromTestPromise(() => db.exec(attestRetained));
       yield* fromTestPromise(() =>
         db.exec(
           `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1000)
@@ -6258,7 +6262,7 @@ it("reads an addressed linked Transaction without work proportional to retained 
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
-it("captures a Transaction without work proportional to retained history", () =>
+it("captures and links Transactions without work proportional to retained history", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
@@ -6274,6 +6278,7 @@ it("captures a Transaction without work proportional to retained history", () =>
           category
         )
       );
+      yield* fromTestPromise(() => db.exec(attestRetained));
 
       const stores = yield* fromTestPromise(() =>
         db.runtime.getDurableObjectNamespace("USER_STORE", "core")
@@ -6286,12 +6291,42 @@ it("captures a Transaction without work proportional to retained history", () =>
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Int))
       );
 
-      yield* takeRowsRead;
-      const captured = yield* fromTestPromise(() => db.send(postTransaction(0, input())));
-      expect(captured.status).toBe(201);
-      const rowsRead = yield* takeRowsRead;
-      expect(rowsRead).toBeGreaterThan(0);
-      expect(rowsRead).toBeLessThan(250);
+      const capture = Effect.gen(function* () {
+        yield* takeRowsRead;
+        const captured = yield* fromTestPromise(() => db.send(postTransaction(0, input())));
+        expect(captured.status).toBe(201);
+        const rowsRead = yield* takeRowsRead;
+        expect(rowsRead).toBeGreaterThan(0);
+        expect(rowsRead).toBeLessThan(250);
+
+        return (yield* Schema.decodeUnknownEffect(Created)(
+          yield* fromTestPromise(() => captured.json())
+        )).data.id;
+      });
+
+      const pair = { firstTransactionId: yield* capture, secondTransactionId: yield* capture };
+
+      yield* Effect.forEach(
+        ["link"],
+        Effect.fnUntraced(function* (decision) {
+          yield* takeRowsRead;
+
+          const decided = yield* fromTestPromise(() =>
+            db.send(
+              new Request(
+                "https://api.fidyapp.com/transactions/" + decision,
+                postTransaction(0, pair)
+              )
+            )
+          );
+
+          expect(decided.status).toBe(200);
+          const rowsRead = yield* takeRowsRead;
+          expect(rowsRead).toBeGreaterThan(0);
+          expect(rowsRead).toBeLessThan(1000);
+        }),
+        { discard: true }
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 

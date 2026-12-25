@@ -20,7 +20,9 @@ One User-owned revision-bound document retains bounded planning state. The exist
 canonical unit commits state and metadata Audit together under live authority. Queries derive
 future expectations and unique exact fixed-amount associations observationally. Explicit writes
 snapshot effective completions before changing plans or allocations; incomplete bounded reads
-cannot establish a safe allocation and refuse the edit. Invalidated associations require review:
+cannot establish a safe allocation and refuse the edit. That bound counts only Transactions with the
+exact Money and direction an open occurrence expects, because no other Transaction can complete one;
+the rest of a busy month never refuses an edit. Invalidated associations require review:
 their retained Transaction identity and original occurrence allocation remain reserved for automatic
 matching while their invalid contribution is removed from totals. Workspace observations expose
 ambiguous matching through `matchesComplete` without projecting a guessed completion; complete

@@ -1,9 +1,8 @@
 import type { HtmlTagDescriptor, Plugin } from "vite";
 
-const entryModules = [
+export const entryModules = [
   "/src/app/render.tsx",
   "/src/app/bound-application.tsx",
-  "/src/app/application-frame.tsx",
   "/src/transport/initial-session.ts",
 ];
 

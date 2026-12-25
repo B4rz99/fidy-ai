@@ -103,7 +103,9 @@ it("normalizes one manual PAT recipient label before enforcing the grant boundar
     reviewExpiresAt,
   });
   expect(
-    Result.isFailure(decodeGrant({ recipientLabel: "   ", scopes: ["read"], lifetimeDays: 90 }))
+    Result.isFailure(
+      decodeGrant({ recipientLabel: "   ", scopes: ["read"], lifetimeDays: 90, reviewExpiresAt })
+    )
   ).toBe(true);
   expect(
     Result.isSuccess(
@@ -117,11 +119,18 @@ it("normalizes one manual PAT recipient label before enforcing the grant boundar
   ).toBe(true);
   expect(
     Result.isFailure(
-      decodeGrant({ recipientLabel: "🧭".repeat(81), scopes: ["read"], lifetimeDays: 365 })
+      decodeGrant({
+        recipientLabel: "🧭".repeat(81),
+        scopes: ["read"],
+        lifetimeDays: 365,
+        reviewExpiresAt,
+      })
     )
   ).toBe(true);
   expect(
-    Result.isFailure(decodeGrant({ recipientLabel: "Agente", scopes: [], lifetimeDays: 30 }))
+    Result.isFailure(
+      decodeGrant({ recipientLabel: "Agente", scopes: [], lifetimeDays: 30, reviewExpiresAt })
+    )
   ).toBe(true);
 });
 

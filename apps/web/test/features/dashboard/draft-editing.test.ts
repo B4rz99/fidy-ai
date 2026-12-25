@@ -41,6 +41,37 @@ const view = Schema.decodeSync(DashboardView)({
   },
 });
 
+const emptySpendingView = Schema.decodeSync(DashboardView)({
+  title: "Tablero",
+  context: {
+    serviceMarket: "CO",
+    timeZone: "America/Bogota",
+    locale: "es-CO",
+    calculatedAt: "2026-12-05T22:35:05.771Z",
+  },
+  layout: {
+    kind: "leaf",
+    widget: {
+      widget: {
+        id: firstId,
+        type: "spending-chart",
+        groupBy: "category",
+        period: "this-month",
+        title: "Gastos por categoría",
+      },
+      result: {
+        appliedPeriod: {
+          requested: "this-month",
+          from: "2026-12-01T05:00:00Z",
+          toExclusive: "2027-01-01T05:00:00Z",
+          timeZone: "America/Bogota",
+        },
+        buckets: [],
+      },
+    },
+  },
+});
+
 const addWidgetEdit = decodeEdit({
   op: "add-widget",
   widget: {
@@ -91,7 +122,8 @@ afterEach(() => {
 
 const render = (
   harness: Harness,
-  initialEditing: boolean
+  initialEditing: boolean,
+  shown: DashboardView = view
 ): Effect.Effect<HTMLElement, Cause.UnknownError> =>
   Effect.gen(function* () {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -108,7 +140,7 @@ const render = (
       component: () =>
         createElement(DashboardViewComponent, {
           editor: Option.some(harness.editor),
-          view,
+          view: shown,
           initialEditing,
         }),
     });
@@ -145,13 +177,28 @@ const button = (container: HTMLElement, label: string): Effect.Effect<HTMLElemen
 const absent = (container: HTMLElement, label: string): boolean =>
   Option.isNone(findButton(container, label));
 
+it("shows an empty spending Widget without waiting for the chart", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const container = yield* render(makeEditor({}), false, emptySpendingView);
+
+      const firstContent = yield* rendered(() => {
+        expect(container.textContent).toContain("Gastos por categoría");
+
+        return container.textContent;
+      });
+
+      expect(firstContent).toContain("No hay transacciones en este periodo");
+    })
+  ));
+
 it("shows Personalizar outside editing and Guardar/Cancelar inside it", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const harness = makeEditor({});
       const container = yield* render(harness, false);
 
-      expect(button(container, "Personalizar")).toBeDefined();
+      yield* button(container, "Personalizar");
       expect(
         [...container.querySelectorAll("button")].some(
           (control) => control.textContent === "Guardar"
@@ -160,8 +207,8 @@ it("shows Personalizar outside editing and Guardar/Cancelar inside it", () =>
 
       const editing = yield* render(harness, true);
 
-      expect(button(editing, "Guardar")).toBeDefined();
-      expect(button(editing, "Cancelar")).toBeDefined();
+      yield* button(editing, "Guardar");
+      yield* button(editing, "Cancelar");
     })
   ));
 

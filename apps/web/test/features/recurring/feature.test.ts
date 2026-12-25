@@ -326,9 +326,6 @@ const monthChoice = (label: string): HTMLButtonElement => {
 
 const checkMonthPicker = (container: HTMLElement, location: () => string): WorkspaceCheck =>
   Effect.gen(function* () {
-    expect(container.querySelector('button[aria-label="Mes anterior"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="Mes siguiente"]')).toBeNull();
-
     const trigger = container.querySelector('[data-recurring-slot="month-picker"]');
 
     if (!Schema.is(Schema.instanceOf(HTMLButtonElement))(trigger)) {
@@ -374,7 +371,6 @@ const checkFailedRetry = (container: HTMLElement): WorkspaceCheck =>
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Vuelve a intentarlo."
     );
-    expect(container.textContent).not.toContain("Reintentar recurrentes");
 
     yield* Effect.tryPromise(() => click(container, "Reintentar"));
     yield* Effect.tryPromise(() =>

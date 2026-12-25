@@ -45,18 +45,18 @@ const revisionSelection = (
   return {
     sql: `WITH owner AS MATERIALIZED (${users.sql}), windows AS (
     SELECT json_extract(value,'$.from') lo,json_extract(value,'$.through') hi FROM json_each(?)
-  ), plans AS MATERIALIZED (SELECT user_id,id FROM recurring_plans WHERE user_id=(SELECT userId FROM owner)), needed AS (
+  ), plans AS MATERIALIZED (SELECT user_id,id FROM recurring_plans WHERE user_id=(SELECT userId FROM owner)), marks AS (
+    SELECT user_id,plan_id AS id,local_date FROM recurring_plan_fulfillments WHERE user_id=(SELECT userId FROM owner)
+    UNION SELECT user_id,plan_id,local_date FROM recurring_plan_exceptions WHERE user_id=(SELECT userId FROM owner)
+  ), needed AS (
     SELECT p.user_id,p.id AS plan_id,j.value AS from_date FROM plans p
       JOIN json_each(json_array(${point("MIN", "")},${point("MAX", "")})) j
     UNION SELECT p.user_id,p.id,${point("MAX", "AND r.from_date<=w.lo")} FROM plans p CROSS JOIN windows w
     UNION SELECT r.user_id,r.plan_id,r.from_date FROM plans p CROSS JOIN windows w
-      JOIN recurring_plan_revisions r ON r.user_id=p.user_id AND r.plan_id=p.id AND r.from_date>=w.lo AND r.from_date<w.hi
-    UNION SELECT p.user_id,p.id,${point("MAX", "AND r.from_date<=m.local_date")} FROM plans p
-      JOIN recurring_plan_fulfillments m ON m.user_id=p.user_id AND m.plan_id=p.id
-    UNION SELECT p.user_id,p.id,${point("MAX", "AND r.from_date<=m.local_date")} FROM plans p
-      JOIN recurring_plan_exceptions m ON m.user_id=p.user_id AND m.plan_id=p.id
+      CROSS JOIN recurring_plan_revisions r ON r.user_id=p.user_id AND r.plan_id=p.id AND r.from_date>=w.lo AND r.from_date<w.hi
+    UNION SELECT p.user_id,p.id,${point("MAX", "AND r.from_date<=p.local_date")} FROM marks p
   ) SELECT json_object('planId',r.plan_id,'position',r.position,'from',r.from_date,'plan',json(r.plan_json)) AS body
-    FROM needed n JOIN recurring_plan_revisions r ON r.user_id=n.user_id AND r.plan_id=n.plan_id AND r.from_date=n.from_date
+    FROM needed n CROSS JOIN recurring_plan_revisions r ON r.user_id=n.user_id AND r.plan_id=n.plan_id AND r.from_date=n.from_date
     ORDER BY r.position LIMIT 10001`,
     params: [
       ...users.params,

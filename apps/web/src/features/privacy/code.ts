@@ -1,7 +1,6 @@
-import { lazyRouteComponent } from "@tanstack/react-router";
+import type { JSX } from "react";
 
-const PrivacyFeature = lazyRouteComponent(() => import("./feature"), "PrivacyFeature");
-
-const PrivacyPreview = lazyRouteComponent(() => import("./dev-preview"), "PrivacyDataPreview");
-
-export const PrivacyRoute = import.meta.env.DEV ? PrivacyPreview : PrivacyFeature;
+export const loadPrivacyRoute = (): Promise<Readonly<{ PrivacyRoute: () => JSX.Element }>> =>
+  import.meta.env.DEV
+    ? import("./dev-preview").then((module) => ({ PrivacyRoute: module.PrivacyDataPreview }))
+    : import("./feature").then((module) => ({ PrivacyRoute: module.PrivacyFeature }));

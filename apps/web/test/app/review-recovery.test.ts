@@ -13,7 +13,9 @@ import { type CanonicalSuccess, makeFidyClient, makeWebAuthClient } from "@/tran
 import { makeHostedTurnClient } from "@/transport/hosted-turn-client";
 import { rendered } from "../support/transitions";
 
-beforeAll(() => preloadWebRouteCode("/app/needs-review"));
+beforeAll(() =>
+  preloadWebRouteCode({ pathname: "/app/needs-review", applicationCode: Promise.resolve() })
+);
 
 const reactWork = (work: () => void): Promise<void> => Promise.resolve(act(work));
 

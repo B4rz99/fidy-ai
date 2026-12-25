@@ -19,7 +19,7 @@ export const RetainedReviewWorkspace = (): JSX.Element => {
 const VisitedReviewWorkspace = (): JSX.Element => {
   const search = Option.fromUndefinedOr(
     useMatch({
-      from: "/authenticated/app/needs-review",
+      from: "/application/authenticated/app/needs-review",
       shouldThrow: false,
       select: (match) => (match.status === "success" ? match.search : undefined),
     })

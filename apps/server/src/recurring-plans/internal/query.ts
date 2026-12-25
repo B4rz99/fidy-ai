@@ -1,6 +1,10 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 import { RecurringWorkspace, type RecurringWorkspaceQuery } from "~/recurring-plans/declarations";
-import { type RecurringDocument, type RecurringSchedule } from "~/recurring-plans/model.pure";
+import {
+  type RecurringDocument,
+  type RecurringOccurrence,
+  type RecurringSchedule,
+} from "~/recurring-plans/model.pure";
 import {
   filterRecurring,
   planAt,
@@ -88,18 +92,38 @@ export const matchingRange = (month: string): PlanningTransactionRange => {
   };
 };
 
-export const automaticFromFacts = ({
-  document,
+export const openOccurrences = ({
   allocations,
   month,
   now,
+}: Readonly<{
+  allocations: RecurringSchedule;
+  month: string;
+  now: DateTime.Utc;
+}>): ReadonlyArray<RecurringOccurrence> => {
+  const nextMonth = DateTime.makeUnsafe(`${month}-01`)
+    .pipe(DateTime.add({ months: 1 }), DateTime.formatIsoDateUtc)
+    .slice(0, monthLength);
+
+  const allocated = new Set(allocations.fulfillments.map((mark) => `${mark.planId}:${mark.date}`));
+
+  return [previousMonth(month), month, nextMonth].flatMap((selected) =>
+    projectRecurringMonth({ document: allocations, month: selected, now }).filter(
+      (item) => !allocated.has(`${item.planId}:${item.date}`)
+    )
+  );
+};
+
+export const automaticFromFacts = ({
+  document,
+  allocations,
+  open,
   selection,
 }: Readonly<{
   document: RecurringSchedule;
-  month: string;
-  now: DateTime.Utc;
-  selection: Option.Option<PlanningTransactionFacts>;
   allocations: RecurringSchedule;
+  open: ReadonlyArray<RecurringOccurrence>;
+  selection: Option.Option<PlanningTransactionFacts>;
 }>): AutomaticProjection => {
   if (document.plans.length === 0) {
     return { document, complete: true, unambiguous: true, matches: [] };
@@ -109,19 +133,9 @@ export const automaticFromFacts = ({
     return { document, complete: false, matches: [] };
   }
 
-  const start = DateTime.makeUnsafe(`${month}-01`);
-
-  const nextMonth = start
-    .pipe(DateTime.add({ months: 1 }), DateTime.formatIsoDateUtc)
-    .slice(0, monthLength);
-
-  const items = [previousMonth(month), month, nextMonth].flatMap((selected) =>
-    projectRecurringMonth({ document, month: selected, now })
-  );
-
   const candidates = matchCandidates({
     document: allocations,
-    items,
+    open,
     transactions: selection.value.transactions,
   });
 
@@ -132,19 +146,13 @@ export const automaticFromFacts = ({
 
 const matchCandidates = ({
   document,
-  items,
+  open,
   transactions,
 }: Readonly<{
   document: RecurringSchedule;
-  items: Parameters<typeof recurringMatchCandidates>[0]["items"];
+  open: ReadonlyArray<RecurringOccurrence>;
   transactions: ReadonlyArray<Transaction>;
 }>): ReturnType<typeof recurringMatchCandidates> => {
-  const allocatedOccurrences = new Set(
-    document.fulfillments.map((mark) => `${mark.planId}:${mark.date}`)
-  );
-
-  const open = items.filter((item) => !allocatedOccurrences.has(`${item.planId}:${item.date}`));
-
   const factsByTimeZone = new Map(
     Array.from(new Set(open.map((item) => item.plan.timeZone)), (timeZone) => [
       timeZone,
@@ -152,18 +160,12 @@ const matchCandidates = ({
     ])
   );
 
-  return open.flatMap((item) =>
-    recurringMatchCandidates({
-      document,
-      items: [item],
-      facts: factsByTimeZone.get(item.plan.timeZone) ?? [],
-    })
-  );
+  return recurringMatchCandidates({
+    document,
+    items: open,
+    factsFor: (item) => factsByTimeZone.get(item.plan.timeZone) ?? [],
+  });
 };
-
-export const automaticMatches = (
-  input: Parameters<typeof matchCandidates>[0]
-): ReturnType<typeof uniqueRecurringMatches> => uniqueRecurringMatches(matchCandidates(input));
 
 type ObservedProjection = Readonly<{
   preferences: UserPreferences;
@@ -190,8 +192,7 @@ const projectWorkspaceSnapshot = ({
     automaticFromFacts({
       document: checked.document,
       allocations: document,
-      month: selected,
-      now,
+      open: openOccurrences({ allocations: document, month: selected, now }),
       selection: observed.ranges[index] ?? Option.none(),
     });
 

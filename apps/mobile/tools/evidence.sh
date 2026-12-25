@@ -156,6 +156,26 @@ front 3
 reopen
 tap 'Cancelar'
 sleep 1
+elsewhere
+sleep 2
+settings=$(task_of com.android.settings)
+front 3
+split moveToSideStage "$settings" 1 >> "$out/dividida.txt" 2>&1
+sleep 4
+adb shell settings put system font_scale 2.0
+sleep 8
+shot 4-dividida-bloqueada-letra-enorme
+adb shell input swipe 540 900 540 300 300
+sleep 2
+shot 4-dividida-bloqueada-letra-enorme-abajo
+adb shell settings put system font_scale 1.0
+sleep 6
+split exitSplitScreen "$(task_of com.obarbozaa.fidy)" >> "$out/dividida.txt" 2>&1
+sleep 4
+
+reopen
+tap 'Cancelar'
+sleep 1
 record 5-cerrar-sesion 15
 sleep 2
 adb shell input tap 540 2246

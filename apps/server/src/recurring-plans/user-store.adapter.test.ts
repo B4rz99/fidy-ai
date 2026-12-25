@@ -156,13 +156,13 @@ const seedPaidPlans = (
     )
     .then(() =>
       db.exec(
-        "INSERT INTO recurring_plans VALUES(?,'40000000-0000-4000-8000-000000000000',0,'[]',NULL)",
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<19) INSERT INTO recurring_plans SELECT ?,printf('40000000-0000-4000-8000-%012d',i),i,'[]',NULL FROM n",
         owner
       )
     )
     .then(() =>
       db.exec(
-        "INSERT INTO recurring_plan_revisions SELECT user_id,id,0,'2000-01-31',? FROM recurring_plans WHERE user_id=?",
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<99) INSERT INTO recurring_plan_revisions SELECT p.user_id,p.id,i,date('2000-01-01',printf('+%d month',i)),? FROM recurring_plans p CROSS JOIN n WHERE p.user_id=?",
         JSON.stringify({ ...plan, money: { amount: "100", currency: "USD" } }),
         owner
       )
@@ -171,7 +171,7 @@ const seedPaidPlans = (
       db.exec(
         `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<199), paid AS (SELECT i,date('2010-01-31',printf('+%d day',i)) AS day FROM n)
         INSERT INTO recurring_plan_fulfillments
-        SELECT ?,printf('41000000-0000-4000-8000-%012d',i),'40000000-0000-4000-8000-000000000000',i,day,day,'100','USD',1,NULL,printf('20000000-0000-4000-8000-%012d',i) FROM paid`,
+        SELECT ?,printf('41000000-0000-4000-8000-%012d',i),printf('40000000-0000-4000-8000-%012d',i%20),i,day,day,'100','USD',1,NULL,printf('20000000-0000-4000-8000-%012d',i) FROM paid`,
         owner
       )
     )
@@ -363,20 +363,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
 
-  test.effect("reads a workspace without work proportional to retained Transactions", () =>
-    Effect.gen(function* () {
-      const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
-      const owner = db.subjects[0].user;
-      yield* native(() => seedPaidPlans(db, owner));
+  test.effect(
+    "reads a workspace without work proportional to retained Transactions or to plans times payments",
+    () =>
+      Effect.gen(function* () {
+        const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+        const owner = db.subjects[0].user;
+        yield* native(() => seedPaidPlans(db, owner));
 
-      yield* takeRowsRead(db, owner);
-      const workspace = yield* read(yield* native(() => db.browser(0, month + "&view=compact")));
-      const rowsRead = yield* takeRowsRead(db, owner);
-      expect(workspace.document.fulfillments).toHaveLength(200);
-      expect(workspace.invalidFulfillmentIds).toEqual([]);
-      expect(rowsRead).toBeGreaterThan(200);
-      expect(rowsRead).toBeLessThan(4000);
-    })
+        yield* takeRowsRead(db, owner);
+        const workspace = yield* read(yield* native(() => db.browser(0, month + "&view=compact")));
+        const rowsRead = yield* takeRowsRead(db, owner);
+        expect(workspace.document.fulfillments).toHaveLength(200);
+        expect(workspace.invalidFulfillmentIds).toEqual([]);
+        expect(rowsRead).toBeGreaterThan(200);
+        expect(rowsRead).toBeLessThan(4000);
+      })
   );
 
   test.effect("replays a full-size fulfillment receipt and cleans up its parts", () =>

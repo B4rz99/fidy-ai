@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -x
 app=com.obarbozaa.fidy
+launcher=com.google.android.apps.nexuslauncher
 dev='http%3A%2F%2F127.0.0.1%3A8081'
 out=test-results/evidence
 mkdir -p "$out" /tmp/flows
@@ -14,75 +15,106 @@ tap_id() { printf 'appId: %s\n---\n- tapOn:\n    id: "%s"\n' $app "$1" > /tmp/fl
 finger() { adb emu finger touch "$1"; sleep 1; adb emu finger remove; sleep 1; }
 remote() { timeout 60 bun cli/main.ts --remote "$@"; }
 front() { adb shell am start -n $app/.MainActivity; sleep "${1:-2}"; }
+home() { adb shell am start -a android.settings.SETTINGS; }
+api_pid() { ss -ltnp | sed -n 's/.*127.0.0.1:4176 .*pid=\([0-9]*\).*/\1/p' | head -1; }
 reopen() {
   adb shell am force-stop $app
   adb shell am start -a android.intent.action.VIEW -d "'fidy://expo-development-client/?url=$dev&__expo_disable_onboarding=1&__expo_disable_auto_launch=1&__expo_disable_fab=1'"
   sleep 15
 }
-
-api_pid() { ss -ltnp | sed -n 's/.*127.0.0.1:4176 .*pid=\([0-9]*\).*/\1/p' | head -1; }
 recents() {
+  front 3
   adb shell input keyevent KEYCODE_APP_SWITCH
   sleep 5
   shot "$1"
-  adb shell input keyevent KEYCODE_HOME
-  sleep 3
 }
 
 flow maestro/login.yaml
+both 1-oferta
 tap 'Activar .*'
 finger 1
 sleep 2
-both 1-inicio
+both 2-inicio
 for scale in 1.0 1.3 2.0; do
   adb shell settings put system font_scale $scale
   sleep 5
   remote open inicio
-  remote period this-month
-  sleep 2
-  shot "2-inicio-mes-$scale"
   remote period last-week
   sleep 2
-  shot "2-inicio-semana-$scale"
+  shot "3-inicio-semana-$scale"
 done
 adb shell settings put system font_scale 1.0
 sleep 5
 remote period this-month
+
 remote open ajustes
 sleep 1
 tap_id unlock-setting
 finger 1
 sleep 2
-both 3-ajustes-apagado
+both 4-ajustes-apagado
 tap_id unlock-setting
 finger 1
 sleep 2
-both 3-ajustes-encendido
+both 4-ajustes-encendido
 remote open inicio
+sleep 1
 
-adb shell pm enable com.google.android.apps.nexuslauncher
-sleep 5
-adb shell input keyevent KEYCODE_HOME
-sleep 10
+home
+sleep 65
 front 3
-recents 4-recientes-a
-adb shell killall com.android.systemui
-sleep 25
-front 3
-recents 4-recientes-b
-night yes
-front 3
-recents 4-recientes-oscuro
-night no
-adb shell dumpsys activity recents > "$out/recents.txt"
+tap 'Cancelar'
+sleep 1
+both 5-bloqueo-tras-un-minuto
+tap 'Desbloquear con .*'
+finger 2
+finger 2
+finger 2
+finger 2
+finger 2
+sleep 2
+both 6-huella-no-reconocida
+sleep 32
+
+reopen
+pid=$(api_pid)
+kill -STOP "$pid"
+finger 1
+sleep 1
+both 7-abriendo
+kill -CONT "$pid"
+sleep 20
+shot 8-abierto
 
 reopen
 tap 'Cancelar'
-pid=$(api_pid)
 kill -STOP "$pid"
 tap 'Cerrar sesión'
-both 5-cerrando-sesion
+both 9-cerrando-sesion
 sleep 14
-both 5-cerrar-sesion-fallo
+both 9-cerrar-sesion-fallo
 kill -CONT "$pid"
+sleep 2
+tap 'Desbloquear con .*'
+finger 1
+sleep 5
+
+adb root
+sleep 5
+adb wait-for-device
+for port in 8081 4176 4177 4178; do adb reverse tcp:$port tcp:$port; done
+adb shell pm enable $launcher
+sleep 3
+adb shell killall com.android.systemui
+sleep 25
+home
+sleep 3
+recents 10-recientes-a
+adb shell am start -n $launcher/com.android.quickstep.RecentsActivity
+sleep 5
+shot 10-recientes-b
+adb shell dumpsys activity recents > "$out/recents.txt"
+adb shell dumpsys activity activities | grep -iE 'recentsScreenshot|topResumed' > "$out/activities.txt"
+adb shell ls -la /data/system_ce/0/snapshots > "$out/snapshots.txt"
+adb pull /data/system_ce/0/snapshots "$out/snapshots"
 exit 0

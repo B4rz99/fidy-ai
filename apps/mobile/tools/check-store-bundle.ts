@@ -10,6 +10,7 @@ const bridgeMarkers = [
   "LoginApproval.approve",
   "The fixture provider sheet failed",
   "The fixture Apple sign-in failed",
+  "The fixture WhatsApp message was not approved",
 ];
 
 const containsBridge = (line: string): boolean =>

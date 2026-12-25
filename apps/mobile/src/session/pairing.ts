@@ -74,14 +74,22 @@ const redeemOnce = (
       Effect.mapError(unavailable)
     );
 
-type PollProgress = Readonly<{ interval: Duration.Duration; responseLost: boolean }>;
+export type RefusalPolicy = "final" | "askAgain";
+
+type PollProgress = Readonly<{
+  interval: Duration.Duration;
+  responseLost: boolean;
+  refused: boolean;
+}>;
 
 export const redeemApprovedPairing = ({
   client,
   started,
+  onRefusal,
 }: Readonly<{
   client: AppLoginClient;
   started: StartedBrowserLoginPairing;
+  onRefusal: RefusalPolicy;
 }>): Effect.Effect<StoredBearer, SessionFailure> => {
   const expired = Effect.fail(SessionFailure.make({ reason: "PairingExpired" }));
 
@@ -94,14 +102,16 @@ export const redeemApprovedPairing = ({
 
       return yield* Redemption.$match(yield* redeemOnce(client, started), {
         Redeemed: ({ bearer }) => Effect.succeed(bearer),
-        Pending: ({ retryAfter }) => next({ ...progress, interval: retryAfter }),
+        Pending: ({ retryAfter }) => next({ ...progress, interval: retryAfter, refused: false }),
         Unanswered: () => next({ ...progress, responseLost: true }),
         Refused: () =>
-          Effect.fail(
-            progress.responseLost
-              ? unavailable()
-              : SessionFailure.make({ reason: "PairingRefused" })
-          ),
+          onRefusal === "askAgain" && !progress.refused
+            ? next({ ...progress, refused: true })
+            : Effect.fail(
+                progress.responseLost
+                  ? unavailable()
+                  : SessionFailure.make({ reason: "PairingRefused" })
+              ),
       });
     });
 
@@ -111,6 +121,7 @@ export const redeemApprovedPairing = ({
     return yield* poll({
       interval: Duration.seconds(started.pollingIntervalSeconds),
       responseLost: false,
+      refused: false,
     }).pipe(Effect.timeoutOrElse({ duration: remaining, orElse: () => expired }));
   });
 };

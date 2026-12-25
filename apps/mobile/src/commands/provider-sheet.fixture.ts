@@ -9,9 +9,7 @@ import {
   type SheetOutcome,
   SheetReturned,
 } from "@/features/authentication/contract";
-import type { FixtureName } from "./login-approval.fixture";
-
-const dismissedIdentity = "dismiss";
+import { type FixtureName, dismissedIdentity } from "./login-approval.fixture";
 
 const sheetOutcome = (location: string): SheetOutcome =>
   location.startsWith(appProviderReturn)

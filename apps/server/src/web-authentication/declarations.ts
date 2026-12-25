@@ -13,7 +13,11 @@ import { RecoveryGroup } from "~/recovery/declarations";
 import { ConnectionBrowserApi } from "~/connections/declarations";
 import { WhatsAppConnectionGroup } from "~/onboarding/declarations";
 
-export { AppLoginApi, AuthenticatedAppPairing } from "~/browser-login/declarations";
+export {
+  AppLoginApi,
+  AuthenticatedAppPairing,
+  browserLoginApprovalUrl,
+} from "~/browser-login/declarations";
 
 export { fidyWhatsAppUrl } from "~/provider-authentication/declarations";
 

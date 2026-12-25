@@ -2,6 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Clock, Effect, Schema } from "effect";
 import { expect } from "vitest";
+import { browserLoginApprovalMessage } from "~/browser-login/declarations";
 import { maxWhatsAppWebhookBytes } from "~/consent/declarations";
 import { browser, chatWith, signedWebhook } from "~/test-support/browser-bootstrap.test-fixture";
 import { inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
@@ -120,7 +121,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       })
   );
   test.effect(
-    "approves a Browser Login pairing only from the caller of an established WhatsApp-created User",
+    "approves a Browser Login pairing with the published message only from the caller of an established WhatsApp-created User",
     () =>
       Effect.gen(function* () {
         const { runtime, web, signup } = yield* setup();
@@ -135,7 +136,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           })
         )(yield* native(() => created.json()));
 
-        const text = "Aprueba el código de inicio de sesión " + pairing.publicCode;
+        const text = browserLoginApprovalMessage(pairing.publicCode);
         const foreign = yield* chatWith(runtime, { text, caller: "CO.Foreign" });
         expect(foreign.ok).toBe(false);
         yield* native(() => foreign.arrayBuffer());

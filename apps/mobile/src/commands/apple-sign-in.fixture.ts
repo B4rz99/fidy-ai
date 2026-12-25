@@ -10,9 +10,7 @@ import {
   SheetDismissed,
   type SheetOutcome,
 } from "@/features/authentication/contract";
-import type { FixtureName } from "./login-approval.fixture";
-
-const dismissedIdentity = "dismiss";
+import { type FixtureName, dismissedIdentity } from "./login-approval.fixture";
 
 const developmentFixturePort = "4177";
 

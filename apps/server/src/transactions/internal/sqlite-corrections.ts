@@ -316,7 +316,7 @@ const unlinkPair = Effect.fn(function* ({ user, current, first, second, left, ri
     commit: Effect.gen(function* () {
       const members =
         yield* sql`UPDATE transactions SET reconciliation_row_ref=NULL,reconciliation_first_id=NULL,reconciliation_second_id=NULL
-    WHERE user_id=${user} AND reconciliation_first_id=${first} AND reconciliation_second_id=${second} RETURNING id`;
+    WHERE user_id=${user} AND id IN (${first},${second}) AND reconciliation_first_id=${first} AND reconciliation_second_id=${second} RETURNING id`;
 
       const written =
         yield* sql`UPDATE transaction_reconciliation_decisions SET state='keep-separate',visible_transaction_id=NULL,decided_at_ms=${current}

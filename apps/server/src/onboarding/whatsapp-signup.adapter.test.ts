@@ -544,6 +544,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         ).toBe(200);
         const { userId, store } = yield* registered(subject);
 
+        expect(yield* outboundAfter(caller, 2)).toHaveLength(2);
         yield* native(() =>
           directory.exec(
             "UPDATE whatsapp_routes SET established=0,confirmed=0 WHERE user_id=?",
@@ -563,7 +564,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
           )
         ).toEqual([{ n: 1 }]);
 
-        const messages = (yield* outboundAfter(caller, 2)).map(invitationOf);
+        const messages = (yield* outbound(caller)).map(invitationOf);
         expect(
           messages.filter(({ body }) => body === whatsappSignupDisclosure().text)
         ).toHaveLength(1);

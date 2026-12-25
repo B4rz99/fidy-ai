@@ -47,10 +47,11 @@ const compactionJourney = Effect.fn(function* () {
     return id;
   });
 
-  const seed = Effect.fn(function* (id: string) {
+  const seed = Effect.fn(function* (id: string, text = "Registro") {
     yield* native(() =>
       db.exec(
-        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<80) INSERT INTO hosted_transcript(session_id,turn_id,entry_json) SELECT t.session_id,t.id,json_object('_tag','UserTranscriptEntry','id',printf('90000000-0000-4000-8000-%012d',i),'turnId',t.id,'occurredAt','2026-09-01T10:00:00.000Z','text','Registro') FROM n JOIN hosted_turns t ON t.id=?",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<80) INSERT INTO hosted_transcript(session_id,turn_id,entry_json) SELECT t.session_id,t.id,json_object('_tag','UserTranscriptEntry','id',printf('90000000-0000-4000-8000-%012d',i),'turnId',t.id,'occurredAt','2026-09-01T10:00:00.000Z','text',?) FROM n JOIN hosted_turns t ON t.id=?",
+        text,
         id
       )
     );
@@ -157,6 +158,28 @@ const compaction = Effect.gen(function* () {
   expect(yield* summary(first)).toEqual(firstSummary);
 });
 
+const oversizedTranscript = Effect.gen(function* () {
+  const { db, clock, midnight, providerCalls, run, seed, history } = yield* compactionJourney();
+  const before = midnight - 1000;
+  yield* clock(before);
+  yield* providerCalls("valid");
+  const oversized = yield* run(before);
+  yield* seed(oversized, "店".repeat(4000));
+  const retained = yield* history(oversized);
+  yield* run(before);
+  yield* run(before);
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 0 });
+  expect(yield* history(oversized)).toEqual(retained);
+
+  yield* native(() => db.exec("UPDATE hosted_agent_sessions SET active_ms=?", before - dayMs));
+  const later = yield* run(before);
+  yield* seed(later);
+  yield* run(before);
+  expect(yield* providerCalls()).toEqual({ calls: 1 });
+  expect(yield* history(later)).toEqual([]);
+});
+
 const pagedQuestions = Effect.gen(function* () {
   const { db, post, provider, user, start, proposal, now } = yield* journey();
 
@@ -234,5 +257,9 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "preserves the exact Transcript and prior summary for invalid and stale Compaction and renews three shared Session attempts at UTC midnight",
     () => compaction
+  );
+  test.effect(
+    "compacts a later Session on a day when an earlier Transcript was too large to send three times",
+    () => oversizedTranscript
   );
 });

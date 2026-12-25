@@ -10,6 +10,7 @@ night() { adb shell cmd uimode night "$1"; sleep 2; }
 both() { night no; shot "$1-claro"; night yes; shot "$1-oscuro"; night no; }
 flow() { timeout 120 maestro test --platform android -e APP_ID=$app -e "DEV_SERVER=$dev" "$1"; }
 tap() { printf 'appId: %s\n---\n- tapOn: "%s"\n' $app "$1" > /tmp/flows/tap.yaml; flow /tmp/flows/tap.yaml; }
+tap_id() { printf 'appId: %s\n---\n- tapOn:\n    id: "%s"\n' $app "$1" > /tmp/flows/tap.yaml; flow /tmp/flows/tap.yaml; }
 finger() { adb emu finger touch "$1"; sleep 1; adb emu finger remove; sleep 1; }
 remote() { timeout 60 bun cli/main.ts --remote "$@"; }
 front() { adb shell am start -n $app/.MainActivity; sleep "${1:-2}"; }
@@ -29,6 +30,15 @@ both 3-inicio
 remote open ajustes
 sleep 1
 both 4-ajustes
+tap_id unlock-setting
+shot 4b-huella-ajustes
+finger 1
+sleep 2
+both 4c-ajustes-apagado
+tap_id unlock-setting
+finger 1
+sleep 2
+shot 4d-ajustes-encendido
 
 reopen
 shot 5-al-abrir
@@ -70,8 +80,14 @@ adb pull /sdcard/minuto.mp4 "$out/"
 shot 13-abierto-otra-vez
 remote state > "$out/state.json"
 
-adb shell settings put system font_scale 2.0
-sleep 5
+for scale in 1.3 2.0; do
+  adb shell settings put system font_scale $scale
+  sleep 5
+  remote open inicio
+  remote period last-week
+  sleep 2
+  shot "14-inicio-texto-$scale"
+done
 remote open ajustes
 sleep 2
 shot 14-ajustes-texto-grande

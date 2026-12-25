@@ -8,7 +8,9 @@ import {
 const forwardMarker =
   /^(?:-{2,}\s*(?:forwarded message|mensaje reenviado|original message|mensaje original)\s*-{2,}|begin forwarded message:|inicio del mensaje reenviado:|_{10,})$/iu;
 
-const senderField = /^(?:from|de)\s*:\s*(.+)$/iu;
+const senderField = /^(?:from|de)\s*:\s*(\S.*)$/iu;
+
+const undecoratedField = /^[\s*]*([^\s*](?:.*[^\s*])?)/u;
 
 const quotePrefix = /^[\s>*]+/u;
 
@@ -17,7 +19,7 @@ const headerLines = 8;
 const captured = (pattern: Readonly<RegExp>, value: string): Option.Option<string> =>
   Option.fromNullishOr(pattern.exec(value)?.[1]);
 
-const mailboxToken = /"(?:[^"\\]|\\.)*"|\((?:[^()\\]|\\.)*\)|<[^<>]*>|[,;:]|[^\s"()<>,;:]+|\s+/gu;
+const mailboxToken = /"(?:[^"\\]|\\.)*"|\((?:[^()\\]|\\.)*\)|<[^<>]*>|[,;:]|[^\s"()<>,;:]+|\s+/guy;
 
 const addrSpec =
   /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*@[a-z0-9-]+(?:\.[a-z0-9-]+)*$/iu;
@@ -67,14 +69,18 @@ const quotedSenderIn = (text: string): Option.Option<string> => {
 
   return Option.flatMap(
     Arr.findFirst(header, (line) => captured(senderField, line)),
-    (field) => parseMailbox(field.replaceAll(/^[\s*]+|[\s*]+$/gu, ""))
+    (field) => Option.flatMap(captured(undecoratedField, field), parseMailbox)
   );
 };
 
+const withoutTags = (html: string): string => {
+  const end = html.lastIndexOf(">") + 1;
+
+  return html.slice(0, end).replaceAll(/<[^>]*>/gu, "") + html.slice(end);
+};
+
 const htmlLines = (html: string): string =>
-  html
-    .replaceAll(/<br\s*\/?>|<\/(?:div|p|tr|li|blockquote)>/giu, "\n")
-    .replaceAll(/<[^>]*>/gu, "")
+  withoutTags(html.replaceAll(/<br\s*\/?>|<\/(?:div|p|tr|li|blockquote)>/giu, "\n"))
     .replaceAll(/&lt;/giu, "<")
     .replaceAll(/&gt;/giu, ">")
     .replaceAll(/&quot;/giu, '"')

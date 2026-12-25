@@ -37,8 +37,13 @@ const binaryText = (bytes: ByteView): string =>
     String.fromCharCode(...bytes.subarray(index * byteChunk, (index + 1) * byteChunk))
   ).join("");
 
-const binaryBytes = (text: string): Uint8Array =>
-  Uint8Array.from(text, (character) => character.charCodeAt(0));
+const binaryBytes = (text: string): Uint8Array => {
+  const bytes = new Uint8Array(text.length);
+
+  for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index);
+
+  return bytes;
+};
 
 const unfold = (value: string): string => value.replaceAll(/\r\n(?=[ \t])/gu, "");
 
@@ -76,14 +81,20 @@ const relaxedHeader = (field: HeaderField): string =>
 const canonicalHeader = (field: HeaderField, method: Canonicalization): string =>
   method === "simple" ? field.raw : relaxedHeader(field);
 
-const canonicalBody = (body: string, method: Canonicalization): string => {
-  if (method === "simple") return body.replace(/(?:\r\n)*$/u, "") + "\r\n";
+const withoutTrailingBreaks = (text: string): string => {
+  let end = text.length;
 
-  const lines = body
-    .split("\r\n")
-    .map((line) => line.replaceAll(/[ \t]+/gu, " ").replace(/ $/u, ""))
-    .join("\r\n")
-    .replace(/(?:\r\n)*$/u, "");
+  while (end >= 2 && text.startsWith("\r\n", end - 2)) end -= 2;
+
+  return text.slice(0, end);
+};
+
+const canonicalBody = (body: string, method: Canonicalization): string => {
+  if (method === "simple") return withoutTrailingBreaks(body) + "\r\n";
+
+  const lines = withoutTrailingBreaks(
+    body.replaceAll(/[ \t]+/gu, " ").replaceAll(/ (?=\r\n|$)/gu, "")
+  );
 
   return lines.length === 0 ? "" : lines + "\r\n";
 };
@@ -137,16 +148,9 @@ const selectHeaders = (
   fields: ReadonlyArray<HeaderField>,
   names: ReadonlyArray<string>
 ): ReadonlyArray<HeaderField> => {
-  const used = new Set<HeaderField>();
+  const unused = Map.groupBy(fields, (field) => field.name);
 
-  return names.flatMap((name) => {
-    const field = fields.findLast((candidate) => candidate.name === name && !used.has(candidate));
-
-    if (field === undefined) return [];
-    used.add(field);
-
-    return [field];
-  });
+  return names.flatMap((name) => Option.toArray(Option.fromUndefinedOr(unused.get(name)?.pop())));
 };
 
 const withoutSignatureValue = (field: HeaderField): HeaderField => {
@@ -229,23 +233,23 @@ const verificationFor = (
       value.split(":").map((name) => name.trim().toLowerCase())
     );
 
-    const signedHeaders = selectHeaders(message.fields, names).map(
-      (header) => canonicalHeader(header, headerMethod) + "\r\n"
-    );
-
-    const signedData = binaryBytes(
-      signedHeaders.join("") + canonicalHeader(withoutSignatureValue(field), headerMethod)
-    );
-
     return {
-      complete: () => ({
-        domain,
-        selector: selector.toLowerCase(),
-        signedData,
-        signature,
-        bodyHash,
-        canonicalBody: binaryBytes(canonicalBody(message.body, bodyMethod)),
-      }),
+      complete: (): DkimVerification => {
+        const signedHeaders = selectHeaders(message.fields, names).map(
+          (header) => canonicalHeader(header, headerMethod) + "\r\n"
+        );
+
+        return {
+          domain,
+          selector: selector.toLowerCase(),
+          signedData: binaryBytes(
+            signedHeaders.join("") + canonicalHeader(withoutSignatureValue(field), headerMethod)
+          ),
+          signature,
+          bodyHash,
+          canonicalBody: binaryBytes(canonicalBody(message.body, bodyMethod)),
+        };
+      },
     };
   });
 

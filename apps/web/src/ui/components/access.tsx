@@ -1,10 +1,8 @@
-import {
-  ArrowLeft01Icon,
-  Mail01Icon,
-  Moon02Icon,
-  Sun03Icon,
-  WhatsappIcon,
-} from "@hugeicons/core-free-icons";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
+import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
+import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
+import WhatsappIcon from "@hugeicons/core-free-icons/WhatsappIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type ComponentProps, type JSX, type ReactNode, type RefCallback } from "react";
 import { fidyLogoUrl } from "@/ui/brand";

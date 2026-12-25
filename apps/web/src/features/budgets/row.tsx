@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { PencilIcon } from "@hugeicons/core-free-icons";
+import PencilIcon from "@hugeicons/core-free-icons/PencilIcon";
 import { Option } from "effect";
 import { type JSX } from "react";
 import type { SaveState } from "./model";

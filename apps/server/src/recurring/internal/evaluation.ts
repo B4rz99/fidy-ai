@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { Data, DateTime, Effect, Option, Schema } from "effect";
 import { UserContext, type UserId } from "~/identity/model.pure";
 import { RecurringTransactionFact } from "~/transactions/model.pure";
 import {
@@ -56,6 +56,10 @@ export type EvaluationStore = Readonly<{
 
 type Work = EvaluationStore;
 
+class EvaluationWithheld extends Data.TaggedError("EvaluationWithheld")<{
+  readonly reason: "group-facts-limit" | "series-limit" | "ambiguous-series";
+}> {}
+
 const jsonCodec = <Model extends Schema.Top>(
   schema: Model
 ): Schema.fromJsonString<Schema.toCodecJson<Model>> =>
@@ -73,6 +77,12 @@ export const decode = <Model extends Schema.Top>({
     Effect.mapError((cause) => new RecurringUnavailable({ cause: Option.some(cause) }))
   );
 
+const discardEvaluationFacts = (work: Work): Statement =>
+  statement(
+    "DELETE FROM recurring_evaluation_records WHERE kind IN ('fact','proposal') AND user_id = ?",
+    work.userId
+  );
+
 export const initialize = ({
   work,
   snapshot,
@@ -81,10 +91,7 @@ export const initialize = ({
   RecurringUnavailable
 > =>
   work.commit(snapshot.revision, [
-    statement(
-      "DELETE FROM recurring_evaluation_records WHERE kind IN ('fact','proposal') AND user_id = ?",
-      work.userId
-    ),
+    discardEvaluationFacts(work),
     statement(
       `INSERT INTO recurring_evaluation_records (kind,id,user_id,revision,phase,first_captured_at_ms,time_zone,cursor_at_ms,cursor_id,group_key,evaluated_revision) VALUES ('progress','progress',?,?,'scan',?,?,NULL,'','',0) ON CONFLICT(user_id,kind,id) DO UPDATE SET revision = excluded.revision, phase = 'scan', cursor_at_ms = NULL, cursor_id = '', group_key = '', first_captured_at_ms = excluded.first_captured_at_ms, time_zone = excluded.time_zone`,
       work.userId,
@@ -155,7 +162,7 @@ export const processGroup = ({
   group,
 }: Readonly<{ work: Work; progress: Progress; group: string }>): Effect.Effect<
   number,
-  RecurringUnavailable
+  RecurringUnavailable | EvaluationWithheld
 > =>
   Effect.gen(function* () {
     const raw = yield* work.select(
@@ -164,7 +171,7 @@ export const processGroup = ({
     );
 
     if (raw.length > maximumGroupFacts) {
-      return yield* new RecurringUnavailable({ cause: Option.none() });
+      return yield* new EvaluationWithheld({ reason: "group-facts-limit" });
     }
 
     const rows = yield* decode({ schema: Schema.Array(StringRow), input: raw });
@@ -199,7 +206,12 @@ export const processGroup = ({
     yield* work.commit(progress.revision, statements);
 
     return facts.length;
-  }).pipe(Effect.mapError((cause) => new RecurringUnavailable({ cause: Option.some(cause) })));
+  }).pipe(
+    Effect.catchTag(
+      "SchemaError",
+      (cause) => new RecurringUnavailable({ cause: Option.some(cause) })
+    )
+  );
 
 type Retained = Readonly<{
   series: RecurringSeries;
@@ -207,7 +219,9 @@ type Retained = Readonly<{
   evidence: typeof Evidence.Type;
 }>;
 
-const retainedSeries = (work: Work): Effect.Effect<ReadonlyArray<Retained>, RecurringUnavailable> =>
+const retainedSeries = (
+  work: Work
+): Effect.Effect<ReadonlyArray<Retained>, RecurringUnavailable | EvaluationWithheld> =>
   Effect.gen(function* () {
     const rows = yield* work.select(
       `SELECT series_json, evidence_json, reference_json FROM recurring_series WHERE user_id = ? LIMIT ${maximumSeries + 1}`,
@@ -215,7 +229,7 @@ const retainedSeries = (work: Work): Effect.Effect<ReadonlyArray<Retained>, Recu
     );
 
     if (rows.length > maximumSeries) {
-      return yield* new RecurringUnavailable({ cause: Option.none() });
+      return yield* new EvaluationWithheld({ reason: "series-limit" });
     }
 
     const stored = yield* decode({ schema: Schema.Array(StoredSeries), input: rows });
@@ -343,7 +357,7 @@ const retainedAssignments = ({
   retained: ReadonlyArray<Retained>;
 }>): Effect.Effect<
   ReadonlyArray<Pick<SeriesInput, "proposal" | "retained">>,
-  RecurringUnavailable
+  EvaluationWithheld
 > => {
   const assignments: Array<Pick<SeriesInput, "proposal" | "retained">> = [];
   const used = new Set<string>();
@@ -352,18 +366,21 @@ const retainedAssignments = ({
   for (const proposal of proposals) {
     const matches = retained.filter((old) => matchingRetained(proposal, old));
 
-    if (matches.length > 1) return Effect.fail(new RecurringUnavailable({ cause: Option.none() }));
+    if (matches.length > 1) {
+      return Effect.fail(new EvaluationWithheld({ reason: "ambiguous-series" }));
+    }
+
     const old = Option.fromUndefinedOr(matches[0]);
 
     if (Option.isSome(old) && used.has(old.value.series.id)) {
-      return Effect.fail(new RecurringUnavailable({ cause: Option.none() }));
+      return Effect.fail(new EvaluationWithheld({ reason: "ambiguous-series" }));
     }
 
     if (Option.isSome(old)) used.add(old.value.series.id);
     else retainedCount += 1;
 
     if (retainedCount > maximumSeries) {
-      return Effect.fail(new RecurringUnavailable({ cause: Option.none() }));
+      return Effect.fail(new EvaluationWithheld({ reason: "series-limit" }));
     }
 
     assignments.push({ proposal, retained: old });
@@ -375,7 +392,10 @@ const retainedAssignments = ({
 export const cutover = ({
   work,
   progress,
-}: Readonly<{ work: Work; progress: Progress }>): Effect.Effect<void, RecurringUnavailable> =>
+}: Readonly<{ work: Work; progress: Progress }>): Effect.Effect<
+  void,
+  RecurringUnavailable | EvaluationWithheld
+> =>
   Effect.gen(function* () {
     const rows = yield* work.select(
       `SELECT proposal_json AS value FROM (SELECT rowid,user_id,id AS proposal_key,proposal_json FROM recurring_evaluation_records WHERE kind='proposal') WHERE user_id = ? ORDER BY proposal_key LIMIT ${maximumSeries + 1}`,
@@ -383,7 +403,7 @@ export const cutover = ({
     );
 
     if (rows.length > maximumSeries) {
-      return yield* new RecurringUnavailable({ cause: Option.none() });
+      return yield* new EvaluationWithheld({ reason: "series-limit" });
     }
 
     const stored = yield* decode({ schema: Schema.Array(StringRow), input: rows });
@@ -414,13 +434,58 @@ export const cutover = ({
         work.userId,
         progress.revision
       ),
-      statement(
-        "DELETE FROM recurring_evaluation_records WHERE kind IN ('fact','proposal') AND user_id = ?",
-        work.userId
-      )
+      discardEvaluationFacts(work)
     );
     yield* work.commit(progress.revision, statements);
   });
+
+const withhold = ({
+  work,
+  progress,
+  reason,
+}: Readonly<{
+  work: Work;
+  progress: Progress;
+  reason: EvaluationWithheld["reason"];
+}>): Effect.Effect<number, RecurringUnavailable> =>
+  Effect.gen(function* () {
+    const current = yield* DateTime.now;
+    yield* work.commit(progress.revision, [
+      statement(
+        "UPDATE recurring_evaluation_records SET phase = 'complete', evaluated_at_ms = ? WHERE kind='progress' AND user_id = ? AND revision = ?",
+        current.epochMilliseconds,
+        work.userId,
+        progress.revision
+      ),
+      discardEvaluationFacts(work),
+    ]);
+    yield* Effect.logWarning({ message: "Recurring evaluation withheld", reason });
+
+    return 0;
+  });
+
+const detect = ({
+  work,
+  progress,
+}: Readonly<{ work: Work; progress: Progress }>): Effect.Effect<number, RecurringUnavailable> =>
+  Effect.gen(function* () {
+    const groups = yield* work.select(
+      "SELECT group_key AS value FROM (SELECT rowid,user_id,id,group_key,occurred_at_ms,fact_json FROM recurring_evaluation_records WHERE kind='fact') WHERE user_id = ? AND group_key > ? GROUP BY group_key ORDER BY group_key LIMIT 1",
+      [work.userId, progress.group_key]
+    );
+
+    const group = groups[0];
+
+    if (group === undefined) return yield* cutover({ work, progress }).pipe(Effect.as(0));
+
+    return yield* processGroup({
+      work,
+      progress,
+      group: (yield* decode({ schema: StringRow, input: group })).value,
+    });
+  }).pipe(
+    Effect.catchTag("EvaluationWithheld", ({ reason }) => withhold({ work, progress, reason }))
+  );
 
 export const advanceEvaluation = ({
   work,
@@ -448,18 +513,5 @@ export const advanceEvaluation = ({
 
     if (progress.phase === "complete") return 0;
 
-    const groups = yield* work.select(
-      "SELECT group_key AS value FROM (SELECT rowid,user_id,id,group_key,occurred_at_ms,fact_json FROM recurring_evaluation_records WHERE kind='fact') WHERE user_id = ? AND group_key > ? GROUP BY group_key ORDER BY group_key LIMIT 1",
-      [work.userId, progress.group_key]
-    );
-
-    const group = groups[0];
-
-    if (group === undefined) return yield* cutover({ work, progress }).pipe(Effect.as(0));
-
-    return yield* processGroup({
-      work,
-      progress,
-      group: (yield* decode({ schema: StringRow, input: group })).value,
-    });
+    return yield* detect({ work, progress });
   }).pipe(Effect.mapError((cause) => new RecurringUnavailable({ cause: Option.some(cause) })));

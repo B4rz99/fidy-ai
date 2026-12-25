@@ -17,6 +17,7 @@ import {
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
+import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, Inicio } from "@/navigation/routes";
 import type { SessionFailure, SessionState } from "@/session/contract";
@@ -127,6 +128,7 @@ type Deps = Readonly<{
   custody: BearerCustody["Service"];
   biometrics: Biometrics["Service"];
   answer: OfferAnswer["Service"];
+  dashboard: DashboardModel["Service"];
   navigator: Navigator["Service"];
   prompt: FiberHandle.FiberHandle<void, Unconfirmed>;
   presence: Ref.Ref<Presence>;
@@ -230,7 +232,7 @@ const open = (deps: Deps, registry: Registry): Effect.Effect<void> =>
       yield* deps.navigator.observe(Inicio.make({}));
 
       if (!hasSession) yield* deps.owner.endIfCurrent(registry);
-      else if (!isLoaded) yield* deps.owner.state;
+      else if (!isLoaded) yield* Effect.andThen(deps.owner.state, deps.dashboard.ensureLoaded);
     }).pipe(Effect.catch(() => publishTo(deps, registry, notConfirmed)));
 
     yield* afterPassing(deps, registry, { isOpening: !isLoaded, step });
@@ -366,6 +368,7 @@ export class AppLockModel extends Context.Service<
       custody: yield* BearerCustody,
       biometrics: yield* Biometrics,
       answer: yield* OfferAnswer,
+      dashboard: yield* DashboardModel,
       navigator: yield* Navigator,
       prompt: yield* FiberHandle.make<void, Unconfirmed>(),
       presence: yield* Ref.make<Presence>("active"),

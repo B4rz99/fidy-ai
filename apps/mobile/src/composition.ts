@@ -29,7 +29,8 @@ export const appCore: Layer.Layer<
   | RecoveryClipboard
   | Biometrics
   | OfferAnswer
-> = Layer.mergeAll(DashboardModel.layer, AuthenticationModel.layer, AppLockModel.layer).pipe(
+> = Layer.merge(AuthenticationModel.layer, AppLockModel.layer).pipe(
+  Layer.provideMerge(DashboardModel.layer),
   Layer.provideMerge(WebSessionOwner.layer),
   Layer.provideMerge(BearerTransport.layer),
   Layer.provide(BearerCustody.supplyingTransport)

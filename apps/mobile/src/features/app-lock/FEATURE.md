@@ -46,7 +46,7 @@ the lock. The only thing drawn over a screen is the cover.
   behind the blur. When the check is cancelled or fails, a sheet at the bottom brings the button that
   asks again and "Cerrar sesión". A cancelled check shows no notice. iOS shows its own "Cara no
   reconocida" with a retry, so Fidy's notice appears when the phone gives up. The picture stays until
-  the prompt is gone and, on opening, until the User is loaded. After five minutes away the app opens
+  the prompt is gone and, on opening, until Inicio has its data or shows that it could not load it. After five minutes away the app opens
   at the top of Inicio, with the data it had already loaded.
 - **Cover.** Only the logo and the tití, whenever Fidy is not in front, with unlock on or off. iOS
   also reports the app as inactive behind a system sheet: the screen that opened the biometric prompt

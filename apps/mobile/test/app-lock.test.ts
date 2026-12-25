@@ -241,6 +241,42 @@ it.layer(
     })
   );
 
+  it.effect("keeps the opening screen until Inicio has its data", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+      const answered = yield* Deferred.make<void>();
+      const { asked } = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+      const opening = yield* Effect.forkScoped(app.becomes("active"));
+
+      yield* asked;
+
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("Opening");
+
+      yield* Deferred.succeed(answered, undefined);
+
+      const opened = yield* Fiber.join(opening);
+
+      expect(opened.lock.screen).toBe("App");
+      expect(opened.dashboard._tag).toBe("Ready");
+      expect(opened.feed._tag).toBe("Ready");
+    })
+  );
+
+  it.effect("opens Inicio with its notice when its data cannot be loaded", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      proxy.answerNext(totalsPath, unavailable);
+
+      const opened = yield* app.becomes("active");
+
+      expect(opened.lock.screen).toBe("App");
+      expect(opened.dashboard._tag).toBe("Failed");
+    })
+  );
+
   it.effect("stays locked when an unlock from before five minutes away finishes later", () =>
     Effect.gen(function* () {
       const { app, time, finishes } = yield* openingPhone;

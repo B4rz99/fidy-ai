@@ -138,18 +138,16 @@ const rowPresenter = <Record extends TransactionPresentationRecord>({
     get dateLabel(): string {
       return dateFormatter.format(transaction.occurredAt.epochMilliseconds);
     },
-    get moneyText(): string {
-      return formatMoneyWithCode({
-        locale,
-        money: {
-          currency: transaction.money.currency,
-          amount:
-            transaction.direction === "outflow"
-              ? BigDecimal.negate(transaction.money.amount)
-              : transaction.money.amount,
-        },
-      });
-    },
+    moneyText: formatMoneyWithCode({
+      locale,
+      money: {
+        currency: transaction.money.currency,
+        amount:
+          transaction.direction === "outflow"
+            ? BigDecimal.negate(transaction.money.amount)
+            : transaction.money.amount,
+      },
+    }),
     occurredOnText: occurrenceText(occurredOnFormatter, transaction.occurredAt),
   });
 };

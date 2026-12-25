@@ -1,4 +1,7 @@
-import { ProxyEscape, ProxyFlushed, ProxyListening } from "./egress-proxy-report";
+import { taggedEnum } from "effect/Data";
+import type { ProxyReport } from "./egress-proxy-report";
+
+const { Escape, Flushed, Listening } = taggedEnum<typeof ProxyReport.Type>();
 
 const forbidden = 403;
 
@@ -18,7 +21,7 @@ const listener = Bun.listen({
   socket: {
     data: (socket, data): void => {
       const [requestLine = ""] = new TextDecoder().decode(data).split("\r\n", 1);
-      postMessage(ProxyEscape.make({ destination: destinationOf(requestLine) }));
+      postMessage(Escape({ destination: destinationOf(requestLine) }));
       socket.end(
         `HTTP/1.1 ${forbidden} Forbidden\r\nContent-Type: text/plain\r\nContent-Length: ${refusal.length}\r\nConnection: close\r\n\r\n${refusal}`
       );
@@ -27,7 +30,7 @@ const listener = Bun.listen({
 });
 
 addEventListener("message", (): void => {
-  postMessage(ProxyFlushed.make({}));
+  postMessage(Flushed());
 });
 
-postMessage(ProxyListening.make({ port: listener.port }));
+postMessage(Listening({ port: listener.port }));

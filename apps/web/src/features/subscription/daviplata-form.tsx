@@ -1,6 +1,7 @@
 import { SubscriptionIntroduction } from "@/ui/components/subscription-introduction";
 import { useAtomSet } from "@effect/atom-react";
-import { InformationCircleIcon, SquareLock02Icon } from "@hugeicons/core-free-icons";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
+import SquareLock02Icon from "@hugeicons/core-free-icons/SquareLock02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Redacted } from "effect";
 import { type FormEvent, type JSX, type RefCallback, useState } from "react";

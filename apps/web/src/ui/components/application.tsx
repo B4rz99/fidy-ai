@@ -1,5 +1,7 @@
 import "./settings.css";
-import { Moon02Icon, Shield01Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
+import Shield01Icon from "@hugeicons/core-free-icons/Shield01Icon";
+import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type ComponentProps, type JSX, type ReactNode } from "react";
 import { fidyLogoUrl } from "@/ui/brand";

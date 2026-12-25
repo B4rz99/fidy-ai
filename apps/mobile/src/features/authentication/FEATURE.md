@@ -3,7 +3,9 @@
 Login and signup with Apple (iOS only), Google or Microsoft, and login by approving a code in
 WhatsApp. `AuthenticationModel` owns `authenticationAtom` (Choosing, Waiting, StartingWhatsApp,
 WaitingForWhatsApp or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
-the model. `signedInAtom` decides whether the tabs or the login route show.
+the model. `signedInAtom` decides whether the tabs or the login route show. `providerSheetOpenAtom`
+is true while a provider's sheet is open; the [app lock](../app-lock/FEATURE.md) reads it to leave
+the login visible behind the sheet.
 
 - Choosing `login` or `signup` shows the same screen titled "Inicia sesión" or "Crea tu cuenta".
   Signup loads the server's signup Consent disclosure and keeps every provider disabled until the
@@ -59,13 +61,14 @@ the model. `signedInAtom` decides whether the tabs or the login route show.
   acceso" and asks the User to log in to check, because the account may exist and its recovery code
   is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
-  web, returns the User to login with "Tu sesión terminó".
+  web, returns the User to login with "Tu sesión terminó". So does an unlock that finds no stored
+  session on the phone.
 - "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the
   system authentication sheet, `apple-sign-in.adapter.ts` the native Apple sheet,
-  `whatsapp.adapter.ts` opens WhatsApp with React Native's `Linking`, and `external.adapter.ts` opens
-  external pages and copies recovery codes; `src/native/runtime.ts` supplies them to the native
+  and `external.adapter.ts` opens WhatsApp and web pages with React Native's `Linking` and copies
+  recovery codes; `src/native/runtime.ts` supplies them to the native
   runtime.
 - The fixture provider sheet used by `continue --as` is `provider-sheet.fixture.ts` in
   `src/commands/` and reaches only the headless runtime and the development bridge; store bundles

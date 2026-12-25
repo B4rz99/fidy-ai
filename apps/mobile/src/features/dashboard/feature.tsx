@@ -30,6 +30,8 @@ const selectPeriod = (period: DashboardPeriod): void =>
 const openCategory = (category: CategoryId): void =>
   run(withModel((model) => model.openCategory(category)));
 
+const openSettings = (): void => run(withModel((model) => model.openSettings));
+
 export const DashboardFeature = (): JSX.Element => {
   const state = useAtomValue(dashboardAtom);
   const feed = useAtomValue(feedAtom);
@@ -53,6 +55,7 @@ export const DashboardFeature = (): JSX.Element => {
       onSelectPeriod={selectPeriod}
       onOpenCategory={openCategory}
       onOpenHistory={openHistory}
+      onOpenSettings={openSettings}
     />
   );
 };

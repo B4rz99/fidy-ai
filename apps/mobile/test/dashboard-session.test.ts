@@ -19,7 +19,7 @@ import { Navigator } from "@/navigation/navigator";
 import { signedOut } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
-import { type HeadlessApp, nativeHttpClient } from "@/runtime";
+import { type HeadlessApp, nativeHttpClient, newPhone } from "@/runtime";
 import { type LocalServer, LocalServerProcess, localServer } from "./local-server";
 
 type Hold = Readonly<{
@@ -118,7 +118,7 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provideMerge(AppleSignIns.layer(server.fixtures)),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
-    Layer.provideMerge(SecureStorage.memory),
+    Layer.provideMerge(newPhone),
     Layer.provideMerge(faultyClient(faults)),
     Layer.provide(Layer.succeed(ApiOrigin, server.api))
   );

@@ -141,17 +141,17 @@ const storageSlowToWrite = Effect.gen(function* () {
 
       return memory.read;
     }),
-    write: (bearer) =>
+    write: (session) =>
       Effect.suspend(() => {
         observed.writes += 1;
 
-        if (observed.writes > 1) return memory.write(bearer);
+        if (observed.writes > 1) return memory.write(session);
 
         observed.pending = true;
 
         return Deferred.succeed(writing, undefined).pipe(
           Effect.andThen(Effect.never.pipe(Effect.interruptible, Effect.exit)),
-          Effect.andThen(memory.write(bearer)),
+          Effect.andThen(memory.write(session)),
           Effect.ensuring(
             Effect.sync(() => {
               observed.pending = false;
@@ -447,7 +447,7 @@ it.layer(
 
       const storage = SecureStorage.of({
         read: Effect.succeedNone,
-        write: (bearer) =>
+        write: ({ bearer }) =>
           Deferred.succeed(offered, bearer).pipe(
             Effect.andThen(Effect.fail(SessionFailure.make({ reason: "Unavailable" })))
           ),

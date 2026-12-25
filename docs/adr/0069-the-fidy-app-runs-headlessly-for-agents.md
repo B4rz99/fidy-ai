@@ -12,7 +12,8 @@ therefore built so its behavior runs without its UI.
 
 - **Behavior lives outside the screens.** Each app feature keeps its display state and actions in
   Effect Atoms with no React, React Native or Expo imports. Screens only render that state and call
-  those actions; native modules sit behind one Effect service in the feature that owns them.
+  those actions; native modules sit behind one Effect service in the feature that owns them, except
+  that an adapter which only reports system events calls the feature's model instead.
 - **The `fidy-app` CLI drives the app.** It boots the same runtime (WebSession owner, transport,
   feature state) under Bun against the local server, with in-memory secure storage and fake native
   services, and exposes each feature's declared commands with Schema arguments. Agents inspect

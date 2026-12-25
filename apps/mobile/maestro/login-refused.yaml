@@ -16,7 +16,7 @@ name: Login refused
 - tapOn: "Rechazar"
 - extendedWaitUntil:
     visible:
-      id: "authentication-notice"
+      id: "notice"
     timeout: 30000
 - assertVisible: "No pudimos iniciar sesión"
 - takeScreenshot: 03-login-refused

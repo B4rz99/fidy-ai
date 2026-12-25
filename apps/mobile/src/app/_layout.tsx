@@ -8,10 +8,14 @@ import { StatusBar } from "expo-status-bar";
 import { Effect } from "effect";
 import type { JSX } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { run } from "@/native/app-runtime";
+import { AppLockFeature } from "@/features/app-lock/feature";
+import { observeRoute, run } from "@/native/app-runtime";
 import { signedInAtom } from "@/features/authentication/model";
 import { AppProvider } from "@/native/provider";
+import { Ajustes } from "@/navigation/routes";
 import { usePalette } from "@/ui/theme";
+
+const observeSettings = (): void => observeRoute(Ajustes.make({}));
 
 const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
   Effect.tryPromise(step).pipe(
@@ -33,6 +37,19 @@ const AppStack = (): JSX.Element => {
     >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="ajustes"
+          listeners={{ focus: observeSettings }}
+          options={{
+            headerShown: true,
+            title: "",
+            headerBackTitle: "Inicio",
+            headerBackButtonDisplayMode: "minimal",
+            headerShadowVisible: false,
+            headerTintColor: palette.text,
+            headerStyle: { backgroundColor: palette.canvas },
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
@@ -52,7 +69,9 @@ export default function RootLayout(): JSX.Element {
     >
       <AppProvider>
         <StatusBar style="auto" />
-        <AppStack />
+        <AppLockFeature>
+          <AppStack />
+        </AppLockFeature>
       </AppProvider>
     </GestureHandlerRootView>
   ) : (

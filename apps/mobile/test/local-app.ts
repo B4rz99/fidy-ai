@@ -1,15 +1,19 @@
-import { Effect, Layer } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { Effect, Layer, Option } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { SecureStorage } from "@/session/secure-storage";
-import { type HeadlessApp, headlessAppStoringIn } from "@/runtime";
+import { type HeadlessApp, type Phone, headlessAppOn, newPhone } from "@/runtime";
 import type { LocalServer } from "./local-server";
 
 export const localApp = Effect.fn(function* (
   server: Pick<LocalServer, "api" | "fixtures">,
-  storage: Layer.Layer<SecureStorage> = SecureStorage.memory
+  kept: Layer.Layer<SecureStorage> | Layer.Layer<Phone> = SecureStorage.memory
 ) {
   const services = yield* Layer.build(
-    headlessAppStoringIn({ apiOrigin: server.api, fixtureOrigin: server.fixtures, storage })
+    headlessAppOn({
+      apiOrigin: server.api,
+      fixtureOrigin: server.fixtures,
+      phone: Layer.merge(newPhone, kept),
+    })
   );
 
   return <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
@@ -26,7 +30,20 @@ export const userStatus = Effect.fn(function* (server: Pick<LocalServer, "api">,
   return response.status;
 });
 
+export const endOnServer = Effect.fn(function* (server: Pick<LocalServer, "api">, bearer: string) {
+  const client = yield* HttpClient.HttpClient;
+
+  yield* client
+    .execute(
+      HttpClientRequest.post(new URL("/app/session/logout", server.api)).pipe(
+        HttpClientRequest.bearerToken(bearer)
+      )
+    )
+    .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+});
+
 export const storedBearer = SecureStorage.pipe(
   Effect.service,
-  Effect.flatMap((storage) => storage.read)
+  Effect.flatMap((storage) => storage.read),
+  Effect.map(Option.map(({ bearer }) => bearer))
 );

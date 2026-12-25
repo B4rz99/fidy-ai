@@ -1,23 +1,15 @@
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
 import { Platform } from "react-native";
-import { Navigator } from "@/navigation/navigator";
-import { type AppRoute, routeAt, tabs } from "@/navigation/routes";
-import { run } from "@/native/app-runtime";
+import { observeRoute } from "@/native/app-runtime";
+import { routeAt, tabs } from "@/navigation/routes";
 import { usePalette } from "@/ui/theme";
 import { fontFamily } from "@/ui/tokens";
 
 const segmentOf = (pathname: string): string => (pathname === "/" ? "index" : pathname.slice(1));
 
 const pathnameOf = (segment: string): string => (segment === "index" ? "/" : `/${segment}`);
-
-const observeRoute = (route: AppRoute): void =>
-  Navigator.pipe(
-    Effect.service,
-    Effect.flatMap((navigator) => navigator.observe(route)),
-    run
-  );
 
 const observeFocus: NonNullable<NativeTabsProps["screenListeners"]> = ({ route }) => ({
   focus: () =>

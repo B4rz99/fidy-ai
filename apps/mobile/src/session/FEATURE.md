@@ -2,8 +2,17 @@
 
 The app's WebSession owner. It starts an app pairing, runs the approval step its caller supplies,
 redeems the pairing, keeps the returned bearer in secure storage, projects the signed-in User into
-`sessionAtom`, and retires everything on logout. Secure storage supplies the bearer to transport
-through `BearerSource`.
+`sessionAtom`, and retires everything on logout. `BearerCustody` sits between secure storage and
+everything that uses the bearer, and supplies it to transport through `BearerSource`.
+
+- Custody stores the bearer with whether unlock protects it. `usable` returns a protected bearer
+  only after the User passed the check and while they have not been away for five minutes; transport and
+  the owner read that, and get none when secure storage cannot be read. `storedIgnoringGate` serves
+  two callers: logout, which must revoke the WebSession even when the app is locked, and the check
+  that refuses a second login. Both fail when secure storage cannot be read. `gate` never fails: it
+  answers from memory and the clocks with the last protection read. A new bearer is never protected.
+  The [app lock](../features/app-lock/FEATURE.md) tells custody when the User passes the check,
+  leaves Fidy and comes back.
 
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
@@ -33,7 +42,12 @@ through `BearerSource`.
 - Reading state while signed in reloads the User, so a `401` from server-side expiry, revocation,
   erasure or Consent withdrawal retires the session. If the server is unreachable, state keeps
   the last projection.
-- Retirement deletes the bearer and replaces the Atom registry, so no session-bound state survives.
+- Retirement deletes the bearer and then replaces the Atom registry, so no session-bound state
+  survives and nobody sees the new registry with the old bearer. A logout answered late retires only
+  the session it started from, and a `401` that arrives while the User logs out does not say that
+  the session ended.
+- `startedByLoginAtom` says that this run's session came from a login or signup, not from storage. The
+  app lock offers unlock only then.
 
 Headlessly, secure storage is in memory. The command catalog's `LoginApproval` approves pairings
 through `login-approval.fixture.ts`; the owner never sees fixture names. On a device,

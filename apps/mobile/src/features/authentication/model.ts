@@ -64,6 +64,8 @@ export const authenticationAtom = Atom.make<AuthenticationState>(choosingLogin).
   Atom.keepAlive
 );
 
+export const providerSheetOpenAtom = Atom.make(false).pipe(Atom.keepAlive);
+
 export const recoveryCodeAtom = Atom.make(
   Option.none<Redacted.Redacted<BackupRecoveryCode>>()
 ).pipe(Atom.keepAlive);
@@ -294,6 +296,25 @@ const startSignIn = Effect.fnUntraced(function* (
   yield* Fiber.await(fiber);
 });
 
+const reportedSurfaces = (
+  owner: Owner,
+  registry: AtomRegistry.AtomRegistry,
+  { sheet, apple }: ProviderSurfaces
+): ProviderSurfaces => {
+  const reported = <A, E>(open: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    owner
+      .writeIfCurrent(registry, providerSheetOpenAtom, true)
+      .pipe(
+        Effect.andThen(open),
+        Effect.ensuring(owner.writeIfCurrent(registry, providerSheetOpenAtom, false))
+      );
+
+  return {
+    sheet: { open: (url) => reported(sheet.open(url)) },
+    apple: { signIn: (nonce) => reported(apple.signIn(nonce)) },
+  };
+};
+
 const continueWithProvider = (
   { owner, client, apiOrigin }: Dependencies,
   attempts: Attempts
@@ -323,7 +344,16 @@ const continueWithProvider = (
     const approverWith =
       ({ registry }: SignInView): PairingApprover =>
       (pairing) =>
-        approveWithProvider({ client, apiOrigin, surfaces, provider, ...attempt }, pairing).pipe(
+        approveWithProvider(
+          {
+            client,
+            apiOrigin,
+            surfaces: reportedSurfaces(owner, registry, surfaces),
+            provider,
+            ...attempt,
+          },
+          pairing
+        ).pipe(
           Effect.flatMap(
             Option.match({ onNone: () => Effect.void, onSome: showRecoveryCode(registry) })
           )

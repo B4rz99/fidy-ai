@@ -91,6 +91,10 @@ lock_after_a_minute
 shot 2-foco-0
 windows 2-bloqueo
 focus 2-foco 3
+unlock
+shot 2-desplazado-tras-bloqueo
+state 2-desplazado-tras-bloqueo
+lock_after_a_minute
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 top 2-atras-en-el-bloqueo
@@ -99,7 +103,7 @@ front 3
 shot 2-vuelta-tras-atras
 state 2-vuelta-tras-atras
 unlock
-shot 2-desplazado-tras-bloqueo
+shot 2-inicio-tras-atras
 
 adb root
 sleep 5
@@ -164,6 +168,14 @@ adb shell input tap 540 1900
 sleep 2
 shot 4-dividida-toque-abajo
 state 4-dividida-toque-abajo
+adb shell settings put system font_scale 1.3
+sleep 8
+shot 4-dividida-otra-letra
+state 4-dividida-otra-letra
+adb shell settings put system font_scale 1.0
+sleep 8
+shot 4-dividida-letra-de-vuelta
+state 4-dividida-letra-de-vuelta
 adb shell input keyevent KEYCODE_SLEEP
 sleep 5
 adb shell input keyevent KEYCODE_WAKEUP
@@ -180,8 +192,17 @@ shot 4-dividida-un-minuto-despues
 adb shell input tap 540 600
 sleep 3
 state 4-dividida-toque-tras-un-minuto
-split exitSplitScreen "$settings" >> "$out/dividida.txt" 2>&1
-sleep 3
+tap 'Cancelar'
+sleep 1
+shot 4-dividida-bloqueada
+animations 1
+record 4-dividida-crece 8
+split exitSplitScreen "$(task_of com.obarbozaa.fidy)" >> "$out/dividida.txt" 2>&1
+sleep 4
+recorded 4-dividida-crece
+shot 4-dividida-crecida
+state 4-dividida-crecida
+animations 0
 
 animations 1
 reopen

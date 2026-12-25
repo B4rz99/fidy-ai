@@ -177,6 +177,18 @@ it("canonicalizes an empty body as an empty relaxed value and one newline for si
   expect(Array.from(simple.canonicalBody)).toEqual(bytesOf("\r\n"));
 });
 
+it("keeps every line break before the last content line of a large body", () => {
+  const breaks = "\r\n".repeat(250_000);
+
+  for (const method of ["simple/simple", "relaxed/relaxed"]) {
+    const verification = onlyVerification(
+      signedRaw(signatureTags(tag("c", method)), undefined, `${breaks}x${breaks}`)
+    );
+
+    expect(new TextDecoder().decode(verification.canonicalBody) === `${breaks}x\r\n`).toBe(true);
+  }
+});
+
 it("defaults signatures without a c tag to simple header and body canonicalization", () => {
   const simpleFrom = "From:  Sender   <sender@example.com>  ";
   const simpleSubject = "Subject:  Hola   mundo  ";
@@ -274,6 +286,18 @@ it("selects signed headers in h-tag order, handles duplicates and ignores absent
   expect(new TextDecoder().decode(spaced.signedData)).toContain(
     "from:Sender <sender@example.com>\r\nsubject:Hola\r\n"
   );
+});
+
+it("selects every occurrence of a header repeated thousands of times", () => {
+  const values = Array.from({ length: 60_000 }, (_, index) => `x:${index}`);
+  const names = ["from", ...values.map(() => "x")].join(":");
+
+  const verification = onlyVerification(
+    signedRaw(signatureTags(tag("h", names)), ["From: Sender <sender@example.com>", ...values])
+  );
+
+  const signed = new TextDecoder().decode(verification.signedData).split("\r\n");
+  expect(signed.slice(1, -1).join() === values.toReversed().join()).toBe(true);
 });
 
 it("unfolds folded header values before reading the From mailbox", () => {

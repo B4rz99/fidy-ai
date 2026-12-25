@@ -10,7 +10,7 @@ const key = (overrides: Partial<Parameters<typeof devClientCacheKey>[0]> = {}): 
     recipe: developmentBuild,
     runnerOs: "Linux",
     fingerprintJson: fingerprint(nativeHash),
-    appConfig: "export default config;",
+    appConfigSource: "export default config;",
     ...overrides,
   });
 
@@ -32,8 +32,10 @@ describe("Android development client cache key", () => {
     ).not.toBe(key());
   });
 
-  it("separates clients whose app config generates different native code", () => {
-    expect(key({ appConfig: "export default withMainActivity(config, edit);" })).not.toBe(key());
+  it("separates clients when the source of the app config changes", () => {
+    expect(key({ appConfigSource: "export default withMainActivity(config, edit);" })).not.toBe(
+      key()
+    );
   });
 
   it("refuses to form a shared key when the fingerprint or runner is missing", () => {

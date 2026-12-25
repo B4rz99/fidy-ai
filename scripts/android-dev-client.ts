@@ -27,7 +27,7 @@ export const devClientCacheKey = (
     recipe: BuildRecipe;
     runnerOs: string;
     fingerprintJson: string;
-    appConfig: string;
+    appConfigSource: string;
   }>
 ): string => {
   const { hash } = Schema.decodeSync(Schema.fromJsonString(NativeFingerprint))(
@@ -36,12 +36,12 @@ export const devClientCacheKey = (
 
   const runnerOs = Schema.decodeSync(RunnerOs)(input.runnerOs);
 
-  const recipe = new Bun.CryptoHasher("sha256")
-    .update(JSON.stringify([input.recipe, input.appConfig]))
+  const buildInputs = new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify([input.recipe, input.appConfigSource]))
     .digest("hex")
     .slice(0, recipeDigestLength);
 
-  return `${runnerOs}-android-dev-client-${recipe}-${hash}`;
+  return `${runnerOs}-android-dev-client-${buildInputs}-${hash}`;
 };
 
 const mobileRoot = new URL("../apps/mobile/", import.meta.url).pathname;
@@ -86,12 +86,12 @@ const nativeFingerprint = (): string =>
 const cacheKey = (): Promise<string> =>
   Bun.file(`${mobileRoot}app.config.ts`)
     .text()
-    .then((appConfig) =>
+    .then((appConfigSource) =>
       devClientCacheKey({
         recipe: developmentBuild,
         runnerOs: Bun.env.RUNNER_OS ?? "",
         fingerprintJson: nativeFingerprint(),
-        appConfig,
+        appConfigSource,
       })
     );
 

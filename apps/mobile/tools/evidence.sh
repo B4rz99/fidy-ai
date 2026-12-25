@@ -34,7 +34,7 @@ unlock() {
     remote state | grep -q '"screen":"App"' && return
   done
 }
-lock_after_a_minute() { elsewhere; sleep 65; front 3; tap 'Cancelar'; sleep 1; }
+lock_after_five_minutes() { elsewhere; sleep 305; front 3; }
 task_of() { adb shell am stack list | grep -oE "taskId=[0-9]+: $1/" | grep -oE '[0-9]+' | head -1; }
 refuse() { for attempt in 1 2 3 4 5; do finger 2; done; sleep 2; }
 windows() {
@@ -53,50 +53,38 @@ animations() {
 split() { adb shell dumpsys activity service SystemUIService WMShell splitscreen "$@"; }
 
 flow maestro/login.yaml
-both 0-oferta
-tap 'Activar .*'
-refuse
-both 0-oferta-aviso
-sleep 32
 tap 'Activar .*'
 finger 1
 sleep 3
-shot 1-inicio
-tap 'Este mes.*'
+remote open ajustes
+sleep 2
+adb shell input tap 400 492
+sleep 2
+shot 1-ajustes-toque-en-la-fila
+state 1-ajustes-toque-en-la-fila
+tap_id unlock-setting
 sleep 1
-shot 1-menu-abierto
-lock_after_a_minute
-shot 1-menu-bajo-el-bloqueo
-state 1-menu-bajo-el-bloqueo
-unlock
-shot 1-menu-despues
-
-link() { adb shell am start -a android.intent.action.VIEW -d "$1"; sleep "${2:-3}"; }
-link fidy://x
-shot 2-enlace-x
-state 2-enlace-x
-link fidy://ajustes
-shot 2-enlace-ajustes
-state 2-enlace-ajustes
-elsewhere
-sleep 65
-link fidy://x
+shot 1-ajustes-toque-en-el-interruptor
+tap 'Cancelar'
+reopen
+shot 2-preguntando
+state 2-preguntando
 tap 'Cancelar'
 sleep 1
-shot 2-enlace-x-tras-un-minuto
-state 2-enlace-x-tras-un-minuto
+both 2-cancelado
+state 2-cancelado
+tap 'Desbloquear con .*'
+refuse
+both 2-fallo
+state 2-fallo
+sleep 32
+adb shell settings put system font_scale 2.0
+sleep 6
+shot 2-letra-enorme
+adb shell settings put system font_scale 1.0
+sleep 6
 unlock
-shot 2-tras-enlace
-lock_after_a_minute
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-top 2-atras-en-el-bloqueo
-shot 2-atras-en-el-bloqueo
-front 3
-shot 2-vuelta-tras-atras
-state 2-vuelta-tras-atras
-unlock
-shot 2-inicio-tras-atras
+shot 2-inicio
 
 adb root
 sleep 5
@@ -116,216 +104,63 @@ front 3
 unlock
 remote open inicio
 sleep 1
-shot 3-antes-de-recientes
-adb shell input keyevent KEYCODE_APP_SWITCH
-sleep 1
-shot 3-recientes-1s
-state 3-recientes
-sleep 4
-shot 3-recientes-5s
-top 3-recientes
+animations 1
+reopen
+record 3-abrir 10
+sleep 2
+finger 1
+recorded 3-abrir
+elsewhere
+sleep 240
 front 3
-shot 3-de-vuelta
-state 3-de-vuelta
-adb shell input swipe 540 900 540 1900 300
-sleep 1
-tap 'Este mes.*'
-sleep 1
-shot 3-menu-antes-de-recientes
-adb shell input keyevent KEYCODE_APP_SWITCH
-sleep 3
-shot 3-recientes-con-menu
-state 3-recientes-con-menu
-windows 3-recientes-con-menu
-front 3
-shot 3-menu-de-vuelta
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-front 2
+shot 3-a-los-cuatro-minutos
+state 3-a-los-cuatro-minutos
+elsewhere
+sleep 305
+record 3-volver 12
+front 4
+finger 1
+recorded 3-volver
+state 3-volver
 
 elsewhere
 sleep 2
-adb shell am stack list > "$out/tareas.txt"
 settings=$(task_of com.android.settings)
 front 3
 split moveToSideStage "$settings" 1 > "$out/dividida.txt" 2>&1
 sleep 4
 shot 4-dividida
 state 4-dividida
-top 4-dividida
-adb shell input tap 540 600
-sleep 2
-shot 4-dividida-toque-arriba
-state 4-dividida-toque-arriba
 adb shell input tap 540 1900
 sleep 2
-shot 4-dividida-toque-abajo
-state 4-dividida-toque-abajo
-adb shell settings put system font_scale 1.3
-sleep 8
-shot 4-dividida-otra-letra
-state 4-dividida-otra-letra
-adb shell settings put system font_scale 1.0
-sleep 8
-shot 4-dividida-letra-de-vuelta
-state 4-dividida-letra-de-vuelta
-adb shell input keyevent KEYCODE_SLEEP
-sleep 5
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard
-sleep 2
-adb shell input text 1111
-adb shell input keyevent KEYCODE_ENTER
-sleep 5
-shot 4-dividida-tras-apagar
-state 4-dividida-tras-apagar
-top 4-dividida-tras-apagar
-sleep 62
-shot 4-dividida-un-minuto-despues
-adb shell input tap 540 600
+shot 4-dividida-usando-la-otra
+state 4-dividida-usando-la-otra
+record 4-dividida-recientes 8
+adb shell input keyevent KEYCODE_APP_SWITCH
 sleep 3
-state 4-dividida-toque-tras-un-minuto
-tap 'Cancelar'
-sleep 1
-shot 4-dividida-bloqueada
-animations 1
-record 4-dividida-crece 8
+shot 4-dividida-recientes
+state 4-dividida-recientes
+recorded 4-dividida-recientes
+front 3
 split exitSplitScreen "$(task_of com.obarbozaa.fidy)" >> "$out/dividida.txt" 2>&1
 sleep 4
-recorded 4-dividida-crece
-shot 4-dividida-crecida
-state 4-dividida-crecida
-animations 0
-
-animations 1
-reopen
-pid=$(api_pid)
-(adb shell screenrecord --bit-rate 8000000 --time-limit 40 /sdcard/abrir.mp4) & recording=$!
-sleep 3
-kill -STOP "$pid"
-finger 1
-sleep 4
-shot 5-abriendo
-kill -CONT "$pid"
-wait $recording
-adb pull /sdcard/abrir.mp4 "$out/5-abrir.mp4"
-shot 5-abierto
-state 5-abierto
-tap 'Este mes.*'
-sleep 1
-record 5-recientes 10
-adb shell input keyevent KEYCODE_APP_SWITCH
-sleep 4
 front 3
-recorded 5-recientes
-tap 'Este mes.*'
-sleep 1
-elsewhere
-sleep 65
-record 5-bloquear-y-desbloquear 14
-front 5
-shot 5-bloqueo-con-animaciones
-finger 1
+shot 4-de-vuelta
+state 4-de-vuelta
+adb shell input keyevent KEYCODE_APP_SWITCH
 sleep 3
-recorded 5-bloquear-y-desbloquear
-shot 5-desbloqueado-con-animaciones
-state 5-desbloqueado-con-animaciones
-animations 0
-
-remote open ajustes
-sleep 2
-both 6-ajustes
-(adb shell screenrecord --bit-rate 8000000 --time-limit 8 /sdcard/interruptor.mp4) & recording=$!
-sleep 1
-adb shell input tap 980 492
-sleep 3
-adb shell input keyevent KEYCODE_BACK
-wait $recording
-adb pull /sdcard/interruptor.mp4 "$out/6-interruptor.mp4"
-state 6-interruptor-cancelado
-tap_id unlock-setting
-finger 1
-sleep 2
-both 6-ajustes-apagado
-state 6-ajustes-apagado
-tap_id unlock-setting
-finger 1
-sleep 2
-for size in 1.0 2.0; do
-  adb shell settings put system font_scale $size
-  adb shell wm density 540
-  sleep 5
-  remote open ajustes
-  sleep 2
-  shot "6-ajustes-320-$size"
-done
-reopen
-tap 'Cancelar'
-sleep 1
-shot 7-bloqueo-320-2.0
-adb shell settings put system font_scale 1.0
-adb shell wm density reset
-sleep 5
+shot 4-recientes
+state 4-recientes
+front 3
 
 reopen
 tap 'Cancelar'
 sleep 1
-both 7-bloqueo
-tap 'Desbloquear con .*'
-refuse
-both 7-bloqueo-aviso
-sleep 32
-adb shell settings put system font_scale 1.3
-sleep 6
-shot 7-bloqueo-cambio-de-letra
-state 7-bloqueo-cambio-de-letra
-adb shell settings put system font_scale 1.0
-sleep 6
-shot 7-bloqueo-letra-de-vuelta
-unlock
-remote open ajustes
-sleep 15
-adb reverse --remove tcp:4176
-tap_id logout
-sleep 4
-both 8-ajustes-cerrar-sesion-fallo
-state 8-ajustes-cerrar-sesion-fallo
-adb reverse tcp:4176 tcp:4176
-lock_after_a_minute
-pid=$(api_pid)
-kill -STOP "$pid"
-tap 'Cerrar sesión'
-both 8-cerrando-sesion
-sleep 14
-both 8-cerrar-sesion-fallo
-kill -CONT "$pid"
+record 5-cerrar-sesion 15
 sleep 2
-unlock
-sleep 4
-shot 8-login
-flow maestro/login.yaml
-tap 'Activar .*'
-finger 1
-sleep 3
-remote open inicio
-sleep 2
-shot 8-inicio-antes-de-salir
-animations 1
-lock_after_a_minute
-record 8-cerrar-sesion 30
-sleep 4
 adb shell input tap 540 2246
-recorded 8-cerrar-sesion
-shot 8-login-desde-el-bloqueo
-state 8-login-desde-el-bloqueo
+recorded 5-cerrar-sesion
+shot 5-login
+state 5-login
 animations 0
-adb shell locksettings clear --old 1111
-sleep 2
-flow maestro/login.yaml
-sleep 2
-shot 9-sin-huella-inicio
-remote open ajustes
-sleep 2
-both 9-sin-huella-ajustes
-state 9-sin-huella
 exit 0

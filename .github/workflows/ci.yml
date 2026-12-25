@@ -24,7 +24,7 @@ jobs:
       unit: ${{ steps.plan.outputs.unit }}
       cli-native-package: ${{ steps.plan.outputs.cli-native }}
       cli-native-harness: ${{ steps.plan.outputs.cli-native-harness }}
-      cli-candidate-systems: ${{ steps.plan.outputs.cli-candidate-systems }}
+      cli-macos: ${{ steps.plan.outputs.cli-macos }}
       mobile-android: ${{ steps.plan.outputs.mobile-android }}
       cloudflare-adapters: ${{ steps.plan.outputs.cloudflare-adapters }}
       cloudflare-infra: ${{ steps.plan.outputs.cloudflare-infra }}
@@ -511,7 +511,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.cli-candidate-systems) }}
+        os: ${{ fromJSON(needs.changes.outputs.cli-macos == 'true' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -627,7 +627,7 @@ jobs:
           retention-days: 1
 
   cli-native:
-    needs: cli-native-package
+    needs: [changes, cli-native-package]
     if: ${{ needs.cli-native-package.outputs.native-stores == 'true' }}
     name: CLI native store (${{ matrix.os }})
     timeout-minutes: 5
@@ -635,7 +635,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.cli-macos == 'true' && '["macos-15-intel","windows-latest"]' || '["windows-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

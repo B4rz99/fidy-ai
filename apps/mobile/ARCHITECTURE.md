@@ -14,7 +14,7 @@ to the server through the same public client declarations as the web and CLI. Re
 | `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                            |
 | `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                                      |
 | `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                         |
-| `src/commands`   | The command catalog, fixture login approval and fixture provider sheet shared by tests, the CLI and remote mode |
+| `src/commands`   | The command catalog plus the login, provider, Apple and WhatsApp fixtures, shared by tests, CLI and remote mode |
 | `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                     |
 | `src/bridge`     | The development-only remote bridge that runs catalog commands sent by `fidy-app --remote`                       |
 | `src/native`     | Native composition only: runtime, entry, provider, bridge loader, host and polyfills                            |
@@ -59,6 +59,8 @@ bun run fidy-app seed --as alice --ledger full
 bun run fidy-app intent signup
 bun run fidy-app consent accept
 bun run fidy-app continue google --as new
+bun run fidy-app continue whatsapp --as alice
+bun run fidy-app cancel
 bun run fidy-app saved
 ```
 
@@ -68,7 +70,9 @@ script. The same seam seeds a fixture User's ledger for screens that need data:
 server run; `history` has more transactions than one page).
 `continue <provider> --as` runs the real provider login: the local server's fixture provider
 plays Apple, Google or Microsoft and approves as the named User (`new` signs up, `deny` refuses,
-`dismiss` closes the sheet). See the [authentication feature](src/features/authentication/FEATURE.md).
+`dismiss` closes the sheet). `continue whatsapp --as` sends the WhatsApp message and taps the matching
+number as `alice` or `bob`; `dismiss` leaves the app waiting with its code, and `cancel` returns to
+login. See the [authentication feature](src/features/authentication/FEATURE.md).
 `LoginApproval` supplies that approval step to the WebSession owner, which then redeems the pairing
 exactly as in production. Stopping `dev:app` and running `fidy-app --remote period this-month` shows
 the Dashboard failure state.
@@ -86,8 +90,10 @@ bun run fidy-app --remote open inicio
 bun run fidy-app --remote state
 ```
 
-`bun run smoke ios` (or `android`) drives login, a refused login, Inicio and signup through the
-real screens with Maestro; on a simulator the system sheet opens the local fixture provider.
+`bun run smoke ios` (or `android`) drives login, a refused login, Inicio, WhatsApp login, a WhatsApp
+login refused with another number, and signup through the real screens with Maestro; on a simulator the
+system sheet opens the local fixture provider. Simulators have no WhatsApp, so its button opens the browser; the flow returns to the app and
+approves the code on screen through the fixture server.
 
 The CLI listens on `127.0.0.1:4178`; the app's bridge connects to it, runs the command and replies
 with the same `AppState` as headless mode. Login approval is forwarded back to the CLI, which

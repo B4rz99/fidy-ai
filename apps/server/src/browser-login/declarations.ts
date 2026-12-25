@@ -1,101 +1,37 @@
 import { logoutEverywhereEndpoint, logoutWebSessionEndpoint } from "~/web-session/declarations";
 import {
-  BrowserLoginPairingId,
+  BrowserLoginPublicCode,
   StartedBrowserLoginPairing,
   browserLoginPollingIntervalSeconds,
 } from "./model.pure";
-import { type Brand, Schema } from "effect";
+import { type Brand, Option, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import { WebSessionBearer } from "~/web-session/model.pure";
-import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { UtcTimestamp } from "~/kernel/time.pure";
-import { AppProviderAuthenticationGroup } from "~/provider-authentication/declarations";
-
 import {
-  type CanonicalRejectedFailure,
-  NextOperations,
-  OperationResponse,
-  omittedTag,
-} from "~/public-http/declarations";
-import { operationPolicy, verifiedWhatsAppHostedOnly } from "~/canonical-policy/declarations";
+  AppProviderAuthenticationGroup,
+  fidyWhatsAppUrl,
+} from "~/provider-authentication/declarations";
 
-export const browserLoginApprovalOperation = CanonicalOperationId.make(
-  "browserLogin.approvePairing"
-);
+const approvalMessagePrefix = "Aprueba el código de inicio de sesión ";
 
-export const browserLoginApprovalGenericMessage =
-  "This pairing is no longer valid. Start again." as const;
+export const browserLoginApprovalMessage = (publicCode: string): string =>
+  approvalMessagePrefix + publicCode;
 
-export class BrowserLoginPairingApprovalRejected
-  extends Schema.Error<
-    BrowserLoginPairingApprovalRejected,
-    Brand.Brand<"BrowserLoginPairingApprovalRejected">
-  >("BrowserLoginPairingApprovalRejected")(
-    {
-      ...omittedTag("BrowserLoginPairingApprovalRejected"),
-      error: Schema.Struct({
-        code: Schema.Literal("validation_failed"),
-        message: Schema.Literal(browserLoginApprovalGenericMessage),
-      }),
-      next: NextOperations,
-    },
-    { httpApiStatus: 400 }
-  )
-  implements CanonicalRejectedFailure
-{
-  readonly canonicalOutcome = "rejected" as const;
-}
+export const browserLoginApprovalUrl = (publicCode: string): string =>
+  `${fidyWhatsAppUrl}?text=${encodeURIComponent(browserLoginApprovalMessage(publicCode))}`;
 
-export class BrowserLoginPairingApprovalRateLimited
-  extends Schema.Error<
-    BrowserLoginPairingApprovalRateLimited,
-    Brand.Brand<"BrowserLoginPairingApprovalRateLimited">
-  >("BrowserLoginPairingApprovalRateLimited")(
-    {
-      ...omittedTag("BrowserLoginPairingApprovalRateLimited"),
-      error: Schema.Struct({
-        code: Schema.Literal("rate_limited"),
-        message: Schema.Literal(browserLoginApprovalGenericMessage),
-        retryAfterSeconds: Schema.Int.check(Schema.isGreaterThan(0)),
-      }),
-      next: NextOperations,
-    },
-    { httpApiStatus: 429 }
-  )
-  implements CanonicalRejectedFailure
-{
-  readonly canonicalOutcome = "rejected" as const;
-}
+const decodePublicCode = Schema.decodeUnknownOption(BrowserLoginPublicCode);
 
-export const ApproveBrowserLoginPairingPayload = Schema.Struct({
-  publicCode: Schema.String,
-}).annotate({ identifier: "ApproveBrowserLoginPairingPayload" });
+export const readBrowserLoginApprovalMessage = (
+  text: string
+): Option.Option<BrowserLoginPublicCode> => {
+  const message = text.trim();
 
-export const BrowserLoginPairingApproval = Schema.Struct({
-  pairingId: BrowserLoginPairingId,
-  expiresAt: UtcTimestamp,
-}).annotate({ identifier: "BrowserLoginPairingApproval" });
-
-export const BrowserLoginGroup = HttpApiGroup.make("browserLogin").add(
-  HttpApiEndpoint.post("approvePairing", "/browser-login/pairings/approve", {
-    payload: ApproveBrowserLoginPairingPayload,
-    success: OperationResponse(BrowserLoginPairingApproval),
-    error: [BrowserLoginPairingApprovalRejected, BrowserLoginPairingApprovalRateLimited],
-  })
-    .annotate(
-      OpenApi.Description,
-      "Approve the displayed browser pairing code for this User. The host requires exact explicit " +
-        "confirmation before execution; the code is public and is never a browser credential."
-    )
-    .annotateMerge(
-      operationPolicy({
-        access: verifiedWhatsAppHostedOnly,
-        requiredTier: "free",
-        agentConfirmation: "required",
-        kind: "mutation",
-      })
-    )
-);
+  return message.startsWith(approvalMessagePrefix)
+    ? decodePublicCode(message.slice(approvalMessagePrefix.length))
+    : Option.none();
+};
 
 const browserLoginUnavailableError = {
   code: "rate_limited",

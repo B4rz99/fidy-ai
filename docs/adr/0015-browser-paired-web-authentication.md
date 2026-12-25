@@ -39,8 +39,11 @@ approval operation:
 
 - Provider Authentication verifies the established ProviderCredential and approves the pairing for
   its stable User; no email code or WhatsApp association is required for returning provider login.
-- WhatsApp approval is a canonical mutation whose caller input is only the public code; resolved
-  WhatsAppIdentity supplies the stable UserId and exact hosted confirmation is required.
+- WhatsApp approval takes two messages. Sending the public code only asks Fidy for a confirmation:
+  Fidy answers with three two-digit numbers as reply buttons, in an order drawn at random for each
+  request, and only the starting browser or app shows which one matches. Tapping the matching number
+  approves the pairing for the UserId of the resolved WhatsAppIdentity; tapping another number ends
+  the pairing.
 - Email authentication verifies a short-lived purpose-bound proof for the existing
   VerifiedEmailCredential and the live pairing private verifier before approval.
 - Support recovery verifies the digest-only BackupRecoveryCode through an authenticated operator CLI
@@ -67,6 +70,11 @@ surviving a total Kapso, Meta, or Resend compromise remains out of scope.
   session issuance, revocation, and freshness semantics.
 - **A newly supplied email or phone during recovery:** rejected because it proves no relationship to
   the existing User.
+- **Approving from the WhatsApp message alone, or from one «Confirmar» button:** rejected because a
+  person tricked into sending the prefilled message, or into tapping without reading, would sign in
+  whoever started the pairing. Only the screen that started it shows which number matches. A guess
+  still succeeds one time in three, and whoever started the pairing knows the number at once, so
+  they can tell the person which one to tap.
 - **Mandatory passkey:** deferred because it adds another enrollment and recovery lifecycle beyond
   the MVP threat model.
 
@@ -91,6 +99,7 @@ Browser proof consumption is single-use and atomic with the exact session issuan
 registration precedes the local commit. A lost acknowledgment can follow a successful commit
 and cannot establish that another issuance is safe. Repeating the same proof is safe because it can
 never issue again: the browser checks for its new WebSession before it polls on, and the Fidy app,
-whose bearer is disclosed once, reports a refusal after a lost answer as unavailable and needs a new
-pairing. Approval ordering uses the owner's strict row order. Retired pairing references remain
+whose bearer is disclosed once, polls on with the same pairing and needs a new one only if it is then
+refused. It reports that refusal as unavailable for a provider, whose approval may have created a
+User, and as refused for WhatsApp. Approval ordering uses the owner's strict row order. Retired pairing references remain
 available for erasure alone.

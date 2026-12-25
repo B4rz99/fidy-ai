@@ -189,10 +189,12 @@
     flex: 0 0 auto;
     min-height: auto;
   }
-  .application-workspace:has(> [data-slot="alert"]) > [data-slot="alert"] ~ * {
+  .application-shell .application-workspace > [data-slot="alert"] ~ * {
     margin-top: 0;
   }
-  .application-workspace:has(> [data-slot="alert"])
+  .application-workspace
+    > [data-slot="alert"]
+    ~ *
     [data-transaction-slot~="transaction-workspace"] {
     flex: 1 1 auto;
     margin-top: 0;

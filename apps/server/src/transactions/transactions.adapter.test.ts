@@ -6258,6 +6258,43 @@ it("reads an addressed linked Transaction without work proportional to retained 
     }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
   ));
 
+it("captures a Transaction without work proportional to retained history", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+      const { users, postTransaction } = callers(db.subjects);
+      const owner = users[0] ?? "";
+
+      yield* fromTestPromise(() =>
+        db.exec(
+          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<2000)
+        INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms)
+        SELECT printf('20000000-0000-4000-8000-%012d',i),?,'100','COP','outflow',?,1767225600000+i,1767225600000+i FROM n`,
+          owner,
+          category
+        )
+      );
+
+      const stores = yield* fromTestPromise(() =>
+        db.runtime.getDurableObjectNamespace("USER_STORE", "core")
+      );
+
+      const takeRowsRead = fromTestPromise(() =>
+        stores.getByName(owner).fetch("https://fixture.invalid/rows-read")
+      ).pipe(
+        Effect.flatMap((reply) => fromTestPromise(() => reply.json())),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Int))
+      );
+
+      yield* takeRowsRead;
+      const captured = yield* fromTestPromise(() => db.send(postTransaction(0, input())));
+      expect(captured.status).toBe(201);
+      const rowsRead = yield* takeRowsRead;
+      expect(rowsRead).toBeGreaterThan(0);
+      expect(rowsRead).toBeLessThan(250);
+    }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
+  ));
+
 it("sums the applied period per Currency, direction and Category with shares for the caller only", () =>
   Effect.runPromise(
     Effect.gen(function* () {

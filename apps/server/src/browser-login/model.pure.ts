@@ -112,10 +112,42 @@ export const BrowserLoginPrivateVerifier = Schema.String.check(
 
 export type BrowserLoginPrivateVerifier = typeof BrowserLoginPrivateVerifier.Type;
 
+export const smallestConfirmationNumber = 10;
+
+export const largestConfirmationNumber = 99;
+
+export const LoginConfirmationNumber = Schema.Int.check(
+  Schema.isBetween({ minimum: smallestConfirmationNumber, maximum: largestConfirmationNumber })
+).annotate({ identifier: "LoginConfirmationNumber" });
+
+export type LoginConfirmationNumber = typeof LoginConfirmationNumber.Type;
+
+export const LoginConfirmationNumbers = Schema.Tuple([
+  LoginConfirmationNumber,
+  LoginConfirmationNumber,
+  LoginConfirmationNumber,
+]).check(Schema.isUnique());
+
+export type LoginConfirmationNumbers = typeof LoginConfirmationNumbers.Type;
+
+export const ConfirmationNumberChallenge = Schema.Struct({
+  matching: LoginConfirmationNumber,
+  offered: LoginConfirmationNumbers,
+}).check(Schema.makeFilter(({ matching, offered }) => offered.includes(matching)));
+
+export type ConfirmationNumberChallenge = typeof ConfirmationNumberChallenge.Type;
+
+export const LoginConfirmationId = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("LoginConfirmationId")
+);
+
+export type LoginConfirmationId = typeof LoginConfirmationId.Type;
+
 export const StartedBrowserLoginPairing = Schema.Struct({
   pairingId: BrowserLoginPairingId,
   privateVerifier: Schema.RedactedFromValue(BrowserLoginPrivateVerifier),
   publicCode: BrowserLoginPublicCode,
+  confirmationNumber: LoginConfirmationNumber,
   expiresAt: UtcTimestamp,
   pollingIntervalSeconds: Schema.Literal(browserLoginPollingIntervalSeconds),
 }).annotate({ identifier: "StartedBrowserLoginPairing" });

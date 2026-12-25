@@ -8,6 +8,7 @@ import {
   browserLoginUnavailableBody,
 } from "~/browser-login/declarations";
 import { patPairingUnavailableBody } from "~/tokens/declarations";
+import { hourMs } from "~/kernel/time.pure";
 
 const minute = 60000;
 
@@ -29,6 +30,12 @@ export const limitReply = (retryAfterSeconds: number): Response =>
   limitedResponse(retryAfterSeconds, { error: { code: "rate_limited", retryAfterSeconds } });
 
 type Window = Readonly<{ scope: string; limit: number; duration: number }>;
+
+export const whatsAppSendWindow: Window = {
+  scope: "whatsapp-sends",
+  limit: 1000,
+  duration: hourMs,
+};
 
 const FullWindow = Schema.Array(Schema.Struct({ reopensAt: Schema.Int }));
 

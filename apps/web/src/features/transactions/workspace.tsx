@@ -6,7 +6,7 @@ import { TransactionPeriodControls } from "./period-controls";
 import { RefreshButton } from "@/ui/components/refresh-button";
 import { WorkspaceHeader as SharedHeader } from "@/ui/components/workspace-layout";
 import { toast } from "sonner";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useCallback, useMemo, useState } from "react";
 import { PendingRead } from "@/ui/components/pending-read";
 import type { TransactionCorrections } from "./corrections";
 import { TransactionCorrectionContext } from "./correction-context";
@@ -35,6 +35,7 @@ import {
 } from "./view-state";
 import { InlineTransactionCategory } from "./inline-category";
 import { TransactionLedger } from "./ledger";
+import { useLatestCallback } from "./latest-callback";
 import { RecurringReturnLink } from "./destination";
 import {
   BulkSelection,
@@ -48,8 +49,10 @@ import {
   type Category,
   type CurrentUser,
   type Transaction,
+  type TransactionListRow,
   formatOccurrence,
   presentTransactionRows,
+  retainedTransactionRows,
 } from "./presentation";
 
 const BulkTransactionCorrection = lazyRouteComponent(
@@ -698,22 +701,6 @@ const detailPanel = (id: string, editable: boolean): TransactionPanel =>
 const selectionPanel = (panel: TransactionPanel): TransactionPanel =>
   Predicate.isTagged(panel, "Bulk") ? TransactionPanel.Summary() : selectingPanel([]);
 
-const renderCategoryCell = (
-  row: React.ComponentProps<typeof InlineTransactionCategory>["row"],
-  disabled: boolean,
-  props: WorkspaceProps
-): JSX.Element =>
-  props.readOnly === true ? (
-    <span>{row.categoryLabel}</span>
-  ) : (
-    <InlineTransactionCategory
-      row={row}
-      disabled={disabled}
-      transactions={props.transactions}
-      categories={props.categories}
-    />
-  );
-
 const ledgerDisabled = (panel: TransactionPanel): boolean =>
   panelLocked(panel) ||
   (panelEditing(panel) && !Predicate.isTagged(panel, "Detail")) ||
@@ -754,7 +741,7 @@ type WorkspaceContentProps = Readonly<{
   filters: WorkspaceFilters;
   onFilters: (filters: WorkspaceFilters) => void;
   visible: ReadonlyArray<Transaction>;
-  rows: ReturnType<typeof presentTransactionRows>;
+  rows: ReadonlyArray<TransactionListRow>;
 }>;
 
 const refreshLocked = (
@@ -778,6 +765,31 @@ const correctionPending = (corrections: Option.Option<TransactionCorrections>): 
       owner.status === "saving" || owner.status === "recovering" || owner.status === "refreshing"
   );
 
+type LedgerActions = Pick<
+  React.ComponentProps<typeof TransactionLedger>,
+  "selection" | "onSelect" | "renderCategory"
+>;
+
+const useLedgerActions = (input: BulkSelectionProps): LedgerActions => {
+  const { onPanel, props } = input;
+  const { readOnly, categories } = props;
+  const selection = bulkSelection(input);
+  const onToggle = useLatestCallback(selection.onToggle);
+  const onSelect = useLatestCallback((id) => onPanel(detailPanel(id, props.editable)));
+
+  const renderCategory = useCallback<LedgerActions["renderCategory"]>(
+    (row, disabled) =>
+      readOnly ? (
+        <span>{row.categoryLabel}</span>
+      ) : (
+        <InlineTransactionCategory row={row} disabled={disabled} categories={categories} />
+      ),
+    [readOnly, categories]
+  );
+
+  return { selection: { ...selection, onToggle }, onSelect, renderCategory };
+};
+
 const WorkspaceContent = ({
   props,
   panel,
@@ -793,6 +805,7 @@ const WorkspaceContent = ({
   const correctionBusy = correctionPending(corrections);
   const locked = panelLocked(panel) || correctionBusy;
   const closePanel = (): void => closeTransactionPanel(panel, onPanel, props.onRefresh);
+  const actions = useLedgerActions({ panel, onPanel, props, visible, disabled: locked });
 
   return (
     <div data-transaction-slot="transaction-columns">
@@ -807,20 +820,18 @@ const WorkspaceContent = ({
           refreshDisabled={refreshLocked(panel, corrections)}
         />
         <TransactionLedger
+          {...actions}
           emptyTitle={`${hasFilters({ ...filters, date: "" }) ? "No hay coincidencias" : "No hay transacciones"} ${scopeLabel(props)}`}
           continuation={props.continuation}
           toolbar={<WorkspaceToolbar filters={filters} onFilters={onFilters} disabled={locked} />}
           readOnly={props.readOnly === true}
           canEdit={props.editable}
           onEdit={() => onPanel(selectionPanel(panel))}
-          selection={bulkSelection({ panel, onPanel, props, visible, disabled: locked })}
           locate={props.locate}
           rows={rows}
           locale={props.currentUser.locale}
           selected={Predicate.isTagged(panel, "Detail") ? Option.some(panel.id) : Option.none()}
           disabled={ledgerDisabled(panel) || correctionBusy}
-          renderCategory={(row, disabled) => renderCategoryCell(row, disabled, props)}
-          onSelect={(id) => onPanel(detailPanel(id, props.editable))}
         />
         <ContinuationControl {...props} editing={panelEditing(panel)} />
       </div>
@@ -1058,6 +1069,38 @@ const usePeriodSelection = (
   };
 };
 
+const useVisibleTransactions = (
+  { transactions, categories, currentUser: { locale, timeZone } }: WorkspaceProps,
+  { search, direction, categoryId, date }: WorkspaceFilters
+): Pick<WorkspaceContentProps, "visible" | "rows"> => {
+  const visible = useMemo(
+    () =>
+      transactions.filter((transaction) =>
+        matchesTransactionFilters({
+          transaction,
+          filters: { search, direction, categoryId, date },
+          timeZone,
+        })
+      ),
+    [transactions, search, direction, categoryId, date, timeZone]
+  );
+
+  const present = useMemo(
+    () =>
+      retainedTransactionRows({
+        categories,
+        locale,
+        timeZone,
+        counterpartyFallback: "Contraparte no identificada",
+      }),
+    [categories, locale, timeZone]
+  );
+
+  const rows = useMemo(() => present(visible), [present, visible]);
+
+  return { visible, rows };
+};
+
 export const TransactionWorkspace = (source: WorkspaceProps): JSX.Element => {
   const [tool, setTool] = useState<FilterTool | "closed">("closed");
   const { panel: activePanel, onPanel } = useWorkspacePanel(source);
@@ -1082,18 +1125,7 @@ export const TransactionWorkspace = (source: WorkspaceProps): JSX.Element => {
     props.dateFilter.onChange(next.date);
   };
 
-  const visible = props.transactions.filter((transaction) =>
-    matchesTransactionFilters({ transaction, filters, timeZone: props.currentUser.timeZone })
-  );
-
-  const rows = presentTransactionRows({
-    transactions: visible,
-    categories: props.categories,
-    locale: props.currentUser.locale,
-    timeZone: props.currentUser.timeZone,
-    counterpartyFallback: "Contraparte no identificada",
-  });
-
+  const { visible, rows } = useVisibleTransactions(props, filters);
   const editing = panelEditing(activePanel);
 
   return (

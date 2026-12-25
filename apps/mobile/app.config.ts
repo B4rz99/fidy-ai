@@ -1,5 +1,5 @@
 import type { ExpoConfig } from "expo/config";
-import { CodeGenerator, withMainActivity } from "expo/config-plugins";
+import { CodeGenerator, withAppBuildGradle, withMainActivity } from "expo/config-plugins";
 
 export const appIds = { ios: "com.obarbozaa.Fidy", android: "com.obarbozaa.fidy" } as const;
 
@@ -52,6 +52,21 @@ const withFidyActivity = (config: ExpoConfig): ExpoConfig =>
     },
   }));
 
+const insertBiometricLibrary = insertAfter(
+  "biometric-library",
+  /^dependencies \{/mu,
+  '    implementation("androidx.biometric:biometric:1.4.0")'
+);
+
+const withBiometricLibrary = (config: ExpoConfig): ExpoConfig =>
+  withAppBuildGradle(config, (gradle) => ({
+    ...gradle,
+    modResults: {
+      ...gradle.modResults,
+      contents: insertBiometricLibrary(gradle.modResults.contents),
+    },
+  }));
+
 const config: ExpoConfig = {
   name: "Fidy",
   slug: "fidy",
@@ -80,4 +95,4 @@ const config: ExpoConfig = {
   extra: { apiOrigin: "https://api.fidyapp.com" },
 };
 
-export default (): ExpoConfig => withFidyActivity(config);
+export default (): ExpoConfig => withBiometricLibrary(withFidyActivity(config));

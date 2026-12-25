@@ -107,6 +107,10 @@ and scaled down to 201. Make them again when Inicio changes its layout.
 
 ## Services
 
+`app.config.ts` raises `androidx.biometric` to 1.4.0. The version that `expo-local-authentication` brings
+asks `androidx.core` for enrolled fingerprints on Android 7 to 9, and `androidx.core` always answers
+that there are none from 1.18, so those phones would never be offered the lock.
+
 `Biometrics` and `OfferAnswer` are the feature's seams. `biometrics.adapter.ts` uses
 `expo-local-authentication` and `offer-answer.adapter.ts` keeps the answer in secure storage.
 `presence.adapter.ts` implements no service: it calls the model when the app comes to the front or

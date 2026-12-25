@@ -1,5 +1,5 @@
-import type { JSX, ReactNode } from "react";
-import { Text as NativeText, type TextProps } from "react-native";
+import type { ComponentProps, JSX, ReactNode } from "react";
+import { Text as NativeText } from "react-native";
 import { usePalette } from "./theme";
 import { largestFontScale, typography } from "./tokens";
 
@@ -14,7 +14,11 @@ export const Text = ({
   style,
   ...props
 }: Readonly<
-  TextProps & { variant: TextVariant; tone: TextTone; children: ReactNode }
+  ComponentProps<typeof NativeText> & {
+    variant: TextVariant;
+    tone: TextTone;
+    children: ReactNode;
+  }
 >): JSX.Element => {
   const palette = usePalette();
 

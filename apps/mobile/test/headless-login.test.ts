@@ -20,7 +20,7 @@ const CommandOutput = Schema.fromJsonString(CommandReply);
 const unlockUnavailable: AppLockState = {
   screen: "None",
   kind: "face-id",
-  setting: "Unavailable",
+  protection: "Unavailable",
   covered: false,
 };
 

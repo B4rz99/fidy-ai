@@ -145,8 +145,7 @@ const attemptWith = Effect.fn(function* (provider: Provider, script: Script) {
       Layer.provide(Layer.merge(ExternalPage.memory, RecoveryClipboard.memory)),
       Layer.provideMerge(WebSessionOwner.layer),
       Layer.provide(BearerTransport.layer),
-      Layer.provide(BearerCustody.bearerSource),
-      Layer.provide(BearerCustody.layer),
+      Layer.provide(BearerCustody.supplyingTransport),
       Layer.provideMerge(SecureStorage.memory),
       Layer.provide(fetchHttpClient(server.fetch)),
       Layer.provide(Layer.succeed(ApiOrigin, "https://api.test.fidyapp.com"))

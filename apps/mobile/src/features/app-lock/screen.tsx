@@ -1,8 +1,9 @@
+import { Option } from "effect";
 import type { JSX } from "react";
 import { ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
-import { Button, Link } from "@/ui/button";
+import { EntryHeading, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
+import { Button, Link, pressedOpacity } from "@/ui/button";
 import { Control } from "@/ui/control";
 import { decorative } from "@/ui/decorative";
 import { FaceIdIcon, FingerPrintIcon } from "@/ui/icon";
@@ -10,7 +11,7 @@ import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, spacing } from "@/ui/tokens";
-import type { AppLockState, BiometryKind, LockNotice } from "./contract";
+import type { AppLockState, BiometryKind } from "./contract";
 
 type Copy = Readonly<{ offer: string; enable: string; unlock: string; setting: string }>;
 
@@ -37,20 +38,22 @@ const copy: Readonly<Record<BiometryKind, Copy>> = {
 
 const settingIconSize = 24;
 
-const rowPressedOpacity = 0.6;
-
 const switchThumb = "#FFFFFF";
 
-const Notice = ({ notice, retry }: Readonly<{ notice: LockNotice; retry: string }>): JSX.Element =>
-  notice === "NotConfirmed" ? (
-    <NoticeView tone="error" title="No pudimos confirmar que eres tú" body={retry} />
-  ) : (
-    <NoticeView
-      tone="error"
-      title="No pudimos cerrar sesión"
-      body="Revisa tu conexión e inténtalo de nuevo."
-    />
-  );
+const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string }>): JSX.Element =>
+  Option.match(Option.fromUndefinedOr(state.notice), {
+    onNone: () => <></>,
+    onSome: (notice) =>
+      notice === "NotConfirmed" ? (
+        <NoticeView tone="error" title="No pudimos confirmar que eres tú" body={retry} />
+      ) : (
+        <NoticeView
+          tone="error"
+          title="No pudimos cerrar sesión"
+          body="Revisa tu conexión e inténtalo de nuevo."
+        />
+      ),
+  });
 
 export const OfferScreen = ({
   state,
@@ -58,10 +61,8 @@ export const OfferScreen = ({
 }: Readonly<{ state: AppLockState; onAnswer: (accepted: boolean) => void }>): JSX.Element => (
   <Screen id="lock-offer">
     <Mascot />
-    <Heading title={copy[state.kind].offer} />
-    {state.notice === undefined ? null : (
-      <Notice notice={state.notice} retry="Vuelve a intentarlo." />
-    )}
+    <EntryHeading title={copy[state.kind].offer} />
+    <Notice state={state} retry="Vuelve a intentarlo." />
     <Button kind="primary" label={copy[state.kind].enable} onPress={() => onAnswer(true)} />
     <View style={{ alignItems: "center" }}>
       <Link accessibilityRole="button" onPress={() => onAnswer(false)}>
@@ -82,10 +83,8 @@ export const LockScreen = ({
 }>): JSX.Element => (
   <Screen id="locked">
     <Mascot />
-    <Heading title="Desbloquea Fidy" />
-    {state.notice === undefined ? null : (
-      <Notice notice={state.notice} retry="Vuelve a intentarlo o cierra sesión." />
-    )}
+    <EntryHeading title="Desbloquea Fidy" />
+    <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
     <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
     <View style={{ marginTop: "auto", alignItems: "center", paddingTop: spacing.lg }}>
       <Link accessibilityRole="button" onPress={onLogout}>
@@ -125,7 +124,7 @@ const UnlockSetting = ({
       <Switch
         testID="unlock-setting"
         accessibilityLabel={copy[state.kind].setting}
-        value={state.setting === "On"}
+        value={state.protection === "On"}
         onValueChange={onChange}
         thumbColor={switchThumb}
         trackColor={{ true: palette.primary, false: palette.disabledFill }}
@@ -138,11 +137,11 @@ const UnlockSetting = ({
 
 export const SettingsScreen = ({
   state,
-  onChangeUnlock,
+  onChangeProtection,
   onLogout,
 }: Readonly<{
   state: AppLockState;
-  onChangeUnlock: (enabled: boolean) => void;
+  onChangeProtection: (enabled: boolean) => void;
   onLogout: () => void;
 }>): JSX.Element => {
   const palette = usePalette();
@@ -159,13 +158,11 @@ export const SettingsScreen = ({
       }}
     >
       <Heading title="Ajustes" />
-      {state.notice === undefined ? null : (
-        <Notice notice={state.notice} retry="Vuelve a intentarlo." />
-      )}
+      <Notice state={state} retry="Vuelve a intentarlo." />
       <View>
-        {state.setting === "Unavailable" ? null : (
+        {state.protection === "Unavailable" ? null : (
           <>
-            <UnlockSetting state={state} onChange={onChangeUnlock} />
+            <UnlockSetting state={state} onChange={onChangeProtection} />
             <View style={{ height: 1, backgroundColor: palette.border }} />
           </>
         )}
@@ -176,7 +173,7 @@ export const SettingsScreen = ({
           style={({ pressed }) => ({
             minHeight: control.recordRowHeight,
             justifyContent: "center",
-            opacity: pressed ? rowPressedOpacity : 1,
+            opacity: pressed ? pressedOpacity : 1,
           })}
         >
           <Text variant="body" tone="primary">

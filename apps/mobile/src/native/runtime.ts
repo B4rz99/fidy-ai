@@ -6,7 +6,6 @@ import { type AppCore, appCore } from "@/composition";
 import { nativeBiometrics } from "@/features/app-lock/biometrics.adapter";
 import type { Biometrics, OfferAnswer } from "@/features/app-lock/contract";
 import { nativeOfferAnswer } from "@/features/app-lock/offer-answer.adapter";
-import { nativePresence } from "@/features/app-lock/presence.adapter";
 import type {
   AppleSignIn,
   ExternalPage,
@@ -60,7 +59,6 @@ const routerNavigator = Navigator.layer((route) =>
 export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(
   Effect.forkScoped,
   Layer.effectDiscard,
-  Layer.merge(nativePresence),
   Layer.provideMerge(appCore),
   Layer.provideMerge(nativeAppleSignIn),
   Layer.provideMerge(nativeProviderSheet),

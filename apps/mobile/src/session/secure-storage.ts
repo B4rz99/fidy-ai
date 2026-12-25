@@ -1,10 +1,15 @@
-import type { AuthenticatedAppPairing } from "@fidy/server/client";
-import { Context, Effect, Layer, Option, Ref } from "effect";
+import { AuthenticatedAppPairing } from "@fidy/server/client";
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
 import type { SessionFailure } from "./contract";
 
 export type StoredBearer = AuthenticatedAppPairing["session"];
 
-export type StoredSession = Readonly<{ bearer: StoredBearer; gated: boolean }>;
+export const StoredSession = Schema.Struct({
+  bearer: AuthenticatedAppPairing.fields.session,
+  gated: Schema.Boolean,
+});
+
+export type StoredSession = typeof StoredSession.Type;
 
 export class SecureStorage extends Context.Service<
   SecureStorage,

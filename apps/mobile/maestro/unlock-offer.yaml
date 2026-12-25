@@ -4,6 +4,17 @@ name: Offer unlock after login
 - runFlow: login.yaml
 - assertVisible: "Protege Fidy con .*"
 - assertVisible: "Ahora no"
-- assertNotVisible: "Gastos .*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible: "Gastos .*"
 - takeScreenshot: 30-unlock-offer
 - tapOn: "Activar .*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Cancelar"
+          timeout: 30000

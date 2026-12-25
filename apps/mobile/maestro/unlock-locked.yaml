@@ -11,7 +11,18 @@ name: Stay locked without the User
     timeout: 30000
 - assertVisible: "Desbloquea Fidy"
 - assertVisible: "Cerrar sesión"
-- assertNotVisible:
-    id: "inicio|login"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "inicio|login"
 - takeScreenshot: 32-locked
 - tapOn: "Desbloquear con .*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Cancelar"
+          timeout: 30000

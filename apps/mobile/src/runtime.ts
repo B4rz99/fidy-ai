@@ -19,38 +19,41 @@ export const nativeHttpClient: Layer.Layer<HttpClient.HttpClient> = fetchHttpCli
 
 export type HeadlessConfig = Readonly<{ apiOrigin: string; fixtureOrigin: string }>;
 
+export type Phone = SecureStorage | Sensor | Biometrics | OfferAnswer;
+
+export const newPhone: Layer.Layer<Phone> = Layer.mergeAll(
+  SecureStorage.memory,
+  Sensor.fixture,
+  OfferAnswer.memory
+);
+
 export type HeadlessApp =
   | AppCore
   | LoginApproval
   | ProviderSheets
   | AppleSignIns
-  | Sensor
-  | Biometrics
-  | OfferAnswer
+  | Phone
   | ExternalPage
   | RecoveryClipboard
   | Navigator
-  | SecureStorage
   | HttpClient.HttpClient;
 
-export const headlessAppStoringIn = ({
+export const headlessAppOn = ({
   apiOrigin,
   fixtureOrigin,
-  storage,
-}: HeadlessConfig & Readonly<{ storage: Layer.Layer<SecureStorage> }>): Layer.Layer<HeadlessApp> =>
+  phone,
+}: HeadlessConfig & Readonly<{ phone: Layer.Layer<Phone> }>): Layer.Layer<HeadlessApp> =>
   appCore.pipe(
     Layer.provideMerge(Navigator.memory),
     Layer.provideMerge(LoginApproval.layer(fixtureOrigin)),
     Layer.provideMerge(ProviderSheets.fixture),
     Layer.provideMerge(AppleSignIns.layer(fixtureOrigin)),
-    Layer.provideMerge(Sensor.fixture),
-    Layer.provideMerge(OfferAnswer.memory),
     Layer.provideMerge(ExternalPage.memory),
     Layer.provideMerge(RecoveryClipboard.memory),
-    Layer.provideMerge(storage),
+    Layer.provideMerge(phone),
     Layer.provideMerge(nativeHttpClient),
     Layer.provide(Layer.succeed(ApiOrigin, apiOrigin))
   );
 
 export const headlessApp = (config: HeadlessConfig): Layer.Layer<HeadlessApp> =>
-  headlessAppStoringIn({ ...config, storage: SecureStorage.memory });
+  headlessAppOn({ ...config, phone: newPhone });

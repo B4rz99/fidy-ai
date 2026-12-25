@@ -1,8 +1,7 @@
-import { AuthenticatedAppPairing } from "@fidy/server/client";
 import { Effect, Layer, Option, Schema } from "effect";
 import * as SecureStore from "expo-secure-store";
 import { SessionFailure } from "./contract";
-import { SecureStorage } from "./secure-storage";
+import { SecureStorage, StoredSession } from "./secure-storage";
 import { failureDiagnostic } from "@/transport/diagnostics";
 
 const sessionKey = "fidy.websession";
@@ -11,9 +10,7 @@ const keychain: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
-const StoredValue = Schema.fromJsonString(
-  Schema.Struct({ bearer: AuthenticatedAppPairing.fields.session, gated: Schema.Boolean })
-);
+const StoredValue = Schema.fromJsonString(StoredSession);
 
 const decodeSession = Schema.decodeUnknownOption(StoredValue);
 

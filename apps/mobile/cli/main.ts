@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Config, Console, Effect, Layer, Option, Schema } from "effect";
+import { Config, Console, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import {
@@ -21,7 +21,7 @@ import {
   AnswerOffer,
   ChangePresence,
   Presence,
-  SetUnlock,
+  SetProtection,
   Unlock,
 } from "@/features/app-lock/contract";
 import {
@@ -156,7 +156,9 @@ const commandParsers = new Map<string, CommandParser>([
   [
     "protection",
     ([, value]): Option.Option<AppCommand> =>
-      Option.map(argument(Toggle, value), (toggle) => SetUnlock.make({ enabled: toggle === "on" })),
+      Option.map(argument(Toggle, value), (toggle) =>
+        SetProtection.make({ enabled: toggle === "on" })
+      ),
   ],
   [
     "presence",
@@ -243,10 +245,12 @@ const seed = Effect.gen(function* () {
   );
 });
 
+const headlessOnly = (command: AppCommand): boolean => Predicate.isTagged(command, "sensor");
+
 const client = Effect.gen(function* () {
   const command = parseCommand(args);
 
-  if (Option.isNone(command)) {
+  if (Option.isNone(command) || (remote && headlessOnly(command.value))) {
     yield* Console.error(usage);
     process.exitCode = 2;
 

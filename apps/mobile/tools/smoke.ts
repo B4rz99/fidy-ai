@@ -64,13 +64,20 @@ const enrollment = (state: "0" | "1"): ReadonlyArray<Command> => [
 
 const devicePin = "1111";
 
-const touchesToEnroll = 8;
-
 const touch = (finger: "1" | "2"): ReadonlyArray<Command> => [
   ["adb", "emu", "finger", "touch", finger],
-  ["sleep", "1"],
   ["adb", "emu", "finger", "remove"],
-  ["sleep", "1"],
+];
+
+const touchUntilEnrolled: Command = [
+  "sh",
+  "-c",
+  [
+    "for touch in $(seq 20); do",
+    `adb shell dumpsys fingerprint | grep -qE '"count":[1-9]' && exit 0;`,
+    "adb emu finger touch 1 && adb emu finger remove;",
+    "done; exit 1",
+  ].join(" "),
 ];
 
 const systemSettings = (flow: string): Command => [
@@ -99,7 +106,7 @@ const sensors: Readonly<Record<Platform, Sensor>> = {
       ["adb", "shell", "locksettings", "set-pin", devicePin],
       ["adb", "shell", "am", "start", "-a", "android.settings.FINGERPRINT_ENROLL"],
       systemSettings("maestro/fingerprint-start.yaml"),
-      ...Array.from({ length: touchesToEnroll }, () => touch("1")).flat(),
+      touchUntilEnrolled,
       systemSettings("maestro/fingerprint-added.yaml"),
       ["adb", "shell", "am", "start", "-n", `${appIds.android}/.MainActivity`],
     ],

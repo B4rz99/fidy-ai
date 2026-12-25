@@ -1,5 +1,5 @@
-import type { JSX, ReactNode } from "react";
-import { Image, ScrollView, View } from "react-native";
+import type { JSX, ReactNode, RefCallback } from "react";
+import { AccessibilityInfo, type HostInstance, Image, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logo from "../../assets/login/fidy-logo.png";
 import mascot from "../../assets/login/mascot.png";
@@ -45,8 +45,18 @@ export const Screen = ({
   );
 };
 
+const heading = { variant: "screenTitle", tone: "primary", accessibilityRole: "header" } as const;
+
 export const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
-  <Text variant="screenTitle" tone="primary" accessibilityRole="header">
+  <Text {...heading}>{title}</Text>
+);
+
+const takeReaderFocus: RefCallback<HostInstance> = (appeared) => {
+  if (appeared !== null) AccessibilityInfo.sendAccessibilityEvent(appeared, "focus");
+};
+
+export const EntryHeading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
+  <Text {...heading} ref={takeReaderFocus}>
     {title}
   </Text>
 );

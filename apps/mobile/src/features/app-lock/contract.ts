@@ -11,7 +11,7 @@ export type LockNotice = typeof LockNotice.Type;
 export const AppLockState = Schema.Struct({
   screen: Schema.Literals(["None", "Offer", "Lock"]),
   kind: BiometryKind,
-  setting: Schema.Literals(["Unavailable", "Off", "On"]),
+  protection: Schema.Literals(["Unavailable", "Off", "On"]),
   notice: Schema.optionalKey(LockNotice),
   covered: Schema.Boolean,
 });
@@ -40,7 +40,7 @@ export class OfferAnswer extends Context.Service<
   OfferAnswer,
   {
     readonly declined: Effect.Effect<boolean>;
-    readonly remember: (declined: boolean) => Effect.Effect<void>;
+    readonly decline: Effect.Effect<void>;
   }
 >()("@fidy/mobile/features/app-lock/contract/OfferAnswer") {
   static readonly memory: Layer.Layer<OfferAnswer> = Layer.effect(
@@ -49,7 +49,7 @@ export class OfferAnswer extends Context.Service<
       Effect.map((declined) =>
         OfferAnswer.of({
           declined: Ref.get(declined),
-          remember: (answer) => Ref.set(declined, answer),
+          decline: Ref.set(declined, true),
         })
       )
     )
@@ -60,8 +60,8 @@ export const Unlock = Schema.TaggedStruct("unlock", {});
 
 export const AnswerOffer = Schema.TaggedStruct("offer", { accepted: Schema.Boolean });
 
-export const SetUnlock = Schema.TaggedStruct("protection", { enabled: Schema.Boolean });
+export const SetProtection = Schema.TaggedStruct("protection", { enabled: Schema.Boolean });
 
 export const ChangePresence = Schema.TaggedStruct("presence", { presence: Presence });
 
-export const AppLockCommand = Schema.Union([Unlock, AnswerOffer, SetUnlock, ChangePresence]);
+export const AppLockCommand = Schema.Union([Unlock, AnswerOffer, SetProtection, ChangePresence]);

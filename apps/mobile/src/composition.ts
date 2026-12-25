@@ -32,6 +32,5 @@ export const appCore: Layer.Layer<
 > = Layer.mergeAll(DashboardModel.layer, AuthenticationModel.layer, AppLockModel.layer).pipe(
   Layer.provideMerge(WebSessionOwner.layer),
   Layer.provideMerge(BearerTransport.layer),
-  Layer.provide(BearerCustody.bearerSource),
-  Layer.provide(BearerCustody.layer)
+  Layer.provide(BearerCustody.supplyingTransport)
 );

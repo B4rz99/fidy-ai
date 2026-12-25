@@ -196,8 +196,7 @@ const startedLogin = Effect.fn(function* (
   const services = yield* Layer.build(
     WebSessionOwner.layer.pipe(
       Layer.provide(BearerTransport.layer),
-      Layer.provide(BearerCustody.bearerSource),
-      Layer.provide(BearerCustody.layer),
+      Layer.provide(BearerCustody.supplyingTransport),
       Layer.provideMerge(SecureStorage.memory),
       Layer.provide(fetchHttpClient(server.fetch)),
       Layer.provide(Layer.succeed(ApiOrigin, "https://api.test.fidyapp.com"))

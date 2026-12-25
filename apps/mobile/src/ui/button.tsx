@@ -4,7 +4,7 @@ import { Text } from "./text";
 import { usePalette } from "./theme";
 import { control, rounded, spacing } from "./tokens";
 
-const pressedOpacity = 0.6;
+export const pressedOpacity = 0.6;
 
 const linkHitSlop = {
   top: spacing.sm + spacing.xs,

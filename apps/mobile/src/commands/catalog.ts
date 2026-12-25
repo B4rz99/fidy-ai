@@ -114,10 +114,10 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       whatsapp: ({ as }) => Effect.andThen(continueWithWhatsAppAs(as), dashboard.reload),
       cancel: () => authentication.cancel,
       saved: () => authentication.acknowledgeRecoveryCode,
-      state: () => owner.state,
-      sensor: ({ answer }) => sensor.answerWith(answer),
+      state: () => Effect.andThen(owner.state, lock.refresh),
+      sensor: ({ answer }) => Effect.andThen(sensor.answerWith(answer), lock.refresh),
       unlock: () => lock.unlock,
-      protection: ({ enabled }) => lock.setUnlock(enabled),
+      protection: ({ enabled }) => lock.setProtection(enabled),
       offer: ({ accepted }) => lock.answerOffer(accepted),
       presence: ({ presence }) => lock.changePresence(presence),
       open: ({ route }) => navigator.open(route),
@@ -127,12 +127,8 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
     })
   );
 
-  const session = yield* owner.state;
-
-  yield* lock.refresh;
-
   return {
-    session,
+    session: yield* owner.state,
     authentication: yield* authentication.state,
     lock: yield* lock.state,
     ...(yield* settle),

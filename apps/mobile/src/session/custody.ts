@@ -3,12 +3,14 @@ import { BearerSource } from "@/transport/http";
 import { SessionFailure } from "./contract";
 import { SecureStorage, type StoredBearer } from "./secure-storage";
 
+export type Gate = "None" | "Open" | "Closed";
+
 export class BearerCustody extends Context.Service<
   BearerCustody,
   {
     readonly stored: Effect.Effect<Option.Option<StoredBearer>>;
     readonly usable: Effect.Effect<Option.Option<StoredBearer>>;
-    readonly gated: Effect.Effect<boolean>;
+    readonly gate: Effect.Effect<Gate>;
     readonly keep: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly discard: Effect.Effect<void>;
     readonly setGated: (gated: boolean) => Effect.Effect<void, SessionFailure>;
@@ -35,10 +37,15 @@ export class BearerCustody extends Context.Service<
           Option.map(({ bearer }) => bearer)
         );
       }).pipe(Effect.withSpan("BearerCustody.usable")),
-      gated: storage.read.pipe(
-        Effect.map(Option.exists(({ gated }) => gated)),
-        Effect.withSpan("BearerCustody.gated")
-      ),
+      gate: serial(
+        Effect.gen(function* () {
+          const session = yield* storage.read;
+
+          if (!Option.exists(session, ({ gated }) => gated)) return "None" as const;
+
+          return (yield* Ref.get(passed)) ? ("Open" as const) : ("Closed" as const);
+        })
+      ).pipe(Effect.withSpan("BearerCustody.gate")),
       keep: (bearer) =>
         passed.pipe(
           Ref.set(false),
@@ -63,7 +70,7 @@ export class BearerCustody extends Context.Service<
             yield* Ref.set(passed, true);
             yield* storage.write({ bearer: session.value.bearer, gated });
           })
-        ),
+        ).pipe(Effect.withSpan("BearerCustody.setGated")),
       openGate: Ref.set(passed, true),
       closeGate: Ref.set(passed, false),
     });
@@ -71,12 +78,16 @@ export class BearerCustody extends Context.Service<
 
   static readonly layer = Layer.effect(this, this.make);
 
-  static readonly bearerSource = Layer.effect(
+  static readonly supplyingTransport: Layer.Layer<
+    BearerCustody | BearerSource,
+    never,
+    SecureStorage
+  > = Layer.effect(
     BearerSource,
     Effect.gen(function* () {
       const { usable } = yield* BearerCustody;
 
       return BearerSource.of({ read: usable });
     })
-  );
+  ).pipe(Layer.provideMerge(this.layer));
 }

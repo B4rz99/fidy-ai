@@ -1,14 +1,21 @@
 import { Effect, Layer } from "effect";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Platform } from "react-native";
+import { failureDiagnostic } from "@/transport/diagnostics";
 import { Biometrics, type BiometryKind, Unconfirmed } from "./contract";
 
-const dismissals: ReadonlySet<string> = new Set(["user_cancel", "system_cancel", "app_cancel"]);
+const dismissals: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new Set([
+  "user_cancel",
+  "system_cancel",
+  "app_cancel",
+]);
 
 const answered = <A>(ask: () => Promise<A>, otherwise: A): Effect.Effect<A> =>
   Effect.tryPromise(ask).pipe(
     Effect.catch((cause) =>
-      Effect.logWarning("The phone's biometrics did not answer", cause).pipe(Effect.as(otherwise))
+      Effect.logWarning("The phone's biometrics did not answer", failureDiagnostic(cause)).pipe(
+        Effect.as(otherwise)
+      )
     )
   );
 
@@ -32,7 +39,9 @@ const confirm = Effect.tryPromise(() =>
     biometricsSecurityLevel: "strong",
   })
 ).pipe(
-  Effect.tapError((cause) => Effect.logWarning("The biometric prompt did not open", cause)),
+  Effect.tapError((cause) =>
+    Effect.logWarning("The biometric prompt did not open", failureDiagnostic(cause))
+  ),
   Effect.mapError(() => Unconfirmed.make({ reason: "Failed" })),
   Effect.flatMap((result) =>
     result.success

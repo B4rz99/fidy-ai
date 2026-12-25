@@ -9,11 +9,21 @@ import { Effect } from "effect";
 import type { JSX } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppLockFeature } from "@/features/app-lock/feature";
+import { AppLockModel } from "@/features/app-lock/model";
 import { observeRoute, run } from "@/native/app-runtime";
 import { signedInAtom } from "@/features/authentication/model";
 import { AppProvider } from "@/native/provider";
 import { Ajustes } from "@/navigation/routes";
 import { usePalette } from "@/ui/theme";
+
+const openedSettings = (): void => {
+  AppLockModel.pipe(
+    Effect.service,
+    Effect.flatMap((model) => model.dismissNotice),
+    run
+  );
+  observeRoute(Ajustes.make({}));
+};
 
 const splash = <A,>(step: () => Promise<A>): Effect.Effect<void> =>
   Effect.tryPromise(step).pipe(
@@ -37,7 +47,7 @@ const AppStack = (): JSX.Element => {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="ajustes"
-          listeners={{ focus: () => observeRoute(Ajustes.make({})) }}
+          listeners={{ focus: openedSettings }}
           options={{
             headerShown: true,
             title: "",

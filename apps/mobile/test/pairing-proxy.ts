@@ -17,6 +17,11 @@ export const lostAnswer: Answer = (forwarded) =>
 
 export const noAnswer: Answer = () => Effect.never;
 
+export const heldUntil =
+  (released: Effect.Effect<void>): Answer =>
+  (forwarded) =>
+    Effect.andThen(released, forwarded);
+
 export const limited: Answer = () =>
   Effect.sync(() =>
     Response.json({ error: { code: "rate_limited", retryAfterSeconds: 60 } }, { status: 429 })
@@ -113,5 +118,6 @@ export const pairingProxy = Effect.fn(function* (api: string) {
       return { asked: Deferred.await(asked) };
     }),
     requests: (path: string): number => seen.filter((pathname) => pathname === path).length,
+    allRequests: (): number => seen.length,
   };
 });

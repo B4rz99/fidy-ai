@@ -12,7 +12,7 @@ to the server through the same public client declarations as the web and CLI. Re
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `src/app`        | Expo Router routes; composes features only                                                                              |
 | `src/features/*` | One vertical slice each: model, Atom state, screen, native adapters and `FEATURE.md`                                    |
-| `src/session`    | The app's WebSession owner, its secure-storage seam and its native adapter                                              |
+| `src/session`    | The app's WebSession owner, the bearer's custody and unlock gate, their secure-storage seam and its native adapter      |
 | `src/transport`  | Bearer HTTP policy beneath the `@fidy/server` clients: deadline, response bound, bearer                                 |
 | `src/commands`   | The command catalog plus the login, provider, Apple, WhatsApp and sensor fixtures, shared by tests, CLI and remote mode |
 | `src/navigation` | The route table shared by Expo Router, the CLI and remote mode, and the `Navigator` service                             |

@@ -612,17 +612,20 @@ const PeriodMenu = ({
   />
 );
 
+const Loading = ({ label }: Readonly<{ label: string }>): JSX.Element => (
+  <ActivityIndicator accessibilityLabel={label} color={usePalette().text} />
+);
+
 type TopProps = Omit<DashboardScreenProps, "feed" | "refreshing" | "onRetryFeed" | "onLoadMore">;
 
 const Top = ({
   state,
   onRefresh,
   onSelectPeriod,
+  onOpenCategory,
+  onOpenHistory,
   onOpenSettings,
-  ...cards
 }: TopProps): JSX.Element => {
-  const palette = usePalette();
-
   const menu = (period: DashboardPeriod): JSX.Element => (
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
   );
@@ -641,7 +644,7 @@ const Top = ({
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
-      <Summary summary={summary} {...cards} />
+      <Summary summary={summary} onOpenCategory={onOpenCategory} onOpenHistory={onOpenHistory} />
     </>
   );
 
@@ -653,14 +656,14 @@ const Top = ({
           onNone: () => (
             <>
               {header(Option.none(), menu(period))}
-              <ActivityIndicator accessibilityLabel="Cargando resumen" color={palette.text} />
+              <Loading label="Cargando resumen" />
             </>
           ),
           onSome: (summary) =>
             loaded(
               summary,
               <>
-                <ActivityIndicator accessibilityLabel="Actualizando resumen" color={palette.text} />
+                <Loading label="Actualizando resumen" />
                 {menu(period)}
               </>,
               false

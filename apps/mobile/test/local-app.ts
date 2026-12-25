@@ -1,15 +1,19 @@
 import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SecureStorage } from "@/session/secure-storage";
-import { type HeadlessApp, headlessAppStoringIn } from "@/runtime";
+import { type HeadlessApp, headlessAppOn, newPhone } from "@/runtime";
 import type { LocalServer } from "./local-server";
 
 export const localApp = Effect.fn(function* (
   server: Pick<LocalServer, "api" | "fixtures">,
-  storage: Layer.Layer<SecureStorage> = SecureStorage.memory
+  kept: Layer.Layer<SecureStorage> = SecureStorage.memory
 ) {
   const services = yield* Layer.build(
-    headlessAppStoringIn({ apiOrigin: server.api, fixtureOrigin: server.fixtures, storage })
+    headlessAppOn({
+      apiOrigin: server.api,
+      fixtureOrigin: server.fixtures,
+      phone: Layer.merge(newPhone, kept),
+    })
   );
 
   return <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>

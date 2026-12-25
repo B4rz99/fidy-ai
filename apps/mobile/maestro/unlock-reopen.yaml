@@ -2,9 +2,11 @@ appId: ${APP_ID}
 name: Show the setting and open the app again
 ---
 - extendedWaitUntil:
-    visible:
-      id: "inicio"
+    notVisible:
+      id: "lock-offer"
     timeout: 30000
+- assertVisible:
+    id: "inicio"
 - tapOn:
     id: "open-settings"
 - assertVisible: "Ajustes"
@@ -14,3 +16,10 @@ name: Show the setting and open the app again
 - takeScreenshot: 31-settings
 - stopApp
 - openLink: "fidy://expo-development-client/?url=${DEV_SERVER}&__expo_disable_onboarding=1&__expo_disable_auto_launch=1&__expo_disable_fab=1"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Cancelar"
+          timeout: 180000

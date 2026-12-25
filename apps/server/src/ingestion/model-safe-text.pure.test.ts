@@ -96,3 +96,13 @@ it("removes the redaction marker without leaving it in the model-visible text", 
   expect(withoutRedactions(`a${redactionMarker}${redactionMarker}b`)).toBe("a  b");
   expect(withoutRedactions("texto")).toBe("texto");
 });
+
+it("breaks a run of combining marks after 30, including one that removed joiners had split", () => {
+  const safe = modelSafe(`x${"\u0301\u200D\u0316\u200D".repeat(45)}`);
+
+  expect(safe.split("\u034F").map((part) => part.length)).toEqual([31, 30, 30]);
+
+  const longestAllowed = `x${"\u0316".repeat(15)}${"\u0301".repeat(15)}`;
+  const padding = "\u034F".repeat(90);
+  expect([longestAllowed, padding].map(modelSafe)).toEqual([longestAllowed, padding]);
+});

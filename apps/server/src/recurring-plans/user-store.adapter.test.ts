@@ -8,10 +8,16 @@ import {
   type NativeSubject,
   category,
   closeSharedNativeRuntimes,
+  makeSharedNativeTransactionJourney,
   seedNativePAT,
   sharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, settledCount, userStoreOf } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativeTransactionReadPlatform,
+  settledCount,
+  userStoreOf,
+} from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -127,6 +133,61 @@ const fullWorkspace = Effect.gen(function* () {
   );
 
   return { db, alice, token };
+});
+
+const seedPaidPlans = (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string
+): Promise<void> =>
+  db
+    .exec(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<3999)
+      INSERT INTO transactions(id,user_id,amount,currency,direction,category_id,occurred_at_ms,created_at_ms)
+      SELECT printf('20000000-0000-4000-8000-%012d',i),?,'100','USD','outflow',?,unixepoch('2010-01-31T18:00:00Z',printf('+%d day',i%365))*1000,i FROM n`,
+      owner,
+      category
+    )
+    .then(() =>
+      db.exec(
+        "INSERT INTO user_documents VALUES(?,'recurring-plan',?,1)",
+        owner,
+        JSON.stringify({ excludedTransactionIds: [], suggestions: [] })
+      )
+    )
+    .then(() =>
+      db.exec(
+        "INSERT INTO recurring_plans VALUES(?,'40000000-0000-4000-8000-000000000000',0,'[]',NULL)",
+        owner
+      )
+    )
+    .then(() =>
+      db.exec(
+        "INSERT INTO recurring_plan_revisions SELECT user_id,id,0,'2000-01-31',? FROM recurring_plans WHERE user_id=?",
+        JSON.stringify({ ...plan, money: { amount: "100", currency: "USD" } }),
+        owner
+      )
+    )
+    .then(() =>
+      db.exec(
+        `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<199), paid AS (SELECT i,date('2010-01-31',printf('+%d day',i)) AS day FROM n)
+        INSERT INTO recurring_plan_fulfillments
+        SELECT ?,printf('41000000-0000-4000-8000-%012d',i),'40000000-0000-4000-8000-000000000000',i,day,day,'100','USD',1,NULL,printf('20000000-0000-4000-8000-%012d',i) FROM paid`,
+        owner
+      )
+    )
+    .then(() => undefined);
+
+const takeRowsRead = Effect.fn(function* (
+  db: Effect.Success<typeof sharedNativeTransactionJourney>,
+  owner: string
+) {
+  const stores = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core"));
+
+  const reply = yield* native(() =>
+    stores.getByName(owner).fetch("https://fixture.invalid/rows-read")
+  );
+
+  return yield* Schema.decodeUnknownEffect(Schema.Int)(yield* native(() => reply.json()));
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
@@ -300,6 +361,22 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
         expect(earlier.previous.every((item) => item.plan.name === "Renta 37")).toBe(true);
         expect(earlier.document.plans.every((entry) => entry.revisions.length === 2)).toBe(true);
       })
+  );
+
+  test.effect("reads a workspace without work proportional to retained Transactions", () =>
+    Effect.gen(function* () {
+      const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+      const owner = db.subjects[0].user;
+      yield* native(() => seedPaidPlans(db, owner));
+
+      yield* takeRowsRead(db, owner);
+      const workspace = yield* read(yield* native(() => db.browser(0, month + "&view=compact")));
+      const rowsRead = yield* takeRowsRead(db, owner);
+      expect(workspace.document.fulfillments).toHaveLength(200);
+      expect(workspace.invalidFulfillmentIds).toEqual([]);
+      expect(rowsRead).toBeGreaterThan(200);
+      expect(rowsRead).toBeLessThan(4000);
+    })
   );
 
   test.effect("replays a full-size fulfillment receipt and cleans up its parts", () =>

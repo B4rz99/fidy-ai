@@ -7,7 +7,10 @@ import type {
   PlanningTransactionRange,
 } from "~/transactions/transactions-contract";
 import type { Transaction } from "~/transactions/model.pure";
-import { type effectiveHistoryPage, selectedEffectiveHistoryPage } from "./effective-transaction";
+import {
+  identifiedEffectiveHistoryPage,
+  selectedEffectiveHistoryPage,
+} from "./effective-transaction";
 import { decodeTransactionRow } from "./transaction-history";
 
 const maximumSelection = 128;
@@ -20,22 +23,6 @@ const decodeFacts = (rows: ReadonlyArray<unknown>): Option.Option<PlanningTransa
       complete: rows.length <= maximumSelection,
     })
   );
-
-const idsPage = (
-  userId: string,
-  ids: ReadonlyArray<string>,
-  taxonomyRevision = false
-): ReturnType<typeof effectiveHistoryPage> =>
-  selectedEffectiveHistoryPage({
-    userSelection: { sql: "SELECT ? AS userId", params: [userId] },
-    taxonomyRevision,
-    where: "user_id = ? AND id IN (SELECT value FROM json_each(?))",
-    bindings: [
-      userId,
-      Schema.encodeSync(Schema.String.pipe(Schema.Array, Schema.fromJsonString))(ids),
-    ],
-    limit: maximumSelection + 1,
-  });
 
 const rangePage = Effect.fn(function* (
   userId: string,
@@ -55,7 +42,7 @@ const rangePage = Effect.fn(function* (
   });
 });
 
-const localFacts = Effect.fn(function* (page: ReturnType<typeof effectiveHistoryPage>) {
+const localFacts = Effect.fn(function* (page: ReturnType<typeof selectedEffectiveHistoryPage>) {
   const sql = yield* SqliteClient;
   const rows = yield* sql.unsafe(page.sql, page.bindings);
 
@@ -78,7 +65,9 @@ export const localPlanningReferences = Effect.fn(function* (
   ids: ReadonlyArray<string>
 ) {
   const pages = yield* Effect.forEach(Arr.chunksOf(ids, maximumSelection), (selection) =>
-    localFacts(idsPage(user, selection, true))
+    localFacts(
+      identifiedEffectiveHistoryPage({ userId: user, ids: selection, limit: maximumSelection + 1 })
+    )
   );
 
   return pages.flatMap((found): Transaction[] => [...found.transactions]);

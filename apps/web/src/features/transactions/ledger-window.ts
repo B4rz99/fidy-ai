@@ -30,6 +30,8 @@ type ReadingPosition = Readonly<{
   offset: number;
 }>;
 
+const noReadingPosition = Option.none<ReadingPosition>();
+
 const rowSelector = "tr[data-transaction-id]";
 
 const documentOffset = (element: Element): number =>
@@ -231,7 +233,7 @@ export const useLedgerWindow = ({
   kept,
 }: Readonly<{ days: ReadonlyArray<WindowDay>; kept: ReadonlySet<string> }>): LedgerWindow => {
   const heights = useAtomValue(measuredRowHeights);
-  const reading = useRef(Option.none<ReadingPosition>());
+  const reading = useRef(noReadingPosition);
   const lastRow = days.reduce((count, { items }) => count + items.length, 0) - 1;
 
   const [view, setView] = useState<LedgerView>(() => ({
@@ -256,7 +258,7 @@ export const useLedgerWindow = ({
       if (body === null) return;
       const frame = { body, days, view, heights };
       Option.map(reading.current, (position) => keepReadingPosition(frame, position));
-      reading.current = Option.none();
+      reading.current = noReadingPosition;
 
       return followLedger(frame, (next, position) => {
         reading.current = position;

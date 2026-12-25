@@ -29,6 +29,8 @@ import {
 } from "~/maintenance/maintenance-contract";
 import { digestBytes } from "~/secret-material/secret-material";
 import {
+  type BaselinedStoreHistory,
+  type StoreBaseline,
   StoreCapacity,
   type StoreCapacityEvidence,
   StoreCapacityUnavailable,
@@ -156,6 +158,24 @@ const migrate = Effect.fnUntraced(function* (
   );
 });
 
+const applyBaseline = Effect.fnUntraced(function* ({ markers, statements }: StoreBaseline) {
+  const sql = yield* SqliteClient;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* Effect.forEach(statements, (statement) => sql.unsafe(statement), { discard: true });
+      yield* Effect.forEach(
+        markers,
+        (marker) => sql`INSERT INTO store_migrations ${sql.insert(marker)}`,
+        { discard: true }
+      );
+
+      if (markers.at(-1)?.layout !== (yield* checksum(yield* schemaCatalog))) {
+        return yield* refuse("layout_mismatch");
+      }
+    })
+  );
+});
+
 const firstRetryMs = 60_000;
 
 const secondRetryMs = 300_000;
@@ -173,18 +193,21 @@ const retryable = (error: unknown): boolean => {
   );
 };
 
-const tryStep = Effect.fnUntraced(function* ({
-  history,
-  step,
-  digest,
+const tryStep = Effect.fnUntraced(function* <Failure>({
+  version,
   release,
-}: Readonly<{ history: StoreHistory; step: StoreMigration; digest: string; release: string }>) {
+  work,
+}: Readonly<{
+  version: number;
+  release: string;
+  work: Effect.Effect<void, Failure, SqliteClient>;
+}>) {
   const sql = yield* SqliteClient;
   const now = yield* Clock.currentTimeMillis;
 
   const claim =
     yield* sql.withTransaction(sql`INSERT INTO store_migration_attempts(version,release,attempts,retry_at_ms,terminal)
-    VALUES(${step.version},${release},1,${now + activationLimitMs + firstRetryMs},0)
+    VALUES(${version},${release},1,${now + activationLimitMs + firstRetryMs},0)
     ON CONFLICT(version,release) DO UPDATE SET attempts=attempts+1,retry_at_ms=${now + activationLimitMs + secondRetryMs}
     WHERE terminal=0 AND attempts<3 AND retry_at_ms<=${now}
     RETURNING attempts`);
@@ -195,13 +218,13 @@ const tryStep = Effect.fnUntraced(function* ({
     Schema.Tuple([Schema.Struct({ attempts: Schema.Int })])
   )(claim);
 
-  yield* migrate(history, step, digest).pipe(
+  yield* work.pipe(
     Effect.catch((error) =>
       Effect.gen(function* () {
         const failedAt = yield* Clock.currentTimeMillis;
         yield* sql.withTransaction(sql`UPDATE store_migration_attempts
       SET terminal=${retryable(error) ? 0 : 1},retry_at_ms=${failedAt + (attempt.attempts === 1 ? firstRetryMs : secondRetryMs)}
-      WHERE version=${step.version} AND release=${release} AND attempts=${attempt.attempts}`);
+      WHERE version=${version} AND release=${release} AND attempts=${attempt.attempts}`);
 
         return yield* refuse("step_failed");
       })
@@ -233,7 +256,7 @@ const reportMigrationFailure = Effect.fnUntraced(function* (
 });
 
 export const openSqliteStore = Effect.fnUntraced(
-  function* (history: StoreHistory, release: string) {
+  function* (history: StoreHistory | BaselinedStoreHistory, release: string) {
     if (
       release.length === 0 ||
       history.steps.length === 0 ||
@@ -249,7 +272,18 @@ export const openSqliteStore = Effect.fnUntraced(
       checksum([history.owner, step.version, step.id, step.statements])
     );
 
-    const completed = yield* readProgress(history, digests);
+    const retained = yield* readProgress(history, digests);
+
+    const startsFromBaseline =
+      retained === 0 &&
+      "baseline" in history &&
+      history.baseline.markers.every((marker, index) => marker.checksum === digests[index]);
+
+    if (startsFromBaseline) {
+      yield* tryStep({ version: 1, release, work: applyBaseline(history.baseline) });
+    }
+
+    const completed = startsFromBaseline ? history.baseline.markers.length : retained;
 
     yield* Effect.forEach(
       history.steps.slice(completed),
@@ -257,7 +291,7 @@ export const openSqliteStore = Effect.fnUntraced(
         const digest = digests[step.version - 1];
 
         if (digest === undefined) return yield* refuse("invalid_history");
-        yield* tryStep({ history, step, digest, release });
+        yield* tryStep({ version: step.version, release, work: migrate(history, step, digest) });
       }),
       { discard: true }
     );

@@ -34,7 +34,8 @@ import { Effect, Exit, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "~/identity/model.pure";
 
-import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
+import type { BaselinedStoreHistory } from "~/runtime/sqlite/sqlite-contract";
+import baseline from "~/user-store/internal/store-baseline.generated.json";
 
 export { registerUserLifetime };
 
@@ -1009,8 +1010,9 @@ BEGIN
 END`,
 ];
 
-export const userStoreHistory: StoreHistory = {
+export const userStoreHistory: BaselinedStoreHistory = {
   owner: "user",
+  baseline,
   steps: [
     { version: 1, id: "initial-user-schema", statements: initialUserSchema },
     { version: 2, id: "category-taxonomy", statements: categoryTaxonomyMigration },

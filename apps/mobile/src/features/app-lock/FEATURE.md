@@ -19,7 +19,8 @@ model.
 - The phone answers for any face or fingerprint enrolled on it at that moment. Someone with the
   passcode can enroll their own and unlock Fidy.
 - When secure storage cannot be read, nothing uses the bearer, the last known setting still locks,
-  and logging out fails instead of claiming that the session ended.
+  and logging out fails instead of claiming that the session ended. The last known setting also
+  locks when the phone loses the stored session without a logout.
 - Logging out is the only use of the stored bearer while the app is locked. It revokes the
   WebSession, so a User who cannot pass the gate can still leave.
 - Only biometrics unlock Fidy. The phone's passcode does not, and on Android neither does face
@@ -31,11 +32,13 @@ model.
   ID", after the recovery code of a signup is saved. "Ahora no" is remembered on the phone and the
   offer does not return; Ajustes can still turn unlock on. Biometrics enrolled later in the same run
   bring only the toggle. A cancelled confirmation leaves the offer as it was, and a failed one says
-  "No pudimos confirmar que eres tú".
+  "No pudimos confirmar que eres tú". "Ahora no" also gives up on a prompt still on its way, and so
+  does leaving Ajustes: a later answer changes nothing.
 - **Lock.** "Desbloquea Fidy" asks for the biometric check at once and again with its button. A
   cancelled check shows no notice. iOS shows its own "Cara no reconocida" with a retry, so Fidy's
   notice appears when the phone gives up. After the check passes on opening, the cover shows a
-  spinner until the User is loaded. A prompt still unanswered when Fidy comes back from the
+  spinner until the User is loaded, and Inicio then appears without sliding in, because the login
+  screen is mounted under it. A prompt still unanswered when Fidy comes back from the
   background counts as cancelled, because Android can drop it without an answer. Fidy closes it on
   Android, ignores a later answer, and the button asks again.
 - **Cover.** Only the logo and the tití, whenever Fidy is not in front, with unlock on or off. iOS
@@ -49,8 +52,10 @@ model.
   or fails. "Cerrar sesión" acts at once and turns unlock off, so the next login offers it again
   unless the User once said "Ahora no". It reads "Cerrando sesión…" while the server answers, and
   tapping it again does nothing. If the server cannot be reached, the session stays and the screen
-  says "No pudimos cerrar sesión" until the User tries something else, unlocks Fidy or closes
-  Ajustes. A tap anywhere on the row changes the toggle, and a failed check there shows no notice.
+  says "No pudimos cerrar sesión" until the User tries something else, leaves Fidy or closes
+  Ajustes. A logout that fails after the User left the screen or the app says so the next time
+  Ajustes or the lock shows. A tap anywhere on the row changes the toggle, and a failed check there
+  shows no notice.
 
 The system prompt says "Desbloquea Fidy" on the lock and "Confirma que eres tú" when the User
 changes the setting; Face ID shows neither.
@@ -61,10 +66,15 @@ The texts say Face ID, Touch ID or, on Android, "huella".
 
 ## Android's recent apps
 
-Android takes the picture for recent apps itself and does not wait for the cover. `app.config.ts`
-therefore turns that picture off: from Android 13 with `setRecentsScreenshotEnabled(false)`, and on
-older versions with `FLAG_SECURE`, which also blocks screenshots of Fidy. The card shows a plain
-background instead of the logo and the tití.
+Android reports no inactive state. `app.config.ts` therefore makes the activity say when another one,
+such as recent apps, takes the front, and the presence adapter reads that as inactive, so the card
+of a Fidy just left shows the cover, as on iOS. Menus and the biometric prompt belong to no other
+activity and do not count. In split screen Fidy stays visible while the User is in the other app.
+
+For later visits Android keeps a picture that it takes itself, without waiting for the cover.
+`app.config.ts` turns that picture off: from Android 13 with `setRecentsScreenshotEnabled(false)`,
+and on older versions with `FLAG_SECURE`, which also blocks screenshots of Fidy. That card shows a
+plain background instead of the logo and the tití.
 
 ## Services
 

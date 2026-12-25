@@ -82,7 +82,9 @@ const ProfileButton = ({ onPress }: Readonly<{ onPress: () => void }>): JSX.Elem
   );
 };
 
-const headerFixedWidth = 124;
+const menuPadding = 32;
+
+const headerFixedWidth = 2 * spacing.md + 2 * spacing.sm + control.minimumHeight + menuPadding;
 
 const headerTextWidth = 220;
 

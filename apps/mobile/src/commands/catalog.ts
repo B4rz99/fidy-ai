@@ -120,12 +120,14 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       protection: ({ enabled }) => lock.setProtection(enabled),
       offer: ({ accepted }) => lock.answerOffer(accepted),
       presence: ({ presence }) => lock.changePresence(presence),
-      open: ({ route }) => Effect.andThen(navigator.open(route), lock.followRoute(route)),
+      open: ({ route }) => navigator.open(route),
       period: ({ period }) => dashboard.selectPeriod(period),
       category: ({ category }) => dashboard.openCategory(category),
       more: () => dashboard.loadMore,
     })
   );
+
+  yield* lock.followRoute(yield* navigator.current);
 
   return {
     session: yield* owner.state,

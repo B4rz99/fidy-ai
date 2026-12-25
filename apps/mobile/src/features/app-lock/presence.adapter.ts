@@ -1,9 +1,18 @@
-import { Effect, FiberSet, Option, Schema } from "effect";
-import { AppState } from "react-native";
+import { Effect, FiberSet, Option, Schema, type Scope } from "effect";
+import { AppState, DeviceEventEmitter } from "react-native";
 import { Presence } from "./contract";
 import { AppLockModel } from "./model";
 
 const presenceOf = Schema.decodeUnknownOption(Presence);
+
+type Subscription = Readonly<{ remove: () => void }>;
+
+const listening = (
+  subscribe: () => Subscription
+): Effect.Effect<Subscription, never, Scope.Scope> =>
+  Effect.acquireRelease(Effect.sync(subscribe), (subscription) =>
+    Effect.sync(() => subscription.remove())
+  );
 
 export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.gen(function* () {
   const model = yield* AppLockModel;
@@ -13,9 +22,11 @@ export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.
     Option.map(presenceOf(status), (presence) => run(model.changePresence(presence)));
   };
 
-  yield* Effect.acquireRelease(
-    Effect.sync(() => AppState.addEventListener("change", follow)),
-    (subscription) => Effect.sync(() => subscription.remove())
+  const followAndroidFront = (inFront: boolean): void => follow(inFront ? "active" : "inactive");
+
+  yield* listening(() => AppState.addEventListener("change", follow));
+  yield* listening(() =>
+    DeviceEventEmitter.addListener("topResumedActivityChanged", followAndroidFront)
   );
 
   follow(AppState.currentState);

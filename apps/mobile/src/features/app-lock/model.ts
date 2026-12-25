@@ -1,4 +1,15 @@
-import { Context, Deferred, Duration, Effect, Layer, Option, Predicate, Ref, Stream } from "effect";
+import {
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Layer,
+  Match,
+  Option,
+  Predicate,
+  Ref,
+  Stream,
+} from "effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import {
   authenticationAtom,
@@ -121,6 +132,7 @@ type Dependencies = Readonly<{
   front: Ref.Ref<Front>;
   prompt: Ref.Ref<Option.Option<Prompt>>;
   unasked: Ref.Ref<boolean>;
+  inSettings: Ref.Ref<boolean>;
 }>;
 
 type Registry = AtomRegistry.AtomRegistry;
@@ -159,19 +171,20 @@ const lockWhenAwayTooLong = (deps: Dependencies): Effect.Effect<void> =>
 
     if (!(yield* deps.custody.closeGateWhenAwayTooLong)) return;
 
-    if (!(yield* read(deps, deviceAtom)).isProtected) return;
-
-    if (Option.contains(yield* read(deps, noticeAtom), "NotConfirmed")) {
-      yield* showNotice(deps, registry, Option.none());
-    }
-
-    yield* lock(deps, registry);
+    if ((yield* read(deps, deviceAtom)).isProtected) yield* lock(deps, registry);
   });
 
-const protectionBehind = (gate: Gate, known: Option.Option<Device>): Option.Option<boolean> =>
-  gate === "Unreadable"
-    ? Option.map(known, ({ isProtected }) => isProtected)
-    : Option.some(gate === "Open" || gate === "Closed");
+const protectionBehind = (gate: Gate, known: Option.Option<Device>): Option.Option<boolean> => {
+  const lastKnown = Option.map(known, ({ isProtected }) => isProtected);
+
+  return Match.value(gate).pipe(
+    Match.when("Unreadable", () => lastKnown),
+    Match.when("Missing", () => lastKnown.pipe(Option.orElseSome(() => false))),
+    Match.when("Off", () => Option.some(false)),
+    Match.whenOr("Open", "Closed", () => Option.some(true)),
+    Match.exhaustive
+  );
+};
 
 const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
@@ -208,20 +221,20 @@ const refreshWith = (deps: Dependencies): Effect.Effect<void> =>
     if (gate === "Closed" && !(yield* read(deps, lockedAtom))) yield* lock(deps, registry);
   }).pipe(Effect.withSpan("AppLockModel.refresh"));
 
-const claimPrompt = (deps: Dependencies): Effect.Effect<Option.Option<Prompt>> =>
+const claimPrompt = (deps: Dependencies): Effect.Effect<Prompt, Unconfirmed> =>
   Effect.gen(function* () {
-    const claimed = Option.some(yield* Deferred.make<never, Unconfirmed>());
+    const prompt = yield* Deferred.make<never, Unconfirmed>();
 
     const open = yield* Ref.getAndUpdate(
       deps.prompt,
-      Option.orElse(() => claimed)
+      Option.orElseSome(() => prompt)
     );
 
-    if (Option.isSome(open)) return Option.none();
+    if (Option.isSome(open)) return yield* Unconfirmed.make({ reason: "Cancelled" });
 
     yield* updateFront(deps, { sheet: "Prompt" });
 
-    return claimed;
+    return prompt;
   });
 
 const closePrompt = (deps: Dependencies, prompt: Prompt): Effect.Effect<void> =>
@@ -259,15 +272,8 @@ const confirm = (
 ): Effect.Effect<void> =>
   Effect.acquireUseRelease(
     claimPrompt(deps),
-    Option.match({
-      onNone: () => Effect.fail(Unconfirmed.make({ reason: "Cancelled" })),
-      onSome: (prompt) =>
-        Effect.raceFirst(deps.biometrics.confirm(purpose), Deferred.await(prompt)),
-    }),
-    Option.match({
-      onNone: () => Effect.void,
-      onSome: (prompt) => closePrompt(deps, prompt),
-    })
+    (prompt) => Effect.raceFirst(deps.biometrics.confirm(purpose), Deferred.await(prompt)),
+    (prompt) => closePrompt(deps, prompt)
   ).pipe(
     Effect.andThen(onConfirmed),
     Effect.catchTags({
@@ -279,7 +285,6 @@ const confirm = (
 const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* coverUntilInFront(deps);
-    yield* showNotice(deps, registry, Option.none());
     yield* deps.custody.openGate;
 
     const unlocked = deps.owner.writeIfCurrent(registry, lockedAtom, false);
@@ -333,6 +338,7 @@ const answerOfferWith = (deps: Dependencies): ((accepted: boolean) => Effect.Eff
     yield* clearNotice(deps);
 
     if (!accepted) {
+      yield* abandonPrompt(deps);
       yield* deps.answer.decline;
       yield* deps.owner.writeIfCurrent(registry, offerClosedAtom, true);
 
@@ -383,7 +389,7 @@ const returnWith = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* lockWhenAwayTooLong(deps);
 
-    if (yield* deps.custody.comeBack) yield* abandonPrompt(deps);
+    if (yield* deps.custody.endAbsence) yield* abandonPrompt(deps);
 
     yield* arriveAt(deps, "active");
     yield* refreshWith(deps);
@@ -395,14 +401,23 @@ const changePresenceWith = (deps: Dependencies): ((presence: Presence) => Effect
   Effect.fn("AppLockModel.changePresence")(function* (presence: Presence) {
     if (presence === "active") return yield* returnWith(deps);
 
-    if (presence === "background") yield* deps.custody.leave(lockingAbsence);
+    if (presence === "background") {
+      yield* deps.custody.startAbsence(lockingAbsence);
+      yield* clearNotice(deps);
+    }
 
     yield* arriveAt(deps, presence);
   });
 
 const followRouteWith = (deps: Dependencies): ((route: AppRoute) => Effect.Effect<void>) =>
   Effect.fn("AppLockModel.followRoute")(function* (route: AppRoute) {
-    if (!Predicate.isTagged(route, "ajustes")) yield* clearNotice(deps);
+    const inSettings = Predicate.isTagged(route, "ajustes");
+    const wasInSettings = yield* Ref.getAndSet(deps.inSettings, inSettings);
+
+    if (inSettings || !wasInSettings) return;
+
+    yield* abandonPrompt(deps);
+    yield* clearNotice(deps);
   });
 
 export class AppLockModel extends Context.Service<
@@ -427,6 +442,7 @@ export class AppLockModel extends Context.Service<
       front: yield* Ref.make(initialFront),
       prompt: yield* Ref.make(Option.none<Prompt>()),
       unasked: yield* Ref.make(false),
+      inSettings: yield* Ref.make(false),
     };
 
     yield* deps.owner.registries.pipe(

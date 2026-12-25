@@ -14,11 +14,7 @@ export const Text = ({
   style,
   ...props
 }: Readonly<
-  TextProps & {
-    variant: TextVariant;
-    tone: TextTone;
-    children: ReactNode;
-  }
+  TextProps & { variant: TextVariant; tone: TextTone; children: ReactNode }
 >): JSX.Element => {
   const palette = usePalette();
 

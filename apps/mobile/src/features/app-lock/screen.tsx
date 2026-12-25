@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import type { ComponentProps, JSX } from "react";
-import { ActivityIndicator, ScrollView, Switch, View } from "react-native";
+import { ActivityIndicator, ScrollView, Switch, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { EntryHeading, Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
@@ -11,7 +11,7 @@ import { FaceIdIcon, FingerPrintIcon } from "@/ui/icon";
 import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
-import { control, spacing } from "@/ui/tokens";
+import { control, largestFontScale, spacing } from "@/ui/tokens";
 import type { AppLockState, BiometryKind } from "./contract";
 
 type Copy = Readonly<{ offer: string; enable: string; unlock: string; setting: string }>;
@@ -38,6 +38,8 @@ const copy: Readonly<Record<BiometryKind, Copy>> = {
 };
 
 const settingIconSize = 24;
+
+const longestSettingWord = 104;
 
 const switchThumb = "#FFFFFF";
 
@@ -117,6 +119,7 @@ const Opening = (): JSX.Element => (
     accessible
     accessibilityRole="progressbar"
     accessibilityLabel={openingLabel}
+    accessibilityLiveRegion="polite"
   >
     <ActivityIndicator color={usePalette().text} />
   </AnnouncedOnIos>
@@ -134,6 +137,7 @@ const UnlockSetting = ({
   onChange,
 }: Readonly<{ state: AppLockState; onChange: (enabled: boolean) => void }>): JSX.Element => {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const Icon = state.kind === "face-id" ? FaceIdIcon : FingerPrintIcon;
   const enabled = state.protection === "On";
 
@@ -144,16 +148,25 @@ const UnlockSetting = ({
       accessibilityLabel={copy[state.kind].setting}
       accessibilityState={{ checked: enabled }}
       onPress={() => onChange(!enabled)}
-      style={() => ({
+      style={({ pressed }) => ({
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: spacing.md,
         minHeight: control.recordRowHeight,
         paddingVertical: spacing.sm,
+        opacity: pressed ? pressedOpacity : 1,
       })}
     >
       <Icon size={settingIconSize} color={palette.text} />
-      <Text variant="body" tone="primary" style={{ flex: 1 }}>
+      <Text
+        variant="body"
+        tone="primary"
+        style={{
+          flex: 1,
+          minWidth: longestSettingWord * Math.min(fontScale, largestFontScale.body),
+        }}
+      >
         {copy[state.kind].setting}
       </Text>
       <Switch

@@ -20,9 +20,9 @@ export const Asistente = Schema.TaggedStruct("asistente", {});
 
 export const Ajustes = Schema.TaggedStruct("ajustes", {});
 
-export const TabRoute = Schema.Union([Inicio, Movimientos, Registrar, Presupuestos, Asistente]);
+const TabRoute = Schema.Union([Inicio, Movimientos, Registrar, Presupuestos, Asistente]);
 
-export type TabRoute = typeof TabRoute.Type;
+type TabRoute = typeof TabRoute.Type;
 
 export const AppRoute = Schema.Union([...TabRoute.members, Ajustes]);
 
@@ -82,9 +82,9 @@ export const tabs = [
 
 export type Tab = (typeof tabs)[number];
 
-export const TabName = Schema.Literals(tabs.map((tab) => tab.name));
+const TabName = Schema.Literals(tabs.map((tab) => tab.name));
 
-export type TabName = typeof TabName.Type;
+type TabName = typeof TabName.Type;
 
 const tabOf = (name: TabName): Tab => tabs.find((tab) => tab.name === name) ?? tabs[0];
 

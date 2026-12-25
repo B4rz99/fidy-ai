@@ -43,14 +43,14 @@ const makeGate = Effect.gen(function* () {
     close: Ref.set(passed, false),
     isOpen: Effect.andThen(closeWhenAwayTooLong, Ref.get(passed)),
     closeWhenAwayTooLong,
-    leave: (allowed: Duration.Duration): Effect.Effect<void> =>
+    startAbsence: (allowed: Duration.Duration): Effect.Effect<void> =>
       Effect.flatMap(currentMoment, (since) =>
         Ref.update(
           absence,
           Option.orElseSome(() => ({ since, allowed }))
         )
       ),
-    comeBack: absence.pipe(Ref.getAndSet(Option.none()), Effect.map(Option.isSome)),
+    endAbsence: absence.pipe(Ref.getAndSet(Option.none()), Effect.map(Option.isSome)),
   };
 });
 
@@ -65,8 +65,8 @@ export class BearerCustody extends Context.Service<
     readonly setProtection: (isProtected: boolean) => Effect.Effect<void, SessionFailure>;
     readonly openGate: Effect.Effect<void>;
     readonly closeGateWhenAwayTooLong: Effect.Effect<boolean>;
-    readonly leave: (allowed: Duration.Duration) => Effect.Effect<void>;
-    readonly comeBack: Effect.Effect<boolean>;
+    readonly startAbsence: (allowed: Duration.Duration) => Effect.Effect<void>;
+    readonly endAbsence: Effect.Effect<boolean>;
   }
 >()("@fidy/mobile/session/custody/BearerCustody") {
   static readonly make = Effect.gen(function* () {
@@ -119,20 +119,21 @@ export class BearerCustody extends Context.Service<
       setProtection: (isProtected) =>
         serial(
           Effect.gen(function* () {
+            yield* gate.open;
+
             const session = yield* storage.read;
 
             if (Option.isNone(session)) {
               return yield* SessionFailure.make({ reason: "SignedOut" });
             }
 
-            yield* gate.open;
             yield* storage.write({ bearer: session.value.bearer, isProtected });
           })
         ).pipe(Effect.withSpan("BearerCustody.setProtection")),
       openGate: gate.open,
       closeGateWhenAwayTooLong: gate.closeWhenAwayTooLong,
-      leave: gate.leave,
-      comeBack: gate.comeBack,
+      startAbsence: gate.startAbsence,
+      endAbsence: gate.endAbsence,
     });
   });
 

@@ -9,19 +9,32 @@ const hideRecentsPreview = `    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES
       window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }`;
 
-const withoutRecentsPreview = (config: ExpoConfig): ExpoConfig =>
+const reportFront = `  override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+    super.onTopResumedActivityChanged(isTopResumedActivity)
+    if (isTopResumedActivity || !isInMultiWindowMode) {
+      reactHost?.currentReactContext?.emitDeviceEvent("topResumedActivityChanged", isTopResumedActivity)
+    }
+  }`;
+
+const insertAfter =
+  (tag: string, anchor: RegExp, newSrc: string) =>
+  (src: string): string =>
+    CodeGenerator.mergeContents({ tag, src, newSrc, anchor, offset: 1, comment: "//" }).contents;
+
+const hideFromRecents = insertAfter(
+  "hide-recents-preview",
+  /super\.onCreate\(/u,
+  hideRecentsPreview
+);
+
+const followFront = insertAfter("report-front", /class MainActivity/u, reportFront);
+
+const coveredInRecents = (config: ExpoConfig): ExpoConfig =>
   withMainActivity(config, (activity) => ({
     ...activity,
     modResults: {
       ...activity.modResults,
-      contents: CodeGenerator.mergeContents({
-        tag: "hide-recents-preview",
-        src: activity.modResults.contents,
-        newSrc: hideRecentsPreview,
-        anchor: /super\.onCreate\(/u,
-        offset: 1,
-        comment: "//",
-      }).contents,
+      contents: followFront(hideFromRecents(activity.modResults.contents)),
     },
   }));
 
@@ -50,4 +63,4 @@ const config: ExpoConfig = {
   extra: { apiOrigin: "https://api.fidyapp.com" },
 };
 
-export default (): ExpoConfig => withoutRecentsPreview(config);
+export default (): ExpoConfig => coveredInRecents(config);

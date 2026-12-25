@@ -33,8 +33,8 @@ requires a privacy-preserving login next to Google on iOS.
 - **Biometric unlock is optional and local.** After the first login the app offers Face ID or
   fingerprint protection of the stored bearer. It gates the device copy only, is never authority,
   and never replaces login when the WebSession expires or is revoked. Logging out is the only use of
-  the bearer before the gate passes, so a User who cannot pass it can still end the WebSession. The app hides its contents in
-  the app switcher.
+  the bearer before the gate passes, so a User who cannot pass it can still end the WebSession. The
+  app hides its contents in the app switcher.
 - **Sign in with Apple is a third ProviderCredential issuer, offered on iOS and the web.** It binds
   by Apple issuer and subject like Google and Microsoft. Apple's private relay address is acceptable
   because email is never identity. Android does not offer it. Apple's server notifications for

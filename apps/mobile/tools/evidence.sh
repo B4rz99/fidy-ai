@@ -31,21 +31,12 @@ unlock() {
     tap 'Desbloquear con .*'
     finger 1
     sleep 3
-    remote state | grep -q '"screen":"None"' && return
+    remote state | grep -q '"screen":"App"' && return
   done
 }
 lock_after_a_minute() { elsewhere; sleep 65; front 3; tap 'Cancelar'; sleep 1; }
 task_of() { adb shell am stack list | grep -oE "taskId=[0-9]+: $1/" | grep -oE '[0-9]+' | head -1; }
 refuse() { for attempt in 1 2 3 4 5; do finger 2; done; sleep 2; }
-focus() {
-  for step in $(seq "$2"); do
-    adb shell input keyevent KEYCODE_TAB
-    sleep 1
-    shot "$1-$step"
-    echo "--- $1-$step" >> "$out/foco.txt"
-    adb shell dumpsys activity top | grep -E ' [VI]\.?F?.*\.F' | tail -3 >> "$out/foco.txt"
-  done
-}
 windows() {
   timeout 60 maestro --platform android hierarchy > "$out/$1-maestro.json"
   adb shell uiautomator dump --windows /sdcard/ventanas.xml
@@ -80,20 +71,22 @@ state 1-menu-bajo-el-bloqueo
 unlock
 shot 1-menu-despues
 
-adb shell input swipe 540 1700 540 900 600
-sleep 2
-shot 2-desplazado
+link() { adb shell am start -a android.intent.action.VIEW -d "$1"; sleep "${2:-3}"; }
+link fidy://x
+shot 2-enlace-x
+state 2-enlace-x
+link fidy://ajustes
+shot 2-enlace-ajustes
+state 2-enlace-ajustes
 elsewhere
-sleep 5
-front 3
-shot 2-vuelta-corta
-lock_after_a_minute
-shot 2-foco-0
-windows 2-bloqueo
-focus 2-foco 3
+sleep 65
+link fidy://x
+tap 'Cancelar'
+sleep 1
+shot 2-enlace-x-tras-un-minuto
+state 2-enlace-x-tras-un-minuto
 unlock
-shot 2-desplazado-tras-bloqueo
-state 2-desplazado-tras-bloqueo
+shot 2-tras-enlace
 lock_after_a_minute
 adb shell input keyevent KEYCODE_BACK
 sleep 2
@@ -225,7 +218,8 @@ adb shell input keyevent KEYCODE_APP_SWITCH
 sleep 4
 front 3
 recorded 5-recientes
-adb shell input swipe 540 1700 540 900 600
+tap 'Este mes.*'
+sleep 1
 elsewhere
 sleep 65
 record 5-bloquear-y-desbloquear 14
@@ -241,7 +235,6 @@ animations 0
 remote open ajustes
 sleep 2
 both 6-ajustes
-focus 6-foco 5
 (adb shell screenrecord --bit-rate 8000000 --time-limit 8 /sdcard/interruptor.mp4) & recording=$!
 sleep 1
 adb shell input tap 980 492
@@ -321,7 +314,7 @@ animations 1
 lock_after_a_minute
 record 8-cerrar-sesion 30
 sleep 4
-adb shell input tap 540 2250
+adb shell input tap 540 2308
 recorded 8-cerrar-sesion
 shot 8-login-desde-el-bloqueo
 state 8-login-desde-el-bloqueo

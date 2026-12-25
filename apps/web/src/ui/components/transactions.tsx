@@ -17,6 +17,19 @@ export const TransactionSurface = ({
   </main>
 );
 
+export const TransactionGap = ({ height }: Readonly<{ height: number }>): JSX.Element => (
+  <>
+    {height > 0 ? (
+      <tr
+        aria-hidden="true"
+        data-transaction-slot="transaction-gap"
+        className="col-span-full [overflow-anchor:none]"
+        style={{ height }}
+      />
+    ) : null}
+  </>
+);
+
 export const TransactionTypeToggle = ({
   value,
   onChange,

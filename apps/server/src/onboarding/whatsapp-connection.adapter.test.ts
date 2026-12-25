@@ -5,10 +5,9 @@ import type { DurableObjectStorageHandle, Miniflare } from "miniflare";
 import { expect } from "vitest";
 import { browserSessionBindingHeader } from "~/browser-transport/declarations";
 import { whatsappConnectDisclosure, whatsappSignupDisclosure } from "~/consent/operations";
-import { erasureRegistryName } from "~/erasure/erasure-contract";
-import { participantCleanupUrl } from "~/erasure-store/erasure-store-contract";
 import { whatsappConnectionPaths } from "./declarations";
 import { browser } from "~/test-support/browser-bootstrap.test-fixture";
+import { eraseFromDirectory } from "~/directory/erasure.test-fixture";
 import { type InboundContent, inboundWith } from "~/test-support/signed-whatsapp.test-fixture";
 import {
   native,
@@ -312,37 +311,8 @@ const erase = Effect.fn(function* (
   )(yield* native(() => store.exec("SELECT id FROM users")));
 
   if (owner === undefined) return yield* Effect.die("Missing web User");
-  const reference = "20000000-0000-4000-8000-000000000301";
 
-  const registry = yield* native(() =>
-    subject.runtime.unsafeGetDurableObjectStorage("core", "Erasure", { name: erasureRegistryName })
-  );
-
-  yield* native(() =>
-    registry.exec(
-      "INSERT INTO erasure_cases(user_id,reference,requested_at_ms,state,next_check_ms) VALUES(?,?,1,'ExternalPending',4102444800000)",
-      owner.id,
-      reference
-    )
-  );
-  yield* native(() =>
-    subject.directory.exec(
-      "INSERT INTO erasure_barriers(user_id,reference,requested_at_ms) VALUES(?,?,1)",
-      owner.id,
-      reference
-    )
-  );
-
-  const directory = (yield* native(() =>
-    subject.runtime.getDurableObjectNamespace("DIRECTORY", "core")
-  )).getByName("directory-v1");
-
-  return yield* native(() =>
-    directory.fetch(participantCleanupUrl, {
-      method: "POST",
-      body: JSON.stringify({ userId: owner.id, reference, requestedAtMs: 1, action: "clean" }),
-    })
-  );
+  return yield* eraseFromDirectory(subject.runtime, owner.id);
 });
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {

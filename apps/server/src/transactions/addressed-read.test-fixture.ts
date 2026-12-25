@@ -6,8 +6,29 @@ export { default } from "~/test-support/settled-worker.test-fixture";
 
 export * from "~/test-support/settled-worker.test-fixture";
 
+const recordRowsRead = (sql: SqlStorage): (() => number) => {
+  const exec = sql.exec.bind(sql);
+  const cursors: Array<Readonly<{ rowsRead: number }>> = [];
+  Object.assign(sql, {
+    exec: (query: string, ...bindings: ReadonlyArray<unknown>) => {
+      const cursor = exec(query, ...bindings);
+      cursors.push(cursor);
+
+      return cursor;
+    },
+  });
+
+  return () => cursors.splice(0).reduce((total, cursor) => total + cursor.rowsRead, 0);
+};
+
 export class UserStore extends ProductionUserStore {
+  private readonly takeRowsRead = recordRowsRead(this.ctx.storage.sql);
+
   override fetch(request: Request): Promise<Response> {
+    if (request.url === "https://fixture.invalid/rows-read") {
+      return Promise.resolve(Response.json(this.takeRowsRead()));
+    }
+
     if (request.url !== "https://fixture.invalid/addressed-cost") return super.fetch(request);
     const userId = this.ctx.storage.sql.exec<{ id: string }>("SELECT id FROM users").one().id;
 

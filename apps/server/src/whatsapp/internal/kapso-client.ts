@@ -27,6 +27,7 @@ import {
 } from "~/public-http/declarations";
 import { UnknownJsonString } from "~/schema-codecs/declarations";
 import { classifyKapsoMetaFailureCode } from "./kapso-failure";
+import { confirmationNumberButtonId } from "./confirmation-number-button";
 
 const maximumReplyButtonBodyLength = 1024;
 
@@ -153,13 +154,24 @@ type ReplyButton = Readonly<{ id: string; title: string }>;
 type Confirmation =
   KapsoSendInput["confirmation"] extends Option.Option<infer Button> ? Button : never;
 
-const replyButtonOf = (button: Confirmation): Effect.Effect<ReplyButton, WhatsAppSendFailed> => {
-  if (Predicate.isTagged(button, "ConsentAcceptance")) {
-    return Effect.succeed({ id: consentAcceptanceButtonId, title: "Acepto" });
+const replyButtonsOf = (
+  prompt: Confirmation
+): Effect.Effect<ReadonlyArray<ReplyButton>, WhatsAppSendFailed> => {
+  if (Predicate.isTagged(prompt, "ConsentAcceptance")) {
+    return Effect.succeed([{ id: consentAcceptanceButtonId, title: "Acepto" }]);
   }
 
-  return Schema.is(HostedTurnConfirmation)(button)
-    ? Effect.succeed({ id: button.command, title: "Confirmar" })
+  if (Predicate.isTagged(prompt, "LoginConfirmationPrompt")) {
+    return Effect.succeed(
+      prompt.numbers.map((number) => ({
+        id: confirmationNumberButtonId({ confirmation: prompt.confirmation, number }),
+        title: String(number),
+      }))
+    );
+  }
+
+  return Schema.is(HostedTurnConfirmation)(prompt)
+    ? Effect.succeed([{ id: prompt.command, title: "Confirmar" }])
     : Effect.fail(rejected("invalid_response"));
 };
 
@@ -174,7 +186,7 @@ const encodeTextMessage = ({
   opaqueCallbackData: Option.Option<
     DisclosureDeliveryCorrelationToken | HostedDeliveryCorrelationToken
   >;
-  confirmation: Option.Option<ReplyButton>;
+  confirmation: Option.Option<ReadonlyArray<ReplyButton>>;
 }>): Effect.Effect<string> =>
   Schema.encodeEffect(UnknownJsonString)({
     messaging_product: "whatsapp",
@@ -182,19 +194,12 @@ const encodeTextMessage = ({
     ...address,
     ...Option.match(confirmation, {
       onNone: () => ({ type: "text", text: { body: text } }),
-      onSome: (button) => ({
+      onSome: (buttons) => ({
         type: "interactive",
         interactive: {
           type: "button",
           body: { text },
-          action: {
-            buttons: [
-              {
-                type: "reply",
-                reply: button,
-              },
-            ],
-          },
+          action: { buttons: buttons.map((reply) => ({ type: "reply", reply })) },
         },
       }),
     }),
@@ -261,12 +266,12 @@ export const makeWhatsAppDelivery = ({
       input.destination
     );
 
-    const button = yield* Option.match(input.confirmation, {
+    const buttons = yield* Option.match(input.confirmation, {
       onNone: () => Effect.succeedNone,
-      onSome: (confirmation) => Effect.asSome(replyButtonOf(confirmation)),
+      onSome: (confirmation) => Effect.asSome(replyButtonsOf(confirmation)),
     });
 
-    if (Option.isSome(button) && input.text.length > maximumReplyButtonBodyLength) {
+    if (Option.isSome(buttons) && input.text.length > maximumReplyButtonBodyLength) {
       return yield* rejected("invalid_response");
     }
 
@@ -274,7 +279,7 @@ export const makeWhatsAppDelivery = ({
       address,
       text: input.text,
       opaqueCallbackData: input.opaqueCallbackData,
-      confirmation: button,
+      confirmation: buttons,
     });
 
     return yield* sendKapsoMessage({

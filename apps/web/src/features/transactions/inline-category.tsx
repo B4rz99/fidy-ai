@@ -6,11 +6,10 @@ import { Option } from "effect";
 import { InlineChoiceDropdown } from "@/ui/components/choice-dropdown";
 import { useTransactionCorrections } from "./correction-context";
 import { CategoryVisual } from "@/ui/components/category-visual";
-import type { Category, Transaction, TransactionListRow } from "./presentation";
+import type { Category, TransactionListRow } from "./presentation";
 
 type CategoryProps = Readonly<{
   row: TransactionListRow;
-  transaction: Transaction;
   categories: ReadonlyArray<Category>;
   disabled: boolean;
 }>;
@@ -51,22 +50,23 @@ const CategoryFeedback = ({
 };
 
 const CategoryCorrection = (props: CategoryProps): JSX.Element => {
+  const { transaction } = props.row;
   const corrections = useTransactionCorrections();
   const feedback = corrections.status === "recovering" ? "saving" : corrections.status;
 
-  const status: SaveStatus = Option.contains(corrections.inlineTransaction, props.transaction.id)
+  const status: SaveStatus = Option.contains(corrections.inlineTransaction, transaction.id)
     ? feedback
     : "idle";
 
   const change = (categoryId: string): void => {
-    if (props.disabled || corrections.locked || categoryId === props.transaction.categoryId) return;
+    if (props.disabled || corrections.locked || categoryId === transaction.categoryId) return;
     const category = Option.fromNullishOr(props.categories.find((item) => item.id === categoryId));
 
     if (Option.isNone(category)) return;
     corrections.submit({
       kind: "single",
       origin: "inline",
-      transaction: props.transaction,
+      transaction,
       changes: { categoryId: category.value.id },
     });
   };
@@ -77,7 +77,7 @@ const CategoryCorrection = (props: CategoryProps): JSX.Element => {
         label={`${props.row.categoryLabel}; cambiar categoría de ${props.row.counterpartyLabel}`}
         disabled={props.disabled || corrections.locked}
         leading={<CategoryVisual label={props.row.categoryLabel} bubble large={false} />}
-        value={props.transaction.categoryId}
+        value={transaction.categoryId}
         getOptions={() =>
           props.categories.map((category) => ({
             value: category.id,
@@ -93,20 +93,6 @@ const CategoryCorrection = (props: CategoryProps): JSX.Element => {
   );
 };
 
-export const InlineTransactionCategory = ({
-  transactions,
-  ...props
-}: Omit<CategoryProps, "transaction"> &
-  Readonly<{ transactions: ReadonlyArray<Transaction> }>): JSX.Element => {
-  const transaction = Option.fromNullishOr(transactions.find((item) => item.id === props.row.id));
-
-  return Option.isSome(transaction) ? (
-    <CategoryCorrection
-      key={`${transaction.value.id}:${transaction.value.revision}`}
-      {...props}
-      transaction={transaction.value}
-    />
-  ) : (
-    <span>{props.row.categoryLabel}</span>
-  );
-};
+export const InlineTransactionCategory = (props: CategoryProps): JSX.Element => (
+  <CategoryCorrection key={`${props.row.id}:${props.row.transaction.revision}`} {...props} />
+);

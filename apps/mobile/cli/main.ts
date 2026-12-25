@@ -6,6 +6,7 @@ import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import {
   type AppCommand,
   Continue,
+  ContinueWithWhatsApp,
   Login,
   Logout,
   Open,
@@ -14,7 +15,13 @@ import {
 } from "@/commands/catalog";
 import { bridgePort } from "@/bridge/protocol";
 import { FixtureName, postToFixture } from "@/commands/login-approval.fixture";
-import { AcceptConsent, ChooseIntent, Intent, Provider } from "@/features/authentication/contract";
+import {
+  AcceptConsent,
+  Cancel,
+  ChooseIntent,
+  Intent,
+  LoginMethod,
+} from "@/features/authentication/contract";
 import { MoreTransactions, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
 import { TabName, tabRoute } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
@@ -30,6 +37,8 @@ const usage = `Usage:
   fidy-app [--remote] intent <login|signup>
   fidy-app [--remote] consent <accept|decline>
   fidy-app [--remote] continue <apple|google|microsoft> --as <alice|bob|new name|dismiss|deny>
+  fidy-app [--remote] continue whatsapp --as <alice|bob|dismiss>
+  fidy-app [--remote] cancel
   fidy-app [--remote] saved
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
@@ -91,6 +100,7 @@ const commandParsers = new Map<string, CommandParser>([
   ["state", (): Option.Option<AppCommand> => Option.some(State.make({}))],
   ["logout", (): Option.Option<AppCommand> => Option.some(Logout.make({}))],
   ["more", (): Option.Option<AppCommand> => Option.some(MoreTransactions.make({}))],
+  ["cancel", (): Option.Option<AppCommand> => Option.some(Cancel.make({}))],
   ["saved", (): Option.Option<AppCommand> => Option.some(RecoveryCodeSaved.make({}))],
   [
     "open",
@@ -123,9 +133,15 @@ const commandParsers = new Map<string, CommandParser>([
     "continue",
     (input): Option.Option<AppCommand> =>
       Option.all({
-        provider: argument(Provider, input[1]),
+        method: argument(LoginMethod, input[1]),
         as: Option.flatMap(flagValue(input, "--as"), Schema.decodeUnknownOption(FixtureName)),
-      }).pipe(Option.map(({ provider, as }) => Continue.make({ provider, as }))),
+      }).pipe(
+        Option.map(({ method, as }) =>
+          method === "whatsapp"
+            ? ContinueWithWhatsApp.make({ as })
+            : Continue.make({ provider: method, as })
+        )
+      ),
   ],
   [
     "login",

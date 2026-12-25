@@ -15,6 +15,7 @@ import { WebSessionOwner } from "@/session/owner";
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
 import { AppleSignIns } from "./apple-sign-in.fixture";
 import { ProviderSheets } from "./provider-sheet.fixture";
+import { continueWithWhatsAppAs } from "./whatsapp.fixture";
 
 export const Login = Schema.TaggedStruct("login", { as: FixtureName });
 
@@ -26,6 +27,8 @@ export const Open = Schema.TaggedStruct("open", { route: AppRoute });
 
 export const Continue = Schema.TaggedStruct("continue", { provider: Provider, as: FixtureName });
 
+export const ContinueWithWhatsApp = Schema.TaggedStruct("whatsapp", { as: FixtureName });
+
 export const RecoveryCodeSaved = Schema.TaggedStruct("saved", {});
 
 export const AppCommand = Schema.Union([
@@ -35,6 +38,7 @@ export const AppCommand = Schema.Union([
   Open,
   ...AuthenticationCommand.members,
   Continue,
+  ContinueWithWhatsApp,
   RecoveryCodeSaved,
   ...DashboardCommand.members,
 ]);
@@ -84,7 +88,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
     Match.tagsExhaustive({
       login: ({ as }) =>
         Effect.andThen(
-          owner.login(({ publicCode }) => approval.approve(publicCode, as)),
+          owner.login(({ publicCode }) => approval.approve(publicCode, as), "final"),
           dashboard.reload
         ),
       logout: () => owner.logout,
@@ -95,6 +99,8 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
           authentication.continueWith(provider, { sheet: sheets.as(as), apple: apples.as(as) }),
           dashboard.reload
         ),
+      whatsapp: ({ as }) => Effect.andThen(continueWithWhatsAppAs(as), dashboard.reload),
+      cancel: () => authentication.cancel,
       saved: () => authentication.acknowledgeRecoveryCode,
       state: () => owner.state,
       open: ({ route }) => navigator.open(route),

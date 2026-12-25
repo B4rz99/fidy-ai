@@ -1,18 +1,6 @@
 {
   "operations": [
     {
-      "id": "browserLogin.approvePairing",
-      "policy": {
-        "access": {
-          "type": "verified-whatsapp-hosted-only"
-        },
-        "agentConfirmation": "required",
-        "kind": "mutation",
-        "requiredTier": "free",
-        "webSessionCarriers": "browser-and-app"
-      }
-    },
-    {
       "id": "budgets.createBudget",
       "policy": {
         "access": {

@@ -1371,6 +1371,22 @@ export const userStoreHistory: StoreHistory = {
         "DROP TABLE canonical_request_leases",
       ],
     },
+    {
+      version: 51,
+      id: "bounded-transaction-fact-attestation",
+      statements: [
+        "DROP TRIGGER transaction_fact_attestation",
+        `CREATE TRIGGER transaction_fact_attestation AFTER INSERT ON source_attestations BEGIN
+  UPDATE transaction_projection_state SET fact_revision = fact_revision + 1,
+    time_zone = CASE WHEN EXISTS (SELECT 1 FROM transactions attested WHERE attested.user_id = NEW.user_id AND attested.id = NEW.transaction_id
+        AND NOT EXISTS (SELECT 1 FROM transactions earlier WHERE earlier.user_id = attested.user_id
+          AND (earlier.created_at_ms, earlier.id) < (attested.created_at_ms, attested.id)))
+      AND (SELECT count(*) FROM source_attestations WHERE user_id = NEW.user_id AND transaction_id = NEW.transaction_id) = 1
+      THEN NEW.time_zone ELSE time_zone END
+  WHERE user_id = NEW.user_id AND fact_revision IS NOT NULL;
+END`,
+      ],
+    },
   ],
 };
 

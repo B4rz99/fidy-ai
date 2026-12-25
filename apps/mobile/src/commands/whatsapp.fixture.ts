@@ -1,4 +1,4 @@
-import { StartedBrowserLoginPairing, browserLoginApprovalMessage } from "@fidy/server/client";
+import { StartedBrowserLoginPairing, browserLoginApprovalUrl } from "@fidy/server/client";
 import { Deferred, Effect, Option, Schema } from "effect";
 import { AuthenticationModel } from "@/features/authentication/model";
 import { WhatsApp } from "@/features/authentication/whatsapp";
@@ -12,7 +12,7 @@ const approvedCode = (url: string): ReturnType<typeof decodeCode> => {
 
   return Option.filter(
     decodeCode(message.split(" ").at(-1)),
-    (publicCode) => message === browserLoginApprovalMessage(publicCode)
+    (publicCode) => url === browserLoginApprovalUrl(publicCode)
   );
 };
 

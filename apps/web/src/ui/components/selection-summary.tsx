@@ -75,7 +75,7 @@ export const SelectionSummary = ({
         aria-label="Registros seleccionados"
         className="flex flex-col gap-3"
       >
-        {items.map((item) => (
+        {(expanded ? items : []).map((item) => (
           <SelectionRow key={item.id} item={item} disabled={disabled} onRemove={remove} />
         ))}
       </ul>

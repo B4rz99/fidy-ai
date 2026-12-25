@@ -530,6 +530,16 @@ aside[data-transaction-slot~="transaction-context-panel"] > div:focus-visible {
   [data-slot="table-row"]:not([data-date-group]) {
   padding: 14px 8px;
 }
+[data-transaction-slot~="transaction-workspace"]
+  .transaction-ledger
+  [data-slot="table-row"][data-column-widths="true"]:not([data-date-group]) {
+  height: 0;
+  min-height: 0;
+  padding-block: 0;
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 [data-transaction-slot~="transaction-workspace"] .transaction-ledger [data-slot="table-cell"] {
   padding: 0;
 }

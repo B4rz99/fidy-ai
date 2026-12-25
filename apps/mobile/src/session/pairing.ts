@@ -106,14 +106,19 @@ export const redeemApprovedPairing = ({
 
       const next = (following: PollProgress): Effect.Effect<StoredBearer, SessionFailure> =>
         Effect.gen(function* () {
-          const lifeLeft = DateTime.distance(yield* DateTime.now, started.expiresAt);
+          const untilLastPoll = (yield* DateTime.now).pipe(
+            DateTime.distance(started.expiresAt),
+            Duration.subtract(lastPollMargin)
+          );
 
-          const delay =
-            !following.refused && Duration.isGreaterThan(lifeLeft, lastPollMargin)
-              ? Duration.min(following.interval, Duration.subtract(lifeLeft, lastPollMargin))
-              : following.interval;
+          const oneWaitLeft = Duration.isLessThan(
+            untilLastPoll,
+            Duration.times(following.interval, 2)
+          );
 
-          yield* Effect.sleep(delay);
+          yield* Effect.sleep(
+            oneWaitLeft ? Duration.max(following.interval, untilLastPoll) : following.interval
+          );
 
           return yield* poll(following);
         });

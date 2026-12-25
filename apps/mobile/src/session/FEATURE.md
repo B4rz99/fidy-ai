@@ -9,15 +9,18 @@ through `BearerSource`.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
   on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
   polling continues until the pairing expires, because the app may be in the background while the
-  User approves. It asks once more a second before expiry, so an approval given at the last moment
-  still signs the User in. An answer that does not decode fails as `Unavailable` at once.
+  User approves. The last wait is lengthened so that the last poll lands a second before expiry, and
+  an approval given near the end still signs the User in. No wait is shorter than the server's
+  interval, because the server refuses to answer sooner. An answer that does not decode fails as
+  `Unavailable` at once.
 - The server gives expired, refused, redeemed and unknown pairings one answer. The caller chooses
   what a refusal means: `final`, used by Apple, Google, Microsoft and `login --as`, ends the login;
-  `askAgain`, used by WhatsApp, polls once more after the interval. If the pairing has expired by the
-  phone's clock it reads as expired, and a second refusal is final. A phone clock several seconds
-  behind the server can therefore show an expired code as refused.
+  `askAgain`, used by WhatsApp, polls once more after the interval, because the server can expire the
+  code before the phone does and refuses while an earlier unanswered poll still holds the pairing. If
+  the pairing has expired by the phone's clock it reads as expired, and a second refusal is final. A
+  phone clock several seconds behind the server can therefore show an expired code as refused.
 - The bearer is disclosed once, so a poll whose answer was lost may have consumed the pairing. A
-  `final` refusal after it reports `Unavailable`, because the approval may have created an account; an
+  `final` refusal after it reports `Unavailable`, because the approval may have created a User; an
   `askAgain` refusal reports `PairingRefused`, because only a new pairing can sign the User in. The
   bearer never reached the app, so the app cannot end that WebSession; it lasts until it expires or
   the User closes every session.

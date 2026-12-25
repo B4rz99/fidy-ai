@@ -151,7 +151,7 @@ export const AccessAlternatives = ({
 );
 
 export const AccessExpiredCode = ({ code }: Readonly<{ code: string }>): JSX.Element => (
-  <div data-access-code="">{code}</div>
+  <div data-access-expired-code="">{code}</div>
 );
 
 export const AccessNumber = ({ number }: Readonly<{ number: number }>): JSX.Element => (

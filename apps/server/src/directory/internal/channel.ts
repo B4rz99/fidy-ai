@@ -21,7 +21,7 @@ import { chargeBootstrapWindows, whatsAppSendWindow } from "./admission";
 
 const unavailableStatus = 500;
 
-const requestsPerUser = 5;
+const confirmationsPerUser = 5;
 
 const pairingLifetimeMs = Duration.toMillis(browserLoginPairingLifetime);
 
@@ -83,8 +83,8 @@ export const requestChannelConfirmation = Effect.fn(function* (
     if (raw === undefined) return conflict;
     const pairing = yield* Schema.decodeUnknownEffect(RequestedPairing)(raw);
 
-    if (Option.isSome(yield* chargeLoginMessages(pairing.user_id, requestsPerUser))) {
-      const refusedAgain = yield* chargeLoginMessages(pairing.user_id, requestsPerUser + 1);
+    if (Option.isSome(yield* chargeLoginMessages(pairing.user_id, confirmationsPerUser))) {
+      const refusedAgain = yield* chargeLoginMessages(pairing.user_id, confirmationsPerUser + 1);
 
       return Option.isSome(refusedAgain)
         ? limited
@@ -104,7 +104,7 @@ export const requestChannelConfirmation = Effect.fn(function* (
   return yield* answer(result);
 });
 
-const ConfirmableRequest = Schema.Struct({
+const StoredConfirmation = Schema.Struct({
   pairing_id: Schema.String,
   user_id: UserId,
   answered: Schema.Literals([0, 1]),
@@ -139,28 +139,28 @@ export const answerChannelConfirmation = Effect.fn(function* (
       yield* sql`SELECT c.pairing_id,c.user_id,c.answered_ms IS NOT NULL AS answered,p.confirmation_number_challenge,(p.user_id IS NULL AND p.wrong_attempts<${maximumWrongVerifierAttempts} AND p.expires_at_ms>${current} AND p.expires_at_ms>${inbound.occurredAt}) AS live,(SELECT a.id FROM channel_approvals a WHERE a.pairing_id=p.id AND a.portfolio=${portfolio} AND a.message=${inbound.message}) AS approval_id FROM channel_confirmations c JOIN browser_pairings p ON p.id=c.pairing_id JOIN whatsapp_routes r ON r.portfolio=c.portfolio AND r.bsuid=c.bsuid AND r.user_id=c.user_id AND r.established=1 WHERE c.id=${confirmation} AND c.portfolio=${portfolio} AND c.bsuid=${bsuid} AND c.endpoint=${endpoint}`;
 
     if (raw === undefined) return conflict;
-    const request = yield* Schema.decodeUnknownEffect(ConfirmableRequest)(raw);
+    const stored = yield* Schema.decodeUnknownEffect(StoredConfirmation)(raw);
 
-    if (request.answered === 1) return settled;
+    if (stored.answered === 1) return settled;
 
-    if (request.approval_id !== null) {
-      return Approving.make({ id: request.approval_id, user: request.user_id });
+    if (stored.approval_id !== null) {
+      return Approving.make({ id: stored.approval_id, user: stored.user_id });
     }
 
-    if (request.live === 0) return conflict;
+    if (stored.live === 0) return conflict;
 
-    if (number !== request.confirmation_number_challenge.matching) {
-      yield* sql`UPDATE browser_pairings SET wrong_attempts=${maximumWrongVerifierAttempts} WHERE id=${request.pairing_id}`;
+    if (number !== stored.confirmation_number_challenge.matching) {
+      yield* sql`UPDATE browser_pairings SET wrong_attempts=${maximumWrongVerifierAttempts} WHERE id=${stored.pairing_id}`;
       yield* claimAnswer(confirmation);
 
       return CallerAnswer.cases.LoginReply.make({ kind: "refused" });
     }
 
     const id = newId();
-    yield* sql`INSERT INTO channel_approvals(id,pairing_id,user_id,portfolio,bsuid,endpoint,message,occurred_ms,received_ms) VALUES(${id},${request.pairing_id},${request.user_id},${portfolio},${bsuid},${endpoint},${inbound.message},${inbound.occurredAt},${inbound.receivedAt})`;
-    yield* sql`UPDATE browser_pairings SET user_id=${request.user_id} WHERE id=${request.pairing_id}`;
+    yield* sql`INSERT INTO channel_approvals(id,pairing_id,user_id,portfolio,bsuid,endpoint,message,occurred_ms,received_ms) VALUES(${id},${stored.pairing_id},${stored.user_id},${portfolio},${bsuid},${endpoint},${inbound.message},${inbound.occurredAt},${inbound.receivedAt})`;
+    yield* sql`UPDATE browser_pairings SET user_id=${stored.user_id} WHERE id=${stored.pairing_id}`;
 
-    return Approving.make({ id, user: request.user_id });
+    return Approving.make({ id, user: stored.user_id });
   }).pipe(withStoreCapacity("growth"));
 
   if (!Predicate.isTagged(result, "Approving")) return yield* answer(result);

@@ -155,23 +155,23 @@ type Confirmation =
   KapsoSendInput["confirmation"] extends Option.Option<infer Button> ? Button : never;
 
 const replyButtonsOf = (
-  button: Confirmation
+  prompt: Confirmation
 ): Effect.Effect<ReadonlyArray<ReplyButton>, WhatsAppSendFailed> => {
-  if (Predicate.isTagged(button, "ConsentAcceptance")) {
+  if (Predicate.isTagged(prompt, "ConsentAcceptance")) {
     return Effect.succeed([{ id: consentAcceptanceButtonId, title: "Acepto" }]);
   }
 
-  if (Predicate.isTagged(button, "LoginConfirmationPrompt")) {
+  if (Predicate.isTagged(prompt, "LoginConfirmationPrompt")) {
     return Effect.succeed(
-      button.numbers.map((number) => ({
-        id: confirmationNumberButtonId({ confirmation: button.confirmation, number }),
+      prompt.numbers.map((number) => ({
+        id: confirmationNumberButtonId({ confirmation: prompt.confirmation, number }),
         title: String(number),
       }))
     );
   }
 
-  return Schema.is(HostedTurnConfirmation)(button)
-    ? Effect.succeed([{ id: button.command, title: "Confirmar" }])
+  return Schema.is(HostedTurnConfirmation)(prompt)
+    ? Effect.succeed([{ id: prompt.command, title: "Confirmar" }])
     : Effect.fail(rejected("invalid_response"));
 };
 

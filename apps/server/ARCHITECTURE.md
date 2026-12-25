@@ -157,7 +157,11 @@ Notices; they answer that caller's message directly.
 A WhatsApp login confirmation is not a Notice either. The Directory decides an approval message and a
 tapped number before any onboarding admission, holds the request in `channel_confirmations`, and asks
 the User Store to approve only after the matching tap; onboarding's WhatsApp ingress sends the three
-numbers, the result, or one answer to wait when the User asks too often.
+numbers, the result, or one answer to wait when the User asks too often. Each request charges a
+window of ten minutes per User and the global WhatsApp send window, and allows one result message.
+With five charges in the User's window the next message is charged too but only answers to wait; with
+six, or once the global window is full, nothing is sent. A redelivered request that got its numbers
+and a redelivered tap send nothing again; any other redelivery is a new message to these windows.
 One onboarding owner answers every WhatsApp caller and decides the welcome, Activation, the email
 offer, the next-day offer and the trial-end reminder. It changes other owners' data only through
 their published operations (Directory routes, Identity's User and WhatsAppIdentity writes, Consent's

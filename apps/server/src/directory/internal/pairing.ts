@@ -97,7 +97,7 @@ const inspectPairing = Effect.fn(function* (pairingId: string, digest: string) {
       if (row.user_id !== null) {
         return {
           user: row.user_id,
-          unsettled:
+          pendingAnswer:
             row.unsettled === 1
               ? Option.some(pendingApproval(row.expires_at_ms, row.minimum_poll_seconds))
               : Option.none(),
@@ -175,6 +175,6 @@ export const pollPairing = Effect.fn(function* (
   );
 
   return answer.status === refusedStatus
-    ? Option.getOrElse(result.unsettled, () => answer)
+    ? Option.getOrElse(result.pendingAnswer, () => answer)
     : answer;
 });

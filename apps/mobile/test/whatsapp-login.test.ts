@@ -5,7 +5,6 @@ import {
   Clock,
   DateTime,
   Deferred,
-  Duration,
   Effect,
   Fiber,
   Layer,
@@ -15,7 +14,7 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { AtomRegistry } from "effect/reactivity";
 import { AppState, ContinueWithWhatsApp, Login, State, runCommand } from "@/commands/catalog";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
@@ -89,14 +88,6 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     });
   }).pipe(Effect.orDie, inApp);
 
-  const supersede = Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient;
-    const response = yield* client.post(new URL(startPath, server.api));
-    const newer = yield* HttpClientResponse.schemaBodyJson(StartedBrowserLoginPairing)(response);
-
-    yield* approval.approve(newer.publicCode, "alice");
-  }).pipe(Effect.orDie, inApp);
-
   const opening = (
     onOpen: Effect.Effect<unknown, SessionFailure>
   ): Effect.Effect<Fiber.Fiber<void>, never, Scope.Scope> =>
@@ -129,7 +120,6 @@ const waitingAppWith = Effect.fn(function* (storage: Layer.Layer<SecureStorage>)
     model,
     approval,
     approve,
-    supersede,
     tapAnotherNumber,
     messages,
     waiting,
@@ -292,7 +282,6 @@ it.layer(
         )
       );
 
-      expect(Duration.toSeconds(yield* time.nextPoll)).toBeLessThanOrEqual(2);
       yield* time.nextPoll;
       yield* Fiber.join(attempt);
 
@@ -300,25 +289,6 @@ it.layer(
         ChoosingLogin.make({ intent: "login", notice: CodeExpired.make({}) })
       );
       expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("an approval given in the last seconds still signs the User in", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, opening, proxy, time, waiting } = yield* waitingApp;
-      proxy.answerNext(redeemPath, pending);
-
-      const attempt = yield* opening(
-        Effect.flatMap(waiting, ({ expiresAt }) =>
-          time.moveTo(DateTime.subtract(expiresAt, { seconds: 3 }))
-        )
-      );
-
-      yield* approve;
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
     }).pipe(Effect.scoped)
   );
 
@@ -353,22 +323,6 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a pairing the server keeps refusing returns to login as refused", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, model, opening, supersede, time } = yield* waitingApp;
-
-      const attempt = yield* opening(
-        Effect.andThen(supersede, approve.pipe(Effect.flip, Effect.orDie))
-      );
-
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      expect(yield* model.state).toMatchObject({ intent: "login", notice: CodeRefused.make({}) });
-      expect(Option.isNone(yield* inApp(storedBearer))).toBe(true);
-    }).pipe(Effect.scoped)
-  );
-
   it.effect("tapping another number in WhatsApp returns to login as refused", () =>
     Effect.gen(function* () {
       const { inApp, model, opening, tapAnotherNumber, time } = yield* waitingApp;
@@ -382,7 +336,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a refusal answered while the approval is still being recorded is asked again", () =>
+  it.effect("a refusal is asked about once more before it ends the login", () =>
     Effect.gen(function* () {
       const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 

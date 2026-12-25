@@ -92,6 +92,7 @@ Browser proof consumption is single-use and atomic with the exact session issuan
 registration precedes the local commit. A lost acknowledgment can follow a successful commit
 and cannot establish that another issuance is safe. Repeating the same proof is safe because it can
 never issue again: the browser checks for its new WebSession before it polls on, and the Fidy app,
-whose bearer is disclosed once, reports a refusal after a lost answer as unavailable and needs a new
-pairing. Approval ordering uses the owner's strict row order. Retired pairing references remain
+whose bearer is disclosed once, needs a new pairing after a lost answer. It reports the refusal that
+follows as unavailable for a provider, whose approval may have created a User, and as refused for
+WhatsApp. Approval ordering uses the owner's strict row order. Retired pairing references remain
 available for erasure alone.

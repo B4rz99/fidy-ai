@@ -1,20 +1,13 @@
 import { Match, Option, Predicate } from "effect";
-import { type JSX, type ReactNode, type RefCallback, useCallback, useState } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Image,
-  Platform,
-  ScrollView,
-  View,
-  type ViewProps,
-} from "react-native";
+import { type JSX, type ReactNode, useState } from "react";
+import { ActivityIndicator, Image, Platform, ScrollView, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import googleIcon from "../../../assets/login/google.png";
 import logo from "../../../assets/login/fidy-logo.png";
 import mascot from "../../../assets/login/mascot.png";
 import microsoftIcon from "../../../assets/login/microsoft.png";
+import { Announced } from "@/ui/announced";
 import { Control } from "@/ui/control";
 import { TickIcon } from "@/ui/icon";
 import { Amount, Text } from "@/ui/text";
@@ -336,23 +329,12 @@ const noticeCopy = (notice: AuthenticationNotice, intent: Intent): NoticeCopy =>
     })
   );
 
-const useAnnouncement = (message: string): RefCallback<unknown> =>
-  useCallback<RefCallback<unknown>>(
-    (view) => {
-      if (view !== null && Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
-      }
-    },
-    [message]
-  );
-
 const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
   const colors = noticeColors(usePalette(), tone);
-  const announce = useAnnouncement(`${title}. ${body}`);
 
   return (
-    <View
-      ref={announce}
+    <Announced
+      message={`${title}. ${body}`}
       testID="authentication-notice"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
@@ -369,7 +351,7 @@ const NoticeView = ({ tone, title, body }: NoticeCopy): JSX.Element => {
       <Text variant="body" tone="primary">
         {body}
       </Text>
-    </View>
+    </Announced>
   );
 };
 
@@ -643,10 +625,9 @@ const WaitingView = ({
 
 const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Element => {
   const instruction = "Toca este número en WhatsApp";
-  const announce = useAnnouncement(`${instruction}: ${number}`);
 
   return (
-    <View ref={announce} style={{ gap: spacing.sm }}>
+    <Announced message={`${instruction}: ${number}`} style={{ gap: spacing.sm }}>
       <Text variant="body" tone="secondary">
         {instruction}
       </Text>
@@ -658,7 +639,7 @@ const ConfirmationNumber = ({ number }: Readonly<{ number: number }>): JSX.Eleme
       >
         {number}
       </Amount>
-    </View>
+    </Announced>
   );
 };
 

@@ -334,12 +334,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const asking = (yield* sent).length;
 
       yield* Effect.all([tap(wrong), tap(right)], { concurrency: "unbounded" });
-      const [decision, ...others] = (yield* sent).slice(asking);
+      const answers = (yield* sent).slice(asking).map(({ body }) => body);
+      const outcome = yield* redeem(pairing);
 
-      expect(others).toEqual([]);
-      expect(yield* redeem(pairing)).toEqual(
-        decision?.body === "Listo. Ya puedes volver a Fidy." ? completedLogin : refusedLogin
-      );
+      expect([
+        { answers: ["Listo. Ya puedes volver a Fidy."], outcome: completedLogin },
+        { answers: ["Listo, no permití el acceso."], outcome: refusedLogin },
+      ]).toContainEqual({ answers, outcome });
     })
   );
 
@@ -353,7 +354,7 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
       const cleaned = yield* eraseFromDirectory(runtime, alice.userId);
 
       expect(cleaned.status).toBe(200);
-      expect(yield* ask(pairing.publicCode)).not.toBe(200);
+      expect(yield* ask(pairing.publicCode)).toBe(503);
       expect(
         yield* native(() =>
           directory.exec(

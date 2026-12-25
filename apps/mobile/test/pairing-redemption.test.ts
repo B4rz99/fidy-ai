@@ -310,6 +310,28 @@ it("expires on time when every poll fails and the last one is still unanswered",
         outcome: failed("PairingExpired"),
         stored: Option.none(),
       });
-      expect(login.pollSeconds()).toEqual([0, 5, 10]);
+      expect(login.pollSeconds()).toEqual([0, 5, 11]);
+    })
+  ));
+
+it("asks for the last time a second before the code expires", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* startedLogin(["unreachable"], 8);
+
+      yield* elapse(8);
+      expect((yield* login.attempt).outcome).toEqual(Result.succeed(signedIn));
+      expect(login.pollSeconds()).toEqual([0, 7]);
+    })
+  ));
+
+it("never asks sooner than the server allows, even when the code is about to expire", () =>
+  journey(
+    Effect.gen(function* () {
+      const login = yield* startedLogin(["slowed"], 10);
+
+      yield* elapse(10);
+      expect((yield* login.attempt).outcome).toEqual(failed("PairingExpired"));
+      expect(login.pollSeconds()).toEqual([0]);
     })
   ));

@@ -4,7 +4,11 @@ import { maintenanceStoreHistory } from "~/maintenance/maintenance";
 import { erasureStoreHistory } from "~/erasure-store/erasure-store";
 import { DurableObject } from "cloudflare:workers";
 import { createStoreRuntime, openSqliteStore } from "~/runtime/sqlite/sqlite";
-import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
+import type {
+  BaselinedStoreHistory,
+  StoreBaseline,
+  StoreHistory,
+} from "~/runtime/sqlite/sqlite-contract";
 
 const initial = {
   version: 1,
@@ -20,7 +24,7 @@ const second = {
   id: "second",
   statements: [
     "ALTER TABLE retained ADD COLUMN label TEXT",
-    "UPDATE retained SET label='preserved'",
+    { sql: "UPDATE retained SET label=?", bindings: ["preserved"] },
   ],
 };
 
@@ -58,7 +62,7 @@ const observeStorage = (
     ...bindings: SqlStorageValue[]
   ): SqlStorageCursor<Row> => {
     if (
-      (mode === "busy" && query.includes("INSERT INTO result SELECT")) ||
+      (mode === "busy" && /INSERT INTO "?result/u.test(query)) ||
       (mode === "refuseGuard" && query.includes("INSERT INTO store_migration_attempts"))
     ) {
       throw Object.assign(new Error("synthetic busy storage"), { code: "SQLITE_BUSY" });
@@ -110,14 +114,18 @@ const owners = {
     steps: userStoreHistory.steps.filter((step) => step.version <= trunkSchemaVersion),
   },
   userCurrent: userStoreHistory,
+  userReplayed: { owner: userStoreHistory.owner, steps: userStoreHistory.steps },
   maintenance: maintenanceStoreHistory,
   erasure: erasureStoreHistory,
 } as const;
 
-const selectedHistory = (mode: keyof typeof owners | keyof typeof histories): StoreHistory => {
+const selectedHistory = (
+  mode: keyof typeof owners | keyof typeof histories
+): StoreHistory | BaselinedStoreHistory => {
   if (
     mode === "userOldest" ||
     mode === "userCurrent" ||
+    mode === "userReplayed" ||
     mode === "userBeforeConnections" ||
     mode === "userAtTrunk" ||
     mode === "maintenance" ||
@@ -133,6 +141,7 @@ type FixtureEnvironment = {
   MODE: keyof typeof owners | keyof typeof histories;
   RELEASE: string;
   NOW: string;
+  BASELINES: ReadonlyArray<StoreBaseline>;
 };
 
 export class MigrationProbe extends DurableObject<FixtureEnvironment> {
@@ -149,7 +158,9 @@ export class MigrationProbe extends DurableObject<FixtureEnvironment> {
       this.peakBytes = Math.max(this.peakBytes, size);
     });
 
-    const history = selectedHistory(env.MODE);
+    const [baseline] = env.BASELINES;
+    const selected = selectedHistory(env.MODE);
+    const history = baseline === undefined ? selected : { ...selected, baseline };
 
     const runtime = createStoreRuntime({
       storage,

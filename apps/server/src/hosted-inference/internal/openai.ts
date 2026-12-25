@@ -58,7 +58,7 @@ const providerResponseMaximumKibibytes = 512;
 
 const providerResponseMaximumBytes = providerResponseMaximumKibibytes * bytesPerKibibyte;
 
-const hostedContextTokens = 256_000;
+const approvedModelMaximumInputTokens = 922_000;
 
 const HTTP_OK_MINIMUM = 200;
 
@@ -318,7 +318,7 @@ const makeTextRequest = (
 const capacityCheck = (request: OpenAiRequest): Effect.Effect<number, HostedInferenceError> => {
   const inputTokens = tokenUpperBound(JSON.stringify(request));
 
-  return inputTokens + hostedOutputTokenReserve > hostedContextTokens
+  return inputTokens > approvedModelMaximumInputTokens
     ? Effect.fail(
         new HostedInferenceError({
           reason: HostedInferenceFailureReason.CapacityExceeded({ inputTokens }),

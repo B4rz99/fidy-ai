@@ -315,6 +315,14 @@ skipped deployments. Each step's SQL and version marker commit in one native tra
 step rolls back without undoing previously committed steps. Initialization ordering alone is not a
 transaction. Schema initialization never creates User domain state or supplies authority.
 
+A User store with no applied step starts from a generated baseline: the schema and rows its history
+leaves, with the marker each covered step would have recorded. The whole baseline commits in one native
+transaction under the first step's attempt budget, and only when its checksums match the history and
+it produces the recorded layout. Steps the baseline does not cover then run as usual, and a baseline
+that does not match the history is not used. A store with any applied step always runs its missing
+steps. Run `bun run user-store:generate` after changing the User history; a test compares the
+baseline with the replayed steps.
+
 All schema-dependent request, RPC, alarm and background paths pass the readiness gate. Unknown
 newer schemas, mismatched migration history and deterministic failures refuse domain work without
 resetting storage. Transient attempts are bounded and durably counted outside the failed step's

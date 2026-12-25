@@ -29,6 +29,10 @@ export class UserStore extends ProductionUserStore {
       return Promise.resolve(Response.json(this.takeRowsRead()));
     }
 
+    if (request.url === "https://fixture.invalid/user-alarm") {
+      return super.alarm().then(() => new Response(null, { status: 204 }));
+    }
+
     if (request.url !== "https://fixture.invalid/addressed-cost") return super.fetch(request);
     const userId = this.ctx.storage.sql.exec<{ id: string }>("SELECT id FROM users").one().id;
 

@@ -2,7 +2,8 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { Effect, Fiber, Schema } from "effect";
 import { expect } from "vitest";
-import { native } from "~/test-support/user-store.test-fixture";
+import { alice, category } from "~/test-support/financial-user-store.test-fixture";
+import { native, settledRows } from "~/test-support/user-store.test-fixture";
 import { journey } from "./turn-journey.test-fixture";
 
 const dayMs = 86400000;
@@ -156,7 +157,80 @@ const compaction = Effect.gen(function* () {
   expect(yield* summary(first)).toEqual(firstSummary);
 });
 
+const pagedQuestions = Effect.gen(function* () {
+  const { db, post, provider, user, start, proposal, now } = yield* journey();
+
+  const compactions = (mode?: string): Effect.Effect<unknown> =>
+    native(() =>
+      provider
+        .fetch(
+          "https://fixture.invalid/compaction",
+          mode === undefined ? {} : { method: "POST", body: mode }
+        )
+        .then((response) => response.json())
+    );
+
+  const ask = Effect.fn(function* (pages: number) {
+    yield* native(() => db.refillRequestBurst(alice.user));
+    const page = { name: "transactions__listTransactions", arguments: '{"query":{}}' };
+    yield* native(() =>
+      provider.fetch("https://fixture.invalid/tools", {
+        method: "POST",
+        body: JSON.stringify(Array.from({ length: pages }, () => page)),
+      })
+    );
+    const turnId = yield* start();
+
+    const settled = yield* settledRows(
+      user,
+      "SELECT state FROM hosted_turns WHERE id=? AND state NOT IN ('queued','running')",
+      turnId
+    );
+
+    return { turnId, settled };
+  });
+
+  const answered = Effect.fn(function* () {
+    const { turnId, settled } = yield* ask(1);
+    expect(settled).toEqual([{ state: "proposed" }]);
+    const { receipt } = yield* proposal(turnId);
+    expect((yield* post("/delivery", { turnId, receipt })).status).toBe(200);
+  });
+
+  yield* native(() =>
+    db.exec(
+      "UPDATE users SET trial_started_at_ms=created_at_ms,trial_ends_at_ms=created_at_ms+604800000 WHERE id=?",
+      alice.user
+    )
+  );
+  yield* native(() =>
+    db.exec(
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<34) INSERT INTO transactions(id,user_id,amount,currency,direction,counterparty,category_id,notes,occurred_at_ms,created_at_ms) SELECT printf('30000000-0000-4000-8000-%012d',i),?,'42000','COP','outflow',?,?,?,?-i,? FROM n",
+      alice.user,
+      "店".repeat(120),
+      category,
+      "餐".repeat(500),
+      now,
+      now
+    )
+  );
+  yield* native(() => provider.fetch("https://fixture.invalid/release"));
+
+  yield* answered();
+  yield* answered();
+  expect(yield* compactions()).toEqual({ calls: 0 });
+  yield* answered();
+  expect(yield* compactions("invalid")).toEqual({ calls: 1 });
+
+  expect((yield* ask(10)).settled).toEqual([{ state: "failed" }]);
+  yield* answered();
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "answers consecutive questions that each read a Transaction page and the question after one that outgrew the model",
+    () => pagedQuestions
+  );
   test.effect(
     "preserves the exact Transcript and prior summary for invalid and stale Compaction and renews three shared Session attempts at UTC midnight",
     () => compaction

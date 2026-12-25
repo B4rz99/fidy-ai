@@ -1,5 +1,6 @@
-import type { JSX, ReactNode, RefCallback } from "react";
-import { AccessibilityInfo, type HostInstance, Image, ScrollView, View } from "react-native";
+import { Predicate } from "effect";
+import type { JSX, ReactNode } from "react";
+import { AccessibilityInfo, Image, type LayoutChangeEvent, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logo from "../../assets/login/fidy-logo.png";
 import mascot from "../../assets/login/mascot.png";
@@ -51,12 +52,14 @@ export const Heading = ({ title }: Readonly<{ title: string }>): JSX.Element => 
   <Text {...heading}>{title}</Text>
 );
 
-const takeReaderFocus: RefCallback<HostInstance> = (appeared) => {
-  if (appeared !== null) AccessibilityInfo.sendAccessibilityEvent(appeared, "focus");
+const takeReaderFocus = ({ currentTarget }: LayoutChangeEvent): void => {
+  if (!Predicate.isNumber(currentTarget)) {
+    AccessibilityInfo.sendAccessibilityEvent(currentTarget, "focus");
+  }
 };
 
 export const EntryHeading = ({ title }: Readonly<{ title: string }>): JSX.Element => (
-  <Text {...heading} ref={takeReaderFocus}>
+  <Text {...heading} onLayout={takeReaderFocus}>
     {title}
   </Text>
 );

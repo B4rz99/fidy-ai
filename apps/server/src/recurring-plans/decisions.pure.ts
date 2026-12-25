@@ -494,11 +494,11 @@ const qualifies = (item: RecurringOccurrence, fact: RecurringMatchFact): boolean
 export const recurringMatchCandidates = ({
   document,
   items,
-  facts,
+  factsFor,
 }: Readonly<{
   document: RecurringSchedule;
   items: ReadonlyArray<RecurringOccurrence>;
-  facts: ReadonlyArray<RecurringMatchFact>;
+  factsFor: (item: RecurringOccurrence) => ReadonlyArray<RecurringMatchFact>;
 }>): ReadonlyArray<Readonly<{ item: RecurringOccurrence; fact: RecurringMatchFact }>> => {
   const allocated = new Set([
     ...document.excludedTransactionIds,
@@ -508,7 +508,7 @@ export const recurringMatchCandidates = ({
   ]);
 
   const pairs = items.flatMap((item) =>
-    facts
+    factsFor(item)
       .filter((fact) => !allocated.has(fact.id) && qualifies(item, fact))
       .map((fact) => ({ item, fact }))
   );
@@ -534,9 +534,16 @@ export const uniqueRecurringMatches = (
   );
 };
 
-export const proposeRecurringMatches = (
-  input: Parameters<typeof recurringMatchCandidates>[0]
-): ReadonlyArray<RecurringMatch> => uniqueRecurringMatches(recurringMatchCandidates(input));
+export const proposeRecurringMatches = ({
+  document,
+  items,
+  facts,
+}: Readonly<{
+  document: RecurringSchedule;
+  items: ReadonlyArray<RecurringOccurrence>;
+  facts: ReadonlyArray<RecurringMatchFact>;
+}>): ReadonlyArray<RecurringMatch> =>
+  uniqueRecurringMatches(recurringMatchCandidates({ document, items, factsFor: () => facts }));
 
 export const filterRecurring = ({
   items,

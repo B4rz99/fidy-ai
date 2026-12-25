@@ -152,13 +152,11 @@ const matchCandidates = ({
     ])
   );
 
-  return open.flatMap((item) =>
-    recurringMatchCandidates({
-      document,
-      items: [item],
-      facts: factsByTimeZone.get(item.plan.timeZone) ?? [],
-    })
-  );
+  return recurringMatchCandidates({
+    document,
+    items: open,
+    factsFor: (item) => factsByTimeZone.get(item.plan.timeZone) ?? [],
+  });
 };
 
 export const automaticMatches = (

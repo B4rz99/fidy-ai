@@ -150,7 +150,7 @@ const dependsOnReviewItems = (statement: string): boolean =>
 const widenedEmailReasons = (tables: ReadonlyArray<string>): string => {
   const [table] = tables;
 
-  if (tables.length !== 1 || table === undefined || !table.includes(priorEmailReasons)) {
+  if (tables.length !== 1 || table?.includes(priorEmailReasons) !== true) {
     throw new Error("ingestion_review_items no longer declares the prior email review reasons");
   }
 

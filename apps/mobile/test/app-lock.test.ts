@@ -34,7 +34,6 @@ import { OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
 import { Ajustes, Inicio, Movimientos } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, signedOut } from "@/session/contract";
-import { BearerCustody } from "@/session/custody";
 import { SecureStorage } from "@/session/secure-storage";
 import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
@@ -81,30 +80,55 @@ const stoppedClock = Effect.gen(function* () {
   };
 });
 
+type StorageFaults = {
+  readable: boolean;
+  breaksOnWrite: boolean;
+  nextRead: Effect.Effect<void>;
+};
+
+const unreliableStorage = Effect.gen(function* () {
+  const memory = yield* SecureStorage.makeMemory;
+  const storage: StorageFaults = { readable: true, breaksOnWrite: false, nextRead: Effect.void };
+
+  const unreliable = SecureStorage.of({
+    ...memory,
+    read: Effect.suspend(() => {
+      const waits = storage.nextRead;
+
+      storage.nextRead = Effect.void;
+
+      return storage.readable
+        ? Effect.andThen(waits, memory.read)
+        : Effect.fail(SessionFailure.make({ reason: "Unavailable" }));
+    }),
+    write: (session) =>
+      Effect.tap(memory.write(session), () =>
+        Effect.sync(() => {
+          if (storage.breaksOnWrite) storage.readable = false;
+        })
+      ),
+  });
+
+  const holdNextRead = Effect.gen(function* () {
+    const asked = yield* Deferred.make<void>();
+    const answered = yield* Deferred.make<void>();
+
+    storage.nextRead = Deferred.succeed(asked, undefined).pipe(
+      Effect.andThen(Deferred.await(answered))
+    );
+
+    return { asked: Deferred.await(asked), answers: Deferred.succeed(answered, undefined) };
+  });
+
+  return { memory, storage, holdNextRead, layer: Layer.succeed(SecureStorage, unreliable) };
+});
+
 const phone = Effect.gen(function* () {
   const server = yield* localServer;
   const proxy = yield* pairingProxy(server.api);
-  const memory = yield* SecureStorage.makeMemory;
-  const storage = { readable: true, breaksOnWrite: false };
+  const { layer, ...stored } = yield* unreliableStorage;
   const time = yield* stoppedClock;
-
-  const unreliable = Layer.succeed(
-    SecureStorage,
-    SecureStorage.of({
-      ...memory,
-      read: Effect.suspend(() =>
-        storage.readable ? memory.read : Effect.fail(SessionFailure.make({ reason: "Unavailable" }))
-      ),
-      write: (session) =>
-        Effect.tap(memory.write(session), () =>
-          Effect.sync(() => {
-            if (storage.breaksOnWrite) storage.readable = false;
-          })
-        ),
-    })
-  );
-
-  const kept = Layer.succeedContext(yield* newPhone.pipe(Layer.merge(unreliable), Layer.build));
+  const kept = Layer.succeedContext(yield* newPhone.pipe(Layer.merge(layer), Layer.build));
 
   const openApp = Effect.gen(function* () {
     const inApp = yield* localApp({ api: proxy.api, fixtures: server.fixtures }, kept);
@@ -130,7 +154,7 @@ const phone = Effect.gen(function* () {
     };
   });
 
-  return { server, proxy, memory, storage, time, openApp };
+  return { server, proxy, ...stored, time, openApp };
 });
 
 const protectedPhone = Effect.gen(function* () {
@@ -227,6 +251,57 @@ it.layer(
 
       expect(back.lock).toMatchObject({ screen: "Lock", cover: "None" });
       expect((yield* finishes).lock.screen).toBe("Lock");
+    })
+  );
+
+  it.effect("stays locked when storage answers an unlock from before a minute away", () =>
+    Effect.gen(function* () {
+      const { storage, holdNextRead, time, app } = yield* protectedPhone;
+
+      yield* app.senses("cancel");
+      yield* app.leavesWhile(() => time.setForward("60 seconds"));
+      yield* app.senses("match");
+
+      const { asked, answers } = yield* holdNextRead;
+      const unlocking = yield* Effect.forkScoped(app.does(Unlock.make({})));
+
+      yield* asked;
+      yield* app.becomes("background");
+      time.setForward("60 seconds");
+
+      const cancelling = yield* Effect.forkScoped(app.senses("cancel"), { startImmediately: true });
+
+      storage.readable = false;
+
+      const returning = yield* Effect.forkScoped(app.becomes("active"), { startImmediately: true });
+
+      yield* answers;
+      yield* Effect.forEach([unlocking, cancelling, returning], Fiber.join);
+
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("Lock");
+    })
+  );
+
+  it.effect("waits to ask for the User when Fidy is left again while it comes back", () =>
+    Effect.gen(function* () {
+      const { holdNextRead, time, app } = yield* protectedPhone;
+
+      yield* app.becomes("background");
+      time.setForward("60 seconds");
+
+      const { asked, answers } = yield* holdNextRead;
+      const returning = yield* Effect.forkScoped(app.becomes("active"));
+
+      yield* asked;
+      yield* app.becomes("inactive");
+      yield* answers;
+      yield* Fiber.join(returning);
+
+      expect((yield* app.does(State.make({}))).lock).toMatchObject({
+        screen: "Lock",
+        cover: "Away",
+      });
+      expect((yield* app.becomes("active")).lock.screen).toBe("None");
     })
   );
 
@@ -606,6 +681,42 @@ it.layer(
     })
   );
 
+  it.effect("counts the minute from when the phone's prompt closes, unless Fidy is in front", () =>
+    Effect.gen(function* () {
+      const { time, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+
+      const awayOnceClosed = Effect.fnUntraced(function* (asks: AppCommand, answer: SensorAnswer) {
+        yield* app.senses("wait");
+
+        const asking = yield* Effect.forkScoped(app.does(asks), { startImmediately: true });
+
+        yield* app.becomes("inactive");
+        yield* app.senses(answer);
+        yield* Fiber.join(asking);
+        yield* app.senses("cancel");
+        time.setForward("60 seconds");
+
+        return (yield* app.becomes("active")).lock.screen;
+      });
+
+      expect(yield* awayOnceClosed(Unlock.make({}), "match")).toBe("Lock");
+
+      yield* app.senses("match");
+      yield* app.does(Unlock.make({}));
+
+      expect(yield* awayOnceClosed(SetProtection.make({ enabled: false }), "cancel")).toBe("Lock");
+
+      yield* app.senses("match");
+      yield* app.does(Unlock.make({}));
+      yield* app.senses("cancel");
+      yield* app.does(SetProtection.make({ enabled: false }));
+      time.setForward("60 seconds");
+
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("None");
+    })
+  );
+
   it.effect("asks the phone once when the User taps again while it answers", () =>
     Effect.gen(function* () {
       const { app } = yield* protectedPhone;
@@ -713,7 +824,16 @@ it.layer(
       const back = yield* app.leavesWhile(() => time.setForward("60 seconds"));
 
       expect(back.lock).toMatchObject({ screen: "Lock", protection: "On" });
+    })
+  );
 
+  it.effect("ends at unlock a session that the phone lost, and says so", () =>
+    Effect.gen(function* () {
+      const { memory, time, app } = yield* protectedPhone;
+
+      yield* app.senses("cancel");
+      yield* app.leavesWhile(() => time.setForward("60 seconds"));
+      yield* memory.remove;
       yield* app.senses("match");
 
       const unlocked = yield* app.does(Unlock.make({}));
@@ -722,53 +842,40 @@ it.layer(
       expect(unlocked.authentication).toEqual(
         Choosing.make({ intent: "login", notice: SessionEnded.make({}) })
       );
-      expect((yield* app.does(Login.make({ as: "bob" }))).lock).toMatchObject({
-        screen: "Offer",
-        protection: "Off",
-      });
+      expect(unlocked.lock).toMatchObject({ screen: "None", protection: "Off" });
     })
   );
 
-  it.effect("keeps the gate closed when unlock is stored only after a minute away", () =>
+  it.effect("locks when unlock is stored only after a minute away", () =>
     Effect.gen(function* () {
-      const { memory, time } = yield* protectedPhone;
-      const asked = yield* Deferred.make<void>();
-      const answered = yield* Deferred.make<void>();
+      const { holdNextRead, time, openApp } = yield* phone;
+      const app = yield* openApp;
 
-      const slow = SecureStorage.of({
-        ...memory,
-        read: Deferred.succeed(asked, undefined).pipe(
-          Effect.andThen(Deferred.await(answered)),
-          Effect.andThen(memory.read)
-        ),
+      yield* app.senses("match");
+      yield* app.does(Login.make({ as: "alice" }));
+
+      const { asked, answers } = yield* holdNextRead;
+      const refreshing = yield* Effect.forkScoped(app.does(State.make({})));
+
+      yield* asked;
+
+      const accepting = yield* Effect.forkScoped(app.does(AnswerOffer.make({ accepted: true })), {
+        startImmediately: true,
       });
 
-      const gate = yield* Effect.gen(function* () {
-        const custody = yield* BearerCustody.make;
+      yield* app.becomes("background");
+      time.setForward("60 seconds");
 
-        yield* Effect.forkScoped(custody.gate);
-        yield* Deferred.await(asked);
+      const cancelling = yield* Effect.forkScoped(app.senses("cancel"), { startImmediately: true });
+      const returning = yield* Effect.forkScoped(app.becomes("active"), { startImmediately: true });
 
-        const storing = yield* Effect.forkScoped(custody.setProtection(true), {
-          startImmediately: true,
-        });
+      yield* answers;
+      yield* Effect.forEach([refreshing, accepting, cancelling, returning], Fiber.join);
 
-        yield* custody.startAbsence(Duration.minutes(1));
-        time.setForward("60 seconds");
-
-        expect(yield* custody.closeGateWhenAwayTooLong).toBe(true);
-
-        yield* custody.endAbsence;
-        yield* Deferred.succeed(answered, undefined);
-        yield* Fiber.join(storing);
-
-        return yield* custody.gate;
-      }).pipe(
-        Effect.provideService(SecureStorage, slow),
-        Effect.provideService(Clock.Clock, time.clock)
-      );
-
-      expect(gate).toBe("Closed");
+      expect((yield* app.does(State.make({}))).lock).toMatchObject({
+        screen: "Lock",
+        protection: "On",
+      });
     })
   );
 

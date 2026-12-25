@@ -18,15 +18,26 @@ export const followPresence: Effect.Effect<never, never, AppLockModel> = Effect.
   const model = yield* AppLockModel;
   const run = yield* FiberSet.makeRuntime();
 
+  const android = { isTopActivity: true };
+
   const follow = (status: unknown): void => {
-    Option.map(presenceOf(status), (presence) => run(model.changePresence(presence)));
+    Option.map(presenceOf(status), (presence) =>
+      run(
+        model.changePresence(
+          presence === "active" && !android.isTopActivity ? "inactive" : presence
+        )
+      )
+    );
   };
 
-  const followAndroidFront = (inFront: boolean): void => follow(inFront ? "active" : "inactive");
+  const followTopActivity = (isTopActivity: boolean): void => {
+    android.isTopActivity = isTopActivity;
+    follow(isTopActivity ? "active" : "inactive");
+  };
 
   yield* listening(() => AppState.addEventListener("change", follow));
   yield* listening(() =>
-    DeviceEventEmitter.addListener("topResumedActivityChanged", followAndroidFront)
+    DeviceEventEmitter.addListener("topResumedActivityChanged", followTopActivity)
   );
 
   follow(AppState.currentState);

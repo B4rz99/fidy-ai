@@ -1,6 +1,13 @@
 import { Match, Option } from "effect";
 import type { ComponentProps, JSX } from "react";
-import { ActivityIndicator, ScrollView, Switch, View, useWindowDimensions } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  Switch,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { EntryHeading, Footer, Heading, Mascot, Screen, screenPadding } from "@/ui/brand-screen";
@@ -12,9 +19,9 @@ import { NoticeView } from "@/ui/notice";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, largestFontScale, spacing } from "@/ui/tokens";
-import type { AppLockState, BiometryKind } from "./contract";
+import { type AppLockState, type BiometryKind, type OverlayKind, overlayOf } from "./contract";
 
-type Copy = Readonly<{
+type BiometryLook = Readonly<{
   offer: string;
   enable: string;
   unlock: string;
@@ -22,7 +29,7 @@ type Copy = Readonly<{
   Icon: typeof FaceIdIcon;
 }>;
 
-const copy: Readonly<Record<BiometryKind, Copy>> = {
+const looks: Readonly<Record<BiometryKind, BiometryLook>> = {
   "face-id": {
     offer: "Protege Fidy con Face ID",
     enable: "Activar Face ID",
@@ -82,6 +89,7 @@ const Notice = ({ state, retry }: Readonly<{ state: AppLockState; retry: string 
   });
 
 type OverlayProps = Readonly<{
+  shown: Exclude<OverlayKind, "None">;
   state: AppLockState;
   onAnswer: (accepted: boolean) => void;
   onUnlock: () => void;
@@ -90,9 +98,9 @@ type OverlayProps = Readonly<{
 
 const Offer = ({ state, onAnswer }: Pick<OverlayProps, "state" | "onAnswer">): JSX.Element => (
   <>
-    <EntryHeading title={copy[state.kind].offer} />
+    <EntryHeading title={looks[state.kind].offer} />
     <Notice state={state} retry="Vuelve a intentarlo." />
-    <Button kind="primary" label={copy[state.kind].enable} onPress={() => onAnswer(true)} />
+    <Button kind="primary" label={looks[state.kind].enable} onPress={() => onAnswer(true)} />
     <View style={{ alignItems: "center" }}>
       <Link accessibilityRole="button" onPress={() => onAnswer(false)}>
         Ahora no
@@ -109,7 +117,7 @@ const Lock = ({
   <>
     <EntryHeading title="Desbloquea Fidy" />
     <Notice state={state} retry="Vuelve a intentarlo o cierra sesión." />
-    <Button kind="primary" label={copy[state.kind].unlock} onPress={onUnlock} />
+    <Button kind="primary" label={looks[state.kind].unlock} onPress={onUnlock} />
     <Footer>
       <Link accessibilityRole="button" onPress={onLogout} {...whileLoggingOut(state)}>
         {logoutLabel(state)}
@@ -132,23 +140,27 @@ const Opening = (): JSX.Element => (
   </AnnouncedOnIos>
 );
 
-const overlayIds = { Offer: "lock-offer", Lock: "locked", None: "cover" } as const;
+const overlayIds = { Offer: "lock-offer", Lock: "locked", Cover: "cover" } as const;
 
-export const Overlay = ({ state, onAnswer, onUnlock, onLogout }: OverlayProps): JSX.Element => {
-  const shown = state.cover === "None" ? state.screen : "None";
+export const Overlay = ({
+  shown,
+  state,
+  onAnswer,
+  onUnlock,
+  onLogout,
+}: OverlayProps): JSX.Element => (
+  <Screen id={overlayIds[shown]}>
+    <Mascot />
+    {Match.value(shown).pipe(
+      Match.when("Offer", () => <Offer state={state} onAnswer={onAnswer} />),
+      Match.when("Lock", () => <Lock state={state} onUnlock={onUnlock} onLogout={onLogout} />),
+      Match.when("Cover", () => (state.cover === "Opening" ? <Opening /> : null)),
+      Match.exhaustive
+    )}
+  </Screen>
+);
 
-  return (
-    <Screen id={overlayIds[shown]}>
-      <Mascot />
-      {Match.value(shown).pipe(
-        Match.when("Offer", () => <Offer state={state} onAnswer={onAnswer} />),
-        Match.when("Lock", () => <Lock state={state} onUnlock={onUnlock} onLogout={onLogout} />),
-        Match.when("None", () => (state.cover === "Opening" ? <Opening /> : null)),
-        Match.exhaustive
-      )}
-    </Screen>
-  );
-};
+const isAndroid = Platform.OS === "android";
 
 const UnlockSetting = ({
   state,
@@ -156,7 +168,7 @@ const UnlockSetting = ({
 }: Readonly<{ state: AppLockState; onChange: (enabled: boolean) => void }>): JSX.Element => {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
-  const { setting, Icon } = copy[state.kind];
+  const { setting, Icon } = looks[state.kind];
   const enabled = state.protection === "On";
 
   return (
@@ -188,16 +200,17 @@ const UnlockSetting = ({
       >
         {setting}
       </Text>
-      <Switch
-        {...decorative}
-        focusable={false}
-        value={enabled}
-        onValueChange={onChange}
-        thumbColor={switchThumb}
-        trackColor={{ true: palette.primary, false: palette.borderControl }}
-        ios_backgroundColor={palette.disabledFill}
-        style={{ alignSelf: "center" }}
-      />
+      <View pointerEvents={isAndroid ? "none" : "auto"} style={{ marginLeft: "auto" }}>
+        <Switch
+          {...decorative}
+          disabled={isAndroid}
+          value={enabled}
+          onValueChange={onChange}
+          thumbColor={switchThumb}
+          trackColor={{ true: palette.primary, false: palette.borderControl }}
+          ios_backgroundColor={palette.disabledFill}
+        />
+      </View>
     </Control>
   );
 };
@@ -225,7 +238,7 @@ export const SettingsScreen = ({
       }}
     >
       <Heading title="Ajustes" />
-      {state.notice === "LogoutFailed" ? <LogoutFailed /> : null}
+      {state.notice === "LogoutFailed" && overlayOf(state) === "None" ? <LogoutFailed /> : null}
       <View>
         {state.protection === "Unavailable" ? null : (
           <>

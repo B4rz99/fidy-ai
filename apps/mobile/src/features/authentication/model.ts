@@ -87,7 +87,7 @@ export const signedInAtom = Atom.make(
     !Predicate.isTagged(get(authenticationAtom), "RecoveryCode")
 );
 
-export const justLoggedInAtom = Atom.make(
+export const loggedInThisRunAtom = Atom.make(
   (get): boolean => get(signedInAtom) && get(startedByLoginAtom)
 );
 

@@ -3,9 +3,10 @@
 Login and signup with Apple (iOS only), Google or Microsoft, and login by approving a code in
 WhatsApp. `AuthenticationModel` owns `authenticationAtom` (Choosing, Waiting, StartingWhatsApp,
 WaitingForWhatsApp or RecoveryCode) and `recoveryCodeAtom`; the screen only renders them and calls
-the model. `signedInAtom` decides whether the tabs or the login route show. `providerSheetOpenAtom`
-is true while a provider's sheet is open; the [app lock](../app-lock/FEATURE.md) reads it to leave
-the login visible behind the sheet.
+the model. `signedInAtom` decides whether the tabs or the login route show. `loggedInThisRunAtom` is
+true from a login or signup until its session ends or the app closes; Inicio slides in only then, and
+the [app lock](../app-lock/FEATURE.md) makes its offer only then. `providerSheetOpenAtom` is true
+while a provider's sheet is open; the app lock reads it to leave the login visible behind the sheet.
 
 - Choosing `login` or `signup` shows the same screen titled "Inicia sesión" or "Crea tu cuenta".
   Signup loads the server's signup Consent disclosure and keeps every provider disabled until the
@@ -61,7 +62,8 @@ the login visible behind the sheet.
   acceso" and asks the User to log in to check, because the account may exist and its recovery code
   is not shown again.
 - A WebSession the server ended, including through "Cerrar sesión en todos los dispositivos" on the
-  web, returns the User to login with "Tu sesión terminó".
+  web, returns the User to login with "Tu sesión terminó". So does an unlock that finds no stored
+  session on the phone.
 - "Recupera tu cuenta" opens web recovery at `app.fidyapp.com/login` through the
   `ExternalPage` service, as the privacy policy link does.
 - The feature's native adapters sit beside its contract: `provider-sheet.adapter.ts` implements the

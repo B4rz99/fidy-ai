@@ -1,8 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Effect } from "effect";
-import type { JSX, ReactNode, RefCallback } from "react";
-import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import type { JSX, ReactNode } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import { run } from "@/native/app-runtime";
+import { LeavesOnBack } from "@/ui/leaves-on-back";
+import { ScreensCovered } from "@/ui/screens-covered";
+import { overlayOf } from "./contract";
 import { AppLockModel, appLockAtom } from "./model";
 import { Overlay, SettingsScreen } from "./screen";
 
@@ -20,35 +23,32 @@ const changeProtection = (enabled: boolean): void =>
 
 const logout = (): void => run(withModel((model) => model.logout).pipe(Effect.ignore));
 
-const leaveOnBack: RefCallback<unknown> = () => {
-  const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-    BackHandler.exitApp();
-
-    return true;
-  });
-
-  return () => subscription.remove();
-};
-
 export const AppLockFeature = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => {
   const state = useAtomValue(appLockAtom);
-  const covered = state.cover !== "None" || state.screen !== "None";
-  const withinKeyboardReach = Platform.OS === "android" && covered && state.cover !== "Away";
+  const shown = overlayOf(state);
+  const covered = shown !== "None";
+  const removesScreens = Platform.OS === "android" && covered && state.cover !== "Away";
 
   return (
     <View style={{ flex: 1 }}>
       <View
-        style={{ flex: 1, display: withinKeyboardReach ? "none" : "flex" }}
+        style={{ flex: 1, display: removesScreens ? "none" : "flex" }}
         accessibilityElementsHidden={covered}
         importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
       >
-        {children}
+        <ScreensCovered value={covered}>{children}</ScreensCovered>
       </View>
-      {covered ? (
-        <View ref={leaveOnBack} style={StyleSheet.absoluteFill}>
-          <Overlay state={state} onAnswer={answerOffer} onUnlock={unlock} onLogout={logout} />
-        </View>
-      ) : null}
+      {shown === "None" ? null : (
+        <LeavesOnBack style={StyleSheet.absoluteFill}>
+          <Overlay
+            shown={shown}
+            state={state}
+            onAnswer={answerOffer}
+            onUnlock={unlock}
+            onLogout={logout}
+          />
+        </LeavesOnBack>
+      )}
     </View>
   );
 };

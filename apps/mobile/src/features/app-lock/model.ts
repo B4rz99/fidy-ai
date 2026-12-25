@@ -13,7 +13,7 @@ import {
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import {
   authenticationAtom,
-  justLoggedInAtom,
+  loggedInThisRunAtom,
   providerSheetOpenAtom,
   signedInAtom,
 } from "@/features/authentication/model";
@@ -98,7 +98,7 @@ const screenAtom = Atom.make((get): AppLockState["screen"] => {
   if (get(lockedAtom)) return "Lock";
 
   const { enrolled, declined, isProtected } = get(deviceAtom);
-  const offers = get(justLoggedInAtom) && !get(offerClosedAtom);
+  const offers = get(loggedInThisRunAtom) && !get(offerClosedAtom);
 
   return offers && enrolled && !declined && !isProtected ? "Offer" : "None";
 });
@@ -238,11 +238,23 @@ const claimPrompt = (deps: Dependencies): Effect.Effect<Prompt, Unconfirmed> =>
     return prompt;
   });
 
-const closePrompt = (deps: Dependencies, prompt: Prompt): Effect.Effect<void> =>
-  Ref.update(
-    deps.prompt,
-    Option.filter((current) => current !== prompt)
+const isInFront = ({ front }: Dependencies): Effect.Effect<boolean> =>
+  front.pipe(
+    Ref.get,
+    Effect.map(({ presence }) => presence === "active")
   );
+
+const closePrompt = (deps: Dependencies, prompt: Prompt): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const open = yield* Ref.getAndUpdate(
+      deps.prompt,
+      Option.filter((current) => current !== prompt)
+    );
+
+    if (!Option.contains(open, prompt) || (yield* isInFront(deps))) return;
+
+    yield* deps.custody.startAbsence(lockingAbsence);
+  });
 
 const abandonPrompt = ({ prompt }: Dependencies): Effect.Effect<void> =>
   prompt.pipe(
@@ -279,23 +291,19 @@ const confirm = (
 
 const openWith = (deps: Dependencies, registry: Registry): Effect.Effect<void> =>
   Effect.gen(function* () {
-    yield* coverUntilInFront(deps);
+    const isLoaded = Predicate.isTagged(yield* read(deps, sessionAtom), "SignedIn");
+
+    yield* updateFront(deps, { sheet: "None", opening: !isLoaded });
     yield* deps.custody.openGate;
+    yield* deps.owner.writeIfCurrent(registry, lockedAtom, false);
 
     if ((yield* deps.custody.gate) === "Missing") {
+      yield* Effect.logWarning("There was no stored session to unlock");
       yield* deps.owner.endIfCurrent(registry);
-
-      return yield* refreshWith(deps);
+    } else if (!isLoaded) {
+      yield* deps.owner.state;
     }
-
-    const unlocked = deps.owner.writeIfCurrent(registry, lockedAtom, false);
-
-    if (Predicate.isTagged(yield* read(deps, sessionAtom), "SignedIn")) return yield* unlocked;
-
-    yield* updateFront(deps, { opening: true });
-    yield* unlocked;
-    yield* Effect.ensuring(deps.owner.state, updateFront(deps, { opening: false }));
-  });
+  }).pipe(Effect.ensuring(updateFront(deps, { opening: false })));
 
 const askToUnlock = (deps: Dependencies): Effect.Effect<void> =>
   Effect.gen(function* () {
@@ -395,12 +403,14 @@ const returnWith = (deps: Dependencies): Effect.Effect<void> =>
     yield* arriveAt(deps, "active");
     yield* refreshWith(deps);
 
+    if (!(yield* isInFront(deps))) return;
+
     if (yield* Ref.getAndSet(deps.unasked, false)) yield* askToUnlock(deps);
   });
 
 const leaveFor = (deps: Dependencies, presence: Exclude<Presence, "active">): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const uncovered = (yield* read(deps, coverAtom)) === "None";
+    const wasInView = (yield* read(deps, coverAtom)) === "None";
 
     const showsNotices =
       (yield* Ref.get(deps.inSettings)) || (yield* read(deps, screenAtom)) !== "None";
@@ -411,7 +421,7 @@ const leaveFor = (deps: Dependencies, presence: Exclude<Presence, "active">): Ef
 
     yield* deps.custody.startAbsence(lockingAbsence);
 
-    if (uncovered && showsNotices) yield* clearNotice(deps);
+    if (wasInView && showsNotices) yield* clearNotice(deps);
   });
 
 const changePresenceWith = (deps: Dependencies): ((presence: Presence) => Effect.Effect<void>) =>

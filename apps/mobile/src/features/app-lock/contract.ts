@@ -19,6 +19,11 @@ export const AppLockState = Schema.Struct({
 
 export type AppLockState = typeof AppLockState.Type;
 
+export type OverlayKind = "None" | "Cover" | "Offer" | "Lock";
+
+export const overlayOf = ({ cover, screen }: AppLockState): OverlayKind =>
+  cover === "None" ? screen : "Cover";
+
 export const Presence = Schema.Literals(["active", "inactive", "background"]);
 
 export type Presence = typeof Presence.Type;

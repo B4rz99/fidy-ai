@@ -54,7 +54,7 @@ const makeGate = Effect.gen(function* () {
   };
 });
 
-const storeProtection = Effect.fnUntraced(function* (
+const writeProtection = Effect.fnUntraced(function* (
   storage: SecureStorage["Service"],
   isProtected: boolean
 ) {
@@ -133,7 +133,7 @@ export class BearerCustody extends Context.Service<
       ),
       setProtection: (isProtected) =>
         gate.open.pipe(
-          Effect.andThen(serial(storeProtection(storage, isProtected))),
+          Effect.andThen(serial(writeProtection(storage, isProtected))),
           Effect.withSpan("BearerCustody.setProtection")
         ),
       openGate: gate.open,

@@ -302,13 +302,18 @@ it.layer(
       yield* Effect.forkScoped(app.becomes("active"));
       yield* totals.asked;
 
-      const user = yield* proxy.askedNext(userPath, held);
+      yield* app.becomes("background");
+      time.setForward("5 minutes");
 
-      const returning = yield* Effect.forkScoped(
-        app.leavesWhile(() => time.setForward("5 minutes"))
-      );
+      const user = yield* proxy.askedNext(userPath, held);
+      const returning = yield* Effect.forkScoped(app.becomes("active"));
 
       yield* user.asked;
+
+      const waiting = yield* app.does(Open.make({ route: Inicio.make({}) }));
+
+      expect(waiting.lock.screen).toBe("Opening");
+
       yield* Deferred.succeed(answered, undefined);
 
       const opened = yield* Fiber.join(returning);
@@ -369,6 +374,30 @@ it.layer(
       yield* app.leavesWhile(() => time.setForward("5 minutes"));
       yield* app.senses("wait");
       yield* passesAfterTwoTaps(Unlock.make({}));
+    })
+  );
+
+  it.effect("keeps Inicio unmounted behind a closing prompt that was open for five minutes", () =>
+    Effect.gen(function* () {
+      const { time, openApp } = yield* phone;
+      const app = yield* openApp;
+
+      yield* app.senses("wait");
+      yield* app.does(Login.make({ as: "alice" }));
+
+      const accepting = yield* app
+        .does(AnswerOffer.make({ accepted: true }))
+        .pipe(Effect.forkScoped({ startImmediately: true }));
+
+      yield* app.becomes("inactive");
+      time.setForward("5 minutes");
+      yield* app.becomes("active");
+      yield* app.becomes("inactive");
+      yield* app.senses("match");
+      yield* Fiber.join(accepting);
+
+      expect((yield* app.does(State.make({}))).lock.screen).toBe("Opening");
+      expect((yield* app.becomes("active")).lock.screen).toBe("App");
     })
   );
 

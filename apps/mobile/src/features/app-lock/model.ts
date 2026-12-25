@@ -348,7 +348,9 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     if (yield* deps.custody.comeBack) {
       yield* Ref.set(deps.owesPrompt, true);
-      yield* newAttempt(deps, yield* deps.owner.registry);
+      yield* Option.isSome(yield* FiberHandle.get(deps.prompt))
+        ? publish(deps, { checkPending: true })
+        : newAttempt(deps, yield* deps.owner.registry);
     }
 
     yield* publish(deps, { sheet: "None" });

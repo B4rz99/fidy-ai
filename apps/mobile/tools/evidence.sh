@@ -314,7 +314,7 @@ animations 1
 lock_after_a_minute
 record 8-cerrar-sesion 30
 sleep 4
-adb shell input tap 540 2308
+adb shell input tap 540 2246
 recorded 8-cerrar-sesion
 shot 8-login-desde-el-bloqueo
 state 8-login-desde-el-bloqueo

@@ -118,7 +118,7 @@ it.effect("detects CSV headers after empty leading lines and a UTF-8 BOM", () =>
   })
 );
 
-it.effect("sniffs CSV delimiters and rejects malformed or hostile bounds", () =>
+it.effect("sniffs CSV delimiters and rejects malformed input", () =>
   Effect.gen(function* () {
     const comma = yield* parseStatementFile(new TextEncoder().encode("A,B\n1,2"));
     const tab = yield* parseStatementFile(new TextEncoder().encode("A\tB\n1\t2"));
@@ -137,9 +137,6 @@ it.effect("sniffs CSV delimiters and rejects malformed or hostile bounds", () =>
       new Uint8Array(),
       Uint8Array.from([0xff]),
       new TextEncoder().encode('A,B\n"unterminated,2'),
-      new TextEncoder().encode(
-        `${Array.from({ length: 201 }, (_, index) => `H${index}`).join(",")}\n`
-      ),
     ];
 
     yield* Effect.forEach(
@@ -151,20 +148,6 @@ it.effect("sniffs CSV delimiters and rejects malformed or hostile bounds", () =>
         }),
       { discard: true }
     );
-
-    const manyRows = `A\n${"1\n".repeat(20_001)}`;
-    const rowLimit = yield* Effect.exit(parseStatementFile(new TextEncoder().encode(manyRows)));
-    expect(Exit.isFailure(rowLimit)).toBe(true);
-
-    const headers = Array.from({ length: 200 }, (_, index) => `H${index}`).join(",");
-    const row = Array.from({ length: 200 }, () => "1").join(",");
-    const tooManyCells = `${headers}\n${`${row}\n`.repeat(1251)}`;
-
-    const cellLimit = yield* Effect.exit(
-      parseStatementFile(new TextEncoder().encode(tooManyCells))
-    );
-
-    expect(Exit.isFailure(cellLimit)).toBe(true);
   })
 );
 

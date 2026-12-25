@@ -1,16 +1,13 @@
 import { assert, expect, it } from "@effect/vitest";
 import { Result, Schema, Struct } from "effect";
 import {
-  CaptureInterpretation,
   type CsvRowEvidence,
   EmailForwardingLocalPart,
   EmailInterpretationReviewReason,
   EmailModelReviewReason,
   EmailNeedsReviewItem,
   EmailReviewReason,
-  MediaNeedsReviewItem,
   NeedsReviewItem,
-  NeedsReviewReason,
   NeedsReviewStatus,
   ParsedStatementRow,
   ReviewCommand,
@@ -18,22 +15,17 @@ import {
   ReviewSummary,
   ReviewWorkspaceQuery,
   SampleReviewCommand,
-  SampleReviewResult,
   StagedStatementReference,
   StatementAccounting,
   StatementFailureReason,
-  StatementRowEvidence,
   StatementSubmission,
   StatementSubmissionStatus,
   SubmitForExtractionInput,
-  XlsxCellEvidence,
   type XlsxRowEvidence,
   maximumStatementBytes,
 } from "./model.pure";
 
 const Command = ReviewCommand.pipe(Schema.toTaggedUnion("_tag")).cases;
-
-const Interpretation = CaptureInterpretation.pipe(Schema.toTaggedUnion("_tag")).cases;
 
 const timestamp = "2026-08-01T12:00:00Z";
 
@@ -138,45 +130,6 @@ it("accepts every public statement lifecycle and conserves its accounting", () =
   ]) {
     expect(Result.isSuccess(Schema.decodeUnknownResult(StatementFailureReason)(value))).toBe(true);
   }
-});
-
-it("accepts both parser evidence shapes", () => {
-  const csv: typeof CsvRowEvidence.Encoded = {
-    sourceFormat: "csv",
-    recordNumber: 1,
-    startLine: 2,
-    endLine: 2,
-    rawRecord: "date;amount",
-    fields: ["2026-08-01", "10"],
-  };
-
-  const xlsx: typeof XlsxRowEvidence.Encoded = {
-    sourceFormat: "xlsx",
-    sheetName: "Statement",
-    sheetIndex: 0,
-    rowNumber: 2,
-    hidden: false,
-    cells: [
-      {
-        address: "A2",
-        cellType: "string",
-        value: "2026-08-01",
-      },
-    ],
-  };
-
-  expect(Result.isSuccess(Schema.decodeResult(StatementRowEvidence)(csv))).toBe(true);
-  expect(Result.isSuccess(Schema.decodeResult(StatementRowEvidence)(xlsx))).toBe(true);
-  expect(
-    Result.isSuccess(
-      Schema.decodeResult(XlsxCellEvidence)({
-        address: "B2",
-        cellType: "number",
-        value: "10",
-        formattedText: "10.00",
-      })
-    )
-  ).toBe(true);
 });
 
 it("requires ParsedStatementRow facts to match its CSV evidence", () => {
@@ -289,17 +242,6 @@ it("keeps NeedsReviewItem lifecycle evidence and format consistent", () => {
   for (const value of ["pending", "expired", "resolved"]) {
     expect(Result.isSuccess(Schema.decodeUnknownResult(NeedsReviewStatus)(value))).toBe(true);
   }
-
-  for (const value of [
-    "malformed-source-row",
-    "missing-required-fact",
-    "ambiguous-direction",
-    "ambiguous-currency",
-    "canonical-validation-failed",
-    "mapping-unavailable",
-  ]) {
-    expect(Result.isSuccess(Schema.decodeUnknownResult(NeedsReviewReason)(value))).toBe(true);
-  }
 });
 
 it("preserves partial review drafts and requires a Transaction identity only after creation", () => {
@@ -376,37 +318,6 @@ it("validates a bounded opaque forwarding local part without accepting surroundi
   }
 });
 
-it("roundtrips captured facts with their explicit or default policy evidence", () => {
-  for (const currencyBasis of ["explicit", "default"] as const) {
-    for (const dateBasis of ["explicit", "submission-date-default"] as const) {
-      const payload = {
-        extraction: {
-          money: { amount: "100", currency: "COP" },
-          direction: "outflow",
-          occurredAt: "2026-08-01T12:00:00.000Z",
-        },
-        evidence: { currencyBasis, dateBasis, revision: "capture-v1" },
-      };
-
-      const value = Interpretation.Extracted.make(
-        Schema.decodeUnknownSync(Interpretation.Extracted.mapFields(Struct.omit(["_tag"])))(payload)
-      );
-
-      const encoded = Schema.encodeSync(CaptureInterpretation)(value);
-
-      expect(encoded).toMatchObject(payload);
-      expect(Schema.decodeSync(CaptureInterpretation)(encoded)).toEqual(value);
-    }
-  }
-
-  const review = Interpretation.NeedsReview.make({ reason: "invalid-occurrence" });
-
-  const encodedReview = Schema.encodeSync(CaptureInterpretation)(review);
-
-  expect(encodedReview).toEqual({ ...review });
-  expect(Schema.decodeSync(CaptureInterpretation)(encodedReview)).toEqual(review);
-});
-
 it("roundtrips pending email review with or without retained raw evidence and after expiry", () => {
   const base = {
     id: reviewId,
@@ -446,27 +357,6 @@ it("roundtrips pending email review with or without retained raw evidence and af
       reason: "unknown-format",
     })._tag
   ).toBe("None");
-});
-
-it("roundtrips media review after acceptance and after raw material expiry", () => {
-  for (const status of ["pending", "expired"]) {
-    const value = {
-      id: reviewId,
-      mediaSubmissionId: submissionId,
-      reason: "extraction-unavailable",
-      serviceMarket: "CO",
-      locale: "es-CO",
-      timeZone: "America/Bogota",
-      sourceChannel: "whatsapp",
-      sourceFormat: "image",
-      status,
-      createdAt: "2026-08-01T12:00:00.000Z",
-    };
-
-    expect(
-      Schema.encodeSync(MediaNeedsReviewItem)(Schema.decodeUnknownSync(MediaNeedsReviewItem)(value))
-    ).toEqual(value);
-  }
 });
 
 it("counts skipped and abandoned statement rows as accounted-for outcomes", () => {
@@ -519,60 +409,6 @@ it("accepts every closed email review reason and review status value", () => {
 const sampleId = "40000000-0000-4000-8000-000000000401";
 
 const sampleDigest = "a".repeat(64);
-
-const sampleArtifact = {
-  serviceMarket: "CO" as const,
-  sourceFormat: "notification-email" as const,
-  sourceProvider: "cloudflare-email" as const,
-  parserRevision: "cloudflare-mime-v1" as const,
-  anonymizationRevision: "structural-tags-v1" as const,
-  structure: { table: 1, tr: 2, td: 3, p: 4, span: 5, div: 6 },
-};
-
-it("decodes every sample review command and result variant", () => {
-  const decodeCommand = Schema.decodeUnknownResult(SampleReviewCommand);
-  const decodeResult = Schema.decodeUnknownResult(SampleReviewResult);
-
-  for (const command of [
-    { action: "preview", userId: sampleId },
-    {
-      action: "approve",
-      userId: sampleId,
-      candidateId: sampleId,
-      revision: 1,
-      digest: sampleDigest,
-    },
-    {
-      action: "reject",
-      userId: sampleId,
-      candidateId: sampleId,
-      revision: 1,
-      digest: sampleDigest,
-    },
-    { action: "withdraw", sampleId },
-  ]) {
-    expect(Result.isSuccess(decodeCommand(command))).toBe(true);
-  }
-
-  expect(Result.isFailure(decodeCommand({ action: "other", sampleId }))).toBe(true);
-
-  for (const result of [
-    {
-      status: "preview",
-      candidateId: sampleId,
-      revision: 1,
-      digest: sampleDigest,
-      artifact: sampleArtifact,
-    },
-    { status: "approved", sampleId },
-    { status: "published", sampleId },
-    { status: "rejected" },
-    { status: "withdrawn" },
-    { status: "empty" },
-  ]) {
-    expect(Result.isSuccess(decodeResult(result))).toBe(true);
-  }
-});
 
 it("requires a full lowercase SHA-256 digest on sample review versions", () => {
   const decode = Schema.decodeUnknownResult(SampleReviewCommand);

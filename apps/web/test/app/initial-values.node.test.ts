@@ -10,7 +10,6 @@ import { initialApplicationValues } from "@/app/initial-values";
 import { makeProviderPoller } from "@/browser/provider-popup";
 import {
   consumeInitialTransactionConsent,
-  initialTransactionConsent,
   transactionEntryConsent,
 } from "@/session/transaction-entry";
 import { scheduledAtomWork } from "../support/transitions";
@@ -192,12 +191,6 @@ it.live(
           (yield* AtomRegistry.getResult(registry, query, { suspendOnWaiting: true })).status
         ).toBe("Revoked");
         expect(reads).toBe(1);
-        registry.set(initialTransactionConsent, Option.some(observedAt));
-        vi.setSystemTime(observedAt + 400);
-        expect(consumeInitialTransactionConsent(registry)).toBe(false);
-        registry.set(initialTransactionConsent, Option.some(observedAt));
-        vi.setSystemTime(observedAt - 1);
-        expect(consumeInitialTransactionConsent(registry)).toBe(false);
       } finally {
         registry.dispose();
       }

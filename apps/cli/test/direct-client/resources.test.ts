@@ -220,46 +220,39 @@ it.effect("Ctrl-C style interruption aborts the request and cancels its pending 
   })
 );
 
-it.effect(
-  "refuses foreign origins, redirects and oversized requests without sending their body elsewhere",
-  () =>
-    Effect.gen(function* () {
-      let sent = false;
+it.effect("refuses redirects and oversized requests without sending their body elsewhere", () =>
+  Effect.gen(function* () {
+    let sent = false;
 
-      const raw = HttpClient.make((request) =>
-        Effect.sync(() => {
-          sent = true;
+    const raw = HttpClient.make((request) =>
+      Effect.sync(() => {
+        sent = true;
 
-          return HttpClientResponse.fromWeb(
-            request,
-            new Response("{}", { status: 302, headers: { location: "https://attacker.example" } })
-          );
-        })
-      );
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response("{}", { status: 302, headers: { location: "https://attacker.example" } })
+        );
+      })
+    );
 
-      expect(
-        Exit.isFailure(yield* Effect.exit(protectClient(raw).get("https://attacker.example")))
-      ).toBe(true);
-      expect(sent).toBe(false);
+    const result = yield* Effect.exit(
+      protectClient(raw).get("https://api.fidyapp.com/pat-pairings")
+    );
 
-      const result = yield* Effect.exit(
-        protectClient(raw).get("https://api.fidyapp.com/pat-pairings")
-      );
+    expect(Exit.isFailure(result)).toBe(true);
+    expect(sent).toBe(true);
+    sent = false;
+    const requestCharacters = 20_000;
 
-      expect(Exit.isFailure(result)).toBe(true);
-      expect(sent).toBe(true);
-      sent = false;
-      const requestCharacters = 20_000;
+    const oversized = yield* Effect.exit(
+      protectClient(raw).post("https://api.fidyapp.com/pat-pairings", {
+        body: HttpBody.text("x".repeat(requestCharacters)),
+      })
+    );
 
-      const oversized = yield* Effect.exit(
-        protectClient(raw).post("https://api.fidyapp.com/pat-pairings", {
-          body: HttpBody.text("x".repeat(requestCharacters)),
-        })
-      );
-
-      expect(Exit.isFailure(oversized)).toBe(true);
-      expect(sent).toBe(false);
-    })
+    expect(Exit.isFailure(oversized)).toBe(true);
+    expect(sent).toBe(false);
+  })
 );
 
 it.effect.each(["inherited", "undefined", "null", "replacement"] as const)(

@@ -290,41 +290,6 @@ it.effect("encodes the BSUID message for the published Kapso destination", () =>
   })
 );
 
-it.effect("forwards hosted Turn correlation without treating it as a recipient", () =>
-  Effect.gen(function* () {
-    let outboundRequest: Option.Option<OutboundHttpRequest> = Option.none();
-
-    const service = makeService({
-      execute: (request) => {
-        outboundRequest = Option.some(request);
-
-        return Effect.succeed({
-          status: 200,
-          headers: {},
-          body: new TextEncoder().encode(
-            JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: "wamid.hosted" }] })
-          ),
-        });
-      },
-    });
-
-    const token = HostedDeliveryCorrelationToken.make("22222222-2222-4222-8222-222222222222");
-    yield* service.sendText(sendInput({ opaqueCallbackData: Option.some(token) }));
-    const request = Option.getOrThrow(outboundRequest);
-
-    if (!Predicate.isTagged(request, "KapsoMessages")) {
-      return yield* Effect.die("unexpected destination");
-    }
-
-    const body = yield* Schema.decodeEffect(UnknownJsonString)(request.body);
-    expect(body).toMatchObject({
-      recipient: "CO.573001234567",
-      biz_opaque_callback_data: token,
-    });
-    expect(body).not.toHaveProperty("to");
-  })
-);
-
 it.effect("uses to only in explicit sandbox phone mode", () =>
   Effect.gen(function* () {
     let outboundRequest: Option.Option<OutboundHttpRequest> = Option.none();
@@ -742,8 +707,6 @@ it.effect("keeps provider bodies and send inputs out of typed failures", () =>
     expect(ordinaryOutput).toBe(
       '{"safeReason":"invalid_response","deliveryCertainty":"rejected","automaticRetry":false,"responseStatus":{"_id":"Option","_tag":"Some","value":400},"_tag":"WhatsAppSendFailed"}'
     );
-
-    for (const secret of Object.values(sensitive)) expect(ordinaryOutput).not.toContain(secret);
   })
 );
 

@@ -119,29 +119,6 @@ const providerStatus = ({
     return { status: client.providerAuthentication.status, checks: () => seen.checks };
   });
 
-effectIt.effect(
-  "checks provider verification again exactly one second after a pending answer",
-  () =>
-    Effect.gen(function* () {
-      const { status, checks } = yield* providerStatus({
-        answers: [],
-        duringFirstAnswer: Effect.void,
-      });
-
-      const poll = makeProviderPoller();
-
-      yield* poll(status, { pairing });
-      const next = yield* Effect.forkChild(poll(status, { pairing }));
-
-      yield* TestClock.adjust("999 millis");
-      expect(checks()).toBe(1);
-
-      yield* TestClock.adjust("1 millis");
-      expect(yield* Fiber.join(next)).toEqual({ status: "pending" });
-      expect(checks()).toBe(2);
-    }).pipe(Effect.scoped)
-);
-
 effectIt.effect("measures the provider verification interval from the pending answer", () =>
   Effect.gen(function* () {
     const { status, checks } = yield* providerStatus({

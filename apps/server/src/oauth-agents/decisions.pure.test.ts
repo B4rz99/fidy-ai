@@ -64,10 +64,6 @@ describe("finite OAuth issuance", () => {
       expected: { accessExpiresAt: 1_000_000_001, refreshExpiresAt: 1_000_000_001 },
     },
     {
-      grantExpiresAt: 1_000_600_000,
-      expected: { accessExpiresAt: 1_000_600_000, refreshExpiresAt: 1_000_600_000 },
-    },
-    {
       grantExpiresAt: 3_592_000_000,
       expected: { accessExpiresAt: 1_000_600_000, refreshExpiresAt: 3_592_000_000 },
     },

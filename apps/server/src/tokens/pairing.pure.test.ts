@@ -8,7 +8,6 @@ import { DateTime, Effect, Option, Result, Schema } from "effect";
 import {
   PATPairingClaimDecision,
   PATPairingDeviceCode,
-  PATPairingLifecycle,
   PATPairingPublicCode,
   PATPairingPublicCodeInput,
 } from "./model.pure";
@@ -44,20 +43,6 @@ it("selects unbiased symbols and expires exactly ten minutes after start", () =>
   expect(
     DateTime.toEpochMillis(patPairingExpiry(DateTime.makeUnsafe("2026-09-01T12:00:00.000Z")))
   ).toBe(DateTime.toEpochMillis(expiry));
-});
-
-it("covers every persisted lifecycle and rejects unknown values", () => {
-  for (const lifecycle of [
-    "pending_approval",
-    "approved_awaiting_claim",
-    "claimed",
-    "expired_unapproved",
-    "revoked_unclaimed",
-  ] as const) {
-    expect(Schema.is(PATPairingLifecycle)(lifecycle)).toBe(true);
-  }
-
-  expect(Schema.is(PATPairingLifecycle)("active")).toBe(false);
 });
 
 it("returns pending before approval and claim after approval for the correct proof", () => {

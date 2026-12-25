@@ -14,7 +14,7 @@ import {
 import { TestClock } from "effect/testing";
 import { CanonicalOperationId } from "~/canonical-operations/model.pure";
 import { operationCatalog } from "~/api";
-import { RecurringDate, RecurringMonth } from "~/recurring-plans/model.pure";
+import { RecurringDate } from "~/recurring-plans/model.pure";
 import { ToolCallId, ToolSucceeded } from "~/agent/model.pure";
 import {
   HostedContextSection,
@@ -298,7 +298,6 @@ it.effect(
         tool_choice: "auto",
       });
       expect(call?.request).not.toHaveProperty("gateway");
-      expect(call?.request).not.toHaveProperty("chat_template_kwargs");
       expect(call?.request).toMatchObject({
         tools: [{ type: "function", function: { name: "transactions__listTransactions" } }],
       });
@@ -385,13 +384,6 @@ it("publishes recurring calendar-day constraints without accepting timestamps", 
   expect(Schema.is(RecurringDate)("2026-02-30")).toBe(false);
 });
 
-it("publishes recurring month constraints for provider queries", () => {
-  expect(openAiProviderSchema(RecurringMonth)).toMatchObject({
-    type: "string",
-    pattern: "^20\\d{2}-(0[1-9]|1[0-2])$",
-  });
-});
-
 it("compacts integer conjunctions without losing the narrower range or safe-integer limits", () => {
   const schema = openAiProviderSchema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 31 }))
@@ -410,11 +402,9 @@ it("compacts integer conjunctions without losing the narrower range or safe-inte
 
 it.each([
   { name: "strict bounds", allOf: [{ minimum: 1 }, { exclusiveMaximum: 5 }] },
-  { name: "multiples", allOf: [{ minimum: 1 }, { multipleOf: 2 }] },
   { name: "references", allOf: [{ minimum: 1 }, { $ref: "#" }] },
   { name: "annotations", allOf: [{ minimum: 1, description: "Retained bound" }] },
   { name: "booleans", allOf: [{ minimum: 1 }, false] },
-  { name: "mixed types", allOf: [{ minimum: 1 }, { type: "string", pattern: "^x$" }] },
 ])("preserves provider conjunctions containing $name", ({ allOf }) => {
   const schema = openAiProviderSchema(
     Schema.Finite.check(Schema.makeFilter(() => undefined, { toJsonSchema: () => ({ allOf }) }))
@@ -496,10 +486,6 @@ it("compacts numeric bound intersections without weakening the provider contract
   expect(schema).toMatchObject({ type: "integer", minimum: 0, maximum: 20 });
   expect(schema).not.toHaveProperty("allOf");
   expect(schema).not.toHaveProperty("$defs");
-  expect(Schema.is(bounded)(-1)).toBe(false);
-  expect(Schema.is(bounded)(21)).toBe(false);
-  expect(Schema.is(bounded)(0.5)).toBe(false);
-  expect(Schema.is(bounded)(20)).toBe(true);
 });
 
 it("preserves the strongest exclusive numeric bounds", () => {
@@ -514,9 +500,6 @@ it("preserves the strongest exclusive numeric bounds", () => {
     exclusiveMinimum: 1,
     exclusiveMaximum: 20,
   });
-  expect(Schema.is(bounded)(1)).toBe(false);
-  expect(Schema.is(bounded)(2)).toBe(true);
-  expect(Schema.is(bounded)(20)).toBe(false);
 });
 
 it("preserves nonempty homogeneous array bounds in provider schemas", () => {

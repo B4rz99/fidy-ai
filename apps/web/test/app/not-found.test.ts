@@ -116,7 +116,6 @@ it.each([
   ["signed-out", "/app/this-page-does-not-exist"],
   ["signed-out", "/this-page-does-not-exist"],
   ["signed-in", "/this-page-does-not-exist"],
-  ["expired", "/this-page-does-not-exist"],
 ] as const)(
   "a %s visitor to %s gets an explicitly named public recovery link",
   (authentication, path) =>

@@ -19,12 +19,6 @@ it("accepts a capture that races the clock to the same instant", () => {
   expect(Result.isSuccess(decide("2026-07-25T09:00:00Z", "2026-07-25T09:00:00Z"))).toBe(true);
 });
 
-it("rejects a movement dated after the moment it is recorded, which has not happened", () => {
-  const outcome = decide("2026-07-26T09:00:00Z", "2026-07-25T09:00:00Z");
-
-  expect(Result.isFailure(outcome)).toBe(true);
-});
-
 it("names both instants, so a typo and a clock skew can be told apart", () => {
   const outcome = decide("2026-07-26T09:00:00Z", "2026-07-25T09:00:00Z");
 

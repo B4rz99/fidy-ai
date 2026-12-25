@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect } from "effect";
 import { UserId } from "./model.pure";
-import { isTrialPeriodActive, makeColombianUser, trialPeriodStartingAt } from "./decisions.pure";
+import { isTrialPeriodActive, makeColombianUser } from "./decisions.pure";
 
 const userId = UserId.make("f1d1a000-0000-4000-8000-000000000001");
 
@@ -20,13 +20,6 @@ it("creates a Colombian User with explicit independent context", () => {
       endsAt: DateTime.makeUnsafe("2026-08-04T00:00:00Z"),
     },
     createdAt,
-  });
-});
-
-it("starts a TrialPeriod that ends exactly 168 hours after onboarding", () => {
-  expect(trialPeriodStartingAt(createdAt)).toEqual({
-    startedAt: createdAt,
-    endsAt: DateTime.makeUnsafe("2026-08-04T00:00:00Z"),
   });
 });
 

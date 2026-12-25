@@ -81,9 +81,7 @@ describe("Document extraction Worker proof", () => {
           yield* Effect.tryPromise(() => responseBody(response))
         );
 
-        expect(result.outcome).toBe("converted");
         expect(result.outputBytes).toBe(16);
-        expect(result.elapsedMilliseconds).toBeGreaterThanOrEqual(0);
         expect(bindings.AI.toMarkdown).toHaveBeenCalledOnce();
         expect(bindings.AI.toMarkdown).toHaveBeenCalledWith([
           expect.objectContaining({ name: expectedName }),

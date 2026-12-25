@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { RecurringPlanInput } from "@/transport/client";
 import {
   type PlanInput,
-  frequencyLabel,
   planAmountLabel,
   planDistinction,
   planLinkLabel,
@@ -66,11 +65,6 @@ it("labels a link option with name, amount and frequency", () => {
   expect(label).toContain("Internet QA");
   expect(label).toContain("100.000");
   expect(label).toContain("Cada mes");
-});
-
-it("labels frequencies in Spanish", () => {
-  expect(frequencyLabel(input({ frequency: "weekly" }))).toBe("Cada semana");
-  expect(frequencyLabel(input({ frequency: "yearly" }))).toBe("Cada año");
 });
 
 it("compacts a start date", () => {

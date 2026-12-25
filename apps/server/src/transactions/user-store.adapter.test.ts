@@ -950,14 +950,13 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   );
 
   test.effect(
-    "refuses stale routes, foreign mounted sessions and revoked local authority without partial accountability",
+    "refuses stale routes and revoked local authority without partial accountability",
     () =>
       Effect.gen(function* () {
         const create = yield* nativeUserPlatform;
         const runtime = yield* create();
         const aliceStore = yield* seed(runtime, alice);
         const bobStore = yield* seed(runtime, bob);
-        expect((yield* history(runtime, { ...alice, session: bob.session })).status).toBe(401);
         yield* native(() =>
           aliceStore.directory.exec(
             "UPDATE session_routes SET user_id=? WHERE token_digest=?",

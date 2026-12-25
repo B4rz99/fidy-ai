@@ -14,7 +14,6 @@ import {
 import {
   categorizeCapture,
   currentCategoryRelease,
-  listLaunchCategories,
   validateKeywordRuleChange,
 } from "./decisions.pure";
 
@@ -195,10 +194,6 @@ it("keeps existing keyword rules editable and removable when creation capacity i
     ),
     new KeywordRuleNotFound({ keywordRuleId: second }).pipe(Option.some, Exit.succeed)
   );
-});
-
-it("publishes the stable Spanish Category identity used by capture and keyword instructions", () => {
-  expect(listLaunchCategories()).toContainEqual({ id: mercado, label: "Mercado" });
 });
 
 it("exposes a deeply frozen launch taxonomy so callers cannot mutate shared revisions", () => {

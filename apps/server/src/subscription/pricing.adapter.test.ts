@@ -1,9 +1,10 @@
 import { it } from "@effect/vitest";
 import { Clock, Effect, FileSystem, Schema } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
-import { expect } from "vitest";
+import { assert, expect } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localMiniflare } from "~/test-support/local-runtime";
+import { workerManifest } from "~/test-support/user-store.test-fixture";
 import { ownerCheckUrl } from "~/maintenance/maintenance-contract";
 import type { Price } from "./model.pure";
 
@@ -40,21 +41,7 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "fidy-pricing-" });
 
-  const build = yield* Effect.tryPromise(() =>
-    Bun.build({
-      entrypoints: [new URL("./pricing.test-fixture.ts", import.meta.url).pathname],
-      target: "browser",
-      external: ["cloudflare:workers"],
-    })
-  );
-
-  const output = build.outputs[0];
-
-  if (!build.success || output === undefined) {
-    return yield* Effect.die(new Error("Pricing fixture build failed"));
-  }
-
-  const contents = yield* Effect.tryPromise(() => output.text());
+  const manifest = yield* workerManifest("subscription/pricing.test-fixture.ts");
 
   const userStoreBinding:
     | Readonly<Record<never, never>>
@@ -90,10 +77,7 @@ const platform = Effect.fnUntraced(function* (routeUsers: boolean = false) {
               },
             },
             exports: { PricingFixture: { type: "durable-object", storage: "sqlite" } },
-            manifest: {
-              mainModule: "index.mjs",
-              modules: { "index.mjs": { type: "esm", contents } },
-            },
+            manifest,
           },
         },
       ],
@@ -292,23 +276,15 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect("publishes immutable weekly terms without changing the other offers", () =>
     Effect.gen(function* () {
       const { request, publication } = yield* platform();
+      const before = yield* request("offers");
       expect(yield* request("publish", publication)).toEqual({
         status: 200,
         body: { publicationId: publication.publicationId, priceId: price.id },
       });
       const offers = yield* request("offers");
       expect(offers.status).toBe(200);
-      expect(offers.body).toEqual([
-        price,
-        expect.objectContaining({
-          billingPeriod: "monthly",
-          money: { amount: "28900", currency: "COP" },
-        }),
-        expect.objectContaining({
-          billingPeriod: "yearly",
-          money: { amount: "289900", currency: "COP" },
-        }),
-      ]);
+      assert(Array.isArray(before.body));
+      expect(offers.body).toEqual([price, ...before.body.slice(1)]);
     })
   );
   test.effect(

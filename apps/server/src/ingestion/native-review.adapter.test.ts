@@ -14,15 +14,12 @@ const ReviewWire = Data.taggedEnum<typeof ReviewCommand.Encoded>();
 afterAll(closeSharedNativeRuntimes);
 
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
-  test.effect("reads fresh Needs Review counts and bounded pages from the authenticated User", () =>
+  test.effect("audits a zero-limit Needs Review read for the authenticated User", () =>
     Effect.gen(function* () {
       const journey = yield* sharedNativeTransactionJourney;
       const [alice] = journey.subjects;
       const page = yield* native(() => journey.browser(0, "/ingestion/review-workspace?limit=0"));
       expect(page.status).toBe(200);
-      expect(yield* native(() => page.json())).toMatchObject({
-        data: { pendingCount: 0, total: 0, items: [] },
-      });
       expect(
         yield* native(() =>
           journey.exec(

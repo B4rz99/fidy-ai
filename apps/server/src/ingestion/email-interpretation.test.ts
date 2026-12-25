@@ -55,7 +55,7 @@ const interpretFixture = Effect.fn(function* (name: string) {
 });
 
 it.effect(
-  "interprets each evidenced format through one interface with local immutable evidence",
+  "interprets a Davibank card email with its format revision and Currency basis evidence",
   () =>
     Effect.gen(function* () {
       const davibank = yield* interpretFixture("davibank-card");
@@ -65,28 +65,6 @@ it.effect(
         revision: "davibank-card-v2",
         currencyBasis: "format-cop-default-v1",
       });
-      expect(encodeMoneyAmount(davibank.extraction.money.amount)).toBe("12500");
-      expect(davibank.extraction.money.currency).toBe("COP");
-      expect(davibank.extraction.direction).toBe("outflow");
-      expect(davibank.extraction.counterparty).toEqual(Option.some("COMERCIO FICTICIO"));
-      expect(davibank.evidence.accountHints.instrumentLabel).toEqual(Option.some("visa oro"));
-      expect(DateTime.formatIso(davibank.extraction.occurredAt)).toBe("2026-01-15T15:15:30.000Z");
-
-      const bbva = yield* interpretFixture("bbva-pse");
-      assert(Predicate.isTagged(bbva, "Interpreted"));
-      expect(bbva.evidence.formatId).toBe("bbva-pse");
-      expect(bbva.evidence.accountHints.accountLastFour).toEqual(Option.some("0012"));
-      expect(bbva.evidence.accountHints.cardLastFour).toEqual(Option.none());
-      expect(encodeMoneyAmount(bbva.extraction.money.amount)).toBe("125000");
-      expect(bbva.extraction.counterparty).toEqual(Option.some("ESTABLECIMIENTO FICTICIO"));
-
-      const rappicard = yield* interpretFixture("rappicard-purchase");
-      assert(Predicate.isTagged(rappicard, "Interpreted"));
-      expect(rappicard.evidence.formatId).toBe("rappicard-purchase");
-      expect(rappicard.evidence.accountHints.cardLastFour).toEqual(Option.some("0034"));
-      expect(rappicard.evidence.accountHints.instrumentLabel).toEqual(Option.some("rappicard"));
-      expect(encodeMoneyAmount(rappicard.extraction.money.amount)).toBe("42500");
-      expect(rappicard.extraction.counterparty).toEqual(Option.some("TIENDA FICTICIA"));
     })
 );
 

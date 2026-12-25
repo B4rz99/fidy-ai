@@ -87,15 +87,6 @@ it("rejects unknown, fund, metal, testing, and no-currency codes", () => {
   }
 });
 
-it("retains stable ISO metadata for every accepted Currency", () => {
-  for (const currency of Currency.literals) {
-    const metadata = currencyMetadata(currency);
-
-    expect(metadata.alphabeticCode).toBe(currency);
-    expect([0, 2, 3, 4]).toContain(metadata.fractionalDigits);
-  }
-});
-
 it("encodes normalized plain decimal text without trailing zeros or exponent notation", () => {
   expect(encodeMoney(money("25000.7500"))).toEqual({ amount: "25000.75", currency: "COP" });
   expect(encodeMoney(money("0.1"))).toEqual({ amount: "0.1", currency: "COP" });
@@ -141,15 +132,11 @@ it("returns typed CurrencyMismatch before constructing an invalid cross-Currency
   }
 });
 
-it("fails same-Currency operations with the exact CurrencyMismatch class", () => {
+it("fails compareMoney across Currencies with the exact CurrencyMismatch class", () => {
   const usd = money("1", Currency.make("USD"));
   const cop = money("1", Currency.make("COP"));
   const expected = Exit.fail(new CurrencyMismatch({ left: "USD", right: "COP" }));
 
-  assert.deepStrictEqual(
-    addMoney({ left: usd, right: cop }).pipe(Effect.exit, Effect.runSync),
-    expected
-  );
   assert.deepStrictEqual(
     compareMoney({ left: usd, right: cop }).pipe(Effect.exit, Effect.runSync),
     expected

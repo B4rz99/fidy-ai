@@ -198,7 +198,7 @@ it("shows Personalizar outside editing and Guardar/Cancelar inside it", () =>
       const harness = makeEditor({});
       const container = yield* render(harness, false);
 
-      expect(button(container, "Personalizar")).toBeDefined();
+      yield* button(container, "Personalizar");
       expect(
         [...container.querySelectorAll("button")].some(
           (control) => control.textContent === "Guardar"
@@ -207,8 +207,8 @@ it("shows Personalizar outside editing and Guardar/Cancelar inside it", () =>
 
       const editing = yield* render(harness, true);
 
-      expect(button(editing, "Guardar")).toBeDefined();
-      expect(button(editing, "Cancelar")).toBeDefined();
+      yield* button(editing, "Guardar");
+      yield* button(editing, "Cancelar");
     })
   ));
 

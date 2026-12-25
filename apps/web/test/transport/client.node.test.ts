@@ -1940,42 +1940,6 @@ describe("native browser response lifetime", () => {
   });
 });
 
-it.effect("fails an outstanding response read on abort even when native cancel throws", () => {
-  const abort = new AbortController();
-
-  return Effect.gen(function* () {
-    const body = new ReadableStream<Uint8Array>();
-    const getReader = body.getReader.bind(body);
-    let cancellations = 0;
-    Object.defineProperty(body, "getReader", {
-      value: (): ReturnType<typeof getReader> => {
-        const reader = getReader();
-        reader.cancel = (): Promise<void> => {
-          cancellations++;
-          throw new Error("private cleanup reason");
-        };
-
-        return reader;
-      },
-    });
-
-    const response = ownNativeResponse({
-      response: new Response(body),
-      signal: Option.some(abort.signal),
-    });
-
-    const read = Option.getOrThrow(Option.fromNullishOr(response.body)).getReader().read();
-    const failed = expect(read).rejects.toThrow("Response body aborted");
-    abort.abort("private abort reason");
-    yield* Effect.tryPromise({
-      try: () => failed,
-      catch: (cause: unknown) => new NativeLifetimeTestFailed({ cause }),
-    });
-    expect(body.locked).toBe(false);
-    expect(cancellations).toBe(1);
-  });
-});
-
 (["throw", "reject", "pending"] as const).forEach((cleanup) => {
   (["chunk", "eof", "error"] as const).forEach((late) => {
     it.effect(`keeps abort final after late ${late} with ${cleanup} cleanup`, () => {

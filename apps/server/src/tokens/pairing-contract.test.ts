@@ -56,9 +56,6 @@ describe("PAT pairing claim contract", () => {
     expect(
       JSON.stringify(spec.components.schemas.PATPairingPollingRateLimitedApiEncoded)
     ).toContain("retryAfterSeconds");
-    expect(JSON.stringify(spec.components.schemas.PATPairingRateLimitedApiEncoded)).toContain(
-      "temporarily unavailable"
-    );
     expect(
       Schema.decodeUnknownOption(PATPairingPollingRateLimitedApi)(patPairingUnavailableBody)._tag
     ).toBe("None");

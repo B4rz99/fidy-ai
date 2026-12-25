@@ -17,6 +17,7 @@ import { SessionFailure, type SessionState, SignedIn, SignedInUser } from "@/ses
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { BearerTransport, fetchHttpClient } from "@/transport/http";
+import { invalidBody } from "./pairing-proxy";
 
 const seconds = 1_000;
 
@@ -73,16 +74,7 @@ const cutOff = (): Response =>
     { status: 202, headers: { "content-type": "application/json" } }
   );
 
-const refusedPairing = (): Response =>
-  Response.json(
-    {
-      error: {
-        code: "pairing_invalid",
-        message: "Esta vinculación ya no es válida. Inicia de nuevo.",
-      },
-    },
-    { status: 400 }
-  );
+const refusedPairing = (): Response => Response.json(invalidBody, { status: 400 });
 
 const pendingPairing = (): Response =>
   Response.json(

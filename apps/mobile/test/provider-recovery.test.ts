@@ -18,6 +18,7 @@ import { AuthenticationModel } from "@/features/authentication/model";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { BearerTransport, fetchHttpClient } from "@/transport/http";
+import { invalidBody } from "./pairing-proxy";
 
 const seconds = 1_000;
 
@@ -34,15 +35,7 @@ const limited = answers({ error: { code: "rate_limited", retryAfterSeconds: 7 } 
 
 const refused = answers({ status: "invalid" }, 400);
 
-const pairingRefused = answers(
-  {
-    error: {
-      code: "pairing_invalid",
-      message: "Esta vinculación ya no es válida. Inicia de nuevo.",
-    },
-  },
-  400
-);
+const pairingRefused = answers(invalidBody, 400);
 
 const verified = answers({ status: "verified" });
 

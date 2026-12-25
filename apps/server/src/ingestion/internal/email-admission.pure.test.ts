@@ -157,3 +157,22 @@ it("requires exactly one distinct confirmation link and decodes HTML ampersands"
     })
   ).toEqual(Option.some(new URL("https://mail.google.com/mail/vf-abc?a=1&b=2")));
 });
+
+const quotedField = (field: string): Option.Option<string> =>
+  findQuotedSender(email(`${forward}\nFrom:${field}`));
+
+it.each([
+  ["unclosed quotes", (): Option.Option<string> => parseMailbox('"\\'.repeat(50_000))],
+  ["inner decoration", (): Option.Option<string> => quotedField(`a${"*".repeat(120_000)}b`)],
+  ["leading space", (): Option.Option<string> => quotedField(`${" ".repeat(120_000)}a\rb`)],
+] as const)("refuses a sender with a long run of %s without rescanning it", (_, read) => {
+  expect(read()).toEqual(Option.none());
+});
+
+it("reads the quoted sender above a long run of unclosed tags without rescanning them", () => {
+  const html = `${forward}<br>From: noreply@rappicard.co<br>${"<".repeat(200_000)}`;
+
+  expect(findQuotedSender({ text: Option.none(), html: Option.some(html) })).toEqual(
+    Option.some("noreply@rappicard.co")
+  );
+});

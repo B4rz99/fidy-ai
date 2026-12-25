@@ -59,27 +59,40 @@ type Redemption = Readonly<{
   client: Client;
   pairing: ProviderPairing;
   sessionIssued: Effect.Effect<boolean>;
+  approved: Effect.Effect<void>;
 }>;
 
 type PollProgress = Readonly<{ intervalSeconds: number; responseLost: boolean }>;
+
+export const awaitNextPoll = ({
+  approved,
+  intervalSeconds,
+}: Pick<Redemption, "approved"> & Pick<PollProgress, "intervalSeconds">): Effect.Effect<void> =>
+  approved.pipe(Effect.timeoutOption(Duration.seconds(intervalSeconds)), Effect.asVoid);
 
 const pollUntilSettled = Effect.fnUntraced(function* (
   redemption: Redemption,
   progress: PollProgress
 ): Effect.fn.Return<PairingSettlement> {
-  const { client, pairing, sessionIssued } = redemption;
+  const { client, pairing, sessionIssued, approved } = redemption;
 
   if (!DateTime.isLessThan(yield* DateTime.now, pairing.expiresAt)) {
     return PairingSettlement.Expired();
   }
 
-  const pollAgain = (following: PollProgress): Effect.Effect<PairingSettlement> =>
-    Effect.sleep(Duration.seconds(following.intervalSeconds)).pipe(
-      Effect.andThen(pollUntilSettled(redemption, following))
-    );
+  const pollAfter = (
+    wait: Effect.Effect<void>,
+    following: PollProgress
+  ): Effect.Effect<PairingSettlement> =>
+    wait.pipe(Effect.andThen(pollUntilSettled(redemption, following)));
 
-  const slowTo = (seconds: number): Effect.Effect<PairingSettlement> =>
-    pollAgain({ ...progress, intervalSeconds: Math.max(progress.intervalSeconds, seconds) });
+  const pollAgain = (following: PollProgress): Effect.Effect<PairingSettlement> =>
+    pollAfter(awaitNextPoll({ approved, intervalSeconds: following.intervalSeconds }), following);
+
+  const slowedTo = (seconds: number): PollProgress => ({
+    ...progress,
+    intervalSeconds: Math.max(progress.intervalSeconds, seconds),
+  });
 
   const authenticatedOr = (
     unconfirmed: Effect.Effect<PairingSettlement>
@@ -95,12 +108,16 @@ const pollUntilSettled = Effect.fnUntraced(function* (
       progress.responseLost
         ? authenticatedOr(uncertain)
         : Effect.succeed(PairingSettlement.Invalid()),
-    SlowDown: ({ retryAfterSeconds }) => slowTo(retryAfterSeconds),
+    SlowDown: ({ retryAfterSeconds }) => {
+      const following = slowedTo(retryAfterSeconds);
+
+      return pollAfter(Effect.sleep(Duration.seconds(following.intervalSeconds)), following);
+    },
     Unanswered: () => authenticatedOr(pollAgain({ ...progress, responseLost: true })),
     Unexpected: () => authenticatedOr(uncertain),
     Success: ({ value }) =>
       value.status === "pending_approval"
-        ? slowTo(value.pollingIntervalSeconds)
+        ? pollAgain(slowedTo(value.pollingIntervalSeconds))
         : Effect.succeed(PairingSettlement.Authenticated()),
   });
 });

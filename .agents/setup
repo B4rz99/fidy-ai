@@ -28,6 +28,11 @@ step "Workspace dependencies"
 # Hiding global config from this command only lets lefthook write .git/hooks and leaves Amp's hook in charge.
 GIT_CONFIG_GLOBAL=/dev/null bash scripts/install-workspace.sh
 
+step "Isolated tool dependencies"
+for tool in astro depcruise mcp-inspector mutation; do
+  bun install --cwd "tools/$tool" --frozen-lockfile
+done
+
 step "Local HTTPS for bun run dev:browser"
 bun run dev:browser setup
 

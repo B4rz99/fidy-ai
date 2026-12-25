@@ -23,7 +23,7 @@ export const RecurringReturnLink = ({ month }: Readonly<{ month: string }>): JSX
 );
 
 export const TransactionDestinationRecovery = (): JSX.Element => {
-  const search = useSearch({ from: "/independent-application/app/transactions" });
+  const search = useSearch({ from: "/application/independent-application/app/transactions" });
   const month = useRecurringTransactionMonth();
 
   if (Option.isSome(month)) return <RecurringReturnLink month={month.value} />;

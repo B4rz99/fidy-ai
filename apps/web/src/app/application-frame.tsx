@@ -22,41 +22,33 @@ const ReviewPendingCount = lazy(() =>
 );
 
 const independentControlRoutes: ReadonlySet<string> = new Set([
-  "/independent-application/settings/privacy",
-  "/independent-application/connections/result",
-  "/independent-application/upgrade",
-  "/independent-application/oauth/review/$requestId",
+  "/application/independent-application/settings/privacy",
+  "/application/independent-application/connections/result",
+  "/application/independent-application/upgrade",
+  "/application/independent-application/oauth/review/$requestId",
 ]);
 
 export const ApplicationFrame = (): JSX.Element => {
   const { authentication } = useSession();
 
   const frame = useRouterState({
-    select: (state) => {
-      if (state.matches.some((match) => match.routeId === "/authenticated")) {
-        return authentication === "expired" ? "refused" : "application";
-      }
-
-      if (state.matches.some((match) => match.routeId === "/independent-application")) {
-        return "application";
-      }
-
-      return "standalone";
-    },
+    select: (state) =>
+      authentication === "expired" &&
+      state.matches.some((match) => match.routeId === "/application/authenticated")
+        ? "refused"
+        : "application",
   });
 
   const oauthReview = useRouterState({
     select: (state) =>
       state.matches.some(
-        (match) => match.routeId === "/independent-application/oauth/review/$requestId"
+        (match) => match.routeId === "/application/independent-application/oauth/review/$requestId"
       ),
   });
 
   const independentControls = useRouterState({
     select: (state) => state.matches.some((match) => independentControlRoutes.has(match.routeId)),
   });
-
-  if (frame === "standalone") return <Outlet />;
 
   return (
     <>
@@ -90,7 +82,8 @@ const ConsentApplicationFrame = ({
   const readOnly = useAtomValue(query, hasWithdrawnConsent);
 
   const authenticatedRoute = useRouterState({
-    select: (state) => state.matches.some((match) => match.routeId === "/authenticated"),
+    select: (state) =>
+      state.matches.some((match) => match.routeId === "/application/authenticated"),
   });
 
   if (readOnly) {

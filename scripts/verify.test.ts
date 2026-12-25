@@ -68,7 +68,7 @@ if [[ "$suite" == cli ]]; then : > "\${UNIT_RENDEZVOUS}/overlap"; else : < "\${U
       [
         [
           "",
-          (result: VerifyResult): void => expect(result.stdout.match(/^CHECK /gmu)).toHaveLength(6),
+          (result: VerifyResult): void => expect(result.stdout.match(/^CHECK /gmu)).toHaveLength(5),
         ],
         [
           "cli",

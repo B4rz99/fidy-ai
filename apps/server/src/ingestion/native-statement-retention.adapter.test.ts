@@ -1,13 +1,17 @@
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { afterAll, expect } from "vitest";
 import {
   type NativeSubject,
   closeSharedNativeRuntimes,
   makeSharedNativeTransactionJourney,
 } from "~/test-support/financial-user-store.test-fixture";
-import { native, nativePurgePlatform } from "~/test-support/user-store.test-fixture";
+import {
+  native,
+  nativePurgePlatform,
+  nativeTransactionReadPlatform,
+} from "~/test-support/user-store.test-fixture";
 
 afterAll(closeSharedNativeRuntimes);
 
@@ -215,7 +219,46 @@ const expiredTurn = Effect.gen(function* () {
   ]);
 });
 
+const boundedAlarm = Effect.gen(function* () {
+  const db = yield* makeSharedNativeTransactionJourney(nativeTransactionReadPlatform);
+  const user = db.subjects[0].user;
+  const settled = (yield* Clock.currentTimeMillis) - 60 * 86400000;
+
+  yield* Effect.forEach(
+    [
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200)
+      INSERT INTO hosted_agent_sessions(id,user_id,basis_json,start_ms,active_ms) SELECT 'session-'||i,?1,'{}',?2,?2 FROM n`,
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200)
+      INSERT INTO hosted_turns(id,user_id,session_id,start_ms,deadline_ms,request_text,state,terminal_ms) SELECT 'turn-'||i,?1,'session-'||i,?2,?2,'','completed',?2 FROM n`,
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<2000)
+      INSERT INTO media_submissions(id,user_id,portfolio_id,bsuid,message_id,input_digest,accepted_at_ms,expires_at_ms,service_market,locale,time_zone,capacity_held) SELECT 'media-'||i,?1,'portfolio','CO.Source','message-'||i,'digest',?2,?2+2592000000,'CO','es-CO','America/Bogota',0 FROM n`,
+      `INSERT INTO ingestion_review_items(id,user_id,source_kind,media_submission_id,reason,created_at_ms,evidence_expires_at_ms,service_market,locale,time_zone)
+      SELECT 'review-'||id,?1,'media',id,'extraction-unavailable',?2,?2+2592000000,service_market,locale,time_zone FROM media_submissions`,
+    ],
+    (statement) => native(() => db.exec(statement, user, settled)),
+    { discard: true }
+  );
+
+  const users = yield* native(() => db.runtime.getDurableObjectNamespace("USER_STORE", "core"));
+  const owner = users.getByName(user);
+
+  const takeRowsRead = native(() =>
+    owner.fetch("https://fixture.invalid/rows-read").then((reply) => reply.json())
+  ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Int)));
+
+  yield* takeRowsRead;
+  const alarm = yield* native(() => owner.fetch("https://fixture.invalid/user-alarm"));
+  expect(alarm.status).toBe(204);
+  const rowsRead = yield* takeRowsRead;
+  expect(rowsRead).toBeGreaterThan(0);
+  expect(rowsRead).toBeLessThan(2000);
+});
+
 it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
+  test.effect(
+    "runs the User alarm without work proportional to retained Turns, media and reviews",
+    () => boundedAlarm
+  );
   test.effect(
     "erases expired personal Turn content while preserving terminal metadata, current content and the other User",
     () => expiredTurn

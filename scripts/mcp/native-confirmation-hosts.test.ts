@@ -27,13 +27,16 @@ it.effect.each(["streamed-overflow", "declared-overflow", "redirect", "malformed
         },
       });
 
+      const sent: Array<Readonly<{ url: string; redirect: unknown; untraced: boolean }>> = [];
+
       const client = HttpClient.make((request) =>
         Effect.gen(function* () {
-          expect(request.url).toBe("http://127.0.0.1:19488/finish");
-          expect(
-            Option.getOrThrow(yield* Effect.serviceOption(FetchHttpClient.RequestInit)).redirect
-          ).toBe("manual");
-          expect((yield* HttpClient.TracerDisabledWhen)(request)).toBe(true);
+          sent.push({
+            url: request.url,
+            redirect: Option.getOrThrow(yield* Effect.serviceOption(FetchHttpClient.RequestInit))
+              .redirect,
+            untraced: (yield* HttpClient.TracerDisabledWhen)(request),
+          });
 
           return HttpClientResponse.fromWeb(
             request,
@@ -51,6 +54,9 @@ it.effect.each(["streamed-overflow", "declared-overflow", "redirect", "malformed
       }).pipe(Effect.provideService(HttpClient.HttpClient, client), Effect.exit);
 
       expect(Exit.isFailure(result)).toBe(true);
+      expect(sent).toEqual([
+        { url: "http://127.0.0.1:19488/finish", redirect: "manual", untraced: true },
+      ]);
       expect(String(result)).not.toContain("private bridge diagnostic");
 
       expect(mode !== "streamed-overflow" || cancelled).toBe(true);

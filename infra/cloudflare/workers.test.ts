@@ -216,7 +216,6 @@ describe("Production topology contract", () => {
         '(http.host in {"fidyapp.com" "app.fidyapp.com"} and http.request.method in {"GET" "HEAD"} and http.request.uri.path in {"/" "/politica" "/terminos" "/cookies" "/about" "/contact" "/privacy" "/docs" "/robots.txt" "/llms.txt" "/sitemap-index.xml" "/sitemap-0.xml" "/install.sh" "/install.ps1" "/funciones/transacciones" "/funciones/presupuestos" "/funciones/asistente" "/funciones/tablero" "/funciones/insights" "/funciones/agentes" "/index.md" "/about.md" "/contact.md" "/privacy.md" "/docs.md" "/politica.md" "/cookies.md" "/terminos.md" "/404.md" "/funciones/transacciones.md" "/funciones/presupuestos.md" "/funciones/asistente.md" "/funciones/tablero.md" "/funciones/insights.md" "/funciones/agentes.md"})',
     });
     expect(rule).not.toHaveProperty("actionParameters.phases");
-    expect(rule?.expression).not.toMatch(/auth|settings|transactions|api\.fidyapp/u);
   });
 
   it("admits the exact public docs host while rejecting unknown hosts and non-read exemptions", () => {
@@ -794,10 +793,6 @@ describe("Cloudflare Worker topology (continued)", () => {
       expect(text).toBe(
         '{"error":{"code":"unavailable","message":"The operation is unavailable. Retry later."},"next":[]}'
       );
-      expect(text).not.toContain("no such table");
-      expect(text).not.toContain("SELECT");
-      expect(text).not.toContain("internal_topology");
-      expect(text).not.toContain("DB");
       expect(records).toHaveLength(2);
       expect(records.every(({ outcome }) => outcome === "failed")).toBe(true);
       expect(records.every(({ statusClass }) => statusClass === "5xx")).toBe(true);

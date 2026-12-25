@@ -34,7 +34,8 @@ import { Effect, Exit, Schema } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-do/SqliteClient";
 import { UserId } from "~/identity/model.pure";
 
-import type { StoreHistory } from "~/runtime/sqlite/sqlite-contract";
+import type { BaselinedStoreHistory } from "~/runtime/sqlite/sqlite-contract";
+import baseline from "~/user-store/internal/store-baseline.generated.json";
 
 export { registerUserLifetime };
 
@@ -1009,8 +1010,9 @@ BEGIN
 END`,
 ];
 
-export const userStoreHistory: StoreHistory = {
+export const userStoreHistory: BaselinedStoreHistory = {
   owner: "user",
+  baseline,
   steps: [
     { version: 1, id: "initial-user-schema", statements: initialUserSchema },
     { version: 2, id: "category-taxonomy", statements: categoryTaxonomyMigration },
@@ -1385,6 +1387,17 @@ export const userStoreHistory: StoreHistory = {
       THEN NEW.time_zone ELSE time_zone END
   WHERE user_id = NEW.user_id AND fact_revision IS NOT NULL;
 END`,
+      ],
+    },
+    {
+      version: 52,
+      id: "bounded-retained-lookups",
+      statements: [
+        "CREATE INDEX source_attestation_transaction ON source_attestations(user_id,transaction_id,kind)",
+        "CREATE INDEX hosted_turn_session ON hosted_turns(session_id)",
+        "CREATE INDEX media_acceptance ON media_submissions(accepted_at_ms,id)",
+        "CREATE INDEX retained_media_content ON media_submissions(expires_at_ms) WHERE capacity_held=1 OR media_id IS NOT NULL OR caption IS NOT NULL",
+        "CREATE INDEX retained_review_content ON ingestion_review_items(evidence_expires_at_ms) WHERE evidence_state='retained' OR draft_json IS NOT NULL OR suggestions_json IS NOT NULL",
       ],
     },
   ],

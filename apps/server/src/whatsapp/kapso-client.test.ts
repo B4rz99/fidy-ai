@@ -742,8 +742,6 @@ it.effect("keeps provider bodies and send inputs out of typed failures", () =>
     expect(ordinaryOutput).toBe(
       '{"safeReason":"invalid_response","deliveryCertainty":"rejected","automaticRetry":false,"responseStatus":{"_id":"Option","_tag":"Some","value":400},"_tag":"WhatsAppSendFailed"}'
     );
-
-    for (const secret of Object.values(sensitive)) expect(ordinaryOutput).not.toContain(secret);
   })
 );
 

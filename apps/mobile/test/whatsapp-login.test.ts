@@ -334,22 +334,7 @@ it.layer(
     }).pipe(Effect.scoped)
   );
 
-  it.effect("a refusal answered while the approval is still being recorded is asked again", () =>
-    Effect.gen(function* () {
-      const { approve, inApp, opening, proxy, time } = yield* waitingApp;
-
-      proxy.answerNext(redeemPath, invalid);
-
-      const attempt = yield* opening(approve);
-
-      yield* time.nextPoll;
-      yield* Fiber.join(attempt);
-
-      expect((yield* inApp(runCommand(State.make({})))).session._tag).toBe("SignedIn");
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("a refusal the server took back does not count against a later one", () =>
+  it.effect("a refusal is asked about once more, unless two arrive in a row", () =>
     Effect.gen(function* () {
       const { approve, inApp, opening, proxy, time } = yield* waitingApp;
 

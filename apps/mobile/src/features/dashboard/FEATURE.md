@@ -31,4 +31,5 @@ the model.
 
 The profile button in the header opens Ajustes, which belongs to the [app lock](../app-lock/FEATURE.md).
 
-Commands: `period <DashboardPeriod>`, `category <CategoryId>` and `more` (load the next page).
+Commands: `period <DashboardPeriod>`, `category <CategoryId>`, `more` (load the next page) and
+`refresh` (pull to refresh, and "Reintentar"). Tapping a summary card is `open movimientos`.

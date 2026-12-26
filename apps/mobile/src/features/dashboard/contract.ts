@@ -96,7 +96,14 @@ export const OpenCategory = Schema.TaggedStruct("category", { category: Category
 
 export const MoreTransactions = Schema.TaggedStruct("more", {});
 
-export const DashboardCommand = Schema.Union([SelectPeriod, OpenCategory, MoreTransactions]);
+export const RefreshDashboard = Schema.TaggedStruct("refresh", {});
+
+export const DashboardCommand = Schema.Union([
+  SelectPeriod,
+  OpenCategory,
+  MoreTransactions,
+  RefreshDashboard,
+]);
 
 export type DashboardCommand = typeof DashboardCommand.Type;
 

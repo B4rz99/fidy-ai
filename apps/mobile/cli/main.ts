@@ -28,10 +28,20 @@ import {
   AcceptConsent,
   Cancel,
   ChooseIntent,
+  CopyRecoveryCode,
   Intent,
   LoginMethod,
+  OpenPrivacyPolicy,
+  OpenRecovery,
+  ReopenWhatsApp,
+  RetryDisclosure,
 } from "@/features/authentication/contract";
-import { MoreTransactions, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
+import {
+  MoreTransactions,
+  OpenCategory,
+  RefreshDashboard,
+  SelectPeriod,
+} from "@/features/dashboard/contract";
 import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { failureDiagnostic } from "@/transport/diagnostics";
@@ -48,11 +58,17 @@ const usage = `Usage:
   fidy-app [--remote] continue <apple|google|microsoft> --as <alice|bob|new name|dismiss|deny>
   fidy-app [--remote] continue whatsapp --as <alice|bob|dismiss>
   fidy-app [--remote] cancel
+  fidy-app [--remote] reopen-whatsapp
+  fidy-app [--remote] retry-disclosure
+  fidy-app [--remote] privacy-policy
+  fidy-app [--remote] recover
+  fidy-app [--remote] copy-code
   fidy-app [--remote] saved
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente|ajustes>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
   fidy-app [--remote] category <CategoryId>
   fidy-app [--remote] more
+  fidy-app [--remote] refresh
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
   fidy-app [--remote] protection <on|off>
@@ -118,6 +134,12 @@ const commandParsers = new Map<string, CommandParser>([
   ["more", (): Option.Option<AppCommand> => Option.some(MoreTransactions.make({}))],
   ["cancel", (): Option.Option<AppCommand> => Option.some(Cancel.make({}))],
   ["saved", (): Option.Option<AppCommand> => Option.some(RecoveryCodeSaved.make({}))],
+  ["reopen-whatsapp", (): Option.Option<AppCommand> => Option.some(ReopenWhatsApp.make({}))],
+  ["retry-disclosure", (): Option.Option<AppCommand> => Option.some(RetryDisclosure.make({}))],
+  ["privacy-policy", (): Option.Option<AppCommand> => Option.some(OpenPrivacyPolicy.make({}))],
+  ["recover", (): Option.Option<AppCommand> => Option.some(OpenRecovery.make({}))],
+  ["copy-code", (): Option.Option<AppCommand> => Option.some(CopyRecoveryCode.make({}))],
+  ["refresh", (): Option.Option<AppCommand> => Option.some(RefreshDashboard.make({}))],
   [
     "open",
     ([, value]): Option.Option<AppCommand> =>

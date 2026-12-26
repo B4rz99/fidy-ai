@@ -2,11 +2,14 @@ import { Effect, Match, Predicate, Schema } from "effect";
 import { AppLockCommand, AppLockState } from "@/features/app-lock/contract";
 import { AppLockModel } from "@/features/app-lock/model";
 import {
+  type AcceptConsent,
   AuthenticationCommand,
   AuthenticationState,
+  type ChooseIntent,
   Provider,
 } from "@/features/authentication/contract";
 import { AuthenticationModel } from "@/features/authentication/model";
+import { WhatsApp } from "@/features/authentication/whatsapp";
 import { DashboardCommand, DashboardState, FeedState } from "@/features/dashboard/contract";
 import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
@@ -17,6 +20,7 @@ import { WebSessionOwner } from "@/session/owner";
 import { FixtureName, LoginApproval } from "./login-approval.fixture";
 import { AppleSignIns } from "./apple-sign-in.fixture";
 import { Sensor, SensorAnswer } from "./biometrics.fixture";
+import { OpenedPage } from "./opened-page.fixture";
 import { ProviderSheets } from "./provider-sheet.fixture";
 import { continueWithWhatsAppAs } from "./whatsapp.fixture";
 
@@ -59,6 +63,7 @@ export const AppState = Schema.Struct({
   route: AppRoute,
   dashboard: DashboardState,
   feed: FeedState,
+  openedPage: Schema.OptionFromNullOr(Schema.String),
 });
 
 export type AppState = typeof AppState.Type;
@@ -69,6 +74,8 @@ export type AppServices =
   | ProviderSheets
   | AppleSignIns
   | Sensor
+  | OpenedPage
+  | WhatsApp
   | AppLockModel
   | Navigator
   | DashboardModel
@@ -81,6 +88,25 @@ const settle = Effect.gen(function* () {
   if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
 
   return { dashboard: yield* dashboard.state, feed: yield* dashboard.feed };
+});
+
+const authenticationActions = Effect.gen(function* () {
+  const authentication = yield* AuthenticationModel;
+  const whatsapp = yield* WhatsApp;
+
+  return {
+    intent: ({ intent }: typeof ChooseIntent.Type): Effect.Effect<void> =>
+      authentication.chooseIntent(intent),
+    consent: ({ accepted }: typeof AcceptConsent.Type): Effect.Effect<void> =>
+      authentication.acceptConsent(accepted),
+    cancel: (): Effect.Effect<void> => authentication.cancel,
+    saved: (): Effect.Effect<void> => authentication.acknowledgeRecoveryCode,
+    "retry-disclosure": (): Effect.Effect<void> => authentication.loadDisclosure,
+    "privacy-policy": (): Effect.Effect<void> => authentication.openPolicy,
+    recover: (): Effect.Effect<void> => authentication.openRecovery,
+    "copy-code": (): Effect.Effect<void> => authentication.copyRecoveryCode,
+    "reopen-whatsapp": (): Effect.Effect<void> => authentication.reopenWhatsApp(whatsapp),
+  };
 });
 
 export const runCommand = Effect.fn("AppCommand.run")(function* (
@@ -104,16 +130,13 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
           dashboard.reload
         ),
       logout: () => lock.logout,
-      intent: ({ intent }) => authentication.chooseIntent(intent),
-      consent: ({ accepted }) => authentication.acceptConsent(accepted),
+      ...(yield* authenticationActions),
       continue: ({ provider, as }) =>
         Effect.andThen(
           authentication.continueWith(provider, { sheet: sheets.as(as), apple: apples.as(as) }),
           dashboard.reload
         ),
       whatsapp: ({ as }) => Effect.andThen(continueWithWhatsAppAs(as), dashboard.reload),
-      cancel: () => authentication.cancel,
-      saved: () => authentication.acknowledgeRecoveryCode,
       state: () => Effect.andThen(lock.refresh, owner.state),
       sensor: ({ answer }) => Effect.andThen(sensor.answerWith(answer), lock.refresh),
       unlock: () => lock.unlock,
@@ -124,6 +147,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       period: ({ period }) => dashboard.selectPeriod(period),
       category: ({ category }) => dashboard.openCategory(category),
       more: () => dashboard.loadMore,
+      refresh: () => dashboard.reload,
     })
   );
 
@@ -133,5 +157,6 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
     lock: yield* lock.state,
     ...(yield* settle),
     route: yield* navigator.current,
+    openedPage: yield* (yield* OpenedPage).latest,
   };
 });

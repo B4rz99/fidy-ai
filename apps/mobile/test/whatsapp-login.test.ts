@@ -25,6 +25,7 @@ import {
   ChoosingLogin,
   CodeExpired,
   CodeRefused,
+  ReopenWhatsApp,
   Unavailable,
   WaitingForWhatsApp,
   choosingLogin,
@@ -248,27 +249,20 @@ it.layer(
 
   it.effect("returning to WhatsApp reopens the same message for the same pairing", () =>
     Effect.gen(function* () {
-      const { inApp, messages, model, opening, proxy, waiting } = yield* waitingApp;
+      const { inApp, messages, opening, proxy, waiting } = yield* waitingApp;
 
       yield* opening(Effect.void);
 
       const shown = yield* waiting;
-      const { publicCode } = shown;
-
-      yield* model.reopenWhatsApp(
-        WhatsApp.of({ open: (url) => Effect.asVoid(Effect.sync(() => messages.push(url))) })
-      );
+      const reopened = yield* inApp(runCommand(ReopenWhatsApp.make({})));
 
       expect(messages.map(messageIn)).toEqual([
-        `Aprueba el código de inicio de sesión ${publicCode}`,
-        `Aprueba el código de inicio de sesión ${publicCode}`,
+        `Aprueba el código de inicio de sesión ${shown.publicCode}`,
       ]);
+      expect(Option.toArray(reopened.openedPage)).toEqual(messages);
       expect(messages[0]).toMatch(/^https:\/\/wa\.me\/\d+\?text=[^+]+$/u);
       expect(proxy.requests(startPath)).toBe(1);
-
-      const state = yield* inApp(runCommand(State.make({})));
-
-      expect(state.authentication).toEqual(shown);
+      expect(reopened.authentication).toEqual(shown);
     }).pipe(Effect.scoped)
   );
 

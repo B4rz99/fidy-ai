@@ -4,7 +4,8 @@ import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
-import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
+import { RecoveryClipboard } from "@/features/authentication/contract";
+import { OpenedPage } from "@/commands/opened-page.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
 import { appCore } from "@/composition";
@@ -12,6 +13,7 @@ import {
   DashboardSignedOut,
   type FeedState,
   MoreTransactions,
+  RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
 import { feedPageSize } from "@/features/dashboard/model";
@@ -116,7 +118,7 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provideMerge(LoginApproval.layer(server.fixtures)),
     Layer.provideMerge(ProviderSheets.fixture),
     Layer.provideMerge(AppleSignIns.layer(server.fixtures)),
-    Layer.provideMerge(ExternalPage.memory),
+    Layer.provideMerge(OpenedPage.fixture),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(newPhone),
     Layer.provideMerge(faultyClient(faults)),
@@ -282,6 +284,18 @@ it.layer(
           period: "this-month",
           summary: { requested: "this-month" },
         });
+
+        yield* Ref.set(faults.unavailable, false);
+        yield* Ref.set(faults.historyUnavailable, true);
+
+        const summaryOnly = yield* runCommand(RefreshDashboard.make({}));
+
+        expect(summaryOnly.dashboard).toEqual(loadedState.dashboard);
+        expect(summaryOnly.feed).toEqual({ ...loadedState.feed, refreshFailed: true });
+
+        yield* Ref.set(faults.historyUnavailable, false);
+
+        expect((yield* runCommand(RefreshDashboard.make({}))).feed).toEqual(loadedState.feed);
       }).pipe(Effect.provideContext(services));
     })
   );

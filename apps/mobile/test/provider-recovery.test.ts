@@ -4,7 +4,6 @@ import {
   AppleSignIn,
   AppleSigned,
   type AuthenticationState,
-  ExternalPage,
   type Provider,
   ProviderSheet,
   RecoveryClipboard,
@@ -14,6 +13,7 @@ import {
   Uncertain,
   choosingLogin,
 } from "@/features/authentication/contract";
+import { OpenedPage } from "@/commands/opened-page.fixture";
 import { AuthenticationModel } from "@/features/authentication/model";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { BearerCustody } from "@/session/custody";
@@ -142,7 +142,7 @@ const attemptWith = Effect.fn(function* (provider: Provider, script: Script) {
 
   const services = yield* Layer.build(
     AuthenticationModel.layer.pipe(
-      Layer.provide(Layer.merge(ExternalPage.memory, RecoveryClipboard.memory)),
+      Layer.provide(Layer.merge(OpenedPage.fixture, RecoveryClipboard.memory)),
       Layer.provideMerge(WebSessionOwner.layer),
       Layer.provide(BearerTransport.layer),
       Layer.provide(BearerCustody.supplyingTransport),

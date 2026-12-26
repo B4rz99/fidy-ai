@@ -87,7 +87,7 @@ export const RecordDraft = Schema.TaggedStruct("record", {});
 
 export const RetryRecording = Schema.TaggedStruct("retry-recording", {});
 
-export const HideFailure = Schema.TaggedStruct("hide-failure", {});
+export const HideFailure = Schema.TaggedStruct("hide-failure", { retryKey: Schema.String });
 
 export const OpenDetail = Schema.TaggedStruct("detail", {
   detail: Schema.OptionFromNullOr(Detail),

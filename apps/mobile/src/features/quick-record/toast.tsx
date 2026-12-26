@@ -162,7 +162,7 @@ const Recorded = (): JSX.Element => {
 type RecordingToastsProps = Readonly<{
   state: QuickRecordState;
   onRetry: () => void;
-  onHide: () => void;
+  onHide: (retryKey: string) => void;
 }>;
 
 const failedDetail = (
@@ -188,7 +188,7 @@ const Failed = ({
   onHide,
 }: Pick<PendingRecording, "draft"> &
   Pick<QuickRecordState, "categories"> &
-  Omit<RecordingToastsProps, "state">): JSX.Element => (
+  Readonly<{ onRetry: () => void; onHide: () => void }>): JSX.Element => (
   <>
     <Message
       title={`No se registró ${amountShown(draft.amount.replace(/,$/u, ""))}`}
@@ -210,31 +210,33 @@ const Failed = ({
 
 const CurrentToast = ({ state, onRetry, onHide }: RecordingToastsProps): JSX.Element => {
   const palette = usePalette();
-  const { confirmations, categories } = state;
+  const { confirmations, categories, hiddenFailures } = state;
   const elapsed = AsyncResult.isSuccess(useAtomValue(confirmationElapsedAtom(confirmations)));
+  const confirming = confirmations > 0 && !elapsed;
+  const failed = latestFailed(state);
 
-  if (confirmations > 0 && !elapsed) {
-    return (
-      <Toast key="recorded">
+  if (!confirming && Option.isNone(failed)) return <></>;
+
+  return (
+    <Toast key={hiddenFailures.length}>
+      {confirming || Option.isNone(failed) ? (
         <Card fill={palette.successSubtle}>
           <Recorded />
         </Card>
-      </Toast>
-    );
-  }
-
-  return Option.match(latestFailed(state), {
-    onNone: () => <></>,
-    onSome: ({ retryKey, draft }) => (
-      <Toast key={retryKey}>
-        <SwipedUp onHide={onHide}>
+      ) : (
+        <SwipedUp key={failed.value.retryKey} onHide={() => onHide(failed.value.retryKey)}>
           <Card fill={palette.errorSubtle}>
-            <Failed draft={draft} categories={categories} onRetry={onRetry} onHide={onHide} />
+            <Failed
+              draft={failed.value.draft}
+              categories={categories}
+              onRetry={onRetry}
+              onHide={() => onHide(failed.value.retryKey)}
+            />
           </Card>
         </SwipedUp>
-      </Toast>
-    ),
-  });
+      )}
+    </Toast>
+  );
 };
 
 export const RecordingToasts = (props: RecordingToastsProps): JSX.Element => {

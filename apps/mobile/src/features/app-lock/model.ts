@@ -395,16 +395,15 @@ const leaveWith = (deps: Deps): Effect.Effect<void> =>
 
 const changePresenceWith = (deps: Deps): ((presence: Presence) => Effect.Effect<void>) =>
   Effect.fn("AppLockModel.changePresence")(function* (presence: Presence) {
-    yield* Ref.set(deps.presence, presence);
+    const previous = yield* Ref.getAndSet(deps.presence, presence);
+
+    if (previous === "background") yield* deps.quickRecord.revealFailures;
 
     if (presence === "active") return yield* comeBackWith(deps);
 
     yield* leaveWith(deps);
 
-    if (presence === "background") {
-      yield* FiberHandle.clear(deps.prompt);
-      yield* deps.quickRecord.revealFailures;
-    }
+    if (presence === "background") yield* FiberHandle.clear(deps.prompt);
   });
 
 export class AppLockModel extends Context.Service<

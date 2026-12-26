@@ -426,6 +426,12 @@ it.layer(
 
       yield* asked;
       expect(proxy.retryKeys.size).toBe(3);
+
+      const [, resent] = retried.quickRecord.pending;
+      const { retryKey } = Option.getOrThrow(Option.fromUndefinedOr(resent));
+      const hiddenWhileSending = yield* run(HideFailure.make({ retryKey }));
+
+      expect(hiddenWhileSending.quickRecord.hiddenFailures).toEqual([]);
     })
   );
 
@@ -435,6 +441,13 @@ it.layer(
 
       const shownAmount = ({ quickRecord }: Observed): Option.Option<string> =>
         Option.map(latestFailed(quickRecord), ({ draft }) => draft.amount);
+
+      const hideShown = Effect.gen(function* () {
+        const { quickRecord } = yield* run(State.make({}));
+        const { retryKey } = Option.getOrThrow(latestFailed(quickRecord));
+
+        return yield* run(HideFailure.make({ retryKey }));
+      });
 
       const later = yield* DateTime.now.pipe(
         Effect.map(DateTime.add({ days: 2 })),
@@ -454,26 +467,28 @@ it.layer(
 
       const stored = yield* outbox;
 
-      expect(shownAmount(yield* run(HideFailure.make({})))).toEqual(Option.some("800"));
-      expect(shownAmount(yield* run(HideFailure.make({})))).toEqual(Option.none());
+      expect(shownAmount(yield* hideShown)).toEqual(Option.some("800"));
+      expect(shownAmount(yield* hideShown)).toEqual(Option.none());
 
       yield* run(RetryRecording.make({}));
       expect(yield* outbox).toEqual(stored);
 
       expect(shownAmount(yield* fail("700"))).toEqual(Option.some("700"));
-      yield* run(HideFailure.make({}));
+      yield* hideShown;
 
       yield* run(ChangePresence.make({ presence: "inactive" }));
       expect(shownAmount(yield* run(ChangePresence.make({ presence: "active" })))).toEqual(
         Option.none()
       );
 
-      yield* run(ChangePresence.make({ presence: "background" }));
+      expect(shownAmount(yield* run(ChangePresence.make({ presence: "background" })))).toEqual(
+        Option.none()
+      );
       expect(shownAmount(yield* run(ChangePresence.make({ presence: "active" })))).toEqual(
         Option.some("700")
       );
 
-      yield* run(HideFailure.make({}));
+      yield* hideShown;
 
       const reopened = yield* openApp;
 

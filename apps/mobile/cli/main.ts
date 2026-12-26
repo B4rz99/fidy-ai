@@ -87,7 +87,7 @@ const usage = `Usage:
   fidy-app [--remote] detail <day|category|counterparty|notes|close>
   fidy-app [--remote] record
   fidy-app [--remote] retry-recording
-  fidy-app [--remote] hide-failure
+  fidy-app [--remote] hide-failure <retryKey>
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
   fidy-app [--remote] protection <on|off>
@@ -166,7 +166,11 @@ const commandParsers = new Map<string, CommandParser>([
   ["refresh", always(RefreshDashboard.make({}))],
   ["record", always(RecordDraft.make({}))],
   ["retry-recording", always(RetryRecording.make({}))],
-  ["hide-failure", always(HideFailure.make({}))],
+  [
+    "hide-failure",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.fromUndefinedOr(value).pipe(Option.map((retryKey) => HideFailure.make({ retryKey }))),
+  ],
   [
     "detail",
     ([, value]): Option.Option<AppCommand> =>

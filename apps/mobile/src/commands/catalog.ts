@@ -183,7 +183,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       detail: ({ detail }) => quickRecord.openDetail(detail),
       record: () => quickRecord.record,
       "retry-recording": () => quickRecord.retry,
-      "hide-failure": () => quickRecord.hideFailure,
+      "hide-failure": ({ retryKey }) => quickRecord.hideFailure(retryKey),
     })
   );
 

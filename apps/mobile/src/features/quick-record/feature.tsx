@@ -28,7 +28,8 @@ const loadCategories = (): void => run(withModel((model) => model.loadCategories
 
 const retry = (): void => run(withModel((model) => model.retry));
 
-const hideFailure = (): void => run(withModel((model) => model.hideFailure));
+const hideFailure = (retryKey: string): void =>
+  run(withModel((model) => model.hideFailure(retryKey)));
 
 const sessionLoadAtom = Atom.make((get): void => {
   get(sessionAtom);

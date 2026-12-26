@@ -123,7 +123,7 @@ const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUs
     Match.orElse(() => Option.none())
   );
 
-const lacksUser = (registry: AtomRegistry.AtomRegistry): boolean =>
+const isUserUnavailable = (registry: AtomRegistry.AtomRegistry): boolean =>
   Predicate.isTagged(registry.get(sessionAtom), "UserUnavailable");
 
 const continuation = Schema.decodeUnknownOption(
@@ -175,7 +175,7 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
 
     if (Option.isNone(user)) {
       return yield* project(
-        lacksUser(registry) ? DashboardFailed.make({ period }) : DashboardSignedOut.make({})
+        isUserUnavailable(registry) ? DashboardFailed.make({ period }) : DashboardSignedOut.make({})
       );
     }
 
@@ -227,7 +227,7 @@ const loadMissingUser = ({ owner }: Deps, period: DashboardPeriod): Effect.Effec
   Effect.gen(function* () {
     const registry = yield* owner.registry;
 
-    if (!lacksUser(registry)) return;
+    if (!isUserUnavailable(registry)) return;
 
     yield* owner.writeIfCurrent(
       registry,
@@ -261,7 +261,9 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
     const user = signedIn(registry);
 
     if (Option.isNone(user)) {
-      return yield* project(lacksUser(registry) ? FeedFailed.make({}) : FeedSignedOut.make({}));
+      return yield* project(
+        isUserUnavailable(registry) ? FeedFailed.make({}) : FeedSignedOut.make({})
+      );
     }
 
     const before = registry.get(feedAtom);
@@ -396,10 +398,13 @@ const makeLoads = (deps: Deps): Effect.Effect<Loads> =>
       summary,
       feed,
       inicio: (period) =>
-        Effect.andThen(
-          loadMissingUser(deps, period),
-          Effect.all([summary(period), feed], { concurrency: "unbounded", discard: true })
-        ),
+        Effect.gen(function* () {
+          yield* loadMissingUser(deps, period);
+
+          const chosen = selectedPeriod((yield* deps.owner.registry).get(dashboardAtom));
+
+          yield* Effect.all([summary(chosen), feed], { concurrency: "unbounded", discard: true });
+        }),
       more: feedSerial(loadMore(deps)),
     };
   });
@@ -451,7 +456,7 @@ export class DashboardModel extends Context.Service<
         Effect.withSpan("DashboardModel.reload")
       ),
       selectPeriod: Effect.fn("DashboardModel.selectPeriod")(function* (period) {
-        yield* lacksUser(yield* owner.registry) ? inicio(period) : summary(period);
+        yield* isUserUnavailable(yield* owner.registry) ? inicio(period) : summary(period);
       }),
       focusBar: (bar) =>
         changeFocus(owner, toggleBar(bar)).pipe(Effect.withSpan("DashboardModel.focusBar")),

@@ -217,7 +217,6 @@ const makeState = (
     const current = yield* registry.current;
 
     if (
-      current === opened &&
       !current.get(startedByLoginAtom) &&
       Predicate.isTagged(current.get(sessionAtom), "SignedOut")
     ) {

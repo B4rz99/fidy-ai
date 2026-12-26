@@ -595,6 +595,36 @@ it.layer(
       })
   );
 
+  it.effect("keeps the period chosen while an earlier retry still waited for the User", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* unprotectedPhone;
+
+      yield* proxy.refuseConnections;
+
+      const app = yield* openApp;
+
+      yield* app.becomes("active");
+      yield* proxy.acceptConnections;
+
+      const answered = yield* Deferred.make<void>();
+
+      const { asked } = yield* proxy.askedNext(userPath, (forwarded) =>
+        Effect.andThen(Deferred.await(answered), unavailable(forwarded))
+      );
+
+      const retrying = yield* Effect.forkScoped(app.does(RefreshDashboard.make({})));
+
+      yield* asked;
+      yield* app.does(SelectPeriod.make({ period: "last-month" }));
+      yield* Deferred.succeed(answered, undefined);
+
+      expect((yield* Fiber.join(retrying)).dashboard).toMatchObject({
+        period: "last-month",
+        summary: {},
+      });
+    })
+  );
+
   it.effect("opens at the login without a connection when no session is stored", () =>
     Effect.gen(function* () {
       const { proxy, openApp } = yield* phone;

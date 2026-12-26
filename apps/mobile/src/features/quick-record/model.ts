@@ -1,14 +1,17 @@
-import { Context, DateTime, Effect, Layer, Option, Predicate } from "effect";
+import { Clock, Context, DateTime, Effect, Layer, Option, Predicate, Random } from "effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { TransactionId } from "@fidy/server/client";
 import { DashboardModel } from "@/features/dashboard/model";
 import { type LedgerClient, makeLedgerClient } from "@/session/ledger-client";
 import {
   WebSessionOwner,
   isUnauthenticatedError,
   isUserUnavailable,
+  sessionAtom,
   signedIn,
 } from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
+import { RetryKey } from "@/transport/http";
 import { retryLimited } from "@/transport/limits";
 import { draftMoney, groupAmount } from "./amount";
 import {
@@ -47,6 +50,10 @@ export const quickRecordAtom: Atom.Writable<QuickRecordState, Update> = Atom.wri
   }
 ).pipe(Atom.keepAlive);
 
+export const confirmationElapsedAtom = Atom.family((_recorded: TransactionId) =>
+  Atom.make(Effect.sleep("1 second")).pipe(Atom.keepAlive)
+);
+
 type Deps = Readonly<{
   owner: WebSessionOwner["Service"];
   client: LedgerClient;
@@ -64,7 +71,7 @@ const isRecording = (registry: Registry): boolean =>
 const editDraft = Effect.fn("QuickRecordModel.edit")(function* (deps: Deps, changes: DraftChanges) {
   const registry = yield* deps.owner.registry;
 
-  if (isRecording(registry)) return;
+  if (isRecording(registry) || Predicate.isTagged(registry.get(sessionAtom), "SignedOut")) return;
 
   yield* change(deps, registry, ({ draft }) => {
     const next = { ...draft, ...changes };
@@ -99,11 +106,21 @@ const refusals: ReadonlyArray<string> = [
   "ValidationFailed",
 ] satisfies ReadonlyArray<CreateFailure["_tag"]>;
 
+type Recordable = Readonly<{ payload: Parameters<Create>[0]["payload"]; retryKey: string }>;
+
+const newRetryKey = Effect.zipWith(
+  Clock.currentTimeMillis,
+  Random.nextInt,
+  (now, random) => `${now}_${random}`
+);
+
 const send = (
   deps: Deps,
   registry: Registry,
-  payload: Parameters<Create>[0]["payload"]
+  { payload, retryKey }: Recordable
 ): Effect.Effect<void> => {
+  const uncertain = Uncertain.make({ retryKey });
+
   const finish = (progress: Progress): Effect.Effect<void> =>
     change(deps, registry, () => ({ progress }));
 
@@ -114,6 +131,7 @@ const send = (
   );
 
   return retryLimited(whileSameSession).pipe(
+    Effect.provideService(RetryKey, Option.some(retryKey)),
     Effect.map(Option.map(({ data }) => data)),
     Effect.flatMap(
       Option.match({
@@ -126,7 +144,7 @@ const send = (
           })),
       })
     ),
-    Effect.onInterrupt(() => finish(Uncertain.make({}))),
+    Effect.onInterrupt(() => finish(uncertain)),
     Effect.andThen(deps.reload),
     Effect.catchIf(isUnauthenticatedError, () => Effect.asVoid(deps.owner.endIfCurrent(registry))),
     Effect.catch((failure) =>
@@ -134,7 +152,7 @@ const send = (
         Effect.andThen(
           refusals.includes(failure._tag)
             ? finish(Refused.make({}))
-            : Effect.andThen(finish(Uncertain.make({})), deps.reload)
+            : Effect.andThen(finish(uncertain), deps.reload)
         )
       )
     )
@@ -155,7 +173,11 @@ const loadCategories = Effect.fn("QuickRecordModel.loadCategories")(function* (d
     Effect.catchIf(isUnauthenticatedError, () => Effect.asVoid(deps.owner.endIfCurrent(registry))),
     Effect.catch((failure) =>
       Effect.logWarning("The Categories were not read", failureDiagnostic(failure)).pipe(
-        Effect.andThen(change(deps, registry, () => ({ categoriesFailed: true })))
+        Effect.andThen(
+          change(deps, registry, ({ categories }) => ({
+            categoriesFailed: categories.length === 0,
+          }))
+        )
       )
     )
   );
@@ -207,12 +229,15 @@ const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) 
   }
 
   yield* send(deps, registry, {
-    money: money.value,
-    direction: draft.direction,
-    occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
-    categoryId: draft.category,
-    counterparty: written(draft.counterparty),
-    notes: written(draft.notes),
+    retryKey: Predicate.isTagged(progress, "Uncertain") ? progress.retryKey : yield* newRetryKey,
+    payload: {
+      money: money.value,
+      direction: draft.direction,
+      occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
+      categoryId: draft.category,
+      counterparty: written(draft.counterparty),
+      notes: written(draft.notes),
+    },
   });
 });
 

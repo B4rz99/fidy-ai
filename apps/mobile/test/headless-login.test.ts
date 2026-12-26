@@ -200,12 +200,12 @@ it.layer(
       expect(yield* fidyApp(server, socket, ["state"])).toMatchObject(loggedIn);
 
       const { restaurantes } = categoryIds;
-      const details = ["--date", "2026-12-20", "--category", restaurantes, "--notes", "Con Laura"];
+      const details = ["--day", "2026-12-20", "--category", restaurantes, "--notes", "Con Laura"];
 
       expect(
         yield* fidyApp(server, socket, [
           "draft",
-          "--type",
+          "--direction",
           "inflow",
           "--amount",
           "45000,5",
@@ -226,7 +226,7 @@ it.layer(
         }),
       });
       expect(
-        yield* fidyApp(server, socket, ["draft", "--date", "today", "--category", "automatic"])
+        yield* fidyApp(server, socket, ["draft", "--day", "today", "--category", "automatic"])
       ).toMatchObject({
         output: Option.some({
           quickRecord: {

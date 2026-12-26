@@ -18,15 +18,18 @@ from, and which detail is open (`opened`). The screen only renders it and calls 
   While it is `Recording`, edits and a second recording are ignored.
 - `Recorded` clears the draft, reloads Inicio and stays on "+". `recorded` keeps the last
   Transaction's id, and a toast at the top confirms each new one for a second, also while the User
-  types the next. Recording again before an edit does nothing.
-- The Categories load with "+" and again when "Categoría" opens without them; `categoriesFailed`
+  types the next or looks at another tab. Recording again before an edit does nothing.
+- The Categories load when the tabs open and again when "Categoría" opens without them; `categoriesFailed`
   tells the User that the list is incomplete.
 - `Refused` means the server did not record it: the draft stays and can be recorded again.
-- `Uncertain` means the answer was lost, so the Transaction may exist. The app never repeats it by
-  itself, because the server would record it twice. Inicio reloads and the toast links to it, so the
-  User can check first. The toasts of `Refused` and `Uncertain` stay until a tap or the next edit.
+- `Uncertain` means the answer was lost, so the Transaction may exist. `uncertain.retryKey` goes
+  with the next attempt, so recording the same draft again cannot duplicate it, and neither can the
+  phone's network library, which may resend a request by itself. An edit or a tap on the toast starts
+  another recording. After a lost answer Inicio reloads and the toast links to it, so the User can
+  check first. The toasts of `Refused` and `Uncertain` stay until a tap or the next edit.
 - A `401` ends the WebSession. The draft lives in the WebSession's registry, so it ends with it.
 
 Commands: `detail` with `day`, `category`, `counterparty`, `notes` or `close`; `draft` with any of
-`--type`, `--amount`, `--date`, `--category`, `--counterparty` and `--notes` (`--date today` and
-`--category automatic` go back to the initial choice), and `record`.
+`--direction`, `--amount`, `--day`, `--category`, `--counterparty` and `--notes` (`--day today` and
+`--category automatic` go back to the initial choice; without flags it only dismisses a
+toast), and `record`.

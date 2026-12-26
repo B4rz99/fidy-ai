@@ -61,7 +61,7 @@ bun run fidy-app period last-month
 bun run fidy-app more
 bun run fidy-app refresh
 bun run fidy-app open registrar
-bun run fidy-app draft --type outflow --amount 45.000 --date today --counterparty "El Corral"
+bun run fidy-app draft --direction outflow --amount 45.000 --day today --counterparty "El Corral"
 bun run fidy-app detail category
 bun run fidy-app record
 bun run fidy-app seed --as alice --ledger full

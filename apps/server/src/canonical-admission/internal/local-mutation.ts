@@ -585,7 +585,9 @@ const deniedAccess = (call: Pick<Call, "subject" | "operation">): boolean => {
 };
 
 export const localRetryKey = Effect.fnUntraced(function* (request: Request) {
-  return request.headers.has("authorization") || Option.isSome(yield* CurrentOAuthInvocation)
+  return request.headers.has("authorization") ||
+    sessionCarrier(request) === "app" ||
+    Option.isSome(yield* CurrentOAuthInvocation)
     ? request.headers.get("Fidy-Retry-Key")
     : null;
 });

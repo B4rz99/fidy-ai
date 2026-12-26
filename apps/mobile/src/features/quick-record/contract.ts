@@ -50,7 +50,7 @@ export const Recording = Schema.TaggedStruct("Recording", {});
 
 export const Refused = Schema.TaggedStruct("Refused", {});
 
-export const Uncertain = Schema.TaggedStruct("Uncertain", {});
+export const Uncertain = Schema.TaggedStruct("Uncertain", { retryKey: Schema.String });
 
 export const Recorded = Schema.TaggedStruct("Recorded", {});
 

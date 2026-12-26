@@ -99,9 +99,7 @@ const settle = Effect.gen(function* () {
 
   if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
 
-  yield* Predicate.isTagged(route, "registrar")
-    ? quickRecord.loadCategories
-    : quickRecord.openDetail(Option.none());
+  if (Predicate.isTagged(route, "registrar")) yield* quickRecord.loadCategories;
 
   return {
     dashboard: yield* dashboard.state,
@@ -172,7 +170,10 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       protection: ({ enabled }) => lock.setProtection(enabled),
       offer: ({ accepted }) => (accepted ? lock.setProtection(true) : lock.declineOffer),
       presence: ({ presence }) => lock.changePresence(presence),
-      open: ({ route }) => Effect.andThen(navigator.open(route), lock.followRoute(route)),
+      open: ({ route }) =>
+        quickRecord
+          .openDetail(Option.none())
+          .pipe(Effect.andThen(navigator.open(route)), Effect.andThen(lock.followRoute(route))),
       period: ({ period }) => dashboard.selectPeriod(period),
       focus: ({ bar }) => dashboard.focusBar(bar),
       category: ({ category }) => dashboard.openCategory(category),

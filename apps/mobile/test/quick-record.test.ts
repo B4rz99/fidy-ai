@@ -33,7 +33,6 @@ import {
   Recorded,
   Recording,
   Refused,
-  Uncertain,
   emptyDraft,
 } from "@/features/quick-record/contract";
 import { Inicio, Registrar } from "@/navigation/routes";
@@ -158,9 +157,8 @@ it.layer(
         })
       );
 
-      const saved = yield* run(RecordDraft.make({}));
-
       const now = yield* DateTime.now;
+      const saved = yield* run(RecordDraft.make({}));
 
       expect(history(saved)).toMatchObject([
         {
@@ -232,7 +230,7 @@ it.layer(
     })
   );
 
-  it.effect("warns that a lost answer may already be recorded and records again on request", () =>
+  it.effect("warns about a lost answer and does not duplicate it when recording again", () =>
     Effect.gen(function* () {
       const { proxy, run } = yield* recordingApp;
 
@@ -243,8 +241,8 @@ it.layer(
 
       expect(uncertain.quickRecord).toMatchObject({
         draft: { amount: "8.000", counterparty: "El Corral" },
-        progress: Uncertain.make({}),
       });
+      expect(Predicate.isTagged(uncertain.quickRecord.progress, "Uncertain")).toBe(true);
       expect(history(uncertain)).toHaveLength(1);
 
       const again = yield* run(RecordDraft.make({}));
@@ -253,7 +251,11 @@ it.layer(
         draft: emptyDraft,
         progress: Recorded.make({}),
       });
-      expect(history(again)).toHaveLength(2);
+      expect(history(again)).toHaveLength(1);
+
+      yield* run(EditDraft.make({ changes: { amount: "8000", counterparty: "El Corral" } }));
+
+      expect(history(yield* run(RecordDraft.make({})))).toHaveLength(2);
     })
   );
 
@@ -298,10 +300,12 @@ it.layer(
       yield* recording.asked;
       yield* Fiber.interrupt(left);
 
-      expect((yield* run(State.make({}))).quickRecord).toMatchObject({
+      const after = yield* run(State.make({}));
+
+      expect(after.quickRecord).toMatchObject({
         draft: { amount: "8.000" },
-        progress: Uncertain.make({}),
       });
+      expect(Predicate.isTagged(after.quickRecord.progress, "Uncertain")).toBe(true);
     })
   );
 
@@ -328,7 +332,7 @@ it.layer(
     })
   );
 
-  it.effect("opens one detail at a time and closes it on recording or leaving Registrar", () =>
+  it.effect("closes the open detail on recording or opening another tab", () =>
     Effect.gen(function* () {
       const { run } = yield* recordingApp;
       const notes = OpenDetail.make({ detail: Option.some("notes") });
@@ -364,16 +368,10 @@ it.layer(
 
       expect(ended.session).toEqual(signedOut);
       expect(ended.quickRecord.draft).toEqual(emptyDraft);
-    })
-  );
 
-  it.effect("clears the draft when the WebSession ends", () =>
-    Effect.gen(function* () {
-      const { run } = yield* recordingApp;
+      const late = yield* run(EditDraft.make({ changes: { notes: "Privado" } }));
 
-      yield* run(EditDraft.make({ changes: { amount: "8000", notes: "Privado" } }));
-
-      expect((yield* run(Logout.make({}))).quickRecord.draft).toEqual(emptyDraft);
+      expect(late.quickRecord.draft).toEqual(emptyDraft);
     })
   );
 });

@@ -79,8 +79,8 @@ const usage = `Usage:
   fidy-app [--remote] category <CategoryId>
   fidy-app [--remote] more
   fidy-app [--remote] refresh
-  fidy-app [--remote] draft [--type <outflow|inflow>] [--amount <45.000,50>]
-    [--date <YYYY-MM-DD|today>] [--category <CategoryId|automatic>]
+  fidy-app [--remote] draft [--direction <outflow|inflow>] [--amount <45.000,50>]
+    [--day <YYYY-MM-DD|today>] [--category <CategoryId|automatic>]
     [--counterparty <text>] [--notes <text>]
   fidy-app [--remote] detail <day|category|counterparty|notes|close>
   fidy-app [--remote] record
@@ -252,9 +252,9 @@ const commandParsers = new Map<string, CommandParser>([
 ]);
 
 const draftFlags = new Map<string, keyof DraftChanges>([
-  ["--type", "direction"],
+  ["--direction", "direction"],
   ["--amount", "amount"],
-  ["--date", "day"],
+  ["--day", "day"],
   ["--category", "category"],
   ["--counterparty", "counterparty"],
   ["--notes", "notes"],
@@ -272,8 +272,6 @@ const parseDraft: CommandParser = ([, ...flags]) => {
       field: draftFlags.get(flag),
       value,
     }));
-
-  if (pairs.length === 0) return Option.none();
 
   const changes = pairs.flatMap(({ field, value }) =>
     field === undefined || value === undefined

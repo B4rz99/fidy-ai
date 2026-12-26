@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Effect, Match, Option } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Match, Option } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import type { TransactionId } from "@fidy/server/client";
 import type { JSX, ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -11,12 +11,9 @@ import { Link } from "@/ui/button";
 import { TickIcon } from "@/ui/icon";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
-import { rounded, spacing } from "@/ui/tokens";
+import { fontFamily, rounded, spacing } from "@/ui/tokens";
 import type { QuickRecordState } from "./contract";
-
-const confirmationElapsedAtom = Atom.family((_recorded: TransactionId) =>
-  Atom.make(Effect.sleep("1 second")).pipe(Atom.keepAlive)
-);
+import { confirmationElapsedAtom } from "./model";
 
 const toastHeight = 64;
 
@@ -80,7 +77,7 @@ const Message = ({
     {Option.match(body, {
       onNone: () => null,
       onSome: (text) => (
-        <Text variant="caption" tone="primary">
+        <Text variant="label" tone="primary" style={{ fontFamily: fontFamily.regular }}>
           {text}
         </Text>
       ),
@@ -169,11 +166,7 @@ export const RecordingToasts = ({
     >
       {Option.match(recorded, {
         onNone: () => null,
-        onSome: (id) => (
-          <View key={id} style={{ pointerEvents: "none" }}>
-            <RecordedToast recorded={id} />
-          </View>
-        ),
+        onSome: (id) => <RecordedToast key={id} recorded={id} />,
       })}
       <FailureToast {...failure} />
     </View>

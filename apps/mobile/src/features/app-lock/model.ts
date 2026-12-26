@@ -19,6 +19,7 @@ import {
 } from "@/features/authentication/model";
 import type { DashboardState } from "@/features/dashboard/contract";
 import { DashboardModel, dashboardAtom, feedAtom } from "@/features/dashboard/model";
+import { QuickRecordModel } from "@/features/quick-record/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, Inicio } from "@/navigation/routes";
 import type { SessionFailure, SessionState } from "@/session/contract";
@@ -130,6 +131,7 @@ type Deps = Readonly<{
   biometrics: Biometrics["Service"];
   answer: OfferAnswer["Service"];
   dashboard: DashboardModel["Service"];
+  quickRecord: QuickRecordModel["Service"];
   navigator: Navigator["Service"];
   prompt: FiberHandle.FiberHandle<void, Unconfirmed>;
   presence: Ref.Ref<Presence>;
@@ -270,6 +272,7 @@ const passWith = (deps: Deps, registry: Registry): Effect.Effect<boolean> =>
     const hasSession = yield* deps.custody.pass;
 
     yield* deps.dashboard.clearFocus;
+    yield* deps.quickRecord.openDetail(Option.none());
     yield* publishTo(deps, registry, {});
     yield* deps.navigator.observe(Inicio.make({}));
 
@@ -419,6 +422,7 @@ export class AppLockModel extends Context.Service<
       biometrics: yield* Biometrics,
       answer: yield* OfferAnswer,
       dashboard: yield* DashboardModel,
+      quickRecord: yield* QuickRecordModel,
       navigator: yield* Navigator,
       prompt: yield* FiberHandle.make<void, Unconfirmed>(),
       presence: yield* Ref.make<Presence>("active"),

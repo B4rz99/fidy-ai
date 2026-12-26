@@ -42,7 +42,8 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { Ajustes, Inicio } from "@/navigation/routes";
+import { OpenDetail } from "@/features/quick-record/contract";
+import { Ajustes, Inicio, Registrar } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, UserUnavailable, signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
@@ -1019,13 +1020,15 @@ it.layer(
 
       expect((yield* app.does(FocusBar.make({ bar }))).focusedBars).toEqual({ COP: bar.category });
 
-      yield* app.does(Open.make({ route: Ajustes.make({}) }));
+      yield* app.does(Open.make({ route: Registrar.make({}) }));
+      yield* app.does(OpenDetail.make({ detail: Option.some("notes") }));
 
       const back = yield* app.leavesWhile(() => time.setForward("5 minutes"));
 
       expect(back.lock.screen).toBe("App");
       expect(back.route).toEqual(Inicio.make({}));
       expect(back.focusedBars).toEqual({});
+      expect(back.quickRecord.opened).toEqual(Option.none());
     })
   );
 

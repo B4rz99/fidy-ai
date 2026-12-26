@@ -110,6 +110,38 @@ const canonicalReads = Effect.gen(function* () {
   });
 });
 
+const retriedRecording = Effect.gen(function* () {
+  const { runtime, session } = yield* signedIn;
+
+  const record = Effect.fnUntraced(function* (retryKey: string) {
+    const response = yield* call(runtime, "/transactions", {
+      method: "POST",
+      headers: { ...bearer(session), "Fidy-Retry-Key": retryKey },
+      body: Option.some({
+        money: { amount: "8000", currency: "COP" },
+        direction: "outflow",
+        occurredAt: "2023-10-01T00:00:00.000Z",
+      }),
+    });
+
+    return { status: response.status, body: yield* native(() => response.json()) };
+  });
+
+  const first = yield* record("attempt-1");
+
+  expect(first.status).toBe(201);
+  expect(yield* record("attempt-1")).toEqual(first);
+  expect(yield* exec(runtime, "SELECT count(*) AS recorded FROM transactions")).toEqual([
+    { recorded: 1 },
+  ]);
+
+  yield* record("attempt-2");
+
+  expect(yield* exec(runtime, "SELECT count(*) AS recorded FROM transactions")).toEqual([
+    { recorded: 2 },
+  ]);
+});
+
 const refusedAfter = Effect.fn(function* (
   change: (runtime: Miniflare, session: string) => Effect.Effect<unknown>
 ) {
@@ -477,6 +509,10 @@ it.layer(NodeFileSystem.layer, { excludeTestServices: true })((test) => {
   test.effect(
     "an app bearer WebSession reads and mutates through canonical operations like the cookie",
     () => canonicalReads
+  );
+  test.effect(
+    "an app bearer that repeats a Fidy-Retry-Key records its Transaction once",
+    () => retriedRecording
   );
   test.effect("an app bearer stops authorizing after its idle deadline", () => idleExpiry);
   test.effect("an app bearer stops authorizing after its hard deadline", () => hardExpiry);

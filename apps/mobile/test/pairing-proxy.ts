@@ -1,5 +1,5 @@
 import { BrowserLoginPairingInvalidApi, PendingBrowserLoginPairing } from "@fidy/server/client";
-import { DateTime, Deferred, Effect, Schema } from "effect";
+import { DateTime, Deferred, Effect, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 type Answer = (forwarded: Effect.Effect<Response>) => Effect.Effect<Response>;
@@ -71,8 +71,12 @@ export const userPath = "/user";
 
 export const logoutPath = "/app/session/logout";
 
+const retryKeyOf = (request: Request): Option.Option<string> =>
+  Option.fromNullishOr(request.headers.get("fidy-retry-key"));
+
 export const pairingProxy = Effect.fn(function* (api: string) {
   const seen: Array<string> = [];
+  const retryKeys = new Set<string>();
   const answers = new Map<string, Array<Answer>>();
   const client = yield* HttpClient.HttpClient;
   const run = Effect.runPromiseWith(yield* Effect.context());
@@ -101,6 +105,7 @@ export const pairingProxy = Effect.fn(function* (api: string) {
       fetch: (request) => {
         const { pathname, search } = new URL(request.url);
         seen.push(pathname);
+        Option.map(retryKeyOf(request), (key) => retryKeys.add(key));
 
         const forwarded = forward(request, pathname + search);
 
@@ -121,6 +126,7 @@ export const pairingProxy = Effect.fn(function* (api: string) {
 
   return {
     api: url.origin,
+    retryKeys,
     refuseConnections,
     acceptConnections: Effect.sync(() => {
       proxy.server = listen(Number(url.port));

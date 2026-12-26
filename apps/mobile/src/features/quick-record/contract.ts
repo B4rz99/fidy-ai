@@ -57,8 +57,7 @@ export type Detail = typeof Detail.Type;
 
 export const PendingRecording = Schema.Struct({
   retryKey: Schema.String,
-  recordedAt: Schema.DateTimeUtcFromString,
-  occurredAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
+  occurredAt: Schema.DateTimeUtcFromString,
   draft: Draft,
   status: Schema.Literals(["Sending", "Failed"]),
 });

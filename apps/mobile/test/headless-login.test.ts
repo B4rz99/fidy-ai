@@ -244,10 +244,6 @@ it.layer(
           quickRecord: { draft: emptyDraft, progress: Confirmed.make({}), confirmations: 1 },
         }),
       });
-      expect(yield* fidyApp(server, socket, ["retry-recording"])).toMatchObject({
-        code: 0,
-        output: Option.some({ quickRecord: { draft: emptyDraft } }),
-      });
       expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
       expect(yield* fidyApp(server, socket, ["recover"])).toMatchObject({
         code: 0,

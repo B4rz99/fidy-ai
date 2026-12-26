@@ -8,12 +8,14 @@ import { draftMoney, groupAmount } from "./amount";
 import {
   Confirmed,
   type Detail,
+  type Draft,
   type DraftChanges,
   Editing,
   MissingAmount,
   type QuickRecordState,
   emptyDraft,
 } from "./contract";
+import { dayAt, phoneTimeZone, startOfDay } from "./day";
 import { PendingRecordings, newRetryKey } from "./pending";
 import { latestFailed } from "./presentation";
 import { quickRecordAtom } from "./state";
@@ -79,9 +81,18 @@ const openDetail = Effect.fn("QuickRecordModel.openDetail")(function* (
   if (Option.contains(detail, "category")) yield* loadCategories(deps);
 });
 
+const occurredAt = (
+  day: Draft["day"],
+  { now, timeZone }: Readonly<{ now: DateTime.Utc; timeZone: string }>
+): DateTime.Utc =>
+  startOfDay({
+    day: Option.getOrElse(day, () => dayAt({ instant: now, timeZone })),
+    timeZone,
+  }).pipe(DateTime.toUtc);
+
 const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) {
   const retryKey = yield* newRetryKey;
-  const recordedAt = yield* DateTime.now;
+  const now = yield* DateTime.now;
   const registry = yield* deps.owner.registry;
   const { draft, progress } = registry.get(quickRecordAtom);
 
@@ -98,10 +109,15 @@ const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) 
     opened: Option.none(),
     progress: Confirmed.make({}),
   }));
+
+  const timeZone = Option.match(signedIn(registry), {
+    onNone: phoneTimeZone,
+    onSome: (user) => user.timeZone,
+  });
+
   yield* deps.recordings.submit(registry, {
     retryKey,
-    recordedAt,
-    occurredAt: Option.none(),
+    occurredAt: occurredAt(draft.day, { now, timeZone }),
     draft,
     status: "Sending",
   });

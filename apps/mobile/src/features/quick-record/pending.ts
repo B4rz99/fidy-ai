@@ -2,7 +2,6 @@ import {
   Array as Arr,
   Clock,
   Context,
-  DateTime,
   Effect,
   FiberMap,
   Layer,
@@ -28,8 +27,7 @@ import {
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { RetryKey } from "@/transport/http";
 import { draftMoney } from "./amount";
-import { type Draft, PendingRecording } from "./contract";
-import { dayAt, startOfDay } from "./day";
+import { PendingRecording } from "./contract";
 import { quickRecordAtom } from "./state";
 
 type Registry = AtomRegistry.AtomRegistry;
@@ -116,15 +114,6 @@ const finalFailures: ReadonlyArray<string> = [
   "ValidationFailed",
 ] satisfies ReadonlyArray<CreateFailure["_tag"]>;
 
-const occurredAt = (
-  day: Draft["day"],
-  { recordedAt, timeZone }: Readonly<{ recordedAt: DateTime.Utc; timeZone: string }>
-): DateTime.Utc =>
-  startOfDay({
-    day: Option.getOrElse(day, () => dayAt({ instant: recordedAt, timeZone })),
-    timeZone,
-  }).pipe(DateTime.toUtc);
-
 const changePending = (
   deps: Deps,
   { registry, retryKey }: Sending,
@@ -149,36 +138,26 @@ const attempt = Effect.fnUntraced(function* (deps: Deps, sending: Sending) {
 
   if (isUserUnavailable(registry)) return yield* SessionFailure.make({ reason: "Unavailable" });
 
-  const known = Option.all({
-    user: signedIn(registry),
-    recording: Arr.findFirst(
-      registry.get(quickRecordAtom).pending,
-      (each) => each.retryKey === retryKey
-    ),
-  });
+  if (Option.isNone(signedIn(registry))) return false;
 
-  if (Option.isNone(known)) return false;
+  const recording = Arr.findFirst(
+    registry.get(quickRecordAtom).pending,
+    (each) => each.retryKey === retryKey
+  );
 
-  const { recording, user } = known.value;
-  const { draft } = recording;
+  if (Option.isNone(recording)) return false;
+
+  const { draft, occurredAt } = recording.value;
   const money = draftMoney(draft);
 
   if (Option.isNone(money)) return false;
-
-  const moment = Option.getOrElse(recording.occurredAt, () =>
-    occurredAt(draft.day, { recordedAt: recording.recordedAt, timeZone: user.timeZone })
-  );
-
-  if (Option.isNone(recording.occurredAt)) {
-    yield* changePending(deps, sending, (each) => [{ ...each, occurredAt: Option.some(moment) }]);
-  }
 
   yield* client.transactions
     .createTransaction({
       payload: {
         money: money.value,
         direction: draft.direction,
-        occurredAt: moment,
+        occurredAt,
         categoryId: draft.category,
         counterparty: written(draft.counterparty),
         notes: written(draft.notes),

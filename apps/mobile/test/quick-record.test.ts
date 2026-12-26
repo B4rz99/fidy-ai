@@ -410,8 +410,8 @@ it.layer(
         )
       );
       yield* until(allFailed);
-      proxy.answerNext(transactionsPath, noAnswer);
 
+      const { asked } = yield* proxy.askedNext(transactionsPath, noAnswer);
       const retried = yield* run(RetryRecording.make({}));
 
       expect(
@@ -420,6 +420,9 @@ it.layer(
         ["8.000", "Failed"],
         ["9.000", "Sending"],
       ]);
+
+      yield* asked;
+      expect(proxy.retryKeys.size).toBe(3);
     })
   );
 

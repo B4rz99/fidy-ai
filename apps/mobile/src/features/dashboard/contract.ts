@@ -94,6 +94,15 @@ export const FocusedBar = Schema.Struct({ currency: Currency, category: Category
 
 export type FocusedBar = typeof FocusedBar.Type;
 
+export const FocusedBars = Schema.Record(Currency, Schema.optionalKey(CategoryId));
+
+export type FocusedBars = typeof FocusedBars.Type;
+
+const barLimit = 6;
+
+export const drawnBars = ({ bars }: CurrencySummary): ReadonlyArray<SpendingBar> =>
+  bars.slice(0, barLimit);
+
 export const FocusBar = Schema.TaggedStruct("focus", { bar: FocusedBar });
 
 export const SelectPeriod = Schema.TaggedStruct("period", { period: DashboardPeriod });

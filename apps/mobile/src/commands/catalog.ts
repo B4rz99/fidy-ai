@@ -14,7 +14,7 @@ import {
   DashboardCommand,
   DashboardState,
   FeedState,
-  FocusedBar,
+  FocusedBars,
 } from "@/features/dashboard/contract";
 import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
@@ -68,7 +68,7 @@ export const AppState = Schema.Struct({
   route: AppRoute,
   dashboard: DashboardState,
   feed: FeedState,
-  focusedBars: Schema.Array(FocusedBar),
+  focusedBars: FocusedBars,
   openedPage: Schema.OptionFromNullOr(Schema.String),
 });
 

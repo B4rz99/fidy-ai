@@ -1,8 +1,8 @@
 # Dashboard
 
 Inicio is a fixed summary followed by the User's transaction history. `DashboardModel` owns
-`dashboardAtom` (the summary) and `feedAtom` (the history); the screen only renders them and calls
-the model.
+`dashboardAtom` (the summary), `feedAtom` (the history) and `focusedBarsAtom` (the focused bar of each
+Currency); the screen only renders them and calls the model.
 
 - The summary reads the Categories and `GET /transactions/totals?period=` for the selected
   period, which the server resolves in the User's time zone. Per Currency, the server returns the
@@ -12,8 +12,8 @@ the model.
   largest share and starting at zero. Each bar holds its Category emoji. Tapping the
   card opens Movimientos; tapping a bar focuses it, dims the others and pops a floating bubble over
   it with its Category name and exact amount, and tapping the bubble opens Movimientos filtered to
-  that Category and the selected period. Each card keeps one focused bar in `focusedBarsAtom` until
-  the User taps it again, unlocks the app or logs out.
+  that Category and the selected period. A card keeps its focused bar until
+  the User taps it again, the card has no bars, or the app is unlocked or logged out.
 - The period starts at this month. Choosing another period reloads only the summary.
 - The history reads `GET /transactions` newest first, `feedPageSize` records per page, and follows
   the server's continuation from its `next` suggestion. Each transaction is its own card under its

@@ -1,6 +1,6 @@
 import type { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import { Array as Arr, Match, Option, Predicate } from "effect";
-import { type JSX, type ReactNode, useState } from "react";
+import { type JSX, type ReactNode, memo, useState } from "react";
 import {
   type AccessibilityActionInfo,
   ActivityIndicator,
@@ -27,19 +27,21 @@ import {
   type FeedRow,
   type FeedState,
   type FocusedBar,
+  type FocusedBars,
   type InicioSummary,
+  drawnBars,
   periodChoices,
 } from "./contract";
 import { feedDays } from "./presentation";
 
-type BarActions = Readonly<{
-  focusedBars: ReadonlyArray<FocusedBar>;
+type CategoryBarProps = Readonly<{
+  focusedBars: FocusedBars;
   onFocusBar: (bar: FocusedBar) => void;
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
 }>;
 
-export type DashboardScreenProps = BarActions &
+export type DashboardScreenProps = CategoryBarProps &
   Readonly<{
     state: DashboardState;
     feed: FeedState;
@@ -201,8 +203,6 @@ const barsHeight = 112;
 const barMinimumHeight = 32;
 
 const barGrowth = barsHeight - barMinimumHeight;
-
-const shownBars = 6;
 
 const dimmedBarOpacity = 0.35;
 
@@ -452,19 +452,17 @@ const CategoryBars = ({
   onFocusBar,
   onOpenCategory,
   onOpenHistory,
-}: BarActions & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
+}: CategoryBarProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
   const [width, setWidth] = useState(0);
-  const shown = summary.bars.slice(0, shownBars);
-  const hidden = summary.bars.length - shownBars;
+  const shown = drawnBars(summary);
+  const hidden = summary.bars.length - shown.length;
   const columns = shown.length + (hidden > 0 ? 1 : 0);
   const largest = Math.max(0, ...summary.bars.map((bar) => bar.share));
   const column = (width - spacing.sm * (columns - 1)) / columns;
 
   const { currency } = summary;
 
-  const selected = Arr.findFirst(focusedBars, (bar) => bar.currency === currency).pipe(
-    Option.map(({ category }) => category)
-  );
+  const selected = Option.fromUndefinedOr(focusedBars[currency]);
 
   const detail = Option.flatMap(selected, (id) =>
     Arr.findFirstIndex(shown, (bar) => bar.category.id === id)
@@ -528,10 +526,10 @@ const Total = ({ label, amount }: Readonly<{ label: string; amount: string }>): 
 
 const SpendCard = ({
   summary,
-  ...actions
-}: BarActions & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
+  ...bars
+}: CategoryBarProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
   const palette = usePalette();
-  const { onOpenHistory } = actions;
+  const { onOpenHistory } = bars;
 
   return (
     <Control
@@ -558,7 +556,7 @@ const SpendCard = ({
         <Total label="Ingresos" amount={summary.inflow} />
       </View>
       {summary.bars.length > 0 ? (
-        <CategoryBars summary={summary} {...actions} />
+        <CategoryBars summary={summary} {...bars} />
       ) : (
         <Text variant="body" tone="secondary">
           No hay gastos en este periodo.
@@ -570,8 +568,8 @@ const SpendCard = ({
 
 const Summary = ({
   summary,
-  ...actions
-}: BarActions & Readonly<{ summary: InicioSummary }>): JSX.Element =>
+  ...bars
+}: CategoryBarProps & Readonly<{ summary: InicioSummary }>): JSX.Element =>
   summary.currencies.length === 0 ? (
     <Text variant="body" tone="secondary">
       No hay movimientos en este periodo.
@@ -579,7 +577,7 @@ const Summary = ({
   ) : (
     <>
       {summary.currencies.map((currency) => (
-        <SpendCard key={currency.currency} summary={currency} {...actions} />
+        <SpendCard key={currency.currency} summary={currency} {...bars} />
       ))}
     </>
   );
@@ -622,7 +620,7 @@ const Top = ({
   onRefresh,
   onSelectPeriod,
   onOpenSettings,
-  ...actions
+  ...bars
 }: TopProps): JSX.Element => {
   const menu = (period: DashboardPeriod): JSX.Element => (
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
@@ -642,7 +640,7 @@ const Top = ({
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
-      <Summary summary={summary} {...actions} />
+      <Summary summary={summary} {...bars} />
     </>
   );
 
@@ -693,7 +691,7 @@ const CategoryTile = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
   );
 };
 
-const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
+const TransactionCard = memo(({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
   const palette = usePalette();
   const stacked = useStacked() || row.amount.length >= wideAmountLength;
 
@@ -732,7 +730,9 @@ const TransactionCard = ({ row }: Readonly<{ row: FeedRow }>): JSX.Element => {
       {stacked ? null : amount}
     </View>
   );
-};
+});
+
+TransactionCard.displayName = "TransactionCard";
 
 const FeedStatus = ({
   feed,

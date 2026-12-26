@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { categoryIds } from "@fidy/server/client";
+import { type CategoryId, categoryIds } from "@fidy/server/client";
 import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { type AppServices, Login, Logout, State, runCommand } from "@/commands/catalog";
@@ -14,7 +14,7 @@ import {
   DashboardSignedOut,
   type FeedState,
   FocusBar,
-  type FocusedBar,
+  type FocusedBars,
   MoreTransactions,
   RefreshDashboard,
   SelectPeriod,
@@ -128,12 +128,15 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provide(Layer.succeed(ApiOrigin, server.api))
   );
 
-const seedHistory = (server: LocalServer): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
+const seedLedger = (
+  server: LocalServer,
+  ledger: string
+): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     return yield* postToFixture({
       client: yield* HttpClient.HttpClient,
       url: new URL("/seed", server.fixtures),
-      body: { as: "alice", ledger: "history" },
+      body: { as: "alice", ledger },
     }).pipe(Effect.as(true));
   }).pipe(Effect.orDie);
 
@@ -320,30 +323,42 @@ it.layer(
     })
   );
 
-  it.effect("each Currency keeps one focused bar until it is tapped again", () =>
+  it.effect("focuses only a bar that Inicio draws, one at a time, until the card has no bars", () =>
     Effect.gen(function* () {
-      const { services } = yield* faultyApp;
-      const { restaurantes, mercado } = categoryIds;
-      const pesos = { currency: "COP", category: restaurantes } as const;
-      const dollars = { currency: "USD", category: restaurantes } as const;
-      const groceries = { currency: "COP", category: mercado } as const;
+      const { server, services } = yield* faultyApp;
+      const { restaurantes, mercado, salud } = categoryIds;
 
       const focus = (
-        bar: FocusedBar
-      ): Effect.Effect<ReadonlyArray<FocusedBar>, SessionFailure, AppServices> =>
-        Effect.map(runCommand(FocusBar.make({ bar })), ({ focusedBars }) => focusedBars);
+        currency: "COP" | "USD",
+        category: CategoryId
+      ): Effect.Effect<FocusedBars, SessionFailure, AppServices> =>
+        Effect.map(
+          runCommand(FocusBar.make({ bar: { currency, category } })),
+          ({ focusedBars }) => focusedBars
+        );
+
+      expect(yield* seedLedger(server, "full")).toBe(true);
 
       yield* Effect.gen(function* () {
+        expect(yield* focus("COP", restaurantes)).toEqual({});
+
         yield* runCommand(Login.make({ as: "alice" }));
 
-        expect(yield* focus(pesos)).toEqual([pesos]);
-        expect(yield* focus(dollars)).toEqual([pesos, dollars]);
-        expect(yield* focus(groceries)).toEqual([dollars, groceries]);
-        expect(yield* focus(groceries)).toEqual([dollars]);
+        expect(yield* focus("COP", restaurantes)).toEqual({ COP: restaurantes });
+        expect(yield* focus("COP", salud)).toEqual({ COP: restaurantes });
+        expect(yield* focus("USD", restaurantes)).toEqual({ COP: restaurantes });
+        expect(yield* focus("COP", mercado)).toEqual({ COP: mercado });
+        expect((yield* runCommand(RefreshDashboard.make({}))).focusedBars).toEqual({
+          COP: mercado,
+        });
+        expect(yield* focus("COP", mercado)).toEqual({});
 
-        yield* runCommand(Logout.make({}));
+        yield* focus("COP", mercado);
+        yield* runCommand(SelectPeriod.make({ period: "last-month" }));
 
-        expect((yield* runCommand(Login.make({ as: "bob" }))).focusedBars).toEqual([]);
+        expect(
+          (yield* runCommand(SelectPeriod.make({ period: "this-month" }))).focusedBars
+        ).toEqual({});
       }).pipe(Effect.provideContext(services));
     })
   );
@@ -352,7 +367,7 @@ it.layer(
     Effect.gen(function* () {
       const { faults, server, services } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -374,7 +389,7 @@ it.layer(
     Effect.gen(function* () {
       const { server, services } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -396,7 +411,7 @@ it.layer(
     Effect.gen(function* () {
       const { faults, server, services, users } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         yield* runCommand(Login.make({ as: "alice" }));

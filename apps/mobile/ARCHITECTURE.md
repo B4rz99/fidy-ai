@@ -60,8 +60,10 @@ bun run fidy-app open movimientos
 bun run fidy-app period last-month
 bun run fidy-app more
 bun run fidy-app refresh
-bun run fidy-app focus COP <CategoryId>
 bun run fidy-app seed --as alice --ledger full
+bun run fidy-app login --as alice
+bun run fidy-app focus COP <CategoryId>
+bun run fidy-app logout
 bun run fidy-app recover
 bun run fidy-app intent signup
 bun run fidy-app retry-disclosure
@@ -106,7 +108,7 @@ bun run fidy-app --remote open inicio
 bun run fidy-app --remote state
 ```
 
-`bun run smoke ios` (or `android`) drives login, a refused login, Inicio, WhatsApp login, a WhatsApp
+`bun run smoke ios` (or `android`) drives login, a refused login, Inicio, leaving Ajustes, WhatsApp login, a WhatsApp
 login refused with another number, signup, and turning on unlock, staying locked and unlocking through
 the real screens with Maestro; on a simulator the system sheet opens the local fixture provider. On
 iOS it resets the simulator's keychain and enrolls Face ID. On Android it sets the PIN `1111` and

@@ -170,7 +170,7 @@ it.layer(
         route: Inicio.make({}),
         dashboard: DashboardSignedOut.make({}),
         feed: FeedSignedOut.make({}),
-        focusedBars: [],
+        focusedBars: {},
         openedPage: Option.none(),
       });
 

@@ -2,12 +2,14 @@ import {
   type CanonicalSuccess,
   type Category,
   type CategoryId,
+  type Currency,
   type DashboardPeriod,
   FidyApi,
   TokenAuthorizationClientAnonymousLive,
   TransactionQueryValues,
 } from "@fidy/server/client";
 import {
+  Array as Arr,
   Context,
   DateTime,
   Effect,
@@ -28,6 +30,7 @@ import { failureDiagnostic } from "@/transport/diagnostics";
 import { BearerTransport } from "@/transport/http";
 import { retryLimited } from "@/transport/limits";
 import {
+  type CurrencySummary,
   DashboardFailed,
   DashboardLoading,
   DashboardReady,
@@ -39,8 +42,11 @@ import {
   FeedSignedOut,
   type FeedState,
   type FocusedBar,
+  type FocusedBars,
   type InicioSummary,
+  type SpendingBar,
   currentPeriod,
+  drawnBars,
 } from "./contract";
 import { presentFeedRows, presentSummary } from "./presentation";
 
@@ -50,7 +56,7 @@ export const dashboardAtom = Atom.make<DashboardState>(DashboardSignedOut.make({
 
 export const feedAtom = Atom.make<FeedState>(FeedSignedOut.make({})).pipe(Atom.keepAlive);
 
-export const focusedBarsAtom = Atom.make<ReadonlyArray<FocusedBar>>([]).pipe(Atom.keepAlive);
+export const focusedBarsAtom = Atom.make<FocusedBars>({}).pipe(Atom.keepAlive);
 
 export const feedPageSize = 50;
 
@@ -67,23 +73,45 @@ const loadedSummary = (state: DashboardState): Option.Option<InicioSummary> =>
     Match.orElse(() => Option.none())
   );
 
-const toggleBar = (
-  focused: ReadonlyArray<FocusedBar>,
-  { currency, category }: FocusedBar
-): ReadonlyArray<FocusedBar> => {
-  const others = focused.filter((bar) => bar.currency !== currency);
+const barsDrawn = (state: DashboardState, currency: Currency): ReadonlyArray<SpendingBar> =>
+  loadedSummary(state).pipe(
+    Option.flatMap(({ currencies }) =>
+      Arr.findFirst(currencies, (card) => card.currency === currency)
+    ),
+    Option.match({ onNone: () => [], onSome: drawnBars })
+  );
 
-  return focused.some((bar) => bar.currency === currency && bar.category === category)
-    ? others
-    : [...others, { currency, category }];
-};
+const toggleBar =
+  ({ currency, category }: FocusedBar) =>
+  (focused: FocusedBars, state: DashboardState): FocusedBars => {
+    if (!barsDrawn(state, currency).some((bar) => bar.category.id === category)) return focused;
+
+    const { [currency]: current, ...others } = focused;
+
+    return current === category ? others : { ...others, [currency]: category };
+  };
+
+const keepDrawnCards = (focused: FocusedBars, state: DashboardState): FocusedBars =>
+  loadedSummary(state).pipe(
+    Option.map(({ currencies }) => currencies.filter((card) => card.bars.length > 0)),
+    Option.getOrElse(() => []),
+    Arr.reduce<FocusedBars, CurrencySummary>({}, (kept, { currency }) => {
+      const category = focused[currency];
+
+      return category === undefined ? kept : Object.assign(kept, { [currency]: category });
+    })
+  );
 
 const changeFocus = (
   owner: WebSessionOwner["Service"],
-  change: (focused: ReadonlyArray<FocusedBar>) => ReadonlyArray<FocusedBar>
+  change: (focused: FocusedBars, state: DashboardState) => FocusedBars
 ): Effect.Effect<void> =>
   Effect.flatMap(owner.registry, (registry) =>
-    owner.writeIfCurrent(registry, focusedBarsAtom, change(registry.get(focusedBarsAtom)))
+    owner.writeIfCurrent(
+      registry,
+      focusedBarsAtom,
+      change(registry.get(focusedBarsAtom), registry.get(dashboardAtom))
+    )
   );
 
 const hasStarted = (state: DashboardState | FeedState): boolean =>
@@ -183,7 +211,10 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
         )
       )
     );
-  }).pipe(Effect.withSpan("DashboardModel.summary"));
+  }).pipe(
+    Effect.andThen(changeFocus(deps.owner, keepDrawnCards)),
+    Effect.withSpan("DashboardModel.summary")
+  );
 
 const readPage = (
   { client }: Deps,
@@ -325,7 +356,7 @@ export class DashboardModel extends Context.Service<
   {
     readonly state: Effect.Effect<DashboardState>;
     readonly feed: Effect.Effect<FeedState>;
-    readonly focusedBars: Effect.Effect<ReadonlyArray<FocusedBar>>;
+    readonly focusedBars: Effect.Effect<FocusedBars>;
     readonly ensureLoaded: Effect.Effect<void>;
     readonly reload: Effect.Effect<void>;
     readonly selectPeriod: (period: DashboardPeriod) => Effect.Effect<void>;
@@ -378,10 +409,8 @@ export class DashboardModel extends Context.Service<
       ).pipe(Effect.withSpan("DashboardModel.reload")),
       selectPeriod: summary,
       focusBar: (bar) =>
-        changeFocus(owner, (focused) => toggleBar(focused, bar)).pipe(
-          Effect.withSpan("DashboardModel.focusBar")
-        ),
-      clearFocus: changeFocus(owner, () => []),
+        changeFocus(owner, toggleBar(bar)).pipe(Effect.withSpan("DashboardModel.focusBar")),
+      clearFocus: changeFocus(owner, () => ({})),
       loadMore: feedSerial(loadMore(deps)),
       openCategory: (category) =>
         Effect.flatMap(state, (current) =>

@@ -17,7 +17,13 @@ import {
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Atom, AtomRegistry } from "effect/reactivity";
-import { SessionFailure, type SessionState, SignedIn, signedOut } from "./contract";
+import {
+  SessionFailure,
+  type SessionState,
+  SignedIn,
+  UserUnavailable,
+  signedOut,
+} from "./contract";
 import { BearerCustody } from "./custody";
 import { type RefusalPolicy, redeemApprovedPairing } from "./pairing";
 import type { StoredBearer } from "./secure-storage";
@@ -202,6 +208,38 @@ const makeLoadUser = (
     )
   );
 
+const makeState = (
+  custody: BearerCustody["Service"],
+  registry: SessionRegistry,
+  loadUser: Effect.Effect<SessionState, SessionFailure>
+): Effect.Effect<SessionState> => {
+  const openWithoutUser = Effect.fnUntraced(function* (opened: AtomRegistry.AtomRegistry) {
+    const current = yield* registry.current;
+
+    if (
+      current === opened &&
+      !current.get(startedByLoginAtom) &&
+      Predicate.isTagged(current.get(sessionAtom), "SignedOut")
+    ) {
+      yield* registry.writeIfCurrent(opened, sessionAtom, UserUnavailable.make({}));
+    }
+
+    return yield* projectedSession(registry);
+  });
+
+  return Effect.gen(function* () {
+    const opened = yield* registry.current;
+
+    if (Option.isNone(yield* custody.usable)) return yield* projectedSession(registry);
+
+    return yield* loadUser.pipe(
+      Effect.catch((failure) =>
+        failure.reason === "SignedOut" ? Effect.succeed(signedOut) : openWithoutUser(opened)
+      )
+    );
+  }).pipe(Effect.withSpan("WebSessionOwner.state"));
+};
+
 const adoptWith = ({
   custody,
   registry,
@@ -306,7 +344,6 @@ export class WebSessionOwner extends Context.Service<
     const identity = yield* makeIdentity;
     const { anonymous, revoke, revokeAbandoned } = yield* makeAppLoginClients;
 
-    const projected = projectedSession(registry);
     const loadUser = makeLoadUser(registry, identity);
 
     const adopt = adoptWith({ custody, registry, loadUser, revokeAbandoned });
@@ -331,20 +368,10 @@ export class WebSessionOwner extends Context.Service<
       return yield* adopt(redeemApprovedPairing({ client: anonymous, started, onRefusal }));
     });
 
-    const state = Effect.gen(function* () {
-      if (Option.isNone(yield* custody.usable)) return yield* projected;
-
-      return yield* loadUser.pipe(
-        Effect.catch((failure) =>
-          failure.reason === "SignedOut" ? Effect.succeed(signedOut) : projected
-        )
-      );
-    }).pipe(Effect.withSpan("WebSessionOwner.state"));
-
     return WebSessionOwner.of({
       login,
       logout: makeLogout(custody, registry, revoke),
-      state,
+      state: makeState(custody, registry, loadUser),
       resume: makeResume(custody, loadUser),
       endIfCurrent: registry.endIfCurrent,
       writeIfCurrent: registry.writeIfCurrent,

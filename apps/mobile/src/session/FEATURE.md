@@ -40,8 +40,11 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
 - Logout revokes the WebSession on the server; a server that already forgot it still retires
   locally. Any other failure leaves the session in place so the User can retry.
 - Reading state while signed in reloads the User, so a `401` from server-side expiry, revocation,
-  erasure or Consent withdrawal retires the session. If the server is unreachable, state keeps
-  the last projection.
+  erasure or Consent withdrawal retires the session. If the User does not load for any other
+  reason, such as no connection, state keeps the last projection.
+- When Fidy opens with a stored session and the User does not load, state projects `UserUnavailable`:
+  the app opens Inicio instead of the login, and Inicio can load the User later. A login or signup
+  whose User does not load stays at the login with its notice.
 - Retirement deletes the bearer and then replaces the Atom registry, so no session-bound state
   survives and nobody sees the new registry with the old bearer. A logout answered late retires only
   the session it started from, and a `401` that arrives while the User logs out does not say that

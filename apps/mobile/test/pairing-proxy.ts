@@ -94,30 +94,37 @@ export const pairingProxy = Effect.fn(function* (api: string) {
         Effect.orDie
       );
 
-  const proxy = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: (request) => {
-          const { pathname, search } = new URL(request.url);
-          seen.push(pathname);
+  const listen = (port: number): ReturnType<typeof Bun.serve> =>
+    Bun.serve({
+      hostname: "127.0.0.1",
+      port,
+      fetch: (request) => {
+        const { pathname, search } = new URL(request.url);
+        seen.push(pathname);
 
-          const forwarded = forward(request, pathname + search);
+        const forwarded = forward(request, pathname + search);
 
-          return run(answers.get(pathname)?.shift()?.(forwarded) ?? forwarded);
-        },
-      })
-    ),
-    (server) => Effect.tryPromise(() => server.stop(true)).pipe(Effect.orDie)
-  );
+        return run(answers.get(pathname)?.shift()?.(forwarded) ?? forwarded);
+      },
+    });
+
+  const proxy = { server: listen(0) };
+  const { url } = proxy.server;
+
+  const refuseConnections = Effect.tryPromise(() => proxy.server.stop(true)).pipe(Effect.orDie);
+
+  yield* Effect.addFinalizer(() => refuseConnections);
 
   const answerNext = (path: string, ...next: ReadonlyArray<Answer>): void => {
     answers.set(path, [...next]);
   };
 
   return {
-    api: `http://127.0.0.1:${proxy.port}`,
+    api: url.origin,
+    refuseConnections,
+    acceptConnections: Effect.sync(() => {
+      proxy.server = listen(Number(url.port));
+    }),
     answerNext,
     askedNext: Effect.fnUntraced(function* (path: string, answer: Answer) {
       const asked = yield* Deferred.make<void>();

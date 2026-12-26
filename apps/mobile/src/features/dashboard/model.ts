@@ -123,6 +123,9 @@ const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUs
     Match.orElse(() => Option.none())
   );
 
+const lacksUser = (registry: AtomRegistry.AtomRegistry): boolean =>
+  Predicate.isTagged(registry.get(sessionAtom), "UserUnavailable");
+
 const continuation = Schema.decodeUnknownOption(
   Schema.Struct({ query: Schema.Struct({ cursor: TransactionQueryValues.fields.cursor }) })
 );
@@ -170,7 +173,11 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
 
     const user = signedIn(registry);
 
-    if (Option.isNone(user)) return yield* project(DashboardSignedOut.make({}));
+    if (Option.isNone(user)) {
+      return yield* project(
+        lacksUser(registry) ? DashboardFailed.make({ period }) : DashboardSignedOut.make({})
+      );
+    }
 
     const previous = loadedSummary(registry.get(dashboardAtom));
 
@@ -216,6 +223,21 @@ const loadSummary = (deps: Deps, period: DashboardPeriod): Effect.Effect<void> =
     Effect.withSpan("DashboardModel.summary")
   );
 
+const loadMissingUser = ({ owner }: Deps, period: DashboardPeriod): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const registry = yield* owner.registry;
+
+    if (!lacksUser(registry)) return;
+
+    yield* owner.writeIfCurrent(
+      registry,
+      dashboardAtom,
+      DashboardLoading.make({ period, previous: Option.none() })
+    );
+    yield* owner.writeIfCurrent(registry, feedAtom, FeedLoading.make({}));
+    yield* owner.state;
+  });
+
 const readPage = (
   { client }: Deps,
   cursor: Option.Option<string>
@@ -238,7 +260,9 @@ const loadFeed = (deps: Deps): Effect.Effect<void> =>
 
     const user = signedIn(registry);
 
-    if (Option.isNone(user)) return yield* project(FeedSignedOut.make({}));
+    if (Option.isNone(user)) {
+      return yield* project(lacksUser(registry) ? FeedFailed.make({}) : FeedSignedOut.make({}));
+    }
 
     const before = registry.get(feedAtom);
 
@@ -351,6 +375,35 @@ const loadMore = (deps: Deps): Effect.Effect<void> =>
     });
   }).pipe(Effect.withSpan("DashboardModel.loadMore"));
 
+type Loads = Readonly<{
+  summary: (period: DashboardPeriod) => Effect.Effect<void>;
+  feed: Effect.Effect<void>;
+  inicio: (period: DashboardPeriod) => Effect.Effect<void>;
+  more: Effect.Effect<void>;
+}>;
+
+const makeLoads = (deps: Deps): Effect.Effect<Loads> =>
+  Effect.gen(function* () {
+    const summarySerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
+    const feedSerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
+
+    const summary = (period: DashboardPeriod): Effect.Effect<void> =>
+      summarySerial(loadSummary(deps, period));
+
+    const feed = feedSerial(loadFeed(deps));
+
+    return {
+      summary,
+      feed,
+      inicio: (period) =>
+        Effect.andThen(
+          loadMissingUser(deps, period),
+          Effect.all([summary(period), feed], { concurrency: "unbounded", discard: true })
+        ),
+      more: feedSerial(loadMore(deps)),
+    };
+  });
+
 export class DashboardModel extends Context.Service<
   DashboardModel,
   {
@@ -371,14 +424,7 @@ export class DashboardModel extends Context.Service<
   static readonly make = Effect.gen(function* () {
     const owner = yield* WebSessionOwner;
     const navigator = yield* Navigator;
-    const deps: Deps = { owner, client: yield* makeClient };
-    const summarySerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
-    const feedSerial = Semaphore.withPermits(yield* Semaphore.make(1), 1);
-
-    const summary = (period: DashboardPeriod): Effect.Effect<void> =>
-      summarySerial(loadSummary(deps, period));
-
-    const feed = feedSerial(loadFeed(deps));
+    const { summary, feed, inicio, more } = yield* makeLoads({ owner, client: yield* makeClient });
 
     const read = <A>(atom: Atom.Atom<A>): Effect.Effect<A> =>
       Effect.map(owner.registry, (registry) => registry.get(atom));
@@ -401,17 +447,16 @@ export class DashboardModel extends Context.Service<
           { concurrency: "unbounded", discard: true }
         );
       }).pipe(Effect.withSpan("DashboardModel.ensureLoaded")),
-      reload: Effect.flatMap(state, (current) =>
-        Effect.all([summary(selectedPeriod(current)), feed], {
-          concurrency: "unbounded",
-          discard: true,
-        })
-      ).pipe(Effect.withSpan("DashboardModel.reload")),
-      selectPeriod: summary,
+      reload: Effect.flatMap(state, (current) => inicio(selectedPeriod(current))).pipe(
+        Effect.withSpan("DashboardModel.reload")
+      ),
+      selectPeriod: Effect.fn("DashboardModel.selectPeriod")(function* (period) {
+        yield* lacksUser(yield* owner.registry) ? inicio(period) : summary(period);
+      }),
       focusBar: (bar) =>
         changeFocus(owner, toggleBar(bar)).pipe(Effect.withSpan("DashboardModel.focusBar")),
       clearFocus: changeFocus(owner, () => ({})),
-      loadMore: feedSerial(loadMore(deps)),
+      loadMore: more,
       openCategory: (category) =>
         Effect.flatMap(state, (current) =>
           navigator.open(

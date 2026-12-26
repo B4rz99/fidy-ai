@@ -5,7 +5,8 @@ import { Atom } from "effect/reactivity";
 import { type JSX, useCallback, useState } from "react";
 import { run } from "@/native/app-runtime";
 import { sessionAtom } from "@/session/owner";
-import { DashboardModel, dashboardAtom, feedAtom } from "./model";
+import type { FocusedBar } from "./contract";
+import { DashboardModel, dashboardAtom, feedAtom, focusedBarsAtom } from "./model";
 import { DashboardScreen } from "./screen";
 
 const withModel = <A,>(
@@ -27,6 +28,8 @@ const openHistory = (): void => run(withModel((model) => model.openHistory));
 const selectPeriod = (period: DashboardPeriod): void =>
   run(withModel((model) => model.selectPeriod(period)));
 
+const focusBar = (bar: FocusedBar): void => run(withModel((model) => model.focusBar(bar)));
+
 const openCategory = (category: CategoryId): void =>
   run(withModel((model) => model.openCategory(category)));
 
@@ -35,6 +38,7 @@ const openSettings = (): void => run(withModel((model) => model.openSettings));
 export const DashboardFeature = (): JSX.Element => {
   const state = useAtomValue(dashboardAtom);
   const feed = useAtomValue(feedAtom);
+  const focusedBars = useAtomValue(focusedBarsAtom);
   const [refreshing, setRefreshing] = useState(false);
 
   useAtomMount(sessionLoadAtom);
@@ -48,11 +52,13 @@ export const DashboardFeature = (): JSX.Element => {
     <DashboardScreen
       state={state}
       feed={feed}
+      focusedBars={focusedBars}
       refreshing={refreshing}
       onRefresh={refresh}
       onRetryFeed={refresh}
       onLoadMore={loadMore}
       onSelectPeriod={selectPeriod}
+      onFocusBar={focusBar}
       onOpenCategory={openCategory}
       onOpenHistory={openHistory}
       onOpenSettings={openSettings}

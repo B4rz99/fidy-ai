@@ -90,13 +90,36 @@ export const FeedState = Schema.Union([FeedSignedOut, FeedLoading, FeedReady, Fe
 
 export type FeedState = typeof FeedState.Type;
 
+export const FocusedBar = Schema.Struct({ currency: Currency, category: CategoryId });
+
+export type FocusedBar = typeof FocusedBar.Type;
+
+export const FocusedBars = Schema.Record(Currency, Schema.optionalKey(CategoryId));
+
+export type FocusedBars = typeof FocusedBars.Type;
+
+const barLimit = 6;
+
+export const drawnBars = ({ bars }: CurrencySummary): ReadonlyArray<SpendingBar> =>
+  bars.slice(0, barLimit);
+
+export const FocusBar = Schema.TaggedStruct("focus", { bar: FocusedBar });
+
 export const SelectPeriod = Schema.TaggedStruct("period", { period: DashboardPeriod });
 
 export const OpenCategory = Schema.TaggedStruct("category", { category: CategoryId });
 
 export const MoreTransactions = Schema.TaggedStruct("more", {});
 
-export const DashboardCommand = Schema.Union([SelectPeriod, OpenCategory, MoreTransactions]);
+export const RefreshDashboard = Schema.TaggedStruct("refresh", {});
+
+export const DashboardCommand = Schema.Union([
+  SelectPeriod,
+  FocusBar,
+  OpenCategory,
+  MoreTransactions,
+  RefreshDashboard,
+]);
 
 export type DashboardCommand = typeof DashboardCommand.Type;
 

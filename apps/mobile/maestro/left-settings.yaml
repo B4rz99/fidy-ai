@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: Going back after the CLI left Ajustes does not return to it
+---
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: "0%, 50%"
+          end: "90%, 50%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- waitForAnimationToEnd
+- assertNotVisible: "Cerrar sesión"
+- takeScreenshot: 05-left-settings
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "inicio"
+    timeout: 30000

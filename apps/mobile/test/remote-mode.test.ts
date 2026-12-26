@@ -18,6 +18,7 @@ import type { HostFailure } from "../cli/host";
 import { sendRemoteCommand } from "../cli/remote";
 import { Approve, FromAppFrame, Run, ToAppFrame } from "@/bridge/protocol";
 import { runBridge } from "@/bridge/remote";
+import { OpenedPage } from "@/commands/opened-page.fixture";
 import { postToFixture } from "@/commands/login-approval.fixture";
 import {
   type AppCommand,
@@ -33,6 +34,7 @@ import { Inicio, Movimientos } from "@/navigation/routes";
 import {
   Cancel,
   ProviderSheet,
+  ReopenWhatsApp,
   SheetDismissed,
   WaitingForWhatsApp,
   choosingLogin,
@@ -167,7 +169,7 @@ const bridgedApp = Effect.fn(function* (port: number) {
   ): Effect.Effect<AppState, HostFailure, HttpClient.HttpClient> =>
     sendRemoteCommand(command, { fixtureOrigin: server.fixtures, port });
 
-  return { server, remote };
+  return { server, remote, inApp };
 });
 
 const spendingLabels = ({ dashboard }: AppState): ReadonlyArray<string> =>
@@ -249,11 +251,21 @@ it.layer(
 
   it.effect("drives the WhatsApp login through the development bridge", () =>
     Effect.gen(function* () {
-      const { server, remote } = yield* bridgedApp(whatsAppBridgePort);
+      const { server, remote, inApp } = yield* bridgedApp(whatsAppBridgePort);
 
       const waiting = yield* remote(ContinueWithWhatsApp.make({ as: "dismiss" }));
 
       expect(Schema.is(WaitingForWhatsApp)(waiting.authentication)).toBe(true);
+
+      const inPhone = inApp(OpenedPage.use(({ latest }) => latest));
+
+      expect(Option.isNone(yield* inPhone)).toBe(true);
+
+      expect(yield* remote(ReopenWhatsApp.make({}))).toMatchObject({
+        authentication: waiting.authentication,
+        openedPage: Option.none(),
+      });
+      expect(Option.isSome(yield* inPhone)).toBe(true);
 
       expect((yield* remote(Cancel.make({}))).authentication).toEqual(choosingLogin);
 

@@ -1,22 +1,28 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
+import { type CategoryId, categoryIds } from "@fidy/server/client";
+import { Deferred, Effect, Fiber, Layer, Match, Option, Predicate, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Login, Logout, State, runCommand } from "@/commands/catalog";
+import { type AppServices, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
-import { ExternalPage, RecoveryClipboard } from "@/features/authentication/contract";
+import { RecoveryClipboard } from "@/features/authentication/contract";
+import { OpenedPage } from "@/commands/opened-page.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
+  type DashboardState,
   type FeedState,
+  FocusBar,
+  type FocusedBars,
   MoreTransactions,
+  RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { feedPageSize } from "@/features/dashboard/model";
+import { dashboardAtom, feedPageSize } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
-import { signedOut } from "@/session/contract";
+import { type SessionFailure, signedOut } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient, newPhone } from "@/runtime";
@@ -116,19 +122,22 @@ const appWith = (server: LocalServer, faults: Faults): Layer.Layer<HeadlessApp> 
     Layer.provideMerge(LoginApproval.layer(server.fixtures)),
     Layer.provideMerge(ProviderSheets.fixture),
     Layer.provideMerge(AppleSignIns.layer(server.fixtures)),
-    Layer.provideMerge(ExternalPage.memory),
+    Layer.provideMerge(OpenedPage.fixture),
     Layer.provideMerge(RecoveryClipboard.memory),
     Layer.provideMerge(newPhone),
     Layer.provideMerge(faultyClient(faults)),
     Layer.provide(Layer.succeed(ApiOrigin, server.api))
   );
 
-const seedHistory = (server: LocalServer): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
+const seedLedger = (
+  server: LocalServer,
+  ledger: string
+): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     return yield* postToFixture({
       client: yield* HttpClient.HttpClient,
       url: new URL("/seed", server.fixtures),
-      body: { as: "alice", ledger: "history" },
+      body: { as: "alice", ledger },
     }).pipe(Effect.as(true));
   }).pipe(Effect.orDie);
 
@@ -166,6 +175,24 @@ const faultyApp = Effect.gen(function* () {
     services: yield* Layer.build(appWith(server, faults)),
   };
 });
+
+const withDollarsAndHiddenBar = (state: DashboardState, hidden: CategoryId): DashboardState => {
+  if (!Predicate.isTagged(state, "Ready")) throw new Error(`Expected a summary, got ${state._tag}`);
+
+  const cards = state.summary.currencies.map((card) => ({
+    ...card,
+    bars: [
+      ...card.bars,
+      ...card.bars
+        .slice(0, 1)
+        .map((bar) => ({ ...bar, category: { ...bar.category, id: hidden } })),
+    ],
+  }));
+
+  const dollars = cards.map((card) => ({ ...card, currency: "USD" as const }));
+
+  return { ...state, summary: { ...state.summary, currencies: [...cards, ...dollars] } };
+};
 
 const switchToBob = Effect.gen(function* () {
   const owner = yield* WebSessionOwner;
@@ -286,11 +313,105 @@ it.layer(
     })
   );
 
+  it.effect("refreshing recovers each part of Inicio whose read failed", () =>
+    Effect.gen(function* () {
+      const { faults, services } = yield* faultyApp;
+
+      yield* Effect.gen(function* () {
+        const fresh = yield* runCommand(Login.make({ as: "alice" }));
+
+        yield* Ref.set(faults.unavailable, true);
+        yield* Ref.set(faults.historyUnavailable, true);
+
+        const failed = yield* runCommand(RefreshDashboard.make({}));
+
+        expect(failed.dashboard).toEqual({ ...fresh.dashboard, refreshFailed: true });
+        expect(failed.feed).toEqual({ ...fresh.feed, refreshFailed: true });
+
+        yield* Ref.set(faults.unavailable, false);
+
+        const summaryRead = yield* runCommand(RefreshDashboard.make({}));
+
+        expect(summaryRead.dashboard).toEqual(fresh.dashboard);
+        expect(summaryRead.feed).toEqual(failed.feed);
+
+        yield* Ref.set(faults.historyUnavailable, false);
+
+        expect((yield* runCommand(RefreshDashboard.make({}))).feed).toEqual(fresh.feed);
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("focuses only a bar that Inicio draws, one at a time, until the card has no bars", () =>
+    Effect.gen(function* () {
+      const { server, services } = yield* faultyApp;
+      const { restaurantes, mercado, salud } = categoryIds;
+
+      const focus = (
+        currency: "COP" | "USD",
+        category: CategoryId
+      ): Effect.Effect<FocusedBars, SessionFailure, AppServices> =>
+        Effect.map(
+          runCommand(FocusBar.make({ bar: { currency, category } })),
+          ({ focusedBars }) => focusedBars
+        );
+
+      expect(yield* seedLedger(server, "full")).toBe(true);
+
+      yield* Effect.gen(function* () {
+        expect(yield* focus("COP", restaurantes)).toEqual({});
+
+        yield* runCommand(Login.make({ as: "alice" }));
+
+        expect(yield* focus("COP", restaurantes)).toEqual({ COP: restaurantes });
+        expect(yield* focus("COP", salud)).toEqual({ COP: restaurantes });
+        expect(yield* focus("USD", restaurantes)).toEqual({ COP: restaurantes });
+        expect(yield* focus("COP", mercado)).toEqual({ COP: mercado });
+        expect((yield* runCommand(RefreshDashboard.make({}))).focusedBars).toEqual({
+          COP: mercado,
+        });
+        expect(yield* focus("COP", mercado)).toEqual({});
+
+        yield* focus("COP", mercado);
+        yield* runCommand(SelectPeriod.make({ period: "last-month" }));
+
+        expect(
+          (yield* runCommand(SelectPeriod.make({ period: "this-month" }))).focusedBars
+        ).toEqual({});
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("each Currency keeps its own focused bar, never one behind the bar limit", () =>
+    Effect.gen(function* () {
+      const { server, services } = yield* faultyApp;
+      const { restaurantes, mercado, salud } = categoryIds;
+
+      expect(yield* seedLedger(server, "full")).toBe(true);
+
+      yield* Effect.gen(function* () {
+        const { dashboard } = yield* runCommand(Login.make({ as: "alice" }));
+        const registry = yield* (yield* WebSessionOwner).registry;
+
+        registry.set(dashboardAtom, withDollarsAndHiddenBar(dashboard, salud));
+
+        yield* runCommand(FocusBar.make({ bar: { currency: "COP", category: mercado } }));
+        yield* runCommand(FocusBar.make({ bar: { currency: "USD", category: restaurantes } }));
+
+        const state = yield* runCommand(
+          FocusBar.make({ bar: { currency: "USD", category: salud } })
+        );
+
+        expect(state.focusedBars).toEqual({ COP: mercado, USD: restaurantes });
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
   it.effect("keeps the loaded history and retries an older page that failed", () =>
     Effect.gen(function* () {
       const { faults, server, services } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -312,7 +433,7 @@ it.layer(
     Effect.gen(function* () {
       const { server, services } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         const first = loaded((yield* runCommand(Login.make({ as: "alice" }))).feed);
@@ -334,7 +455,7 @@ it.layer(
     Effect.gen(function* () {
       const { faults, server, services, users } = yield* faultyApp;
 
-      expect(yield* seedHistory(server)).toBe(true);
+      expect(yield* seedLedger(server, "history")).toBe(true);
 
       yield* Effect.gen(function* () {
         yield* runCommand(Login.make({ as: "alice" }));

@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import type { HttpClient } from "effect/http";
@@ -51,7 +51,11 @@ const apiOrigin = __DEV__
 const httpClient: Layer.Layer<HttpClient.HttpClient> = fetchHttpClient(globalThis.fetch);
 
 const routerNavigator = Navigator.layer((route) =>
-  Effect.sync(() => router.navigate(routeHref(route)))
+  Effect.sync(() => {
+    if (!Predicate.isTagged(route, "ajustes") && router.canDismiss()) router.dismissAll();
+
+    router.navigate(routeHref(route));
+  })
 );
 
 export const nativeApp: Layer.Layer<NativeApp> = developmentBridge.pipe(

@@ -120,3 +120,4 @@ nothing the navigator does can stop it. Headlessly, `biometrics.fixture.ts` play
 
 Commands: `unlock`, `offer <accept|decline>`, `protection <on|off>`, `presence
 <active|inactive|background>`, and headless only `sensor <match|mismatch|cancel|wait|unenrolled>`.
+`open ajustes` opens Ajustes and `open` with any tab leaves it.

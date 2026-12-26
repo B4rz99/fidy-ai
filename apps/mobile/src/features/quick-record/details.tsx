@@ -1,22 +1,22 @@
-import type { Category, CategoryId } from "@fidy/server/client";
+import {
+  type Category,
+  type CategoryId,
+  maximumCounterpartyLength,
+  maximumTransactionNotesLength,
+} from "@fidy/server/client";
 import { Option } from "effect";
 import { type JSX, type RefCallback, useState } from "react";
 import { TextInput, View } from "react-native";
 import { categoryTone } from "@/ui/category-tone";
 import { Control } from "@/ui/control";
+import { NoticeView } from "@/ui/notice";
 import { Popup } from "@/ui/popup";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, rounded, spacing, typography } from "@/ui/tokens";
 import { Calendar } from "./calendar";
-import {
-  type Day,
-  type Draft,
-  type DraftChanges,
-  maximumCounterpartyLength,
-  maximumNotesLength,
-} from "./contract";
-import { type Detail, automatic, categoryText, detailLabels } from "./presentation";
+import type { Day, Detail, Draft, DraftChanges } from "./contract";
+import { automatic, categoryText, detailLabels } from "./presentation";
 
 const pillText = { fontSize: 14, lineHeight: 20 } as const;
 
@@ -158,6 +158,7 @@ type DetailBodyProps = Readonly<{
   detail: Detail;
   draft: Draft;
   categories: ReadonlyArray<Category>;
+  categoriesFailed: boolean;
   today: Day;
   onEdit: (changes: DraftChanges) => void;
   onClose: () => void;
@@ -168,18 +169,27 @@ const detailBodies: Readonly<Record<Detail, (props: DetailBodyProps) => JSX.Elem
     <Calendar
       day={Option.getOrElse(draft.day, () => today)}
       today={today}
-      onChoose={(day) => onEdit({ day: day === today ? Option.none() : Option.some(day) })}
+      onChoose={(day) => onEdit({ day: Option.some(day) })}
     />
   ),
-  category: ({ draft, categories, onEdit, onClose }) => (
-    <CategoryPills
-      chosen={draft.category}
-      categories={categories}
-      onChoose={(category) => {
-        onEdit({ category });
-        onClose();
-      }}
-    />
+  category: ({ draft, categories, categoriesFailed, onEdit, onClose }) => (
+    <View style={{ gap: spacing.md }}>
+      <CategoryPills
+        chosen={draft.category}
+        categories={categories}
+        onChoose={(category) => {
+          onEdit({ category });
+          onClose();
+        }}
+      />
+      {categoriesFailed ? (
+        <NoticeView
+          tone="error"
+          title="No pudimos cargar las categorías"
+          body="Revisa tu conexión y vuelve a abrir esta ventana."
+        />
+      ) : null}
+    </View>
   ),
   counterparty: ({ draft, onEdit }) => (
     <DetailInput
@@ -195,7 +205,7 @@ const detailBodies: Readonly<Record<Detail, (props: DetailBodyProps) => JSX.Elem
       label={detailLabels.notes}
       initial={draft.notes}
       lines={notesLines}
-      maxLength={maximumNotesLength}
+      maxLength={maximumTransactionNotesLength}
       onChange={(notes) => onEdit({ notes })}
     />
   ),

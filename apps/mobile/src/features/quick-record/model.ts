@@ -10,8 +10,9 @@ import {
 } from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { retryLimited } from "@/transport/limits";
-import { draftMoney, groupAmount, signedAmount } from "./amount";
+import { draftMoney, groupAmount, signedMoney } from "./amount";
 import {
+  type Detail,
   type Draft,
   type DraftChanges,
   Editing,
@@ -26,11 +27,24 @@ import {
 } from "./contract";
 import { dayAt, startOfDay } from "./day";
 
-export const quickRecordAtom = Atom.make<QuickRecordState>({
+type Update = (state: QuickRecordState) => Partial<QuickRecordState>;
+
+const nothingRecorded: QuickRecordState = {
   draft: emptyDraft,
+  opened: Option.none(),
   progress: Editing.make({}),
   categories: [],
-}).pipe(Atom.keepAlive);
+  categoriesFailed: false,
+};
+
+export const quickRecordAtom: Atom.Writable<QuickRecordState, Update> = Atom.writable(
+  () => nothingRecorded,
+  (context, update: Update) => {
+    const state = context.get(quickRecordAtom);
+
+    context.setSelf({ ...state, ...update(state) });
+  }
+).pipe(Atom.keepAlive);
 
 type Deps = Readonly<{
   owner: WebSessionOwner["Service"];
@@ -40,16 +54,8 @@ type Deps = Readonly<{
 
 type Registry = AtomRegistry.AtomRegistry;
 
-const change = (
-  { owner }: Deps,
-  registry: Registry,
-  update: (state: QuickRecordState) => Partial<QuickRecordState>
-): Effect.Effect<void> =>
-  Effect.suspend(() => {
-    const state = registry.get(quickRecordAtom);
-
-    return owner.writeIfCurrent(registry, quickRecordAtom, { ...state, ...update(state) });
-  });
+const change = ({ owner }: Deps, registry: Registry, update: Update): Effect.Effect<void> =>
+  owner.writeIfCurrent(registry, quickRecordAtom, update);
 
 const isRecording = (registry: Registry): boolean =>
   Predicate.isTagged(registry.get(quickRecordAtom).progress, "Recording");
@@ -76,68 +82,62 @@ const occurredAt = (day: Draft["day"], timeZone: string): Effect.Effect<DateTime
 const written = (text: string): Option.Option<string> =>
   Option.liftPredicate(text.trim(), (trimmed) => trimmed !== "");
 
-const isRefusal = (failure: unknown): boolean =>
-  ["NotFound", "ValidationFailed", "ResourceLimited", "BearerMissing"].some((tag) =>
-    Predicate.isTagged(failure, tag)
-  );
+type Create = LedgerClient["transactions"]["createTransaction"];
+
+type CreateFailure = Effect.Error<ReturnType<Create>>;
+
+const refusals: ReadonlyArray<string> = [
+  "BearerMissing",
+  "ConsentRequired",
+  "NotFound",
+  "PaywallRequired",
+  "QuotaExhausted",
+  "ResourceLimited",
+  "ScopeMissing",
+  "UserActionRequired",
+  "ValidationFailed",
+] satisfies ReadonlyArray<CreateFailure["_tag"]>;
 
 const send = (
   deps: Deps,
   registry: Registry,
-  payload: Parameters<LedgerClient["transactions"]["createTransaction"]>[0]["payload"]
+  { payload, locale }: Readonly<{ payload: Parameters<Create>[0]["payload"]; locale: string }>
 ): Effect.Effect<void> => {
   const finish = (progress: Progress): Effect.Effect<void> =>
     change(deps, registry, () => ({ progress }));
 
-  return retryLimited(deps.client.transactions.createTransaction({ payload })).pipe(
-    Effect.flatMap(({ data }) =>
-      change(deps, registry, ({ draft }) => ({
-        draft: emptyDraft,
-        progress: Recorded.make({ id: data.id, amount: signedAmount(draft) }),
-      }))
+  const whileSameSession = Effect.flatMap(deps.owner.registry, (current) =>
+    current === registry
+      ? Effect.asSome(deps.client.transactions.createTransaction({ payload }))
+      : Effect.succeedNone
+  );
+
+  return retryLimited(whileSameSession).pipe(
+    Effect.map(Option.map(({ data }) => data)),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.void,
+        onSome: (transaction) =>
+          change(deps, registry, () => ({
+            draft: emptyDraft,
+            progress: Recorded.make({ amount: signedMoney({ transaction, locale }) }),
+          })),
+      })
     ),
     Effect.onInterrupt(() => finish(Uncertain.make({}))),
     Effect.andThen(deps.reload),
     Effect.catchIf(isUnauthenticatedError, () => Effect.asVoid(deps.owner.endIfCurrent(registry))),
     Effect.catch((failure) =>
       Effect.logWarning("The Transaction was not recorded", failureDiagnostic(failure)).pipe(
-        Effect.andThen(finish(isRefusal(failure) ? Refused.make({}) : Uncertain.make({})))
+        Effect.andThen(
+          refusals.includes(failure._tag)
+            ? finish(Refused.make({}))
+            : Effect.andThen(finish(Uncertain.make({})), deps.reload)
+        )
       )
     )
   );
 };
-
-const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) {
-  const registry = yield* deps.owner.registry;
-
-  if (isRecording(registry)) return;
-
-  const { draft } = registry.get(quickRecordAtom);
-  const money = draftMoney(draft);
-
-  if (Option.isNone(money)) {
-    return yield* change(deps, registry, () => ({ progress: MissingAmount.make({}) }));
-  }
-
-  yield* change(deps, registry, () => ({ progress: Recording.make({}) }));
-
-  if (isUserUnavailable(registry)) yield* deps.owner.state;
-
-  const user = signedIn(registry);
-
-  if (Option.isNone(user)) {
-    return yield* change(deps, registry, () => ({ progress: Refused.make({}) }));
-  }
-
-  yield* send(deps, registry, {
-    money: money.value,
-    direction: draft.direction,
-    occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
-    categoryId: draft.category,
-    counterparty: written(draft.counterparty),
-    notes: written(draft.notes),
-  });
-});
 
 const loadCategories = Effect.fn("QuickRecordModel.loadCategories")(function* (deps: Deps) {
   const registry = yield* deps.owner.registry;
@@ -147,12 +147,74 @@ const loadCategories = Effect.fn("QuickRecordModel.loadCategories")(function* (d
   if (registry.get(quickRecordAtom).categories.length > 0) return;
 
   yield* retryLimited(deps.client.categories.listCategories()).pipe(
-    Effect.flatMap(({ data: categories }) => change(deps, registry, () => ({ categories }))),
+    Effect.flatMap(({ data: categories }) =>
+      change(deps, registry, () => ({ categories, categoriesFailed: false }))
+    ),
     Effect.catchIf(isUnauthenticatedError, () => Effect.asVoid(deps.owner.endIfCurrent(registry))),
     Effect.catch((failure) =>
-      Effect.logWarning("The Categories were not read", failureDiagnostic(failure))
+      Effect.logWarning("The Categories were not read", failureDiagnostic(failure)).pipe(
+        Effect.andThen(change(deps, registry, () => ({ categoriesFailed: true })))
+      )
     )
   );
+});
+
+const openDetail = Effect.fn("QuickRecordModel.openDetail")(function* (
+  deps: Deps,
+  detail: Option.Option<Detail>
+) {
+  const registry = yield* deps.owner.registry;
+
+  if (isRecording(registry)) return;
+
+  yield* change(deps, registry, () => ({ opened: detail }));
+
+  if (Option.contains(detail, "category")) yield* loadCategories(deps);
+});
+
+const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) {
+  const registry = yield* deps.owner.registry;
+
+  const { draft, progress } = registry.get(quickRecordAtom);
+
+  if (Predicate.isTagged(progress, "Recording") || Predicate.isTagged(progress, "Recorded")) return;
+
+  const money = draftMoney(draft);
+
+  if (Option.isNone(money)) {
+    return yield* change(deps, registry, () => ({ progress: MissingAmount.make({}) }));
+  }
+
+  yield* change(deps, registry, () => ({
+    opened: Option.none(),
+    progress: Recording.make({}),
+  }));
+
+  if (isUserUnavailable(registry)) {
+    yield* deps.owner.state.pipe(
+      Effect.onInterrupt(() => change(deps, registry, () => ({ progress: Editing.make({}) })))
+    );
+
+    if ((yield* deps.owner.registry) !== registry) return;
+  }
+
+  const user = signedIn(registry);
+
+  if (Option.isNone(user)) {
+    return yield* change(deps, registry, () => ({ progress: Refused.make({}) }));
+  }
+
+  yield* send(deps, registry, {
+    locale: user.value.locale,
+    payload: {
+      money: money.value,
+      direction: draft.direction,
+      occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
+      categoryId: draft.category,
+      counterparty: written(draft.counterparty),
+      notes: written(draft.notes),
+    },
+  });
 });
 
 export class QuickRecordModel extends Context.Service<
@@ -160,6 +222,7 @@ export class QuickRecordModel extends Context.Service<
   {
     readonly state: Effect.Effect<QuickRecordState>;
     readonly edit: (changes: DraftChanges) => Effect.Effect<void>;
+    readonly openDetail: (detail: Option.Option<Detail>) => Effect.Effect<void>;
     readonly record: Effect.Effect<void>;
     readonly loadCategories: Effect.Effect<void>;
   }
@@ -175,6 +238,7 @@ export class QuickRecordModel extends Context.Service<
         Effect.withSpan("QuickRecordModel.state")
       ),
       edit: (changes) => editDraft(deps, changes),
+      openDetail: (detail) => openDetail(deps, detail),
       record: recordDraft(deps),
       loadCategories: loadCategories(deps),
     });

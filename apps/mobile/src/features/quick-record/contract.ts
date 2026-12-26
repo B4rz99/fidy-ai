@@ -1,9 +1,11 @@
-import { Category, CategoryId, Direction, TransactionId } from "@fidy/server/client";
+import {
+  Category,
+  CategoryId,
+  Direction,
+  maximumCounterpartyLength,
+  maximumTransactionNotesLength,
+} from "@fidy/server/client";
 import { DateTime, Option, Schema, Struct } from "effect";
-
-export const maximumCounterpartyLength = 120;
-
-export const maximumNotesLength = 500;
 
 const TypedAmount = Schema.String.check(
   Schema.isPattern(/^(?:\d{0,12}|\d{1,3}(?:\.\d{3}){1,3})(?:,\d{0,2})?$/u)
@@ -25,7 +27,7 @@ export const Draft = Schema.Struct({
   day: Schema.OptionFromNullOr(Day),
   category: Schema.OptionFromNullOr(CategoryId),
   counterparty: Schema.String.check(Schema.isMaxLength(maximumCounterpartyLength)),
-  notes: Schema.String.check(Schema.isMaxLength(maximumNotesLength)),
+  notes: Schema.String.check(Schema.isMaxLength(maximumTransactionNotesLength)),
 });
 
 export type Draft = typeof Draft.Type;
@@ -50,7 +52,6 @@ export const Refused = Schema.TaggedStruct("Refused", {});
 export const Uncertain = Schema.TaggedStruct("Uncertain", {});
 
 export const Recorded = Schema.TaggedStruct("Recorded", {
-  id: TransactionId,
   amount: Schema.String,
 });
 
@@ -65,10 +66,16 @@ export const Progress = Schema.Union([
 
 export type Progress = typeof Progress.Type;
 
+export const Detail = Schema.Literals(["day", "category", "counterparty", "notes"]);
+
+export type Detail = typeof Detail.Type;
+
 export const QuickRecordState = Schema.Struct({
   draft: Draft,
+  opened: Schema.OptionFromNullOr(Detail),
   progress: Progress,
   categories: Schema.Array(Category),
+  categoriesFailed: Schema.Boolean,
 });
 
 export type QuickRecordState = typeof QuickRecordState.Type;
@@ -81,4 +88,8 @@ export const EditDraft = Schema.TaggedStruct("draft", { changes: DraftChanges })
 
 export const RecordDraft = Schema.TaggedStruct("record", {});
 
-export const QuickRecordCommand = Schema.Union([EditDraft, RecordDraft]);
+export const OpenDetail = Schema.TaggedStruct("detail", {
+  detail: Schema.OptionFromNullOr(Detail),
+});
+
+export const QuickRecordCommand = Schema.Union([EditDraft, OpenDetail, RecordDraft]);

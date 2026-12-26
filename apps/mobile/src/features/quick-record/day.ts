@@ -55,7 +55,7 @@ const firstOfMonth = (day: Day): Day => `${day.slice(0, "YYYY-MM".length)}-01`;
 export const monthFrom = ({ day, months }: Readonly<{ day: Day; months: number }>): Day =>
   calendarDate(firstOfMonth(day)).pipe(DateTime.add({ months }), DateTime.formatIsoDateUtc);
 
-export type CalendarMonth = Readonly<{
+type CalendarMonth = Readonly<{
   title: string;
   blanks: number;
   days: ReadonlyArray<Readonly<{ day: Day; number: number }>>;

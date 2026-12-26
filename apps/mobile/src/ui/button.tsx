@@ -42,7 +42,7 @@ export const Button = ({
 }: Readonly<
   { label: string; kind: ButtonKind } & Pick<
     ComponentProps<typeof Control>,
-    "testID" | "onPress" | "onLayout"
+    "testID" | "disabled" | "accessibilityState" | "onPress" | "onLayout"
   >
 >): JSX.Element => {
   const palette = usePalette();

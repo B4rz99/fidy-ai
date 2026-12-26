@@ -1,4 +1,4 @@
-import { Effect, Match, Predicate, Schema } from "effect";
+import { Effect, Match, Option, Predicate, Schema } from "effect";
 import { AppLockCommand, AppLockState } from "@/features/app-lock/contract";
 import { AppLockModel } from "@/features/app-lock/model";
 import {
@@ -99,7 +99,9 @@ const settle = Effect.gen(function* () {
 
   if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
 
-  if (Predicate.isTagged(route, "registrar")) yield* quickRecord.loadCategories;
+  yield* Predicate.isTagged(route, "registrar")
+    ? quickRecord.loadCategories
+    : quickRecord.openDetail(Option.none());
 
   return {
     dashboard: yield* dashboard.state,
@@ -177,6 +179,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       more: () => dashboard.loadMore,
       refresh: () => dashboard.reload,
       draft: ({ changes }) => quickRecord.edit(changes),
+      detail: ({ detail }) => quickRecord.openDetail(detail),
       record: () => quickRecord.record,
     })
   );

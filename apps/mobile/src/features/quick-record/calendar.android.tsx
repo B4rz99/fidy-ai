@@ -59,12 +59,14 @@ const DayButton = ({
   day,
   number,
   selected,
+  isToday,
   disabled,
   onPress,
 }: Readonly<{
   day: Day;
   number: number;
   selected: boolean;
+  isToday: boolean;
   disabled: boolean;
   onPress: () => void;
 }>): JSX.Element => {
@@ -76,7 +78,7 @@ const DayButton = ({
   return (
     <Control
       accessibilityRole="button"
-      accessibilityLabel={fullDayLabel(day)}
+      accessibilityLabel={isToday ? `Hoy, ${fullDayLabel(day)}` : fullDayLabel(day)}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -95,7 +97,10 @@ const DayButton = ({
         variant="body"
         tone="primary"
         maxFontSizeMultiplier={largestCellScale}
-        style={selected ? { color: palette.onPrimary, fontFamily: fontFamily.semibold } : null}
+        style={[
+          selected || isToday ? { fontFamily: fontFamily.semibold } : null,
+          selected ? { color: palette.onPrimary } : null,
+        ]}
       >
         {number}
       </Text>
@@ -148,6 +153,7 @@ export const Calendar = ({ day, today, onChoose }: CalendarProps): JSX.Element =
               day={each}
               number={number}
               selected={each === day}
+              isToday={each === today}
               disabled={each > today}
               onPress={() => onChoose(each)}
             />

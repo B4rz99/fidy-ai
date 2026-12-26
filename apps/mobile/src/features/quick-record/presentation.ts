@@ -1,9 +1,7 @@
 import type { Category } from "@fidy/server/client";
 import { Option } from "effect";
 import { categoryEmoji } from "@/ui/category-tone";
-import type { Draft } from "./contract";
-
-export type Detail = "day" | "category" | "counterparty" | "notes";
+import type { Detail, Draft } from "./contract";
 
 export const detailLabels: Readonly<Record<Detail, string>> = {
   day: "Fecha",

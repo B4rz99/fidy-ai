@@ -173,7 +173,13 @@ it.layer(
         dashboard: DashboardSignedOut.make({}),
         feed: FeedSignedOut.make({}),
         focusedBars: {},
-        quickRecord: { draft: emptyDraft, progress: Editing.make({}), categories: [] },
+        quickRecord: {
+          draft: emptyDraft,
+          opened: Option.none(),
+          progress: Editing.make({}),
+          categories: [],
+          categoriesFailed: false,
+        },
         openedPage: Option.none(),
       });
 
@@ -227,12 +233,13 @@ it.layer(
           },
         }),
       });
+      expect(yield* fidyApp(server, socket, ["detail", "price"])).toMatchObject({ code: 2 });
       expect(yield* fidyApp(server, socket, ["draft", "--amount", "45.5"])).toMatchObject({
         code: 2,
       });
       expect(yield* fidyApp(server, socket, ["record"])).toMatchObject({
         output: Option.some({
-          quickRecord: { draft: emptyDraft, progress: { amount: "+COP 45.000,5" } },
+          quickRecord: { draft: emptyDraft, progress: { amount: "+COP 45.000,50" } },
           feed: { rows: [{ amount: "COP 45.000,50", direction: "inflow" }] },
         }),
       });

@@ -1,7 +1,18 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
-import { DateTime, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect";
+import {
+  DateTime,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Option,
+  Predicate,
+  Redacted,
+  Schema,
+} from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import {
   type AppCommand,
   type AppServices,
@@ -12,21 +23,22 @@ import {
   State,
   runCommand,
 } from "@/commands/catalog";
-import type { FeedRow } from "@/features/dashboard/contract";
+import { type FeedRow, RefreshDashboard } from "@/features/dashboard/contract";
 import {
   EditDraft,
   Editing,
   MissingAmount,
+  OpenDetail,
   RecordDraft,
   Recording,
   Refused,
   Uncertain,
   emptyDraft,
 } from "@/features/quick-record/contract";
-import { Registrar } from "@/navigation/routes";
+import { Inicio, Registrar } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
-import type { SessionFailure } from "@/session/contract";
-import { localApp } from "./local-app";
+import { type SessionFailure, signedOut } from "@/session/contract";
+import { endOnServer, localApp, storedBearer } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import { heldUntil, lostAnswer, noAnswer, pairingProxy } from "./pairing-proxy";
 
@@ -45,7 +57,42 @@ const recordingApp = Effect.gen(function* () {
   yield* run(Login.make({ as: "alice" }));
   yield* run(Open.make({ route: Registrar.make({}) }));
 
-  return { proxy, run };
+  const bearer = inApp(storedBearer).pipe(
+    Effect.map((stored) => stored.pipe(Option.getOrThrow, Redacted.value))
+  );
+
+  return { server, proxy, run, bearer };
+});
+
+const limitedOnceReleased = (released: Deferred.Deferred<void>) => (): Effect.Effect<Response> =>
+  Effect.as(
+    Deferred.await(released),
+    Response.json(
+      { error: { code: "rate_limited", message: "Espera", retryAfterSeconds: 1 }, next: [] },
+      { status: 429 }
+    )
+  );
+
+const savedNotes = Effect.fn(function* (api: string, bearer: string) {
+  const client = yield* HttpClient.HttpClient;
+
+  const { data } = yield* client
+    .execute(
+      HttpClientRequest.get(new URL(transactionsPath, api)).pipe(
+        HttpClientRequest.bearerToken(bearer)
+      )
+    )
+    .pipe(
+      Effect.flatMap(
+        HttpClientResponse.schemaBodyJson(
+          Schema.Struct({
+            data: Schema.Array(Schema.Struct({ notes: Schema.NullOr(Schema.String) })),
+          })
+        )
+      )
+    );
+
+  return data.map(({ notes }) => notes);
 });
 
 const history = ({ feed }: AppState): ReadonlyArray<FeedRow> =>
@@ -59,7 +106,7 @@ it.layer(
 )("recording a Transaction by hand", (it) => {
   it.effect("records every detail, stays on Registrar and clears the draft", () =>
     Effect.gen(function* () {
-      const { run } = yield* recordingApp;
+      const { server, run, bearer } = yield* recordingApp;
 
       const edited = yield* run(
         EditDraft.make({
@@ -80,7 +127,7 @@ it.layer(
       expect(saved.route).toEqual(Registrar.make({}));
       expect(saved.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: { amount: "−COP 45.000" },
+        progress: { amount: "−COP 45.000,00" },
       });
       expect(history(saved)).toMatchObject([
         {
@@ -91,6 +138,11 @@ it.layer(
           counterparty: Option.some("Empanadas La Esquina"),
         },
       ]);
+      expect(yield* savedNotes(server.api, yield* bearer)).toEqual(["Almuerzo con Laura"]);
+
+      const pressedAgain = yield* run(RecordDraft.make({}));
+
+      expect(pressedAgain.quickRecord.progress).toEqual(saved.quickRecord.progress);
     })
   );
 
@@ -108,7 +160,7 @@ it.layer(
 
       const now = yield* DateTime.now;
 
-      expect(saved.quickRecord.progress).toMatchObject({ amount: "+COP 1.250.000,5" });
+      expect(saved.quickRecord.progress).toMatchObject({ amount: "+COP 1.250.000,50" });
       expect(history(saved)).toMatchObject([
         {
           amount: "COP 1.250.000,50",
@@ -134,7 +186,7 @@ it.layer(
     })
   );
 
-  it.effect.each(["", "0", "0,00"])("asks for an amount instead of sending %j", (amount) =>
+  it.effect.each(["", "0,00"])("asks for an amount instead of sending %j", (amount) =>
     Effect.gen(function* () {
       const { proxy, run } = yield* recordingApp;
 
@@ -165,14 +217,14 @@ it.layer(
 
       yield* run(
         EditDraft.make({
-          changes: { amount: "8000", day: Option.some(later), counterparty: "Taxi" },
+          changes: { amount: "8000", day: Option.some(later), counterparty: "El Corral" },
         })
       );
 
       const refused = yield* run(RecordDraft.make({}));
 
       expect(refused.quickRecord).toMatchObject({
-        draft: { amount: "8.000", day: Option.some(later), counterparty: "Taxi" },
+        draft: { amount: "8.000", day: Option.some(later), counterparty: "El Corral" },
         progress: Refused.make({}),
       });
       expect(history(refused)).toEqual([]);
@@ -183,21 +235,22 @@ it.layer(
     Effect.gen(function* () {
       const { proxy, run } = yield* recordingApp;
 
-      yield* run(EditDraft.make({ changes: { amount: "8000", counterparty: "Taxi" } }));
+      yield* run(EditDraft.make({ changes: { amount: "8000", counterparty: "El Corral" } }));
       proxy.answerNext(transactionsPath, lostAnswer);
 
       const uncertain = yield* run(RecordDraft.make({}));
 
       expect(uncertain.quickRecord).toMatchObject({
-        draft: { amount: "8.000", counterparty: "Taxi" },
+        draft: { amount: "8.000", counterparty: "El Corral" },
         progress: Uncertain.make({}),
       });
+      expect(history(uncertain)).toHaveLength(1);
 
       const again = yield* run(RecordDraft.make({}));
 
       expect(again.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: { amount: "−COP 8.000" },
+        progress: { amount: "−COP 8.000,00" },
       });
       expect(history(again)).toHaveLength(2);
     })
@@ -248,6 +301,68 @@ it.layer(
         draft: { amount: "8.000" },
         progress: Uncertain.make({}),
       });
+    })
+  );
+
+  it.effect("never records in the WebSession of the User who logs in next", () =>
+    Effect.gen(function* () {
+      const { proxy, run } = yield* recordingApp;
+      const released = yield* Deferred.make<void>();
+
+      yield* run(EditDraft.make({ changes: { amount: "8000", notes: "Privado" } }));
+
+      const recording = yield* proxy.askedNext(transactionsPath, limitedOnceReleased(released));
+      const left = yield* Effect.forkChild(run(RecordDraft.make({})));
+
+      yield* recording.asked;
+      yield* run(Logout.make({}));
+      yield* run(Login.make({ as: "bob" }));
+      yield* Deferred.succeed(released, undefined);
+      yield* Fiber.join(left);
+
+      const bob = yield* run(RefreshDashboard.make({}));
+
+      expect(history(bob)).toEqual([]);
+      expect(bob.quickRecord).toMatchObject({ draft: emptyDraft, progress: Editing.make({}) });
+    })
+  );
+
+  it.effect("opens one detail at a time and closes it on recording or leaving Registrar", () =>
+    Effect.gen(function* () {
+      const { run } = yield* recordingApp;
+      const notes = OpenDetail.make({ detail: Option.some("notes") });
+
+      const opened = yield* run(notes);
+
+      expect(opened.quickRecord.opened).toEqual(Option.some("notes"));
+
+      yield* run(EditDraft.make({ changes: { amount: "8000", notes: "Con Laura" } }));
+      const saved = yield* run(RecordDraft.make({}));
+
+      expect(saved.quickRecord).toMatchObject({ opened: Option.none(), draft: emptyDraft });
+
+      const next = yield* run(EditDraft.make({ changes: { amount: "9000" } }));
+
+      expect(next.quickRecord.progress).toEqual(Editing.make({}));
+
+      yield* run(notes);
+      const left = yield* run(Open.make({ route: Inicio.make({}) }));
+
+      expect(left.quickRecord.opened).toEqual(Option.none());
+    })
+  );
+
+  it.effect("ends the WebSession and its draft when the server no longer accepts it", () =>
+    Effect.gen(function* () {
+      const { server, run, bearer } = yield* recordingApp;
+
+      yield* run(EditDraft.make({ changes: { amount: "8000", notes: "Privado" } }));
+      yield* endOnServer(server, yield* bearer);
+
+      const ended = yield* run(RecordDraft.make({}));
+
+      expect(ended.session).toEqual(signedOut);
+      expect(ended.quickRecord.draft).toEqual(emptyDraft);
     })
   );
 

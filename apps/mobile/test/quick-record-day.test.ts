@@ -14,12 +14,13 @@ it("uses the day of the User's time zone when UTC is already on the next one", (
 });
 
 it.each([
-  [Option.none(), "Hoy"],
-  [Option.some("2026-12-31"), "Ayer"],
-  [Option.some("2026-12-30"), "30 de dic de 2026"],
-  [Option.some("2027-01-01"), "Hoy"],
-])("names the chosen day %o as %s on January 1", (chosen, label) => {
-  expect(dayLabel({ chosen, today: "2027-01-01" })).toBe(label);
+  [Option.none(), "2027-01-01", "Hoy"],
+  [Option.some("2027-01-01"), "2027-01-01", "Hoy"],
+  [Option.some("2026-12-31"), "2027-01-01", "Ayer"],
+  [Option.some("2026-12-30"), "2027-01-01", "30 de dic de 2026"],
+  [Option.some("2026-12-20"), "2026-12-26", "20 de dic"],
+])("names the chosen day %o on %s as %s", (chosen, today, label) => {
+  expect(dayLabel({ chosen, today })).toBe(label);
 });
 
 it("lays out a leap February from its first weekday", () => {

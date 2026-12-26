@@ -44,7 +44,13 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { DraftChanges, EditDraft, RecordDraft } from "@/features/quick-record/contract";
+import {
+  Detail,
+  DraftChanges,
+  EditDraft,
+  OpenDetail,
+  RecordDraft,
+} from "@/features/quick-record/contract";
 import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { failureDiagnostic } from "@/transport/diagnostics";
@@ -76,6 +82,7 @@ const usage = `Usage:
   fidy-app [--remote] draft [--type <outflow|inflow>] [--amount <45.000,50>]
     [--date <YYYY-MM-DD|today>] [--category <CategoryId|automatic>]
     [--counterparty <text>] [--notes <text>]
+  fidy-app [--remote] detail <day|category|counterparty|notes|close>
   fidy-app [--remote] record
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
@@ -154,6 +161,15 @@ const commandParsers = new Map<string, CommandParser>([
   ["copy-recovery-code", always(CopyRecoveryCode.make({}))],
   ["refresh", always(RefreshDashboard.make({}))],
   ["record", always(RecordDraft.make({}))],
+  [
+    "detail",
+    ([, value]): Option.Option<AppCommand> =>
+      value === "close"
+        ? Option.some(OpenDetail.make({ detail: Option.none() }))
+        : argument(Detail, value).pipe(
+            Option.map((detail) => OpenDetail.make({ detail: Option.some(detail) }))
+          ),
+  ],
   [
     "open",
     ([, value]): Option.Option<AppCommand> =>

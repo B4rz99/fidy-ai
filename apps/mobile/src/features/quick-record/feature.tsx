@@ -1,12 +1,14 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, type Option } from "effect";
 import { Atom } from "effect/reactivity";
 import type { JSX } from "react";
 import { appLockAtom } from "@/features/app-lock/model";
 import { DashboardModel } from "@/features/dashboard/model";
 import { run } from "@/native/app-runtime";
+import { Navigator } from "@/navigation/navigator";
+import { Inicio } from "@/navigation/routes";
 import { sessionAtom } from "@/session/owner";
-import type { DraftChanges } from "./contract";
+import type { Detail, DraftChanges } from "./contract";
 import { dayAt, phoneTimeZone } from "./day";
 import { QuickRecordModel, quickRecordAtom } from "./model";
 import { QuickRecordScreen } from "./screen";
@@ -20,6 +22,9 @@ const edit = (changes: DraftChanges): void => run(withModel((model) => model.edi
 
 const record = (): void => run(withModel((model) => model.record));
 
+const openDetail = (detail: Option.Option<Detail>): void =>
+  run(withModel((model) => model.openDetail(detail)));
+
 const loadCategories = (): void => run(withModel((model) => model.loadCategories));
 
 const openHistory = (): void =>
@@ -27,6 +32,14 @@ const openHistory = (): void =>
     DashboardModel.pipe(
       Effect.service,
       Effect.flatMap((model) => model.openHistory)
+    )
+  );
+
+const checkInicio = (): void =>
+  run(
+    Navigator.pipe(
+      Effect.service,
+      Effect.flatMap((navigator) => navigator.open(Inicio.make({})))
     )
   );
 
@@ -49,7 +62,8 @@ export const QuickRecordFeature = (): JSX.Element => {
       onEdit={edit}
       onRecord={record}
       onOpenHistory={openHistory}
-      onOpenCategories={loadCategories}
+      onCheckInicio={checkInicio}
+      onOpenDetail={openDetail}
     />
   );
 };

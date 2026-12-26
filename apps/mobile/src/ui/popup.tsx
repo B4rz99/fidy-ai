@@ -52,6 +52,7 @@ const Dialog = ({ title, onClose, children }: PopupProps): JSX.Element => {
     <Animated.View
       entering={popIn}
       accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
       style={{
         flexShrink: 1,
         gap: spacing.md,

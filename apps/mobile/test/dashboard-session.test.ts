@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { type CategoryId, categoryIds } from "@fidy/server/client";
-import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
+import { Deferred, Effect, Fiber, Layer, Match, Option, Predicate, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { type AppServices, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
@@ -12,6 +12,7 @@ import { AppleSignIns } from "@/commands/apple-sign-in.fixture";
 import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
+  type DashboardState,
   type FeedState,
   FocusBar,
   type FocusedBars,
@@ -19,7 +20,7 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { feedPageSize } from "@/features/dashboard/model";
+import { dashboardAtom, feedPageSize } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { type SessionFailure, signedOut } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
@@ -174,6 +175,24 @@ const faultyApp = Effect.gen(function* () {
     services: yield* Layer.build(appWith(server, faults)),
   };
 });
+
+const withDollarsAndHiddenBar = (state: DashboardState, hidden: CategoryId): DashboardState => {
+  if (!Predicate.isTagged(state, "Ready")) throw new Error(`Expected a summary, got ${state._tag}`);
+
+  const cards = state.summary.currencies.map((card) => ({
+    ...card,
+    bars: [
+      ...card.bars,
+      ...card.bars
+        .slice(0, 1)
+        .map((bar) => ({ ...bar, category: { ...bar.category, id: hidden } })),
+    ],
+  }));
+
+  const dollars = cards.map((card) => ({ ...card, currency: "USD" as const }));
+
+  return { ...state, summary: { ...state.summary, currencies: [...cards, ...dollars] } };
+};
 
 const switchToBob = Effect.gen(function* () {
   const owner = yield* WebSessionOwner;
@@ -359,6 +378,31 @@ it.layer(
         expect(
           (yield* runCommand(SelectPeriod.make({ period: "this-month" }))).focusedBars
         ).toEqual({});
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("each Currency keeps its own focused bar, never one behind the bar limit", () =>
+    Effect.gen(function* () {
+      const { server, services } = yield* faultyApp;
+      const { restaurantes, mercado, salud } = categoryIds;
+
+      expect(yield* seedLedger(server, "full")).toBe(true);
+
+      yield* Effect.gen(function* () {
+        const { dashboard } = yield* runCommand(Login.make({ as: "alice" }));
+        const registry = yield* (yield* WebSessionOwner).registry;
+
+        registry.set(dashboardAtom, withDollarsAndHiddenBar(dashboard, salud));
+
+        yield* runCommand(FocusBar.make({ bar: { currency: "COP", category: mercado } }));
+        yield* runCommand(FocusBar.make({ bar: { currency: "USD", category: restaurantes } }));
+
+        const state = yield* runCommand(
+          FocusBar.make({ bar: { currency: "USD", category: salud } })
+        );
+
+        expect(state.focusedBars).toEqual({ COP: mercado, USD: restaurantes });
       }).pipe(Effect.provideContext(services));
     })
   );

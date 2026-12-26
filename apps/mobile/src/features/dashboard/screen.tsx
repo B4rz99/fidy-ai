@@ -34,14 +34,14 @@ import {
 } from "./contract";
 import { feedDays } from "./presentation";
 
-type CategoryBarProps = Readonly<{
+type BarFocusProps = Readonly<{
   focusedBars: FocusedBars;
   onFocusBar: (bar: FocusedBar) => void;
   onOpenCategory: (category: CategoryId) => void;
   onOpenHistory: () => void;
 }>;
 
-export type DashboardScreenProps = CategoryBarProps &
+export type DashboardScreenProps = BarFocusProps &
   Readonly<{
     state: DashboardState;
     feed: FeedState;
@@ -452,7 +452,7 @@ const CategoryBars = ({
   onFocusBar,
   onOpenCategory,
   onOpenHistory,
-}: CategoryBarProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
+}: BarFocusProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
   const [width, setWidth] = useState(0);
   const shown = drawnBars(summary);
   const hidden = summary.bars.length - shown.length;
@@ -526,10 +526,10 @@ const Total = ({ label, amount }: Readonly<{ label: string; amount: string }>): 
 
 const SpendCard = ({
   summary,
-  ...bars
-}: CategoryBarProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
+  ...barFocus
+}: BarFocusProps & Readonly<{ summary: CurrencySummary }>): JSX.Element => {
   const palette = usePalette();
-  const { onOpenHistory } = bars;
+  const { onOpenHistory } = barFocus;
 
   return (
     <Control
@@ -556,7 +556,7 @@ const SpendCard = ({
         <Total label="Ingresos" amount={summary.inflow} />
       </View>
       {summary.bars.length > 0 ? (
-        <CategoryBars summary={summary} {...bars} />
+        <CategoryBars summary={summary} {...barFocus} />
       ) : (
         <Text variant="body" tone="secondary">
           No hay gastos en este periodo.
@@ -568,8 +568,8 @@ const SpendCard = ({
 
 const Summary = ({
   summary,
-  ...bars
-}: CategoryBarProps & Readonly<{ summary: InicioSummary }>): JSX.Element =>
+  ...barFocus
+}: BarFocusProps & Readonly<{ summary: InicioSummary }>): JSX.Element =>
   summary.currencies.length === 0 ? (
     <Text variant="body" tone="secondary">
       No hay movimientos en este periodo.
@@ -577,7 +577,7 @@ const Summary = ({
   ) : (
     <>
       {summary.currencies.map((currency) => (
-        <SpendCard key={currency.currency} summary={currency} {...bars} />
+        <SpendCard key={currency.currency} summary={currency} {...barFocus} />
       ))}
     </>
   );
@@ -620,7 +620,7 @@ const Top = ({
   onRefresh,
   onSelectPeriod,
   onOpenSettings,
-  ...bars
+  ...barFocus
 }: TopProps): JSX.Element => {
   const menu = (period: DashboardPeriod): JSX.Element => (
     <PeriodMenu period={period} onSelectPeriod={onSelectPeriod} />
@@ -640,7 +640,7 @@ const Top = ({
       {refreshFailed ? (
         <Retry title="No pudimos actualizar tu resumen." onRetry={onRefresh} />
       ) : null}
-      <Summary summary={summary} {...bars} />
+      <Summary summary={summary} {...barFocus} />
     </>
   );
 

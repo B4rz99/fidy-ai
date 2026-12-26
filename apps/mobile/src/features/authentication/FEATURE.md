@@ -88,6 +88,6 @@ pairing's private verifier, which never leaves the app.
 Commands: `intent <login|signup>`, `consent <accept|decline>`, `continue <apple|google|microsoft> --as
 <alice|bob|new|deny|dismiss>` (the fixture provider's choice), `continue whatsapp --as
 <alice|bob|dismiss>`, `cancel` (leave a waiting login), `reopen-whatsapp` ("Volver a WhatsApp"),
-`retry-disclosure`, `privacy-policy`, `recover` ("Recupera tu cuenta"), `copy-code` and `saved`
+`retry-disclosure`, `privacy-policy`, `recover` ("Recupera tu cuenta"), `copy-recovery-code` and `saved`
 (acknowledge the recovery code). Headless, `openedPage` in the reply is the last address the app
 opened; with `--remote` the phone opens it and `openedPage` is `null`.

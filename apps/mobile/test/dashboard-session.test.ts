@@ -1,8 +1,9 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
+import { categoryIds } from "@fidy/server/client";
 import { Deferred, Effect, Fiber, Layer, Match, Option, Ref } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Login, Logout, State, runCommand } from "@/commands/catalog";
+import { type AppServices, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { LoginApproval, postToFixture } from "@/commands/login-approval.fixture";
 import { RecoveryClipboard } from "@/features/authentication/contract";
 import { OpenedPage } from "@/commands/opened-page.fixture";
@@ -12,13 +13,15 @@ import { appCore } from "@/composition";
 import {
   DashboardSignedOut,
   type FeedState,
+  FocusBar,
+  type FocusedBar,
   MoreTransactions,
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
 import { feedPageSize } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
-import { signedOut } from "@/session/contract";
+import { type SessionFailure, signedOut } from "@/session/contract";
 import { ApiOrigin, WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, nativeHttpClient, newPhone } from "@/runtime";
@@ -284,18 +287,63 @@ it.layer(
           period: "this-month",
           summary: { requested: "this-month" },
         });
+      }).pipe(Effect.provideContext(services));
+    })
+  );
 
-        yield* Ref.set(faults.unavailable, false);
+  it.effect("refreshing recovers each part of Inicio whose read failed", () =>
+    Effect.gen(function* () {
+      const { faults, services } = yield* faultyApp;
+
+      yield* Effect.gen(function* () {
+        const fresh = yield* runCommand(Login.make({ as: "alice" }));
+
+        yield* Ref.set(faults.unavailable, true);
         yield* Ref.set(faults.historyUnavailable, true);
 
-        const summaryOnly = yield* runCommand(RefreshDashboard.make({}));
+        const failed = yield* runCommand(RefreshDashboard.make({}));
 
-        expect(summaryOnly.dashboard).toEqual(loadedState.dashboard);
-        expect(summaryOnly.feed).toEqual({ ...loadedState.feed, refreshFailed: true });
+        expect(failed.dashboard).toEqual({ ...fresh.dashboard, refreshFailed: true });
+        expect(failed.feed).toEqual({ ...fresh.feed, refreshFailed: true });
+
+        yield* Ref.set(faults.unavailable, false);
+
+        const summaryRead = yield* runCommand(RefreshDashboard.make({}));
+
+        expect(summaryRead.dashboard).toEqual(fresh.dashboard);
+        expect(summaryRead.feed).toEqual(failed.feed);
 
         yield* Ref.set(faults.historyUnavailable, false);
 
-        expect((yield* runCommand(RefreshDashboard.make({}))).feed).toEqual(loadedState.feed);
+        expect((yield* runCommand(RefreshDashboard.make({}))).feed).toEqual(fresh.feed);
+      }).pipe(Effect.provideContext(services));
+    })
+  );
+
+  it.effect("each Currency keeps one focused bar until it is tapped again", () =>
+    Effect.gen(function* () {
+      const { services } = yield* faultyApp;
+      const { restaurantes, mercado } = categoryIds;
+      const pesos = { currency: "COP", category: restaurantes } as const;
+      const dollars = { currency: "USD", category: restaurantes } as const;
+      const groceries = { currency: "COP", category: mercado } as const;
+
+      const focus = (
+        bar: FocusedBar
+      ): Effect.Effect<ReadonlyArray<FocusedBar>, SessionFailure, AppServices> =>
+        Effect.map(runCommand(FocusBar.make({ bar })), ({ focusedBars }) => focusedBars);
+
+      yield* Effect.gen(function* () {
+        yield* runCommand(Login.make({ as: "alice" }));
+
+        expect(yield* focus(pesos)).toEqual([pesos]);
+        expect(yield* focus(dollars)).toEqual([pesos, dollars]);
+        expect(yield* focus(groceries)).toEqual([dollars, groceries]);
+        expect(yield* focus(groceries)).toEqual([dollars]);
+
+        yield* runCommand(Logout.make({}));
+
+        expect((yield* runCommand(Login.make({ as: "bob" }))).focusedBars).toEqual([]);
       }).pipe(Effect.provideContext(services));
     })
   );

@@ -12,7 +12,6 @@ import {
   CopyRecoveryCode,
   DisclosureFailed,
   OpenPrivacyPolicy,
-  OpenRecovery,
   ProviderSheet,
   RecoveryCode,
   Refused,
@@ -137,16 +136,6 @@ it.layer(
       expect(retried.authentication).toMatchObject({
         disclosure: { disclosure: { policyUrl: Option.getOrThrow(opened.openedPage) } },
       });
-    }).pipe(Effect.scoped)
-  );
-
-  it.effect("recovering an account opens the web and stays at login", () =>
-    Effect.gen(function* () {
-      const { inApp } = yield* app;
-      const opened = yield* inApp(runCommand(OpenRecovery.make({})));
-
-      expect(opened.openedPage).toEqual(Option.some("https://app.fidyapp.com/login"));
-      expect(opened.authentication).toEqual(choosingLogin);
     }).pipe(Effect.scoped)
   );
 

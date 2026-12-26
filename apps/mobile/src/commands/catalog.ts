@@ -10,7 +10,12 @@ import {
 } from "@/features/authentication/contract";
 import { AuthenticationModel } from "@/features/authentication/model";
 import { WhatsApp } from "@/features/authentication/whatsapp";
-import { DashboardCommand, DashboardState, FeedState } from "@/features/dashboard/contract";
+import {
+  DashboardCommand,
+  DashboardState,
+  FeedState,
+  FocusedBar,
+} from "@/features/dashboard/contract";
 import { DashboardModel } from "@/features/dashboard/model";
 import { Navigator } from "@/navigation/navigator";
 import { AppRoute } from "@/navigation/routes";
@@ -63,6 +68,7 @@ export const AppState = Schema.Struct({
   route: AppRoute,
   dashboard: DashboardState,
   feed: FeedState,
+  focusedBars: Schema.Array(FocusedBar),
   openedPage: Schema.OptionFromNullOr(Schema.String),
 });
 
@@ -87,24 +93,43 @@ const settle = Effect.gen(function* () {
 
   if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
 
-  return { dashboard: yield* dashboard.state, feed: yield* dashboard.feed };
+  return {
+    dashboard: yield* dashboard.state,
+    feed: yield* dashboard.feed,
+    focusedBars: yield* dashboard.focusedBars,
+  };
 });
 
 const authenticationActions = Effect.gen(function* () {
   const authentication = yield* AuthenticationModel;
+  const dashboard = yield* DashboardModel;
   const whatsapp = yield* WhatsApp;
+  const sheets = yield* ProviderSheets;
+  const apples = yield* AppleSignIns;
 
   return {
     intent: ({ intent }: typeof ChooseIntent.Type): Effect.Effect<void> =>
       authentication.chooseIntent(intent),
     consent: ({ accepted }: typeof AcceptConsent.Type): Effect.Effect<void> =>
       authentication.acceptConsent(accepted),
+    continue: ({ provider, as }: typeof Continue.Type): Effect.Effect<void> =>
+      Effect.andThen(
+        authentication.continueWith(provider, { sheet: sheets.as(as), apple: apples.as(as) }),
+        dashboard.reload
+      ),
+    whatsapp: ({
+      as,
+    }: typeof ContinueWithWhatsApp.Type): Effect.Effect<
+      void,
+      never,
+      LoginApproval | AuthenticationModel | OpenedPage
+    > => Effect.andThen(continueWithWhatsAppAs(as), dashboard.reload),
     cancel: (): Effect.Effect<void> => authentication.cancel,
     saved: (): Effect.Effect<void> => authentication.acknowledgeRecoveryCode,
     "retry-disclosure": (): Effect.Effect<void> => authentication.loadDisclosure,
     "privacy-policy": (): Effect.Effect<void> => authentication.openPolicy,
     recover: (): Effect.Effect<void> => authentication.openRecovery,
-    "copy-code": (): Effect.Effect<void> => authentication.copyRecoveryCode,
+    "copy-recovery-code": (): Effect.Effect<void> => authentication.copyRecoveryCode,
     "reopen-whatsapp": (): Effect.Effect<void> => authentication.reopenWhatsApp(whatsapp),
   };
 });
@@ -117,8 +142,6 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
   const navigator = yield* Navigator;
   const dashboard = yield* DashboardModel;
   const authentication = yield* AuthenticationModel;
-  const sheets = yield* ProviderSheets;
-  const apples = yield* AppleSignIns;
   const sensor = yield* Sensor;
   const lock = yield* AppLockModel;
 
@@ -131,12 +154,6 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
         ),
       logout: () => lock.logout,
       ...(yield* authenticationActions),
-      continue: ({ provider, as }) =>
-        Effect.andThen(
-          authentication.continueWith(provider, { sheet: sheets.as(as), apple: apples.as(as) }),
-          dashboard.reload
-        ),
-      whatsapp: ({ as }) => Effect.andThen(continueWithWhatsAppAs(as), dashboard.reload),
       state: () => Effect.andThen(lock.refresh, owner.state),
       sensor: ({ answer }) => Effect.andThen(sensor.answerWith(answer), lock.refresh),
       unlock: () => lock.unlock,
@@ -145,6 +162,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       presence: ({ presence }) => lock.changePresence(presence),
       open: ({ route }) => Effect.andThen(navigator.open(route), lock.followRoute(route)),
       period: ({ period }) => dashboard.selectPeriod(period),
+      focus: ({ bar }) => dashboard.focusBar(bar),
       category: ({ category }) => dashboard.openCategory(category),
       more: () => dashboard.loadMore,
       refresh: () => dashboard.reload,

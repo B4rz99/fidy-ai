@@ -265,6 +265,7 @@ const passWith = (deps: Deps, registry: Registry): Effect.Effect<boolean> =>
   Effect.gen(function* () {
     const hasSession = yield* deps.custody.pass;
 
+    yield* deps.dashboard.clearFocus;
     yield* publishTo(deps, registry, {});
     yield* deps.navigator.observe(Inicio.make({}));
 

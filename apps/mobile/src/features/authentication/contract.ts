@@ -191,7 +191,7 @@ export const OpenPrivacyPolicy = Schema.TaggedStruct("privacy-policy", {});
 
 export const OpenRecovery = Schema.TaggedStruct("recover", {});
 
-export const CopyRecoveryCode = Schema.TaggedStruct("copy-code", {});
+export const CopyRecoveryCode = Schema.TaggedStruct("copy-recovery-code", {});
 
 export const ReopenWhatsApp = Schema.TaggedStruct("reopen-whatsapp", {});
 

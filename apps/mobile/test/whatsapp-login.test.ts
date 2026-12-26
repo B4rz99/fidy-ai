@@ -9,6 +9,7 @@ import {
   Fiber,
   Layer,
   Option,
+  Predicate,
   Queue,
   Redacted,
   Schema,
@@ -263,6 +264,23 @@ it.layer(
       expect(messages[0]).toMatch(/^https:\/\/wa\.me\/\d+\?text=[^+]+$/u);
       expect(proxy.requests(startPath)).toBe(1);
       expect(reopened.authentication).toEqual(shown);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("a waiting WhatsApp login reports the message it opened", () =>
+    Effect.gen(function* () {
+      const inApp = yield* localApp(yield* localServer);
+
+      const { authentication, openedPage } = yield* inApp(
+        runCommand(ContinueWithWhatsApp.make({ as: "dismiss" }))
+      );
+
+      const publicCode =
+        Predicate.isTagged(authentication, "WaitingForWhatsApp") && authentication.publicCode;
+
+      expect(Option.map(openedPage, messageIn)).toEqual(
+        Option.some(`Aprueba el código de inicio de sesión ${publicCode}`)
+      );
     }).pipe(Effect.scoped)
   );
 

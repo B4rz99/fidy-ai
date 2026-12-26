@@ -60,15 +60,21 @@ bun run fidy-app open movimientos
 bun run fidy-app period last-month
 bun run fidy-app more
 bun run fidy-app refresh
+bun run fidy-app focus COP <CategoryId>
 bun run fidy-app seed --as alice --ledger full
+bun run fidy-app recover
 bun run fidy-app intent signup
+bun run fidy-app retry-disclosure
+bun run fidy-app privacy-policy
 bun run fidy-app consent accept
 bun run fidy-app continue google --as new
-bun run fidy-app continue whatsapp --as alice
+bun run fidy-app copy-recovery-code
+bun run fidy-app saved
+bun run fidy-app logout
+bun run fidy-app continue whatsapp --as dismiss
 bun run fidy-app reopen-whatsapp
 bun run fidy-app cancel
-bun run fidy-app recover
-bun run fidy-app saved
+bun run fidy-app continue whatsapp --as alice
 ```
 
 `login --as` approves a BrowserLoginPairing through a seam that exists only in the local server

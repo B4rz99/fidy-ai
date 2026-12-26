@@ -12,7 +12,8 @@ the model.
   largest share and starting at zero. Each bar holds its Category emoji. Tapping the
   card opens Movimientos; tapping a bar focuses it, dims the others and pops a floating bubble over
   it with its Category name and exact amount, and tapping the bubble opens Movimientos filtered to
-  that Category and the selected period.
+  that Category and the selected period. Each card keeps one focused bar in `focusedBarsAtom` until
+  the User taps it again, unlocks the app or logs out.
 - The period starts at this month. Choosing another period reloads only the summary.
 - The history reads `GET /transactions` newest first, `feedPageSize` records per page, and follows
   the server's continuation from its `next` suggestion. Each transaction is its own card under its
@@ -31,5 +32,6 @@ the model.
 
 The profile button in the header opens Ajustes, which belongs to the [app lock](../app-lock/FEATURE.md).
 
-Commands: `period <DashboardPeriod>`, `category <CategoryId>`, `more` (load the next page) and
+Commands: `period <DashboardPeriod>`, `focus <Currency> <CategoryId>` (tap a bar; again
+clears it), `category <CategoryId>`, `more` (load the next page) and
 `refresh` (pull to refresh, and "Reintentar"). Tapping a summary card is `open movimientos`.

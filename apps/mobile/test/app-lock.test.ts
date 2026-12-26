@@ -1,5 +1,5 @@
 import { BunServices } from "@effect/platform-bun";
-import { appProviderPaths } from "@fidy/server/client";
+import { appProviderPaths, categoryIds } from "@fidy/server/client";
 import { expect, it } from "@effect/vitest";
 import { Clock, Deferred, Duration, Effect, Fiber, Layer, Option, Redacted, Schema } from "effect";
 import type { SensorAnswer } from "@/commands/biometrics.fixture";
@@ -31,7 +31,7 @@ import {
   SessionEnded,
   Waiting,
 } from "@/features/authentication/contract";
-import { SelectPeriod } from "@/features/dashboard/contract";
+import { FocusBar, SelectPeriod } from "@/features/dashboard/contract";
 import { Ajustes, Inicio } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, signedOut } from "@/session/contract";
@@ -782,9 +782,12 @@ it.layer(
     })
   );
 
-  it.effect("opens at Inicio after five minutes away, wherever the User was", () =>
+  it.effect("opens at a fresh Inicio after five minutes away, wherever the User was", () =>
     Effect.gen(function* () {
       const { time, app } = yield* protectedPhone;
+      const bar = { currency: "COP", category: categoryIds.restaurantes } as const;
+
+      expect((yield* app.does(FocusBar.make({ bar }))).focusedBars).toEqual([bar]);
 
       yield* app.does(Open.make({ route: Ajustes.make({}) }));
 
@@ -792,6 +795,7 @@ it.layer(
 
       expect(back.lock.screen).toBe("App");
       expect(back.route).toEqual(Inicio.make({}));
+      expect(back.focusedBars).toEqual([]);
     })
   );
 

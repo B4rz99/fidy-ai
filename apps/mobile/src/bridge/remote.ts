@@ -33,7 +33,7 @@ const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRef
 
 const phoneSensor = Sensor.of({ answerWith: () => Effect.void });
 
-const phoneBrowser = OpenedPage.of({ latest: Effect.succeedNone });
+const phoneBrowser = OpenedPage.of({ record: () => Effect.void, latest: Effect.succeedNone });
 
 type BridgeTarget = Readonly<{ origin: string; fixtureOrigin: string }>;
 

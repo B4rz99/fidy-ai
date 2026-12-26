@@ -33,6 +33,7 @@ import { Inicio, Movimientos } from "@/navigation/routes";
 import {
   Cancel,
   ProviderSheet,
+  ReopenWhatsApp,
   SheetDismissed,
   WaitingForWhatsApp,
   choosingLogin,
@@ -254,6 +255,11 @@ it.layer(
       const waiting = yield* remote(ContinueWithWhatsApp.make({ as: "dismiss" }));
 
       expect(Schema.is(WaitingForWhatsApp)(waiting.authentication)).toBe(true);
+
+      expect(yield* remote(ReopenWhatsApp.make({}))).toMatchObject({
+        authentication: waiting.authentication,
+        openedPage: Option.none(),
+      });
 
       expect((yield* remote(Cancel.make({}))).authentication).toEqual(choosingLogin);
 

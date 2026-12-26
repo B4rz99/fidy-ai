@@ -38,6 +38,7 @@ import {
   FeedReady,
   FeedSignedOut,
   type FeedState,
+  type FocusedBar,
   type InicioSummary,
   currentPeriod,
 } from "./contract";
@@ -48,6 +49,8 @@ export const dashboardAtom = Atom.make<DashboardState>(DashboardSignedOut.make({
 );
 
 export const feedAtom = Atom.make<FeedState>(FeedSignedOut.make({})).pipe(Atom.keepAlive);
+
+export const focusedBarsAtom = Atom.make<ReadonlyArray<FocusedBar>>([]).pipe(Atom.keepAlive);
 
 export const feedPageSize = 50;
 
@@ -62,6 +65,25 @@ const loadedSummary = (state: DashboardState): Option.Option<InicioSummary> =>
     Match.tag("Ready", ({ summary }) => Option.some(summary)),
     Match.tag("Loading", ({ previous }) => previous),
     Match.orElse(() => Option.none())
+  );
+
+const toggleBar = (
+  focused: ReadonlyArray<FocusedBar>,
+  { currency, category }: FocusedBar
+): ReadonlyArray<FocusedBar> => {
+  const others = focused.filter((bar) => bar.currency !== currency);
+
+  return focused.some((bar) => bar.currency === currency && bar.category === category)
+    ? others
+    : [...others, { currency, category }];
+};
+
+const changeFocus = (
+  owner: WebSessionOwner["Service"],
+  change: (focused: ReadonlyArray<FocusedBar>) => ReadonlyArray<FocusedBar>
+): Effect.Effect<void> =>
+  Effect.flatMap(owner.registry, (registry) =>
+    owner.writeIfCurrent(registry, focusedBarsAtom, change(registry.get(focusedBarsAtom)))
   );
 
 const hasStarted = (state: DashboardState | FeedState): boolean =>
@@ -303,9 +325,12 @@ export class DashboardModel extends Context.Service<
   {
     readonly state: Effect.Effect<DashboardState>;
     readonly feed: Effect.Effect<FeedState>;
+    readonly focusedBars: Effect.Effect<ReadonlyArray<FocusedBar>>;
     readonly ensureLoaded: Effect.Effect<void>;
     readonly reload: Effect.Effect<void>;
     readonly selectPeriod: (period: DashboardPeriod) => Effect.Effect<void>;
+    readonly focusBar: (bar: FocusedBar) => Effect.Effect<void>;
+    readonly clearFocus: Effect.Effect<void>;
     readonly loadMore: Effect.Effect<void>;
     readonly openCategory: (category: CategoryId) => Effect.Effect<void>;
     readonly openHistory: Effect.Effect<void>;
@@ -332,6 +357,7 @@ export class DashboardModel extends Context.Service<
     return DashboardModel.of({
       state,
       feed: read(feedAtom),
+      focusedBars: read(focusedBarsAtom),
       ensureLoaded: Effect.gen(function* () {
         const current = yield* state;
         const transactions = yield* read(feedAtom);
@@ -351,6 +377,11 @@ export class DashboardModel extends Context.Service<
         })
       ).pipe(Effect.withSpan("DashboardModel.reload")),
       selectPeriod: summary,
+      focusBar: (bar) =>
+        changeFocus(owner, (focused) => toggleBar(focused, bar)).pipe(
+          Effect.withSpan("DashboardModel.focusBar")
+        ),
+      clearFocus: changeFocus(owner, () => []),
       loadMore: feedSerial(loadMore(deps)),
       openCategory: (category) =>
         Effect.flatMap(state, (current) =>

@@ -82,7 +82,7 @@ export const authenticationViewAtom = Atom.make((get): AuthenticationState => {
 
 export const signedInAtom = Atom.make(
   (get): boolean =>
-    Predicate.isTagged(get(sessionAtom), "SignedIn") &&
+    !Predicate.isTagged(get(sessionAtom), "SignedOut") &&
     !Predicate.isTagged(get(authenticationAtom), "RecoveryCode")
 );
 

@@ -4,13 +4,13 @@ import { Atom } from "effect/reactivity";
 import type { JSX } from "react";
 import { appLockAtom } from "@/features/app-lock/model";
 import { run } from "@/native/app-runtime";
-import { Navigator } from "@/navigation/navigator";
-import { Inicio } from "@/navigation/routes";
 import { sessionAtom } from "@/session/owner";
 import type { Detail, DraftChanges } from "./contract";
 import { dayAt, phoneTimeZone } from "./day";
-import { QuickRecordModel, quickRecordAtom } from "./model";
+import { QuickRecordModel } from "./model";
 import { QuickRecordScreen } from "./screen";
+import { quickRecordAtom } from "./state";
+import { RecordingToasts } from "./toast";
 
 const withModel = (
   use: (model: QuickRecordModel["Service"]) => Effect.Effect<void>
@@ -26,13 +26,7 @@ const openDetail = (detail: Option.Option<Detail>): void =>
 
 const loadCategories = (): void => run(withModel((model) => model.loadCategories));
 
-const checkInicio = (): void =>
-  run(
-    Navigator.pipe(
-      Effect.service,
-      Effect.flatMap((navigator) => navigator.open(Inicio.make({})))
-    )
-  );
+const retry = (): void => run(withModel((model) => model.retry));
 
 const sessionLoadAtom = Atom.make((get): void => {
   get(sessionAtom);
@@ -52,8 +46,11 @@ export const QuickRecordFeature = (): JSX.Element => {
       covered={useAtomValue(appLockAtom).covered}
       onEdit={edit}
       onRecord={record}
-      onCheckInicio={checkInicio}
       onOpenDetail={openDetail}
     />
   );
 };
+
+export const RecordingToastsFeature = (): JSX.Element => (
+  <RecordingToasts state={useAtomValue(quickRecordAtom)} onRetry={retry} />
+);

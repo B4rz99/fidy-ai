@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Match, Option } from "effect";
+import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { TransactionId } from "@fidy/server/client";
 import type { JSX, ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import Animated, { Easing, Keyframe, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
@@ -12,8 +11,9 @@ import { TickIcon } from "@/ui/icon";
 import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { fontFamily, rounded, spacing } from "@/ui/tokens";
-import type { QuickRecordState } from "./contract";
-import { confirmationElapsedAtom } from "./model";
+import type { PendingRecording, QuickRecordState } from "./contract";
+import { amountShown, categoryText, latestFailed } from "./presentation";
+import { confirmationElapsedAtom } from "./state";
 
 const toastHeight = 64;
 
@@ -77,7 +77,12 @@ const Message = ({
     {Option.match(body, {
       onNone: () => null,
       onSome: (text) => (
-        <Text variant="label" tone="primary" style={{ fontFamily: fontFamily.regular }}>
+        <Text
+          variant="label"
+          tone="primary"
+          numberOfLines={1}
+          style={{ fontFamily: fontFamily.regular }}
+        >
           {text}
         </Text>
       ),
@@ -87,71 +92,65 @@ const Message = ({
 
 const tickSize = 24;
 
-const RecordedToast = ({ recorded }: Readonly<{ recorded: TransactionId }>): JSX.Element => {
-  const palette = usePalette();
-  const elapsed = AsyncResult.isSuccess(useAtomValue(confirmationElapsedAtom(recorded)));
+const Recorded = (): JSX.Element => {
+  const color = usePalette().successForeground;
 
-  return elapsed ? (
-    <></>
-  ) : (
-    <Toast fill={palette.successSubtle}>
-      <TickIcon size={tickSize} color={palette.successForeground} />
+  return (
+    <>
+      <TickIcon size={tickSize} color={color} />
+      <Message title="Movimiento registrado" body={Option.none()} color={color} />
+    </>
+  );
+};
+
+const Failed = ({
+  draft,
+  categories,
+  onRetry,
+}: Pick<PendingRecording, "draft"> &
+  Pick<QuickRecordState, "categories"> &
+  Readonly<{ onRetry: () => void }>): JSX.Element => {
+  const counterparty = draft.counterparty.trim();
+
+  return (
+    <>
       <Message
-        title="Movimiento registrado"
-        body={Option.none()}
-        color={palette.successForeground}
+        title={`No se registró ${amountShown(draft.amount.replace(/,$/u, ""))}`}
+        body={Option.some(
+          counterparty === "" ? categoryText({ chosen: draft.category, categories }) : counterparty
+        )}
+        color={usePalette().errorForeground}
       />
+      <Link testID="retry-recording" accessibilityRole="button" onPress={onRetry}>
+        Reintentar
+      </Link>
+    </>
+  );
+};
+
+const CurrentToast = ({ state, onRetry }: RecordingToastsProps): JSX.Element => {
+  const palette = usePalette();
+  const { confirmations, categories } = state;
+  const elapsed = AsyncResult.isSuccess(useAtomValue(confirmationElapsedAtom(confirmations)));
+  const confirming = confirmations > 0 && !elapsed;
+  const failed = latestFailed(state);
+
+  if (!confirming && Option.isNone(failed)) return <></>;
+
+  return (
+    <Toast fill={confirming ? palette.successSubtle : palette.errorSubtle}>
+      {confirming || Option.isNone(failed) ? (
+        <Recorded />
+      ) : (
+        <Failed draft={failed.value.draft} categories={categories} onRetry={onRetry} />
+      )}
     </Toast>
   );
 };
 
-type FailureToastProps = Readonly<{
-  progress: QuickRecordState["progress"];
-  onDismiss: () => void;
-  onCheckInicio: () => void;
-}>;
+type RecordingToastsProps = Readonly<{ state: QuickRecordState; onRetry: () => void }>;
 
-const FailureToast = ({ progress, onDismiss, onCheckInicio }: FailureToastProps): JSX.Element => {
-  const palette = usePalette();
-
-  return Match.value(progress).pipe(
-    Match.tag("Refused", () => (
-      <Pressable accessible={false} onPress={onDismiss}>
-        <Toast fill={palette.errorSubtle}>
-          <Message
-            title="No pudimos registrar el movimiento"
-            body={Option.some("Tus datos siguen aquí. Inténtalo de nuevo.")}
-            color={palette.errorForeground}
-          />
-        </Toast>
-      </Pressable>
-    )),
-    Match.tag("Uncertain", () => (
-      <Pressable accessible={false} onPress={onDismiss}>
-        <Toast fill={palette.warningSubtle}>
-          <Message
-            title="No sabemos si quedó registrado"
-            body={Option.some("Revisa antes de registrarlo otra vez.")}
-            color={palette.warningForeground}
-          />
-          <Link
-            accessibilityRole="link"
-            accessibilityLabel="Ver movimientos"
-            onPress={onCheckInicio}
-          >
-            Ver
-          </Link>
-        </Toast>
-      </Pressable>
-    )),
-    Match.orElse(() => <></>)
-  );
-};
-
-export const RecordingToasts = ({
-  recorded,
-  ...failure
-}: FailureToastProps & Pick<QuickRecordState, "recorded">): JSX.Element => {
+export const RecordingToasts = (props: RecordingToastsProps): JSX.Element => {
   const insets = useSafeAreaInsets();
 
   return (
@@ -164,11 +163,7 @@ export const RecordingToasts = ({
         pointerEvents: "box-none",
       }}
     >
-      {Option.match(recorded, {
-        onNone: () => null,
-        onSome: (id) => <RecordedToast key={id} recorded={id} />,
-      })}
-      <FailureToast {...failure} />
+      <CurrentToast {...props} />
     </View>
   );
 };

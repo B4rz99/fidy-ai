@@ -177,7 +177,8 @@ it.layer(
           draft: emptyDraft,
           opened: Option.none(),
           progress: Editing.make({}),
-          recorded: Option.none(),
+          confirmations: 0,
+          pending: [],
           categories: [],
           categoriesFailed: false,
         },
@@ -240,9 +241,25 @@ it.layer(
       });
       expect(yield* fidyApp(server, socket, ["record"])).toMatchObject({
         output: Option.some({
-          quickRecord: { draft: emptyDraft, progress: Recorded.make({}) },
+          quickRecord: { draft: emptyDraft, progress: Recorded.make({}), confirmations: 1 },
+        }),
+      });
+      yield* fidyApp(server, socket, ["state"]).pipe(
+        Effect.repeat({
+          until: ({ output }) =>
+            Option.exists(
+              output,
+              (reply) => "quickRecord" in reply && reply.quickRecord.pending.length === 0
+            ),
+        })
+      );
+      expect(yield* fidyApp(server, socket, ["refresh"])).toMatchObject({
+        output: Option.some({
           feed: { rows: [{ amount: "COP 45.000,50", direction: "inflow" }] },
         }),
+      });
+      expect(yield* fidyApp(server, socket, ["retry-recording"])).toMatchObject({
+        output: Option.some({ quickRecord: { confirmations: 1, pending: [] } }),
       });
       expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
       expect(yield* fidyApp(server, socket, ["recover"])).toMatchObject({

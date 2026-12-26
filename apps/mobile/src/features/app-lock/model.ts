@@ -274,6 +274,7 @@ const passWith = (deps: Deps, registry: Registry): Effect.Effect<boolean> =>
     yield* deps.dashboard.clearFocus;
     yield* deps.quickRecord.openDetail(Option.none());
     yield* publishTo(deps, registry, {});
+    yield* deps.quickRecord.resume;
     yield* deps.navigator.observe(Inicio.make({}));
 
     if (!hasSession) yield* deps.owner.endIfCurrent(registry);
@@ -363,6 +364,7 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
 
     yield* publish(deps, { sheet: "None" });
     yield* refreshWith(deps);
+    yield* deps.quickRecord.resume;
 
     if ((yield* Ref.get(deps.presence)) !== "active") return;
 

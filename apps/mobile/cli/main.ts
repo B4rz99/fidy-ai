@@ -50,6 +50,7 @@ import {
   EditDraft,
   OpenDetail,
   RecordDraft,
+  RetryRecording,
 } from "@/features/quick-record/contract";
 import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
@@ -84,6 +85,7 @@ const usage = `Usage:
     [--counterparty <text>] [--notes <text>]
   fidy-app [--remote] detail <day|category|counterparty|notes|close>
   fidy-app [--remote] record
+  fidy-app [--remote] retry-recording
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
   fidy-app [--remote] protection <on|off>
@@ -161,6 +163,7 @@ const commandParsers = new Map<string, CommandParser>([
   ["copy-recovery-code", always(CopyRecoveryCode.make({}))],
   ["refresh", always(RefreshDashboard.make({}))],
   ["record", always(RecordDraft.make({}))],
+  ["retry-recording", always(RetryRecording.make({}))],
   [
     "detail",
     ([, value]): Option.Option<AppCommand> =>

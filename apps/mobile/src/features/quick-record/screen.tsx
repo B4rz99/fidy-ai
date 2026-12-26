@@ -1,4 +1,4 @@
-import { Match, Option, Predicate } from "effect";
+import { Option, Predicate } from "effect";
 import type { JSX } from "react";
 import { AccessibilityInfo, Platform, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,11 +11,10 @@ import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, fontFamily, rounded, spacing } from "@/ui/tokens";
 import { type AmountKey, amountKeys, pressKey } from "./amount";
-import type { Day, Detail, Draft, DraftChanges, Progress, QuickRecordState } from "./contract";
+import type { Day, Detail, Draft, DraftChanges, QuickRecordState } from "./contract";
 import { dayLabel } from "./day";
 import { DetailPopup } from "./details";
-import { categoryText, detailLabels } from "./presentation";
-import { RecordingToasts } from "./toast";
+import { amountShown, categoryText, detailLabels } from "./presentation";
 
 export type QuickRecordScreenProps = Readonly<{
   state: QuickRecordState;
@@ -23,7 +22,6 @@ export type QuickRecordScreenProps = Readonly<{
   covered: boolean;
   onEdit: (changes: DraftChanges) => void;
   onRecord: () => void;
-  onCheckInicio: () => void;
   onOpenDetail: (detail: Option.Option<Detail>) => void;
 }>;
 
@@ -34,11 +32,9 @@ const directions = [
 
 const DirectionToggle = ({
   chosen,
-  disabled,
   onChoose,
 }: Readonly<{
   chosen: Draft["direction"];
-  disabled: boolean;
   onChoose: (direction: Draft["direction"]) => void;
 }>): JSX.Element => {
   const palette = usePalette();
@@ -61,7 +57,6 @@ const DirectionToggle = ({
           key={direction}
           accessibilityRole="button"
           accessibilityState={{ selected: chosen === direction }}
-          disabled={disabled}
           onPress={() => onChoose(direction)}
           style={({ pressed }) => ({
             flex: 1,
@@ -86,6 +81,7 @@ const roomySizes = {
   gap: spacing.sm + spacing.xs,
   amount: { fontSize: 48, lineHeight: 60 },
   keyHeight: 48,
+  bottom: spacing.md,
 } as const;
 
 const compactSizes = {
@@ -93,16 +89,29 @@ const compactSizes = {
   gap: spacing.sm,
   amount: { fontSize: 40, lineHeight: 48 },
   keyHeight: control.minimumHeight,
+  bottom: spacing.md,
+} as const;
+
+const smallestSizes = {
+  ...compactSizes,
+  amount: { fontSize: 32, lineHeight: 40 },
+  keyHeight: 36,
+  bottom: spacing.sm,
 } as const;
 
 const shortestRoomyHeight = 740;
 
-const useSizes = (): typeof roomySizes | typeof compactSizes =>
-  useWindowDimensions().height < shortestRoomyHeight ? compactSizes : roomySizes;
+const shortestCompactHeight = 660;
+
+const useSizes = (): typeof roomySizes | typeof compactSizes | typeof smallestSizes => {
+  const { height } = useWindowDimensions();
+
+  if (height < shortestCompactHeight) return smallestSizes;
+
+  return height < shortestRoomyHeight ? compactSizes : roomySizes;
+};
 
 const largestAmountScale = 1.2;
-
-const amountShown = (amount: string): string => `COP ${amount === "" ? "0" : amount}`;
 
 const DraftAmount = ({ amount }: Readonly<{ amount: string }>): JSX.Element => {
   const shown = amountShown(amount);
@@ -146,12 +155,10 @@ const MissingAmountError = (): JSX.Element => (
 const DetailRow = ({
   label,
   value,
-  disabled,
   onPress,
 }: Readonly<{
   label: string;
   value: string;
-  disabled: boolean;
   onPress: () => void;
 }>): JSX.Element => {
   const palette = usePalette();
@@ -162,7 +169,6 @@ const DetailRow = ({
     <Control
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value}`}
-      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: control.minimumHeight,
@@ -194,10 +200,7 @@ const keyNames = new Map<AmountKey, string>([
   ["backspace", "Borrar"],
 ]);
 
-const Keypad = ({
-  disabled,
-  onPress,
-}: Readonly<{ disabled: boolean; onPress: (key: AmountKey) => void }>): JSX.Element => {
+const Keypad = ({ onPress }: Readonly<{ onPress: (key: AmountKey) => void }>): JSX.Element => {
   const palette = usePalette();
   const { keyHeight } = useSizes();
 
@@ -209,7 +212,6 @@ const Keypad = ({
           testID={`key-${key}`}
           accessibilityRole="button"
           accessibilityLabel={keyNames.get(key) ?? key}
-          disabled={disabled}
           onPress={() => onPress(key)}
           style={({ pressed }) => ({
             width: "33.33%",
@@ -238,17 +240,8 @@ const Keypad = ({
   );
 };
 
-const isRecording = (progress: Progress): boolean => Predicate.isTagged(progress, "Recording");
-
-const recordLabel = (progress: Progress): string =>
-  Match.value(progress).pipe(
-    Match.tag("Recording", () => "Registrando…"),
-    Match.tag("Uncertain", () => "Registrar otra vez"),
-    Match.orElse(() => "Registrar")
-  );
-
 const DetailRows = ({
-  state: { draft, progress, categories },
+  state: { draft, categories },
   today,
   onOpenDetail,
 }: Pick<QuickRecordScreenProps, "state" | "today" | "onOpenDetail">): JSX.Element => {
@@ -266,7 +259,6 @@ const DetailRows = ({
           key={detail}
           label={detailLabels[detail]}
           value={value}
-          disabled={isRecording(progress)}
           onPress={() => onOpenDetail(Option.some(detail))}
         />
       ))}
@@ -286,11 +278,9 @@ const useStackedHeader = (): boolean => {
 
 const Header = ({
   direction,
-  disabled,
   onChoose,
 }: Readonly<{
   direction: Draft["direction"];
-  disabled: boolean;
   onChoose: (direction: Draft["direction"]) => void;
 }>): JSX.Element => {
   const stacked = useStackedHeader();
@@ -305,7 +295,7 @@ const Header = ({
     >
       <Heading title="Registrar" />
       <View style={stacked ? null : { flex: 1 }}>
-        <DirectionToggle chosen={direction} disabled={disabled} onChoose={onChoose} />
+        <DirectionToggle chosen={direction} onChoose={onChoose} />
       </View>
     </View>
   );
@@ -320,10 +310,7 @@ const AmountArea = ({
   </View>
 );
 
-const RecordBar = ({
-  progress,
-  onRecord,
-}: Readonly<{ progress: Progress; onRecord: () => void }>): JSX.Element => {
+const RecordBar = ({ onRecord }: Readonly<{ onRecord: () => void }>): JSX.Element => {
   const insets = useSafeAreaInsets();
   const bottom = Platform.OS === "ios" ? insets.bottom : 0;
 
@@ -332,27 +319,19 @@ const RecordBar = ({
       style={{
         paddingHorizontal: screenPadding,
         paddingTop: spacing.sm,
-        paddingBottom: bottom + spacing.md,
+        paddingBottom: bottom + useSizes().bottom,
       }}
     >
-      <Button
-        testID="record"
-        kind="primary"
-        label={recordLabel(progress)}
-        disabled={isRecording(progress)}
-        accessibilityState={{ busy: isRecording(progress) }}
-        onPress={onRecord}
-      />
+      <Button testID="record" kind="primary" label="Registrar" onPress={onRecord} />
     </View>
   );
 };
 
 export const QuickRecordScreen = (props: QuickRecordScreenProps): JSX.Element => {
   const { state, today, covered, onEdit } = props;
-  const { draft, opened, progress, categories, categoriesFailed } = state;
+  const { draft, opened, categories, categoriesFailed } = state;
   const insets = useSafeAreaInsets();
   const { top, gap } = useSizes();
-  const recording = isRecording(progress);
 
   const press = (key: AmountKey): void => {
     const amount = pressKey({ amount: draft.amount, key });
@@ -375,24 +354,14 @@ export const QuickRecordScreen = (props: QuickRecordScreenProps): JSX.Element =>
           paddingHorizontal: screenPadding,
         }}
       >
-        <Header
-          direction={draft.direction}
-          disabled={recording}
-          onChoose={(direction) => onEdit({ direction })}
-        />
+        <Header direction={draft.direction} onChoose={(direction) => onEdit({ direction })} />
         <AmountArea state={state} />
         <DetailRows state={state} today={today} onOpenDetail={props.onOpenDetail} />
       </ScrollView>
       <View style={{ paddingTop: gap, paddingHorizontal: screenPadding }}>
-        <Keypad disabled={recording} onPress={press} />
+        <Keypad onPress={press} />
       </View>
-      <RecordBar progress={progress} onRecord={props.onRecord} />
-      <RecordingToasts
-        recorded={state.recorded}
-        progress={progress}
-        onDismiss={() => onEdit({})}
-        onCheckInicio={props.onCheckInicio}
-      />
+      <RecordBar onRecord={props.onRecord} />
       {Option.match(opened, {
         onNone: () => null,
         onSome: (detail) => (

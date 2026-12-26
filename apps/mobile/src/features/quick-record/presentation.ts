@@ -1,7 +1,7 @@
 import type { Category } from "@fidy/server/client";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import { categoryEmoji } from "@/ui/category-tone";
-import type { Detail, Draft } from "./contract";
+import type { Detail, Draft, PendingRecording, QuickRecordState } from "./contract";
 
 export const detailLabels: Readonly<Record<Detail, string>> = {
   day: "Fecha",
@@ -23,3 +23,10 @@ export const categoryText = ({
       onSome: ({ id, label }) => `${categoryEmoji(id)} ${label}`,
     })
   );
+
+export const latestFailed = ({
+  pending,
+}: Pick<QuickRecordState, "pending">): Option.Option<PendingRecording> =>
+  Arr.findLast(pending, ({ status }) => status === "Failed");
+
+export const amountShown = (amount: string): string => `COP ${amount === "" ? "0" : amount}`;

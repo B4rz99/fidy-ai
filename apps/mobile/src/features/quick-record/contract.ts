@@ -2,7 +2,6 @@ import {
   Category,
   CategoryId,
   Direction,
-  TransactionId,
   maximumCounterpartyLength,
   maximumTransactionNotesLength,
 } from "@fidy/server/client";
@@ -46,22 +45,9 @@ export const Editing = Schema.TaggedStruct("Editing", {});
 
 export const MissingAmount = Schema.TaggedStruct("MissingAmount", {});
 
-export const Recording = Schema.TaggedStruct("Recording", {});
-
-export const Refused = Schema.TaggedStruct("Refused", {});
-
-export const Uncertain = Schema.TaggedStruct("Uncertain", { retryKey: Schema.String });
-
 export const Recorded = Schema.TaggedStruct("Recorded", {});
 
-export const Progress = Schema.Union([
-  Editing,
-  MissingAmount,
-  Recording,
-  Refused,
-  Uncertain,
-  Recorded,
-]);
+export const Progress = Schema.Union([Editing, MissingAmount, Recorded]);
 
 export type Progress = typeof Progress.Type;
 
@@ -69,11 +55,21 @@ export const Detail = Schema.Literals(["day", "category", "counterparty", "notes
 
 export type Detail = typeof Detail.Type;
 
+export const PendingRecording = Schema.Struct({
+  retryKey: Schema.String,
+  recordedAt: Schema.DateTimeUtcFromString,
+  draft: Draft,
+  status: Schema.Literals(["Sending", "Failed"]),
+});
+
+export type PendingRecording = typeof PendingRecording.Type;
+
 export const QuickRecordState = Schema.Struct({
   draft: Draft,
   opened: Schema.OptionFromNullOr(Detail),
   progress: Progress,
-  recorded: Schema.OptionFromNullOr(TransactionId),
+  confirmations: Schema.Int,
+  pending: Schema.Array(PendingRecording),
   categories: Schema.Array(Category),
   categoriesFailed: Schema.Boolean,
 });
@@ -88,8 +84,15 @@ export const EditDraft = Schema.TaggedStruct("draft", { changes: DraftChanges })
 
 export const RecordDraft = Schema.TaggedStruct("record", {});
 
+export const RetryRecording = Schema.TaggedStruct("retry-recording", {});
+
 export const OpenDetail = Schema.TaggedStruct("detail", {
   detail: Schema.OptionFromNullOr(Detail),
 });
 
-export const QuickRecordCommand = Schema.Union([EditDraft, OpenDetail, RecordDraft]);
+export const QuickRecordCommand = Schema.Union([
+  EditDraft,
+  OpenDetail,
+  RecordDraft,
+  RetryRecording,
+]);

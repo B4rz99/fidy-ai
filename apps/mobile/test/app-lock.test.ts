@@ -42,7 +42,7 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { OpenDetail } from "@/features/quick-record/contract";
+import { EditDraft, OpenDetail, RecordDraft } from "@/features/quick-record/contract";
 import { Ajustes, Inicio, Registrar } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, UserUnavailable, signedOut } from "@/session/contract";
@@ -275,6 +275,39 @@ it.layer(
 
       expect(unlocked.lock.screen).toBe("App");
       expect(unlocked.session).toMatchObject({ user: { id: server.users.alice } });
+    })
+  );
+
+  it.effect("waits for the User before sending a recording left pending", () =>
+    Effect.gen(function* () {
+      const { proxy, app, openApp } = yield* protectedPhone;
+      const { asked } = yield* proxy.askedNext(historyPath, noAnswer);
+
+      yield* app.does(EditDraft.make({ changes: { amount: "8000" } }));
+      yield* app.does(RecordDraft.make({}));
+      yield* asked;
+
+      const reopened = yield* openApp;
+
+      yield* reopened.senses("mismatch");
+      const before = proxy.allRequests();
+      const locked = yield* reopened.becomes("active");
+
+      expect(locked.lock.screen).toBe("Lock");
+      expect(locked.quickRecord.pending).toEqual([]);
+      expect(proxy.allRequests()).toBe(before);
+
+      yield* reopened.senses("match");
+      yield* reopened.does(Unlock.make({}));
+
+      const sent = yield* reopened
+        .does(State.make({}))
+        .pipe(
+          Effect.repeat({ until: ({ feed }) => "rows" in feed && feed.rows.length === 1 }),
+          Effect.timeout("20 seconds")
+        );
+
+      expect(sent.quickRecord.pending).toEqual([]);
     })
   );
 

@@ -182,6 +182,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       draft: ({ changes }) => quickRecord.edit(changes),
       detail: ({ detail }) => quickRecord.openDetail(detail),
       record: () => quickRecord.record,
+      "retry-recording": () => quickRecord.retry,
     })
   );
 

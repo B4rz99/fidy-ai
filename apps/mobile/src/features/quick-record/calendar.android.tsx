@@ -99,6 +99,7 @@ const DayButton = ({
         maxFontSizeMultiplier={largestCellScale}
         style={[
           selected || isToday ? { fontFamily: fontFamily.semibold } : null,
+          isToday ? { color: palette.successForeground } : null,
           selected ? { color: palette.onPrimary } : null,
         ]}
       >

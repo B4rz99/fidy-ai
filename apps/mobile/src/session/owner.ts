@@ -174,12 +174,23 @@ const makeSessionRegistry = Effect.gen(function* () {
       if (SubscriptionRef.getUnsafe(registry) === expected) expected.set(atom, value);
     });
 
+  const whileCurrent = <E>(
+    expected: AtomRegistry.AtomRegistry,
+    effect: Effect.Effect<void, E>
+  ): Effect.Effect<void, E> =>
+    registry.pipe(
+      SubscriptionRef.modifySomeEffect((current) =>
+        Effect.as(current === expected ? effect : Effect.void, [undefined, Option.none()] as const)
+      )
+    );
+
   return {
     current: SubscriptionRef.get(registry),
     changes: SubscriptionRef.changes(registry),
     retireIfCurrent,
     endIfCurrent,
     writeIfCurrent,
+    whileCurrent,
   };
 });
 
@@ -344,6 +355,10 @@ export class WebSessionOwner extends Context.Service<
       atom: Atom.Writable<Value, Update>,
       value: Update
     ) => Effect.Effect<void>;
+    readonly whileCurrent: <E>(
+      registry: AtomRegistry.AtomRegistry,
+      effect: Effect.Effect<void, E>
+    ) => Effect.Effect<void, E>;
     readonly registry: Effect.Effect<AtomRegistry.AtomRegistry>;
     readonly registries: Stream.Stream<AtomRegistry.AtomRegistry>;
   }
@@ -385,6 +400,7 @@ export class WebSessionOwner extends Context.Service<
       resume: makeResume(custody, loadUser),
       endIfCurrent: registry.endIfCurrent,
       writeIfCurrent: registry.writeIfCurrent,
+      whileCurrent: registry.whileCurrent,
       registry: registry.current,
       registries: registry.changes,
     });

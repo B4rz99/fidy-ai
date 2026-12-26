@@ -1,7 +1,8 @@
 import { Option } from "effect";
 import { NativeTabs, type NativeTabsProps } from "expo-router/native-tabs";
 import type { JSX } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
+import { RecordingToastsFeature } from "@/features/quick-record/feature";
 import { observeRoute } from "@/native/app-runtime";
 import { routeAt, tabs } from "@/navigation/routes";
 import { usePalette } from "@/ui/theme";
@@ -20,23 +21,28 @@ export default function TabsLayout(): JSX.Element {
   const palette = usePalette();
 
   return (
-    <NativeTabs
-      tintColor={palette.text}
-      labelStyle={{
-        fontFamily: fontFamily.regular,
-        ...Platform.select({ android: { fontSize: 10 } }),
-      }}
-      backgroundColor={palette.canvas}
-      indicatorColor={palette.secondaryPressed}
-      labelVisibilityMode="labeled"
-      screenListeners={observeFocus}
-    >
-      {tabs.map((tab) => (
-        <NativeTabs.Trigger key={tab.name} name={segmentOf(tab.pathname)}>
-          <NativeTabs.Trigger.Label hidden={tab.hiddenLabel}>{tab.label}</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={tab.symbol} md={tab.material} />
-        </NativeTabs.Trigger>
-      ))}
-    </NativeTabs>
+    <View style={{ flex: 1 }}>
+      <NativeTabs
+        tintColor={palette.text}
+        labelStyle={{
+          fontFamily: fontFamily.regular,
+          ...Platform.select({ android: { fontSize: 10 } }),
+        }}
+        backgroundColor={palette.canvas}
+        indicatorColor={palette.secondaryPressed}
+        labelVisibilityMode="labeled"
+        screenListeners={observeFocus}
+      >
+        {tabs.map((tab) => (
+          <NativeTabs.Trigger key={tab.name} name={segmentOf(tab.pathname)}>
+            <NativeTabs.Trigger.Label hidden={tab.hiddenLabel}>
+              {tab.label}
+            </NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf={tab.symbol} md={tab.material} />
+          </NativeTabs.Trigger>
+        ))}
+      </NativeTabs>
+      <RecordingToastsFeature />
+    </View>
   );
 }

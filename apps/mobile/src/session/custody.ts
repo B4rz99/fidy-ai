@@ -1,7 +1,7 @@
 import { Clock, Context, DateTime, Duration, Effect, Layer, Option, Ref, Semaphore } from "effect";
 import { BearerSource } from "@/transport/http";
 import { SessionFailure } from "./contract";
-import { SecureStorage, type StoredBearer } from "./secure-storage";
+import { SecureStorage, type StoredBearer, type StoredSession } from "./secure-storage";
 
 export type Gate = Readonly<{ isProtected: boolean; isLocked: boolean }>;
 
@@ -80,6 +80,28 @@ const makeGate = Effect.gen(function* () {
   };
 });
 
+const readUsable = (
+  storage: SecureStorage["Service"],
+  gate: Effect.Success<typeof makeGate>
+): Effect.Effect<Option.Option<StoredSession>> =>
+  Effect.gen(function* () {
+    const session = yield* storage.read;
+    const isPassed = yield* gate.isPassed;
+
+    return Option.filter(session, ({ isProtected }) => isPassed || !isProtected);
+  }).pipe(Effect.orElseSucceed(() => Option.none<StoredSession>()));
+
+const rewrite = Effect.fnUntraced(function* (
+  storage: SecureStorage["Service"],
+  change: Partial<StoredSession>
+) {
+  const session = yield* storage.read;
+
+  if (Option.isSome(session)) yield* storage.write({ ...session.value, ...change });
+
+  return Option.isSome(session);
+});
+
 const nothingToProtect = Effect.logWarning("There was no stored session to protect").pipe(
   Effect.andThen(Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
 );
@@ -89,6 +111,8 @@ export class BearerCustody extends Context.Service<
   {
     readonly storedIgnoringGate: Effect.Effect<Option.Option<StoredBearer>, SessionFailure>;
     readonly usable: Effect.Effect<Option.Option<StoredBearer>>;
+    readonly outbox: Effect.Effect<Option.Option<StoredSession["outbox"]>>;
+    readonly writeOutbox: (outbox: StoredSession["outbox"]) => Effect.Effect<void, SessionFailure>;
     readonly gate: Effect.Effect<Gate>;
     readonly keep: (bearer: StoredBearer) => Effect.Effect<void, SessionFailure>;
     readonly discard: Effect.Effect<void>;
@@ -113,35 +137,36 @@ export class BearerCustody extends Context.Service<
     }).pipe(serial);
 
     const writeProtection = Effect.fnUntraced(function* (isProtected: boolean) {
-      const session = yield* storage.read;
+      if (!(yield* rewrite(storage, { isProtected }))) return yield* nothingToProtect;
 
-      if (Option.isNone(session)) return yield* nothingToProtect;
-
-      yield* storage.write({ bearer: session.value.bearer, isProtected });
       yield* gate.protect(isProtected);
     }, serial);
+
+    const usableSession = readUsable(storage, gate);
 
     return BearerCustody.of({
       storedIgnoringGate: storage.read.pipe(
         Effect.map(Option.map(({ bearer }) => bearer)),
         Effect.withSpan("BearerCustody.storedIgnoringGate")
       ),
-      usable: Effect.gen(function* () {
-        const session = yield* storage.read;
-        const isPassed = yield* gate.isPassed;
-
-        return session.pipe(
-          Option.filter(({ isProtected }) => isPassed || !isProtected),
-          Option.map(({ bearer }) => bearer)
-        );
-      }).pipe(
-        Effect.orElseSucceed(() => Option.none<StoredBearer>()),
+      usable: usableSession.pipe(
+        Effect.map(Option.map(({ bearer }) => bearer)),
         Effect.withSpan("BearerCustody.usable")
       ),
+      outbox: usableSession.pipe(
+        Effect.map(Option.map(({ outbox }) => outbox)),
+        Effect.withSpan("BearerCustody.outbox")
+      ),
+      writeOutbox: (outbox) =>
+        rewrite(storage, { outbox }).pipe(
+          Effect.asVoid,
+          serial,
+          Effect.withSpan("BearerCustody.writeOutbox")
+        ),
       gate: gate.current.pipe(Effect.withSpan("BearerCustody.gate")),
       keep: (bearer) =>
         storage
-          .write({ bearer, isProtected: false })
+          .write({ bearer, isProtected: false, outbox: [] })
           .pipe(Effect.andThen(gate.reset), serial, Effect.withSpan("BearerCustody.keep")),
       discard: storage.remove.pipe(
         Effect.andThen(gate.reset),

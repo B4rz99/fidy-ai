@@ -65,6 +65,7 @@ bun run fidy-app draft --direction outflow --amount 45.000 --day today --counter
 bun run fidy-app detail category
 bun run fidy-app record
 bun run fidy-app retry-recording
+bun run fidy-app hide-failure
 bun run fidy-app seed --as alice --ledger full
 bun run fidy-app login --as alice
 bun run fidy-app focus COP <CategoryId>

@@ -70,6 +70,7 @@ export const QuickRecordState = Schema.Struct({
   progress: Progress,
   confirmations: Schema.Int,
   pending: Schema.Array(PendingRecording),
+  hiddenFailures: Schema.Array(Schema.String),
   categories: Schema.Array(Category),
   categoriesFailed: Schema.Boolean,
 });
@@ -86,6 +87,8 @@ export const RecordDraft = Schema.TaggedStruct("record", {});
 
 export const RetryRecording = Schema.TaggedStruct("retry-recording", {});
 
+export const HideFailure = Schema.TaggedStruct("hide-failure", {});
+
 export const OpenDetail = Schema.TaggedStruct("detail", {
   detail: Schema.OptionFromNullOr(Detail),
 });
@@ -95,4 +98,5 @@ export const QuickRecordCommand = Schema.Union([
   OpenDetail,
   RecordDraft,
   RetryRecording,
+  HideFailure,
 ]);

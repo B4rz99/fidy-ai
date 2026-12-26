@@ -132,6 +132,23 @@ const retryLatest = Effect.fn("QuickRecordModel.retry")(function* (deps: Deps) {
   });
 });
 
+const hideLatestFailure = Effect.fn("QuickRecordModel.hideFailure")(function* (deps: Deps) {
+  const registry = yield* deps.owner.registry;
+
+  yield* deps.owner.writeIfCurrent(registry, quickRecordAtom, (state) => ({
+    hiddenFailures: [
+      ...state.hiddenFailures,
+      ...Option.toArray(latestFailed(state)).map(({ retryKey }) => retryKey),
+    ],
+  }));
+});
+
+const revealFailures = Effect.fn("QuickRecordModel.revealFailures")(function* (deps: Deps) {
+  const registry = yield* deps.owner.registry;
+
+  yield* deps.owner.writeIfCurrent(registry, quickRecordAtom, () => ({ hiddenFailures: [] }));
+});
+
 export class QuickRecordModel extends Context.Service<
   QuickRecordModel,
   {
@@ -140,6 +157,8 @@ export class QuickRecordModel extends Context.Service<
     readonly openDetail: (detail: Option.Option<Detail>) => Effect.Effect<void>;
     readonly record: Effect.Effect<void>;
     readonly retry: Effect.Effect<void>;
+    readonly hideFailure: Effect.Effect<void>;
+    readonly revealFailures: Effect.Effect<void>;
     readonly resume: Effect.Effect<void>;
     readonly loadCategories: Effect.Effect<void>;
   }
@@ -158,6 +177,8 @@ export class QuickRecordModel extends Context.Service<
       openDetail: (detail) => openDetail(deps, detail),
       record: recordDraft(deps),
       retry: retryLatest(deps),
+      hideFailure: hideLatestFailure(deps),
+      revealFailures: revealFailures(deps),
       resume: recordings.resume,
       loadCategories: loadCategories(deps),
     });

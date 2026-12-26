@@ -401,7 +401,10 @@ const changePresenceWith = (deps: Deps): ((presence: Presence) => Effect.Effect<
 
     yield* leaveWith(deps);
 
-    if (presence === "background") yield* FiberHandle.clear(deps.prompt);
+    if (presence === "background") {
+      yield* FiberHandle.clear(deps.prompt);
+      yield* deps.quickRecord.revealFailures;
+    }
   });
 
 export class AppLockModel extends Context.Service<

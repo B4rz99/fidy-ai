@@ -10,6 +10,7 @@ const nothingRecorded: QuickRecordState = {
   progress: Editing.make({}),
   confirmations: 0,
   pending: [],
+  hiddenFailures: [],
   categories: [],
   categoriesFailed: false,
 };

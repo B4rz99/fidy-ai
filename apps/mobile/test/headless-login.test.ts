@@ -179,6 +179,7 @@ it.layer(
           progress: Editing.make({}),
           confirmations: 0,
           pending: [],
+          hiddenFailures: [],
           categories: [],
           categoriesFailed: false,
         },

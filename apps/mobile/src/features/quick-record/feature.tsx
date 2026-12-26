@@ -28,6 +28,8 @@ const loadCategories = (): void => run(withModel((model) => model.loadCategories
 
 const retry = (): void => run(withModel((model) => model.retry));
 
+const hideFailure = (): void => run(withModel((model) => model.hideFailure));
+
 const sessionLoadAtom = Atom.make((get): void => {
   get(sessionAtom);
   loadCategories();
@@ -52,5 +54,5 @@ export const QuickRecordFeature = (): JSX.Element => {
 };
 
 export const RecordingToastsFeature = (): JSX.Element => (
-  <RecordingToasts state={useAtomValue(quickRecordAtom)} onRetry={retry} />
+  <RecordingToasts state={useAtomValue(quickRecordAtom)} onRetry={retry} onHide={hideFailure} />
 );

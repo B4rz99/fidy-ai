@@ -26,11 +26,13 @@ import {
   State,
   runCommand,
 } from "@/commands/catalog";
+import { ChangePresence } from "@/features/app-lock/contract";
 import { type FeedRow, RefreshDashboard } from "@/features/dashboard/contract";
 import {
   Confirmed,
   EditDraft,
   Editing,
+  HideFailure,
   MissingAmount,
   OpenDetail,
   type PendingRecording,
@@ -38,6 +40,7 @@ import {
   RetryRecording,
   emptyDraft,
 } from "@/features/quick-record/contract";
+import { latestFailed } from "@/features/quick-record/presentation";
 import { SecureStorage } from "@/session/secure-storage";
 import { requestDeadline } from "@/transport/http";
 import { Inicio, Registrar } from "@/navigation/routes";
@@ -423,6 +426,58 @@ it.layer(
 
       yield* asked;
       expect(proxy.retryKeys.size).toBe(3);
+    })
+  );
+
+  it.effect("hides one failure at a time, keeps it pending and shows it after leaving Fidy", () =>
+    Effect.gen(function* () {
+      const { run, until, outbox, openApp } = yield* recordingApp;
+
+      const shownAmount = ({ quickRecord }: Observed): Option.Option<string> =>
+        Option.map(latestFailed(quickRecord), ({ draft }) => draft.amount);
+
+      const later = yield* DateTime.now.pipe(
+        Effect.map(DateTime.add({ days: 2 })),
+        Effect.map(DateTime.formatIsoDateUtc)
+      );
+
+      const fail = (amount: string): Effect.Effect<Observed, SessionFailure> =>
+        run(EditDraft.make({ changes: { amount, day: Option.some(later) } })).pipe(
+          Effect.andThen(run(RecordDraft.make({}))),
+          Effect.andThen(
+            until((state) => allFailed(state) && Option.contains(shownAmount(state), amount))
+          )
+        );
+
+      yield* fail("800");
+      yield* fail("900");
+
+      const stored = yield* outbox;
+
+      expect(shownAmount(yield* run(HideFailure.make({})))).toEqual(Option.some("800"));
+      expect(shownAmount(yield* run(HideFailure.make({})))).toEqual(Option.none());
+
+      yield* run(RetryRecording.make({}));
+      expect(yield* outbox).toEqual(stored);
+
+      expect(shownAmount(yield* fail("700"))).toEqual(Option.some("700"));
+      yield* run(HideFailure.make({}));
+
+      yield* run(ChangePresence.make({ presence: "inactive" }));
+      expect(shownAmount(yield* run(ChangePresence.make({ presence: "active" })))).toEqual(
+        Option.none()
+      );
+
+      yield* run(ChangePresence.make({ presence: "background" }));
+      expect(shownAmount(yield* run(ChangePresence.make({ presence: "active" })))).toEqual(
+        Option.some("700")
+      );
+
+      yield* run(HideFailure.make({}));
+
+      const reopened = yield* openApp;
+
+      expect(shownAmount(yield* reopened.until(hasFailed))).toEqual(Option.some("700"));
     })
   );
 

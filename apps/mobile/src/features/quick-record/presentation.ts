@@ -26,7 +26,11 @@ export const categoryText = ({
 
 export const latestFailed = ({
   pending,
-}: Pick<QuickRecordState, "pending">): Option.Option<PendingRecording> =>
-  Arr.findLast(pending, ({ status }) => status === "Failed");
+  hiddenFailures,
+}: Pick<QuickRecordState, "pending" | "hiddenFailures">): Option.Option<PendingRecording> =>
+  Arr.findLast(
+    pending,
+    ({ status, retryKey }) => status === "Failed" && !hiddenFailures.includes(retryKey)
+  );
 
 export const amountShown = (amount: string): string => `COP ${amount === "" ? "0" : amount}`;

@@ -2,9 +2,18 @@ import { useAtomValue } from "@effect/atom-react";
 import { Array as Arr, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { JSX, ReactNode } from "react";
-import { View } from "react-native";
-import Animated, { Easing, Keyframe, ReduceMotion } from "react-native-reanimated";
+import { View, type ViewProps } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  Keyframe,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { Link } from "@/ui/button";
 import { TickIcon } from "@/ui/icon";
@@ -37,13 +46,8 @@ const slideOut = new Keyframe({ 0: shown, 100: { ...hidden, easing: Easing.in(Ea
   .duration(exitDuration)
   .reduceMotion(ReduceMotion.System);
 
-const Toast = ({
-  fill,
-  children,
-}: Readonly<{ fill: string; children: ReactNode }>): JSX.Element => (
-  <Animated.View
-    entering={slideIn}
-    exiting={slideOut}
+const Card = ({ fill, children }: Readonly<{ fill: string; children: ReactNode }>): JSX.Element => (
+  <View
     style={{
       flexDirection: "row",
       alignItems: "center",
@@ -57,15 +61,59 @@ const Toast = ({
     }}
   >
     {children}
+  </View>
+);
+
+const Toast = ({ children }: Readonly<{ children: ReactNode }>): JSX.Element => (
+  <Animated.View entering={slideIn} exiting={slideOut}>
+    {children}
   </Animated.View>
 );
+
+const swipeStart = 8;
+
+const hidingDistance = 24;
+
+const hidingVelocity = 500;
+
+const SwipedUp = ({
+  onHide,
+  children,
+}: Readonly<{ onHide: () => void; children: ReactNode }>): JSX.Element => {
+  const offset = useSharedValue(0);
+
+  const swipe = usePanGesture({
+    activeOffsetY: -swipeStart,
+    onUpdate: ({ translationY }) => {
+      offset.set(Math.min(0, translationY));
+    },
+    onDeactivate: ({ canceled, translationY, velocityY }) => {
+      if (!canceled && (translationY < -hidingDistance || velocityY < -hidingVelocity)) {
+        scheduleOnRN(onHide);
+      } else {
+        offset.set(withTiming(0, { duration: enterDuration }));
+      }
+    },
+  });
+
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+
+  return (
+    <GestureDetector gesture={swipe}>
+      <Animated.View style={moved}>{children}</Animated.View>
+    </GestureDetector>
+  );
+};
 
 const Message = ({
   title,
   body,
   color,
-}: Readonly<{ title: string; body: Option.Option<string>; color: string }>): JSX.Element => (
+  ...actions
+}: Readonly<{ title: string; body: Option.Option<string>; color: string }> &
+  Pick<ViewProps, "accessibilityActions" | "onAccessibilityAction">): JSX.Element => (
   <AnnouncedOnIos
+    {...actions}
     message={[title, ...Option.toArray(body)].join(". ")}
     testID="notice"
     accessible
@@ -111,6 +159,12 @@ const Recorded = (): JSX.Element => {
   );
 };
 
+type RecordingToastsProps = Readonly<{
+  state: QuickRecordState;
+  onRetry: () => void;
+  onHide: () => void;
+}>;
+
 const failedDetail = (
   { counterparty, category }: PendingRecording["draft"],
   categories: QuickRecordState["categories"]
@@ -131,14 +185,17 @@ const Failed = ({
   draft,
   categories,
   onRetry,
+  onHide,
 }: Pick<PendingRecording, "draft"> &
   Pick<QuickRecordState, "categories"> &
-  Readonly<{ onRetry: () => void }>): JSX.Element => (
+  Omit<RecordingToastsProps, "state">): JSX.Element => (
   <>
     <Message
       title={`No se registró ${amountShown(draft.amount.replace(/,$/u, ""))}`}
       body={failedDetail(draft, categories)}
       color={usePalette().errorForeground}
+      accessibilityActions={[{ name: "hide", label: "Ocultar" }]}
+      onAccessibilityAction={onHide}
     />
     <Link
       testID="retry-recording"
@@ -151,32 +208,34 @@ const Failed = ({
   </>
 );
 
-const CurrentToast = ({ state, onRetry }: RecordingToastsProps): JSX.Element => {
+const CurrentToast = ({ state, onRetry, onHide }: RecordingToastsProps): JSX.Element => {
   const palette = usePalette();
   const { confirmations, categories } = state;
   const elapsed = AsyncResult.isSuccess(useAtomValue(confirmationElapsedAtom(confirmations)));
-  const confirming = confirmations > 0 && !elapsed;
-  const failed = latestFailed(state);
 
-  if (!confirming && Option.isNone(failed)) return <></>;
+  if (confirmations > 0 && !elapsed) {
+    return (
+      <Toast key="recorded">
+        <Card fill={palette.successSubtle}>
+          <Recorded />
+        </Card>
+      </Toast>
+    );
+  }
 
-  return (
-    <Toast fill={confirming ? palette.successSubtle : palette.errorSubtle}>
-      {confirming || Option.isNone(failed) ? (
-        <Recorded />
-      ) : (
-        <Failed
-          key={failed.value.retryKey}
-          draft={failed.value.draft}
-          categories={categories}
-          onRetry={onRetry}
-        />
-      )}
-    </Toast>
-  );
+  return Option.match(latestFailed(state), {
+    onNone: () => <></>,
+    onSome: ({ retryKey, draft }) => (
+      <Toast key={retryKey}>
+        <SwipedUp onHide={onHide}>
+          <Card fill={palette.errorSubtle}>
+            <Failed draft={draft} categories={categories} onRetry={onRetry} onHide={onHide} />
+          </Card>
+        </SwipedUp>
+      </Toast>
+    ),
+  });
 };
-
-type RecordingToastsProps = Readonly<{ state: QuickRecordState; onRetry: () => void }>;
 
 export const RecordingToasts = (props: RecordingToastsProps): JSX.Element => {
   const insets = useSafeAreaInsets();

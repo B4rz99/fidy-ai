@@ -23,7 +23,10 @@ them. The screen only renders the state and calls the model.
 - An attempt that fails for lack of connection, a rate limit or a server error repeats after one, two
   and four seconds. After that, or at once when the server refuses it, the recording is `Failed`: a
   toast says which one and "Reintentar" sends it again. With several failures the toast shows the
-  latest, then the others. It stays until the User retries it.
+  latest, then the others. It stays until the User retries it or swipes it up.
+- Swiping the toast up hides that failure (`hiddenFailures`) and keeps the recording `Failed`; screen
+  readers offer the same as the action "Ocultar". It shows again after Fidy goes to the background or
+  closes, because hiding is never stored.
 - Up to four attempts run at once, so with many recordings and a server that does not answer, the last
   failure can take minutes to show.
 - Pending recordings are kept in the WebSession's `outbox` in secure storage, so they end with the
@@ -44,5 +47,5 @@ them. The screen only renders the state and calls the model.
 
 Commands: `detail` with `day`, `category`, `counterparty`, `notes` or `close`; `draft` with any of
 `--direction`, `--amount`, `--day`, `--category`, `--counterparty` and `--notes` (`--day today` and
-`--category automatic` go back to the initial choice), `record`, and `retry-recording`,
-which is the toast's "Reintentar".
+`--category automatic` go back to the initial choice), `record`, `retry-recording`,
+which is the toast's "Reintentar", and `hide-failure`, which is swiping it up.

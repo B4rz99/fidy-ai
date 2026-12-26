@@ -5,7 +5,7 @@ review of the procedure is approved and confirmed the withdrawal cutoff below. T
 owner's confirmation; it is not an independent legal opinion or production acceptance evidence.
 The owner of `obarboza@fidyapp.com` is the sole operator, with no backup. The local register is
 working software; production and live operator evidence are recorded below. Exceptional requester
-entitlement remains an explicit follow-up in [#1326](https://github.com/B4rz99/fidy-ai/issues/1326).
+entitlement remains an explicit follow-up in [#1326](https://github.com/B4rz99/fidy/issues/1326).
 
 ## Intake and storage
 
@@ -184,7 +184,7 @@ ambiguous delivery, erasure handoff and deadline/extension bounds. Run:
 bun --bun node_modules/vitest/vitest.mjs run --config scripts/vitest.config.ts scripts/titular-requests/runtime.test.ts
 ```
 
-[Disposable CLI evidence](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/titular-requests-dry-run-1273.json) records a separate executable register
+[Disposable CLI evidence](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/titular-requests-dry-run-1273.json) records a separate executable register
 run. It is simulated intake and manual-fact recording, not an actual privacy-purpose owner export,
 published-inbox exercise or verified human operator demonstration. The existing browser/native
 withdrawal evidence is in [processing withdrawal](processing-withdrawal-1273.md).

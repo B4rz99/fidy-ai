@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — implements [issue #24](https://github.com/B4rz99/fidy-ai/issues/24).
+Accepted — implements [issue #24](https://github.com/B4rz99/fidy/issues/24).
 
 ## Context
 

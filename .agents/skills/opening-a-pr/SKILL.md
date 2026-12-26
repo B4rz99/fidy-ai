@@ -1,6 +1,6 @@
 ---
 name: opening-a-pr
-description: "Create or update fidy-ai PRs, write commit titles, observe CI, and merge under repository conventions."
+description: "Create or update fidy PRs, write commit titles, observe CI, and merge under repository conventions."
 metadata:
   source:
     author: Matt Pocock

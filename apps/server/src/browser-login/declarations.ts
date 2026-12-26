@@ -200,4 +200,4 @@ export const AppLoginGroup = HttpApiGroup.make("appLogin")
 export class AppLoginApi extends HttpApi.make("appLogin")
   .add(AppLoginGroup)
   .add(AppProviderAuthenticationGroup)
-  .annotate(OpenApi.Title, "fidy-ai AppLogin API") {}
+  .annotate(OpenApi.Title, "fidy AppLogin API") {}

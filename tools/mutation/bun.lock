@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidy-ai-mutation-tools",
+      "name": "fidy-mutation-tools",
       "dependencies": {
         "fast-uri": "4.2.4",
         "qs": "6.17.2",

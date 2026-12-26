@@ -26,7 +26,7 @@ temporary_directory="$(mktemp -d)"
 staged_executable=''
 trap 'rm -rf "$temporary_directory"; [[ -z "$staged_executable" ]] || rm -f "$staged_executable"' EXIT
 archive="fidy-$target.zip"
-base="https://github.com/B4rz99/fidy-ai/releases/download/cli-v$version"
+base="https://github.com/B4rz99/fidy/releases/download/cli-v$version"
 for file in "$archive" "$archive.sha256"; do
   curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location \
     --connect-timeout 15 --max-time 600 "$base/$file" -o "$temporary_directory/$file"

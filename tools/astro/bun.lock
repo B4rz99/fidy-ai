@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidy-ai-astro-tools",
+      "name": "fidy-astro-tools",
       "devDependencies": {
         "@astrojs/language-server": "2.17.4",
         "prettier": "3.10.3",

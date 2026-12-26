@@ -334,7 +334,7 @@
     "securitySchemes": {}
   },
   "info": {
-    "title": "fidy-ai PATPairing API",
+    "title": "fidy PATPairing API",
     "version": "0.0.1"
   },
   "openapi": "3.1.0",

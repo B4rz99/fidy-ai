@@ -114,4 +114,4 @@ never become healthy zeroes.
 
 The Cloudflare adapter shard estimates seed longest-first packing from the recorded native
 Linux run at revision `3d21108`. The assignment still includes every discovered file once.
-[Seed timing run](https://github.com/B4rz99/fidy-ai/actions/runs/44432264215).
+[Seed timing run](https://github.com/B4rz99/fidy/actions/runs/44432264215).

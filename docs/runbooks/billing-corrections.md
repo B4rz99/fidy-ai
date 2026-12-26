@@ -1,6 +1,6 @@
 # Billing corrections (Sandbox)
 
-Implements the development slice of [#225](https://github.com/B4rz99/fidy-ai/issues/225)
+Implements the development slice of [#225](https://github.com/B4rz99/fidy/issues/225)
 under ADR 0026. This is **not production refund approval**. No production correction can be
 accepted or executed by this implementation, even if the operator has refund permission.
 

@@ -4,7 +4,7 @@
 - **Date:** 2026-08-04
 - **Amends:** [ADR-0002 Fidy product identity and public namespace](./0002-fidy-product-identity-and-public-namespace.md)
 - **Amends:** [ADR-0010 WhatsApp channel operational slice](./0010-whatsapp-channel-operational-slice.md)
-- **Active specification:** [WhatsApp channel adapter (Kapso)](https://github.com/B4rz99/fidy-ai/issues/10)
+- **Active specification:** [WhatsApp channel adapter (Kapso)](https://github.com/B4rz99/fidy/issues/10)
 
 ## Context
 

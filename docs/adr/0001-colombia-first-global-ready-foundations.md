@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-07-26
-- **Active specification:** [Agent-first personal finance MVP for Colombia](https://github.com/B4rz99/fidy-ai/issues/1)
-- **Decision map:** [Global-ready foundations for a Colombia-first MVP](https://github.com/B4rz99/fidy-ai/issues/57)
+- **Active specification:** [Agent-first personal finance MVP for Colombia](https://github.com/B4rz99/fidy/issues/1)
+- **Decision map:** [Global-ready foundations for a Colombia-first MVP](https://github.com/B4rz99/fidy/issues/57)
 
 ## Context
 

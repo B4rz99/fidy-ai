@@ -3,14 +3,14 @@
 Local functional control, 22 October 2026, revision `de6cbc88d194c526975005d5e5733375220cf169`:
 the complete browser project passed 182 checks with three opt-in cost checks skipped under
 reviewed Bun and one worker. This is browser functional evidence, not production availability
-or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 retains the failed parallel diagnostics and the required live recovery checks.
 
 Latest production audit, 22 October 2026: protected reads became unavailable after release
 `ff37f818fbf86bc766e090dc5cba8ee746cdd80a`. The deployed standing query requires
 `payment_source_context`, which is absent from production D1; read-only preparation reproduces the
 missing-view error. This is confirmed code/schema mismatch evidence, not a renewed quota diagnosis.
-The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 record the recovery boundary. Earlier successes below remain dated evidence; they do not establish
 availability after this deployment. No further production financial or access mutation was attempted.
 
@@ -23,7 +23,7 @@ check. Natural-language title edit/restore remains unverified after this reset. 
 is retained pending exact cleanup approval; the original Transactions remain untouched.
 
 Production D1-reset read verification, 20-10-2026 Bogotá: successful
-[deployment 39525764609](https://github.com/B4rz99/fidy-ai/actions/runs/39525764609)
+[deployment 39525764609](https://github.com/B4rz99/fidy/actions/runs/39525764609)
 and API health identified release `da6dc816e10655f8b21fe13d8e61801d0f9d4c1c`. The existing session loaded catalog and
 view with HTTP 200. The four retained Widgets remained visible, with October COP 0 income and
 COP 10,103 spending. Transactions independently showed two expenses totaling COP 10,103;
@@ -38,7 +38,7 @@ uninitialized reads now exercise the production recovery wrapper with isolated r
 the two Users' absent Dashboards remain absent. This does not claim production persistence.
 Production catalog and view requests repeatedly returned 503, so no Widget was renamed or
 created for the pending chat test. Categories and Recurring subsequently failed too. A protected
-[signed database proof](https://github.com/B4rz99/fidy-ai/actions/runs/39455413477) confirmed daily
+[signed database proof](https://github.com/B4rz99/fidy/actions/runs/39455413477) confirmed daily
 D1 quota exhaustion. Public health still reported release `82c937fbd410f89cdd9378ab12c58ec883929398`.
 The live chat title-edit/restore check remains pending database recovery and the merged agent
 follow-up deployment; local test success does not close it.
@@ -84,14 +84,14 @@ Each gesture updates the draft arrangement immediately in the canvas; nothing is
 
 Uncertain outcomes and missing Widgets discard unsent edits and block further submission until an explicit successful canonical refresh. A failed refresh keeps that block. Recovery starts a new load through the query owner. Only that attempt’s first successful, unsuperseded load releases editing, including an equal-content response. Older, failed, superseded and retired reads cannot release it. Once recovered, later ordinary display reads do not revoke that completion. All Dashboard retry controls use the editing owner; catalog retries remain independent. Leaving the mounted Dashboard discards unsent edits and suppresses late local feedback; an already-sent mutation may have committed and is never automatically replayed. The removed `editing.test.tsx` suite supplied historical rendered evidence for these rules. Current mounted editing checks run through the Dashboard browser journeys below.
 
-Historical Production revision `03d94db6b3546c995be65b72c75515ae27707235` ([PR #1229](https://github.com/B4rz99/fidy-ai/pull/1229)) passed live pointer verification on 2026-10-12: hover rendered the proposed full Widget arrangement, Escape removed the preview, and a dropped swap displayed the new placement immediately before its canonical reread. The swap survived reload. Reversing it and reloading restored the original four titles and desktop positions. Deployment metadata matched the tested revision. Delayed saves and failure recovery were exercised locally, not induced in Production.
+Historical Production revision `03d94db6b3546c995be65b72c75515ae27707235` ([PR #1229](https://github.com/B4rz99/fidy/pull/1229)) passed live pointer verification on 2026-10-12: hover rendered the proposed full Widget arrangement, Escape removed the preview, and a dropped swap displayed the new placement immediately before its canonical reread. The swap survived reload. Reversing it and reloading restored the original four titles and desktop positions. Deployment metadata matched the tested revision. Delayed saves and failure recovery were exercised locally, not induced in Production.
 
 The React follow-up on 2026-10-12 passed **448 web checks**, including **59 Dashboard checks**. Global coverage met the repository thresholds: statements 94.25%, branches 90.12%, functions 92.44%, lines 95.17%.
 All **9 placement browser checks** passed: five real local Core/D1 journeys and four response-fixture journeys.
 
 The stable-feedback follow-up passed **449 web checks**, including **60 Dashboard checks**, and **10 placement browser checks**. It reproduces tiny-motion activation and verifies that hovering leaves Widget geometry unchanged, while dropped placement still appears before acknowledgment.
 
-Production revision `f47063479d21c1753efa49be3e5cbe273086b423` ([PR #1237](https://github.com/B4rz99/fidy-ai/pull/1237)) passed live pointer verification on 2026-10-12. A two-pixel handle movement did not activate dragging. A deliberate drag showed the labeled green destination while all four Widget positions and dimensions stayed unchanged, allowing for scroll offset. Escape canceled without an edit. Dropping a swap returned HTTP 200, refreshed the canonical view, and survived reload. Reversing the swap and reloading restored the original four titles and order. No browser console warnings or errors were observed. Deployment metadata matched this revision, and the Production deployment workflow passed. The prior HTTP 404 was a stale Widget reference; its explicit refresh message is covered locally rather than induced again in Production.
+Production revision `f47063479d21c1753efa49be3e5cbe273086b423` ([PR #1237](https://github.com/B4rz99/fidy/pull/1237)) passed live pointer verification on 2026-10-12. A two-pixel handle movement did not activate dragging. A deliberate drag showed the labeled green destination while all four Widget positions and dimensions stayed unchanged, allowing for scroll offset. Escape canceled without an edit. Dropping a swap returned HTTP 200, refreshed the canonical view, and survived reload. Reversing the swap and reloading restored the original four titles and order. No browser console warnings or errors were observed. Deployment metadata matched this revision, and the Production deployment workflow passed. The prior HTTP 404 was a stale Widget reference; its explicit refresh message is covered locally rather than induced again in Production.
 
 ## Verification
 
@@ -114,7 +114,7 @@ Production revision `52f83b8d096eb86d79769ea47370f68c1148d1c8` (the same runtime
 
 ## Historical Production evidence and remaining checks
 
-- [Issue #1214](https://github.com/B4rz99/fidy-ai/issues/1214): canonical title was ignored by the web heading. The focused regression reproduced it, then all **45 web feature checks** and **24 application checks** passed after rendering `view.title`. The real local browser edit/reload check also passed. The fix merged in [PR #1216](https://github.com/B4rz99/fidy-ai/pull/1216). Production revision `1756c9e9fdaafe02a33a072d34bc058da1ddd043` passed canonical title editing on 2026-10-12: an explicitly approved seven-day PAT with `read` and `dashboard` scopes changed `Tablero` to `Tablero QA verificado`; a full browser reload displayed that heading. Restoring `Tablero` through the same operation and reloading restored the original heading. No browser console warnings or errors were observed. At that revision, the UI had no Dashboard-title edit control.
+- [Issue #1214](https://github.com/B4rz99/fidy/issues/1214): canonical title was ignored by the web heading. The focused regression reproduced it, then all **45 web feature checks** and **24 application checks** passed after rendering `view.title`. The real local browser edit/reload check also passed. The fix merged in [PR #1216](https://github.com/B4rz99/fidy/pull/1216). Production revision `1756c9e9fdaafe02a33a072d34bc058da1ddd043` passed canonical title editing on 2026-10-12: an explicitly approved seven-day PAT with `read` and `dashboard` scopes changed `Tablero` to `Tablero QA verificado`; a full browser reload displayed that heading. Restoring `Tablero` through the same operation and reloading restored the original heading. No browser console warnings or errors were observed. At that revision, the UI had no Dashboard-title edit control.
 - In that same Production check, the approved account initially returned `dashboard_uninitialized`. Opening its Dashboard initialized the four default Widgets; a subsequent canonical read succeeded. This verifies initialization for an already signed-in User, not a fresh signup journey.
 - Real admitted Dashboard initialization/edit/read, ownership refusals, and retained Audit evidence passed the local Worker/D1 suite; repeat production behaviour separately.
 - Earlier Production checks on 2026-10-11, before the React restoration in PR #1233, verified the original four Widgets, ten recent Transactions, separate Money directions, and explicit missing Budget. Rename, pointer swap/edge movement, catalog insertion and approved removal survived reload; original identities, order and weights were restored. These are historical release observations, not verification of the current React placement fix.

@@ -3,14 +3,14 @@
 Local functional control, 22 October 2026, revision `de6cbc88d194c526975005d5e5733375220cf169`:
 the complete browser project passed 182 checks with three opt-in cost checks skipped under
 reviewed Bun and one worker. This is browser functional evidence, not production availability
-or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 retains the failed parallel diagnostics and the required live recovery checks.
 
 Latest production audit, 22 October 2026: protected reads became unavailable after release
 `ff37f818fbf86bc766e090dc5cba8ee746cdd80a`. The deployed standing query requires
 `payment_source_context`, which is absent from production D1; read-only preparation reproduces the
 missing-view error. This is confirmed code/schema mismatch evidence, not a renewed quota diagnosis.
-The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 record the recovery boundary. Earlier successes below remain dated evidence; they do not establish
 availability after this deployment. No further production financial or access mutation was attempted.
 
@@ -38,7 +38,7 @@ remain unverified in production. Private-provider coverage does not close these 
 
 ### Deployed reset continuation, 20-10-2026 Bogotá
 
-[Deployment 39525764609](https://github.com/B4rz99/fidy-ai/actions/runs/39525764609)
+[Deployment 39525764609](https://github.com/B4rz99/fidy/actions/runs/39525764609)
 passed and public API health reported `da6dc816e10655f8b21fe13d8e61801d0f9d4c1c`. This deploys the discovery follow-up
 from PR #1389 and closes its earlier release blocker. Fresh November reads succeeded after D1's
 reset. The ordinary-language stop request supplied the fixture name and local date only; it
@@ -51,7 +51,7 @@ ordinary database reads are no longer the blocker.
 
 User-maintained recurring expectations, separate from historical RecurringSeries and the User's
 paid Subscription. The workspace does not execute payments or cancel services. Specification:
-[#1320](https://github.com/B4rz99/fidy-ai/issues/1320); design:
+[#1320](https://github.com/B4rz99/fidy/issues/1320); design:
 [ADR 0036](../../../../../docs/adr/0036-recurring-planning.md).
 
 ## Payment tracking and financial history
@@ -114,9 +114,9 @@ exception bypassed lifecycle filtering, leaving the future expectation in rows a
 same problem affected a once-edited future expectation. Projection now applies the plan's tracking
 interval to effective expected dates while retaining fulfillment history independently. Displaced
 past unresolved occurrences stay inspectable; displaced future expectations respect pause/stop. Domain regressions
-failed before the fix; the real browser lifecycle journey passes afterward. The fix was squash-merged in [PR #1340](https://github.com/B4rz99/fidy-ai/pull/1340) and
+failed before the fix; the real browser lifecycle journey passes afterward. The fix was squash-merged in [PR #1340](https://github.com/B4rz99/fidy/pull/1340) and
 released as `d4a7c1cc0dd7bf59aa0e6389f5064189b8385895` by
-[Production run 38840874441](https://github.com/B4rz99/fidy-ai/actions/runs/38840874441).
+[Production run 38840874441](https://github.com/B4rz99/fidy/actions/runs/38840874441).
 Normal-traffic health reported that exact revision; the reloaded browser exposed one main landmark.
 
 The populated workspace also lacked a main landmark. The content container now uses `main`,
@@ -191,14 +191,14 @@ produce approval metadata. Direct and recovered browser proposals are covered lo
 fix is now released; the live write rerun is tracked separately below. Other operation families retain their existing
 confirmation presentation.
 
-The follow-up was merged in [PR #1349](https://github.com/B4rz99/fidy-ai/pull/1349) as
+The follow-up was merged in [PR #1349](https://github.com/B4rz99/fidy/pull/1349) as
 `db0e731ad95a6e6f971e64bd136951c66f65433f`, with all Required Checks passing. Its production
 release stopped before promotion because the separately introduced Titular-erasure recovery
 registry had not received its first operator initialization. Read-only checks confirmed an initial
 native generation, no approved case and a missing external checkpoint. This is independent of AI
 quota. The ingress bootstrap-routing fix and operator procedure are recorded in the
-[erasure runbook](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/titular-erasure-1274.md). The protected operator
-bootstrap returned 204 on 16-10-2026. [Production run 38899280216](https://github.com/B4rz99/fidy-ai/actions/runs/38899280216)
+[erasure runbook](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/titular-erasure-1274.md). The protected operator
+bootstrap returned 204 on 16-10-2026. [Production run 38899280216](https://github.com/B4rz99/fidy/actions/runs/38899280216)
 passed both candidate/intermediate pairings and normal-traffic smoke; live health reported
 `available` at exact revision `0f2df68a9233094e40223fab15d167b671cced24`. The overnight Fidy session was recovered through ordinary existing-account sign-in; a
 reloaded workspace retained the expected fictional audit plans. The signed-in lifecycle approval is
@@ -225,8 +225,8 @@ at `canonical_query / ProviderQuotaExceeded`; it did not reach the corrected lif
 provider translation fix and natural-language lifecycle approval therefore still require live
 verification after quota is available. Quota exhaustion is not recorded as a passing model check.
 
-The follow-up merged in [PR #1353](https://github.com/B4rz99/fidy-ai/pull/1353) and deployed through
-[production run 38906832229](https://github.com/B4rz99/fidy-ai/actions/runs/38906832229). All CI checks,
+The follow-up merged in [PR #1353](https://github.com/B4rz99/fidy/pull/1353) and deployed through
+[production run 38906832229](https://github.com/B4rz99/fidy/actions/runs/38906832229). All CI checks,
 both Worker pairings, normal traffic and drift checks passed. Public health reported `available`
 at exact revision `84743a04f96685670f240cf7d69935b20c064e68`, with contract digest
 `cf1813f589f1c81fc8e96b395631f1fafdfb128e99c2557709b6b1b5a50cd812`.
@@ -258,9 +258,9 @@ canonical HTTP 429, and publishes seconds until the next UTC day. Recurrentes sh
 reset from the general ResourceLimited tag, which also covers temporary request pressure. The 16-check recurring D1 suite covers exhausted and prior-day
 budgets, unaffected foreign Users, unchanged Audit counts and genuine storage failures remaining 503. Four built-browser recovery journeys cover unavailable, malformed, daily-limited and temporary-pressure reads;
 39 transport checks include immediate return of long Retry-After refusals without automatic replay.
-The first follow-up merged in [PR #1355](https://github.com/B4rz99/fidy-ai/pull/1355) and deployed
+The first follow-up merged in [PR #1355](https://github.com/B4rz99/fidy/pull/1355) and deployed
 at `db48c4146f7a363c84afcda9ebfe88323e9645d7` through
-[production run 38918190752](https://github.com/B4rz99/fidy-ai/actions/runs/38918190752).
+[production run 38918190752](https://github.com/B4rz99/fidy/actions/runs/38918190752).
 Public health was available at that exact revision, but the exhausted account still received 503
 for both reads. A scoped read-only diagnostic confirmed the canonical count remained 256 with
 zero rows written. The production erasure-recovery database wrapper was replacing native batch
@@ -270,7 +270,7 @@ preserves native D1 failures for the operation owner while retaining the generat
 the first statement in the same atomic unit. Unrelated storage failures remain sanitized 503;
 missing or mismatched recovery generations still refuse reads, writes and native Sessions.
 The corrected wrapper is locally verified. Its deployment and live rerun status are tracked in
-[PR #1356](https://github.com/B4rz99/fidy-ai/pull/1356), separately from successful AI lifecycle
+[PR #1356](https://github.com/B4rz99/fidy/pull/1356), separately from successful AI lifecycle
 output and irreversible fixture cleanup.
 
 ### Quota-reset verification, 17-10-2026
@@ -350,11 +350,11 @@ verification remain pending deployment of this follow-up.
 
 ### Release and broader rerun, 20-10-2026
 
-The discovery follow-up merged in [PR #1389](https://github.com/B4rz99/fidy-ai/pull/1389)
+The discovery follow-up merged in [PR #1389](https://github.com/B4rz99/fidy/pull/1389)
 as `7d755940e498551835327059ab70a9fefa9957c7`, after all CI checks passed. Its production
 run stopped at the existing schema-baseline guard before candidate upload. The separate cosmetic
 SQL comparison fix then merged in PR #1388 at `ef1005e310151e98ad946858051a0b8cffdaa945`.
-The subsequent [deployment](https://github.com/B4rz99/fidy-ai/actions/runs/39454696608)
+The subsequent [deployment](https://github.com/B4rz99/fidy/actions/runs/39454696608)
 still failed during baseline adoption, without a new baseline ledger row.
 
 Read-only diagnostics compared all 1,088 schema objects: the initial difference was comments and
@@ -362,7 +362,7 @@ whitespace in one table. Replaying the corrected adopter against captured metada
 first requested write, where the diagnostic deliberately stopped. The native and external recovery
 generations matched, foreign-key checking returned no violations, and the fixture account had no
 erasure request. These checks made no production writes. The protected signed live database proof
-in [inspection run 39455413477](https://github.com/B4rz99/fidy-ai/actions/runs/39455413477)
+in [inspection run 39455413477](https://github.com/B4rz99/fidy/actions/runs/39455413477)
 then explicitly reported daily D1 quota exhaustion. This is separate from the passing AI probe;
 normal health remained available at release `82c937fbd410f89cdd9378ab12c58ec883929398`.
 

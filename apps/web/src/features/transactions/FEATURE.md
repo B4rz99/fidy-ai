@@ -3,14 +3,14 @@
 Local functional control, 22 October 2026, revision `de6cbc88d194c526975005d5e5733375220cf169`:
 the complete browser project passed 182 checks with three opt-in cost checks skipped under
 reviewed Bun and one worker. This is browser functional evidence, not production availability
-or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+or concurrency capacity. The [incident evidence](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 retains the failed parallel diagnostics and the required live recovery checks.
 
 Latest production audit, 22 October 2026: protected reads became unavailable after release
 `ff37f818fbf86bc766e090dc5cba8ee746cdd80a`. The deployed standing query requires
 `payment_source_context`, which is absent from production D1; read-only preparation reproduces the
 missing-view error. This is confirmed code/schema mismatch evidence, not a renewed quota diagnosis.
-The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
+The guarded rollback failed closed. [Incident evidence and deferred checks](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/audit-20261022-schema-mismatch.md)
 record the recovery boundary. Earlier successes below remain dated evidence; they do not establish
 availability after this deployment. No further production financial or access mutation was attempted.
 
@@ -32,8 +32,8 @@ clearing the day without returning to the current month. Five Transaction presen
 checks and repository lint, typed lint, format and type gates passed. Deployment and live historical
 fixture deletion evidence remain pending.
 
-The historical-date fix merged in [PR #1354](https://github.com/B4rz99/fidy-ai/pull/1354) and
-deployed successfully through [run 38912895285](https://github.com/B4rz99/fidy-ai/actions/runs/38912895285).
+The historical-date fix merged in [PR #1354](https://github.com/B4rz99/fidy/pull/1354) and
+deployed successfully through [run 38912895285](https://github.com/B4rz99/fidy/actions/runs/38912895285).
 Public health reported `available` at exact revision `6c0f5fff24b47985c213329bb141e70a4ae469ef`.
 Populated live historical-date verification and fixture cleanup remain blocked by the fixture
 User's separate 256-call canonical UTC-day budget; this is not recorded as a passing live read.
@@ -128,7 +128,7 @@ Production on 2026-10-10: authenticated approved test User, clearly labelled `PR
 
 2026-10-11 follow-up at revision `b131e61435ec63c57470f57ed1ad3409261f0005`: 50 combined Transactions/chat rendered feature checks, 33 Transactions/hosted-session Core checks and 14 built-browser Transactions journeys passed. The browser journeys cover capture, loading, cross-User refusal, 0/100/201-record pagination, draft interruption, continuation retry, refresh, authentication replacement and saved correction without duplicates. Their controlled HTTP responses do not establish Production behaviour.
 
-The canonical deletion implementation is merged in [PR #1204](https://github.com/B4rz99/fidy-ai/pull/1204). The web view now exposes that operation through an explicit deletion confirmation; the canonical implementation predates the control. Its hosted confirmation and production cleanup are tracked in the [Hosted Agent feature map](../agent/FEATURE.md). The deployment quota gate was corrected in [PR #1223](https://github.com/B4rz99/fidy-ai/pull/1223): exhausted Workers AI allocation no longer prevents deployment. Live AI verification remains separate from non-AI Transactions checks.
+The canonical deletion implementation is merged in [PR #1204](https://github.com/B4rz99/fidy/pull/1204). The web view now exposes that operation through an explicit deletion confirmation; the canonical implementation predates the control. Its hosted confirmation and production cleanup are tracked in the [Hosted Agent feature map](../agent/FEATURE.md). The deployment quota gate was corrected in [PR #1223](https://github.com/B4rz99/fidy/pull/1223): exhausted Workers AI allocation no longer prevents deployment. Live AI verification remains separate from non-AI Transactions checks.
 
 2026-10-11 after updating this checkout to `8ce7fd176d98968250b080c8b8f06e5ef24d37f7` (Foldkit migration): all 102 Transactions unit checks and 14 controlled-response browser journeys passed. The obsolete React pagination patch was not carried forward: trunk already owns automatic continuation in `history.ts` and `scroll-continuation.ts`.
 

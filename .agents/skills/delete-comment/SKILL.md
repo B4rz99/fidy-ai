@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Run the next comment cleanup pass in fidy-ai, classify comments, and shrink the comment lint baseline.
+description: Run the next comment cleanup pass in fidy, classify comments, and shrink the comment lint baseline.
 ---
 
 # Delete comments

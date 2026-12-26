@@ -23,7 +23,7 @@ Price changes apply to newly admitted renewals without renewed acceptance. Trust
 publication changes only offer selection and retains every old Price. Already-pending attempts and
 bounded retries retain their original terms.
 
-The [shared catalog decision](https://github.com/B4rz99/fidy-ai/issues/2207) supersedes automatic
+The [shared catalog decision](https://github.com/B4rz99/fidy/issues/2207) supersedes automatic
 Price-change notification: the operator handles announcements manually outside Fidy. Publication
 creates no notice records, email work or recipient-distribution obligation, and does not wait for
 an announcement. Automatic notice storage, dispatch and delivery are removed.
@@ -69,4 +69,4 @@ Refund and void execution starts from separately Access-authorized support and s
 resource reservation. Durable claims prevent duplicate POST even when Workflow publication
 is missed or repeated. Refund correction remains Sandbox-only under both stored and current
 configuration. Read-only verification can reconcile card voids. Retain pending Money while a
-refund has no verified terminal evidence. [Refund reconciliation follow-up](https://github.com/B4rz99/fidy-ai/issues/2311).
+refund has no verified terminal evidence. [Refund reconciliation follow-up](https://github.com/B4rz99/fidy/issues/2311).

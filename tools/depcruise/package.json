@@ -1,5 +1,5 @@
 {
-  "name": "fidy-ai-depcruise-tools",
+  "name": "fidy-depcruise-tools",
   "version": "0.0.0",
   "private": true,
   "description": "Dependency-cruiser with the classic TypeScript compiler API, isolated from the workspace tsgo compiler.",

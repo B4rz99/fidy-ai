@@ -246,7 +246,11 @@ const afterPassing = (
     const opensInicio = yield* step;
 
     if (opensInicio && !isLoaded) {
-      yield* Effect.andThen(deps.owner.state, deps.dashboard.reload);
+      const session = yield* deps.owner.state;
+
+      yield* Predicate.isTagged(session, "UserUnavailable")
+        ? deps.dashboard.ensureLoaded
+        : deps.dashboard.reload;
     }
   }).pipe(
     Effect.ensuring(

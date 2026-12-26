@@ -11,7 +11,9 @@ export const SignedOut = Schema.TaggedStruct("SignedOut", {});
 
 export const SignedIn = Schema.TaggedStruct("SignedIn", { user: SignedInUser });
 
-export const SessionState = Schema.Union([SignedOut, SignedIn]);
+export const UserUnavailable = Schema.TaggedStruct("UserUnavailable", {});
+
+export const SessionState = Schema.Union([SignedOut, UserUnavailable, SignedIn]);
 
 export type SessionState = typeof SessionState.Type;
 

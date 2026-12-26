@@ -24,6 +24,8 @@ Currency); the screen only renders them and calls the model.
 - Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
   content visible until the new content arrives; a failed refresh keeps it and shows a retry above
   it (`refreshFailed`). A failed first read shows a retry. A Category bar opens the period of the summary it belongs to.
+- When the session is `UserUnavailable`, Inicio opens with both retries and asks the server for
+  nothing. A retry, a pull to refresh or another period loads the User first, then both parts.
 - Money is formatted exactly from the server's decimals with its Currency code. Category colors
   and emoji are stable per Category.
 - A `401` retires the WebSession it was read under, never a newer one; a response that arrives

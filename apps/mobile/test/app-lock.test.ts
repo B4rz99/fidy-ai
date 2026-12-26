@@ -31,19 +31,30 @@ import {
   Choosing,
   RecoveryCode,
   SessionEnded,
+  Unavailable,
   Waiting,
 } from "@/features/authentication/contract";
-import { FocusBar, RefreshDashboard, SelectPeriod } from "@/features/dashboard/contract";
+import { signedInAtom } from "@/features/authentication/model";
+import {
+  DashboardFailed,
+  FeedFailed,
+  FocusBar,
+  RefreshDashboard,
+  SelectPeriod,
+} from "@/features/dashboard/contract";
 import { Ajustes, Inicio } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
-import { SessionFailure, signedOut } from "@/session/contract";
+import { SessionFailure, UserUnavailable, signedOut } from "@/session/contract";
+import { WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
+import { requestDeadline } from "@/transport/http";
 import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
   answeredLate,
   heldUntil,
   logoutPath,
+  noAnswer,
   pairingProxy,
   redeemPath,
   unavailable,
@@ -52,12 +63,16 @@ import {
 
 const totalsPath = "/transactions/totals";
 
+const historyPath = "/transactions";
+
 const categoriesPath = "/categories";
 
 const stoppedClock = Effect.gen(function* () {
   const live = yield* Clock.Clock;
   const time = { wall: yield* live.currentTimeMillis, awake: yield* live.monotonicTimeNanos };
   const nanos = (): bigint => Duration.toNanosUnsafe(Duration.millis(time.wall));
+  const deadline = Duration.fromInputUnsafe(requestDeadline);
+  const requests = { nextDeadline: live.sleep(deadline) };
 
   const clock: Clock.Clock = {
     currentTimeMillisUnsafe: () => time.wall,
@@ -66,11 +81,23 @@ const stoppedClock = Effect.gen(function* () {
     currentTimeNanos: Effect.sync(nanos),
     monotonicTimeNanosUnsafe: () => time.awake,
     monotonicTimeNanos: Effect.sync(() => time.awake),
-    sleep: (duration) => live.sleep(duration),
+    sleep: (duration) =>
+      Effect.suspend(() => {
+        if (!Duration.equals(duration, deadline)) return live.sleep(duration);
+
+        const reached = requests.nextDeadline;
+
+        requests.nextDeadline = live.sleep(deadline);
+
+        return reached;
+      }),
   };
 
   return {
     clock,
+    setNextDeadline: (reached: Effect.Effect<void>): void => {
+      requests.nextDeadline = reached;
+    },
     setForward: (duration: Duration.Input): void => {
       time.wall += Duration.toMillis(duration);
     },
@@ -138,6 +165,12 @@ const phone = Effect.gen(function* () {
     return {
       does,
       becomes,
+      showsTabs: WebSessionOwner.pipe(
+        Effect.service,
+        Effect.flatMap((owner) => owner.registry),
+        Effect.map((registry) => registry.get(signedInAtom)),
+        inApp
+      ),
       bearer: storedBearer.pipe(inApp, Effect.map(Option.map(Redacted.value))),
       senses: (answer: SensorAnswer): Effect.Effect<AppState, SessionFailure> =>
         does(SensorAnswers.make({ answer })),
@@ -163,6 +196,23 @@ const protectedPhone = Effect.gen(function* () {
 
   return { ...owned, app };
 });
+
+const unprotectedPhone = Effect.gen(function* () {
+  const owned = yield* phone;
+  const app = yield* owned.openApp;
+
+  yield* app.does(Login.make({ as: "alice" }));
+
+  return { ...owned, app };
+});
+
+const inicioWithoutUser = {
+  session: UserUnavailable.make({}),
+  lock: { screen: "App", covered: false },
+  route: Inicio.make({}),
+  dashboard: DashboardFailed.make({ period: "this-month" }),
+  feed: FeedFailed.make({}),
+};
 
 const openingPhone = Effect.gen(function* () {
   const { proxy, time, holdNextRead, openApp } = yield* protectedPhone;
@@ -457,6 +507,177 @@ it.layer(
 
       expect(opened.lock.screen).toBe("App");
       expect(opened.dashboard._tag).toBe("Failed");
+    })
+  );
+
+  it.effect.each([
+    { unlock: "off", signedInPhone: unprotectedPhone },
+    { unlock: "on", signedInPhone: protectedPhone },
+  ])(
+    "opens Inicio without a connection and loads it once there is one, with unlock $unlock",
+    ({ signedInPhone }) =>
+      Effect.gen(function* () {
+        const { server, proxy, openApp } = yield* signedInPhone;
+
+        yield* proxy.refuseConnections;
+
+        const app = yield* openApp;
+
+        expect(yield* app.becomes("active")).toMatchObject(inicioWithoutUser);
+        expect(yield* app.showsTabs).toBe(true);
+        expect(yield* app.does(RefreshDashboard.make({}))).toMatchObject(inicioWithoutUser);
+
+        yield* proxy.acceptConnections;
+
+        const loaded = yield* app.does(RefreshDashboard.make({}));
+
+        expect(loaded.session).toMatchObject({ user: { id: server.users.alice } });
+        expect(loaded.dashboard._tag).toBe("Ready");
+        expect(loaded.feed._tag).toBe("Ready");
+      })
+  );
+
+  it.effect("opens Inicio when the User read reaches its deadline, without waiting again", () =>
+    Effect.gen(function* () {
+      const { proxy, time, openApp } = yield* protectedPhone;
+      const app = yield* openApp;
+      const { asked } = yield* proxy.askedNext(userPath, noAnswer);
+      const before = proxy.requests(userPath);
+
+      time.setNextDeadline(asked);
+
+      const opening = yield* Effect.forkScoped(app.becomes("active"));
+
+      yield* asked;
+      proxy.answerNext(userPath, unavailable);
+
+      expect(yield* Fiber.join(opening)).toMatchObject(inicioWithoutUser);
+      expect(proxy.requests(userPath)).toBe(before + 2);
+    })
+  );
+
+  it.effect("loads the period chosen while the User was unavailable", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* unprotectedPhone;
+
+      yield* proxy.refuseConnections;
+
+      const app = yield* openApp;
+
+      yield* app.becomes("active");
+      yield* proxy.acceptConnections;
+
+      const loaded = yield* app.does(SelectPeriod.make({ period: "last-month" }));
+
+      expect(loaded.dashboard).toMatchObject({ period: "last-month", summary: {} });
+      expect(loaded.feed._tag).toBe("Ready");
+    })
+  );
+
+  it.effect(
+    "returns to the login when the server ended the session of an Inicio without User",
+    () =>
+      Effect.gen(function* () {
+        const { server, proxy, openApp, app: earlier } = yield* unprotectedPhone;
+        const bearer = Option.getOrThrow(yield* earlier.bearer);
+
+        yield* proxy.refuseConnections;
+
+        const app = yield* openApp;
+
+        yield* app.becomes("active");
+        yield* endOnServer(server, bearer);
+        yield* proxy.acceptConnections;
+
+        const ended = yield* app.does(RefreshDashboard.make({}));
+
+        expect(ended.session).toEqual(signedOut);
+        expect(ended.authentication).toMatchObject({ notice: SessionEnded.make({}) });
+        expect(Option.isNone(yield* app.bearer)).toBe(true);
+      })
+  );
+
+  it.effect("keeps the period chosen while an earlier retry still waited for the User", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* unprotectedPhone;
+
+      yield* proxy.refuseConnections;
+
+      const app = yield* openApp;
+
+      yield* app.becomes("active");
+      yield* proxy.acceptConnections;
+
+      const answered = yield* Deferred.make<void>();
+
+      const { asked } = yield* proxy.askedNext(userPath, (forwarded) =>
+        Effect.andThen(Deferred.await(answered), unavailable(forwarded))
+      );
+
+      const retrying = yield* Effect.forkScoped(app.does(RefreshDashboard.make({})));
+
+      yield* asked;
+      yield* app.does(SelectPeriod.make({ period: "last-month" }));
+      yield* Deferred.succeed(answered, undefined);
+
+      expect((yield* Fiber.join(retrying)).dashboard).toMatchObject({
+        period: "last-month",
+        summary: {},
+      });
+    })
+  );
+
+  it.effect("keeps the last of two periods chosen before a refresh", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* unprotectedPhone;
+      const answered = yield* Deferred.make<void>();
+      const totals = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+      const history = yield* proxy.askedNext(historyPath, (forwarded) => forwarded);
+
+      yield* Effect.forkScoped(app.does(SelectPeriod.make({ period: "last-month" })));
+      yield* totals.asked;
+
+      const choosing = yield* Effect.forkScoped(
+        app.does(SelectPeriod.make({ period: "last-week" }))
+      );
+
+      const refreshing = yield* Effect.forkScoped(app.does(RefreshDashboard.make({})));
+
+      yield* history.asked;
+      yield* Deferred.succeed(answered, undefined);
+      yield* Fiber.join(choosing);
+
+      expect((yield* Fiber.join(refreshing)).dashboard).toMatchObject({
+        period: "last-week",
+        summary: {},
+      });
+    })
+  );
+
+  it.effect("opens at the login without a connection when no session is stored", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* phone;
+
+      yield* proxy.refuseConnections;
+
+      const app = yield* openApp;
+
+      expect((yield* app.becomes("active")).session).toEqual(signedOut);
+      expect(yield* app.showsTabs).toBe(false);
+    })
+  );
+
+  it.effect("stays at the login with its notice when the User does not load after logging in", () =>
+    Effect.gen(function* () {
+      const { proxy, openApp } = yield* phone;
+      const app = yield* openApp;
+
+      proxy.answerNext(userPath, unavailable, unavailable);
+
+      const failed = yield* app.does(Continue.make({ provider: "google", as: "alice" }));
+
+      expect(failed.session).toEqual(signedOut);
+      expect(failed.authentication).toMatchObject({ notice: Unavailable.make({}) });
     })
   );
 

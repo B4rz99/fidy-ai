@@ -6,7 +6,7 @@
 - **Amended:** 2026-10-27 — #1564 removes per-operation browser decisions after explicit owner acceptance of client-asserted native approval.
 - **Amended:** 2026-10-20 — #1381 requires first-party browser decisions for selected sensitive operations and batches; native continuation remains required.
 - **Amended:** 2026-10-05 — Claude Code/Codex-only support and accepted client-native confirmation authority; supersedes this ADR's original browser confirmation contract, not browser OAuth connection approval.
-- **Issues:** [#33](https://github.com/B4rz99/fidy-ai/issues/33), [#977](https://github.com/B4rz99/fidy-ai/issues/977), [#988](https://github.com/B4rz99/fidy-ai/issues/988)
+- **Issues:** [#33](https://github.com/B4rz99/fidy/issues/33), [#977](https://github.com/B4rz99/fidy/issues/977), [#988](https://github.com/B4rz99/fidy/issues/988)
 - **Supersedes:** only ADR 0016's exclusion of remote MCP and an OAuth authorization server.
 
 ## Context and evidence
@@ -15,7 +15,7 @@ The User selected hosted Streamable HTTP MCP and first-party browser authorizati
 Fidy connector or PAT copy/paste. OAuth is a distinct authority path. PATs and Hosted Agent
 Sessions retain their existing meanings, scopes, expiration and Consent timing.
 
-The compatibility investigation in [#977](https://github.com/B4rz99/fidy-ai/issues/977)
+The compatibility investigation in [#977](https://github.com/B4rz99/fidy/issues/977)
 informed this decision. This decision accepts the architecture, **not** security or launch certification. The revised compatibility slice
 passes for Claude Code 2.1.288 and Codex 0.160.0. Codex 0.144.1 is unsupported because its
 callback drops issuer evidence; upgrading the tested host resolves this without weakening issuer
@@ -26,7 +26,7 @@ work or launch enablement is authorized by this ADR.
 The User subsequently selected **Claude Code and Codex only**. Pi and OpenCode are no longer
 supported targets; no adapter extension is required or approved for this slice. Earlier Pi findings
 remain historical evidence, not current scope. Real canonical/Core/D1 confirmation is
-implemented by [#988](https://github.com/B4rz99/fidy-ai/issues/988). The [pinned-host implementation evidence](../../scripts/mcp/native-confirmation-hosts.evidence.json)
+implemented by [#988](https://github.com/B4rz99/fidy/issues/988). The [pinned-host implementation evidence](../../scripts/mcp/native-confirmation-hosts.evidence.json)
 records real public ingress/coordinator/Core/native D1 accept, cancel and headless refusal for both
 hosts, with Codex CLI and daemon pinned to **0.160.0**. Canned loopback model responses and
 a disposable grant isolate confirmation; they do not verify production onboarding or human presence.

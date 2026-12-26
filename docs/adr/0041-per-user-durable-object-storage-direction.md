@@ -22,7 +22,7 @@ unless a concrete design constraint warrants changing them.
 
 ## User storage and execution
 
-The [User storage and atomic execution decision](https://github.com/B4rz99/fidy-ai/issues/2200)
+The [User storage and atomic execution decision](https://github.com/B4rz99/fidy/issues/2200)
 places all User-scoped domain records, projections, credentials and grants, Consent, billing and
 accounting, Audit, mutation receipts, outbox intent and hosted execution state in the User object.
 Domain owners retain their module boundaries. R2 retains file bytes. Canonical queries and
@@ -51,7 +51,7 @@ not the commercial charging policy or the meaning of an admitted refusal.
 
 ## One shared lookup object
 
-The [global identity lookup and User routing decision](https://github.com/B4rz99/fidy-ai/issues/2201)
+The [global identity lookup and User routing decision](https://github.com/B4rz99/fidy/issues/2201)
 selects one shared SQLite Durable Object for identity and credential lookup, uniqueness
 reservations, pre-User bootstrap attempts and external-event routing. Existing opaque credentials
 remain unchanged. There are no hash shards, per-identity objects, embedded User locators or routing
@@ -115,13 +115,13 @@ background-discovery decision, never an in-memory promise or blind provider retr
 
 ## Shared facts and ordering
 
-The [shared catalog and admission decision](https://github.com/B4rz99/fidy-ai/issues/2207) keeps
+The [shared catalog and admission decision](https://github.com/B4rz99/fidy/issues/2207) keeps
 logical domain ownership distinct from physical partitioning. Subscription owns shared Price facts
 in one pricing object, separate from the directory/login object. The directory hosts the app-wide
 login-email attempt limiter alongside pre-User authentication, with those owners retaining their
 own policies. Neither object becomes an executor or authority for User data.
 
-The [background discovery decision](https://github.com/B4rz99/fidy-ai/issues/2202#issuecomment-6895944711)
+The [background discovery decision](https://github.com/B4rz99/fidy/issues/2202#issuecomment-6895944711)
 supersedes the earlier publication barrier. Publication atomically changes the current Price selection
 and records its idempotent result without contacting or waiting for User objects. Every new exact
 registration after publication receives the new Price. An earlier registration may still commit its
@@ -184,7 +184,7 @@ accepted migration boundary and must be replaced during implementation.
 
 ## Background discovery and recovery
 
-The [background discovery decision](https://github.com/B4rz99/fidy-ai/issues/2202#issuecomment-6895944711)
+The [background discovery decision](https://github.com/B4rz99/fidy/issues/2202#issuecomment-6895944711)
 keeps scheduling with each object that owns durable state. Each User and shared owner retains its
 own due records and one alarm for its earliest required wake. The transaction changing intent also
 preserves the required alarm; the selected Effect SQL/native integration must prove atomic commit
@@ -233,15 +233,15 @@ An empty User database alone never permits retirement.
 Reuse metadata-only owner, Queue, Workflow and retention monitoring. Add watchdog traversal age,
 coverage, overdue checks and scoped uncertainty. Unknown/unavailable is not healthy zero; complete
 coverage is not successful execution. Keep User content and identifiers out of logs/alert dimensions.
-The [operations resolution](https://github.com/B4rz99/fidy-ai/issues/2204#issuecomment-6951201160)
+The [operations resolution](https://github.com/B4rz99/fidy/issues/2204#issuecomment-6951201160)
 sets initial page, concurrency and call budgets; five-minute traversal, fault isolation and aggregate
 load still require acceptance evidence.
 
 ## Account erasure and recovery scope
 
-The [account erasure decision](https://github.com/B4rz99/fidy-ai/issues/2203) preserves the existing
+The [account erasure decision](https://github.com/B4rz99/fidy/issues/2203) preserves the existing
 ErasureRequest lifecycle and ordinary failure handling. The
-[scope decision](https://github.com/B4rz99/fidy-ai/issues/2203#issuecomment-6939307992) excludes live
+[scope decision](https://github.com/B4rz99/fidy/issues/2203#issuecomment-6939307992) excludes live
 backup restoration, including individual and coordinated object restores, restricted-manual
 restore procedures and selective historical extraction/import. Native PITR availability is not
 a supported Fidy recovery procedure. Severe accidental data loss may have no supported recovery
@@ -307,7 +307,7 @@ lookup miss nor expired deletion metadata permits reusing an old UserId.
 
 ## Schema evolution and operations
 
-The [schema and operations decision](https://github.com/B4rz99/fidy-ai/issues/2204#issuecomment-6951201160)
+The [schema and operations decision](https://github.com/B4rz99/fidy/issues/2204#issuecomment-6951201160)
 uses short, automatic SQL migrations on object activation before domain work. User, directory,
 pricing, maintenance and independent erasure stores have separate ordered migration histories.
 Keep the upgrade path from every schema still reachable in retained stores, including objects that
@@ -393,7 +393,7 @@ release. Verify recovery through the original owner and subsequent watchdog obse
 
 ## Adoption evidence
 
-The [acceptance and cutover decision](https://github.com/B4rz99/fidy-ai/issues/2205#issuecomment-6953536107)
+The [acceptance and cutover decision](https://github.com/B4rz99/fidy/issues/2205#issuecomment-6953536107)
 requires approximately 2× lower p95 latency, with 1.8× as the minimum for every comparable acceptance
 case: `D1 p95 / DO p95 >= 1.8`. Apply the gate separately to operations, supported query shapes,
 fixture sizes, isolated/loaded work, warm/cold cohorts, network profiles and timing boundaries.
@@ -414,7 +414,7 @@ Compare both deployed variants on Cloudflare with the small fixture containing e
 Transactions and one Reconciliation link. Run the 100,000-Transaction fixture on both variants
 in workerd, including its 100 RecurringPlans with 100 revisions each and 5,000 NeedsReviewItems.
 Report each environment separately. Prioritize the browser journeys that missed 1.8× and time
-each through its complete fresh usable view. [Fixture decision](https://github.com/B4rz99/fidy-ai/issues/2226)
+each through its complete fresh usable view. [Fixture decision](https://github.com/B4rz99/fidy/issues/2226)
 
 Keep network and provider delays inside the timing boundary that includes them. A case that cannot
 reach 1.8× has not passed; subtracting those delays or substituting server-only gains would change
@@ -428,7 +428,7 @@ benchmark preserves attempted-check coverage versus completed recovery. Existing
 performance targets remain follow-on objectives; reaching 150 ms is not a prerequisite for this
 migration, nor is its backend target a browser-latency claim.
 
-The [infrastructure prototype evidence](https://github.com/B4rz99/fidy-ai/issues/1887) established
+The [infrastructure prototype evidence](https://github.com/B4rz99/fidy/issues/1887) established
 roughly 2–2.6× complete-HTTP p95 improvement on small hosted fixtures, alongside local full-lifetime
 and query-shape evidence. Reuse that architectural justification and its valid fixtures/harnesses;
 it does not establish finished-implementation acceptance, browser or verified cold-start performance,
@@ -472,12 +472,12 @@ resource/namespace identities and account for actual Worker/object version overl
 
 ## Design boundary
 
-The [migration map](https://github.com/B4rz99/fidy-ai/issues/2198) is a completed design handoff.
+The [migration map](https://github.com/B4rz99/fidy/issues/2198) is a completed design handoff.
 The resolved User storage/execution, identity routing, shared catalog, background discovery,
 account erasure, schema/operations and acceptance/cutover tickets own their detailed decision records.
 The acceptance resolution assigns the owner/adaptor workstreams, implementation order, repeatable
 operational procedures and required evidence. The
-[platform constraints research](https://github.com/B4rz99/fidy-ai/issues/2199#issuecomment-6839405060)
+[platform constraints research](https://github.com/B4rz99/fidy/issues/2199#issuecomment-6839405060)
 records source-backed findings and outstanding evidence. Dated research and decision-ticket detail
 remain on the tracker.
 

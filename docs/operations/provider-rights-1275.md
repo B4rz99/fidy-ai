@@ -1,10 +1,10 @@
 # Provider rights requests — #1275
 
 Execution draft for the sole operator, `obarboza@fidyapp.com`. Provider-specific account testing and
-qualified review remain outstanding as recorded in [the reconciliation](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/provider-reconciliation-1275.md).
+qualified review remain outstanding as recorded in [the reconciliation](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/provider-reconciliation-1275.md).
 Use the already approved [Titular procedure](titular-requests-1273.md) and
 [account deletion feature](../../apps/web/src/features/privacy/FEATURE.md); this document neither grants claimant entitlement nor
-approves deletion. [Official-source evidence](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/research/provider-public-evidence-1275.md) supplies
+approves deletion. [Official-source evidence](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/research/provider-public-evidence-1275.md) supplies
 the provider capabilities and their limits. Recheck the actual account before executing a request.
 
 ## Prepare one verified case

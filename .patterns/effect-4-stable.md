@@ -87,4 +87,4 @@ Schema error class brands use the published `Brand.Brand` type, not handwritten 
 Stable package version does not mean every individual module is upstream marked stable.
 Keep exact pins, owned boundaries, focused behavior tests and the complete release gates.
 The completed migration’s verification and release evidence is recorded in
-[PR #992](https://github.com/B4rz99/fidy-ai/pull/992#issuecomment-5971693618).
+[PR #992](https://github.com/B4rz99/fidy/pull/992#issuecomment-5971693618).

@@ -1,5 +1,5 @@
 {
-  "name": "fidy-ai-mcp-inspector-tools",
+  "name": "fidy-mcp-inspector-tools",
   "version": "0.0.0",
   "private": true,
   "description": "Isolated Inspector transport diagnostics; never installed in Fidy production bundles.",

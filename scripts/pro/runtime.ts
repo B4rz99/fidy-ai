@@ -78,7 +78,7 @@ const makeProClient = Effect.fn(function* () {
 });
 
 export class ProClient extends Context.Service<ProClient, { readonly submit: Submit }>()(
-  "fidy-ai/scripts/pro/runtime/ProClient"
+  "fidy/scripts/pro/runtime/ProClient"
 ) {
   static readonly make = Effect.map(makeProClient(), (submit) => ({ submit }));
 

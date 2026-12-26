@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-07-28
-- **Active specification:** [Product name, domain & external endpoints](https://github.com/B4rz99/fidy-ai/issues/9)
+- **Active specification:** [Product name, domain & external endpoints](https://github.com/B4rz99/fidy/issues/9)
 - **Current addresses:** [External endpoints](../operations/external-endpoints.md)
 
 ## Context

@@ -8,7 +8,7 @@ if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or $Version.Length -gt 64) {
 $Directory = Join-Path $env:LOCALAPPDATA 'Programs\Fidy'
 $Temporary = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
 $Archive = 'fidy-windows-x64.zip'
-$Base = "https://github.com/B4rz99/fidy-ai/releases/download/cli-v$Version"
+$Base = "https://github.com/B4rz99/fidy/releases/download/cli-v$Version"
 $Staged = $null
 New-Item -ItemType Directory -Path $Temporary | Out-Null
 try {

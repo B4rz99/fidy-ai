@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidy-ai-depcruise-tools",
+      "name": "fidy-depcruise-tools",
       "devDependencies": {
         "dependency-cruiser": "18.9.1",
         "typescript": "6.0.3",

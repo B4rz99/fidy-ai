@@ -16,4 +16,4 @@ protects adoption of a prefetched startup response.
 [ADR 0039](0039-fresh-read-performance-contract.md) owns performance acceptance.
 [ADR 0041](0041-per-user-durable-object-storage-direction.md) owns the current runtime boundary.
 The old round-trip counts, R2 generation checks and placement experiments remain in the
-[historical D1 design](https://github.com/B4rz99/fidy-ai/blob/f04053571f9f6b4e0ca2d3f891f518880cc6551a/docs/adr/0040-existing-query-execution-redesign.md).
+[historical D1 design](https://github.com/B4rz99/fidy/blob/f04053571f9f6b4e0ca2d3f891f518880cc6551a/docs/adr/0040-existing-query-execution-redesign.md).

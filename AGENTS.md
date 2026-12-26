@@ -1,6 +1,6 @@
-# fidy-ai
+# fidy
 
-fidy-ai has not been released, it is in development phase. Any backward compatibility or anything similar to that is completely unnecessary.
+fidy has not been released, it is in development phase. Any backward compatibility or anything similar to that is completely unnecessary.
 
 ## Agent skills
 
@@ -11,7 +11,7 @@ For Debian-based Codex cloud setup and native CLI test sessions, see
 
 ### Issue tracker
 
-Issues and PRDs live as **GitHub issues** in `B4rz99/fidy-ai`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and PRDs live as **GitHub issues** in `B4rz99/fidy`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

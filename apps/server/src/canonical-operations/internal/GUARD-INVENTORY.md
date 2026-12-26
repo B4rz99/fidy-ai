@@ -23,5 +23,5 @@ transaction; durable intent and reconciliation belong to the owning feature.
 When changing an atomic child, update the owning operation and its tests. Preserve each owner's
 authority and refusal semantics, ensure conditional writes prove the expected transition, and cover
 mixed-child rollback through the public request path. The pre-refactor trigger and D1 guard design
-is historical; see [issue #1405](https://github.com/B4rz99/fidy-ai/issues/1405) and the relevant
+is historical; see [issue #1405](https://github.com/B4rz99/fidy/issues/1405) and the relevant
 database cutover evidence for that implementation history.

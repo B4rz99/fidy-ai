@@ -3,7 +3,7 @@
 ## Provider launch evidence
 
 The operator accepted indefinite Free-plan retention for the MVP. The separate launch gate
-[#713](https://github.com/B4rz99/fidy-ai/issues/713) requires account-specific evidence and finite
+[#713](https://github.com/B4rz99/fidy/issues/713) requires account-specific evidence and finite
 retention. Before enablement or after provider changes, run
 `bash infra/cloudflare/scripts/check-kapso-launch.sh` and complete
 [kapso-launch-evidence.json](kapso-launch-evidence.json). The checker validates completeness;

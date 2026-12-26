@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidy-ai-mcp-inspector-tools",
+      "name": "fidy-mcp-inspector-tools",
       "devDependencies": {
         "@modelcontextprotocol/client": "2.6.0",
         "@modelcontextprotocol/inspector": "2.20.0",

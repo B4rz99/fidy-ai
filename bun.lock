@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fidy-ai",
+      "name": "fidy",
       "devDependencies": {
         "@astrojs/compiler-rs": "0.6.0",
         "@babel/parser": "8.1.9",

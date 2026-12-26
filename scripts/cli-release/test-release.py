@@ -86,7 +86,7 @@ elif args[:2]==['release','edit'] and '--latest=true' in args:
                         STATE=str(self.state), PREVIOUS=str(self.previous), CALL_LOG=str(self.log),
                         REAL_GH=shutil.which('gh'), RELEASES_URL=f'http://127.0.0.1:{server.server_port}/releases',
                         GITHUB_OUTPUT=str(self.root / 'outputs'),
-                        GITHUB_REPOSITORY='B4rz99/fidy-ai', DEFAULT_FILE=str(self.root / 'default'))
+                        GITHUB_REPOSITORY='B4rz99/fidy', DEFAULT_FILE=str(self.root / 'default'))
 
     def run_plan(self):
         return subprocess.run(['python3', 'scripts/cli-release/release.py', 'plan', '--sha', 'a' * 40,

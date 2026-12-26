@@ -523,7 +523,7 @@ export const hostedInferenceInternal = <Request, Continuation, Requirements>(
   adapter: HostedInferenceAdapter<Request, Continuation, Requirements>
 ): HostedInferenceService<Requirements> => {
   const textRuntime = makeTextRuntime(adapter);
-  const structuredRuntime = makeHostedStructuredRuntime(adapter.structured);
+  const structuredRuntime = makeHostedStructuredRuntime<Requirements>(adapter.structured);
 
   return {
     countText: adapter.countText,

@@ -3,8 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-08-23
 - **Amended:** 2026-10-24; 2026-12-01 by [ADR 0064](0064-whatsapp-first-onboarding-and-email-capture.md): a User can start in WhatsApp without a ProviderCredential, and a web-created User connects WhatsApp with a one-time code instead of the signup link.
-- **Implementation issue:** [Complete signup and browser login](https://github.com/B4rz99/fidy-ai/issues/1086)
-- **Historical implementation:** [Verified email authentication and backup recovery](https://github.com/B4rz99/fidy-ai/issues/14)
+- **Implementation issue:** [Complete signup and browser login](https://github.com/B4rz99/fidy/issues/1086)
+- **Historical implementation:** [Verified email authentication and backup recovery](https://github.com/B4rz99/fidy/issues/14)
 - **Amends:** [ADR 0015](./0015-browser-paired-web-authentication.md) for provider approval and [ADR 0011](./0011-bsuid-authority-for-whatsapp-identity.md) for explicit initial association of an existing User; their session ownership and BSUID authority remain.
 
 [ADR 0041](0041-per-user-durable-object-storage-direction.md#one-shared-lookup-object)
@@ -98,7 +98,7 @@ linking must not be invented as part of signup.
 
 ## Historical implementation
 
-The [amended decision in #1086](https://github.com/B4rz99/fidy-ai/issues/1086) supersedes the
+The [amended decision in #1086](https://github.com/B4rz99/fidy/issues/1086) supersedes the
 mandatory mailbox-enrollment decision: Google/Microsoft provider authentication now establishes
 the signup/login credential; no VerifiedEmailCredential or Fidy mailbox code is required.
 Explicit proof from both the provider-authenticated browser and originating WhatsApp caller
@@ -117,7 +117,7 @@ Real authenticated Worker/D1 and built-browser journeys are local evidence. Depl
 callbacks and real WhatsApp delivery/confirmation remain prelaunch checks. Legacy mailbox-code signup adapters are deleted in #1093, with no compatibility path. Both provider
 browser journeys prove backup recovery and rotation without WhatsApp or mailbox authority; the
 authenticated operator CLI and its deployed evidence remain tracked in #1092.
-See the [authentication feature map](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/authentication-feature-map.md) for current local
+See the [authentication feature map](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/authentication-feature-map.md) for current local
 evidence and remaining prelaunch checks.
 
 ## Link-first interaction amendment (#1531)

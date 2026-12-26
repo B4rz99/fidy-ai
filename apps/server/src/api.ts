@@ -47,7 +47,7 @@ export class FidyApi extends OrdinaryFidyApi.add(OperationsGroup)
   .middleware(ValidationGate)
   .middleware(TokenAuthorization)
   .middleware(CanonicalTelemetry)
-  .annotate(OpenApi.Title, "fidy-ai canonical API") {}
+  .annotate(OpenApi.Title, "fidy canonical API") {}
 
 export const operationCatalog = makeOperationCatalog(FidyApi);
 

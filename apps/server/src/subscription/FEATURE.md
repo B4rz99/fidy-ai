@@ -23,8 +23,8 @@ alone does not grant Pro. Quota exhaustion is distinct from a Paywall.
 Local audit revision: `5d3cda1f4962b103cf3f916b6c81c36ed1540262`. These Subscription,
 AccessTier and enrollment source directories initially matched deployed revision
 `20889fa3d90d8f86c09ddce0cc790c8bb6ac761c`. The optional-email enrollment fix was merged in
-[PR #1324](https://github.com/B4rz99/fidy-ai/pull/1324) and
-[deployed successfully](https://github.com/B4rz99/fidy-ai/actions/runs/38780574628) at revision
+[PR #1324](https://github.com/B4rz99/fidy/pull/1324) and
+[deployed successfully](https://github.com/B4rz99/fidy/actions/runs/38780574628) at revision
 `3e184387cd7e8a5772cca4c868be48ffa7b0f825` on 2026-10-15. Public health confirms that revision.
 Post-deployment unauthenticated offers/status/enrollment return 401 with `no-store`;
 foreign-Origin enrollment returns 403 with `no-store`. After fresh Google sign-in, authenticated
@@ -53,8 +53,8 @@ bun run --cwd apps/web test src/features/subscription
 
 Eight opt-in real-provider cases are skipped by the ordinary local suite: four Nequi and four
 DaviPlata Sandbox scenarios. Both providers have separate passing four-case live-provider evidence. The protected
-[Nequi Sandbox proof](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/nequi-sandbox-proof.md) and
-[DaviPlata Sandbox proof](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/daviplata-sandbox-proof.md) document
+[Nequi Sandbox proof](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/nequi-sandbox-proof.md) and
+[DaviPlata Sandbox proof](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/daviplata-sandbox-proof.md) document
 synthetic-only provider execution. After the passing DaviPlata proof, the two protected OTP variables were set to the exact Sandbox
 endpoint; release now forwards them. Real-payment activation remains disabled. Manual synthetic tokenization on 2026-10-15 established the
 exact Sandbox host/path and identity/operation query binding. The adapter and browser CSP now
@@ -63,13 +63,13 @@ checks, and a passing isolated built-browser DaviPlata collection journey plus s
 Provider responses in that browser journey are controlled. A protected diagnostic run isolated an
 OTP-send refusal caused by rejecting the observed `daviplata_test_` Sandbox identity prefix. Local
 regressions cover the corrected prefix across outbound transport, browser and Core/local D1 enrollment.
-The [protected DaviPlata run](https://github.com/B4rz99/fidy-ai/actions/runs/38793956290) at
+The [protected DaviPlata run](https://github.com/B4rz99/fidy/actions/runs/38793956290) at
 `90c912702f3a4286d66fae29a4eaa78aa5cbfefa` passed all four cases: real OTP authorization,
 reusable-source verification, weekly/monthly/yearly approved first payments and declined weekly
 settlement with no paid period. This uses real Wompi Sandbox with local D1/activity execution.
 Actual deployed browser OTP CORS, Queue/Workflow and recovery remain separate live checks. Production-mode DaviPlata activation is separate.
 
-The [Nequi Sandbox run](https://github.com/B4rz99/fidy-ai/actions/runs/38672345124) passed all four
+The [Nequi Sandbox run](https://github.com/B4rz99/fidy/actions/runs/38672345124) passed all four
 selected cases on deployed trunk revision `20889fa3d90d8f86c09ddce0cc790c8bb6ac761c`, completed
 2026-10-14 at 21:49 Bogotá. Weekly/monthly/yearly first payments reached independently verified
 success; declined weekly payment reached the bounded failure decision. This is real provider
@@ -107,7 +107,7 @@ link instead of a sign-in prompt, including after reload; no Subscription/paymen
 sent. A failed Consent check stays closed and can be retried; a browser without a session still
 gets sign-in guidance. The deployed withdrawn-Consent message and explicit renewal passed on
 2026-10-15 at revision `4dfc547ab40e47b50c00fde800d3236fe550239f`, following
-[successful deployment](https://github.com/B4rz99/fidy-ai/actions/runs/38815398101).
+[successful deployment](https://github.com/B4rz99/fidy/actions/runs/38815398101).
 Returning login preserved withdrawal; explicit approved renewal returned active authorization,
 survived reload and allowed enrollment. No historical withdrawal or grant was edited to unblock testing.
 
@@ -125,8 +125,8 @@ dispatcher. The added HTTP → real User coordinator/local D1 regression returne
 dispatcher branch and 200 with it, retaining the original paid-through value. The focused renewal
 and Subscription query suites passed 100 checks, including write-scoped PAT cancellation.
 
-[PR #1334](https://github.com/B4rz99/fidy-ai/pull/1334) shipped the dispatcher fix in
-[deployment 38834275954](https://github.com/B4rz99/fidy-ai/actions/runs/38834275954) at revision
+[PR #1334](https://github.com/B4rz99/fidy/pull/1334) shipped the dispatcher fix in
+[deployment 38834275954](https://github.com/B4rz99/fidy/actions/runs/38834275954) at revision
 `5d3db388ee7694f69d7469cfc00dadeda3170fd9`. The approved Sandbox cancellation then returned
 `detached`; a second call returned the identical cancellation instant and paid-through value.
 Canonical status still returned Pro, the original paid Subscription through
@@ -152,19 +152,19 @@ Titular erasure, full-chain checks also verify source fences, exact-User receipt
 finite-hold archives and removal ordering; retirement history remains in retained billing records.
 
 On 2026-10-16 UTC, both real-provider Sandbox proofs were rerun at merged revision
-`dc0c7d01ff802ed123adfebd2501542c3502d517`: [Nequi run 38849853307](https://github.com/B4rz99/fidy-ai/actions/runs/38849853307)
-and [DaviPlata run 38849855435](https://github.com/B4rz99/fidy-ai/actions/runs/38849855435)
+`dc0c7d01ff802ed123adfebd2501542c3502d517`: [Nequi run 38849853307](https://github.com/B4rz99/fidy/actions/runs/38849853307)
+and [DaviPlata run 38849855435](https://github.com/B4rz99/fidy/actions/runs/38849855435)
 each passed their four selected cases: weekly/monthly/yearly approval and weekly decline.
 These proofs use actual Sandbox provider protocols with local D1/activity execution, not the
 deployed browser, callback, Queue or Workflow. No real charges were made.
 
-The retry release [38847681503](https://github.com/B4rz99/fidy-ai/actions/runs/38847681503)
+The retry release [38847681503](https://github.com/B4rz99/fidy/actions/runs/38847681503)
 stopped before promotion with HTTP 503 at candidate smoke admission. Independent read-only checks
 found the smoke schema present, native erasure generation `initial`, no approved erasure cases,
 and the private registry checkpoint missing. The erasure guard refuses that uninitialized access;
 the protected candidate-bootstrap routing repair is tracked in
-[PR #1351](https://github.com/B4rz99/fidy-ai/pull/1351). Protected operator initialization subsequently
-returned 204, and [release 38899280216](https://github.com/B4rz99/fidy-ai/actions/runs/38899280216)
+[PR #1351](https://github.com/B4rz99/fidy/pull/1351). Protected operator initialization subsequently
+returned 204, and [release 38899280216](https://github.com/B4rz99/fidy/actions/runs/38899280216)
 passed both candidate/intermediate pairings, promotion and normal-traffic checks. Public health and
 the web artifact both report `0f2df68a9233094e40223fab15d167b671cced24` and contract digest
 `44612b70c28a1d5456d7319ed3563a62176294f0fd59efc5ffc9d55ec67bd403`.
@@ -262,8 +262,8 @@ The same 351 native, 21 web and 12 browser checks passed again on the quota-repa
 verification group passed, including the reviewed edge manifest and forward-migration policy.
 
 Real-provider reruns on trunk `1195aeb38737c77e9ed6e360d98f140b1bb8b2f9` with Effect 4.0.3 passed
-all four selected cases each for [Nequi](https://github.com/B4rz99/fidy-ai/actions/runs/39155516916)
-and [DaviPlata](https://github.com/B4rz99/fidy-ai/actions/runs/39155519593): weekly/monthly/yearly
+all four selected cases each for [Nequi](https://github.com/B4rz99/fidy/actions/runs/39155516916)
+and [DaviPlata](https://github.com/B4rz99/fidy/actions/runs/39155519593): weekly/monthly/yearly
 approved first payments and a weekly decline without a paid period. DaviPlata also verified actual
 Sandbox OTP. These use isolated local D1/activity execution, not deployed wallet or Queue/Workflow
 proof; no real money or deployed QA account was involved.
@@ -293,14 +293,14 @@ DaviPlata runs timed out; two focused diagnostic runs and the final clean run pa
 definitive cause was established. Temporary diagnostics were removed; no waits, test retries or
 timeout increases were retained. This is local verification, not deployed wallet proof.
 
-Release verification, 2026-10-20: [PR #1364](https://github.com/B4rz99/fidy-ai/pull/1364)
+Release verification, 2026-10-20: [PR #1364](https://github.com/B4rz99/fidy/pull/1364)
 merged as `d179bc162ebc15213b5e1f1e29f1cd2aa7f05c47` after all required checks passed.
-The [Production deployment](https://github.com/B4rz99/fidy-ai/actions/runs/39424387530)
+The [Production deployment](https://github.com/B4rz99/fidy/actions/runs/39424387530)
 passed all three full smoke probes without quota deferral. Public API health, web metadata and
 landing metadata independently reported that revision; API and web reported matching contract
 digest `43da8b6e7f0bfbed827ab4d6675978f04b5436e9f014bc406b05d673d1c3815e`.
-The fresh real-provider [Nequi](https://github.com/B4rz99/fidy-ai/actions/runs/39424452791)
-and [DaviPlata](https://github.com/B4rz99/fidy-ai/actions/runs/39424457614) Sandbox workflows
+The fresh real-provider [Nequi](https://github.com/B4rz99/fidy/actions/runs/39424452791)
+and [DaviPlata](https://github.com/B4rz99/fidy/actions/runs/39424457614) Sandbox workflows
 passed all four selected cases each on that revision with Effect 4.0.4. DaviPlata verified actual
 Sandbox OTP and reusable source authorization. These workflows exercise real provider responses
 with isolated local D1/activity execution; they do not establish a deployed wallet journey or
@@ -311,7 +311,7 @@ account; scheduled renewal/grace at real due dates; isolated Queue/Workflow inte
 Reusing the historical Gmail card still requires genuine,
 attributable Wompi no-charge confirmation under the [ambiguity runbook](../../../../docs/runbooks/billing-ambiguity.md).
 No new sign-in is requested while that prerequisite remains unresolved.
-The [follow-up CI rerun](https://github.com/B4rz99/fidy-ai/actions/runs/39429914340/attempts/2)
+The [follow-up CI rerun](https://github.com/B4rz99/fidy/actions/runs/39429914340/attempts/2)
 reproduced the sixty-second DaviPlata browser timeout, alongside a Google connection reset.
 The deployed release and real-provider protocol results above remain valid. Follow-up diagnosis
 reproduced a browser-fixture hang twice: the readiness observer selected an outgoing page's Consent
@@ -324,7 +324,7 @@ unproven. The combined regression, reused-source Subscription, first-card and Da
 run passed all 14 checks including shared prerequisites. Temporary stage diagnostics were removed.
 Deployed wallet coverage remains separate.
 
-The [next CI run](https://github.com/B4rz99/fidy-ai/actions/runs/39438032993) passed DaviPlata
+The [next CI run](https://github.com/B4rz99/fidy/actions/runs/39438032993) passed DaviPlata
 and the navigation regression but failed an existing Transactions loading assertion. Its full local
 shard passed with a real 200 response, so that CI failure was not reproduced locally. The loading
 test now holds its request until loading is observed, then requires the real Core response to be
@@ -337,7 +337,7 @@ separate seeded User through the same public pairing flow. The resulting full lo
 Owners: [Core decisions](./decisions.pure.ts), [canonical API](./declarations.ts),
 [native billing](./subscription.ts),
 [AccessTier guard](../access-tier/operations.ts), and
-[commercial allowances](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/commercial-allowances.md).
+[commercial allowances](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/commercial-allowances.md).
 
 ## Verified-decline recovery (2026-10-21)
 

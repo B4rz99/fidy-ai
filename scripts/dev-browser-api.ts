@@ -75,7 +75,7 @@ export const forward = Effect.fn(function* (
 });
 
 export class BrowserRuntime extends Context.Service<BrowserRuntime, Miniflare>()(
-  "fidy-ai/scripts/dev-browser-api/BrowserRuntime"
+  "fidy/scripts/dev-browser-api/BrowserRuntime"
 ) {
   static readonly make = Effect.gen(function* () {
     const create = yield* nativeBrowserPlatform;

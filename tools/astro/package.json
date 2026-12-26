@@ -1,5 +1,5 @@
 {
-  "name": "fidy-ai-astro-tools",
+  "name": "fidy-astro-tools",
   "version": "0.0.0",
   "private": true,
   "description": "Isolated Astro checker using the TypeScript 6 compiler API; the workspace TypeScript 7 compiler does not provide that API.",

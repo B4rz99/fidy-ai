@@ -7,9 +7,9 @@ import {
 } from "~/outbound-http/declarations";
 import { providerTransport } from "./transport";
 
-const manifestUrl = "https://github.com/B4rz99/fidy-ai/releases/latest/download/latest.txt";
+const manifestUrl = "https://github.com/B4rz99/fidy/releases/latest/download/latest.txt";
 
-const maximumRequests = 4;
+const maximumRequests = 3;
 
 const maximumResponseBytes = 4_096;
 
@@ -40,7 +40,7 @@ const allowedRedirect = (url: URL): boolean => {
   if (url.hostname === "github.com") {
     return (
       url.search.length === 0 &&
-      /^\/B4rz99\/fidy(?:-ai)?\/releases\/(?:latest\/download|download\/cli-v[0-9]+\.[0-9]+\.[0-9]+)\/latest\.txt$/u.test(
+      /^\/B4rz99\/fidy\/releases\/download\/cli-v[0-9]+\.[0-9]+\.[0-9]+\/latest\.txt$/u.test(
         url.pathname
       )
     );

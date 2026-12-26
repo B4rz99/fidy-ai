@@ -32,7 +32,7 @@ in progress, never completed deletion or a pending operator review. Reload and e
 the same request; no erasure UUID, provider reference, raw error or operator controls are shown.
 Support remains accessible without login. The final admission, confirmed-upload drain and minimal
 restore protection are described in the
-[integration contract](https://github.com/B4rz99/fidy-ai/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/database-cutover-1428.md#direct-account-deletion-and-minimal-metadata-1489--1490-integration).
+[integration contract](https://github.com/B4rz99/fidy/blob/8ddab8fedb4f8e62837017f99f0484ca065bd80a/docs/operations/database-cutover-1428.md#direct-account-deletion-and-minimal-metadata-1489--1490-integration).
 
 The production-built local browser test exercises real public ingress/Core/D1 and the native R2
 registry, confirms disabled submission until explicit choice, records HTTP 202, refuses a false
@@ -83,7 +83,7 @@ local evidence; no Production erasure was performed.
   rollback on ignored Audit or cutoff removal, and append-only legal history. Five built-browser
   Privacy journeys passed, including renewal, reload and access to Upgrade.
 - Live renewal passed on 2026-10-15 at revision `4dfc547ab40e47b50c00fde800d3236fe550239f`
-  after [deployment recovery and release](https://github.com/B4rz99/fidy-ai/actions/runs/38815398101).
+  after [deployment recovery and release](https://github.com/B4rz99/fidy/actions/runs/38815398101).
   Returning login preserved the same withdrawal receipt. Explicit renewal for the approved QA
   account returned active authorization and remained active after reload. Before renewal, Upgrade
   correctly explained withdrawn authorization; afterward it allowed Sandbox enrollment. The approved

@@ -37,4 +37,4 @@ in the matching Category and Currency.
 
 [Reconciliation precedence](0030-reversible-reconciliation-links.md) owns effective-fact selection.
 [ADR 0041](0041-per-user-durable-object-storage-direction.md) owns the native storage boundary.
-The earlier D1 projection and repair schedule are [historical evidence](https://github.com/B4rz99/fidy-ai/blob/f04053571f9f6b4e0ca2d3f891f518880cc6551a/docs/adr/0030-dashboard-exact-write-maintained-projection.md).
+The earlier D1 projection and repair schedule are [historical evidence](https://github.com/B4rz99/fidy/blob/f04053571f9f6b4e0ca2d3f891f518880cc6551a/docs/adr/0030-dashboard-exact-write-maintained-projection.md).

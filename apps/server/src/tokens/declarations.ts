@@ -474,7 +474,7 @@ export const PATPairingDirectGroup = HttpApiGroup.make("patPairing")
 
 export class PATPairingApi extends HttpApi.make("patPairingApi")
   .add(PATPairingDirectGroup)
-  .annotate(OpenApi.Title, "fidy-ai PATPairing API") {}
+  .annotate(OpenApi.Title, "fidy PATPairing API") {}
 
 export type PATGrantSelection = Data.TaggedEnum<{
   PATGrants: { readonly statement: OwnedStatement };

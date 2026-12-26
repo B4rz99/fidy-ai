@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from command import run_owned
 
-REPOSITORY = 'B4rz99/fidy-ai'
+REPOSITORY = 'B4rz99/fidy'
 TARGETS = ('darwin-arm64', 'linux-x64', 'windows-x64')
 VERSION = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+$')
 SHA = re.compile(r'^[a-f0-9]{40}$')

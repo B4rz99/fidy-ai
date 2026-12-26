@@ -2,7 +2,7 @@
 
 The current owner exposes provider-spend admission for User-local and shared provider capacity.
 It does not own commercial allowances or the former general-purpose rolling admission counters.
-Those designs and their native D1 cost comparisons are historical; see the accepted [#1405 design](https://github.com/B4rz99/fidy-ai/issues/1405), [email/PAT counter issue history](https://github.com/B4rz99/fidy-ai/issues/1432), and the related issue history.
+Those designs and their native D1 cost comparisons are historical; see the accepted [#1405 design](https://github.com/B4rz99/fidy/issues/1405), [email/PAT counter issue history](https://github.com/B4rz99/fidy/issues/1432), and the related issue history.
 
 ## Current implementation
 

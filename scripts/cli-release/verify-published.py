@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 spec = spec_from_file_location('packaged', ROOT / 'verify-packaged.py')
 packaged = module_from_spec(spec)
 spec.loader.exec_module(packaged)
-REPOSITORY = 'B4rz99/fidy-ai'
+REPOSITORY = 'B4rz99/fidy'
 API = f'https://api.github.com/repos/{REPOSITORY}/'
 IDLE_SECONDS = 30
 STALLED_ATTEMPTS = 3

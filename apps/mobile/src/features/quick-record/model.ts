@@ -1,4 +1,4 @@
-import { Clock, Context, DateTime, Effect, Layer, Option, Predicate, Random } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Predicate } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import { type LedgerClient, makeLedgerClient } from "@/session/ledger-client";
 import { WebSessionOwner, isUnauthenticatedError, sessionAtom, signedIn } from "@/session/owner";
@@ -6,15 +6,15 @@ import { failureDiagnostic } from "@/transport/diagnostics";
 import { retryLimited } from "@/transport/limits";
 import { draftMoney, groupAmount } from "./amount";
 import {
+  Confirmed,
   type Detail,
   type DraftChanges,
   Editing,
   MissingAmount,
   type QuickRecordState,
-  Recorded,
   emptyDraft,
 } from "./contract";
-import { PendingRecordings } from "./pending";
+import { PendingRecordings, newRetryKey } from "./pending";
 import { latestFailed } from "./presentation";
 import { quickRecordAtom } from "./state";
 
@@ -40,12 +40,6 @@ const editDraft = Effect.fn("QuickRecordModel.edit")(function* (deps: Deps, chan
     return { draft: { ...next, amount: groupAmount(next.amount) }, progress: Editing.make({}) };
   });
 });
-
-const newRetryKey = Effect.zipWith(
-  Clock.currentTimeMillis,
-  Random.nextInt,
-  (now, random) => `${now}_${random}`
-);
 
 const loadCategories = Effect.fn("QuickRecordModel.loadCategories")(function* (deps: Deps) {
   const registry = yield* deps.owner.registry;
@@ -91,7 +85,7 @@ const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) 
   const registry = yield* deps.owner.registry;
   const { draft, progress } = registry.get(quickRecordAtom);
 
-  if (isSignedOut(registry) || Predicate.isTagged(progress, "Recorded")) return;
+  if (isSignedOut(registry) || Predicate.isTagged(progress, "Confirmed")) return;
 
   if (Option.isNone(draftMoney(draft))) {
     return yield* deps.owner.writeIfCurrent(registry, quickRecordAtom, () => ({
@@ -102,9 +96,15 @@ const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) 
   yield* deps.owner.writeIfCurrent(registry, quickRecordAtom, () => ({
     draft: emptyDraft,
     opened: Option.none(),
-    progress: Recorded.make({}),
+    progress: Confirmed.make({}),
   }));
-  yield* deps.recordings.submit(registry, { retryKey, recordedAt, draft, status: "Sending" });
+  yield* deps.recordings.submit(registry, {
+    retryKey,
+    recordedAt,
+    occurredAt: Option.none(),
+    draft,
+    status: "Sending",
+  });
 });
 
 const retryLatest = Effect.fn("QuickRecordModel.retry")(function* (deps: Deps) {

@@ -91,20 +91,20 @@ const readUsable = (
     return Option.filter(session, ({ isProtected }) => isPassed || !isProtected);
   }).pipe(Effect.orElseSucceed(() => Option.none<StoredSession>()));
 
+const nothingStored = Effect.logWarning("There was no stored session to change").pipe(
+  Effect.andThen(Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
+);
+
 const rewrite = Effect.fnUntraced(function* (
   storage: SecureStorage["Service"],
   change: Partial<StoredSession>
 ) {
   const session = yield* storage.read;
 
-  if (Option.isSome(session)) yield* storage.write({ ...session.value, ...change });
+  if (Option.isNone(session)) return yield* nothingStored;
 
-  return Option.isSome(session);
+  yield* storage.write({ ...session.value, ...change });
 });
-
-const nothingToProtect = Effect.logWarning("There was no stored session to protect").pipe(
-  Effect.andThen(Effect.fail(SessionFailure.make({ reason: "SignedOut" })))
-);
 
 export class BearerCustody extends Context.Service<
   BearerCustody,
@@ -137,8 +137,7 @@ export class BearerCustody extends Context.Service<
     }).pipe(serial);
 
     const writeProtection = Effect.fnUntraced(function* (isProtected: boolean) {
-      if (!(yield* rewrite(storage, { isProtected }))) return yield* nothingToProtect;
-
+      yield* rewrite(storage, { isProtected });
       yield* gate.protect(isProtected);
     }, serial);
 
@@ -158,11 +157,7 @@ export class BearerCustody extends Context.Service<
         Effect.withSpan("BearerCustody.outbox")
       ),
       writeOutbox: (outbox) =>
-        rewrite(storage, { outbox }).pipe(
-          Effect.asVoid,
-          serial,
-          Effect.withSpan("BearerCustody.writeOutbox")
-        ),
+        rewrite(storage, { outbox }).pipe(serial, Effect.withSpan("BearerCustody.writeOutbox")),
       gate: gate.current.pipe(Effect.withSpan("BearerCustody.gate")),
       keep: (bearer) =>
         storage

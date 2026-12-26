@@ -21,7 +21,7 @@ Currency); the screen only renders them and calls the model.
   arrive before the User reaches them; no loading row is shown. A failed page keeps the loaded
   history and is retried when the User next stops scrolling near the end. Day headings show the
   year for days outside the current year.
-- Opening Inicio loads both once per WebSession; pull to refresh reloads both and keeps loaded
+- Opening Inicio loads both once per WebSession, and so does each Transaction recorded from "+"; pull to refresh reloads both and keeps loaded
   content visible until the new content arrives; a failed refresh keeps it and shows a retry above
   it (`refreshFailed`). A failed first read shows a retry. A Category bar opens the period of the summary it belongs to.
 - When the session is `UserUnavailable`, Inicio opens with both retries and asks the server for

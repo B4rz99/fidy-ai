@@ -1,7 +1,7 @@
 # Quick record
 
 "+" records a cash or other non-digital Transaction by hand. `QuickRecordModel` owns
-`quickRecordAtom`: the draft and its `progress`, the recordings not yet answered (`pending`), the
+`quickRecordAtom`: the draft and its `progress`, the recordings not yet saved (`pending`), the
 Categories to choose from, and which detail is open (`opened`). `PendingRecordings` sends and stores
 them. The screen only renders the state and calls the model.
 
@@ -24,9 +24,14 @@ them. The screen only renders the state and calls the model.
   and four seconds. After that, or at once when the server refuses it, the recording is `Failed`: a
   toast says which one and "Reintentar" sends it again. With several failures the toast shows the
   latest, then the others. It stays until the User retries it.
+- Up to four attempts run at once.
 - Pending recordings are kept in the WebSession's `outbox` in secure storage, so they end with the
-  WebSession. Fidy sends those still `Sending` when it opens, comes back or is unlocked, and shows the
+  WebSession. Fidy writes them again and sends those still `Sending` when it opens, comes back or is unlocked, and shows the
   failed ones. While Fidy is locked it neither reads nor sends them.
+- `occurredAt` is resolved once, before the first request, in the User's time zone. A recording keeps
+  it for every attempt, because the server refuses a key that comes back with other data.
+- A recording the server found invalid gets a new key, or the server would repeat that refusal.
+- A stored recording that this version cannot read is logged and dropped.
 - An attempt runs only while its WebSession is current: a later one would carry the bearer of
   whoever logged in.
 - Once a recording is saved Inicio reloads; until then it does not show the Transaction.

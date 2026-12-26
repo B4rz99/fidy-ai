@@ -1,5 +1,10 @@
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import type { AppState } from "@/commands/catalog";
+import { feedAtom } from "@/features/dashboard/model";
+import { quickRecordAtom } from "@/features/quick-record/state";
+import { WebSessionOwner, sessionAtom } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { type HeadlessApp, type Phone, headlessAppOn, newPhone } from "@/runtime";
 import type { LocalServer } from "./local-server";
@@ -19,6 +24,29 @@ export const localApp = Effect.fn(function* (
   return <A, E>(effect: Effect.Effect<A, E, HeadlessApp>): Effect.Effect<A, E> =>
     Effect.provideContext(effect, services);
 });
+
+export type Observed = Pick<AppState, "session" | "quickRecord" | "feed">;
+
+const observedAtom = Atom.make((get): Observed => ({
+  session: get(sessionAtom),
+  quickRecord: get(quickRecordAtom),
+  feed: get(feedAtom),
+}));
+
+export const observedOnce = (
+  reached: (state: Observed) => boolean
+): Effect.Effect<Observed, never, WebSessionOwner> =>
+  WebSessionOwner.pipe(
+    Effect.service,
+    Effect.flatMap((owner) =>
+      owner.registries.pipe(
+        Stream.switchMap((registry) => AtomRegistry.toStream(registry, observedAtom)),
+        Stream.filter(reached),
+        Stream.runHead
+      )
+    ),
+    Effect.map(Option.getOrThrow)
+  );
 
 export const userStatus = Effect.fn(function* (server: Pick<LocalServer, "api">, bearer: string) {
   const client = yield* HttpClient.HttpClient;

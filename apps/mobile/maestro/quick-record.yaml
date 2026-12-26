@@ -46,3 +46,7 @@ name: Recording a Transaction from +
     timeout: 30000
 - assertVisible: "Monto COP 0"
 - takeScreenshot: 11-quick-record-recorded
+- tapOn: "Inicio"
+- scrollUntilVisible:
+    element: ".*Empanadas La Esquina.*"
+    timeout: 30000

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { JSX, ReactNode } from "react";
 import { View } from "react-native";
@@ -12,10 +12,12 @@ import { Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { fontFamily, rounded, spacing } from "@/ui/tokens";
 import type { PendingRecording, QuickRecordState } from "./contract";
-import { amountShown, categoryText, latestFailed } from "./presentation";
+import { amountShown, latestFailed } from "./presentation";
 import { confirmationElapsedAtom } from "./state";
 
 const toastHeight = 64;
+
+const largestToastScale = 1.5;
 
 const enterDuration = 200;
 
@@ -71,7 +73,12 @@ const Message = ({
     accessibilityLiveRegion="polite"
     style={{ flex: 1 }}
   >
-    <Text variant="label" tone="primary" style={{ color }}>
+    <Text
+      variant="label"
+      tone="primary"
+      maxFontSizeMultiplier={largestToastScale}
+      style={{ color }}
+    >
       {title}
     </Text>
     {Option.match(body, {
@@ -81,6 +88,7 @@ const Message = ({
           variant="label"
           tone="primary"
           numberOfLines={1}
+          maxFontSizeMultiplier={largestToastScale}
           style={{ fontFamily: fontFamily.regular }}
         >
           {text}
@@ -103,30 +111,45 @@ const Recorded = (): JSX.Element => {
   );
 };
 
+const failedDetail = (
+  { counterparty, category }: PendingRecording["draft"],
+  categories: QuickRecordState["categories"]
+): Option.Option<string> => {
+  if (counterparty.trim() !== "") return Option.some(counterparty.trim());
+
+  return Option.match(category, {
+    onNone: () => Option.some("Automática"),
+    onSome: (id) =>
+      Option.map(
+        Arr.findFirst(categories, (each) => each.id === id),
+        ({ label }) => label
+      ),
+  });
+};
+
 const Failed = ({
   draft,
   categories,
   onRetry,
 }: Pick<PendingRecording, "draft"> &
   Pick<QuickRecordState, "categories"> &
-  Readonly<{ onRetry: () => void }>): JSX.Element => {
-  const counterparty = draft.counterparty.trim();
-
-  return (
-    <>
-      <Message
-        title={`No se registró ${amountShown(draft.amount.replace(/,$/u, ""))}`}
-        body={Option.some(
-          counterparty === "" ? categoryText({ chosen: draft.category, categories }) : counterparty
-        )}
-        color={usePalette().errorForeground}
-      />
-      <Link testID="retry-recording" accessibilityRole="button" onPress={onRetry}>
-        Reintentar
-      </Link>
-    </>
-  );
-};
+  Readonly<{ onRetry: () => void }>): JSX.Element => (
+  <>
+    <Message
+      title={`No se registró ${amountShown(draft.amount.replace(/,$/u, ""))}`}
+      body={failedDetail(draft, categories)}
+      color={usePalette().errorForeground}
+    />
+    <Link
+      testID="retry-recording"
+      accessibilityRole="button"
+      maxFontSizeMultiplier={largestToastScale}
+      onPress={onRetry}
+    >
+      Reintentar
+    </Link>
+  </>
+);
 
 const CurrentToast = ({ state, onRetry }: RecordingToastsProps): JSX.Element => {
   const palette = usePalette();
@@ -142,7 +165,12 @@ const CurrentToast = ({ state, onRetry }: RecordingToastsProps): JSX.Element => 
       {confirming || Option.isNone(failed) ? (
         <Recorded />
       ) : (
-        <Failed draft={failed.value.draft} categories={categories} onRetry={onRetry} />
+        <Failed
+          key={failed.value.retryKey}
+          draft={failed.value.draft}
+          categories={categories}
+          onRetry={onRetry}
+        />
       )}
     </Toast>
   );

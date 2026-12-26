@@ -49,7 +49,14 @@ import { SessionFailure, UserUnavailable, signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { requestDeadline } from "@/transport/http";
-import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
+import {
+  type Observed,
+  endOnServer,
+  localApp,
+  observedOnce,
+  storedBearer,
+  userStatus,
+} from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
   answeredLate,
@@ -166,6 +173,8 @@ const phone = Effect.gen(function* () {
     return {
       does,
       becomes,
+      until: (reached: (state: Observed) => boolean): Effect.Effect<Observed> =>
+        inApp(observedOnce(reached)),
       showsTabs: WebSessionOwner.pipe(
         Effect.service,
         Effect.flatMap((owner) => owner.registry),
@@ -300,12 +309,27 @@ it.layer(
       yield* reopened.senses("match");
       yield* reopened.does(Unlock.make({}));
 
-      const sent = yield* reopened
-        .does(State.make({}))
-        .pipe(
-          Effect.repeat({ until: ({ feed }) => "rows" in feed && feed.rows.length === 1 }),
-          Effect.timeout("20 seconds")
-        );
+      const sent = yield* reopened.until(({ feed }) => "rows" in feed && feed.rows.length === 1);
+
+      expect(sent.quickRecord.pending).toEqual([]);
+    })
+  );
+
+  it.effect("sends on coming back a recording that the phone kept it from sending", () =>
+    Effect.gen(function* () {
+      const { app, storage } = yield* unprotectedPhone;
+
+      yield* app.does(EditDraft.make({ changes: { amount: "8000" } }));
+      storage.readable = false;
+
+      const waiting = yield* app.does(RecordDraft.make({}));
+
+      expect(waiting.quickRecord.pending).toMatchObject([{ status: "Sending" }]);
+
+      storage.readable = true;
+      yield* app.becomes("active");
+
+      const sent = yield* app.until(({ feed }) => "rows" in feed && feed.rows.length === 1);
 
       expect(sent.quickRecord.pending).toEqual([]);
     })

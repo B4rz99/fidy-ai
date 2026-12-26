@@ -1,8 +1,9 @@
 import type { ComponentProps, JSX } from "react";
+import type { TextProps } from "react-native";
 import { Control } from "./control";
 import { Text } from "./text";
 import { usePalette } from "./theme";
-import { control, rounded, spacing } from "./tokens";
+import { control, largestFontScale, rounded, spacing } from "./tokens";
 
 export const pressedOpacity = 0.6;
 
@@ -42,7 +43,7 @@ export const Button = ({
 }: Readonly<
   { label: string; kind: ButtonKind } & Pick<
     ComponentProps<typeof Control>,
-    "testID" | "disabled" | "accessibilityState" | "onPress" | "onLayout"
+    "testID" | "onPress" | "onLayout"
   >
 >): JSX.Element => {
   const palette = usePalette();
@@ -76,12 +77,14 @@ export const Button = ({
 
 export const Link = ({
   children,
+  maxFontSizeMultiplier = largestFontScale.label,
   ...props
 }: Readonly<
-  Omit<ComponentProps<typeof Control>, "style" | "hitSlop" | "accessibilityRole"> & {
-    children: string;
-    accessibilityRole: "link" | "button";
-  }
+  Omit<ComponentProps<typeof Control>, "style" | "hitSlop" | "accessibilityRole"> &
+    Pick<TextProps, "maxFontSizeMultiplier"> & {
+      children: string;
+      accessibilityRole: "link" | "button";
+    }
 >): JSX.Element => (
   <Control
     {...props}
@@ -91,6 +94,7 @@ export const Link = ({
     <Text
       variant="label"
       tone="primary"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={{ textAlign: "center", textDecorationLine: "underline" }}
     >
       {children}

@@ -145,7 +145,7 @@ command arguments, URLs or caches. When the User turns on unlock, the app uses i
 confirms the User, except to log out. Logout revokes the WebSession on the server, deletes the bearer
 and replaces the Atom registry so no session-bound state survives. Reading state reloads the User,
 so a `401` after server-side expiry, revocation, erasure or Consent withdrawal retires the session
-the same way. Recordings the server has not answered are stored beside the bearer and
+the same way. Recordings not yet saved are stored beside the bearer and
 deleted with it. The app never holds a PAT or an OAuthConnection. The Directory records which carrier
 each WebSession was issued to, so an app WebSession is refused as a browser cookie and a browser
 WebSession as a bearer. Operations that declare the browser as their only WebSession carrier, such as

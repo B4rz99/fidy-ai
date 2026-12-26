@@ -2,12 +2,15 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { categoryIds } from "@fidy/server/client";
 import {
+  Clock,
   DateTime,
   Deferred,
+  Duration,
   Effect,
   Layer,
   Option,
   Predicate,
+  Queue,
   Redacted,
   Schedule,
   Schema,
@@ -25,50 +28,69 @@ import {
 } from "@/commands/catalog";
 import { type FeedRow, RefreshDashboard } from "@/features/dashboard/contract";
 import {
+  Confirmed,
   EditDraft,
   Editing,
   MissingAmount,
   OpenDetail,
+  type PendingRecording,
   RecordDraft,
-  Recorded,
   RetryRecording,
   emptyDraft,
 } from "@/features/quick-record/contract";
 import { SecureStorage } from "@/session/secure-storage";
+import { requestDeadline } from "@/transport/http";
 import { Inicio, Registrar } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { type SessionFailure, signedOut } from "@/session/contract";
-import { endOnServer, localApp, storedBearer } from "./local-app";
+import { type Observed, endOnServer, localApp, observedOnce, storedBearer } from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import { heldUntil, lostAnswer, noAnswer, pairingProxy, unavailable } from "./pairing-proxy";
 
 const transactionsPath = "/transactions";
+
+const shortenedWait = 0.2;
 
 const appOn = Effect.fn(function* (
   server: Parameters<typeof localApp>[0],
   kept: Layer.Layer<SecureStorage>
 ) {
   const inApp = yield* localApp(server, kept);
+  const live = yield* Clock.Clock;
+  const waits = yield* Queue.unbounded<Duration.Duration>();
+  const deadline = Duration.fromInputUnsafe(requestDeadline);
+
+  const impatient: Clock.Clock = {
+    currentTimeMillisUnsafe: () => live.currentTimeMillisUnsafe(),
+    currentTimeMillis: live.currentTimeMillis,
+    currentTimeNanosUnsafe: () => live.currentTimeNanosUnsafe(),
+    currentTimeNanos: live.currentTimeNanos,
+    monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+    monotonicTimeNanos: live.monotonicTimeNanos,
+    sleep: (duration) =>
+      Duration.equals(duration, deadline)
+        ? live.sleep(duration)
+        : Effect.andThen(
+            live.sleep(Duration.times(duration, shortenedWait)),
+            Effect.asVoid(Queue.offer(waits, duration))
+          ),
+  };
 
   const run = (command: AppCommand): Effect.Effect<AppState, SessionFailure> =>
     inApp<AppState, SessionFailure>(
-      runCommand(command) satisfies Effect.Effect<AppState, SessionFailure, AppServices>
+      runCommand(command).pipe(
+        Effect.provideService(Clock.Clock, Predicate.isTagged(command, "login") ? live : impatient)
+      ) satisfies Effect.Effect<AppState, SessionFailure, AppServices>
     );
 
-  const until = (reached: (state: AppState) => boolean): Effect.Effect<AppState, SessionFailure> =>
-    run(State.make({})).pipe(
-      Effect.repeat({ until: reached, schedule: Schedule.spaced("20 millis") }),
-      Effect.timeoutOrElse({
-        duration: "20 seconds",
-        orElse: () => Effect.die("The app did not reach the expected state"),
-      })
-    );
+  const until = (reached: (state: Observed) => boolean): Effect.Effect<Observed> =>
+    inApp(observedOnce(reached));
 
   const bearer = inApp(storedBearer).pipe(
     Effect.map((stored) => stored.pipe(Option.getOrThrow, Redacted.value))
   );
 
-  return { run, until, bearer };
+  return { run, until, bearer, waitsToRetry: Queue.take(waits) };
 });
 
 const recordingApp = Effect.gen(function* () {
@@ -98,10 +120,12 @@ const recordingApp = Effect.gen(function* () {
   return { server, proxy, openApp, outbox, ...app };
 });
 
-const allFailed = ({ quickRecord }: AppState): boolean =>
+const isSending = ({ status }: PendingRecording): boolean => status === "Sending";
+
+const allFailed = ({ quickRecord }: Observed): boolean =>
   quickRecord.pending.every(({ status }) => status === "Failed");
 
-const hasFailed = ({ quickRecord }: AppState): boolean =>
+const hasFailed = ({ quickRecord }: Observed): boolean =>
   quickRecord.pending.some(({ status }) => status === "Failed");
 
 const limitedOnceReleased = (released: Deferred.Deferred<void>) => (): Effect.Effect<Response> =>
@@ -113,8 +137,24 @@ const limitedOnceReleased = (released: Deferred.Deferred<void>) => (): Effect.Ef
     )
   );
 
-const savedNotes = Effect.fn(function* (api: string, bearer: string) {
+const chooseTimeZone = Effect.fn(function* (api: string, bearer: string, timeZone: string) {
   const client = yield* HttpClient.HttpClient;
+
+  yield* client
+    .execute(
+      HttpClientRequest.patch(new URL("/user/preferences", api)).pipe(
+        HttpClientRequest.bearerToken(bearer),
+        HttpClientRequest.bodyJsonUnsafe({ locale: "es-CO", timeZone })
+      )
+    )
+    .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+});
+
+const savedNotes = Effect.fn(function* (api: string, bearer: string) {
+  const client = (yield* HttpClient.HttpClient).pipe(
+    HttpClient.filterStatusOk,
+    HttpClient.retryTransient({ schedule: Schedule.spaced("200 millis"), times: 5 })
+  );
 
   const { data } = yield* client
     .execute(
@@ -135,12 +175,12 @@ const savedNotes = Effect.fn(function* (api: string, bearer: string) {
   return data.map(({ notes }) => notes);
 });
 
-const history = ({ feed }: AppState): ReadonlyArray<FeedRow> =>
+const history = ({ feed }: Pick<AppState, "feed">): ReadonlyArray<FeedRow> =>
   Predicate.isTagged(feed, "Ready") ? feed.rows : [];
 
 const showsRows =
   (count: number) =>
-  (state: AppState): boolean =>
+  (state: Observed): boolean =>
     history(state).length === count && state.quickRecord.pending.length === 0;
 
 it.layer(
@@ -172,7 +212,7 @@ it.layer(
       expect(saved.route).toEqual(Registrar.make({}));
       expect(saved.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: Recorded.make({}),
+        progress: Confirmed.make({}),
         confirmations: 1,
       });
       expect(history(yield* until(showsRows(1)))).toMatchObject([
@@ -266,7 +306,7 @@ it.layer(
 
       expect(confirmed.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: Recorded.make({}),
+        progress: Confirmed.make({}),
         pending: [{ status: "Sending", draft: { amount: "8.000", counterparty: "El Corral" } }],
       });
       expect(yield* outbox).toHaveLength(1);
@@ -332,9 +372,32 @@ it.layer(
     })
   );
 
+  it.effect("sends the same Transaction again after the User's time zone changed", () =>
+    Effect.gen(function* () {
+      const { server, proxy, run, until, bearer } = yield* recordingApp;
+
+      proxy.answerNext(transactionsPath, lostAnswer, unavailable, unavailable, unavailable);
+      yield* run(EditDraft.make({ changes: { amount: "8000", day: Option.some("2026-12-20") } }));
+      yield* run(RecordDraft.make({}));
+      yield* until(hasFailed);
+      yield* chooseTimeZone(server.api, yield* bearer, "Asia/Tokyo");
+
+      expect((yield* run(State.make({}))).session).toMatchObject({
+        user: { timeZone: "Asia/Tokyo" },
+      });
+
+      yield* run(RetryRecording.make({}));
+
+      const sent = yield* until(({ quickRecord }) => !quickRecord.pending.some(isSending));
+
+      expect(sent.quickRecord.pending).toEqual([]);
+      expect(history(yield* run(RefreshDashboard.make({})))).toHaveLength(1);
+    })
+  );
+
   it.effect("retries the latest failure first and leaves the other pending", () =>
     Effect.gen(function* () {
-      const { run, until } = yield* recordingApp;
+      const { proxy, run, until } = yield* recordingApp;
 
       const later = yield* DateTime.now.pipe(
         Effect.map(DateTime.add({ days: 2 })),
@@ -347,6 +410,7 @@ it.layer(
         )
       );
       yield* until(allFailed);
+      proxy.answerNext(transactionsPath, noAnswer);
 
       const retried = yield* run(RetryRecording.make({}));
 
@@ -378,7 +442,7 @@ it.layer(
 
   it.effect("never records in the WebSession of the User who logs in next", () =>
     Effect.gen(function* () {
-      const { proxy, run, outbox } = yield* recordingApp;
+      const { proxy, run, outbox, waitsToRetry } = yield* recordingApp;
       const released = yield* Deferred.make<void>();
 
       yield* run(EditDraft.make({ changes: { amount: "8000", notes: "Privado" } }));
@@ -394,11 +458,13 @@ it.layer(
 
       yield* run(Login.make({ as: "bob" }));
       yield* Deferred.succeed(released, undefined);
-      yield* Effect.sleep("2 seconds");
+      yield* waitsToRetry;
+      const sent = proxy.requests(transactionsPath);
 
       const bob = yield* run(RefreshDashboard.make({}));
 
       expect(history(bob)).toEqual([]);
+      expect(proxy.requests(transactionsPath)).toBe(sent + 1);
       expect(bob.quickRecord).toMatchObject({ draft: emptyDraft, pending: [] });
       expect(yield* outbox).toEqual([]);
     })

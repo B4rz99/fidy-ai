@@ -1,13 +1,17 @@
 import {
   Array as Arr,
+  Clock,
   Context,
   DateTime,
   Effect,
   FiberMap,
   Layer,
   Option,
+  Predicate,
+  Random,
   Schedule,
   Schema,
+  Semaphore,
   Stream,
 } from "effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
@@ -36,7 +40,12 @@ type Deps = Readonly<{
   client: LedgerClient;
   reload: Effect.Effect<void>;
   sending: FiberMap.FiberMap<string>;
+  attempts: Semaphore.Semaphore;
 }>;
+
+const simultaneousAttempts = 4;
+
+type Sending = Readonly<{ registry: Registry; retryKey: string }>;
 
 const restoredAtom = Atom.make(false).pipe(Atom.keepAlive);
 
@@ -116,11 +125,20 @@ const occurredAt = (
     timeZone,
   }).pipe(DateTime.toUtc);
 
-const attempt = Effect.fnUntraced(function* (
-  { owner, client }: Deps,
-  registry: Registry,
-  { retryKey, recordedAt, draft }: PendingRecording
-) {
+const changePending = (
+  deps: Deps,
+  { registry, retryKey }: Sending,
+  change: (recording: PendingRecording) => ReadonlyArray<PendingRecording>
+): Effect.Effect<void> =>
+  deps.owner
+    .writeIfCurrent(registry, quickRecordAtom, ({ pending }) => ({
+      pending: pending.flatMap((each) => (each.retryKey === retryKey ? change(each) : [each])),
+    }))
+    .pipe(Effect.andThen(store(deps, registry)));
+
+const attempt = Effect.fnUntraced(function* (deps: Deps, sending: Sending) {
+  const { owner, client } = deps;
+  const { registry, retryKey } = sending;
   const isCurrent = Effect.map(owner.registry, (current) => current === registry);
 
   if (!(yield* isCurrent)) return false;
@@ -131,18 +149,36 @@ const attempt = Effect.fnUntraced(function* (
 
   if (isUserUnavailable(registry)) return yield* SessionFailure.make({ reason: "Unavailable" });
 
-  const known = Option.all({ user: signedIn(registry), money: draftMoney(draft) });
+  const known = Option.all({
+    user: signedIn(registry),
+    recording: Arr.findFirst(
+      registry.get(quickRecordAtom).pending,
+      (each) => each.retryKey === retryKey
+    ),
+  });
 
   if (Option.isNone(known)) return false;
 
-  const { money, user } = known.value;
+  const { recording, user } = known.value;
+  const { draft } = recording;
+  const money = draftMoney(draft);
+
+  if (Option.isNone(money)) return false;
+
+  const moment = Option.getOrElse(recording.occurredAt, () =>
+    occurredAt(draft.day, { recordedAt: recording.recordedAt, timeZone: user.timeZone })
+  );
+
+  if (Option.isNone(recording.occurredAt)) {
+    yield* changePending(deps, sending, (each) => [{ ...each, occurredAt: Option.some(moment) }]);
+  }
 
   yield* client.transactions
     .createTransaction({
       payload: {
-        money,
+        money: money.value,
         direction: draft.direction,
-        occurredAt: occurredAt(draft.day, { recordedAt, timeZone: user.timeZone }),
+        occurredAt: moment,
         categoryId: draft.category,
         counterparty: written(draft.counterparty),
         notes: written(draft.notes),
@@ -155,47 +191,48 @@ const attempt = Effect.fnUntraced(function* (
 
 const retries = 3;
 
-const markFailed = (
-  deps: Deps,
-  registry: Registry,
-  { retryKey }: PendingRecording
-): Effect.Effect<void> =>
-  deps.owner
-    .writeIfCurrent(registry, quickRecordAtom, ({ pending }) => ({
-      pending: pending.map((each) =>
-        each.retryKey === retryKey ? { ...each, status: "Failed" } : each
-      ),
-    }))
-    .pipe(Effect.andThen(store(deps, registry)));
+export const newRetryKey = Effect.zipWith(
+  Clock.currentTimeMillis,
+  Random.nextInt,
+  (now, random) => `${now}_${random}`
+);
 
-const forget = (
+const markFailed = Effect.fnUntraced(function* (
   deps: Deps,
-  registry: Registry,
-  { retryKey }: PendingRecording
-): Effect.Effect<void> =>
-  deps.owner
-    .writeIfCurrent(registry, quickRecordAtom, ({ pending }) => ({
-      pending: pending.filter((each) => each.retryKey !== retryKey),
-    }))
-    .pipe(Effect.andThen(store(deps, registry)));
+  sending: Sending,
+  failure: Effect.Error<ReturnType<typeof attempt>>
+) {
+  const retryKey = Predicate.isTagged(failure, "ValidationFailed")
+    ? yield* newRetryKey
+    : sending.retryKey;
 
-const send = (deps: Deps, registry: Registry, recording: PendingRecording): Effect.Effect<void> =>
-  attempt(deps, registry, recording).pipe(
+  yield* Effect.logWarning("The Transaction was not recorded", failureDiagnostic(failure));
+  yield* changePending(deps, sending, (each) => [{ ...each, retryKey, status: "Failed" }]);
+});
+
+const send = (deps: Deps, sending: Sending): Effect.Effect<void> =>
+  attempt(deps, sending).pipe(
+    deps.attempts.withPermit,
     Effect.retry({
       while: ({ _tag }) => !finalFailures.includes(_tag),
       schedule: Schedule.exponential("1 second"),
       times: retries,
     }),
     Effect.flatMap((recorded) =>
-      recorded ? Effect.andThen(forget(deps, registry, recording), deps.reload) : Effect.void
+      recorded
+        ? Effect.andThen(
+            changePending(deps, sending, () => []),
+            deps.reload
+          )
+        : Effect.void
     ),
-    Effect.catchTag("BearerMissing", () => Effect.void),
-    Effect.catchIf(isUnauthenticatedError, () => Effect.asVoid(deps.owner.endIfCurrent(registry))),
-    Effect.catch((failure) =>
-      Effect.logWarning("The Transaction was not recorded", failureDiagnostic(failure)).pipe(
-        Effect.andThen(markFailed(deps, registry, recording))
-      )
+    Effect.catchTag("BearerMissing", () =>
+      Effect.logWarning("A recording waits until the WebSession can be used")
     ),
+    Effect.catchIf(isUnauthenticatedError, () =>
+      Effect.asVoid(deps.owner.endIfCurrent(sending.registry))
+    ),
+    Effect.catch((failure) => markFailed(deps, sending, failure)),
     Effect.withSpan("PendingRecordings.send")
   );
 
@@ -203,14 +240,14 @@ const resumeWith = (deps: Deps): Effect.Effect<void> =>
   Effect.gen(function* () {
     const registry = yield* deps.owner.registry;
 
-    yield* deps.owner.whileCurrent(registry, restore(deps, registry));
+    yield* store(deps, registry);
 
     if ((yield* deps.owner.registry) !== registry) return;
 
     yield* Effect.forEach(
       registry.get(quickRecordAtom).pending.filter(({ status }) => status === "Sending"),
-      (recording) =>
-        FiberMap.run(deps.sending, recording.retryKey, send(deps, registry, recording), {
+      ({ retryKey }) =>
+        FiberMap.run(deps.sending, retryKey, send(deps, { registry, retryKey }), {
           onlyIfMissing: true,
         }),
       { discard: true }
@@ -227,7 +264,11 @@ const submitWith = (deps: Deps): PendingRecordings["Service"]["submit"] =>
       ],
     }));
     yield* store(deps, registry);
-    yield* FiberMap.run(deps.sending, recording.retryKey, send(deps, registry, recording));
+    yield* FiberMap.run(
+      deps.sending,
+      recording.retryKey,
+      send(deps, { registry, retryKey: recording.retryKey })
+    );
   });
 
 export class PendingRecordings extends Context.Service<
@@ -244,6 +285,7 @@ export class PendingRecordings extends Context.Service<
       client: yield* makeLedgerClient,
       reload: (yield* DashboardModel).reload,
       sending: yield* FiberMap.make<string>(),
+      attempts: yield* Semaphore.make(simultaneousAttempts),
     };
 
     const resume = resumeWith(deps);

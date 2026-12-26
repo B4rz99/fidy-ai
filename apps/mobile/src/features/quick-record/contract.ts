@@ -45,9 +45,9 @@ export const Editing = Schema.TaggedStruct("Editing", {});
 
 export const MissingAmount = Schema.TaggedStruct("MissingAmount", {});
 
-export const Recorded = Schema.TaggedStruct("Recorded", {});
+export const Confirmed = Schema.TaggedStruct("Confirmed", {});
 
-export const Progress = Schema.Union([Editing, MissingAmount, Recorded]);
+export const Progress = Schema.Union([Editing, MissingAmount, Confirmed]);
 
 export type Progress = typeof Progress.Type;
 
@@ -58,6 +58,7 @@ export type Detail = typeof Detail.Type;
 export const PendingRecording = Schema.Struct({
   retryKey: Schema.String,
   recordedAt: Schema.DateTimeUtcFromString,
+  occurredAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
   draft: Draft,
   status: Schema.Literals(["Sending", "Failed"]),
 });

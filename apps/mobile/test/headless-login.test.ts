@@ -5,7 +5,7 @@ import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema, Stream } fro
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
-import { Editing, Recorded, emptyDraft } from "@/features/quick-record/contract";
+import { Confirmed, Editing, emptyDraft } from "@/features/quick-record/contract";
 import { Inicio } from "@/navigation/routes";
 import type { AppLockState } from "@/features/app-lock/contract";
 import { choosingLogin } from "@/features/authentication/contract";
@@ -241,25 +241,12 @@ it.layer(
       });
       expect(yield* fidyApp(server, socket, ["record"])).toMatchObject({
         output: Option.some({
-          quickRecord: { draft: emptyDraft, progress: Recorded.make({}), confirmations: 1 },
-        }),
-      });
-      yield* fidyApp(server, socket, ["state"]).pipe(
-        Effect.repeat({
-          until: ({ output }) =>
-            Option.exists(
-              output,
-              (reply) => "quickRecord" in reply && reply.quickRecord.pending.length === 0
-            ),
-        })
-      );
-      expect(yield* fidyApp(server, socket, ["refresh"])).toMatchObject({
-        output: Option.some({
-          feed: { rows: [{ amount: "COP 45.000,50", direction: "inflow" }] },
+          quickRecord: { draft: emptyDraft, progress: Confirmed.make({}), confirmations: 1 },
         }),
       });
       expect(yield* fidyApp(server, socket, ["retry-recording"])).toMatchObject({
-        output: Option.some({ quickRecord: { confirmations: 1, pending: [] } }),
+        code: 0,
+        output: Option.some({ quickRecord: { draft: emptyDraft } }),
       });
       expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
       expect(yield* fidyApp(server, socket, ["recover"])).toMatchObject({

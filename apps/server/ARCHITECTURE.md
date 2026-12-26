@@ -106,8 +106,8 @@ Maintenance checks the retained revision and repairs the alarm when needed.
 
 WebSession, PAT, OAuth MCP and hosted Turns compose eligible mutations from one initial UserStore
 snapshot. Each child keeps its authority, tier and conflicting-target checks. Guarded writes,
-per-child accountability and the batch result share one commit. PAT replay uses the original
-24-hour window and rechecks current authority. Raw one-time credential results stay out of
+per-child accountability and the batch result share one commit. PAT and app WebSession replay uses the
+original 24-hour window and rechecks current authority. Raw one-time credential results stay out of
 retained response bodies. Hosted confirmation binds ordered child effects and revisions to the
 original Session. The confirming Turn records each child outcome with the parent tool call.
 

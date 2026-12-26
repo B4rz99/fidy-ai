@@ -148,6 +148,11 @@ const bounded = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     )
   );
 
+export const RetryKey = Context.Reference<Option.Option<string>>(
+  "@fidy/mobile/transport/http/RetryKey",
+  { defaultValue: Option.none }
+);
+
 export class BearerTransport extends Context.Service<
   BearerTransport,
   {
@@ -169,9 +174,23 @@ export class BearerTransport extends Context.Service<
         })
       );
 
+    const identify = (
+      request: HttpClientRequest.HttpClientRequest
+    ): Effect.Effect<HttpClientRequest.HttpClientRequest> =>
+      Effect.map(
+        RetryKey,
+        Option.match({
+          onNone: () => request,
+          onSome: (key) => HttpClientRequest.setHeader(request, "Fidy-Retry-Key", key),
+        })
+      );
+
     return BearerTransport.of({
       anonymous,
-      client: HttpClient.mapRequestEffect(anonymous, authorize),
+      client: anonymous.pipe(
+        HttpClient.mapRequestEffect(authorize),
+        HttpClient.mapRequestEffect(identify)
+      ),
     });
   });
 

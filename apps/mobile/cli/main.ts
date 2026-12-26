@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Config, Console, Effect, Layer, Option, Predicate, Schema } from "effect";
+import { Array as Arr, Config, Console, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { CategoryId, DashboardPeriod } from "@fidy/server/client";
 import {
@@ -44,6 +44,15 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
+import {
+  Detail,
+  DraftChanges,
+  EditDraft,
+  HideFailure,
+  OpenDetail,
+  RecordDraft,
+  RetryRecording,
+} from "@/features/quick-record/contract";
 import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { failureDiagnostic } from "@/transport/diagnostics";
@@ -72,6 +81,13 @@ const usage = `Usage:
   fidy-app [--remote] category <CategoryId>
   fidy-app [--remote] more
   fidy-app [--remote] refresh
+  fidy-app [--remote] draft [--direction <outflow|inflow>] [--amount <45.000,50>]
+    [--day <YYYY-MM-DD|today>] [--category <CategoryId|automatic>]
+    [--counterparty <text>] [--notes <text>]
+  fidy-app [--remote] detail <day|category|counterparty|notes|close>
+  fidy-app [--remote] record
+  fidy-app [--remote] retry-recording
+  fidy-app [--remote] hide-failure <retryKey>
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
   fidy-app [--remote] protection <on|off>
@@ -148,6 +164,22 @@ const commandParsers = new Map<string, CommandParser>([
   ["recover", always(OpenRecovery.make({}))],
   ["copy-recovery-code", always(CopyRecoveryCode.make({}))],
   ["refresh", always(RefreshDashboard.make({}))],
+  ["record", always(RecordDraft.make({}))],
+  ["retry-recording", always(RetryRecording.make({}))],
+  [
+    "hide-failure",
+    ([, value]): Option.Option<AppCommand> =>
+      Option.fromUndefinedOr(value).pipe(Option.map((retryKey) => HideFailure.make({ retryKey }))),
+  ],
+  [
+    "detail",
+    ([, value]): Option.Option<AppCommand> =>
+      value === "close"
+        ? Option.some(OpenDetail.make({ detail: Option.none() }))
+        : argument(Detail, value).pipe(
+            Option.map((detail) => OpenDetail.make({ detail: Option.some(detail) }))
+          ),
+  ],
   [
     "open",
     ([, value]): Option.Option<AppCommand> =>
@@ -228,6 +260,43 @@ const commandParsers = new Map<string, CommandParser>([
       ),
   ],
 ]);
+
+const draftFlags = new Map<string, keyof DraftChanges>([
+  ["--direction", "direction"],
+  ["--amount", "amount"],
+  ["--day", "day"],
+  ["--category", "category"],
+  ["--counterparty", "counterparty"],
+  ["--notes", "notes"],
+]);
+
+const unsetDraftValues: Readonly<Partial<Record<keyof DraftChanges, string>>> = {
+  day: "today",
+  category: "automatic",
+};
+
+const parseDraft: CommandParser = ([, ...flags]) => {
+  const pairs = Arr.chunksOf(flags, 2)
+    .filter(([flag]) => flag !== "--socket")
+    .map(([flag, value]) => ({
+      field: draftFlags.get(flag),
+      value,
+    }));
+
+  const changes = pairs.flatMap(({ field, value }) =>
+    field === undefined || value === undefined
+      ? []
+      : [[field, value === unsetDraftValues[field] ? null : value] as const]
+  );
+
+  return changes.length === pairs.length
+    ? argument(DraftChanges, Object.fromEntries(changes)).pipe(
+        Option.map((decoded) => EditDraft.make({ changes: decoded }))
+      )
+    : Option.none();
+};
+
+commandParsers.set("draft", parseDraft);
 
 const parseCommand = (input: ReadonlyArray<string>): Option.Option<AppCommand> =>
   Option.fromUndefinedOr(commandParsers.get(input[0] ?? "")).pipe(

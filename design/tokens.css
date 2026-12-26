@@ -33,6 +33,7 @@
   --fidy-button-disabled-background: light-dark(#e7e2dd, #363636);
   --fidy-button-disabled-foreground: light-dark(#514d48, #a2a2a2);
   --fidy-button-disabled-border: light-dark(#76716b, #858585);
+  --fidy-choice-selected-background: light-dark(var(--fidy-peach), #403029);
   --fidy-focus-ring-color: light-dark(var(--fidy-ink), #fff6ef);
   --fidy-focus-ring-width-px: 2px;
   --fidy-focus-offset-px: 2px;

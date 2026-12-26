@@ -14,6 +14,10 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
   The [app lock](../features/app-lock/FEATURE.md) tells custody when the User passes the check,
   leaves Fidy and comes back.
 
+- The stored session also holds an `outbox`: opaque entries a feature needs to send later. Custody
+  gives it out under the same rule as `usable`, a new bearer starts it empty, and it is deleted with
+  the bearer. The owner's `whileCurrent` runs a write only while its session is current, so an entry
+  never reaches the next User.
 - Login is refused while a bearer is stored.
 - Redemption polls once immediately, then at the server's interval, and honours the retry delay
   on rate limiting. A poll that fails in transport, at its deadline or with a 5xx is logged and
@@ -55,5 +59,5 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
 
 Headlessly, secure storage is in memory. The command catalog's `LoginApproval` approves pairings
 through `login-approval.fixture.ts`; the owner never sees fixture names. On a device,
-`secure-storage.adapter.ts` beside the seam uses `expo-secure-store` to keep the bearer in the
+`secure-storage.adapter.ts` beside the seam uses `expo-secure-store` to keep the session in the
 Keychain or Keystore, readable only while the device is unlocked.

@@ -42,13 +42,21 @@ import {
   RefreshDashboard,
   SelectPeriod,
 } from "@/features/dashboard/contract";
-import { Ajustes, Inicio } from "@/navigation/routes";
+import { EditDraft, OpenDetail, RecordDraft } from "@/features/quick-record/contract";
+import { Ajustes, Inicio, Registrar } from "@/navigation/routes";
 import { nativeHttpClient, newPhone } from "@/runtime";
 import { SessionFailure, UserUnavailable, signedOut } from "@/session/contract";
 import { WebSessionOwner } from "@/session/owner";
 import { SecureStorage } from "@/session/secure-storage";
 import { requestDeadline } from "@/transport/http";
-import { endOnServer, localApp, storedBearer, userStatus } from "./local-app";
+import {
+  type Observed,
+  endOnServer,
+  localApp,
+  observedOnce,
+  storedBearer,
+  userStatus,
+} from "./local-app";
 import { LocalServerProcess, localServer } from "./local-server";
 import {
   answeredLate,
@@ -165,6 +173,8 @@ const phone = Effect.gen(function* () {
     return {
       does,
       becomes,
+      until: (reached: (state: Observed) => boolean): Effect.Effect<Observed> =>
+        inApp(observedOnce(reached)),
       showsTabs: WebSessionOwner.pipe(
         Effect.service,
         Effect.flatMap((owner) => owner.registry),
@@ -274,6 +284,54 @@ it.layer(
 
       expect(unlocked.lock.screen).toBe("App");
       expect(unlocked.session).toMatchObject({ user: { id: server.users.alice } });
+    })
+  );
+
+  it.effect("waits for the User before sending a recording left pending", () =>
+    Effect.gen(function* () {
+      const { proxy, app, openApp } = yield* protectedPhone;
+      const { asked } = yield* proxy.askedNext(historyPath, noAnswer);
+
+      yield* app.does(EditDraft.make({ changes: { amount: "8000" } }));
+      yield* app.does(RecordDraft.make({}));
+      yield* asked;
+
+      const reopened = yield* openApp;
+
+      yield* reopened.senses("mismatch");
+      const before = proxy.allRequests();
+      const locked = yield* reopened.becomes("active");
+
+      expect(locked.lock.screen).toBe("Lock");
+      expect(locked.quickRecord.pending).toEqual([]);
+      expect(proxy.allRequests()).toBe(before);
+
+      yield* reopened.senses("match");
+      yield* reopened.does(Unlock.make({}));
+
+      const sent = yield* reopened.until(({ feed }) => "rows" in feed && feed.rows.length === 1);
+
+      expect(sent.quickRecord.pending).toEqual([]);
+    })
+  );
+
+  it.effect("sends on coming back a recording that the phone kept it from sending", () =>
+    Effect.gen(function* () {
+      const { app, storage } = yield* unprotectedPhone;
+
+      yield* app.does(EditDraft.make({ changes: { amount: "8000" } }));
+      storage.readable = false;
+
+      const waiting = yield* app.does(RecordDraft.make({}));
+
+      expect(waiting.quickRecord.pending).toMatchObject([{ status: "Sending" }]);
+
+      storage.readable = true;
+      yield* app.becomes("active");
+
+      const sent = yield* app.until(({ feed }) => "rows" in feed && feed.rows.length === 1);
+
+      expect(sent.quickRecord.pending).toEqual([]);
     })
   );
 
@@ -1019,13 +1077,15 @@ it.layer(
 
       expect((yield* app.does(FocusBar.make({ bar }))).focusedBars).toEqual({ COP: bar.category });
 
-      yield* app.does(Open.make({ route: Ajustes.make({}) }));
+      yield* app.does(Open.make({ route: Registrar.make({}) }));
+      yield* app.does(OpenDetail.make({ detail: Option.some("notes") }));
 
       const back = yield* app.leavesWhile(() => time.setForward("5 minutes"));
 
       expect(back.lock.screen).toBe("App");
       expect(back.route).toEqual(Inicio.make({}));
       expect(back.focusedBars).toEqual({});
+      expect(back.quickRecord.opened).toEqual(Option.none());
     })
   );
 

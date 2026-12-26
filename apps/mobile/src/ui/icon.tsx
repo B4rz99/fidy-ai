@@ -46,6 +46,26 @@ const userCircle = [
   "M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z",
 ];
 
+const arrowLeft01 = ["M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18"];
+
+const arrowRight01 = ["M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"];
+
+const backspace = [
+  "M9 5H19C20.1 5 21 5.9 21 7V17C21 18.1 20.1 19 19 19H9L3 12L9 5ZM12 9.5L17 14.5M17 9.5L12 14.5",
+];
+
+export const ArrowLeftIcon = (props: IconProps): JSX.Element => (
+  <OutlineIcon {...props} paths={arrowLeft01} />
+);
+
+export const ArrowRightIcon = (props: IconProps): JSX.Element => (
+  <OutlineIcon {...props} paths={arrowRight01} />
+);
+
+export const BackspaceIcon = (props: IconProps): JSX.Element => (
+  <OutlineIcon {...props} paths={backspace} />
+);
+
 export const TickIcon = (props: IconProps): JSX.Element => (
   <OutlineIcon {...props} paths={tick02} />
 );

@@ -1,9 +1,11 @@
+import { categoryIds } from "@fidy/server/client";
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
+import { Confirmed, Editing, emptyDraft } from "@/features/quick-record/contract";
 import { Inicio } from "@/navigation/routes";
 import type { AppLockState } from "@/features/app-lock/contract";
 import { choosingLogin } from "@/features/authentication/contract";
@@ -171,6 +173,16 @@ it.layer(
         dashboard: DashboardSignedOut.make({}),
         feed: FeedSignedOut.make({}),
         focusedBars: {},
+        quickRecord: {
+          draft: emptyDraft,
+          opened: Option.none(),
+          progress: Editing.make({}),
+          confirmations: 0,
+          pending: [],
+          hiddenFailures: [],
+          categories: [],
+          categoriesFailed: false,
+        },
         openedPage: Option.none(),
       });
 
@@ -188,6 +200,51 @@ it.layer(
       expect(yield* fidyApp(server, socket, ["state"])).toEqual(loggedOut);
       expect(yield* fidyApp(server, socket, ["login", "--as", "bob"])).toMatchObject(loggedIn);
       expect(yield* fidyApp(server, socket, ["state"])).toMatchObject(loggedIn);
+
+      const { restaurantes } = categoryIds;
+      const details = ["--day", "2026-12-20", "--category", restaurantes, "--notes", "Con Laura"];
+
+      expect(
+        yield* fidyApp(server, socket, [
+          "draft",
+          "--direction",
+          "inflow",
+          "--amount",
+          "45000,5",
+          ...details,
+        ])
+      ).toMatchObject({
+        code: 0,
+        output: Option.some({
+          quickRecord: {
+            draft: {
+              direction: "inflow",
+              amount: "45.000,5",
+              day: Option.some("2026-12-20"),
+              category: Option.some(restaurantes),
+              notes: "Con Laura",
+            },
+          },
+        }),
+      });
+      expect(
+        yield* fidyApp(server, socket, ["draft", "--day", "today", "--category", "automatic"])
+      ).toMatchObject({
+        output: Option.some({
+          quickRecord: {
+            draft: { amount: "45.000,5", day: Option.none(), category: Option.none() },
+          },
+        }),
+      });
+      expect(yield* fidyApp(server, socket, ["detail", "price"])).toMatchObject({ code: 2 });
+      expect(yield* fidyApp(server, socket, ["draft", "--amount", "45.5"])).toMatchObject({
+        code: 2,
+      });
+      expect(yield* fidyApp(server, socket, ["record"])).toMatchObject({
+        output: Option.some({
+          quickRecord: { draft: emptyDraft, progress: Confirmed.make({}), confirmations: 1 },
+        }),
+      });
       expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
       expect(yield* fidyApp(server, socket, ["recover"])).toMatchObject({
         code: 0,

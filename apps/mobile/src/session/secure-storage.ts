@@ -7,6 +7,7 @@ export type StoredBearer = AuthenticatedAppPairing["session"];
 export const StoredSession = Schema.Struct({
   bearer: AuthenticatedAppPairing.fields.session,
   isProtected: Schema.Boolean,
+  outbox: Schema.Array(Schema.String),
 });
 
 export type StoredSession = typeof StoredSession.Type;

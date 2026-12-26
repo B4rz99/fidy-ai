@@ -1,4 +1,4 @@
-import { Effect, Match, Predicate, Schema } from "effect";
+import { Effect, Match, Option, Predicate, Schema } from "effect";
 import { AppLockCommand, AppLockState } from "@/features/app-lock/contract";
 import { AppLockModel } from "@/features/app-lock/model";
 import {
@@ -17,6 +17,8 @@ import {
   FocusedBars,
 } from "@/features/dashboard/contract";
 import { DashboardModel } from "@/features/dashboard/model";
+import { QuickRecordCommand, QuickRecordState } from "@/features/quick-record/contract";
+import { QuickRecordModel } from "@/features/quick-record/model";
 import { Navigator } from "@/navigation/navigator";
 import { AppRoute } from "@/navigation/routes";
 import { type SessionFailure, SessionState } from "@/session/contract";
@@ -57,6 +59,7 @@ export const AppCommand = Schema.Union([
   SensorAnswers,
   ...AppLockCommand.members,
   ...DashboardCommand.members,
+  ...QuickRecordCommand.members,
 ]);
 
 export type AppCommand = typeof AppCommand.Type;
@@ -69,6 +72,7 @@ export const AppState = Schema.Struct({
   dashboard: DashboardState,
   feed: FeedState,
   focusedBars: FocusedBars,
+  quickRecord: QuickRecordState,
   openedPage: Schema.OptionFromNullOr(Schema.String),
 });
 
@@ -85,18 +89,23 @@ export type AppServices =
   | AppLockModel
   | Navigator
   | DashboardModel
+  | QuickRecordModel
   | AuthenticationModel;
 
 const settle = Effect.gen(function* () {
   const route = yield* (yield* Navigator).current;
   const dashboard = yield* DashboardModel;
+  const quickRecord = yield* QuickRecordModel;
 
   if (Predicate.isTagged(route, "inicio")) yield* dashboard.ensureLoaded;
+
+  if (Predicate.isTagged(route, "registrar")) yield* quickRecord.loadCategories;
 
   return {
     dashboard: yield* dashboard.state,
     feed: yield* dashboard.feed,
     focusedBars: yield* dashboard.focusedBars,
+    quickRecord: yield* quickRecord.state,
   };
 });
 
@@ -144,6 +153,7 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
   const authentication = yield* AuthenticationModel;
   const sensor = yield* Sensor;
   const lock = yield* AppLockModel;
+  const quickRecord = yield* QuickRecordModel;
 
   yield* Match.value(command).pipe(
     Match.tagsExhaustive({
@@ -160,12 +170,20 @@ export const runCommand = Effect.fn("AppCommand.run")(function* (
       protection: ({ enabled }) => lock.setProtection(enabled),
       offer: ({ accepted }) => (accepted ? lock.setProtection(true) : lock.declineOffer),
       presence: ({ presence }) => lock.changePresence(presence),
-      open: ({ route }) => Effect.andThen(navigator.open(route), lock.followRoute(route)),
+      open: ({ route }) =>
+        quickRecord
+          .openDetail(Option.none())
+          .pipe(Effect.andThen(navigator.open(route)), Effect.andThen(lock.followRoute(route))),
       period: ({ period }) => dashboard.selectPeriod(period),
       focus: ({ bar }) => dashboard.focusBar(bar),
       category: ({ category }) => dashboard.openCategory(category),
       more: () => dashboard.loadMore,
       refresh: () => dashboard.reload,
+      draft: ({ changes }) => quickRecord.edit(changes),
+      detail: ({ detail }) => quickRecord.openDetail(detail),
+      record: () => quickRecord.record,
+      "retry-recording": () => quickRecord.retry,
+      "hide-failure": ({ retryKey }) => quickRecord.hideFailure(retryKey),
     })
   );
 

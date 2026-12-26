@@ -328,7 +328,9 @@ Keep loading, empty, failure, uncertain outcome, and confirmed success visually
 and verbally distinct. Retain loaded content during refreshes and pagination;
 pending reads do not introduce skeletons or placeholder layouts. Preserve an
 accessible pending status. Action submissions and external approvals keep their
-own feedback. Never present an unconfirmed result as success.
+own feedback. Never present an unconfirmed result as success, except when the app
+records a Transaction by hand: it confirms at once, keeps sending in the background,
+and shows an error with "Reintentar" if the recording fails.
 
 The Agent conversation uses a floating nonmodal surface. User messages have lime
 emphasis; assistant text stays plain and readable. Separate the composer from the

@@ -243,6 +243,8 @@ export {
   Transaction,
   TransactionId,
   TransactionQueryValues,
+  maximumCounterpartyLength,
+  maximumTransactionNotesLength,
 } from "~/transactions/model.pure";
 
 export { Category, CategoryId, categoryIds } from "~/categories/model.pure";

@@ -19,6 +19,7 @@ import {
 } from "@/features/authentication/model";
 import type { DashboardState } from "@/features/dashboard/contract";
 import { DashboardModel, dashboardAtom, feedAtom } from "@/features/dashboard/model";
+import { QuickRecordModel } from "@/features/quick-record/model";
 import { Navigator } from "@/navigation/navigator";
 import { type AppRoute, Inicio } from "@/navigation/routes";
 import type { SessionFailure, SessionState } from "@/session/contract";
@@ -130,6 +131,7 @@ type Deps = Readonly<{
   biometrics: Biometrics["Service"];
   answer: OfferAnswer["Service"];
   dashboard: DashboardModel["Service"];
+  quickRecord: QuickRecordModel["Service"];
   navigator: Navigator["Service"];
   prompt: FiberHandle.FiberHandle<void, Unconfirmed>;
   presence: Ref.Ref<Presence>;
@@ -270,7 +272,9 @@ const passWith = (deps: Deps, registry: Registry): Effect.Effect<boolean> =>
     const hasSession = yield* deps.custody.pass;
 
     yield* deps.dashboard.clearFocus;
+    yield* deps.quickRecord.openDetail(Option.none());
     yield* publishTo(deps, registry, {});
+    yield* deps.quickRecord.resume;
     yield* deps.navigator.observe(Inicio.make({}));
 
     if (!hasSession) yield* deps.owner.endIfCurrent(registry);
@@ -360,6 +364,7 @@ const comeBackWith = (deps: Deps): Effect.Effect<void> =>
 
     yield* publish(deps, { sheet: "None" });
     yield* refreshWith(deps);
+    yield* deps.quickRecord.resume;
 
     if ((yield* Ref.get(deps.presence)) !== "active") return;
 
@@ -390,7 +395,9 @@ const leaveWith = (deps: Deps): Effect.Effect<void> =>
 
 const changePresenceWith = (deps: Deps): ((presence: Presence) => Effect.Effect<void>) =>
   Effect.fn("AppLockModel.changePresence")(function* (presence: Presence) {
-    yield* Ref.set(deps.presence, presence);
+    const previous = yield* Ref.getAndSet(deps.presence, presence);
+
+    if (previous === "background") yield* deps.quickRecord.revealFailures;
 
     if (presence === "active") return yield* comeBackWith(deps);
 
@@ -419,6 +426,7 @@ export class AppLockModel extends Context.Service<
       biometrics: yield* Biometrics,
       answer: yield* OfferAnswer,
       dashboard: yield* DashboardModel,
+      quickRecord: yield* QuickRecordModel,
       navigator: yield* Navigator,
       prompt: yield* FiberHandle.make<void, Unconfirmed>(),
       presence: yield* Ref.make<Presence>("active"),

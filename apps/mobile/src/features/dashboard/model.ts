@@ -4,8 +4,6 @@ import {
   type CategoryId,
   type Currency,
   type DashboardPeriod,
-  FidyApi,
-  TokenAuthorizationClientAnonymousLive,
   TransactionQueryValues,
 } from "@fidy/server/client";
 import {
@@ -20,14 +18,18 @@ import {
   Schema,
   Semaphore,
 } from "effect";
-import { HttpApiClient } from "effect/http-api";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { Ajustes, Movimientos } from "@/navigation/routes";
 import { Navigator } from "@/navigation/navigator";
 import type { SignedInUser } from "@/session/contract";
-import { ApiOrigin, WebSessionOwner, isUnauthenticatedError, sessionAtom } from "@/session/owner";
+import { type LedgerClient, makeLedgerClient } from "@/session/ledger-client";
+import {
+  WebSessionOwner,
+  isUnauthenticatedError,
+  isUserUnavailable,
+  signedIn,
+} from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
-import { BearerTransport } from "@/transport/http";
 import { retryLimited } from "@/transport/limits";
 import {
   type CurrencySummary,
@@ -117,38 +119,15 @@ const changeFocus = (
 const hasStarted = (state: DashboardState | FeedState): boolean =>
   !Predicate.isTagged(state, "SignedOut");
 
-const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUser> =>
-  Match.value(registry.get(sessionAtom)).pipe(
-    Match.tag("SignedIn", ({ user }) => Option.some(user)),
-    Match.orElse(() => Option.none())
-  );
-
-const isUserUnavailable = (registry: AtomRegistry.AtomRegistry): boolean =>
-  Predicate.isTagged(registry.get(sessionAtom), "UserUnavailable");
-
 const continuation = Schema.decodeUnknownOption(
   Schema.Struct({ query: Schema.Struct({ cursor: TransactionQueryValues.fields.cursor }) })
 );
 
-const makeClient = Effect.gen(function* () {
-  const transport = yield* BearerTransport;
-  const authorization = yield* Layer.build(TokenAuthorizationClientAnonymousLive);
-  const baseUrl = yield* ApiOrigin;
-  const options = { httpClient: transport.client, baseUrl } as const;
-
-  return yield* Effect.all({
-    transactions: HttpApiClient.group(FidyApi, { ...options, group: "transactions" }),
-    categories: HttpApiClient.group(FidyApi, { ...options, group: "categories" }),
-  }).pipe(Effect.provideContext(authorization));
-});
-
-type Client = Effect.Success<typeof makeClient>;
-
 type TransactionPage = CanonicalSuccess<"transactions.listTransactions">;
 
-type PageError = Effect.Error<ReturnType<Client["transactions"]["listTransactions"]>>;
+type PageError = Effect.Error<ReturnType<LedgerClient["transactions"]["listTransactions"]>>;
 
-type Deps = Readonly<{ owner: WebSessionOwner["Service"]; client: Client }>;
+type Deps = Readonly<{ owner: WebSessionOwner["Service"]; client: LedgerClient }>;
 
 const nextCursor = (page: TransactionPage): Option.Option<string> =>
   Option.fromUndefinedOr(
@@ -431,7 +410,11 @@ export class DashboardModel extends Context.Service<
   static readonly make = Effect.gen(function* () {
     const owner = yield* WebSessionOwner;
     const navigator = yield* Navigator;
-    const { summary, feed, inicio, more } = yield* makeLoads({ owner, client: yield* makeClient });
+
+    const { summary, feed, inicio, more } = yield* makeLoads({
+      owner,
+      client: yield* makeLedgerClient,
+    });
 
     const read = <A>(atom: Atom.Atom<A>): Effect.Effect<A> =>
       Effect.map(owner.registry, (registry) => registry.get(atom));

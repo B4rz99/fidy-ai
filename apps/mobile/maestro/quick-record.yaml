@@ -42,9 +42,7 @@ name: Recording a Transaction from +
 - tapOn:
     id: "record"
 - extendedWaitUntil:
-    visible: "Ver movimiento"
+    visible: "Contraparte: Opcional"
     timeout: 30000
-- assertVisible: "Contraparte: Opcional"
+- assertVisible: "Monto COP 0"
 - takeScreenshot: 11-quick-record-recorded
-- tapOn: "Ver movimiento"
-- assertVisible: "Tus transacciones llegarán aquí pronto."

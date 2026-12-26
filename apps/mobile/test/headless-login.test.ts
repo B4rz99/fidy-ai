@@ -5,7 +5,7 @@ import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema, Stream } fro
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { type AppState, Login, Logout, State, runCommand } from "@/commands/catalog";
 import { DashboardSignedOut, FeedSignedOut } from "@/features/dashboard/contract";
-import { Editing, emptyDraft } from "@/features/quick-record/contract";
+import { Editing, Recorded, emptyDraft } from "@/features/quick-record/contract";
 import { Inicio } from "@/navigation/routes";
 import type { AppLockState } from "@/features/app-lock/contract";
 import { choosingLogin } from "@/features/authentication/contract";
@@ -177,6 +177,7 @@ it.layer(
           draft: emptyDraft,
           opened: Option.none(),
           progress: Editing.make({}),
+          recorded: Option.none(),
           categories: [],
           categoriesFailed: false,
         },
@@ -239,7 +240,7 @@ it.layer(
       });
       expect(yield* fidyApp(server, socket, ["record"])).toMatchObject({
         output: Option.some({
-          quickRecord: { draft: emptyDraft, progress: { amount: "+COP 45.000,50" } },
+          quickRecord: { draft: emptyDraft, progress: Recorded.make({}) },
           feed: { rows: [{ amount: "COP 45.000,50", direction: "inflow" }] },
         }),
       });

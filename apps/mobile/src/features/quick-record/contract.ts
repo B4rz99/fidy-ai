@@ -2,6 +2,7 @@ import {
   Category,
   CategoryId,
   Direction,
+  TransactionId,
   maximumCounterpartyLength,
   maximumTransactionNotesLength,
 } from "@fidy/server/client";
@@ -51,9 +52,7 @@ export const Refused = Schema.TaggedStruct("Refused", {});
 
 export const Uncertain = Schema.TaggedStruct("Uncertain", {});
 
-export const Recorded = Schema.TaggedStruct("Recorded", {
-  amount: Schema.String,
-});
+export const Recorded = Schema.TaggedStruct("Recorded", {});
 
 export const Progress = Schema.Union([
   Editing,
@@ -74,6 +73,7 @@ export const QuickRecordState = Schema.Struct({
   draft: Draft,
   opened: Schema.OptionFromNullOr(Detail),
   progress: Progress,
+  recorded: Schema.OptionFromNullOr(TransactionId),
   categories: Schema.Array(Category),
   categoriesFailed: Schema.Boolean,
 });

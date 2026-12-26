@@ -1,5 +1,4 @@
 import { Transaction } from "@fidy/server/client";
-import { formatMoneyWithCode } from "@fidy/server/money";
 import { BigDecimal, Option, Schema } from "effect";
 import type { Draft } from "./contract";
 
@@ -27,12 +26,6 @@ export const draftMoney = ({ amount }: Draft): Option.Option<Transaction["money"
     amount: amount.replaceAll(".", "").replace(/,$/u, "").replace(",", "."),
     currency: "COP",
   }).pipe(Option.filter((money) => BigDecimal.isPositive(money.amount)));
-
-export const signedMoney = ({
-  transaction: { direction, money },
-  locale,
-}: Readonly<{ transaction: Pick<Transaction, "direction" | "money">; locale: string }>): string =>
-  `${direction === "inflow" ? "+" : "−"}${formatMoneyWithCode({ money, locale })}`;
 
 export const amountKeys = [
   "1",

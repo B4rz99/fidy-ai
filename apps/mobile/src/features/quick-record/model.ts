@@ -10,7 +10,7 @@ import {
 } from "@/session/owner";
 import { failureDiagnostic } from "@/transport/diagnostics";
 import { retryLimited } from "@/transport/limits";
-import { draftMoney, groupAmount, signedMoney } from "./amount";
+import { draftMoney, groupAmount } from "./amount";
 import {
   type Detail,
   type Draft,
@@ -33,6 +33,7 @@ const nothingRecorded: QuickRecordState = {
   draft: emptyDraft,
   opened: Option.none(),
   progress: Editing.make({}),
+  recorded: Option.none(),
   categories: [],
   categoriesFailed: false,
 };
@@ -101,7 +102,7 @@ const refusals: ReadonlyArray<string> = [
 const send = (
   deps: Deps,
   registry: Registry,
-  { payload, locale }: Readonly<{ payload: Parameters<Create>[0]["payload"]; locale: string }>
+  payload: Parameters<Create>[0]["payload"]
 ): Effect.Effect<void> => {
   const finish = (progress: Progress): Effect.Effect<void> =>
     change(deps, registry, () => ({ progress }));
@@ -117,10 +118,11 @@ const send = (
     Effect.flatMap(
       Option.match({
         onNone: () => Effect.void,
-        onSome: (transaction) =>
+        onSome: ({ id }) =>
           change(deps, registry, () => ({
             draft: emptyDraft,
-            progress: Recorded.make({ amount: signedMoney({ transaction, locale }) }),
+            progress: Recorded.make({}),
+            recorded: Option.some(id),
           })),
       })
     ),
@@ -205,15 +207,12 @@ const recordDraft = Effect.fn("QuickRecordModel.record")(function* (deps: Deps) 
   }
 
   yield* send(deps, registry, {
-    locale: user.value.locale,
-    payload: {
-      money: money.value,
-      direction: draft.direction,
-      occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
-      categoryId: draft.category,
-      counterparty: written(draft.counterparty),
-      notes: written(draft.notes),
-    },
+    money: money.value,
+    direction: draft.direction,
+    occurredAt: yield* occurredAt(draft.day, user.value.timeZone),
+    categoryId: draft.category,
+    counterparty: written(draft.counterparty),
+    notes: written(draft.notes),
   });
 });
 

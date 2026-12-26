@@ -4,10 +4,9 @@ import { AccessibilityInfo, Platform, ScrollView, View, useWindowDimensions } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnnouncedOnIos } from "@/ui/announced-on-ios";
 import { Heading, screenPadding } from "@/ui/brand-screen";
-import { Button, Link } from "@/ui/button";
+import { Button } from "@/ui/button";
 import { Control } from "@/ui/control";
-import { BackspaceIcon, TickIcon } from "@/ui/icon";
-import { NoticeView } from "@/ui/notice";
+import { BackspaceIcon } from "@/ui/icon";
 import { Amount, Text } from "@/ui/text";
 import { usePalette } from "@/ui/theme";
 import { control, fontFamily, rounded, spacing } from "@/ui/tokens";
@@ -16,6 +15,7 @@ import type { Day, Detail, Draft, DraftChanges, Progress, QuickRecordState } fro
 import { dayLabel } from "./day";
 import { DetailPopup } from "./details";
 import { categoryText, detailLabels } from "./presentation";
+import { RecordingToasts } from "./toast";
 
 export type QuickRecordScreenProps = Readonly<{
   state: QuickRecordState;
@@ -23,7 +23,6 @@ export type QuickRecordScreenProps = Readonly<{
   covered: boolean;
   onEdit: (changes: DraftChanges) => void;
   onRecord: () => void;
-  onOpenHistory: () => void;
   onCheckInicio: () => void;
   onOpenDetail: (detail: Option.Option<Detail>) => void;
 }>;
@@ -125,58 +124,6 @@ const DraftAmount = ({ amount }: Readonly<{ amount: string }>): JSX.Element => {
   );
 };
 
-const tickSize = 24;
-
-const RecordedNotice = ({
-  amount,
-  onOpenHistory,
-}: Readonly<{ amount: string; onOpenHistory: () => void }>): JSX.Element => {
-  const palette = usePalette();
-
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: spacing.sm,
-        padding: spacing.md,
-        borderRadius: rounded.control,
-        backgroundColor: palette.successSubtle,
-      }}
-    >
-      <View
-        style={{
-          flexGrow: 1,
-          maxWidth: "100%",
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-        }}
-      >
-        <TickIcon size={tickSize} color={palette.successForeground} />
-        <AnnouncedOnIos
-          message={`Registrado. ${amount}`}
-          accessible
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{ flexShrink: 1 }}
-        >
-          <Text variant="label" tone="primary" style={{ color: palette.successForeground }}>
-            Registrado
-          </Text>
-          <Amount variant="body" tone="primary">
-            {amount}
-          </Amount>
-        </AnnouncedOnIos>
-      </View>
-      <Link accessibilityRole="link" onPress={onOpenHistory}>
-        Ver movimiento
-      </Link>
-    </View>
-  );
-};
-
 const missingAmount = "Ingresa un monto mayor que cero.";
 
 const MissingAmountError = (): JSX.Element => (
@@ -195,34 +142,6 @@ const MissingAmountError = (): JSX.Element => (
     </Text>
   </AnnouncedOnIos>
 );
-
-const Feedback = ({
-  progress,
-  onCheckInicio,
-}: Readonly<{ progress: Progress; onCheckInicio: () => void }>): JSX.Element =>
-  Match.value(progress).pipe(
-    Match.tag("MissingAmount", () => <MissingAmountError />),
-    Match.tag("Refused", () => (
-      <NoticeView
-        tone="error"
-        title="No pudimos registrar el movimiento"
-        body="Tus datos siguen aquí. Inténtalo de nuevo."
-      />
-    )),
-    Match.tag("Uncertain", () => (
-      <View style={{ gap: spacing.sm }}>
-        <NoticeView
-          tone="warning"
-          title="No sabemos si quedó registrado"
-          body="Revisa tus movimientos antes de registrarlo otra vez."
-        />
-        <Link accessibilityRole="link" onPress={onCheckInicio}>
-          Ver movimientos
-        </Link>
-      </View>
-    )),
-    Match.orElse(() => <></>)
-  );
 
 const DetailRow = ({
   label,
@@ -394,16 +313,10 @@ const Header = ({
 
 const AmountArea = ({
   state: { draft, progress },
-  onOpenHistory,
-  onCheckInicio,
-}: Pick<QuickRecordScreenProps, "state" | "onOpenHistory" | "onCheckInicio">): JSX.Element => (
+}: Pick<QuickRecordScreenProps, "state">): JSX.Element => (
   <View style={{ flexGrow: 1, justifyContent: "center", gap: spacing.sm }}>
-    {Predicate.isTagged(progress, "Recorded") ? (
-      <RecordedNotice amount={progress.amount} onOpenHistory={onOpenHistory} />
-    ) : (
-      <DraftAmount amount={draft.amount} />
-    )}
-    <Feedback progress={progress} onCheckInicio={onCheckInicio} />
+    <DraftAmount amount={draft.amount} />
+    {Predicate.isTagged(progress, "MissingAmount") ? <MissingAmountError /> : null}
   </View>
 );
 
@@ -467,13 +380,19 @@ export const QuickRecordScreen = (props: QuickRecordScreenProps): JSX.Element =>
           disabled={recording}
           onChoose={(direction) => onEdit({ direction })}
         />
-        <AmountArea {...props} />
+        <AmountArea state={state} />
         <DetailRows state={state} today={today} onOpenDetail={props.onOpenDetail} />
       </ScrollView>
       <View style={{ paddingTop: gap, paddingHorizontal: screenPadding }}>
         <Keypad disabled={recording} onPress={press} />
       </View>
       <RecordBar progress={progress} onRecord={props.onRecord} />
+      <RecordingToasts
+        recorded={state.recorded}
+        progress={progress}
+        onDismiss={() => onEdit({})}
+        onCheckInicio={props.onCheckInicio}
+      />
       {Option.match(opened, {
         onNone: () => null,
         onSome: (detail) => (

@@ -3,7 +3,6 @@ import { DateTime, Effect, type Option } from "effect";
 import { Atom } from "effect/reactivity";
 import type { JSX } from "react";
 import { appLockAtom } from "@/features/app-lock/model";
-import { DashboardModel } from "@/features/dashboard/model";
 import { run } from "@/native/app-runtime";
 import { Navigator } from "@/navigation/navigator";
 import { Inicio } from "@/navigation/routes";
@@ -26,14 +25,6 @@ const openDetail = (detail: Option.Option<Detail>): void =>
   run(withModel((model) => model.openDetail(detail)));
 
 const loadCategories = (): void => run(withModel((model) => model.loadCategories));
-
-const openHistory = (): void =>
-  run(
-    DashboardModel.pipe(
-      Effect.service,
-      Effect.flatMap((model) => model.openHistory)
-    )
-  );
 
 const checkInicio = (): void =>
   run(
@@ -61,7 +52,6 @@ export const QuickRecordFeature = (): JSX.Element => {
       covered={useAtomValue(appLockAtom).covered}
       onEdit={edit}
       onRecord={record}
-      onOpenHistory={openHistory}
       onCheckInicio={checkInicio}
       onOpenDetail={openDetail}
     />

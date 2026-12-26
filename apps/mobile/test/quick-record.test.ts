@@ -30,6 +30,7 @@ import {
   MissingAmount,
   OpenDetail,
   RecordDraft,
+  Recorded,
   Recording,
   Refused,
   Uncertain,
@@ -127,7 +128,8 @@ it.layer(
       expect(saved.route).toEqual(Registrar.make({}));
       expect(saved.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: { amount: "−COP 45.000,00" },
+        progress: Recorded.make({}),
+        recorded: Option.some(expect.any(String)),
       });
       expect(history(saved)).toMatchObject([
         {
@@ -160,7 +162,6 @@ it.layer(
 
       const now = yield* DateTime.now;
 
-      expect(saved.quickRecord.progress).toMatchObject({ amount: "+COP 1.250.000,50" });
       expect(history(saved)).toMatchObject([
         {
           amount: "COP 1.250.000,50",
@@ -250,7 +251,7 @@ it.layer(
 
       expect(again.quickRecord).toMatchObject({
         draft: emptyDraft,
-        progress: { amount: "−COP 8.000,00" },
+        progress: Recorded.make({}),
       });
       expect(history(again)).toHaveLength(2);
     })

@@ -44,8 +44,8 @@ everything that uses the bearer, and supplies it to transport through `BearerSou
   reason, such as no connection, state keeps the last projection.
 - When Fidy opens with a stored session and the User does not load, state projects `UserUnavailable`:
   the app opens Inicio instead of the login, and Inicio can load the User later. A login whose
-  User does not load stays at the login with its notice. A signup still shows its recovery code, and
-  then the login without a notice.
+  User does not load stays at the login with its notice. A signup that
+  created a User still shows its recovery code, and then the login without a notice.
 - Retirement deletes the bearer and then replaces the Atom registry, so no session-bound state
   survives and nobody sees the new registry with the old bearer. A logout answered late retires only
   the session it started from, and a `401` that arrives while the User logs out does not say that

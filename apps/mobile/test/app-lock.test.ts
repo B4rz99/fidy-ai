@@ -63,6 +63,8 @@ import {
 
 const totalsPath = "/transactions/totals";
 
+const historyPath = "/transactions";
+
 const categoriesPath = "/categories";
 
 const stoppedClock = Effect.gen(function* () {
@@ -620,6 +622,33 @@ it.layer(
 
       expect((yield* Fiber.join(retrying)).dashboard).toMatchObject({
         period: "last-month",
+        summary: {},
+      });
+    })
+  );
+
+  it.effect("keeps the last of two periods chosen before a refresh", () =>
+    Effect.gen(function* () {
+      const { proxy, app } = yield* unprotectedPhone;
+      const answered = yield* Deferred.make<void>();
+      const totals = yield* proxy.askedNext(totalsPath, heldUntil(Deferred.await(answered)));
+      const history = yield* proxy.askedNext(historyPath, (forwarded) => forwarded);
+
+      yield* Effect.forkScoped(app.does(SelectPeriod.make({ period: "last-month" })));
+      yield* totals.asked;
+
+      const choosing = yield* Effect.forkScoped(
+        app.does(SelectPeriod.make({ period: "last-week" }))
+      );
+
+      const refreshing = yield* Effect.forkScoped(app.does(RefreshDashboard.make({})));
+
+      yield* history.asked;
+      yield* Deferred.succeed(answered, undefined);
+      yield* Fiber.join(choosing);
+
+      expect((yield* Fiber.join(refreshing)).dashboard).toMatchObject({
+        period: "last-week",
         summary: {},
       });
     })

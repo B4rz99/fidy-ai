@@ -392,19 +392,21 @@ const makeLoads = (deps: Deps): Effect.Effect<Loads> =>
     const summary = (period: DashboardPeriod): Effect.Effect<void> =>
       summarySerial(loadSummary(deps, period));
 
+    const chosenSummary = deps.owner.registry.pipe(
+      Effect.flatMap((registry) => loadSummary(deps, selectedPeriod(registry.get(dashboardAtom)))),
+      summarySerial
+    );
+
     const feed = feedSerial(loadFeed(deps));
 
     return {
       summary,
       feed,
       inicio: (period) =>
-        Effect.gen(function* () {
-          yield* loadMissingUser(deps, period);
-
-          const chosen = selectedPeriod((yield* deps.owner.registry).get(dashboardAtom));
-
-          yield* Effect.all([summary(chosen), feed], { concurrency: "unbounded", discard: true });
-        }),
+        Effect.andThen(
+          loadMissingUser(deps, period),
+          Effect.all([chosenSummary, feed], { concurrency: "unbounded", discard: true })
+        ),
       more: feedSerial(loadMore(deps)),
     };
   });

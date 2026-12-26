@@ -1,0 +1,50 @@
+appId: ${APP_ID}
+name: Recording a Transaction from +
+---
+- tapOn: "Registrar"
+- extendedWaitUntil:
+    visible:
+      id: "amount"
+    timeout: 30000
+- tapOn:
+    id: "record"
+- assertVisible: "Ingresa un monto mayor que cero."
+- tapOn:
+    id: "key-4"
+- tapOn:
+    id: "key-5"
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: "key-0"
+- assertVisible: "Fecha: Hoy"
+- tapOn: "Fecha: Hoy"
+- waitForAnimationToEnd
+- takeScreenshot: 06-quick-record-date
+- tapOn: "Listo"
+- tapOn: "Categoría: .*"
+- waitForAnimationToEnd
+- takeScreenshot: 07-quick-record-category
+- tapOn: ".*Restaurantes"
+- assertVisible: "Categoría: .*Restaurantes"
+- tapOn: "Contraparte: Opcional"
+- inputText: "Empanadas La Esquina"
+- takeScreenshot: 08-quick-record-counterparty
+- tapOn: "Listo"
+- tapOn: "Notas: Opcional"
+- inputText: "Almuerzo con Laura"
+- takeScreenshot: 09-quick-record-notes
+- tapOn: "Listo"
+- assertVisible: "Contraparte: Empanadas La Esquina"
+- assertVisible: "Notas: Almuerzo con Laura"
+- takeScreenshot: 10-quick-record-full
+- tapOn:
+    id: "record"
+- extendedWaitUntil:
+    visible: "Ver movimiento"
+    timeout: 30000
+- assertVisible: "Contraparte: Opcional"
+- takeScreenshot: 11-quick-record-recorded
+- tapOn: "Ver movimiento"
+- assertVisible: "Tus transacciones llegarán aquí pronto."

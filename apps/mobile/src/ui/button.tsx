@@ -40,7 +40,10 @@ export const Button = ({
   kind,
   ...props
 }: Readonly<
-  { label: string; kind: ButtonKind } & Pick<ComponentProps<typeof Control>, "onPress" | "onLayout">
+  { label: string; kind: ButtonKind } & Pick<
+    ComponentProps<typeof Control>,
+    "testID" | "onPress" | "onLayout"
+  >
 >): JSX.Element => {
   const palette = usePalette();
 

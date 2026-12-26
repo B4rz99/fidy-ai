@@ -8,6 +8,7 @@ import {
   Context,
   Effect,
   Layer,
+  Match,
   Option,
   Predicate,
   Schema,
@@ -21,6 +22,7 @@ import {
   SessionFailure,
   type SessionState,
   SignedIn,
+  type SignedInUser,
   UserUnavailable,
   signedOut,
 } from "./contract";
@@ -36,6 +38,15 @@ const unauthorizedStatus = 401;
 const abandonedRevocationDeadline = "3 seconds";
 
 export const sessionAtom = Atom.make<SessionState>(signedOut).pipe(Atom.keepAlive);
+
+export const signedIn = (registry: AtomRegistry.AtomRegistry): Option.Option<SignedInUser> =>
+  Match.value(registry.get(sessionAtom)).pipe(
+    Match.tag("SignedIn", ({ user }) => Option.some(user)),
+    Match.orElse(() => Option.none())
+  );
+
+export const isUserUnavailable = (registry: AtomRegistry.AtomRegistry): boolean =>
+  Predicate.isTagged(registry.get(sessionAtom), "UserUnavailable");
 
 export const sessionEndedAtom = Atom.make(false).pipe(Atom.keepAlive);
 

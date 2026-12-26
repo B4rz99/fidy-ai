@@ -12,7 +12,7 @@ import { calendarMonth, fullDayLabel, monthFrom } from "./day";
 
 const weekDays = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
 
-const cell = { width: `${100 / weekDays.length}%`, alignItems: "center" } as const;
+const cell = { width: "14.28%", alignItems: "center" } as const;
 
 const unavailableOpacity = 0.45;
 

@@ -164,6 +164,25 @@ it.effect("follows only the bounded GitHub release asset redirect chain", () =>
   })
 );
 
+it.effect("follows the release pointer through a repository rename", () =>
+  Effect.gen(function* () {
+    const responses = [
+      "https://github.com/B4rz99/fidy/releases/latest/download/latest.txt",
+      "https://github.com/B4rz99/fidy/releases/download/cli-v0.1.2/latest.txt",
+      "https://release-assets.githubusercontent.com/github-production-release-asset/1/latest.txt",
+    ].map((location) => new Response(null, { status: 302, headers: { location } }));
+
+    vi.stubGlobal("fetch", () => Promise.resolve(responses.shift() ?? new Response("0.1.2\n")));
+
+    const response = yield* Effect.tryPromise(() =>
+      publicWorker.fetch(new Request("https://api.fidyapp.com/cli/latest.txt"), environment)
+    );
+
+    expect(response.status).toBe(200);
+    expect(yield* Effect.tryPromise(() => response.text())).toBe("0.1.2\n");
+  })
+);
+
 it.effect("refuses an upstream redirect to an unowned host", () =>
   Effect.gen(function* () {
     const fetch = vi.fn(() =>
@@ -186,7 +205,7 @@ it.effect("refuses an upstream redirect to an unowned host", () =>
   })
 );
 
-it.effect("stops an allowed redirect loop after three upstream requests", () =>
+it.effect("stops an allowed redirect loop after four upstream requests", () =>
   Effect.gen(function* () {
     const fetch = vi.fn(() =>
       Promise.resolve(
@@ -206,6 +225,6 @@ it.effect("stops an allowed redirect loop after three upstream requests", () =>
     );
 
     expect(response.status).toBe(503);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
   })
 );

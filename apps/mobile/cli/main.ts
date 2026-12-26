@@ -28,10 +28,22 @@ import {
   AcceptConsent,
   Cancel,
   ChooseIntent,
+  CopyRecoveryCode,
   Intent,
   LoginMethod,
+  OpenPrivacyPolicy,
+  OpenRecovery,
+  ReopenWhatsApp,
+  RetryDisclosure,
 } from "@/features/authentication/contract";
-import { MoreTransactions, OpenCategory, SelectPeriod } from "@/features/dashboard/contract";
+import {
+  FocusBar,
+  FocusedBar,
+  MoreTransactions,
+  OpenCategory,
+  RefreshDashboard,
+  SelectPeriod,
+} from "@/features/dashboard/contract";
 import { RouteName, routeNamed } from "@/navigation/routes";
 import { nativeHttpClient } from "@/runtime";
 import { failureDiagnostic } from "@/transport/diagnostics";
@@ -48,11 +60,18 @@ const usage = `Usage:
   fidy-app [--remote] continue <apple|google|microsoft> --as <alice|bob|new name|dismiss|deny>
   fidy-app [--remote] continue whatsapp --as <alice|bob|dismiss>
   fidy-app [--remote] cancel
+  fidy-app [--remote] reopen-whatsapp
+  fidy-app [--remote] retry-disclosure
+  fidy-app [--remote] privacy-policy
+  fidy-app [--remote] recover
+  fidy-app [--remote] copy-recovery-code
   fidy-app [--remote] saved
   fidy-app [--remote] open <inicio|movimientos|registrar|presupuestos|asistente|ajustes>
   fidy-app [--remote] period <this-week|this-month|last-week|last-month|last-7-days|last-30-days>
+  fidy-app [--remote] focus <Currency> <CategoryId>
   fidy-app [--remote] category <CategoryId>
   fidy-app [--remote] more
+  fidy-app [--remote] refresh
   fidy-app [--remote] unlock
   fidy-app [--remote] offer <accept|decline>
   fidy-app [--remote] protection <on|off>
@@ -112,12 +131,23 @@ const Toggle = Schema.Literals(["on", "off"]);
 
 type CommandParser = (input: ReadonlyArray<string>) => Option.Option<AppCommand>;
 
+const always =
+  (command: AppCommand): CommandParser =>
+  () =>
+    Option.some(command);
+
 const commandParsers = new Map<string, CommandParser>([
-  ["state", (): Option.Option<AppCommand> => Option.some(State.make({}))],
-  ["logout", (): Option.Option<AppCommand> => Option.some(Logout.make({}))],
-  ["more", (): Option.Option<AppCommand> => Option.some(MoreTransactions.make({}))],
-  ["cancel", (): Option.Option<AppCommand> => Option.some(Cancel.make({}))],
-  ["saved", (): Option.Option<AppCommand> => Option.some(RecoveryCodeSaved.make({}))],
+  ["state", always(State.make({}))],
+  ["logout", always(Logout.make({}))],
+  ["more", always(MoreTransactions.make({}))],
+  ["cancel", always(Cancel.make({}))],
+  ["saved", always(RecoveryCodeSaved.make({}))],
+  ["reopen-whatsapp", always(ReopenWhatsApp.make({}))],
+  ["retry-disclosure", always(RetryDisclosure.make({}))],
+  ["privacy-policy", always(OpenPrivacyPolicy.make({}))],
+  ["recover", always(OpenRecovery.make({}))],
+  ["copy-recovery-code", always(CopyRecoveryCode.make({}))],
+  ["refresh", always(RefreshDashboard.make({}))],
   [
     "open",
     ([, value]): Option.Option<AppCommand> =>
@@ -127,6 +157,11 @@ const commandParsers = new Map<string, CommandParser>([
     "period",
     ([, value]): Option.Option<AppCommand> =>
       Option.map(argument(DashboardPeriod, value), (period) => SelectPeriod.make({ period })),
+  ],
+  [
+    "focus",
+    ([, currency, category]): Option.Option<AppCommand> =>
+      Option.map(argument(FocusedBar, { currency, category }), (bar) => FocusBar.make({ bar })),
   ],
   [
     "category",
@@ -145,7 +180,7 @@ const commandParsers = new Map<string, CommandParser>([
         AcceptConsent.make({ accepted: answer === "accept" })
       ),
   ],
-  ["unlock", (): Option.Option<AppCommand> => Option.some(Unlock.make({}))],
+  ["unlock", always(Unlock.make({}))],
   [
     "offer",
     ([, value]): Option.Option<AppCommand> =>

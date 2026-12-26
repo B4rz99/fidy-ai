@@ -163,12 +163,7 @@ export type ProviderSurfaces = Readonly<{
 export class ExternalPage extends Context.Service<
   ExternalPage,
   { readonly open: (url: string) => Effect.Effect<void, NativeActionFailed> }
->()("@fidy/mobile/features/authentication/contract/ExternalPage") {
-  static readonly memory: Layer.Layer<ExternalPage> = Layer.succeed(
-    this,
-    this.of({ open: () => Effect.void })
-  );
-}
+>()("@fidy/mobile/features/authentication/contract/ExternalPage") {}
 
 export class RecoveryClipboard extends Context.Service<
   RecoveryClipboard,
@@ -190,4 +185,23 @@ export const AcceptConsent = Schema.TaggedStruct("consent", { accepted: Schema.B
 
 export const Cancel = Schema.TaggedStruct("cancel", {});
 
-export const AuthenticationCommand = Schema.Union([ChooseIntent, AcceptConsent, Cancel]);
+export const RetryDisclosure = Schema.TaggedStruct("retry-disclosure", {});
+
+export const OpenPrivacyPolicy = Schema.TaggedStruct("privacy-policy", {});
+
+export const OpenRecovery = Schema.TaggedStruct("recover", {});
+
+export const CopyRecoveryCode = Schema.TaggedStruct("copy-recovery-code", {});
+
+export const ReopenWhatsApp = Schema.TaggedStruct("reopen-whatsapp", {});
+
+export const AuthenticationCommand = Schema.Union([
+  ChooseIntent,
+  AcceptConsent,
+  Cancel,
+  RetryDisclosure,
+  OpenPrivacyPolicy,
+  OpenRecovery,
+  CopyRecoveryCode,
+  ReopenWhatsApp,
+]);

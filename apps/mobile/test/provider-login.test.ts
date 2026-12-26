@@ -9,9 +9,13 @@ import {
   AppleSignIn,
   Cancelled,
   ChooseIntent,
+  CopyRecoveryCode,
+  DisclosureFailed,
+  OpenPrivacyPolicy,
   ProviderSheet,
   RecoveryCode,
   Refused,
+  RetryDisclosure,
   SessionEnded,
   Uncertain,
   Waiting,
@@ -29,6 +33,7 @@ import {
   noAnswer,
   pairingProxy,
   redeemPath,
+  unavailable,
   undecodable,
 } from "./pairing-proxy";
 
@@ -88,13 +93,9 @@ it.layer(
       expect(created.session._tag).toBe("SignedIn");
       expect(created.authentication).toEqual(RecoveryCode.make({ copy: "Idle" }));
 
-      const copied = yield* AuthenticationModel.pipe(
-        Effect.service,
-        Effect.flatMap((model) => Effect.andThen(model.copyRecoveryCode, model.state)),
-        inApp
-      );
+      const copied = yield* inApp(runCommand(CopyRecoveryCode.make({})));
 
-      expect(copied).toEqual(RecoveryCode.make({ copy: "Copied" }));
+      expect(copied.authentication).toEqual(RecoveryCode.make({ copy: "Copied" }));
       expect(Schema.is(BackupRecoveryCode)(Redacted.value(code))).toBe(true);
 
       const bearer = (yield* inApp(storedBearer)).pipe(Option.getOrThrow, Redacted.value);
@@ -109,6 +110,32 @@ it.layer(
       expect(saved.authentication).toEqual(choosingLogin);
       expect(saved.session._tag).toBe("SignedIn");
       expect(Option.isNone(registry.get(recoveryCodeAtom))).toBe(true);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("a disclosure that failed to load is retried and its privacy policy opens", () =>
+    Effect.gen(function* () {
+      const { inApp, proxy } = yield* proxiedApp;
+
+      proxy.answerNext("/web/providers/disclosure", unavailable);
+
+      const failed = yield* inApp(runCommand(ChooseIntent.make({ intent: "signup" })));
+
+      expect(failed.authentication).toMatchObject({ disclosure: DisclosureFailed.make({}) });
+
+      const unopened = yield* inApp(runCommand(OpenPrivacyPolicy.make({})));
+
+      expect(Option.isNone(unopened.openedPage)).toBe(true);
+
+      const retried = yield* inApp(runCommand(RetryDisclosure.make({})));
+
+      expect(retried.authentication).toMatchObject({ disclosure: { accepted: false } });
+
+      const opened = yield* inApp(runCommand(OpenPrivacyPolicy.make({})));
+
+      expect(retried.authentication).toMatchObject({
+        disclosure: { disclosure: { policyUrl: Option.getOrThrow(opened.openedPage) } },
+      });
     }).pipe(Effect.scoped)
   );
 

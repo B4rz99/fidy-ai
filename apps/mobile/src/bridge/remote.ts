@@ -7,13 +7,14 @@ import {
 } from "@/commands/apple-sign-in.fixture";
 import { Sensor } from "@/commands/biometrics.fixture";
 import { LoginApproval } from "@/commands/login-approval.fixture";
+import { OpenedPage } from "@/commands/opened-page.fixture";
 import { ProviderSheets } from "@/commands/provider-sheet.fixture";
 import { ProviderSheet } from "@/features/authentication/contract";
 import { SessionFailure } from "@/session/contract";
 import { Approve, type FromApp, FromAppFrame, Reply, ToAppFrame, bridgePort } from "./protocol";
 
 export type BridgeServices =
-  | Exclude<AppServices, LoginApproval | ProviderSheets | AppleSignIns | Sensor>
+  | Exclude<AppServices, LoginApproval | ProviderSheets | AppleSignIns | Sensor | OpenedPage>
   | ProviderSheet;
 
 const decodeFrame = Schema.decodeUnknownOption(ToAppFrame);
@@ -31,6 +32,8 @@ const replyTo = (command: AppCommand): Effect.Effect<FromApp, never, AppServices
 const refused = (): SessionFailure => SessionFailure.make({ reason: "ApprovalRefused" });
 
 const phoneSensor = Sensor.of({ answerWith: () => Effect.void });
+
+const phoneBrowser = OpenedPage.of({ record: () => Effect.void, latest: Effect.succeedNone });
 
 type BridgeTarget = Readonly<{ origin: string; fixtureOrigin: string }>;
 
@@ -74,6 +77,7 @@ const connection = Effect.fn("RemoteBridge.connection")(function* ({
                     Effect.provideService(ProviderSheets, sheets),
                     Effect.provideService(AppleSignIns, apples),
                     Effect.provideService(Sensor, phoneSensor),
+                    Effect.provideService(OpenedPage, phoneBrowser),
                     Effect.map(send)
                   ),
                 Approval: ({ approved }) => Queue.offer(approvals, approved),

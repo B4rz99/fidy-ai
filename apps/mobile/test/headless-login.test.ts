@@ -170,6 +170,8 @@ it.layer(
         route: Inicio.make({}),
         dashboard: DashboardSignedOut.make({}),
         feed: FeedSignedOut.make({}),
+        focusedBars: {},
+        openedPage: Option.none(),
       });
 
       const loggedIn = {
@@ -187,6 +189,13 @@ it.layer(
       expect(yield* fidyApp(server, socket, ["login", "--as", "bob"])).toMatchObject(loggedIn);
       expect(yield* fidyApp(server, socket, ["state"])).toMatchObject(loggedIn);
       expect(yield* fidyApp(server, socket, ["logout"])).toEqual(loggedOut);
+      expect(yield* fidyApp(server, socket, ["recover"])).toMatchObject({
+        code: 0,
+        output: Option.some({
+          authentication: choosingLogin,
+          openedPage: Option.some("https://app.fidyapp.com/login"),
+        }),
+      });
 
       expect(yield* fidyApp(server, socket, ["login", "--as", "mallory"])).toEqual({
         code: 1,
